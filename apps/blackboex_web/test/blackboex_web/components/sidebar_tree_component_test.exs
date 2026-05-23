@@ -154,6 +154,29 @@ defmodule BlackboexWeb.Components.SidebarTreeComponentTest do
       assert html =~ "Playgrounds"
     end
 
+    test "pages group and leaves render a valid Heroicon class", %{
+      scope: scope,
+      user: user,
+      org: org,
+      project: project
+    } do
+      page = page_fixture(%{user: user, org: org, project: project, title: "Icon Page"})
+
+      html =
+        render_component(SidebarTreeComponent,
+          id: "tree-page-icons",
+          current_scope: scope,
+          current_path: "/",
+          collapsed: false,
+          expanded: ["project:#{project.id}", "pages:#{project.id}"],
+          tree_children: %{"pages:#{project.id}" => [%{page: page, children: []}]}
+        )
+
+      assert html =~ "Icon Page"
+      assert html =~ "hero-document-text-micro"
+      refute html =~ "hero-document-text-2xs"
+    end
+
     test "renders Agent link in expanded project when feature flag is on", %{
       scope: scope,
       project: project

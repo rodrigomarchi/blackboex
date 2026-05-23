@@ -347,26 +347,6 @@ Hooks in this project are split by responsibility:
 
 ---
 
-### `SidebarCollapse` (`hooks/global/sidebar_collapse_hook.js`)
-
-**Purpose:** Restores and persists the global sidebar collapsed state in `localStorage`.
-
-**Registered in:** `assets/js/app.js`
-
-**Logic libs:** `lib/global/sidebar_collapse.js`
-
-**Tests:** `test/hooks/global/sidebar_collapse_hook.test.js`
-
-**DOM attributes:** none
-
-**Pushes to LiveView:** none
-
-**Handles from LiveView:** none
-
-**Lifecycle:** `mounted` (restores state and listens for `sidebar:toggled`), `destroyed` (removes listener)
-
----
-
 ## Adding a New Hook
 
 1. **Create** `assets/js/hooks/my_hook.js` exporting a plain object with `mounted()` and any other lifecycle methods needed.

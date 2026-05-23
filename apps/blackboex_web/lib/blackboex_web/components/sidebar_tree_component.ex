@@ -10,7 +10,6 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
     * `:id` (string, required) — component DOM id
     * `:current_scope` (map | nil) — scope with `:user`, `:organization`, `:project` fields
     * `:current_path` (string) — current URL path; used for active-state detection and auto-expand
-    * `:collapsed` (boolean) — ignored (sidebar hides us when collapsed); accepted for safety
 
   ## Events handled
 

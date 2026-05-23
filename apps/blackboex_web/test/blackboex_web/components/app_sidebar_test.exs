@@ -23,8 +23,7 @@ defmodule BlackboexWeb.Components.AppSidebarTest do
         render_component(&sidebar/1,
           id: "sb-test",
           current_scope: scope,
-          current_path: "/orgs/#{org.slug}/dashboard",
-          collapsed: false
+          current_path: "/orgs/#{org.slug}/dashboard"
         )
 
       refute html =~ "API Keys"

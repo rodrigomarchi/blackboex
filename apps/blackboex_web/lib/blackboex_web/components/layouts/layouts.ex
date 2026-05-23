@@ -129,13 +129,11 @@ defmodule BlackboexWeb.Layouts do
 
     ~H"""
     <div class="flex h-screen overflow-hidden bg-background text-foreground">
-      <%!-- Collapsed sidebar icon strip --%>
       <div :if={!@hide_editor_sidebar} class="hidden md:flex">
         <.sidebar
           id="editor-sidebar"
           current_scope={@current_scope}
           current_path={@current_path}
-          collapsed={true}
         />
       </div>
       <div class="flex-1 overflow-hidden">

@@ -265,8 +265,7 @@ defmodule Blackboex.Apis.DashboardQueries do
   defp scoped_invocations({:project, project_id}) do
     from(l in InvocationLog,
       join: a in Api,
-      on: l.api_id == a.id,
-      where: l.project_id == ^project_id
+      on: l.api_id == a.id and a.project_id == ^project_id
     )
   end
 
@@ -292,8 +291,7 @@ defmodule Blackboex.Apis.DashboardQueries do
   defp recent_activity({:project, project_id}) do
     from(l in InvocationLog,
       join: a in Api,
-      on: l.api_id == a.id,
-      where: l.project_id == ^project_id,
+      on: l.api_id == a.id and a.project_id == ^project_id,
       order_by: [desc: l.inserted_at],
       limit: 10,
       select: %{

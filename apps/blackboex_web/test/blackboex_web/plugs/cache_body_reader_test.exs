@@ -10,7 +10,11 @@ defmodule BlackboexWeb.Plugs.CacheBodyReaderTest do
   describe "read_body/2" do
     test "caches the raw body in conn assigns" do
       body = Jason.encode!(%{"key" => "value"})
-      conn = conn(:post, "/webhook", body) |> put_req_header("content-type", "application/json")
+
+      conn =
+        conn(:post, "/webhooks/generic", body)
+        |> put_req_header("content-type", "application/json")
+
       conn = Plug.Conn.fetch_query_params(conn)
 
       {:ok, read_body, conn} = CacheBodyReader.read_body(conn, [])
@@ -21,7 +25,10 @@ defmodule BlackboexWeb.Plugs.CacheBodyReaderTest do
 
     test "get_raw_body/1 returns the cached body as a string" do
       body = Jason.encode!(%{"event" => "charge.succeeded"})
-      conn = conn(:post, "/webhook", body) |> put_req_header("content-type", "application/json")
+
+      conn =
+        conn(:post, "/webhooks/generic", body)
+        |> put_req_header("content-type", "application/json")
 
       {:ok, _read, conn} = CacheBodyReader.read_body(conn, [])
 
@@ -35,7 +42,7 @@ defmodule BlackboexWeb.Plugs.CacheBodyReaderTest do
     end
 
     test "works with empty body" do
-      conn = conn(:post, "/webhook", "")
+      conn = conn(:post, "/webhooks/generic", "")
 
       {:ok, read_body, conn} = CacheBodyReader.read_body(conn, [])
 
@@ -45,7 +52,7 @@ defmodule BlackboexWeb.Plugs.CacheBodyReaderTest do
 
     test "works with large body" do
       large_body = String.duplicate("a", 10_000)
-      conn = conn(:post, "/webhook", large_body)
+      conn = conn(:post, "/webhooks/generic", large_body)
 
       {:ok, _read, conn} = CacheBodyReader.read_body(conn, [])
 
@@ -54,7 +61,7 @@ defmodule BlackboexWeb.Plugs.CacheBodyReaderTest do
 
     test "accumulates body across multiple reads" do
       # Simulate chunked reads: raw_body is a list of chunks
-      conn = build_conn(:post, "/webhook")
+      conn = build_conn(:post, "/webhooks/generic")
 
       # Manually set raw_body to simulate a first chunk already read
       conn = Plug.Conn.assign(conn, :raw_body, ["chunk1"])
@@ -87,7 +94,7 @@ defmodule BlackboexWeb.Plugs.CacheBodyReaderTest do
 
     test "read_body/2 returns :ok tuple with binary body and updated conn" do
       body = ~s({"amount":1000})
-      conn = conn(:post, "/webhook", body)
+      conn = conn(:post, "/webhooks/generic", body)
 
       result = CacheBodyReader.read_body(conn, [])
 
@@ -96,7 +103,7 @@ defmodule BlackboexWeb.Plugs.CacheBodyReaderTest do
 
     test "raw_body assign is a list after first read" do
       body = "hello"
-      conn = conn(:post, "/webhook", body)
+      conn = conn(:post, "/webhooks/generic", body)
 
       {:ok, _read, conn} = CacheBodyReader.read_body(conn, [])
 
@@ -106,7 +113,7 @@ defmodule BlackboexWeb.Plugs.CacheBodyReaderTest do
     test "get_raw_body/1 joins multiple chunks in correct order" do
       # Simulate three sequential reads accumulated in raw_body list
       # (list is stored in reverse order, reversed on read)
-      conn = build_conn(:post, "/webhook")
+      conn = build_conn(:post, "/webhooks/generic")
       conn = Plug.Conn.assign(conn, :raw_body, ["c", "b", "a"])
 
       # get_raw_body reverses then joins: ["a","b","c"] -> "abc"
@@ -115,7 +122,7 @@ defmodule BlackboexWeb.Plugs.CacheBodyReaderTest do
 
     test "initial read when raw_body assign is nil sets it to a list" do
       body = "first"
-      conn = conn(:post, "/webhook", body)
+      conn = conn(:post, "/webhooks/generic", body)
 
       # raw_body starts as nil
       assert is_nil(conn.assigns[:raw_body])
@@ -128,7 +135,7 @@ defmodule BlackboexWeb.Plugs.CacheBodyReaderTest do
 
     test "works with binary (non-JSON) body" do
       binary_body = <<0, 1, 2, 3, 255>>
-      conn = conn(:post, "/webhook", binary_body)
+      conn = conn(:post, "/webhooks/generic", binary_body)
 
       {:ok, read_body, conn} = CacheBodyReader.read_body(conn, [])
 

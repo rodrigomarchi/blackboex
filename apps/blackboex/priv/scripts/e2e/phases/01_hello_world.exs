@@ -7,7 +7,7 @@ defmodule E2E.Phase.HelloWorld do
     [
       run_test("HW: email route", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{"name" => "Rodrigo", "email" => "test@example.com"})
+          webhook_post(flow, %{"name" => "Rodrigo", "email" => "test@example.com"})
 
         assert_status!(resp, 200)
         output = resp.body["output"]
@@ -20,7 +20,7 @@ defmodule E2E.Phase.HelloWorld do
       end),
       run_test("HW: phone route", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{"name" => "Maria", "phone" => "11999887766"})
+          webhook_post(flow, %{"name" => "Maria", "phone" => "11999887766"})
 
         assert_status!(resp, 200)
         output = resp.body["output"]
@@ -30,13 +30,13 @@ defmodule E2E.Phase.HelloWorld do
         :ok
       end),
       run_test("HW: no-contact error", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"name" => "Ana"})
+        {:ok, resp} = webhook_post(flow, %{"name" => "Ana"})
         assert_status!(resp, 200)
         assert_eq!(resp.body["output"]["error"], "no contact info provided", "error")
         :ok
       end),
       run_test("HW: schema validation (missing name)", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"phone" => "123"})
+        {:ok, resp} = webhook_post(flow, %{"phone" => "123"})
         assert_status!(resp, 422)
         assert_contains!(resp.body["error"], "Payload validation failed", "error")
         assert_contains!(resp.body["error"], "name", "mentions name")
@@ -45,7 +45,7 @@ defmodule E2E.Phase.HelloWorld do
       end),
       run_test("HW: execution record persisted", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{"name" => "Persist", "email" => "p@test.com"})
+          webhook_post(flow, %{"name" => "Persist", "email" => "p@test.com"})
 
         assert_status!(resp, 200)
         exec = Blackboex.FlowExecutions.get_execution(resp.body["execution_id"])

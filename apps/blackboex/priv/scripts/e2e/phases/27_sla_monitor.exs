@@ -8,7 +8,7 @@ defmodule E2E.Phase.SlaMonitor do
     [
       run_test("SLA: critical breach detected → breached_count=1", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "tickets" => [
               %{
                 "id" => "T1",
@@ -26,7 +26,7 @@ defmodule E2E.Phase.SlaMonitor do
       end),
       run_test("SLA: no breach → all_clear path", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "tickets" => [
               %{
                 "id" => "T1",
@@ -43,7 +43,7 @@ defmodule E2E.Phase.SlaMonitor do
         :ok
       end),
       run_test("SLA: empty tickets → total_tickets=0", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"tickets" => []})
+        {:ok, resp} = webhook_post(flow, %{"tickets" => []})
         assert_status!(resp, 200)
         output = resp.body["output"]
         assert_eq!(output["total_tickets"], 0, "total_tickets")
@@ -52,7 +52,7 @@ defmodule E2E.Phase.SlaMonitor do
       end),
       run_test("SLA: report_generated_at is set", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "tickets" => [
               %{
                 "id" => "T1",
@@ -69,7 +69,7 @@ defmodule E2E.Phase.SlaMonitor do
         :ok
       end),
       run_test("SLA: missing tickets → 422", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"sla_thresholds" => %{}})
+        {:ok, resp} = webhook_post(flow, %{"sla_thresholds" => %{}})
         assert_status!(resp, 422)
         assert_contains!(resp.body["error"], "Payload validation failed", "error")
         :ok

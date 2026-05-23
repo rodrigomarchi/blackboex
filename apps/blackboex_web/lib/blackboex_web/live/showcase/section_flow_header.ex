@@ -12,7 +12,8 @@ defmodule BlackboexWeb.Showcase.Sections.FlowHeader do
       slug: "user-onboarding",
       status: "draft",
       id: "flow-1",
-      webhook_token: "tok_abc123def456"
+      organization_id: "00000000-0000-0000-0000-000000000001",
+      project_id: "00000000-0000-0000-0000-000000000002"
     }}
     saving={false}
     saved={false}
@@ -26,7 +27,8 @@ defmodule BlackboexWeb.Showcase.Sections.FlowHeader do
       slug: "user-onboarding",
       status: "active",
       id: "flow-1",
-      webhook_token: "tok_abc123def456"
+      organization_id: "00000000-0000-0000-0000-000000000001",
+      project_id: "00000000-0000-0000-0000-000000000002"
     }}
     saving={true}
     saved={false}
@@ -40,7 +42,8 @@ defmodule BlackboexWeb.Showcase.Sections.FlowHeader do
       slug: "user-onboarding",
       status: "active",
       id: "flow-1",
-      webhook_token: "tok_abc123def456"
+      organization_id: "00000000-0000-0000-0000-000000000001",
+      project_id: "00000000-0000-0000-0000-000000000002"
     }}
     saving={false}
     saved={true}
@@ -52,7 +55,8 @@ defmodule BlackboexWeb.Showcase.Sections.FlowHeader do
     slug: "user-onboarding",
     status: "draft",
     id: "flow-1",
-    webhook_token: "tok_abc123def456"
+    organization_id: "00000000-0000-0000-0000-000000000001",
+    project_id: "00000000-0000-0000-0000-000000000002"
   }
 
   @flow_active %{
@@ -60,7 +64,8 @@ defmodule BlackboexWeb.Showcase.Sections.FlowHeader do
     slug: "user-onboarding",
     status: "active",
     id: "flow-1",
-    webhook_token: "tok_abc123def456"
+    organization_id: "00000000-0000-0000-0000-000000000001",
+    project_id: "00000000-0000-0000-0000-000000000002"
   }
 
   def render(assigns) do
@@ -106,7 +111,8 @@ defmodule BlackboexWeb.Showcase.Sections.FlowHeader do
                 slug: "payment-retry",
                 status: "active",
                 id: "flow-2",
-                webhook_token: "tok_xyz789uvw012"
+                organization_id: "00000000-0000-0000-0000-000000000003",
+                project_id: "00000000-0000-0000-0000-000000000004"
               }
             }
             saving={false}

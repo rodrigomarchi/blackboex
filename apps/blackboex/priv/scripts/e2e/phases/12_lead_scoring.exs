@@ -8,7 +8,7 @@ defmodule E2E.Phase.LeadScoring do
     [
       run_test("Lead: qualified (email+company+budget) → success", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "name" => "Alice",
             "email" => "alice@bigcorp.com",
             "company" => "BigCorp",
@@ -24,7 +24,7 @@ defmodule E2E.Phase.LeadScoring do
       end),
       run_test("Lead: score=100 in shared_state", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "name" => "ScoreCheck",
             "email" => "sc@co.com",
             "company" => "Co",
@@ -41,7 +41,7 @@ defmodule E2E.Phase.LeadScoring do
       end),
       run_test("Lead: unqualified (email only, score=20) → fail", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "name" => "Charlie",
             "email" => "charlie@test.com"
           })
@@ -52,7 +52,7 @@ defmodule E2E.Phase.LeadScoring do
       end),
       run_test("Lead: debug stores lead data", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "name" => "DebugLead",
             "email" => "dl@test.com",
             "company" => "TestCo",
@@ -68,7 +68,7 @@ defmodule E2E.Phase.LeadScoring do
       end),
       run_test("Lead: skip_scoring bypasses scoring → success", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "name" => "SkipScore",
             "email" => "ss@test.com",
             "skip_scoring" => true
@@ -80,7 +80,7 @@ defmodule E2E.Phase.LeadScoring do
         :ok
       end),
       run_test("Lead: no email, no company, no budget → score=0 → fail", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"name" => "NoInfo"})
+        {:ok, resp} = webhook_post(flow, %{"name" => "NoInfo"})
         assert_status!(resp, 422)
         assert_contains!(resp.body["error"], "not qualified", "error mentions not qualified")
         :ok

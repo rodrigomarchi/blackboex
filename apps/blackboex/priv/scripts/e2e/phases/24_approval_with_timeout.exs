@@ -8,7 +8,7 @@ defmodule E2E.Phase.ApprovalWithTimeout do
     [
       run_test("Approval: simulate_timeout=true → escalated", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "request_title" => "Q4 Budget",
             "requester" => "alice",
             "amount" => 50_000,
@@ -24,7 +24,7 @@ defmodule E2E.Phase.ApprovalWithTimeout do
       end),
       run_test("Approval: no simulate_timeout → halted (webhook_wait)", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "request_title" => "Hardware Purchase",
             "requester" => "bob",
             "amount" => 1_500,
@@ -37,7 +37,7 @@ defmodule E2E.Phase.ApprovalWithTimeout do
       end),
       run_test("Approval: reminder_sent starts false", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "request_title" => "Software License",
             "requester" => "carol",
             "amount" => 500,
@@ -51,7 +51,7 @@ defmodule E2E.Phase.ApprovalWithTimeout do
       end),
       run_test("Approval: missing request_title → 422", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "requester" => "x",
             "amount" => 100,
             "approver_email" => "m@example.com"

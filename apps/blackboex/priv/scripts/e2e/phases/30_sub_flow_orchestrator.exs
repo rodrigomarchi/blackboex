@@ -8,7 +8,7 @@ defmodule E2E.Phase.SubFlowOrchestrator do
     [
       run_test("SubFlow: valid order with items → confirmed", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "order_id" => "e2e_sfo_001",
             "customer_id" => "e2e_cus_001",
             "items" => [%{"sku" => "WIDGET-1", "qty" => 2}],
@@ -24,7 +24,7 @@ defmodule E2E.Phase.SubFlowOrchestrator do
       end),
       run_test("SubFlow: empty items → inventory_hold", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "order_id" => "e2e_sfo_002",
             "customer_id" => "e2e_cus_002",
             "items" => [],
@@ -37,7 +37,7 @@ defmodule E2E.Phase.SubFlowOrchestrator do
       end),
       run_test("SubFlow: total_amount=0 → payment_failed (422)", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "order_id" => "e2e_sfo_003",
             "customer_id" => "e2e_cus_003",
             "items" => [%{"sku" => "X", "qty" => 1}],
@@ -50,7 +50,7 @@ defmodule E2E.Phase.SubFlowOrchestrator do
       end),
       run_test("SubFlow: payment and inventory results are maps", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "order_id" => "e2e_sfo_004",
             "customer_id" => "e2e_cus_004",
             "items" => [%{"sku" => "A", "qty" => 1}],
@@ -72,7 +72,7 @@ defmodule E2E.Phase.SubFlowOrchestrator do
       end),
       run_test("SubFlow: missing order_id → 422", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "customer_id" => "e2e_cus_x",
             "items" => [],
             "total_amount" => 100

@@ -157,7 +157,7 @@ plug Plug.Parsers,
 | completed | `/setup`, `/setup/...` | HTTP 404, halted |
 | completed | anything else | pass-through |
 | pending | `/setup`, `/setup/...` | pass-through (wizard reachable) |
-| pending | `/api/...`, `/p/...`, `/webhook/...`, `/assets/...`, `/dev/...` | pass-through (API + assets unaffected) |
+| pending | `/api/...`, `/p/...`, `/webhooks/...`, `/assets/...`, `/dev/...` | pass-through (API + assets unaffected) |
 | pending | anything else | redirect to `/setup`, halted |
 
 **Conn assigns added:** none.

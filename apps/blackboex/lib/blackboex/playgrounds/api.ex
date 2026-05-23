@@ -15,8 +15,9 @@ defmodule Blackboex.Playgrounds.Api do
 
       alias Blackboex.Playgrounds.Api
 
-      # Call a flow by its webhook token
-      {:ok, result} = Api.call_flow("abc123token", %{"name" => "Alice"})
+      # Call a flow by its public reference
+      {:ok, result} =
+        Api.call_flow("org-id", "project-id", "my-flow", %{"name" => "Alice"})
 
       # Call a project API
       {:ok, result} = Api.call_api("my-org", "my-project", "my-api", %{"key" => "val"}, "api-key-here")
@@ -24,9 +25,11 @@ defmodule Blackboex.Playgrounds.Api do
 
   alias Blackboex.Playgrounds.Http
 
-  @spec call_flow(String.t(), map()) :: {:ok, map()} | {:error, String.t()}
-  def call_flow(webhook_token, input \\ %{}) when is_binary(webhook_token) do
-    url = "#{base_url()}/webhook/#{webhook_token}"
+  @spec call_flow(String.t(), String.t(), String.t(), map()) ::
+          {:ok, map()} | {:error, String.t()}
+  def call_flow(org_id, project_id, flow_slug, input \\ %{})
+      when is_binary(org_id) and is_binary(project_id) and is_binary(flow_slug) do
+    url = "#{base_url()}/webhooks/flows/#{org_id}/#{project_id}/#{flow_slug}"
 
     case Http.post(url, Jason.encode!(input), [{"content-type", "application/json"}]) do
       {:ok, %{status: status, body: body}} when status in 200..299 ->

@@ -10,7 +10,7 @@ defmodule E2E.Phase.AllNodesDemo do
     results = [
       run_test("AllNodes: auto-approve with items", fn ->
         {:ok, resp} =
-          webhook_post(demo_flow.webhook_token, %{
+          webhook_post(demo_flow, %{
             "name" => "Demo",
             "email" => "demo@test.com",
             "items" => ["alpha", "beta", "gamma"],
@@ -31,7 +31,7 @@ defmodule E2E.Phase.AllNodesDemo do
       end),
       run_test("AllNodes: auto-approve empty items", fn ->
         {:ok, resp} =
-          webhook_post(demo_flow.webhook_token, %{
+          webhook_post(demo_flow, %{
             "name" => "Empty",
             "needs_approval" => false
           })
@@ -42,7 +42,7 @@ defmodule E2E.Phase.AllNodesDemo do
       end),
       run_test("AllNodes: execution has node records for all executed nodes", fn ->
         {:ok, resp} =
-          webhook_post(demo_flow.webhook_token, %{
+          webhook_post(demo_flow, %{
             "name" => "NodeCheck",
             "email" => "check@test.com",
             "items" => ["x"],
@@ -100,7 +100,7 @@ defmodule E2E.Phase.AllNodesDemo do
       Blackboex.Flows.update_definition(flow, %{definition | "nodes" => patched_nodes})
 
     {:ok, flow} = Blackboex.Flows.activate_flow(flow)
-    IO.puts("  Created+activated: #{flow.name} (token: #{flow.webhook_token})")
+    IO.puts("  Created+activated: #{flow.name} (token: #{flow})")
     flow
   end
 end

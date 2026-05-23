@@ -42,6 +42,14 @@ defmodule Blackboex.FlowExecutions do
     |> Repo.one()
   end
 
+  @spec get_execution_for_flow(Ecto.UUID.t(), Ecto.UUID.t()) :: FlowExecution.t() | nil
+  def get_execution_for_flow(flow_id, id) do
+    flow_id
+    |> FlowExecutionQueries.by_flow_and_id(id)
+    |> FlowExecutionQueries.with_node_executions()
+    |> Repo.one()
+  end
+
   @spec list_executions_for_flow(Ecto.UUID.t()) :: [FlowExecution.t()]
   def list_executions_for_flow(flow_id) do
     flow_id |> FlowExecutionQueries.list_for_flow() |> Repo.all()
@@ -94,14 +102,14 @@ defmodule Blackboex.FlowExecutions do
     |> Repo.update()
   end
 
-  @spec get_halted_execution_by_token(String.t(), String.t()) :: FlowExecution.t() | nil
-  def get_halted_execution_by_token(token, event_type) do
+  @spec get_halted_execution_for_flow(Ecto.UUID.t(), Ecto.UUID.t(), String.t()) ::
+          FlowExecution.t() | nil
+  def get_halted_execution_for_flow(flow_id, execution_id, event_type) do
     from(e in FlowExecution,
-      join: f in assoc(e, :flow),
-      where: f.webhook_token == ^token,
+      where: e.flow_id == ^flow_id,
+      where: e.id == ^execution_id,
       where: e.status == "halted",
       where: e.wait_event_type == ^event_type,
-      order_by: [desc: e.inserted_at],
       limit: 1,
       preload: [:flow]
     )

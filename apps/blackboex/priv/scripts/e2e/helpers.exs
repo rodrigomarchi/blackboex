@@ -23,7 +23,7 @@ defmodule E2E.Helpers do
     end
   end
 
-  def webhook_post(token, body, opts \\ []) do
+  def webhook_post(flow, body, opts \\ []) do
     finch = Keyword.get(opts, :finch, nil)
 
     req_opts =
@@ -34,7 +34,10 @@ defmodule E2E.Helpers do
       ]
       |> then(fn o -> if finch, do: Keyword.put(o, :finch, finch), else: o end)
 
-    Req.post("#{@base_url}/webhook/#{token}", req_opts)
+    Req.post(
+      "#{@base_url}/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}",
+      req_opts
+    )
   end
 
   def run_test(name, fun) do
@@ -118,7 +121,7 @@ defmodule E2E.Helpers do
       )
 
     {:ok, flow} = Blackboex.Flows.activate_flow(flow)
-    IO.puts("  Created+activated: #{flow.name} (token: #{flow.webhook_token})")
+    IO.puts("  Created+activated: #{flow.name} (#{flow.organization_id}/#{flow.project_id}/#{flow.slug})")
     flow
   end
 end

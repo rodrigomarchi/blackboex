@@ -7,7 +7,7 @@ defmodule E2E.Phase.HttpEnrichment do
 
     [
       run_test("HTTP: fetches from httpbin with query interpolation", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"query" => "test_value"})
+        {:ok, resp} = webhook_post(flow, %{"query" => "test_value"})
         assert_status!(resp, 200)
         output = resp.body["output"]
         assert_eq!(output["http_status"], 200, "http_status")
@@ -16,13 +16,13 @@ defmodule E2E.Phase.HttpEnrichment do
         :ok
       end),
       run_test("HTTP: different query value", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"query" => "hello_world"})
+        {:ok, resp} = webhook_post(flow, %{"query" => "hello_world"})
         assert_status!(resp, 200)
         assert_contains!(resp.body["output"]["response_url"], "hello_world", "URL contains query")
         :ok
       end),
       run_test("HTTP: spaces in query are URL-encoded", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"query" => "foo bar"})
+        {:ok, resp} = webhook_post(flow, %{"query" => "foo bar"})
         assert_status!(resp, 200)
         assert_eq!(resp.body["output"]["http_status"], 200, "http_status")
         :ok

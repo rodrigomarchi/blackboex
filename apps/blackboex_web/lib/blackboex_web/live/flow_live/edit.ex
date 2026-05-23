@@ -572,24 +572,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
     end
   end
 
-  # ── Webhook Token ───────────────────────────────────────────────────────
-
-  @impl true
-  def handle_event("regenerate_token", _params, socket) do
-    flow = socket.assigns.flow
-
-    case Flows.regenerate_webhook_token(flow) do
-      {:ok, updated_flow} ->
-        {:noreply,
-         socket
-         |> assign(flow: updated_flow)
-         |> put_flash(:info, "Webhook token regenerated.")}
-
-      {:error, _} ->
-        {:noreply, put_flash(socket, :error, "Could not regenerate token.")}
-    end
-  end
-
   # ── Activation ──────────────────────────────────────────────────────────
 
   @impl true

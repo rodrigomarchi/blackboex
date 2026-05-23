@@ -8,7 +8,7 @@ defmodule E2E.Phase.ApprovalWorkflow do
     [
       run_test("Approval: auto-approve (amount < threshold)", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "request" => "Buy supplies",
             "amount" => 50,
             "auto_approve_below" => 100
@@ -23,7 +23,7 @@ defmodule E2E.Phase.ApprovalWorkflow do
       end),
       run_test("Approval: auto-approve (no threshold = always auto)", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "request" => "Small purchase",
             "amount" => 1000
           })
@@ -34,7 +34,7 @@ defmodule E2E.Phase.ApprovalWorkflow do
       end),
       run_test("Approval: halts when amount >= threshold (returns halted status)", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "request" => "Big purchase",
             "amount" => 500,
             "auto_approve_below" => 100
@@ -43,11 +43,16 @@ defmodule E2E.Phase.ApprovalWorkflow do
         assert_status!(resp, 200)
         assert_eq!(resp.body["status"], "halted", "status")
         assert_present!(resp.body["execution_id"], "execution_id")
-        assert_contains!(resp.body["resume_url"], flow.webhook_token, "resume_url has token")
+        assert_contains!(
+          resp.body["resume_url"],
+          "/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}/executions/#{resp.body["execution_id"]}/resume/",
+          "resume_url has canonical flow reference"
+        )
+
         :ok
       end),
       run_test("Approval: missing required field", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"amount" => 10})
+        {:ok, resp} = webhook_post(flow, %{"amount" => 10})
         # After a halt, connections may reset. Use a fresh request.
         assert_status!(resp, 422)
         assert_contains!(resp.body["error"], "Payload validation failed", "error")

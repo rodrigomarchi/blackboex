@@ -8,7 +8,7 @@ defmodule E2E.Phase.AdvancedFeatures do
     [
       run_test("AdvFeat: valid data → success path", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{"name" => "Rodrigo", "email" => "r@test.com"})
+          webhook_post(flow, %{"name" => "Rodrigo", "email" => "r@test.com"})
 
         assert_status!(resp, 200)
         output = resp.body["output"]
@@ -17,7 +17,7 @@ defmodule E2E.Phase.AdvancedFeatures do
         :ok
       end),
       run_test("AdvFeat: strict mode without email → fail node", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"name" => "Test", "strict_mode" => true})
+        {:ok, resp} = webhook_post(flow, %{"name" => "Test", "strict_mode" => true})
         assert_status!(resp, 422)
         assert_contains!(resp.body["error"], "Validation failed", "error message")
         assert_contains!(resp.body["error"], "email required in strict mode", "mentions email")
@@ -26,7 +26,7 @@ defmodule E2E.Phase.AdvancedFeatures do
       run_test("AdvFeat: skip_validation=true bypasses validation", fn ->
         # strict_mode=true + no email, but skip_validation=true → skips → success
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "name" => "Skip",
             "strict_mode" => true,
             "skip_validation" => true
@@ -39,7 +39,7 @@ defmodule E2E.Phase.AdvancedFeatures do
       end),
       run_test("AdvFeat: debug node stores data in shared_state", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{"name" => "DebugMe", "email" => "d@test.com"})
+          webhook_post(flow, %{"name" => "DebugMe", "email" => "d@test.com"})
 
         assert_status!(resp, 200)
         exec = Blackboex.FlowExecutions.get_execution(resp.body["execution_id"])
@@ -49,7 +49,7 @@ defmodule E2E.Phase.AdvancedFeatures do
         :ok
       end),
       run_test("AdvFeat: execution has debug + condition + end node records", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"name" => "NodeCheck"})
+        {:ok, resp} = webhook_post(flow, %{"name" => "NodeCheck"})
         assert_status!(resp, 200)
         exec = Blackboex.FlowExecutions.get_execution(resp.body["execution_id"])
         node_types = Enum.map(exec.node_executions, & &1.node_type) |> MapSet.new()

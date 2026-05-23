@@ -26,7 +26,7 @@ defmodule E2E.Phase.StressTest do
       |> Task.async_stream(
         fn i ->
           payload = Enum.at(payloads, rem(i, length(payloads)))
-          {i, webhook_post(flow.webhook_token, payload)}
+          {i, webhook_post(flow, payload)}
         end,
         max_concurrency: @stress_concurrency,
         timeout: 60_000,

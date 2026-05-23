@@ -1,7 +1,7 @@
 defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
   @moduledoc """
   Top header bar for the flow editor.
-  Shows flow name, status, webhook URL, and action buttons.
+  Shows flow name, public webhook URL, and action buttons.
   """
 
   use BlackboexWeb, :html
@@ -62,11 +62,10 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
       </div>
 
       <div class="flex items-center gap-2">
-        <%!-- Webhook URL --%>
         <div class="hidden md:flex items-center gap-1 rounded border bg-muted/50 px-2 py-1">
           <.icon name="hero-link-mini" class="size-3.5 text-accent-emerald shrink-0" />
           <span class="text-2xs text-muted-foreground font-mono truncate max-w-[200px]">
-            /webhook/{String.slice(@flow.webhook_token, 0..7)}...
+            /webhooks/flows/{@flow.organization_id}/{@flow.project_id}/{@flow.slug}
           </span>
           <.button
             variant="ghost-muted"
@@ -75,15 +74,6 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
             title="Copy webhook URL"
           >
             <.icon name="hero-clipboard-document" class="size-3.5 text-accent-sky" />
-          </.button>
-          <.button
-            variant="ghost-muted"
-            size="icon-xs"
-            phx-click="request_confirm"
-            phx-value-action="regenerate_token"
-            title="Regenerate token"
-          >
-            <.icon name="hero-arrow-path" class="size-3.5 text-accent-amber" />
           </.button>
         </div>
 
@@ -123,6 +113,7 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
   end
 
   defp webhook_url(flow) do
-    BlackboexWeb.Endpoint.url() <> "/webhook/#{flow.webhook_token}"
+    BlackboexWeb.Endpoint.url() <>
+      "/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}"
   end
 end

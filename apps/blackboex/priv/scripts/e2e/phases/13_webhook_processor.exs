@@ -8,7 +8,7 @@ defmodule E2E.Phase.WebhookProcessor do
     [
       run_test("Webhook: order.created → order processed", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "event_type" => "order.created",
             "payload" => %{"id" => "ORD-001", "amount" => 99.90},
             "timestamp" => "2026-04-10T12:00:00Z"
@@ -22,7 +22,7 @@ defmodule E2E.Phase.WebhookProcessor do
       end),
       run_test("Webhook: payment.received → payment processed", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "event_type" => "payment.received",
             "payload" => %{"id" => "PAY-001"},
             "timestamp" => "2026-04-10T12:00:00Z"
@@ -37,7 +37,7 @@ defmodule E2E.Phase.WebhookProcessor do
       end),
       run_test("Webhook: unknown event → fail node", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "event_type" => "invoice.voided",
             "timestamp" => "2026-04-10T12:00:00Z"
           })
@@ -48,7 +48,7 @@ defmodule E2E.Phase.WebhookProcessor do
       end),
       run_test("Webhook: test event skips validation → order path", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "event_type" => "test",
             "payload" => %{"id" => "TEST-001"}
           })
@@ -60,7 +60,7 @@ defmodule E2E.Phase.WebhookProcessor do
       end),
       run_test("Webhook: debug stores event info", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "event_type" => "order.created",
             "payload" => %{"id" => "DBG-001"},
             "timestamp" => "2026-04-10"
@@ -74,7 +74,7 @@ defmodule E2E.Phase.WebhookProcessor do
       end),
       run_test("Webhook: order path includes delay node", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "event_type" => "order.created",
             "payload" => %{"id" => "DLY-001"}
           })
@@ -86,7 +86,7 @@ defmodule E2E.Phase.WebhookProcessor do
         :ok
       end),
       run_test("Webhook: missing event_type → schema validation error", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"payload" => %{"id" => "1"}})
+        {:ok, resp} = webhook_post(flow, %{"payload" => %{"id" => "1"}})
         assert_status!(resp, 422)
         assert_contains!(resp.body["error"], "Payload validation failed", "error")
         assert_contains!(resp.body["error"], "event_type", "mentions event_type")

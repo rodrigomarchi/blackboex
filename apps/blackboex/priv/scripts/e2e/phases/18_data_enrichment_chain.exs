@@ -7,7 +7,7 @@ defmodule E2E.Phase.DataEnrichmentChain do
 
     [
       run_test("Enrichment: primary source found", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"email" => "alice@co.com"})
+        {:ok, resp} = webhook_post(flow, %{"email" => "alice@co.com"})
         assert_status!(resp, 200)
         output = resp.body["output"]
         assert_eq!(output["source"], "primary", "source")
@@ -16,7 +16,7 @@ defmodule E2E.Phase.DataEnrichmentChain do
         :ok
       end),
       run_test("Enrichment: fallback source", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"email" => "fallback_user@co.com"})
+        {:ok, resp} = webhook_post(flow, %{"email" => "fallback_user@co.com"})
         assert_status!(resp, 200)
         output = resp.body["output"]
         assert_eq!(output["source"], "fallback", "source")
@@ -25,7 +25,7 @@ defmodule E2E.Phase.DataEnrichmentChain do
         :ok
       end),
       run_test("Enrichment: missing email → 422", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"name" => "X"})
+        {:ok, resp} = webhook_post(flow, %{"name" => "X"})
         assert_status!(resp, 422)
         assert_contains!(resp.body["error"], "Payload validation failed", "error")
         :ok

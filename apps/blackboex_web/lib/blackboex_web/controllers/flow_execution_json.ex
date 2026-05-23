@@ -6,25 +6,9 @@ defmodule BlackboexWeb.FlowExecutionJSON do
   alias Blackboex.FlowExecutions.FlowExecution
   alias Blackboex.FlowExecutions.NodeExecution
 
-  @spec index([FlowExecution.t()]) :: map()
-  def index(executions) do
-    %{data: Enum.map(executions, &execution_summary/1)}
-  end
-
   @spec show(FlowExecution.t()) :: map()
   def show(execution) do
     %{data: execution_detail(execution)}
-  end
-
-  defp execution_summary(%FlowExecution{} = exec) do
-    %{
-      id: exec.id,
-      flow_id: exec.flow_id,
-      status: exec.status,
-      duration_ms: exec.duration_ms,
-      inserted_at: exec.inserted_at,
-      finished_at: exec.finished_at
-    }
   end
 
   defp execution_detail(%FlowExecution{} = exec) do

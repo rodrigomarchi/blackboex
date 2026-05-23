@@ -37,22 +37,22 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
     flow
   end
 
-  defp webhook_post(conn, token, payload) do
+  defp webhook_post(conn, flow, payload) do
     conn
     |> put_req_header("content-type", "application/json")
-    |> post("/webhook/#{token}", payload)
+    |> post("/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}", payload)
   end
 
   # ── Support Ticket Router ───────────────────────────────────
 
-  describe "POST /webhook/:token — support_ticket_router" do
+  describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — support_ticket_router" do
     setup do
       %{flow: create_active_flow("support_ticket_router")}
     end
 
     test "critical bug report → escalated", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "subject" => "App crash",
           "body" => "Error 500 in production",
           "sender_email" => "user@test.com",
@@ -69,7 +69,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
     test "billing normal priority → queued", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "subject" => "Invoice question",
           "body" => "Wrong charge on my account",
           "sender_email" => "user@test.com",
@@ -84,7 +84,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
     test "low urgency general → backlog", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "subject" => "How to",
           "body" => "Question about features",
           "sender_email" => "user@test.com",
@@ -100,7 +100,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
     test "auto-detect engineering from bug keyword", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "subject" => "Bug found",
           "body" => "crash on login",
           "sender_email" => "user@test.com"
@@ -112,7 +112,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
     test "missing subject → 422", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "body" => "test",
           "sender_email" => "u@test.com"
         })
@@ -125,14 +125,14 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
   # ── Escalation Approval ─────────────────────────────────────
 
-  describe "POST /webhook/:token — escalation_approval" do
+  describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — escalation_approval" do
     setup do
       %{flow: create_active_flow("escalation_approval")}
     end
 
     test "below threshold → auto_approved", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "request" => "Office supplies",
           "amount" => 50,
           "requester" => "alice",
@@ -148,7 +148,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
     test "above threshold → halts on webhook_wait", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "request" => "New laptop",
           "amount" => 5000,
           "requester" => "bob",
@@ -162,7 +162,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
     test "no threshold → auto_approved (threshold 0)", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "request" => "Small thing",
           "amount" => 50,
           "requester" => "carol"
@@ -174,7 +174,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
     test "missing request → 422", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "amount" => 100,
           "requester" => "dave"
         })
@@ -186,7 +186,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
   # ── Data Enrichment Chain ───────────────────────────────────
 
-  describe "POST /webhook/:token — data_enrichment_chain" do
+  describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — data_enrichment_chain" do
     setup do
       %{flow: create_active_flow("data_enrichment_chain")}
     end
@@ -194,7 +194,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
     @tag :external_http
     test "primary source found", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "email" => "alice@company.com"
         })
 
@@ -208,7 +208,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
     @tag :external_http
     test "fallback source used when primary misses", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "email" => "fallback_user@company.com"
         })
 
@@ -221,7 +221,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
     test "missing email → 422", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{"name" => "Alice"})
+        webhook_post(build_conn(), flow, %{"name" => "Alice"})
 
       resp = json_response(conn, 422)
       assert resp["error"] =~ "Payload validation failed"
@@ -230,7 +230,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
   # ── Incident Alert Pipeline ─────────────────────────────────
 
-  describe "POST /webhook/:token — incident_alert_pipeline" do
+  describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — incident_alert_pipeline" do
     setup do
       %{flow: create_active_flow("incident_alert_pipeline")}
     end
@@ -238,7 +238,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
     @tag :external_http
     test "critical alert → ticket + notify", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "alert_name" => "DB Down",
           "severity" => "critical",
           "source" => "prometheus"
@@ -253,7 +253,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
     test "warning alert stays in warning branch", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "alert_name" => "High CPU",
           "severity" => "warning",
           "source" => "datadog"
@@ -265,7 +265,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
     test "info alert → info branch", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "alert_name" => "Deploy complete",
           "severity" => "info",
           "source" => "ci"
@@ -277,7 +277,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
     test "duplicate alert skipped", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "alert_name" => "DB Down",
           "severity" => "critical",
           "source" => "prometheus",
@@ -291,7 +291,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
     test "debug stores alert info in shared_state", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "alert_name" => "Test",
           "severity" => "info",
           "source" => "test"
@@ -304,7 +304,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
     test "missing alert_name → 422", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "severity" => "info",
           "source" => "ci"
         })
@@ -316,14 +316,14 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
   # ── Customer Onboarding ─────────────────────────────────────
 
-  describe "POST /webhook/:token — customer_onboarding" do
+  describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — customer_onboarding" do
     setup do
       %{flow: create_active_flow("customer_onboarding")}
     end
 
     test "enterprise customer completes onboarding", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "customer_name" => "Alice",
           "email" => "alice@co.com",
           "plan" => "enterprise"
@@ -339,7 +339,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
     test "inactive free customer gets nudge", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "customer_name" => "Bob",
           "email" => "bob@co.com",
           "plan" => "free"
@@ -354,7 +354,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
     test "already_active flag short-circuits to active", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "customer_name" => "Carol",
           "email" => "c@co.com",
           "plan" => "free",
@@ -367,7 +367,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
     test "missing customer_name → 422", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "email" => "x@test.com",
           "plan" => "free"
         })
@@ -379,14 +379,14 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
   # ── Webhook Idempotent ──────────────────────────────────────
 
-  describe "POST /webhook/:token — webhook_idempotent" do
+  describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — webhook_idempotent" do
     setup do
       %{flow: create_active_flow("webhook_idempotent")}
     end
 
     test "valid signature + new event → processed", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "event_id" => "evt_001",
           "event_type" => "order.created",
           "signature" => "valid_abc"
@@ -402,7 +402,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
     test "valid signature + duplicate → ack without processing", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "event_id" => "dup_001",
           "event_type" => "order.created",
           "signature" => "valid_abc"
@@ -416,7 +416,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
     test "invalid signature → fail 422", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "event_id" => "evt_002",
           "event_type" => "order.created",
           "signature" => "invalid_xyz"
@@ -428,7 +428,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
     test "no signature (nil) → treated as valid", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "event_id" => "evt_003",
           "event_type" => "test"
         })
@@ -439,7 +439,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
     test "missing event_id → 422", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{"event_type" => "test"})
+        webhook_post(build_conn(), flow, %{"event_type" => "test"})
 
       resp = json_response(conn, 422)
       assert resp["error"] =~ "Payload validation failed"
@@ -448,14 +448,14 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
   # ── Abandoned Cart Recovery ─────────────────────────────────
 
-  describe "POST /webhook/:token — abandoned_cart_recovery" do
+  describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — abandoned_cart_recovery" do
     setup do
       %{flow: create_active_flow("abandoned_cart_recovery")}
     end
 
     test "large cart → 15% discount and full recovery sequence", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "customer_name" => "Alice",
           "customer_email" => "a@shop.com",
           "cart_total" => 15_000
@@ -471,7 +471,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
     test "already purchased → skip recovery", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "customer_name" => "Bob",
           "customer_email" => "b@shop.com",
           "cart_total" => 5000,
@@ -486,7 +486,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
     test "medium cart → 10% discount", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "customer_name" => "Carol",
           "customer_email" => "c@shop.com",
           "cart_total" => 7500
@@ -498,7 +498,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
     test "small cart → 5% discount", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "customer_name" => "Dave",
           "customer_email" => "d@shop.com",
           "cart_total" => 2000
@@ -510,7 +510,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
     test "missing customer_name → 422", %{flow: flow} do
       conn =
-        webhook_post(build_conn(), flow.webhook_token, %{
+        webhook_post(build_conn(), flow, %{
           "customer_email" => "x@shop.com",
           "cart_total" => 100
         })

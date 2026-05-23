@@ -359,11 +359,24 @@ defmodule Blackboex.Projects.Samples do
   end
 
   defp render_playground_code(code, flow_by_uuid) do
-    Regex.replace(~r/\{\{flow:([0-9a-f-]+):webhook_token\}\}/, code, fn _match, sample_uuid ->
-      case Map.get(flow_by_uuid, sample_uuid) do
-        %{webhook_token: token} when is_binary(token) -> token
-        _ -> "FLOW_TOKEN_NOT_FOUND"
+    Regex.replace(
+      ~r/\{\{flow:([0-9a-f-]+):(org_id|project_id|flow_slug)\}\}/,
+      code,
+      fn _match, sample_uuid, field ->
+        flow_by_uuid
+        |> Map.get(sample_uuid)
+        |> render_flow_field(field)
       end
-    end)
+    )
   end
+
+  defp render_flow_field(%{organization_id: organization_id}, "org_id")
+       when is_binary(organization_id),
+       do: organization_id
+
+  defp render_flow_field(%{project_id: project_id}, "project_id") when is_binary(project_id),
+    do: project_id
+
+  defp render_flow_field(%{slug: slug}, "flow_slug") when is_binary(slug), do: slug
+  defp render_flow_field(_flow, field), do: "FLOW_#{String.upcase(field)}_NOT_FOUND"
 end

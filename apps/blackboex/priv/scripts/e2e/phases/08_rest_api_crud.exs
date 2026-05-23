@@ -8,7 +8,7 @@ defmodule E2E.Phase.RestApiCrud do
     [
       run_test("CRUD: POST creates resource, GET reads back", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "title" => "E2E Test Post",
             "body" => "Testing flow HTTP CRUD",
             "userId" => 1
@@ -27,7 +27,7 @@ defmodule E2E.Phase.RestApiCrud do
       end),
       run_test("CRUD: body_template interpolates state values", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "title" => "Interpolation Test",
             "body" => "Check body template",
             "userId" => 42
@@ -39,7 +39,7 @@ defmodule E2E.Phase.RestApiCrud do
         :ok
       end),
       run_test("CRUD: missing required field", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"title" => "No body"})
+        {:ok, resp} = webhook_post(flow, %{"title" => "No body"})
         assert_status!(resp, 422)
         assert_contains!(resp.body["error"], "Payload validation failed", "error")
         :ok

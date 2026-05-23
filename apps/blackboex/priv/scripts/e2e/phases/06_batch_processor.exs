@@ -7,7 +7,7 @@ defmodule E2E.Phase.BatchProcessor do
 
     [
       run_test("Batch: fetch 5 posts and process each", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"limit" => 5})
+        {:ok, resp} = webhook_post(flow, %{"limit" => 5})
         assert_status!(resp, 200)
         output = resp.body["output"]
         assert_eq!(output["total_posts"], 5, "total_posts")
@@ -16,7 +16,7 @@ defmodule E2E.Phase.BatchProcessor do
         :ok
       end),
       run_test("Batch: fetch 10 posts", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"limit" => 10})
+        {:ok, resp} = webhook_post(flow, %{"limit" => 10})
         assert_status!(resp, 200)
         output = resp.body["output"]
         assert_eq!(output["total_posts"], 10, "total_posts")
@@ -24,7 +24,7 @@ defmodule E2E.Phase.BatchProcessor do
         :ok
       end),
       run_test("Batch: default limit (no param)", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{})
+        {:ok, resp} = webhook_post(flow, %{})
         assert_status!(resp, 200)
         output = resp.body["output"]
         # Default limit is 5
@@ -32,7 +32,7 @@ defmodule E2E.Phase.BatchProcessor do
         :ok
       end),
       run_test("Batch: limit=1 single post", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"limit" => 1})
+        {:ok, resp} = webhook_post(flow, %{"limit" => 1})
         assert_status!(resp, 200)
         output = resp.body["output"]
         assert_eq!(output["total_posts"], 1, "total_posts")

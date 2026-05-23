@@ -8,7 +8,7 @@ defmodule E2E.Phase.AbandonedCartRecovery do
     [
       run_test("Cart: large cart → 15% + full recovery", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "customer_name" => "Alice",
             "customer_email" => "a@shop.com",
             "cart_total" => 15_000
@@ -23,7 +23,7 @@ defmodule E2E.Phase.AbandonedCartRecovery do
       end),
       run_test("Cart: already purchased → skip", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "customer_name" => "Bob",
             "customer_email" => "b@shop.com",
             "cart_total" => 5000,
@@ -37,7 +37,7 @@ defmodule E2E.Phase.AbandonedCartRecovery do
       end),
       run_test("Cart: medium cart → 10% discount", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "customer_name" => "Carol",
             "customer_email" => "c@shop.com",
             "cart_total" => 7500
@@ -49,7 +49,7 @@ defmodule E2E.Phase.AbandonedCartRecovery do
       end),
       run_test("Cart: small cart → 5% discount", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "customer_name" => "Dave",
             "customer_email" => "d@shop.com",
             "cart_total" => 2000
@@ -61,7 +61,7 @@ defmodule E2E.Phase.AbandonedCartRecovery do
       end),
       run_test("Cart: missing customer_name → 422", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "customer_email" => "x@shop.com",
             "cart_total" => 100
           })

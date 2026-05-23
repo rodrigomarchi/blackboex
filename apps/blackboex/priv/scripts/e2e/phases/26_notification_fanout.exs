@@ -8,7 +8,7 @@ defmodule E2E.Phase.NotificationFanout do
     [
       run_test("Fanout: critical → 3 channels", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "event_type" => "alert",
             "title" => "DB Down",
             "message" => "Primary DB unreachable",
@@ -23,7 +23,7 @@ defmodule E2E.Phase.NotificationFanout do
       end),
       run_test("Fanout: high → 2 channels", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "event_type" => "alert",
             "title" => "High CPU",
             "message" => "CPU at 95%",
@@ -36,7 +36,7 @@ defmodule E2E.Phase.NotificationFanout do
       end),
       run_test("Fanout: medium → 1 channel", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "event_type" => "deploy",
             "title" => "Deploy done",
             "message" => "v1.2.3 deployed",
@@ -49,7 +49,7 @@ defmodule E2E.Phase.NotificationFanout do
       end),
       run_test("Fanout: results have status=sent", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "event_type" => "alert",
             "title" => "Critical",
             "message" => "System down",
@@ -67,7 +67,7 @@ defmodule E2E.Phase.NotificationFanout do
       end),
       run_test("Fanout: missing severity → 422", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "event_type" => "deploy",
             "title" => "Test",
             "message" => "msg"

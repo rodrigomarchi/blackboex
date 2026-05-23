@@ -8,7 +8,7 @@ defmodule E2E.Phase.EscalationApproval do
     [
       run_test("Escalation: below threshold → auto_approved", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "request" => "Supplies",
             "amount" => 50,
             "requester" => "alice",
@@ -23,7 +23,7 @@ defmodule E2E.Phase.EscalationApproval do
       end),
       run_test("Escalation: above threshold → halted", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "request" => "Big laptop",
             "amount" => 5000,
             "requester" => "bob",
@@ -36,7 +36,7 @@ defmodule E2E.Phase.EscalationApproval do
       end),
       run_test("Escalation: missing request → 422", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "amount" => 10,
             "requester" => "carol"
           })

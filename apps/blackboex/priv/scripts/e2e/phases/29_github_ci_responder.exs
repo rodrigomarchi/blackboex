@@ -8,7 +8,7 @@ defmodule E2E.Phase.GithubCiResponder do
     [
       run_test("CI: build_failed → ticket_created", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "event_type" => "build_failed",
             "repository" => "myorg/api",
             "branch" => "main",
@@ -24,7 +24,7 @@ defmodule E2E.Phase.GithubCiResponder do
       end),
       run_test("CI: pr_merged → merge_notified", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "event_type" => "pr_merged",
             "repository" => "myorg/api",
             "branch" => "feature/auth",
@@ -38,7 +38,7 @@ defmodule E2E.Phase.GithubCiResponder do
       end),
       run_test("CI: deployment_success → deploy_triggered", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "event_type" => "deployment_success",
             "repository" => "myorg/api",
             "branch" => "main",
@@ -53,7 +53,7 @@ defmodule E2E.Phase.GithubCiResponder do
       end),
       run_test("CI: pr_opened → pr_acknowledged", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "event_type" => "pr_opened",
             "repository" => "myorg/api",
             "branch" => "feature/new-ui",
@@ -67,7 +67,7 @@ defmodule E2E.Phase.GithubCiResponder do
       end),
       run_test("CI: missing repository → 422", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "event_type" => "build_failed",
             "branch" => "main",
             "actor" => "ci"

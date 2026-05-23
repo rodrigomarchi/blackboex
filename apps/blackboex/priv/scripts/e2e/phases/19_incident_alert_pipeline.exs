@@ -8,7 +8,7 @@ defmodule E2E.Phase.IncidentAlertPipeline do
     [
       run_test("Incident: critical → ticket + notify", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "alert_name" => "DB Down",
             "severity" => "critical",
             "source" => "prometheus"
@@ -22,7 +22,7 @@ defmodule E2E.Phase.IncidentAlertPipeline do
       end),
       run_test("Incident: warning alert", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "alert_name" => "High CPU",
             "severity" => "warning",
             "source" => "datadog"
@@ -34,7 +34,7 @@ defmodule E2E.Phase.IncidentAlertPipeline do
       end),
       run_test("Incident: info alert", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "alert_name" => "Deploy",
             "severity" => "info",
             "source" => "ci"
@@ -46,7 +46,7 @@ defmodule E2E.Phase.IncidentAlertPipeline do
       end),
       run_test("Incident: duplicate skipped", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "alert_name" => "DB Down",
             "severity" => "critical",
             "source" => "prometheus",
@@ -59,7 +59,7 @@ defmodule E2E.Phase.IncidentAlertPipeline do
       end),
       run_test("Incident: missing alert_name → 422", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "severity" => "info",
             "source" => "ci"
           })

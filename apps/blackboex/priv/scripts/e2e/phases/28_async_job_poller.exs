@@ -8,7 +8,7 @@ defmodule E2E.Phase.AsyncJobPoller do
     [
       run_test("Poller: complete_immediately → poll_count=1", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "job_type" => "transcoding",
             "input_url" => "https://example.com/video.mp4",
             "simulate_job_id" => "complete_immediately"
@@ -23,7 +23,7 @@ defmodule E2E.Phase.AsyncJobPoller do
       end),
       run_test("Poller: normal job → completes on poll 2", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "job_type" => "ml_inference",
             "input_url" => "https://example.com/data.json"
           })
@@ -36,7 +36,7 @@ defmodule E2E.Phase.AsyncJobPoller do
       end),
       run_test("Poller: fail_on_poll → 422", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "job_type" => "report",
             "input_url" => "https://example.com/input.csv",
             "simulate_job_id" => "fail_on_poll"
@@ -48,7 +48,7 @@ defmodule E2E.Phase.AsyncJobPoller do
       end),
       run_test("Poller: job_id stored in output", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "job_type" => "transcoding",
             "input_url" => "https://example.com/vid.mp4",
             "simulate_job_id" => "complete_immediately"
@@ -59,7 +59,7 @@ defmodule E2E.Phase.AsyncJobPoller do
         :ok
       end),
       run_test("Poller: missing input_url → 422", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"job_type" => "transcoding"})
+        {:ok, resp} = webhook_post(flow, %{"job_type" => "transcoding"})
         assert_status!(resp, 422)
         assert_contains!(resp.body["error"], "Payload validation failed", "error")
         :ok

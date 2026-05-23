@@ -63,7 +63,7 @@ defmodule E2E.Phase.StressSuite do
         []
       else
         flow = create_and_activate_template(template_id, "E2E Stress #{name}", user, org)
-        [stress_flow(name, mod, flow.webhook_token, requests, concurrency)]
+        [stress_flow(name, mod, flow, requests, concurrency)]
       end
     end)
   end
@@ -99,7 +99,7 @@ defmodule E2E.Phase.StressSuite do
             {name, mod, nil}
           else
             flow = create_and_activate_template(template_id, "E2E FullStress #{name}", user, org)
-            {name, mod, flow.webhook_token}
+            {name, mod, flow}
           end
         end,
         max_concurrency: length(@phases),
@@ -114,10 +114,10 @@ defmodule E2E.Phase.StressSuite do
     # Step 2: Fire all flows simultaneously
     results =
       flows
-      |> Enum.reject(fn {_name, _mod, token} -> is_nil(token) end)
+      |> Enum.reject(fn {_name, _mod, flow} -> is_nil(flow) end)
       |> Task.async_stream(
-        fn {name, mod, token} ->
-          stress_flow(name, mod, token, requests, concurrency)
+        fn {name, mod, flow} ->
+          stress_flow(name, mod, flow, requests, concurrency)
         end,
         max_concurrency: length(@phases),
         timeout: 120_000
@@ -137,7 +137,7 @@ defmodule E2E.Phase.StressSuite do
   end
 
   # Fires `count` requests to a single flow using its scenarios, returns a test result tuple
-  defp stress_flow(name, mod, token, count, concurrency) do
+  defp stress_flow(name, mod, flow, count, concurrency) do
     scenarios = mod.stress_scenarios()
 
     if scenarios == [] do
@@ -157,7 +157,7 @@ defmodule E2E.Phase.StressSuite do
             actual_input =
               if is_function(scenario.input, 0), do: scenario.input.(), else: scenario.input
 
-            case webhook_post(token, actual_input, finch: E2E.StressFinch) do
+            case webhook_post(flow, actual_input, finch: E2E.StressFinch) do
               {:ok, resp} ->
                 if is_map(resp.body) do
                   case scenario.verify.(resp) do

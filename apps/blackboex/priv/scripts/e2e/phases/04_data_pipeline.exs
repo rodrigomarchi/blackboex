@@ -13,7 +13,7 @@ defmodule E2E.Phase.DataPipeline do
           %{"name" => "C", "amount" => 30, "category" => "sales"}
         ]
 
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"records" => records})
+        {:ok, resp} = webhook_post(flow, %{"records" => records})
         assert_status!(resp, 200)
         output = resp.body["output"]
         assert_eq!(output["record_count"], 3, "record_count")
@@ -23,7 +23,7 @@ defmodule E2E.Phase.DataPipeline do
       end),
       run_test("Pipeline: single record", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{"records" => [%{"name" => "X", "amount" => 42}]})
+          webhook_post(flow, %{"records" => [%{"name" => "X", "amount" => 42}]})
 
         assert_status!(resp, 200)
         output = resp.body["output"]
@@ -33,7 +33,7 @@ defmodule E2E.Phase.DataPipeline do
         :ok
       end),
       run_test("Pipeline: empty records", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"records" => []})
+        {:ok, resp} = webhook_post(flow, %{"records" => []})
         assert_status!(resp, 200)
         output = resp.body["output"]
         assert_eq!(output["record_count"], 0, "record_count")
@@ -42,14 +42,14 @@ defmodule E2E.Phase.DataPipeline do
         :ok
       end),
       run_test("Pipeline: missing amount defaults to 0", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"records" => [%{"name" => "NoAmt"}]})
+        {:ok, resp} = webhook_post(flow, %{"records" => [%{"name" => "NoAmt"}]})
         assert_status!(resp, 200)
         assert_eq!(resp.body["output"]["total_amount"], 0.0, "total_amount")
         :ok
       end),
       run_test("Pipeline: large batch (20 records)", fn ->
         records = Enum.map(1..20, fn i -> %{"name" => "R#{i}", "amount" => i * 10} end)
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"records" => records})
+        {:ok, resp} = webhook_post(flow, %{"records" => records})
         assert_status!(resp, 200)
         output = resp.body["output"]
         assert_eq!(output["record_count"], 20, "record_count")

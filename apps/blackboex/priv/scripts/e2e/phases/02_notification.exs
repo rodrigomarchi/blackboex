@@ -7,7 +7,7 @@ defmodule E2E.Phase.Notification do
     [
       run_test("Notif: email channel", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{"message" => "Hello World", "channel" => "email"})
+          webhook_post(flow, %{"message" => "Hello World", "channel" => "email"})
 
         assert_status!(resp, 200)
 
@@ -21,21 +21,21 @@ defmodule E2E.Phase.Notification do
       end),
       run_test("Notif: sms channel", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{"message" => "Alert!", "channel" => "sms"})
+          webhook_post(flow, %{"message" => "Alert!", "channel" => "sms"})
 
         assert_status!(resp, 200)
         assert_eq!(resp.body["output"]["formatted"], "Notification via sms: Alert!", "formatted")
         :ok
       end),
       run_test("Notif: missing required field", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"message" => "No channel"})
+        {:ok, resp} = webhook_post(flow, %{"message" => "No channel"})
         assert_status!(resp, 422)
         assert_contains!(resp.body["error"], "Payload validation failed", "error")
         assert_contains!(resp.body["error"], "channel", "mentions channel")
         :ok
       end),
       run_test("Notif: empty message rejected", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"message" => "", "channel" => "email"})
+        {:ok, resp} = webhook_post(flow, %{"message" => "", "channel" => "email"})
         assert_status!(resp, 422)
         assert_contains!(resp.body["error"], "Payload validation failed", "error")
         :ok

@@ -632,6 +632,8 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
   end
 
   def node_properties(%{type: "webhook_wait"} = assigns) do
+    assigns = assign(assigns, :event_type, assigns.data["event_type"] || "<event_type>")
+
     ~H"""
     <div class="space-y-4">
       <.prop_field
@@ -669,7 +671,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
       <div>
         <.field_label icon="hero-link" icon_color="text-accent-blue">Callback URL</.field_label>
         <p class="rounded-lg border bg-muted/50 px-3 py-2 text-muted-caption font-mono">
-          POST /webhook/:token/resume/{@data["event_type"] || "<event_type>"}
+          POST /webhooks/flows/:org_id/:project_id/:flow_slug/executions/:execution_id/resume/{@event_type}
         </p>
       </div>
       <.skip_condition_fields node_id={@node_id} skip_condition={@data["skip_condition"] || ""} />

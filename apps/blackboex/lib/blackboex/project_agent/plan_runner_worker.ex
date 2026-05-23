@@ -484,33 +484,39 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorker do
   # produced — without these, the agent only sees a generic placeholder.
   @spec build_trigger(PlanTask.t()) :: String.t()
   defp build_trigger(%PlanTask{title: title, acceptance_criteria: criteria, params: params}) do
-    override =
-      params
-      |> case do
-        m when is_map(m) -> Map.get(m, "trigger_message") || Map.get(m, :trigger_message)
-        _ -> nil
-      end
-
-    case override do
+    case trigger_override(params) do
       msg when is_binary(msg) and msg != "" ->
         msg
 
       _ ->
-        criteria_block =
-          (criteria || [])
-          |> Enum.map(&"- #{&1}")
-          |> Enum.join("\n")
-
-        cond do
-          is_binary(title) and title != "" and criteria_block != "" ->
-            "#{title}\n\nAcceptance criteria:\n#{criteria_block}"
-
-          is_binary(title) and title != "" ->
-            title
-
-          true ->
-            "Project Agent automated task"
-        end
+        build_default_trigger(title, criteria)
     end
+  end
+
+  defp trigger_override(params) when is_map(params) do
+    Map.get(params, "trigger_message") || Map.get(params, :trigger_message)
+  end
+
+  defp trigger_override(_params), do: nil
+
+  defp build_default_trigger(title, criteria) do
+    criteria_block = criteria_block(criteria)
+
+    cond do
+      is_binary(title) and title != "" and criteria_block != "" ->
+        "#{title}\n\nAcceptance criteria:\n#{criteria_block}"
+
+      is_binary(title) and title != "" ->
+        title
+
+      true ->
+        "Project Agent automated task"
+    end
+  end
+
+  defp criteria_block(criteria) do
+    (criteria || [])
+    |> Enum.map(&"- #{&1}")
+    |> Enum.join("\n")
   end
 end

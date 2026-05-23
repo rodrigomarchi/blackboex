@@ -344,17 +344,5 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
   # ── Confirm dialog helpers ─────────────────────────────────────────────
 
   @spec build_confirm(String.t() | nil, map()) :: map() | nil
-  def build_confirm("regenerate_token", _params) do
-    %{
-      title: "Regenerate webhook token?",
-      description:
-        "The current webhook URL will immediately stop working. Any integrations using it will need to be updated.",
-      variant: :warning,
-      confirm_label: "Regenerate",
-      event: "regenerate_token",
-      meta: %{}
-    }
-  end
-
   def build_confirm(_, _), do: nil
 end

@@ -56,18 +56,18 @@ defmodule BlackboexWeb.Router do
     get "/:org_slug/:api_slug", PublicApiController, :show
   end
 
-  # Flow webhook — public, no auth, no CSRF
-  scope "/webhook", BlackboexWeb do
+  # Flow webhooks — public, no auth, no CSRF
+  scope "/webhooks", BlackboexWeb do
     pipe_through :api
-    post "/:token", FlowWebhookController, :execute
-    post "/:token/resume/:event_type", FlowWebhookController, :resume
-  end
+    post "/flows/:org_id/:project_id/:flow_slug", FlowWebhookController, :execute
 
-  # Flow execution API — authenticated via session + org scope
-  scope "/api/v1", BlackboexWeb do
-    pipe_through [:browser, :require_authenticated_user, :set_organization]
-    get "/flows/:slug/executions", FlowExecutionController, :index
-    get "/executions/:id", FlowExecutionController, :show
+    get "/flows/:org_id/:project_id/:flow_slug/executions/:execution_id",
+        FlowWebhookController,
+        :show_execution
+
+    post "/flows/:org_id/:project_id/:flow_slug/executions/:execution_id/resume/:event_type",
+         FlowWebhookController,
+         :resume
   end
 
   # Dynamic API routing — forwards all /api/* requests to the DynamicApiRouter

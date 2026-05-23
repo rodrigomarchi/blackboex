@@ -135,6 +135,13 @@ defmodule Blackboex.Flows do
     project_id |> FlowQueries.by_project_and_slug(slug) |> Repo.one()
   end
 
+  @spec get_flow_by_public_ref(Ecto.UUID.t(), Ecto.UUID.t(), String.t()) :: Flow.t() | nil
+  def get_flow_by_public_ref(organization_id, project_id, slug) do
+    organization_id
+    |> FlowQueries.by_org_project_and_slug(project_id, slug)
+    |> Repo.one()
+  end
+
   # ── Activation ─────────────────────────────────────────────
 
   @spec activate_flow(Flow.t()) :: {:ok, Flow.t()} | {:error, String.t() | Ecto.Changeset.t()}
@@ -166,20 +173,6 @@ defmodule Blackboex.Flows do
       other -> inspect(other)
     end)
     |> Enum.join("; ")
-  end
-
-  # ── Webhook Token ─────────────────────────────────────────
-
-  @spec get_flow_by_token!(String.t()) :: Flow.t()
-  def get_flow_by_token!(token) do
-    Repo.get_by!(Flow, webhook_token: token)
-  end
-
-  @spec regenerate_webhook_token(Flow.t()) :: {:ok, Flow.t()} | {:error, Ecto.Changeset.t()}
-  def regenerate_webhook_token(%Flow{} = flow) do
-    flow
-    |> Flow.webhook_token_changeset()
-    |> Repo.update()
   end
 
   # ── Templates ──────────────────────────────────────────────

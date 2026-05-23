@@ -8,7 +8,7 @@ defmodule E2E.Phase.CustomerOnboarding do
     [
       run_test("Onboarding: enterprise completes", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "customer_name" => "Alice",
             "email" => "alice@co.com",
             "plan" => "enterprise"
@@ -22,7 +22,7 @@ defmodule E2E.Phase.CustomerOnboarding do
       end),
       run_test("Onboarding: free gets nudge", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "customer_name" => "Bob",
             "email" => "bob@co.com",
             "plan" => "free"
@@ -36,7 +36,7 @@ defmodule E2E.Phase.CustomerOnboarding do
       end),
       run_test("Onboarding: already_active short-circuit", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "customer_name" => "Carol",
             "email" => "c@co.com",
             "plan" => "free",
@@ -49,7 +49,7 @@ defmodule E2E.Phase.CustomerOnboarding do
       end),
       run_test("Onboarding: missing customer_name → 422", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "email" => "x@co.com",
             "plan" => "free"
           })

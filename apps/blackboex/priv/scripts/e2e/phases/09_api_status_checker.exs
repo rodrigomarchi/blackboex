@@ -7,7 +7,7 @@ defmodule E2E.Phase.ApiStatusChecker do
 
     [
       run_test("StatusCheck: healthy endpoint returns success report", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"url" => "https://httpbin.org/get"})
+        {:ok, resp} = webhook_post(flow, %{"url" => "https://httpbin.org/get"})
         assert_status!(resp, 200)
         output = resp.body["output"]
         assert_eq!(output["healthy"], true, "healthy")
@@ -18,7 +18,7 @@ defmodule E2E.Phase.ApiStatusChecker do
       end),
       run_test("StatusCheck: custom headers are sent and echoed back", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "url" => "https://example.com/api",
             "custom_header_name" => "X-Test",
             "custom_header_value" => "hello"
@@ -33,7 +33,7 @@ defmodule E2E.Phase.ApiStatusChecker do
       end),
       run_test("StatusCheck: URL with special chars is encoded", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{"url" => "https://example.com/path with spaces"})
+          webhook_post(flow, %{"url" => "https://example.com/path with spaces"})
 
         assert_status!(resp, 200)
         # The URL is interpolated into a header, not the request URL, so it passes

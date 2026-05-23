@@ -21,7 +21,6 @@ defmodule Blackboex.Flows.Flow do
     field :description, :string
     field :status, :string, default: "draft"
     field :definition, :map, default: %{}
-    field :webhook_token, :string
     field :sample_uuid, Ecto.UUID
     field :sample_manifest_version, :string
 
@@ -58,9 +57,7 @@ defmodule Blackboex.Flows.Flow do
         "must contain only lowercase letters, numbers, and hyphens, and not start/end with a hyphen"
     )
     |> validate_inclusion(:status, @valid_statuses)
-    |> maybe_generate_webhook_token()
     |> unique_constraint([:project_id, :slug])
-    |> unique_constraint(:webhook_token)
   end
 
   @doc """
@@ -93,13 +90,6 @@ defmodule Blackboex.Flows.Flow do
     |> validate_required([:project_id])
   end
 
-  @spec webhook_token_changeset(t()) :: Ecto.Changeset.t()
-  def webhook_token_changeset(flow) do
-    flow
-    |> change(%{webhook_token: generate_webhook_token()})
-    |> unique_constraint(:webhook_token)
-  end
-
   @spec definition_changeset(t(), map()) :: Ecto.Changeset.t()
   def definition_changeset(flow, attrs) do
     flow
@@ -122,17 +112,6 @@ defmodule Blackboex.Flows.Flow do
           {:error, reason} -> add_error(changeset, :definition, reason)
         end
     end
-  end
-
-  defp maybe_generate_webhook_token(changeset) do
-    case get_field(changeset, :webhook_token) do
-      nil -> put_change(changeset, :webhook_token, generate_webhook_token())
-      _ -> changeset
-    end
-  end
-
-  defp generate_webhook_token do
-    :crypto.strong_rand_bytes(24) |> Base.url_encode64(padding: false)
   end
 
   defp maybe_generate_slug_with_hash(changeset) do

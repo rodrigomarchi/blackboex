@@ -8,7 +8,7 @@ defmodule E2E.Phase.LlmRouter do
     [
       run_test("LLM: analysis + high → high tier (opus)", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "prompt" => "Analyze this quarterly report",
             "task_type" => "analysis",
             "budget_tier" => "high"
@@ -23,7 +23,7 @@ defmodule E2E.Phase.LlmRouter do
       end),
       run_test("LLM: generation + standard → standard tier", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "prompt" => "Write a product description",
             "task_type" => "generation",
             "budget_tier" => "standard"
@@ -36,7 +36,7 @@ defmodule E2E.Phase.LlmRouter do
       end),
       run_test("LLM: classification + low → low tier (haiku)", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "prompt" => "Is this positive or negative?",
             "task_type" => "classification",
             "budget_tier" => "low"
@@ -50,7 +50,7 @@ defmodule E2E.Phase.LlmRouter do
       end),
       run_test("LLM: no budget_tier → standard tier", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "prompt" => "Summarize this article",
             "task_type" => "summarization"
           })
@@ -60,7 +60,7 @@ defmodule E2E.Phase.LlmRouter do
         :ok
       end),
       run_test("LLM: missing prompt → 422", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"task_type" => "generation"})
+        {:ok, resp} = webhook_post(flow, %{"task_type" => "generation"})
         assert_status!(resp, 422)
         assert_contains!(resp.body["error"], "Payload validation failed", "error")
         :ok

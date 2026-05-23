@@ -58,6 +58,15 @@ defmodule Blackboex.Flows.FlowQueries do
     |> where([f], f.project_id == ^project_id and f.slug == ^slug)
   end
 
+  @spec by_org_project_and_slug(Ecto.UUID.t(), Ecto.UUID.t(), String.t()) :: Ecto.Query.t()
+  def by_org_project_and_slug(organization_id, project_id, slug) do
+    Flow
+    |> where(
+      [f],
+      f.organization_id == ^organization_id and f.project_id == ^project_id and f.slug == ^slug
+    )
+  end
+
   @spec by_org_and_id_only(Ecto.UUID.t(), Ecto.UUID.t()) :: Ecto.Query.t()
   def by_org_and_id_only(org_id, flow_id) do
     Flow

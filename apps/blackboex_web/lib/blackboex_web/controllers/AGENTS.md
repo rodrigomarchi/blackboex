@@ -80,6 +80,20 @@ WebhookController verifies Stripe signature via `StripeClient.construct_webhook_
 
 **CRITICAL:** Never mark an event processed before handling it. Correct order: check idempotency → process → mark processed.
 
+### `BlackboexWeb.FlowWebhookController`
+
+**File:** `controllers/flow_webhook_controller.ex`
+
+| Action | Method | Path | Auth |
+|--------|--------|------|------|
+| `execute/2` | POST | `/webhooks/flows/:org_id/:project_id/:flow_slug` | None |
+| `show_execution/2` | GET | `/webhooks/flows/:org_id/:project_id/:flow_slug/executions/:execution_id` | None |
+| `resume/2` | POST | `/webhooks/flows/:org_id/:project_id/:flow_slug/executions/:execution_id/resume/:event_type` | None |
+
+Flow webhook URLs are deterministic and resolved by organization id, project id,
+and flow slug. Do not add token-based flow webhook routes or token rotation UI.
+Resume callbacks must include `execution_id` so the exact halted run is resumed.
+
 ---
 
 ### `BlackboexWeb.PublicApiController`

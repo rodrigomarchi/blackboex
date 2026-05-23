@@ -17,6 +17,9 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 - `GET /` → PageController.home
 - `GET /p/:org_slug/:api_slug` → PublicApiController.show (public API docs + Swagger UI)
 - `POST /webhooks/stripe` → WebhookController (signature verified)
+- `POST /webhooks/flows/:org_id/:project_id/:flow_slug` → FlowWebhookController.execute
+- `GET /webhooks/flows/:org_id/:project_id/:flow_slug/executions/:execution_id` → FlowWebhookController.show_execution
+- `POST /webhooks/flows/:org_id/:project_id/:flow_slug/executions/:execution_id/resume/:event_type` → FlowWebhookController.resume
 
 ### First-run setup
 - `GET /setup` → `SetupLive` (4-step wizard: Instance → Admin → Organization → Review)

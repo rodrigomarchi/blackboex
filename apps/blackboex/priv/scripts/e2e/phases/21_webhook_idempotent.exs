@@ -8,7 +8,7 @@ defmodule E2E.Phase.WebhookIdempotent do
     [
       run_test("Idempotent: valid + new → processed", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "event_id" => "evt_e2e_001",
             "event_type" => "order.created",
             "signature" => "valid_abc"
@@ -23,7 +23,7 @@ defmodule E2E.Phase.WebhookIdempotent do
       end),
       run_test("Idempotent: valid + duplicate → ack", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "event_id" => "dup_e2e_001",
             "event_type" => "order.created",
             "signature" => "valid_abc"
@@ -35,7 +35,7 @@ defmodule E2E.Phase.WebhookIdempotent do
       end),
       run_test("Idempotent: invalid signature → fail", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "event_id" => "evt_e2e_002",
             "event_type" => "order.created",
             "signature" => "invalid_xyz"
@@ -47,7 +47,7 @@ defmodule E2E.Phase.WebhookIdempotent do
       end),
       run_test("Idempotent: no signature → valid", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "event_id" => "evt_e2e_003",
             "event_type" => "test"
           })
@@ -57,7 +57,7 @@ defmodule E2E.Phase.WebhookIdempotent do
         :ok
       end),
       run_test("Idempotent: missing event_id → 422", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"event_type" => "test"})
+        {:ok, resp} = webhook_post(flow, %{"event_type" => "test"})
         assert_status!(resp, 422)
         assert_contains!(resp.body["error"], "Payload validation failed", "error")
         :ok

@@ -25,7 +25,7 @@ defmodule BlackboexWeb.Plugs.RequireSetupTest do
           "/setup/finish",
           "/api/v1/foo",
           "/p/org/api",
-          "/webhook/abc",
+          "/webhooks/flows/00000000-0000-0000-0000-000000000001/00000000-0000-0000-0000-000000000002/example-flow",
           "/assets/app.js",
           "/dev/dashboard"
         ] do

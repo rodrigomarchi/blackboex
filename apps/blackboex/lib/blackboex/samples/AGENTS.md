@@ -51,5 +51,5 @@ Every Playground example must respect the `Blackboex.Playgrounds.Executor` sandb
 - `Apis.Templates` and `Flows.Templates` are compatibility adapters over the manifest.
 - Managed workspace sync updates records by `sample_uuid` and ignores user-created records without `sample_uuid`.
 - Page samples may set `parent_sample_uuid` to nest under another sample page, validatested by `Blackboex.Samples.ManifestTest`.
-- Playground samples may set `flow_sample_uuid` so the `{{flow:UUID:webhook_token}}` placeholder is resolved during provisioning.
+- Playground samples may set `flow_sample_uuid` so `{{flow:UUID:org_id}}`, `{{flow:UUID:project_id}}`, and `{{flow:UUID:flow_slug}}` placeholders are resolved during provisioning.
 - Interpolation inside heredocs must be escaped as `\#{...}` when the literal text should survive compilation.

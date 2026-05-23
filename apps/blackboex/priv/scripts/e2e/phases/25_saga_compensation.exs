@@ -8,7 +8,7 @@ defmodule E2E.Phase.SagaCompensation do
     [
       run_test("Saga: all steps succeed → completed", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "order_id" => "e2e_ord_001",
             "customer_id" => "e2e_cus_001",
             "amount" => 9999,
@@ -25,7 +25,7 @@ defmodule E2E.Phase.SagaCompensation do
       end),
       run_test("Saga: fail at inventory → 422", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "order_id" => "e2e_ord_002",
             "customer_id" => "e2e_cus_002",
             "amount" => 1000,
@@ -39,7 +39,7 @@ defmodule E2E.Phase.SagaCompensation do
       end),
       run_test("Saga: fail at payment → 422 + compensation", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "order_id" => "e2e_ord_003",
             "customer_id" => "e2e_cus_003",
             "amount" => 5000,
@@ -53,7 +53,7 @@ defmodule E2E.Phase.SagaCompensation do
       end),
       run_test("Saga: fail at shipment → 422 + full compensation", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "order_id" => "e2e_ord_004",
             "customer_id" => "e2e_cus_004",
             "amount" => 2000,
@@ -67,7 +67,7 @@ defmodule E2E.Phase.SagaCompensation do
       end),
       run_test("Saga: missing order_id → 422", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "customer_id" => "e2e_cus_x",
             "amount" => 100,
             "items" => []

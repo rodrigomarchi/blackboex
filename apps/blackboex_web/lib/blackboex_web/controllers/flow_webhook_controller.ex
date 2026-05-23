@@ -13,23 +13,23 @@ defmodule BlackboexWeb.FlowWebhookController do
   require Logger
 
   @spec execute(Plug.Conn.t(), map()) :: Plug.Conn.t()
-  def execute(conn, %{"token" => token}) do
-    flow = Flows.get_flow_by_token!(token)
+  def execute(conn, params) do
+    case fetch_flow(params) do
+      {:ok, %{status: status}} when status != "active" ->
+        conn |> put_status(422) |> json(%{error: "flow is not active (status: #{status})"})
 
-    if flow.status != "active" do
-      conn |> put_status(422) |> json(%{error: "flow is not active (status: #{flow.status})"})
-    else
-      input = conn.body_params || %{}
-      execution_mode = get_execution_mode(flow)
+      {:ok, flow} ->
+        input = conn.body_params || %{}
+        execution_mode = get_execution_mode(flow)
 
-      case execution_mode do
-        "async" -> execute_async(conn, flow, input)
-        _sync -> execute_sync(conn, flow, input)
-      end
+        case execution_mode do
+          "async" -> execute_async(conn, flow, input)
+          _sync -> execute_sync(conn, flow, input)
+        end
+
+      {:error, :not_found} ->
+        not_found(conn)
     end
-  rescue
-    Ecto.NoResultsError ->
-      conn |> put_status(404) |> json(%{error: "not found"})
   end
 
   defp execute_sync(conn, flow, input) do
@@ -45,7 +45,7 @@ defmodule BlackboexWeb.FlowWebhookController do
         |> json(%{
           status: "halted",
           execution_id: exec_id,
-          resume_url: "/webhook/#{flow.webhook_token}/resume"
+          resume_url: halted_resume_url(flow, exec_id)
         })
 
       {:error, %{error: error_msg, execution_id: exec_id}} ->
@@ -62,7 +62,7 @@ defmodule BlackboexWeb.FlowWebhookController do
       {:ok, %{execution_id: exec_id}} ->
         conn
         |> put_status(202)
-        |> json(%{execution_id: exec_id, status_url: "/api/v1/executions/#{exec_id}"})
+        |> json(%{execution_id: exec_id, status_url: execution_status_url(flow, exec_id)})
 
       {:error, reason} ->
         Logger.warning("Flow async execution failed: #{inspect(reason)}")
@@ -70,15 +70,37 @@ defmodule BlackboexWeb.FlowWebhookController do
     end
   end
 
+  @spec show_execution(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def show_execution(conn, %{"execution_id" => execution_id} = params) do
+    with {:ok, flow} <- fetch_flow(params),
+         {:ok, execution_id} <- Ecto.UUID.cast(execution_id),
+         execution when not is_nil(execution) <-
+           FlowExecutions.get_execution_for_flow(flow.id, execution_id) do
+      conn |> put_status(200) |> json(BlackboexWeb.FlowExecutionJSON.show(execution))
+    else
+      {:error, :not_found} -> not_found(conn)
+      :error -> not_found(conn)
+      nil -> not_found(conn)
+    end
+  end
+
   @spec resume(Plug.Conn.t(), map()) :: Plug.Conn.t()
-  def resume(conn, %{"token" => token, "event_type" => event_type}) do
-    case FlowExecutions.get_halted_execution_by_token(token, event_type) do
+  def resume(conn, %{"execution_id" => execution_id, "event_type" => event_type} = params) do
+    with {:ok, flow} <- fetch_flow(params),
+         {:ok, execution_id} <- Ecto.UUID.cast(execution_id),
+         execution when not is_nil(execution) <-
+           FlowExecutions.get_halted_execution_for_flow(flow.id, execution_id, event_type) do
+      payload = conn.body_params || %{}
+      do_resume(conn, execution, payload)
+    else
+      {:error, :not_found} ->
+        not_found(conn)
+
+      :error ->
+        not_found(conn)
+
       nil ->
         conn |> put_status(404) |> json(%{error: "no halted execution found for this event"})
-
-      execution ->
-        payload = conn.body_params || %{}
-        do_resume(conn, execution, payload)
     end
   end
 
@@ -141,5 +163,37 @@ defmodule BlackboexWeb.FlowWebhookController do
     nodes = flow.definition["nodes"] || []
     start_node = Enum.find(nodes, fn n -> n["type"] == "start" end)
     (start_node && start_node["data"] && start_node["data"]["execution_mode"]) || "sync"
+  end
+
+  defp fetch_flow(%{"org_id" => org_id, "project_id" => project_id, "flow_slug" => slug}) do
+    with {:ok, org_id} <- Ecto.UUID.cast(org_id),
+         {:ok, project_id} <- Ecto.UUID.cast(project_id),
+         flow when not is_nil(flow) <- Flows.get_flow_by_public_ref(org_id, project_id, slug) do
+      {:ok, flow}
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
+  defp not_found(conn) do
+    conn |> put_status(404) |> json(%{error: "not found"})
+  end
+
+  defp halted_resume_url(flow, execution_id) do
+    event_type =
+      case FlowExecutions.get_execution_for_flow(flow.id, execution_id) do
+        %{wait_event_type: wait_event_type} when is_binary(wait_event_type) -> wait_event_type
+        _ -> "<event_type>"
+      end
+
+    "#{execution_status_url(flow, execution_id)}/resume/#{encode_path_segment(event_type)}"
+  end
+
+  defp execution_status_url(flow, execution_id) do
+    "/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}/executions/#{execution_id}"
+  end
+
+  defp encode_path_segment(segment) do
+    URI.encode(segment, &URI.char_unreserved?/1)
   end
 end

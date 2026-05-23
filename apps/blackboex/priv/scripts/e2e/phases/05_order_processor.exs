@@ -8,7 +8,7 @@ defmodule E2E.Phase.OrderProcessor do
     [
       run_test("Order: express (qty=3)", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "item" => "Widget",
             "quantity" => 3,
             "priority" => "express"
@@ -23,7 +23,7 @@ defmodule E2E.Phase.OrderProcessor do
       end),
       run_test("Order: standard (qty=5)", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "item" => "Gadget",
             "quantity" => 5,
             "priority" => "standard"
@@ -38,7 +38,7 @@ defmodule E2E.Phase.OrderProcessor do
       end),
       run_test("Order: invalid priority", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "item" => "Thing",
             "quantity" => 1,
             "priority" => "overnight"
@@ -52,7 +52,7 @@ defmodule E2E.Phase.OrderProcessor do
       end),
       run_test("Order: quantity=0 edge case", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "item" => "Free",
             "quantity" => 0,
             "priority" => "express"
@@ -63,7 +63,7 @@ defmodule E2E.Phase.OrderProcessor do
         :ok
       end),
       run_test("Order: missing required field", fn ->
-        {:ok, resp} = webhook_post(flow.webhook_token, %{"item" => "X"})
+        {:ok, resp} = webhook_post(flow, %{"item" => "X"})
         assert_status!(resp, 422)
         assert_contains!(resp.body["error"], "Payload validation failed", "error")
         :ok

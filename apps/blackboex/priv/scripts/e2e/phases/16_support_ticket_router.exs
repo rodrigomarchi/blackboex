@@ -8,7 +8,7 @@ defmodule E2E.Phase.SupportTicketRouter do
     [
       run_test("Support: critical bug → escalated", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "subject" => "App crash",
             "body" => "Error 500 in production",
             "sender_email" => "u@test.com",
@@ -24,7 +24,7 @@ defmodule E2E.Phase.SupportTicketRouter do
       end),
       run_test("Support: billing normal → queued", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "subject" => "Invoice question",
             "body" => "Wrong charge on my account",
             "sender_email" => "u@test.com",
@@ -38,7 +38,7 @@ defmodule E2E.Phase.SupportTicketRouter do
       end),
       run_test("Support: low urgency → backlog", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "subject" => "How to",
             "body" => "Question about features",
             "sender_email" => "u@test.com",
@@ -51,7 +51,7 @@ defmodule E2E.Phase.SupportTicketRouter do
       end),
       run_test("Support: missing subject → 422", fn ->
         {:ok, resp} =
-          webhook_post(flow.webhook_token, %{
+          webhook_post(flow, %{
             "body" => "test",
             "sender_email" => "u@test.com"
           })

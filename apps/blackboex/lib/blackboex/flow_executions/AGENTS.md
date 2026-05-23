@@ -65,7 +65,8 @@ pending → running → completed
                  → failed
                  → halted   (waiting for external webhook event)
 ```
-`halted` executions store `wait_event_type` and can be resumed via `get_halted_execution_by_token/2`.
+`halted` executions store `wait_event_type` and can be resumed via
+`get_halted_execution_for_flow/3`.
 
 ### NodeExecution statuses
 ```
@@ -81,12 +82,13 @@ pending → running → completed
 | `create_execution/2` | `(Flow.t(), map())` | `{:ok, FlowExecution.t()}` | Creates a `pending` execution for the given flow and input |
 | `get_execution/1` | `(id)` | `FlowExecution.t() \| nil` | Loads by ID with node_executions preloaded |
 | `get_execution_for_org/2` | `(org_id, id)` | `FlowExecution.t() \| nil` | Org-scoped fetch (use this from web layer) |
+| `get_execution_for_flow/2` | `(flow_id, id)` | `FlowExecution.t() \| nil` | Flow-scoped fetch for public status URLs |
 | `list_executions_for_flow/1` | `(flow_id)` | `[FlowExecution.t()]` | All executions for a flow |
 | `update_execution_status/2` | `(execution, status)` | `{:ok, FlowExecution.t()}` | Generic status update; also sets `started_at` when transitioning to `running` |
 | `complete_execution/3` | `(execution, output, duration_ms)` | `{:ok, FlowExecution.t()}` | Sets status `completed`, output, `finished_at`, and duration |
 | `fail_execution/2` | `(execution, error)` | `{:ok, FlowExecution.t()}` | Sets status `failed` with error message |
 | `halt_execution/2` | `(execution, event_type)` | `{:ok, FlowExecution.t()}` | Sets status `halted` and stores `wait_event_type` |
-| `get_halted_execution_by_token/2` | `(webhook_token, event_type)` | `FlowExecution.t() \| nil` | Finds the most recent halted execution matching a flow's webhook token |
+| `get_halted_execution_for_flow/3` | `(flow_id, execution_id, event_type)` | `FlowExecution.t() \| nil` | Finds the exact halted execution for a flow resume callback |
 | `merge_shared_state/2` | `(execution_id, map())` | `:ok` | Atomically merges new key-value pairs into `shared_state` via Postgres JSONB merge |
 | `create_node_execution/1` | `(attrs)` | `{:ok, NodeExecution.t()}` | Creates a node execution record |
 | `complete_node_execution/3` | `(node_exec, output, duration_ms)` | `{:ok, NodeExecution.t()}` | Marks node completed |

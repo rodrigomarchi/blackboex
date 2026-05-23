@@ -3,15 +3,29 @@ defmodule Blackboex.Playgrounds.ApiTest do
 
   alias Blackboex.Playgrounds.Api
 
-  describe "call_flow/2" do
+  describe "call_flow/4" do
     test "builds correct webhook URL and calls Http.post" do
       # Will fail at connection, but validates URL construction
-      result = Api.call_flow("test-token-abc123", %{"name" => "Alice"})
+      result =
+        Api.call_flow(
+          "00000000-0000-0000-0000-000000000001",
+          "00000000-0000-0000-0000-000000000002",
+          "test-flow",
+          %{"name" => "Alice"}
+        )
+
       assert {:error, _msg} = result
     end
 
     test "accepts empty input" do
-      result = Api.call_flow("test-token", %{})
+      result =
+        Api.call_flow(
+          "00000000-0000-0000-0000-000000000001",
+          "00000000-0000-0000-0000-000000000002",
+          "test-flow",
+          %{}
+        )
+
       assert {:error, _msg} = result
     end
   end
@@ -37,7 +51,14 @@ defmodule Blackboex.Playgrounds.ApiTest do
       )
 
       # call_flow will try to connect to custom-host — validates config is read
-      result = Api.call_flow("token", %{})
+      result =
+        Api.call_flow(
+          "00000000-0000-0000-0000-000000000001",
+          "00000000-0000-0000-0000-000000000002",
+          "test-flow",
+          %{}
+        )
+
       assert {:error, msg} = result
       # Should not be an SSRF error since custom-host would be allowed
       refute msg =~ "private/internal networks"

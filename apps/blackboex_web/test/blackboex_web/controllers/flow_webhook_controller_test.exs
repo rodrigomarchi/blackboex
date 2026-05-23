@@ -1,7 +1,7 @@
 defmodule BlackboexWeb.FlowWebhookControllerTest do
   use BlackboexWeb.ConnCase, async: true
 
-  describe "POST /webhook/:token" do
+  describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug" do
     setup [:setup_org_and_flow]
 
     test "returns 200 with output for sync flow", %{flow: flow} do
@@ -10,7 +10,7 @@ defmodule BlackboexWeb.FlowWebhookControllerTest do
       conn =
         build_conn()
         |> put_req_header("content-type", "application/json")
-        |> post("/webhook/#{flow.webhook_token}", %{"name" => "hello"})
+        |> post(webhook_path(flow), %{"name" => "hello"})
 
       resp = json_response(conn, 200)
       assert resp["execution_id"]
@@ -18,11 +18,14 @@ defmodule BlackboexWeb.FlowWebhookControllerTest do
       assert resp["output"]
     end
 
-    test "returns 404 for invalid token" do
+    test "returns 404 for invalid public flow reference", %{flow: flow} do
       conn =
         build_conn()
         |> put_req_header("content-type", "application/json")
-        |> post("/webhook/invalid-token-xyz", %{})
+        |> post(
+          "/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/nonexistent-flow",
+          %{}
+        )
 
       assert json_response(conn, 404) == %{"error" => "not found"}
     end
@@ -33,7 +36,7 @@ defmodule BlackboexWeb.FlowWebhookControllerTest do
       conn =
         build_conn()
         |> put_req_header("content-type", "application/json")
-        |> post("/webhook/#{flow.webhook_token}", %{})
+        |> post(webhook_path(flow), %{})
 
       resp = json_response(conn, 422)
       assert resp["error"] =~ "not active"
@@ -47,7 +50,7 @@ defmodule BlackboexWeb.FlowWebhookControllerTest do
       conn =
         build_conn()
         |> put_req_header("content-type", "application/json")
-        |> post("/webhook/#{flow.webhook_token}", %{})
+        |> post(webhook_path(flow), %{})
 
       resp = json_response(conn, 422)
       assert resp["error"] =~ "not active"
@@ -59,11 +62,13 @@ defmodule BlackboexWeb.FlowWebhookControllerTest do
       conn =
         build_conn()
         |> put_req_header("content-type", "application/json")
-        |> post("/webhook/#{flow.webhook_token}", %{"name" => "hello"})
+        |> post(webhook_path(flow), %{"name" => "hello"})
 
       resp = json_response(conn, 202)
       assert resp["execution_id"]
-      assert resp["status_url"] =~ "/api/v1/executions/"
+
+      assert resp["status_url"] ==
+               "/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}/executions/#{resp["execution_id"]}"
     end
 
     test "returns 422 with error when code raises", %{flow: flow} do
@@ -72,7 +77,7 @@ defmodule BlackboexWeb.FlowWebhookControllerTest do
       conn =
         build_conn()
         |> put_req_header("content-type", "application/json")
-        |> post("/webhook/#{flow.webhook_token}", %{"name" => "test"})
+        |> post(webhook_path(flow), %{"name" => "test"})
 
       resp = json_response(conn, 422)
       assert resp["error"]
@@ -85,7 +90,7 @@ defmodule BlackboexWeb.FlowWebhookControllerTest do
       conn =
         build_conn()
         |> put_req_header("content-type", "application/json")
-        |> post("/webhook/#{flow.webhook_token}", %{})
+        |> post(webhook_path(flow), %{})
 
       # Should still execute (empty input is valid)
       resp = json_response(conn, 200)
@@ -98,7 +103,7 @@ defmodule BlackboexWeb.FlowWebhookControllerTest do
       conn =
         build_conn()
         |> put_req_header("content-type", "application/json")
-        |> post("/webhook/#{flow.webhook_token}", %{"input" => "test"})
+        |> post(webhook_path(flow), %{"input" => "test"})
 
       resp = json_response(conn, 200)
       assert exec_id = resp["execution_id"]
@@ -112,6 +117,10 @@ defmodule BlackboexWeb.FlowWebhookControllerTest do
     {user, org} = Blackboex.OrganizationsFixtures.user_and_org_fixture()
     flow = flow_fixture(%{user: user, org: org})
     %{user: user, org: org, flow: flow}
+  end
+
+  defp webhook_path(flow) do
+    "/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}"
   end
 
   defp set_flow_active(flow, execution_mode) do

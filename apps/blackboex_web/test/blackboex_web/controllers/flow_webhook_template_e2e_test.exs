@@ -1,7 +1,7 @@
 defmodule BlackboexWeb.FlowWebhookTemplateE2eTest do
   @moduledoc """
   E2E tests for flow webhook execution using the Hello World template.
-  Tests the full HTTP path: POST /webhook/:token → execute → response.
+  Tests the full HTTP path: POST /webhooks/flows/:org_id/:project_id/:flow_slug → execute → response.
   """
 
   use BlackboexWeb.ConnCase, async: false
@@ -17,12 +17,16 @@ defmodule BlackboexWeb.FlowWebhookTemplateE2eTest do
     %{user: user, org: org, flow: flow}
   end
 
-  describe "POST /webhook/:token — sync via template" do
+  defp webhook_path(flow) do
+    "/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}"
+  end
+
+  describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — sync via template" do
     test "email route returns 200 with correct output", %{flow: flow} do
       conn =
         build_conn()
         |> put_req_header("content-type", "application/json")
-        |> post("/webhook/#{flow.webhook_token}", %{
+        |> post(webhook_path(flow), %{
           "name" => "John",
           "email" => "john@test.com"
         })
@@ -43,7 +47,7 @@ defmodule BlackboexWeb.FlowWebhookTemplateE2eTest do
       conn =
         build_conn()
         |> put_req_header("content-type", "application/json")
-        |> post("/webhook/#{flow.webhook_token}", %{
+        |> post(webhook_path(flow), %{
           "name" => "Maria",
           "phone" => "11999887766"
         })
@@ -60,7 +64,7 @@ defmodule BlackboexWeb.FlowWebhookTemplateE2eTest do
       conn =
         build_conn()
         |> put_req_header("content-type", "application/json")
-        |> post("/webhook/#{flow.webhook_token}", %{"name" => "Ana"})
+        |> post(webhook_path(flow), %{"name" => "Ana"})
 
       resp = json_response(conn, 200)
       # End (Error) has no response_mapping — pass-through from elixir_code output
@@ -72,7 +76,7 @@ defmodule BlackboexWeb.FlowWebhookTemplateE2eTest do
       conn =
         build_conn()
         |> put_req_header("content-type", "application/json")
-        |> post("/webhook/#{flow.webhook_token}", %{"phone" => "123"})
+        |> post(webhook_path(flow), %{"phone" => "123"})
 
       resp = json_response(conn, 422)
       assert resp["error"] =~ "Payload validation failed"
@@ -84,7 +88,7 @@ defmodule BlackboexWeb.FlowWebhookTemplateE2eTest do
       conn =
         build_conn()
         |> put_req_header("content-type", "application/json")
-        |> post("/webhook/#{flow.webhook_token}", %{
+        |> post(webhook_path(flow), %{
           "name" => "Test",
           "email" => "t@test.com"
         })
@@ -98,7 +102,7 @@ defmodule BlackboexWeb.FlowWebhookTemplateE2eTest do
     end
   end
 
-  describe "POST /webhook/:token — async via template" do
+  describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — async via template" do
     setup %{flow: flow} do
       # Set the start node to async mode
       definition = flow.definition
@@ -120,14 +124,16 @@ defmodule BlackboexWeb.FlowWebhookTemplateE2eTest do
       conn =
         build_conn()
         |> put_req_header("content-type", "application/json")
-        |> post("/webhook/#{flow.webhook_token}", %{
+        |> post(webhook_path(flow), %{
           "name" => "Async Test",
           "email" => "async@test.com"
         })
 
       resp = json_response(conn, 202)
       assert resp["execution_id"]
-      assert resp["status_url"] =~ "/api/v1/executions/"
+
+      assert resp["status_url"] ==
+               "/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}/executions/#{resp["execution_id"]}"
 
       # Execution starts as pending
       execution = FlowExecutions.get_execution(resp["execution_id"])

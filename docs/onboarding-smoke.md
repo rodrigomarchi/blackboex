@@ -17,7 +17,7 @@ Verify the first-run flow on a clean database before tagging a release.
 5. **Setup is gone**: navigate to `/setup`. You should see HTTP 404 (or no-route).
 6. **Registration is gone**: navigate to `/users/register`. You should see 404.
 7. **Invite flow**: from the org members page, click **Invite member**, enter an email + role, submit. Open the dev mailbox at `/dev/mailbox` and grab the link. Open the link in a private/incognito window. You should be able to set a password (if new user) or click to join (if existing). After accept, you should be logged in and inside the invited org.
-8. **API surface intact**: confirm `/api/...`, `/p/...`, `/webhook/...` continue to respond on a fresh DB before setup completes (no redirect to `/setup`).
+8. **API surface intact**: confirm `/api/...`, `/p/...`, `/webhooks/...` continue to respond on a fresh DB before setup completes (no redirect to `/setup`).
 
 ## Failure modes
 

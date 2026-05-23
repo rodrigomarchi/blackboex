@@ -8,7 +8,7 @@ defmodule BlackboexWeb.Plugs.RequireSetup do
   `SetupLive` to log the just-created admin in. The token's 60-second TTL
   and single-use semantics are the security gate, not URL gating.
 
-  Pass-through prefixes (always allowed): `/setup`, `/api`, `/p`, `/webhook`,
+  Pass-through prefixes (always allowed): `/setup`, `/api`, `/p`, `/webhooks`,
   `/assets`, `/dev`. Only mounted on the `:browser` pipeline.
   """
   @behaviour Plug
@@ -18,7 +18,7 @@ defmodule BlackboexWeb.Plugs.RequireSetup do
 
   alias Blackboex.Settings
 
-  @passthrough_prefixes ~w(/api /p /webhook /assets /dev)
+  @passthrough_prefixes ~w(/api /p /webhooks /assets /dev)
   @setup_prefix "/setup"
 
   @impl true

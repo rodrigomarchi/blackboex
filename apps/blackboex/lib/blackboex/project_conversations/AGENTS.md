@@ -32,7 +32,7 @@ Intentionally separate from `Blackboex.Conversations`,
 | `mark_run_running/1` | `(ProjectRun.t()) :: {:ok, ProjectRun.t()} \| {:error, Ecto.Changeset.t()}` | Sets `"running"` + `started_at`. |
 | `complete_run/2` | `(ProjectRun.t(), map()) :: {:ok, ProjectRun.t()} \| {:error, Ecto.Changeset.t()}` | Sets `completed_at`, `duration_ms`. |
 | `fail_run/2` | `(ProjectRun.t(), reason) :: {:ok, ProjectRun.t()} \| {:error, Ecto.Changeset.t()}` | Sets `"failed"`, `error_message`, `completed_at`. |
-| `cancel_run/1` | `(ProjectRun.t()) :: {:ok, ProjectRun.t()} \| {:error, :terminal_run \| Ecto.Changeset.t()}` | Sets `"canceled"`, `error_message`, `completed_at`, and appends a durable `"canceled"` event; does not overwrite completed/failed runs. |
+| `cancel_run/1` | `(ProjectRun.t()) :: {:ok, ProjectRun.t()} \| {:error, :terminal_run \| Ecto.Changeset.t()}` | Locks/reloads the run, sets `"canceled"`, `error_message`, `completed_at`, and appends one durable `"canceled"` event; concurrent callers are idempotent and completed/failed runs are not overwritten. |
 | `list_runs/2` | `(conversation_id, opts) :: [ProjectRun.t()]` | `opts: [limit: 50]`, ordered by `inserted_at DESC`. |
 | `append_event/2` | `(ProjectRun.t(), map()) :: {:ok, ProjectEvent.t()} \| {:error, Ecto.Changeset.t()}` | Locks the parent run, auto-assigns `sequence`, inserts the event, and increments `event_count` in one transaction. |
 | `list_events/2` | `(run_id, opts) :: [ProjectEvent.t()]` | `opts: [limit: 1000]`, ordered by `sequence ASC`. |
@@ -53,8 +53,8 @@ runs, and events).
 
 ## Event Sequencing
 
-`append_event/2` owns sequence assignment. Callers should omit `sequence`; the
-facade serializes concurrent appends with `FOR UPDATE` on the `ProjectRun` row,
+`append_event/2` owns sequence assignment. Callers should omit `sequence`; if
+supplied it is ignored. The facade serializes concurrent appends with `FOR UPDATE` on the `ProjectRun` row,
 uses `event_count` plus the existing row count as the floor, and commits the
 event insert and counter update atomically.
 

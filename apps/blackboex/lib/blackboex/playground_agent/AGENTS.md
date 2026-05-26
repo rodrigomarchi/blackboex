@@ -60,6 +60,7 @@ the run's `run_summary`. Failing to emit a code fence yields an error
 
 - Non-binary `message` payloads return `{:error, :invalid_message}`.
 - Binary `message` payloads are trimmed to max 10_000 chars.
+- Missing `scope.user.id` returns `{:error, :unauthorized}` and must not enqueue a job.
 - `playground.organization_id` must equal `scope.organization.id`.
 - Session timeout: **3 minutes** (vs 7 min for the API pipeline — single LLM call is fast); timeout kills the async task before marking the run failed.
 - Unique-job constraint on `playground_id` for 30s prevents double-click spam; facade conflicts return `{:error, :agent_busy}`.

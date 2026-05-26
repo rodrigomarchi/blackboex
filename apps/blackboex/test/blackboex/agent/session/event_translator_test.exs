@@ -55,7 +55,8 @@ defmodule Blackboex.Agent.Session.EventTranslatorTest do
                  org.id
                )
 
-      assert_receive {:manifest_ready, %{manifest: ^manifest}}
+      assert_receive {:manifest_ready, %{manifest: ^manifest, run_id: run_id}}
+      assert run_id == run.id
       assert Apis.get_file(api.id, "/src/planned_helper.ex") == nil
       assert Apis.get_file(api.id, "/test/planned_helper_test.ex") == nil
     end
@@ -102,7 +103,8 @@ defmodule Blackboex.Agent.Session.EventTranslatorTest do
                  org.id
                )
 
-      assert_receive {:file_started, %{path: "/src/next.ex"}}
+      assert_receive {:file_started, %{path: "/src/next.ex", run_id: run_id}}
+      assert run_id == run.id
       assert Apis.get_file(api.id, "/src/previous.ex") == nil
       assert Process.get(:current_streaming_file) == "/src/next.ex"
       assert Process.get(:current_streaming_content) == ""
@@ -128,7 +130,8 @@ defmodule Blackboex.Agent.Session.EventTranslatorTest do
                  org.id
                )
 
-      assert_receive {:file_completed, %{path: "/src/generated.ex"}}
+      assert_receive {:file_completed, %{path: "/src/generated.ex", run_id: run_id}}
+      assert run_id == run.id
       assert Apis.get_file(api.id, "/src/generated.ex") == nil
     end
 

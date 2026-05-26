@@ -55,7 +55,7 @@ draft ──→ compiled ──→ published ──→ compiled  (unpublish)
 | `ApiKey` | `api_keys` | SHA-256 hash only. Plain key returned once. |
 | `ApiVersion` | `api_versions` | Immutable. `file_snapshots` jsonb. |
 | `ApiFile` | `api_files` | Virtual filesystem per API |
-| `ApiEditProposal` | `api_edit_proposals` | Durable pending AI edit output. Accepting applies files and creates a `chat_edit` version; rejecting leaves files unchanged. Accept/reject appends a run-scoped audit event when `run_id` is present. |
+| `ApiEditProposal` | `api_edit_proposals` | Durable pending AI edit output. Accepting applies files and creates a `chat_edit` version; compiled/published APIs must compile and register the proposed runtime first. Rejecting leaves files unchanged. Accept/reject appends a run-scoped audit event when `run_id` is present. |
 | `ApiFileRevision` | `api_file_revisions` | Append-only revision history |
 | `InvocationLog` | `invocation_logs` | Append-only. No `updated_at`. |
 | `MetricRollup` | `api_metric_rollups` | Unique `(api_id, date, hour)` |
@@ -96,7 +96,7 @@ create_edit_proposal(Api.t(), map()) :: {:ok, ApiEditProposal.t()} | {:error, Ec
 get_edit_proposal(org_id, proposal_id) :: ApiEditProposal.t() | nil
 get_edit_proposal_by_run(org_id, run_id) :: ApiEditProposal.t() | nil
 list_pending_edit_proposals(Api.t()) :: [ApiEditProposal.t()]
-accept_edit_proposal(org_id, proposal_id, opts) :: {:ok, %{proposal, version, files}} | {:error, ...}
+accept_edit_proposal(org_id, proposal_id, opts) :: {:ok, %{proposal, version, files}} | {:error, :compilation_failed | :runtime_registration_failed | ...}
 reject_edit_proposal(org_id, proposal_id, opts) :: {:ok, ApiEditProposal.t()} | {:error, ...}
 
 # Templates (delegated to Apis.Templates)
@@ -130,6 +130,7 @@ Org-level aggregated queries. `get_org_summary/1`, `list_apis_with_stats/2`, `se
 6. Plain API key returned once. Never log, store, or put in a changeset field.
 7. `InvocationLog` is append-only. Never `Repo.update` a log record.
 8. API edit proposal acceptance/rejection must leave a durable conversation event with proposal, user, organization, project, API, and version id when applicable.
+9. Accepting an edit proposal for a compiled or published API must compile the proposed source overlay before writing live files, keep published APIs published, and register the accepted runtime for both legacy and project-scoped API routes.
 
 ## Testing
 

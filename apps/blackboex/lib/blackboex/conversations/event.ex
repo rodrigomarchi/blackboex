@@ -95,6 +95,7 @@ defmodule Blackboex.Conversations.Event do
     |> validate_inclusion(:event_type, @valid_event_types)
     |> validate_role()
     |> validate_tool_fields()
+    |> unique_constraint([:run_id, :sequence])
     |> foreign_key_constraint(:run_id)
     |> foreign_key_constraint(:conversation_id)
   end

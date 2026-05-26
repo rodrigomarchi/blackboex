@@ -199,6 +199,31 @@ defmodule Blackboex.PlaygroundConversationsTest do
              ] = PlaygroundConversations.list_events(run.id)
     end
 
+    test "is idempotent under concurrent callers", %{user: user, conversation: conv} do
+      run = playground_run_fixture(%{conversation: conv, user: user})
+      {:ok, run} = PlaygroundConversations.mark_run_running(run)
+      parent = self()
+
+      results =
+        1..8
+        |> Task.async_stream(
+          fn _ ->
+            Sandbox.allow(Blackboex.Repo, parent, self())
+            PlaygroundConversations.cancel_run(run)
+          end,
+          max_concurrency: 8,
+          timeout: 5_000
+        )
+        |> Enum.map(fn {:ok, result} -> result end)
+
+      assert Enum.all?(results, &match?({:ok, %{status: "canceled"}}, &1))
+
+      assert [%{event_type: "canceled", content: "Canceled by user"}] =
+               PlaygroundConversations.list_events(run.id)
+
+      assert Repo.reload!(run).status == "canceled"
+    end
+
     test "does not overwrite a completed run", %{user: user, conversation: conv} do
       run = playground_run_fixture(%{conversation: conv, user: user})
       {:ok, run} = PlaygroundConversations.mark_run_running(run)
@@ -260,25 +285,27 @@ defmodule Blackboex.PlaygroundConversationsTest do
       assert Map.fetch!(Repo.reload!(run), :event_count) == 12
     end
 
-    test "unique constraint prevents duplicate (run_id, sequence)",
+    test "caller-supplied sequence is ignored under the run lock",
          %{user: user, conversation: conv} do
       run = playground_run_fixture(%{conversation: conv, user: user})
 
-      assert {:ok, _} =
+      assert {:ok, first} =
                PlaygroundConversations.append_event(run, %{
-                 sequence: 0,
+                 sequence: 99,
                  event_type: "user_message",
                  content: "first"
                })
 
-      assert {:error, changeset} =
+      assert {:ok, second} =
                PlaygroundConversations.append_event(run, %{
-                 sequence: 0,
+                 sequence: 99,
                  event_type: "assistant_message",
-                 content: "dup"
+                 content: "second"
                })
 
-      assert %{run_id: ["has already been taken"]} = errors_on(changeset)
+      assert first.sequence == 0
+      assert second.sequence == 1
+      assert Map.fetch!(Repo.reload!(run), :event_count) == 2
     end
 
     test "rejects invalid event_type", %{user: user, conversation: conv} do

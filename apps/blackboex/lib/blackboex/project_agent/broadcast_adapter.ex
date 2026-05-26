@@ -49,6 +49,8 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapter do
   alias Blackboex.Plans.{Plan, PlanTask}
   alias Blackboex.ProjectAgent.PlanRunnerWorker
   alias Blackboex.ProjectConversations
+  alias Blackboex.Projects.Project
+  alias Blackboex.Repo
 
   @typedoc "Translated terminal status from any of the four surfaces."
   @type terminal_status :: :completed | :failed
@@ -69,8 +71,8 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapter do
   match the contract used by every existing per-artifact broadcaster.
   """
   @spec subscribe(PlanTask.t(), Plan.t()) :: :ok
-  def subscribe(%PlanTask{} = task, %Plan{} = _plan) do
-    case Phoenix.PubSub.subscribe(Blackboex.PubSub, topic_for(task)) do
+  def subscribe(%PlanTask{} = task, %Plan{} = plan) do
+    case Phoenix.PubSub.subscribe(Blackboex.PubSub, topic_for(task, plan)) do
       :ok -> :ok
       {:error, _} -> :ok
     end
@@ -79,9 +81,9 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapter do
   @doc """
   Returns the per-artifact PubSub topic this task's child Run broadcasts on.
 
-  For `"page"` tasks the organization id MUST be passed via
-  `task.params["organization_id"]` (the `PageAgent` topic is org-scoped to
-  defeat ID-guessing leaks).
+  Prefer `topic_for/2` when a plan is available. For `"page"` tasks,
+  `topic_for/2` derives the organization from the owning project and ignores
+  caller-controlled task params.
   """
   @spec topic_for(PlanTask.t()) :: String.t()
   def topic_for(%PlanTask{artifact_type: "api", child_run_id: run_id}) when is_binary(run_id) do
@@ -103,6 +105,17 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapter do
       when is_binary(run_id) do
     "playground_agent:run:#{run_id}"
   end
+
+  @doc """
+  Returns the per-artifact topic using the plan's trusted project scope.
+  """
+  @spec topic_for(PlanTask.t(), Plan.t()) :: String.t()
+  def topic_for(%PlanTask{artifact_type: "page", target_artifact_id: page_id}, %Plan{} = plan)
+      when is_binary(page_id) do
+    "page_agent:#{plan_organization_id(plan)}:page:#{page_id}"
+  end
+
+  def topic_for(%PlanTask{} = task, %Plan{}), do: topic_for(task)
 
   @doc """
   Translates a raw per-surface terminal tuple into the uniform
@@ -263,5 +276,16 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapter do
   defp technical_error_string?(error) do
     String.contains?(error, ["%{", "#Ecto.", "#DBConnection.", "{:", "sk-"]) or
       String.starts_with?(error, ["LLM call failed:", "LLM stream failed:"])
+  end
+
+  defp plan_organization_id(%Plan{project: %Project{organization_id: org_id}})
+       when is_binary(org_id),
+       do: org_id
+
+  defp plan_organization_id(%Plan{} = plan) do
+    case Repo.preload(plan, :project).project do
+      %Project{organization_id: org_id} when is_binary(org_id) -> org_id
+      _other -> nil
+    end
   end
 end

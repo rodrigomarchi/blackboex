@@ -25,6 +25,7 @@ defmodule Blackboex.Plans.Plans do
           :concurrent_active_plan
           | :already_terminal
           | :parent_still_active
+          | :plan_not_found
           | :invalid_markdown_edit
           | {:invalid_markdown_edit, [violation()]}
           | Ecto.Changeset.t()
@@ -143,44 +144,50 @@ defmodule Blackboex.Plans.Plans do
   @spec approve_plan(Plan.t(), Blackboex.Accounts.User.t(), %{markdown_body: String.t()}) ::
           {:ok, Plan.t()} | {:error, plan_error()}
   def approve_plan(%Plan{} = plan, user, %{markdown_body: markdown}) when is_binary(markdown) do
-    plan = Repo.preload(plan, :tasks)
+    Repo.transaction(fn ->
+      plan.id |> lock_plan() |> approve_current_plan(user, markdown)
+    end)
+    |> translate_active_constraint()
+  end
 
-    cond do
-      plan.status in @terminal_statuses ->
-        {:error, :already_terminal}
+  defp approve_current_plan(nil, _user, _markdown), do: Repo.rollback(:plan_not_found)
 
-      plan.status != "draft" ->
-        {:error, :already_terminal}
+  defp approve_current_plan(%Plan{status: status}, _user, _markdown)
+       when status in @terminal_statuses,
+       do: Repo.rollback(:already_terminal)
 
-      true ->
-        with {:ok, parsed} <- MarkdownParser.parse_and_validate(markdown, plan) do
-          do_approve(plan, user, markdown, parsed)
-        else
-          {:error, violations} when is_list(violations) ->
-            {:error, {:invalid_markdown_edit, violations}}
-        end
+  defp approve_current_plan(%Plan{status: status}, _user, _markdown)
+       when status != "draft",
+       do: Repo.rollback(:already_terminal)
+
+  defp approve_current_plan(%Plan{} = current_plan, user, markdown) do
+    current_plan = Repo.preload(current_plan, :tasks)
+
+    case MarkdownParser.parse_and_validate(markdown, current_plan) do
+      {:ok, parsed} ->
+        approve_locked_plan(current_plan, user, markdown, parsed)
+
+      {:error, violations} when is_list(violations) ->
+        Repo.rollback({:invalid_markdown_edit, violations})
     end
   end
 
-  defp do_approve(plan, user, markdown, parsed) do
-    Repo.transaction(fn ->
-      _ = sync_tasks_from_parsed(plan, parsed.tasks)
+  defp approve_locked_plan(plan, user, markdown, parsed) do
+    _ = sync_tasks_from_parsed(plan, parsed.tasks)
 
-      cs =
-        Plan.status_changeset(plan, %{
-          status: "approved",
-          approved_by_user_id: user.id,
-          approved_at: DateTime.utc_now()
-        })
-        |> Ecto.Changeset.put_change(:markdown_body, markdown)
-        |> Ecto.Changeset.put_change(:title, parsed.title)
+    cs =
+      Plan.status_changeset(plan, %{
+        status: "approved",
+        approved_by_user_id: user.id,
+        approved_at: DateTime.utc_now()
+      })
+      |> Ecto.Changeset.put_change(:markdown_body, markdown)
+      |> Ecto.Changeset.put_change(:title, parsed.title)
 
-      case Repo.update(cs) do
-        {:ok, approved} -> Repo.preload(approved, :tasks)
-        {:error, cs} -> Repo.rollback(cs)
-      end
-    end)
-    |> translate_active_constraint()
+    case Repo.update(cs) do
+      {:ok, approved} -> Repo.preload(approved, :tasks)
+      {:error, cs} -> Repo.rollback(cs)
+    end
   end
 
   # When the partial-unique index trips, Ecto's `unique_constraint/3` turns
@@ -334,17 +341,27 @@ defmodule Blackboex.Plans.Plans do
 
   @spec start_continuation(Plan.t(), Blackboex.Accounts.User.t()) ::
           {:ok, Plan.t()} | {:error, plan_error()}
-  def start_continuation(%Plan{status: status}, _user)
-      when status not in ~w(partial failed) do
-    {:error, :parent_still_active}
-  end
-
   def start_continuation(%Plan{} = parent, _user) do
-    parent = Repo.preload(parent, :tasks)
-    done_tasks = Enum.filter(parent.tasks, &(&1.status == "done"))
+    Repo.transaction(fn ->
+      parent.id
+      |> lock_plan()
+      |> case do
+        nil ->
+          Repo.rollback(:plan_not_found)
 
-    Repo.transaction(fn -> do_start_continuation(parent, done_tasks) end)
+        %Plan{status: status} when status not in ~w(partial failed) ->
+          Repo.rollback(:parent_still_active)
+
+        %Plan{} = current_parent ->
+          current_parent = Repo.preload(current_parent, :tasks)
+          done_tasks = Enum.filter(current_parent.tasks, &(&1.status == "done"))
+          do_start_continuation(current_parent, done_tasks)
+      end
+    end)
   end
+
+  defp lock_plan(plan_id),
+    do: Repo.one(from p in Plan, where: p.id == ^plan_id, lock: "FOR UPDATE")
 
   defp do_start_continuation(parent, done_tasks) do
     case insert_plan(continuation_attrs(parent)) do

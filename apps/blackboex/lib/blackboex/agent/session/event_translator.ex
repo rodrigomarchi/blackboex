@@ -120,7 +120,7 @@ defmodule Blackboex.Agent.Session.EventTranslator do
     Process.put(:current_streaming_file, path)
     Process.put(:current_streaming_content, "")
 
-    Session.broadcast(run_id, {:file_started, payload})
+    Session.broadcast(run_id, {:file_started, Map.put(payload, :run_id, run_id)})
   end
 
   def translate_pipeline_event({:file_completed, payload}, run_id, _, _api_id, _org_id) do
@@ -129,7 +129,7 @@ defmodule Blackboex.Agent.Session.EventTranslator do
     Process.put(:current_streaming_file, nil)
     Process.put(:current_streaming_content, "")
 
-    Session.broadcast(run_id, {:file_completed, payload})
+    Session.broadcast(run_id, {:file_completed, Map.put(payload, :run_id, run_id)})
   end
 
   def translate_pipeline_event(_event, _run_id, _conversation_id, _api_id, _org_id), do: :ok
@@ -239,7 +239,7 @@ defmodule Blackboex.Agent.Session.EventTranslator do
   defp maybe_broadcast_manifest_ready(:planning_files, payload, run_id) do
     case Map.get(payload, :manifest) do
       files when is_list(files) ->
-        Session.broadcast(run_id, {:manifest_ready, %{manifest: files}})
+        Session.broadcast(run_id, {:manifest_ready, %{manifest: files, run_id: run_id}})
 
       _ ->
         :ok

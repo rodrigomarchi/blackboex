@@ -25,6 +25,7 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
   alias Blackboex.Plans.PlanTask
   alias Blackboex.ProjectAgent.Planner
   alias Blackboex.ProjectConversations
+  alias Blackboex.ProjectConversations.ProjectRun
   alias Blackboex.Projects
   alias Blackboex.Repo
 
@@ -88,14 +89,12 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
 
   # ── Continuation mode ─────────────────────────────────────────────
   #
-  # Re-invoked by the LiveView "Continue from where you stopped" button
-  # AFTER `Plans.start_continuation/2` has already created the draft Plan
-  # with parent's `:done` tasks copied as `:skipped`. This worker is
-  # responsible for building a prior-partial-summary from the parent,
-  # calling the Planner with that summary, appending the produced
-  # `:pending` tasks via `Plans.add_planner_tasks_to_continuation/2`, and
-  # re-broadcasting `:plan_drafted` so the LV picks up the now-complete
-  # draft.
+  # Re-invoked for "Continue from where you stopped" after the public
+  # facade creates the draft Plan with parent's `:done` tasks copied as
+  # `:skipped`. This worker builds a prior-partial-summary from the
+  # parent, calls the Planner with that summary, appends the produced
+  # `:pending` tasks, and re-broadcasts `:plan_drafted` so the LiveView
+  # picks up the now-complete draft.
 
   @spec perform_continuation(map()) :: :ok | {:error, term()}
   defp perform_continuation(args) do
@@ -112,6 +111,7 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
          {:ok, organization} <- fetch_organization(organization_id),
          {:ok, parent} <- fetch_plan(parent_plan_id),
          {:ok, draft} <- fetch_draft_plan(plan_id),
+         :ok <- validate_continuation_scope(parent, draft, project),
          summary = build_prior_partial_summary(parent),
          {:ok, %{task_attrs: task_attrs}} <-
            Planner.build_plan(project, %{
@@ -149,6 +149,20 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
         "draft" -> {:ok, plan}
         _ -> {:error, :not_draft}
       end
+    end
+  end
+
+  @spec validate_continuation_scope(
+          Plan.t(),
+          Plan.t(),
+          Blackboex.Projects.Project.t()
+        ) :: :ok | {:error, :plan_scope_mismatch}
+  defp validate_continuation_scope(%Plan{} = parent, %Plan{} = draft, project) do
+    if parent.project_id == project.id and draft.project_id == project.id and
+         draft.parent_plan_id == parent.id do
+      :ok
+    else
+      {:error, :plan_scope_mismatch}
     end
   end
 
@@ -231,16 +245,28 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
         ) :: {:ok, Blackboex.ProjectConversations.ProjectRun.t()} | {:error, term()}
   defp ensure_run(
          %{"run_id" => run_id},
-         _conversation,
-         _project,
-         _org_id,
-         _user_id,
+         conversation,
+         project,
+         organization_id,
+         user_id,
          _user_message
        )
        when is_binary(run_id) do
     case ProjectConversations.get_run(run_id) do
-      nil -> {:error, :run_not_found}
-      run -> {:ok, run}
+      nil ->
+        {:error, :run_not_found}
+
+      %ProjectRun{
+        conversation_id: conversation_id,
+        project_id: project_id,
+        organization_id: ^organization_id,
+        user_id: ^user_id
+      } = run
+      when conversation_id == conversation.id and project_id == project.id ->
+        {:ok, run}
+
+      %ProjectRun{} ->
+        {:error, :run_scope_mismatch}
     end
   end
 
@@ -261,32 +287,47 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
     Logger.warning("ProjectAgent.KickoffWorker failed: #{LogSanitizer.sanitize(reason)}")
     formatted = format_reason(reason)
 
-    case ProjectConversations.get_active_conversation(args["project_id"]) do
-      nil ->
-        :ok
-
-      conv ->
-        case ProjectConversations.list_runs(conv.id) do
-          [run | _] ->
-            _ =
-              ProjectConversations.append_event(run, %{
-                event_type: "failed",
-                content: friendly_failure_message(reason),
-                metadata: %{"reason" => formatted}
-              })
-
-            _ = ProjectConversations.fail_run(run, formatted)
-            :ok
-
-          _ ->
-            :ok
-        end
+    if failure_scope_valid?(args) do
+      record_scoped_failure(args, reason, formatted)
+      broadcast_plan_failed(args["project_id"], reason, formatted)
     end
-
-    broadcast_plan_failed(args["project_id"], reason, formatted)
 
     {:error, reason}
   end
+
+  defp record_scoped_failure(args, reason, formatted) do
+    args["project_id"]
+    |> ProjectConversations.get_active_conversation()
+    |> record_failure_for_conversation(reason, formatted)
+  end
+
+  defp record_failure_for_conversation(nil, _reason, _formatted), do: :ok
+
+  defp record_failure_for_conversation(conv, reason, formatted) do
+    case ProjectConversations.list_runs(conv.id) do
+      [run | _] -> record_failure_for_run(run, reason, formatted)
+      _ -> :ok
+    end
+  end
+
+  defp record_failure_for_run(run, reason, formatted) do
+    _ =
+      ProjectConversations.append_event(run, %{
+        event_type: "failed",
+        content: friendly_failure_message(reason),
+        metadata: %{"reason" => formatted}
+      })
+
+    _ = ProjectConversations.fail_run(run, formatted)
+    :ok
+  end
+
+  defp failure_scope_valid?(%{"project_id" => project_id, "organization_id" => organization_id})
+       when is_binary(project_id) and is_binary(organization_id) do
+    match?(%{}, Projects.get_project(organization_id, project_id))
+  end
+
+  defp failure_scope_valid?(_args), do: false
 
   @spec broadcast_plan_failed(Ecto.UUID.t() | nil, term(), String.t()) :: :ok
   defp broadcast_plan_failed(nil, _reason, _formatted), do: :ok
@@ -326,13 +367,13 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
     do: "Organization context is missing for this project."
 
   defp friendly_failure_message(reason) when is_binary(reason),
-    do: "Planner failed: #{reason}"
+    do: format_reason(reason)
 
   defp friendly_failure_message(reason),
     do: format_reason(reason)
 
   @spec format_reason(term()) :: String.t()
-  defp format_reason(reason) when is_binary(reason), do: reason
+  defp format_reason(reason) when is_binary(reason), do: "Planner failed. Please try again."
   defp format_reason(reason) when is_atom(reason), do: Atom.to_string(reason)
   defp format_reason(_reason), do: "Planner failed. Please try again."
 

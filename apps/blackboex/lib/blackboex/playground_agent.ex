@@ -47,22 +47,24 @@ defmodule Blackboex.PlaygroundAgent do
   defp validate_message_size(message), do: {:ok, message}
 
   defp do_start(playground, scope, message) do
-    run_type = if String.trim(playground.code || "") == "", do: "generate", else: "edit"
+    with {:ok, user_id} <- scope_user_id(scope) do
+      run_type = if String.trim(playground.code || "") == "", do: "generate", else: "edit"
 
-    args = %{
-      "playground_id" => playground.id,
-      "organization_id" => playground.organization_id,
-      "project_id" => playground.project_id,
-      "user_id" => user_id(scope),
-      "run_type" => run_type,
-      "trigger_message" => message,
-      "code_before" => playground.code || ""
-    }
+      args = %{
+        "playground_id" => playground.id,
+        "organization_id" => playground.organization_id,
+        "project_id" => playground.project_id,
+        "user_id" => user_id,
+        "run_type" => run_type,
+        "trigger_message" => message,
+        "code_before" => playground.code || ""
+      }
 
-    args
-    |> KickoffWorker.new()
-    |> Oban.insert()
-    |> normalize_insert_result()
+      args
+      |> KickoffWorker.new()
+      |> Oban.insert()
+      |> normalize_insert_result()
+    end
   end
 
   defp normalize_insert_result({:ok, %Oban.Job{conflict?: true}}), do: {:error, :agent_busy}
@@ -74,6 +76,7 @@ defmodule Blackboex.PlaygroundAgent do
 
   defp authorize(_playground, _scope), do: {:error, :unauthorized}
 
-  defp user_id(%{user: %{id: id}}), do: id
-  defp user_id(%{user_id: id}), do: id
+  defp scope_user_id(%{user: %{id: id}}) when not is_nil(id), do: {:ok, id}
+  defp scope_user_id(%{user_id: id}) when not is_nil(id), do: {:ok, id}
+  defp scope_user_id(_scope), do: {:error, :unauthorized}
 end

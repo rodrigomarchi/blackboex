@@ -46,7 +46,8 @@ Valid tool names: `generate_code`, `compile_code`, `format_code`, `lint_code`, `
 
 ## Schema Notes
 
-- `Event` — no `updated_at`. Immutable. `append_event/1` locks the parent `Run`,
+- `Event` — no `updated_at`. Immutable. Unique on `(run_id, sequence)`.
+  `append_event/1` locks the parent `Run`,
   assigns `sequence` from the run-level `event_count` counter, inserts the event,
   and increments `event_count` in one transaction.
 - `Run.updated_at` — used as heartbeat by `RecoveryWorker`. Touch every ~30s during long operations.
@@ -56,8 +57,9 @@ Valid tool names: `generate_code`, `compile_code`, `format_code`, `lint_code`, `
 
 1. **`touch_run/1` is liveness** — RecoveryWorker marks runs with `updated_at < cutoff` as failed. Every long pipeline step must call it.
 2. **Sequence assignment belongs in `append_event/1`** — callers should omit
-   `sequence`; the facade serializes appends with `FOR UPDATE` on the run row.
-3. **`cancel_run/1` uses `"cancelled"`** — API runs use the existing double-L status; Page/Flow/Playground use `"canceled"`.
+   `sequence`; if supplied with a run it is ignored. The facade serializes
+   appends with `FOR UPDATE` on the run row.
+3. **`cancel_run/1` uses `"cancelled"`** — API runs use the existing double-L status; Page/Flow/Playground use `"canceled"`. Cancellation locks and reloads the run before deciding terminal state, so concurrent callers append at most one cancellation event.
 4. **Late agent results must check cancellation** — `Agent.Session.ChainRunner` skips success/failure persistence for `"cancelled"` runs so canceled edits cannot apply later.
 5. **`complete_run/2` not idempotent** — calling twice overwrites `completed_at`. Pipeline calls it twice by design (pending→running, then final status).
 6. **Events have no `updated_at`** — never call `Repo.update/1` on an event.

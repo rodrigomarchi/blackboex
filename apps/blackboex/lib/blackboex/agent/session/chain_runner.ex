@@ -26,6 +26,7 @@ defmodule Blackboex.Agent.Session.ChainRunner do
         broadcast_fn: broadcast_fn,
         run_id: state.run_id,
         conversation_id: state.conversation_id,
+        user_id: state.user_id,
         token_callback: StreamManager.build_token_callback(state.run_id)
       ]
 

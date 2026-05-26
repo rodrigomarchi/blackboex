@@ -36,6 +36,7 @@ defmodule Blackboex.Agent.CodePipeline do
           broadcast_fn: broadcast_fn(),
           run_id: String.t(),
           conversation_id: String.t(),
+          user_id: term(),
           token_callback: (String.t() -> :ok) | nil,
           max_llm_calls: pos_integer() | nil
         ]
@@ -67,7 +68,7 @@ defmodule Blackboex.Agent.CodePipeline do
     Process.put(:pipeline_run_id, run_id)
     Process.put(:token_callback, opts[:token_callback])
 
-    with {:ok, llm_ctx} <- resolve_llm_ctx(api),
+    with {:ok, llm_ctx} <- resolve_llm_ctx(api, opts),
          {:ok, code} <-
            Generation.step_generate_code(api, description, llm_ctx, broadcast, run_id),
          {:ok, code} <- Validation.step_validate_and_fix(api, code, llm_ctx, broadcast, run_id),
@@ -103,7 +104,7 @@ defmodule Blackboex.Agent.CodePipeline do
     saved_callback = Process.get(:token_callback)
 
     result =
-      with {:ok, llm_ctx} <- resolve_llm_ctx(api),
+      with {:ok, llm_ctx} <- resolve_llm_ctx(api, opts),
            {:ok, manifest} <- step_plan_files(api, description, llm_ctx, broadcast, run_id),
            :ok <- Budget.set_dynamic_budget(manifest, opts),
            {:ok, handler_code} <-
@@ -203,7 +204,7 @@ defmodule Blackboex.Agent.CodePipeline do
     Process.put(:pipeline_run_id, run_id)
     Process.put(:token_callback, opts[:token_callback])
 
-    with {:ok, llm_ctx} <- resolve_llm_ctx(api),
+    with {:ok, llm_ctx} <- resolve_llm_ctx(api, opts),
          {:ok, edited_files} <-
            Generation.step_edit_files(
              api,
@@ -274,7 +275,7 @@ defmodule Blackboex.Agent.CodePipeline do
     Process.put(:pipeline_run_id, run_id)
     Process.put(:token_callback, opts[:token_callback])
 
-    with {:ok, llm_ctx} <- resolve_llm_ctx(api),
+    with {:ok, llm_ctx} <- resolve_llm_ctx(api, opts),
          {:ok, code} <-
            Generation.step_edit_code(
              api,
@@ -319,20 +320,21 @@ defmodule Blackboex.Agent.CodePipeline do
   # that is threaded explicitly through each step function. There is no
   # platform fallback: APIs whose project has no key (or APIs without
   # a project_id) propagate `{:error, :not_configured}` to the caller.
-  @spec resolve_llm_ctx(Api.t()) :: {:ok, Budget.llm_ctx()} | {:error, :not_configured}
-  defp resolve_llm_ctx(%Api{project_id: project_id} = api) when is_binary(project_id) do
+  @spec resolve_llm_ctx(Api.t(), keyword()) ::
+          {:ok, Budget.llm_ctx()} | {:error, :not_configured}
+  defp resolve_llm_ctx(%Api{project_id: project_id} = api, opts) when is_binary(project_id) do
     case Config.client_for_project(project_id) do
       {:ok, client, llm_opts} ->
-        {:ok, {client, Keyword.merge(llm_opts, operation_metadata(api))}}
+        {:ok, {client, Keyword.merge(llm_opts, operation_metadata(api, opts))}}
 
       {:error, :not_configured} = err ->
         err
     end
   end
 
-  defp resolve_llm_ctx(%Api{}), do: {:error, :not_configured}
+  defp resolve_llm_ctx(%Api{}, _opts), do: {:error, :not_configured}
 
-  defp operation_metadata(%Api{} = api) do
+  defp operation_metadata(%Api{} = api, opts) do
     [
       api_id: api.id,
       model: Config.default_provider().model,
@@ -341,7 +343,7 @@ defmodule Blackboex.Agent.CodePipeline do
       plan: organization_plan(api.organization_id),
       project_id: api.project_id,
       provider: Config.default_provider().name,
-      user_id: api.user_id
+      user_id: opts[:user_id] || api.user_id
     ]
   end
 

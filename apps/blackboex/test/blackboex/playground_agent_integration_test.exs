@@ -1,5 +1,6 @@
 defmodule Blackboex.PlaygroundAgentIntegrationTest do
   use Blackboex.DataCase, async: false
+  use Oban.Testing, repo: Blackboex.Repo
 
   @moduletag :integration
 
@@ -317,6 +318,15 @@ defmodule Blackboex.PlaygroundAgentIntegrationTest do
 
       assert {:error, :unauthorized} =
                Blackboex.PlaygroundAgent.start(pg, scope, "edit")
+    end
+
+    test "rejects missing user without enqueueing", %{user: user, org: org} do
+      pg = playground_fixture(%{user: user, org: org})
+
+      assert {:error, :unauthorized} =
+               Blackboex.PlaygroundAgent.start(pg, %{organization: org}, "edit")
+
+      refute_enqueued(worker: Blackboex.PlaygroundAgent.KickoffWorker)
     end
 
     test "second concurrent start returns :agent_busy", %{user: user, org: org} do

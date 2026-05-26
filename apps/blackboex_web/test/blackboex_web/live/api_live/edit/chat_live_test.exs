@@ -4,6 +4,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
   @moduletag :liveview
 
   alias Blackboex.Apis
+  alias Blackboex.Conversations, as: AgentConversations
 
   setup [:register_and_log_in_user, :create_org_and_api]
 
@@ -127,16 +128,18 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
     test "manifest_ready shows virtual planned files without creating ApiFiles", %{
       conn: conn,
       org: org,
-      api: api
+      api: api,
+      user: user
     } do
       {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+      run = start_agent_run(lv, api, org, user)
 
       manifest = [
         %{"path" => "/src/planned_helper.ex", "purpose" => "helper"},
         %{"path" => "/test/planned_helper_test.ex", "purpose" => "tests"}
       ]
 
-      send(lv.pid, {:manifest_ready, %{manifest: manifest}})
+      send(lv.pid, {:manifest_ready, %{run_id: run.id, manifest: manifest}})
 
       html = render(lv)
       assert html =~ "/src/planned_helper.ex"
@@ -148,14 +151,64 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
     test "file_started selects a virtual streaming file without creating an ApiFile", %{
       conn: conn,
       org: org,
-      api: api
+      api: api,
+      user: user
     } do
       {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+      run = start_agent_run(lv, api, org, user)
 
-      send(lv.pid, {:file_started, %{path: "/src/streamed_helper.ex"}})
+      send(lv.pid, {:file_started, %{run_id: run.id, path: "/src/streamed_helper.ex"}})
 
       assert render(lv) =~ "/src/streamed_helper.ex"
       assert Apis.get_file(api.id, "/src/streamed_helper.ex") == nil
     end
+
+    test "late manifest and file events after cancel are ignored", %{
+      conn: conn,
+      org: org,
+      api: api,
+      user: user
+    } do
+      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+      run = start_agent_run(lv, api, org, user)
+
+      render_click(lv, "cancel_pipeline")
+      assert AgentConversations.get_run!(run.id).status == "cancelled"
+
+      send(
+        lv.pid,
+        {:manifest_ready,
+         %{
+           run_id: run.id,
+           manifest: [%{"path" => "/src/stale_manifest.ex", "purpose" => "late"}]
+         }}
+      )
+
+      send(lv.pid, {:file_started, %{run_id: run.id, path: "/src/stale_stream.ex"}})
+      send(lv.pid, {:file_completed, %{run_id: run.id, path: "/src/stale_done.ex"}})
+
+      html = render(lv)
+      refute html =~ "/src/stale_manifest.ex"
+      refute html =~ "/src/stale_stream.ex"
+      refute html =~ "/src/stale_done.ex"
+    end
+  end
+
+  defp start_agent_run(lv, api, org, user) do
+    conversation = conversation_fixture(api.id, org.id, api.project_id)
+
+    run =
+      run_fixture(%{
+        conversation_id: conversation.id,
+        api_id: api.id,
+        user_id: user.id,
+        organization_id: org.id,
+        project_id: api.project_id,
+        run_type: "edit"
+      })
+
+    send(lv.pid, {:agent_run_started, %{run_id: run.id, run_type: "edit"}})
+    render(lv)
+    run
   end
 end

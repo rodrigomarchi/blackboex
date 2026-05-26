@@ -60,7 +60,7 @@ payloads.
 
 **Rule:** Keep `Agent.Session` GenServer under 200 lines. Extract new logic to `Session.*`.
 
-**Edit proposal invariant:** `Agent.Session.ChainRunner` must not call `Apis.upsert_files/3`, create a `"chat_edit"` version, or run schema registration for edit completion. Edit completion creates a durable pending proposal through the `Blackboex.Apis` facade; files, versions, schema registration, and published behavior change only after proposal acceptance. Planning and streaming events (`planning_files`, `file_started`, `file_completed`) broadcast UI state only and must not write `ApiFile` rows. Late success/failure handlers must skip persistence for `"cancelled"` runs so canceled edits cannot create proposals or overwrite cancellation.
+**Edit proposal invariant:** `Agent.Session.ChainRunner` must not call `Apis.upsert_files/3`, create a `"chat_edit"` version, or run schema registration for edit completion. Edit completion creates a durable pending proposal through the `Blackboex.Apis` facade; files, versions, schema registration, and published behavior change only after proposal acceptance. Planning and streaming events (`planning_files`, `file_started`, `file_completed`) broadcast UI state only, include `run_id`, and must not write `ApiFile` rows. Late success/failure handlers must skip persistence for `"cancelled"` runs so canceled edits cannot create proposals or overwrite cancellation.
 
 ## Two Execution Modes
 
@@ -98,6 +98,7 @@ payloads.
 1. **Task.async_nolink for LLM calls** — Session survives LLM failures. Handle `{:DOWN, ref, ...}`.
 2. **Timeout cleanup** — Session stores both `task_ref` and `task_pid`; timeout must cancel the timer, kill the async task, mark the run failed, and stop the GenServer.
 3. **LLM wrapper required** — pipeline steps must call through `Blackboex.LLM.Operation` (`LLM.generate_text/2` / `LLM.stream_text/2`) so circuit breaker recording, rate limits, and `llm_usage` rows stay consistent.
+   `Agent.Session.ChainRunner` must pass the run initiator `user_id` into `CodePipeline`; owner attribution is artifact metadata, not LLM usage attribution.
 4. **Prompt boundaries** — API generation/edit prompts, multi-file helper context, and correction prompts must sanitize current code, instructions, history, and error text with `LLM.PromptSanitizer` before interpolation.
 5. **Recovery worker** — `RecoveryWorker` runs every 2 min, marks runs stale >120s as `:failed`.
 6. **Concurrent runs** — `KickoffWorker` has `unique: [period: 30]` to prevent duplicate runs for same API.

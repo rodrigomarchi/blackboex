@@ -31,6 +31,7 @@ defmodule Blackboex.Plans do
           :concurrent_active_plan
           | :already_terminal
           | :parent_still_active
+          | :plan_not_found
           | :invalid_markdown_edit
           | {:invalid_markdown_edit, [violation()]}
           | Ecto.Changeset.t()

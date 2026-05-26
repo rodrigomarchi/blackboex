@@ -423,41 +423,53 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     end
   end
 
-  def handle_info({:manifest_ready, %{manifest: manifest_files}}, socket)
+  def handle_info({:manifest_ready, %{manifest: manifest_files} = payload}, socket)
       when is_list(manifest_files) do
-    files = merge_virtual_manifest_files(socket.assigns.files, manifest_files)
+    if active_run_payload?(socket, payload) do
+      files = merge_virtual_manifest_files(socket.assigns.files, manifest_files)
 
-    {:noreply,
-     assign(socket,
-       files: files,
-       pipeline_status: "Planning complete: #{length(manifest_files)} files"
-     )}
+      {:noreply,
+       assign(socket,
+         files: files,
+         pipeline_status: "Planning complete: #{length(manifest_files)} files"
+       )}
+    else
+      {:noreply, socket}
+    end
   end
 
-  def handle_info({:file_started, %{path: path}}, socket) do
-    files = ensure_virtual_file(socket.assigns.files, path)
-    file = Enum.find(files, &(&1.path == path))
+  def handle_info({:file_started, %{path: path} = payload}, socket) do
+    if active_run_payload?(socket, payload) do
+      files = ensure_virtual_file(socket.assigns.files, path)
+      file = Enum.find(files, &(&1.path == path))
 
-    {:noreply,
-     assign(socket,
-       files: files,
-       selected_file: file,
-       streaming_tokens: "",
-       editor_live_content: nil,
-       pipeline_status: "Generating #{path}..."
-     )}
+      {:noreply,
+       assign(socket,
+         files: files,
+         selected_file: file,
+         streaming_tokens: "",
+         editor_live_content: nil,
+         pipeline_status: "Generating #{path}..."
+       )}
+    else
+      {:noreply, socket}
+    end
   end
 
-  def handle_info({:file_completed, %{path: path}}, socket) do
-    file = Enum.find(socket.assigns.files, &(&1.path == path))
+  def handle_info({:file_completed, %{path: path} = payload}, socket) do
+    if active_run_payload?(socket, payload) do
+      file = Enum.find(socket.assigns.files, &(&1.path == path))
 
-    {:noreply,
-     assign(socket,
-       selected_file: file || socket.assigns.selected_file,
-       streaming_tokens: "",
-       editor_live_content: nil,
-       pipeline_status: "Completed #{path}"
-     )}
+      {:noreply,
+       assign(socket,
+         selected_file: file || socket.assigns.selected_file,
+         streaming_tokens: "",
+         editor_live_content: nil,
+         pipeline_status: "Completed #{path}"
+       )}
+    else
+      {:noreply, socket}
+    end
   end
 
   def handle_info({:agent_failed, %{error: error, run_id: run_id}}, socket) do
@@ -1077,6 +1089,11 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
 
   defp active_run_id?(socket, run_id) do
     not is_nil(run_id) and socket.assigns.current_run_id == run_id
+  end
+
+  defp active_run_payload?(socket, payload) when is_map(payload) do
+    run_id = Map.get(payload, :run_id) || Map.get(payload, "run_id")
+    active_run_id?(socket, run_id)
   end
 
   defp active_agent_event?(socket, payload) when is_map(payload) do

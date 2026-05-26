@@ -37,6 +37,14 @@ defmodule Blackboex.FlowAgentTest do
       assert {:error, :forbidden} = FlowAgent.start(flow, scope_for(user, other), "oi")
     end
 
+    test "rejects when scope has no user without enqueueing", %{user: user, org: org} do
+      flow = flow_fixture(%{user: user, org: org})
+
+      assert {:error, :forbidden} = FlowAgent.start(flow, %{organization: %{id: org.id}}, "oi")
+
+      refute_enqueued(worker: KickoffWorker)
+    end
+
     test "rejects when current definition exceeds the size cap",
          %{user: user, org: org} do
       # Construct a flow with a valid but oversized definition (~200KB of noise

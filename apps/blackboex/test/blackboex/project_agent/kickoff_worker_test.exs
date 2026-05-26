@@ -86,6 +86,33 @@ defmodule Blackboex.ProjectAgent.KickoffWorkerTest do
       assert run.status in ["completed", "running"]
     end
 
+    test "rejects a pre-supplied run_id outside the requested project", ctx do
+      other_project = project_fixture(%{user: ctx.user, org: ctx.org})
+      other_conversation = project_conversation_fixture(%{project: other_project})
+      other_run = project_run_fixture(%{conversation: other_conversation, user: ctx.user})
+
+      args = Map.put(base_args(ctx), "run_id", other_run.id)
+
+      assert {:error, :run_scope_mismatch} = perform_job(KickoffWorker, args)
+      assert ProjectConversations.get_run(other_run.id).status == "pending"
+      assert Plans.list_plans_for_project(ctx.project.id) == []
+    end
+
+    test "does not mutate the project conversation when job organization is wrong", ctx do
+      conversation = project_conversation_fixture(%{project: ctx.project})
+      run = project_run_fixture(%{conversation: conversation, user: ctx.user})
+      {_other_user, other_org} = user_and_org_fixture()
+
+      args = Map.put(base_args(ctx), "organization_id", other_org.id)
+
+      Phoenix.PubSub.subscribe(Blackboex.PubSub, "project_plan:project:#{ctx.project.id}")
+
+      assert {:error, :project_not_found} = perform_job(KickoffWorker, args)
+      assert ProjectConversations.get_run(run.id).status == "pending"
+      assert ProjectConversations.list_events(run.id) == []
+      refute_receive {:plan_failed, _payload}
+    end
+
     test "marks the ProjectRun failed when the planner backend errors", ctx do
       Application.put_env(:blackboex, :project_planner_client, fn _project, _prompt ->
         {:error, :rate_limited}
@@ -127,6 +154,34 @@ defmodule Blackboex.ProjectAgent.KickoffWorkerTest do
       assert payload.detail == "Planner failed. Please try again."
       refute inspect(payload) =~ "sk-"
       refute inspect(payload) =~ "%{provider"
+    end
+
+    test "uses generic messages for unexpected binary planner errors", ctx do
+      Application.put_env(:blackboex, :project_planner_client, fn _project, _prompt ->
+        {:error, "provider returned key sk-live-1234567890 in payload"}
+      end)
+
+      args = base_args(ctx)
+      Phoenix.PubSub.subscribe(Blackboex.PubSub, "project_plan:project:#{ctx.project.id}")
+
+      assert {:error, _} = perform_job(KickoffWorker, args)
+
+      conv = ProjectConversations.get_active_conversation(ctx.project.id)
+      [run | _] = ProjectConversations.list_runs(conv.id)
+      assert run.status == "failed"
+      assert run.error_message == "Planner failed. Please try again."
+      refute run.error_message =~ "sk-"
+
+      events = ProjectConversations.list_events(run.id)
+      failed_event = Enum.find(events, &(&1.event_type == "failed"))
+      assert failed_event.content == "Planner failed. Please try again."
+      assert failed_event.metadata["reason"] == "Planner failed. Please try again."
+      refute inspect(failed_event) =~ "sk-"
+
+      assert_receive {:plan_failed, payload}
+      assert payload.message == "Planner failed. Please try again."
+      assert payload.detail == "Planner failed. Please try again."
+      refute inspect(payload) =~ "sk-"
     end
   end
 

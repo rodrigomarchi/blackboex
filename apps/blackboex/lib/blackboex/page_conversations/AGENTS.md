@@ -30,7 +30,7 @@ agent domain evolves independently.
 | `mark_run_running/1` | `(PageRun.t()) :: {:ok, PageRun.t()} \| {:error, Ecto.Changeset.t()}` | Updated | Sets `"running"` + `started_at` |
 | `complete_run/2` | `(PageRun.t(), map()) :: {:ok, PageRun.t()} \| {:error, Ecto.Changeset.t()}` | Completed | Sets `completed_at`, `duration_ms`; `attrs` usually includes `content_after`, `run_summary`, tokens/cost |
 | `fail_run/2` | `(PageRun.t(), reason) :: {:ok, PageRun.t()} \| {:error, Ecto.Changeset.t()}` | Failed | Sets `"failed"`, `error_message`, `completed_at` |
-| `cancel_run/1` | `(PageRun.t()) :: {:ok, PageRun.t()} \| {:error, :terminal_run \| Ecto.Changeset.t()}` | Canceled | Sets `"canceled"`, `error_message`, `completed_at`, and appends a durable `"canceled"` event; does not overwrite completed/failed runs |
+| `cancel_run/1` | `(PageRun.t()) :: {:ok, PageRun.t()} \| {:error, :terminal_run \| Ecto.Changeset.t()}` | Canceled | Locks/reloads the run, sets `"canceled"`, `error_message`, `completed_at`, and appends one durable `"canceled"` event; concurrent callers are idempotent and completed/failed runs are not overwritten |
 | `list_runs/2` | `(conversation_id, opts) :: [PageRun.t()]` | Runs | `opts: [limit: 50]`, ordered by `inserted_at DESC` |
 | `append_event/2` | `(PageRun.t(), map()) :: {:ok, PageEvent.t()} \| {:error, Ecto.Changeset.t()}` | New event | Locks the parent run, auto-assigns `sequence`, inserts the event, and increments `event_count` in one transaction |
 | `list_events/2` | `(run_id, opts) :: [PageEvent.t()]` | Events | `opts: [limit: 1000]`, ordered by `sequence ASC` |
@@ -51,8 +51,8 @@ All FKs cascade on delete (deleting a page removes its conversation, runs, and e
 
 ## Event Sequencing
 
-`append_event/2` owns sequence assignment. Callers should omit `sequence`; the
-facade serializes concurrent appends with `FOR UPDATE` on the `PageRun` row,
+`append_event/2` owns sequence assignment. Callers should omit `sequence`; if
+supplied it is ignored. The facade serializes concurrent appends with `FOR UPDATE` on the `PageRun` row,
 uses `event_count` plus the existing row count as the floor, and commits the
 event insert and counter update atomically.
 

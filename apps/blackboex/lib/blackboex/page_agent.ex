@@ -19,7 +19,8 @@ defmodule Blackboex.PageAgent do
   @spec start(Page.t(), scope(), String.t()) ::
           {:ok, Oban.Job.t()}
           | {:error,
-             :empty_message
+             :invalid_message
+             | :empty_message
              | :message_too_long
              | :unauthorized
              | :agent_busy
@@ -37,8 +38,11 @@ defmodule Blackboex.PageAgent do
     end
   end
 
+  def start(%Page{}, _scope, _message), do: {:error, :invalid_message}
+
   defp do_start(page, scope, message) do
-    with :ok <- authorize(page, scope) do
+    with :ok <- authorize(page, scope),
+         {:ok, user_id} <- scope_user_id(scope) do
       run_type = if String.trim(page.content || "") == "", do: "generate", else: "edit"
 
       # Note: content_before is NOT in Oban args (would bloat the queue with up
@@ -48,7 +52,7 @@ defmodule Blackboex.PageAgent do
         "page_id" => page.id,
         "organization_id" => page.organization_id,
         "project_id" => page.project_id,
-        "user_id" => user_id(scope),
+        "user_id" => user_id,
         "run_type" => run_type,
         "trigger_message" => message
       }
@@ -67,6 +71,7 @@ defmodule Blackboex.PageAgent do
 
   defp authorize(_page, _scope), do: {:error, :unauthorized}
 
-  defp user_id(%{user: %{id: id}}), do: id
-  defp user_id(%{user_id: id}), do: id
+  defp scope_user_id(%{user: %{id: id}}) when not is_nil(id), do: {:ok, id}
+  defp scope_user_id(%{user_id: id}) when not is_nil(id), do: {:ok, id}
+  defp scope_user_id(_scope), do: {:error, :unauthorized}
 end

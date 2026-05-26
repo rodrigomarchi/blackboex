@@ -114,5 +114,33 @@ defmodule Blackboex.ProjectAgent.KickoffWorkerContinuationTest do
       reloaded_parent = Plans.get_plan!(parent.id)
       assert reloaded_parent.status == "partial"
     end
+
+    test "rejects parent and draft plans outside the requested project",
+         %{user: user, project: project, org: org} do
+      other_project = project_fixture(%{user: user, org: org})
+      other_parent = partial_plan_fixture(%{project: other_project, user: user})
+      {:ok, other_draft} = Plans.start_continuation(other_parent, user)
+
+      args = %{
+        "project_id" => project.id,
+        "organization_id" => org.id,
+        "user_id" => user.id,
+        "user_message" => other_parent.user_message,
+        "continuation" => true,
+        "parent_plan_id" => other_parent.id,
+        "plan_id" => other_draft.id
+      }
+
+      assert {:error, :plan_scope_mismatch} = perform_job(KickoffWorker, args)
+
+      refute_receive {:planner_prompt, _prompt}
+
+      pending =
+        other_draft
+        |> Plans.list_tasks()
+        |> Enum.filter(&(&1.status == "pending"))
+
+      assert pending == []
+    end
   end
 end

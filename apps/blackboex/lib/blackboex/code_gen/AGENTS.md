@@ -18,7 +18,7 @@ Source code
 
 | Module | Purpose | File |
 |--------|---------|------|
-| `CodeGen` | Facade: `compile/2`, `unload/1`, `validate_and_test/3` | `code_gen.ex` |
+| `CodeGen` | Facade: `compile/2`, `compile_files/2`, `extract_schema_attrs/1`, sandbox/validation helpers | `code_gen.ex` |
 | `Compiler` | `compile/2`, `compile_files/2`, `unload/1`, `module_name_for/1` | `compiler.ex` |
 | `AstValidator` | Security validation on parsed AST | `ast_validator.ex` |
 | `Linter` | Credo + auto-format | `linter.ex` |
@@ -72,5 +72,6 @@ from Handler code.
 
 1. **Module.create/3 persists until purge** — always call `Compiler.unload/1` before recompiling same module.
 2. **Dynamic modules lost on restart** — Registry reloads from DB on init. Never clear `source_code` on a published API.
-3. **SecurityConfig drift guard** — add/update `SecurityConfig` first when generated-code policy changes; AST validation tests iterate that list directly, including quoted Elixir module atoms and Erlang aliases.
-4. **ExUnit module leak** — use `SandboxCase` instead of `use ExUnit.Case` in generated tests.
+3. **Schema extraction facade** — callers outside CodeGen use `CodeGen.extract_schema_attrs/1`; do not duplicate `SchemaExtractor` conversion logic in agent or API contexts.
+4. **SecurityConfig drift guard** — add/update `SecurityConfig` first when generated-code policy changes; AST validation tests iterate that list directly, including quoted Elixir module atoms and Erlang aliases.
+5. **ExUnit module leak** — use `SandboxCase` instead of `use ExUnit.Case` in generated tests.

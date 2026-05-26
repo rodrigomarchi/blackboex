@@ -571,6 +571,112 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
     end
   end
 
+  describe "accepted API edit proposal runtime promotion" do
+    test "updates the registered published API runtime for legacy and project routes", %{
+      conn: conn,
+      org: org,
+      user: user
+    } do
+      old_source = """
+      def handle(_params) do
+        %{version: 1}
+      end
+      """
+
+      new_source = """
+      def handle(_params) do
+        %{version: 2}
+      end
+      """
+
+      api =
+        create_published_api(org, user, %{
+          name: "Editable Runtime API",
+          slug: "editable-runtime-api",
+          requires_auth: false,
+          source_code: old_source
+        })
+
+      proposal =
+        api_edit_proposal_fixture(api, %{
+          user_id: user.id,
+          summary: "Return version 2",
+          files: [
+            %{path: "/src/handler.ex", content: new_source, file_type: "source"}
+          ]
+        })
+
+      assert invoke_api(conn, "/api/#{org.slug}/#{api.slug}") == %{"version" => 1}
+
+      assert {:ok, %{proposal: %{status: "accepted"}}} =
+               Apis.accept_edit_proposal(org.id, proposal.id, %{user_id: user.id})
+
+      assert Blackboex.Repo.reload!(api).status == "published"
+      assert invoke_api(build_conn(), "/api/#{org.slug}/#{api.slug}") == %{"version" => 2}
+
+      project = Blackboex.Projects.get_default_project(org.id)
+      assert {:ok, _module, _metadata} = Registry.lookup_by_path(org.slug, project.slug, api.slug)
+
+      assert invoke_api(build_conn(), "/api/#{org.slug}/#{project.slug}/#{api.slug}") == %{
+               "version" => 2
+             }
+    end
+
+    test "compile failure leaves files proposal versions and runtime unchanged", %{
+      conn: conn,
+      org: org,
+      user: user
+    } do
+      old_source = """
+      def handle(_params) do
+        %{version: 1}
+      end
+      """
+
+      invalid_source = """
+      def handle(_params) do
+        System.cmd("echo", ["blocked"])
+        %{version: 2}
+      end
+      """
+
+      api =
+        create_published_api(org, user, %{
+          name: "Compile Failure API",
+          slug: "compile-failure-api",
+          requires_auth: false,
+          source_code: old_source
+        })
+
+      proposal =
+        api_edit_proposal_fixture(api, %{
+          user_id: user.id,
+          summary: "Use blocked code",
+          files: [
+            %{path: "/src/handler.ex", content: invalid_source, file_type: "source"}
+          ]
+        })
+
+      assert invoke_api(conn, "/api/#{org.slug}/#{api.slug}") == %{"version" => 1}
+
+      assert {:error, :compilation_failed} =
+               Apis.accept_edit_proposal(org.id, proposal.id, %{user_id: user.id})
+
+      assert Apis.get_file(api.id, "/src/handler.ex").content == old_source
+      assert Apis.list_versions(api.id) == []
+      assert Apis.get_edit_proposal(org.id, proposal.id).status == "pending"
+      assert Blackboex.Repo.reload!(api).status == "published"
+      assert invoke_api(build_conn(), "/api/#{org.slug}/#{api.slug}") == %{"version" => 1}
+    end
+  end
+
+  defp invoke_api(conn, path) do
+    conn
+    |> put_req_header("content-type", "application/json")
+    |> post(path, Jason.encode!(%{}))
+    |> json_response(200)
+  end
+
   # ── error sanitization ────────────────────────────────────────────────────────
 
   describe "error sanitization" do

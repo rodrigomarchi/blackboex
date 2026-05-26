@@ -62,4 +62,21 @@ defmodule Blackboex.Plans.ConcurrentApprovalTest do
     assert {:ok, %{status: "approved"}} =
              Plans.approve_plan(plan_b, user, %{markdown_body: md_b})
   end
+
+  test "a stale draft snapshot cannot re-approve a terminal database row",
+       %{user: user, project: project} do
+    plan = plan_fixture(%{project: project})
+    _task = plan_task_fixture(%{plan: plan, order: 0})
+    stale_draft = Plans.get_plan!(plan.id) |> Repo.preload(:tasks)
+    markdown = MarkdownRenderer.render(stale_draft)
+
+    {:ok, approved} = Plans.approve_plan(stale_draft, user, %{markdown_body: markdown})
+    {:ok, running} = Plans.mark_plan_running(approved)
+    {:ok, done} = Plans.mark_plan_done(running)
+
+    assert {:error, :already_terminal} =
+             Plans.approve_plan(stale_draft, user, %{markdown_body: markdown})
+
+    assert Plans.get_plan!(done.id).status == "done"
+  end
 end

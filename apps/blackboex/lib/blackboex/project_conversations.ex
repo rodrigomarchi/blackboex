@@ -169,42 +169,53 @@ defmodule Blackboex.ProjectConversations do
 
   @spec cancel_run(ProjectRun.t()) ::
           {:ok, ProjectRun.t()} | {:error, :terminal_run | Ecto.Changeset.t()}
-  def cancel_run(%ProjectRun{status: "canceled"} = run), do: {:ok, run}
-
-  def cancel_run(%ProjectRun{status: status}) when status in ["completed", "failed"],
-    do: {:error, :terminal_run}
-
   def cancel_run(%ProjectRun{} = run) do
     transaction_result =
       Repo.transaction(fn ->
-        now = DateTime.utc_now()
-        duration = DateTime.diff(now, run.started_at || now, :millisecond)
+        case run.id |> ProjectConversationQueries.run_for_update() |> Repo.one() do
+          nil ->
+            Repo.rollback(:terminal_run)
 
-        canceled =
-          run
-          |> ProjectRun.completion_changeset(%{
-            status: "canceled",
-            error_message: "Canceled by user",
-            completed_at: now,
-            duration_ms: duration
-          })
-          |> update_or_rollback!()
+          %ProjectRun{status: "canceled"} = canceled ->
+            canceled
 
-        canceled
-        |> append_event(%{
-          event_type: "canceled",
-          content: "Canceled by user",
-          metadata: %{"status" => "canceled", "reason" => "user_cancelled"}
-        })
-        |> unwrap_insert!()
+          %ProjectRun{status: status} when status in ["completed", "failed"] ->
+            Repo.rollback(:terminal_run)
 
-        canceled
+          %ProjectRun{} = locked_run ->
+            cancel_locked_run(locked_run)
+        end
       end)
 
     case transaction_result do
       {:ok, canceled} -> {:ok, canceled}
       {:error, reason} -> {:error, reason}
     end
+  end
+
+  defp cancel_locked_run(%ProjectRun{} = run) do
+    now = DateTime.utc_now()
+    duration = DateTime.diff(now, run.started_at || now, :millisecond)
+
+    canceled =
+      run
+      |> ProjectRun.completion_changeset(%{
+        status: "canceled",
+        error_message: "Canceled by user",
+        completed_at: now,
+        duration_ms: duration
+      })
+      |> update_or_rollback!()
+
+    canceled
+    |> append_event(%{
+      event_type: "canceled",
+      content: "Canceled by user",
+      metadata: %{"status" => "canceled", "reason" => "user_cancelled"}
+    })
+    |> unwrap_insert!()
+
+    canceled
   end
 
   @spec list_runs(String.t(), keyword()) :: [ProjectRun.t()]
@@ -241,7 +252,7 @@ defmodule Blackboex.ProjectConversations do
 
           %ProjectRun{} = run ->
             event_count = locked_event_count(run_id)
-            sequence = Map.get(attrs, :sequence) || max(run.event_count || 0, event_count)
+            sequence = max(run.event_count || 0, event_count)
 
             event =
               attrs

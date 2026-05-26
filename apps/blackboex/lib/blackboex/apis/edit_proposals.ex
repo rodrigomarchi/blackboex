@@ -7,9 +7,14 @@ defmodule Blackboex.Apis.EditProposals do
   alias Blackboex.Apis.ApiEditProposal
   alias Blackboex.Apis.ApiEditProposalQueries
   alias Blackboex.Apis.Files
+  alias Blackboex.Apis.Registry
   alias Blackboex.Apis.Versions
+  alias Blackboex.CodeGen
+  alias Blackboex.CodeGen.Compiler
   alias Blackboex.Conversations
   alias Blackboex.Repo
+
+  require Logger
 
   @type accept_result :: %{
           proposal: ApiEditProposal.t(),
@@ -68,22 +73,21 @@ defmodule Blackboex.Apis.EditProposals do
 
   @spec accept_edit_proposal(Ecto.UUID.t(), Ecto.UUID.t(), map()) ::
           {:ok, accept_result()}
-          | {:error, :not_found | :forbidden | {:terminal_state, String.t()} | term()}
+          | {:error,
+             :not_found
+             | :forbidden
+             | :compilation_failed
+             | :runtime_registration_failed
+             | {:terminal_state, String.t()}
+             | term()}
   def accept_edit_proposal(organization_id, proposal_id, opts \\ %{}) do
-    Repo.transaction(fn ->
-      with {:ok, proposal} <- fetch_for_resolution(organization_id, proposal_id),
-           %Api{} = api <- Repo.get(Api, proposal.api_id),
-           {:ok, api} <- maybe_update_api(api, proposal.api_attrs),
-           {:ok, files} <- upsert_proposed_files(api, proposal, opts),
-           {:ok, version} <- create_chat_edit_version(api, proposal, opts),
-           {:ok, accepted} <- resolve_proposal(proposal, "accepted", opts),
-           :ok <- record_resolution_event(accepted, "accepted", version, opts) do
-        %{proposal: accepted, version: version, files: files}
-      else
-        nil -> Repo.rollback(:not_found)
-        {:error, reason} -> Repo.rollback(reason)
-      end
-    end)
+    case do_accept_edit_proposal(organization_id, proposal_id, opts) do
+      {:ok, result} ->
+        {:ok, Map.take(result, [:proposal, :version, :files])}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
   end
 
   @spec reject_edit_proposal(Ecto.UUID.t(), Ecto.UUID.t(), map()) ::
@@ -128,6 +132,172 @@ defmodule Blackboex.Apis.EditProposals do
     api
     |> Api.update_changeset(safe_api_attrs(attrs))
     |> Repo.update()
+  end
+
+  defp do_accept_edit_proposal(organization_id, proposal_id, opts) do
+    Repo.transaction(fn ->
+      with {:ok, proposal} <- fetch_for_resolution(organization_id, proposal_id),
+           %Api{} = api <- Repo.get(Api, proposal.api_id),
+           {:ok, runtime} <- maybe_prepare_runtime_promotion(api, proposal),
+           api_attrs = accepted_api_attrs(proposal, runtime),
+           {:ok, api} <- maybe_update_api(api, api_attrs),
+           {:ok, files} <- upsert_proposed_files(api, proposal, opts),
+           {:ok, version} <- create_chat_edit_version(api, proposal, opts),
+           {:ok, accepted} <- resolve_proposal(proposal, "accepted", opts),
+           :ok <- record_resolution_event(accepted, "accepted", version, opts),
+           :ok <- maybe_register_runtime(api, runtime) do
+        %{proposal: accepted, version: version, files: files, api: api, runtime: runtime}
+      else
+        nil -> Repo.rollback(:not_found)
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
+
+  defp accepted_api_attrs(proposal, nil), do: proposal.api_attrs
+
+  defp accepted_api_attrs(proposal, %{schema_attrs: schema_attrs}) do
+    proposal.api_attrs
+    |> safe_api_attrs()
+    |> Map.merge(schema_attrs)
+  end
+
+  defp maybe_prepare_runtime_promotion(%Api{status: status} = api, proposal)
+       when status in ["compiled", "published"] do
+    source_files = source_files_for_accept(api, proposal)
+
+    case source_files do
+      [] ->
+        {:error, :compilation_failed}
+
+      [_ | _] ->
+        compile_runtime_module(api, source_files)
+    end
+  end
+
+  defp maybe_prepare_runtime_promotion(%Api{}, _proposal), do: {:ok, nil}
+
+  defp compile_runtime_module(%Api{} = api, source_files) do
+    runtime_api = %Api{api | id: Ecto.UUID.generate()}
+
+    case CodeGen.compile_files(runtime_api, source_files) do
+      {:ok, module} ->
+        {:ok,
+         %{
+           module: module,
+           schema_attrs: CodeGen.extract_schema_attrs(module),
+           previous_module: current_registered_module(api.id)
+         }}
+
+      {:error, reason} ->
+        Logger.warning("API edit proposal compilation failed for #{api.id}: #{inspect(reason)}")
+        {:error, :compilation_failed}
+    end
+  end
+
+  defp source_files_for_accept(api, proposal) do
+    current =
+      api.id
+      |> Files.get_source_for_compilation()
+      |> Map.new(fn file -> {file.path, %{path: file.path, content: file.content || ""}} end)
+
+    proposed =
+      proposal.files
+      |> normalize_files()
+      |> Enum.filter(&(&1.file_type == "source"))
+      |> Map.new(fn file -> {file.path, %{path: file.path, content: file.content || ""}} end)
+
+    current
+    |> Map.merge(proposed)
+    |> Map.values()
+    |> Enum.sort_by(&source_file_sort_key/1)
+  end
+
+  defp source_file_sort_key(%{path: "/src/handler.ex"}), do: {0, "/src/handler.ex"}
+  defp source_file_sort_key(%{path: path}), do: {1, path}
+
+  defp current_registered_module(api_id) do
+    case Registry.lookup(api_id) do
+      {:ok, module, _metadata} -> module
+      {:error, _reason} -> nil
+    end
+  end
+
+  defp maybe_register_runtime(_api, nil), do: :ok
+
+  defp maybe_register_runtime(api, %{module: module, previous_module: previous_module}) do
+    api = Repo.preload(api, [:organization, :project])
+
+    case register_runtime(api, module) do
+      :ok ->
+        unload_previous_module(previous_module, module)
+        :ok
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  defp register_runtime(
+         %Api{organization: %{slug: org_slug}, project: %{slug: project_slug}} = api,
+         module
+       ) do
+    Registry.register(api.id, module,
+      org_slug: org_slug,
+      project_slug: project_slug,
+      slug: api.slug,
+      requires_auth: api.requires_auth,
+      visibility: api.visibility
+    )
+  rescue
+    error ->
+      Logger.warning(
+        "API edit proposal runtime registration failed for #{api.id}: #{inspect(error)}"
+      )
+
+      {:error, :runtime_registration_failed}
+  catch
+    :exit, reason ->
+      Logger.warning(
+        "API edit proposal runtime registration exited for #{api.id}: #{inspect(reason)}"
+      )
+
+      {:error, :runtime_registration_failed}
+  end
+
+  defp register_runtime(%Api{organization: %{slug: org_slug}} = api, module) do
+    Registry.register(api.id, module,
+      org_slug: org_slug,
+      slug: api.slug,
+      requires_auth: api.requires_auth,
+      visibility: api.visibility
+    )
+  rescue
+    error ->
+      Logger.warning(
+        "API edit proposal runtime registration failed for #{api.id}: #{inspect(error)}"
+      )
+
+      {:error, :runtime_registration_failed}
+  catch
+    :exit, reason ->
+      Logger.warning(
+        "API edit proposal runtime registration exited for #{api.id}: #{inspect(reason)}"
+      )
+
+      {:error, :runtime_registration_failed}
+  end
+
+  defp register_runtime(api, _module) do
+    Logger.warning("API edit proposal runtime registration missing scope for #{api.id}")
+    {:error, :runtime_registration_failed}
+  end
+
+  defp unload_previous_module(nil, _module), do: :ok
+  defp unload_previous_module(module, module), do: :ok
+
+  defp unload_previous_module(previous_module, _module) when is_atom(previous_module) do
+    Compiler.unload(previous_module)
   end
 
   defp upsert_proposed_files(api, proposal, opts) do

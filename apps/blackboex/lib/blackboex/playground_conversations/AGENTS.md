@@ -30,7 +30,7 @@ the two domains evolve independently.
 | `mark_run_running/1` | `(PlaygroundRun.t()) :: {:ok, PlaygroundRun.t()} \| {:error, Ecto.Changeset.t()}` | Updated run | Sets status `"running"` and `started_at` timestamp |
 | `complete_run/2` | `(PlaygroundRun.t(), map()) :: {:ok, PlaygroundRun.t()} \| {:error, Ecto.Changeset.t()}` | Completed run | Sets `completed_at`, `duration_ms`; `attrs` should include `code_after`, `run_summary`, token/cost fields; defaults `status` to `"completed"` |
 | `fail_run/2` | `(PlaygroundRun.t(), String.t()) :: {:ok, PlaygroundRun.t()} \| {:error, Ecto.Changeset.t()}` | Failed run | Sets status `"failed"`, `error_message`, `completed_at`, `duration_ms` |
-| `cancel_run/1` | `(PlaygroundRun.t()) :: {:ok, PlaygroundRun.t()} \| {:error, :terminal_run \| Ecto.Changeset.t()}` | Canceled run | Sets status `"canceled"`, `error_message`, `completed_at`, and appends a durable `"canceled"` event; does not overwrite completed/failed runs |
+| `cancel_run/1` | `(PlaygroundRun.t()) :: {:ok, PlaygroundRun.t()} \| {:error, :terminal_run \| Ecto.Changeset.t()}` | Canceled run | Locks/reloads the run, sets `"canceled"`, `error_message`, `completed_at`, and appends one durable `"canceled"` event; concurrent callers are idempotent and completed/failed runs are not overwritten |
 | `list_runs/2` | `(String.t(), keyword()) :: [PlaygroundRun.t()]` | List of runs | Lists runs for a conversation; `opts: [limit: 50]` |
 | `append_event/2` | `(PlaygroundRun.t(), map()) :: {:ok, PlaygroundEvent.t()} \| {:error, Ecto.Changeset.t()}` | New event | Locks the parent run, auto-assigns `sequence`, inserts the event, and increments `event_count` in one transaction |
 | `list_events/2` | `(String.t(), keyword()) :: [PlaygroundEvent.t()]` | List of events | Lists events for a run; `opts: [limit: 1000]` |
@@ -51,8 +51,8 @@ All FKs cascade on delete (deleting a playground removes its conversation, runs,
 
 ## Event Sequencing
 
-`append_event/2` owns sequence assignment. Callers should omit `sequence`; the
-facade serializes concurrent appends with `FOR UPDATE` on the `PlaygroundRun`
+`append_event/2` owns sequence assignment. Callers should omit `sequence`; if
+supplied it is ignored. The facade serializes concurrent appends with `FOR UPDATE` on the `PlaygroundRun`
 row, uses `event_count` plus the existing row count as the floor, and commits
 the event insert and counter update atomically.
 

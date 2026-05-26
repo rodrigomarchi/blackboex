@@ -50,6 +50,13 @@ defmodule Blackboex.PageAgentTest do
       refute_enqueued(worker: Blackboex.PageAgent.KickoffWorker)
     end
 
+    test "non-binary message returns :invalid_message", %{user: user, org: org, scope: scope} do
+      page = page_fixture(%{user: user, org: org})
+      assert {:error, :invalid_message} = PageAgent.start(page, scope, nil)
+
+      refute_enqueued(worker: Blackboex.PageAgent.KickoffWorker)
+    end
+
     test "whitespace-only message returns :empty_message", %{
       user: user,
       org: org,
@@ -67,6 +74,15 @@ defmodule Blackboex.PageAgentTest do
       scope = %{user: user, organization: org}
 
       assert {:error, :unauthorized} = PageAgent.start(other_page, scope, "hello")
+    end
+
+    test "missing user in scope returns :unauthorized without enqueueing", %{user: user, org: org} do
+      page = page_fixture(%{user: user, org: org})
+
+      assert {:error, :unauthorized} =
+               PageAgent.start(page, %{organization: org}, "write something")
+
+      refute_enqueued(worker: Blackboex.PageAgent.KickoffWorker)
     end
 
     test "job args include trigger_message and user_id (content read fresh by worker)", %{

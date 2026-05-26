@@ -182,42 +182,53 @@ defmodule Blackboex.PlaygroundConversations do
 
   @spec cancel_run(PlaygroundRun.t()) ::
           {:ok, PlaygroundRun.t()} | {:error, :terminal_run | Ecto.Changeset.t()}
-  def cancel_run(%PlaygroundRun{status: "canceled"} = run), do: {:ok, run}
-
-  def cancel_run(%PlaygroundRun{status: status}) when status in ["completed", "failed"],
-    do: {:error, :terminal_run}
-
   def cancel_run(%PlaygroundRun{} = run) do
     transaction_result =
       Repo.transaction(fn ->
-        now = DateTime.utc_now()
-        duration = DateTime.diff(now, run.started_at || now, :millisecond)
+        case run.id |> PlaygroundConversationQueries.run_for_update() |> Repo.one() do
+          nil ->
+            Repo.rollback(:terminal_run)
 
-        canceled =
-          run
-          |> PlaygroundRun.completion_changeset(%{
-            status: "canceled",
-            error_message: "Canceled by user",
-            completed_at: now,
-            duration_ms: duration
-          })
-          |> update_or_rollback!()
+          %PlaygroundRun{status: "canceled"} = canceled ->
+            canceled
 
-        canceled
-        |> append_event(%{
-          event_type: "canceled",
-          content: "Canceled by user",
-          metadata: %{"status" => "canceled", "reason" => "user_cancelled"}
-        })
-        |> unwrap_insert!()
+          %PlaygroundRun{status: status} when status in ["completed", "failed"] ->
+            Repo.rollback(:terminal_run)
 
-        canceled
+          %PlaygroundRun{} = locked_run ->
+            cancel_locked_run(locked_run)
+        end
       end)
 
     case transaction_result do
       {:ok, canceled} -> {:ok, canceled}
       {:error, reason} -> {:error, reason}
     end
+  end
+
+  defp cancel_locked_run(%PlaygroundRun{} = run) do
+    now = DateTime.utc_now()
+    duration = DateTime.diff(now, run.started_at || now, :millisecond)
+
+    canceled =
+      run
+      |> PlaygroundRun.completion_changeset(%{
+        status: "canceled",
+        error_message: "Canceled by user",
+        completed_at: now,
+        duration_ms: duration
+      })
+      |> update_or_rollback!()
+
+    canceled
+    |> append_event(%{
+      event_type: "canceled",
+      content: "Canceled by user",
+      metadata: %{"status" => "canceled", "reason" => "user_cancelled"}
+    })
+    |> unwrap_insert!()
+
+    canceled
   end
 
   @spec list_runs(String.t(), keyword()) :: [PlaygroundRun.t()]
@@ -254,7 +265,7 @@ defmodule Blackboex.PlaygroundConversations do
 
           %PlaygroundRun{} = run ->
             event_count = locked_event_count(run_id)
-            sequence = Map.get(attrs, :sequence) || max(run.event_count || 0, event_count)
+            sequence = max(run.event_count || 0, event_count)
 
             event =
               attrs

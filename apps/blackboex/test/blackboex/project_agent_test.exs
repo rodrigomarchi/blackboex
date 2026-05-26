@@ -9,6 +9,7 @@ defmodule Blackboex.ProjectAgentTest do
   alias Blackboex.Plans
   alias Blackboex.Plans.MarkdownRenderer
   alias Blackboex.ProjectAgent
+  alias Blackboex.ProjectAgent.KickoffWorker
   alias Blackboex.ProjectConversations
   alias Blackboex.Repo
 
@@ -35,6 +36,34 @@ defmodule Blackboex.ProjectAgentTest do
           "user_message" => "build a CRUD"
         }
       )
+    end
+
+    test "rejects malformed and empty messages without enqueueing", ctx do
+      assert {:error, :invalid_message} = ProjectAgent.start_planning(ctx.project, ctx.user, nil)
+      assert {:error, :empty_message} = ProjectAgent.start_planning(ctx.project, ctx.user, "  ")
+
+      assert {:error, :message_too_long} =
+               ProjectAgent.start_planning(ctx.project, ctx.user, String.duplicate("a", 10_001))
+
+      refute_enqueued(worker: Blackboex.ProjectAgent.KickoffWorker)
+    end
+
+    test "requires project access before enqueueing", ctx do
+      member = user_fixture()
+      {:ok, _membership} = Blackboex.Organizations.add_member(ctx.org, member, :member)
+
+      assert {:error, :forbidden} =
+               ProjectAgent.start_planning(ctx.project, member, "build a CRUD")
+
+      refute_enqueued(worker: Blackboex.ProjectAgent.KickoffWorker)
+    end
+
+    test "maps kickoff conflicts to :agent_busy", ctx do
+      assert {:ok, _conversation, _run} =
+               ProjectAgent.start_planning(ctx.project, ctx.user, "first")
+
+      assert {:error, :agent_busy} =
+               ProjectAgent.start_planning(ctx.project, ctx.user, "second")
     end
   end
 
@@ -73,6 +102,59 @@ defmodule Blackboex.ProjectAgentTest do
 
       assert match?({:error, :concurrent_active_plan}, result) or
                match?({:error, %Ecto.Changeset{}}, result)
+    end
+
+    test "requires project access before approving and enqueueing", ctx do
+      plan = plan_fixture(Map.take(ctx, [:user, :org, :project]))
+      _task = plan_task_fixture(%{plan: plan, artifact_type: "api", action: "create"})
+      plan = Plans.get_plan!(plan.id) |> Repo.preload(:tasks)
+      markdown = MarkdownRenderer.render(plan)
+      outsider = user_fixture()
+
+      assert {:error, :forbidden} =
+               ProjectAgent.approve_and_run(plan, outsider, %{markdown_body: markdown})
+
+      assert Plans.get_plan!(plan.id).status == "draft"
+      refute_enqueued(worker: Blackboex.ProjectAgent.PlanRunnerWorker)
+    end
+  end
+
+  describe "start_continuation/3" do
+    test "creates a draft continuation and enqueues KickoffWorker", ctx do
+      partial = partial_plan_fixture(Map.take(ctx, [:user, :org, :project]))
+
+      assert {:ok, draft} = ProjectAgent.start_continuation(ctx.project, ctx.user, partial)
+      assert draft.status == "draft"
+      assert draft.parent_plan_id == partial.id
+
+      assert_enqueued(
+        worker: KickoffWorker,
+        args: %{
+          "continuation" => true,
+          "parent_plan_id" => partial.id,
+          "plan_id" => draft.id,
+          "project_id" => ctx.project.id
+        }
+      )
+    end
+
+    test "rolls back the draft when continuation kickoff is busy", ctx do
+      partial = partial_plan_fixture(Map.take(ctx, [:user, :org, :project]))
+
+      assert {:ok, _job} =
+               %{
+                 "project_id" => ctx.project.id,
+                 "organization_id" => ctx.org.id,
+                 "user_id" => ctx.user.id,
+                 "user_message" => "already running"
+               }
+               |> KickoffWorker.new()
+               |> Oban.insert()
+
+      assert {:error, :agent_busy} =
+               ProjectAgent.start_continuation(ctx.project, ctx.user, partial)
+
+      refute Enum.any?(Plans.list_plans_for_project(ctx.project.id), &(&1.status == "draft"))
     end
   end
 end

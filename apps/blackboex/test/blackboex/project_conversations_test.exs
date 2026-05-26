@@ -69,6 +69,33 @@ defmodule Blackboex.ProjectConversationsTest do
       assert sequences == Enum.to_list(0..11)
       assert Map.fetch!(Repo.reload!(run), :event_count) == 12
     end
+
+    test "caller-supplied sequence is ignored under the run lock", %{
+      user: user,
+      org: org
+    } do
+      project = project_fixture(%{user: user, org: org})
+      conversation = project_conversation_fixture(%{project: project})
+      run = project_run_fixture(%{conversation: conversation, user: user})
+
+      {:ok, first} =
+        ProjectConversations.append_event(run, %{
+          sequence: 99,
+          event_type: "user_message",
+          content: "first"
+        })
+
+      {:ok, second} =
+        ProjectConversations.append_event(run, %{
+          sequence: 99,
+          event_type: "assistant_message",
+          content: "second"
+        })
+
+      assert first.sequence == 0
+      assert second.sequence == 1
+      assert Map.fetch!(Repo.reload!(run), :event_count) == 2
+    end
   end
 
   describe "cancel_run/1" do
@@ -91,6 +118,33 @@ defmodule Blackboex.ProjectConversationsTest do
                  metadata: %{"status" => "canceled", "reason" => "user_cancelled"}
                }
              ] = ProjectConversations.list_events(run.id)
+    end
+
+    test "is idempotent under concurrent callers", %{user: user, org: org} do
+      project = project_fixture(%{user: user, org: org})
+      conversation = project_conversation_fixture(%{project: project})
+      run = project_run_fixture(%{conversation: conversation, user: user})
+      {:ok, run} = ProjectConversations.mark_run_running(run)
+      parent = self()
+
+      results =
+        1..8
+        |> Task.async_stream(
+          fn _ ->
+            Sandbox.allow(Blackboex.Repo, parent, self())
+            ProjectConversations.cancel_run(run)
+          end,
+          max_concurrency: 8,
+          timeout: 5_000
+        )
+        |> Enum.map(fn {:ok, result} -> result end)
+
+      assert Enum.all?(results, &match?({:ok, %{status: "canceled"}}, &1))
+
+      assert [%{event_type: "canceled", content: "Canceled by user"}] =
+               ProjectConversations.list_events(run.id)
+
+      assert Repo.reload!(run).status == "canceled"
     end
   end
 end

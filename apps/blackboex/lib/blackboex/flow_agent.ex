@@ -53,6 +53,7 @@ defmodule Blackboex.FlowAgent do
 
   defp maybe_start(flow, scope, trimmed) do
     with :ok <- authorize(flow, scope),
+         {:ok, user_id} <- scope_user_id(scope),
          :ok <- check_definition_size(flow.definition) do
       run_type = if empty_definition?(flow.definition), do: "generate", else: "edit"
 
@@ -60,7 +61,7 @@ defmodule Blackboex.FlowAgent do
         "flow_id" => flow.id,
         "organization_id" => flow.organization_id,
         "project_id" => flow.project_id,
-        "user_id" => user_id(scope),
+        "user_id" => user_id,
         "run_type" => run_type,
         "trigger_message" => trimmed,
         "definition_before" => flow.definition || %{}
@@ -98,7 +99,7 @@ defmodule Blackboex.FlowAgent do
   defp empty_definition?(%{"nodes" => []}), do: true
   defp empty_definition?(_), do: false
 
-  defp user_id(%{user: %{id: id}}), do: id
-  defp user_id(%{user_id: id}), do: id
-  defp user_id(_), do: nil
+  defp scope_user_id(%{user: %{id: id}}) when not is_nil(id), do: {:ok, id}
+  defp scope_user_id(%{user_id: id}) when not is_nil(id), do: {:ok, id}
+  defp scope_user_id(_), do: {:error, :forbidden}
 end

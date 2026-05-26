@@ -271,6 +271,22 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapterTest do
       assert BroadcastAdapter.topic_for(task) == "page_agent:#{org_id}:page:#{page_id}"
     end
 
+    test "page with plan ignores task param organization overrides", %{plan: plan, org: org} do
+      page_id = Ecto.UUID.generate()
+      attacker_org_id = Ecto.UUID.generate()
+
+      task = %Blackboex.Plans.PlanTask{
+        artifact_type: "page",
+        target_artifact_id: page_id,
+        params: %{"organization_id" => attacker_org_id}
+      }
+
+      assert BroadcastAdapter.topic_for(task, plan) == "page_agent:#{org.id}:page:#{page_id}"
+
+      refute BroadcastAdapter.topic_for(task, plan) ==
+               "page_agent:#{attacker_org_id}:page:#{page_id}"
+    end
+
     test "playground -> per-run topic" do
       run_id = Ecto.UUID.generate()
       task = %Blackboex.Plans.PlanTask{artifact_type: "playground", child_run_id: run_id}

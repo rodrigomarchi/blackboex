@@ -41,7 +41,6 @@ defmodule BlackboexWeb.ProjectAgentLive.Index do
   alias Blackboex.LLM
   alias Blackboex.Plans
   alias Blackboex.ProjectAgent
-  alias Blackboex.ProjectAgent.KickoffWorker
   alias Blackboex.ProjectConversations
   alias BlackboexWeb.Components.Editor.ProjectAgentChatPanel
 
@@ -469,10 +468,8 @@ defmodule BlackboexWeb.ProjectAgentLive.Index do
   defp do_continue_from_partial(socket, plan, user) do
     project = socket.assigns.project
 
-    case Plans.start_continuation(plan, user) do
+    case ProjectAgent.start_continuation(project, user, plan) do
       {:ok, draft} ->
-        _ = enqueue_continuation_kickoff(project, user, plan, draft)
-
         {:noreply,
          socket
          |> assign(plan: draft, planning: :enqueued)
@@ -488,30 +485,13 @@ defmodule BlackboexWeb.ProjectAgentLive.Index do
            "Cannot continue while the previous plan is still active."
          )}
 
+      {:error, :agent_busy} ->
+        {:noreply, put_flash(socket, :error, "Planner is already busy. Try again in a moment.")}
+
       {:error, reason} ->
         require Logger
         Logger.warning("ProjectAgent.continue_from_partial failed: #{inspect(reason)}")
         {:noreply, put_flash(socket, :error, "Failed to start a continuation. Please try again.")}
     end
-  end
-
-  @spec enqueue_continuation_kickoff(
-          Blackboex.Projects.Project.t(),
-          Blackboex.Accounts.User.t(),
-          Plans.Plan.t(),
-          Plans.Plan.t()
-        ) :: {:ok, Oban.Job.t()} | {:error, term()}
-  defp enqueue_continuation_kickoff(project, user, parent_plan, draft) do
-    %{
-      "project_id" => project.id,
-      "organization_id" => project.organization_id,
-      "user_id" => user.id,
-      "user_message" => parent_plan.user_message,
-      "continuation" => true,
-      "parent_plan_id" => parent_plan.id,
-      "plan_id" => draft.id
-    }
-    |> KickoffWorker.new()
-    |> Oban.insert()
   end
 end

@@ -130,5 +130,33 @@ defmodule BlackboexWeb.ProjectAgentLiveContinueTest do
       # editor header).
       assert html =~ "draft"
     end
+
+    test "does not leave an orphan draft when continuation kickoff is busy", %{
+      conn: conn,
+      org: org,
+      project: project,
+      user: user
+    } do
+      _partial = partial_plan_fixture(%{project: project})
+
+      assert {:ok, _job} =
+               %{
+                 "project_id" => project.id,
+                 "organization_id" => org.id,
+                 "user_id" => user.id,
+                 "user_message" => "already running"
+               }
+               |> KickoffWorker.new()
+               |> Oban.insert()
+
+      {:ok, view, _html} = live(conn, agent_path(org, project))
+
+      view
+      |> element("button[phx-click=\"continue_from_partial\"]")
+      |> render_click()
+
+      refute Enum.any?(Plans.list_plans_for_project(project.id), &(&1.status == "draft"))
+      assert render(view) =~ "Planner is already busy"
+    end
   end
 end

@@ -106,43 +106,60 @@ defmodule Blackboex.Conversations do
   end
 
   @spec cancel_run(Run.t()) :: {:ok, Run.t()} | {:error, :terminal_run | Ecto.Changeset.t()}
-  def cancel_run(%Run{status: "cancelled"} = run), do: {:ok, run}
-
-  def cancel_run(%Run{status: status}) when status in ["completed", "failed", "partial"],
-    do: {:error, :terminal_run}
-
   def cancel_run(%Run{} = run) do
     transaction_result =
       Repo.transaction(fn ->
-        now = DateTime.utc_now()
-        duration = DateTime.diff(now, run.started_at || now, :millisecond)
+        case run.id |> ConversationQueries.run_for_update() |> Repo.one() do
+          nil ->
+            Repo.rollback(:terminal_run)
 
-        {:ok, cancelled} =
-          run
-          |> Run.completion_changeset(%{
-            status: "cancelled",
-            error_summary: "Canceled by user",
-            completed_at: now,
-            duration_ms: duration
-          })
-          |> Repo.update()
+          %Run{status: "cancelled"} = cancelled ->
+            cancelled
 
-        {:ok, _event} =
-          append_event(%{
-            run_id: cancelled.id,
-            conversation_id: cancelled.conversation_id,
-            event_type: "status_change",
-            content: "cancelled",
-            metadata: %{"status" => "cancelled", "reason" => "user_cancelled"}
-          })
+          %Run{status: status} when status in ["completed", "failed", "partial"] ->
+            Repo.rollback(:terminal_run)
 
-        cancelled
+          %Run{} = locked_run ->
+            cancel_locked_run(locked_run)
+        end
       end)
 
     case transaction_result do
       {:ok, cancelled} -> {:ok, cancelled}
       {:error, reason} -> {:error, reason}
     end
+  end
+
+  defp cancel_locked_run(%Run{} = run) do
+    now = DateTime.utc_now()
+    duration = DateTime.diff(now, run.started_at || now, :millisecond)
+
+    cancelled =
+      run
+      |> Run.completion_changeset(%{
+        status: "cancelled",
+        error_summary: "Canceled by user",
+        completed_at: now,
+        duration_ms: duration
+      })
+      |> update_or_rollback!()
+
+    cancelled
+    |> cancellation_event_attrs()
+    |> append_event()
+    |> unwrap_insert!()
+
+    cancelled
+  end
+
+  defp cancellation_event_attrs(%Run{} = run) do
+    %{
+      run_id: run.id,
+      conversation_id: run.conversation_id,
+      event_type: "status_change",
+      content: "cancelled",
+      metadata: %{"status" => "cancelled", "reason" => "user_cancelled"}
+    }
   end
 
   @spec update_run_metrics(Run.t(), map()) :: {:ok, Run.t()} | {:error, Ecto.Changeset.t()}
@@ -228,7 +245,7 @@ defmodule Blackboex.Conversations do
 
           %Run{} = run ->
             event_count = locked_event_count(run_id)
-            sequence = Map.get(attrs, :sequence) || max(run.event_count || 0, event_count)
+            sequence = max(run.event_count || 0, event_count)
 
             event =
               attrs
@@ -266,6 +283,13 @@ defmodule Blackboex.Conversations do
 
   defp unwrap_insert!({:ok, event}), do: event
   defp unwrap_insert!({:error, reason}), do: Repo.rollback(reason)
+
+  defp update_or_rollback!(changeset) do
+    case Repo.update(changeset) do
+      {:ok, struct} -> struct
+      {:error, reason} -> Repo.rollback(reason)
+    end
+  end
 
   @event_keys %{
     "run_id" => :run_id,

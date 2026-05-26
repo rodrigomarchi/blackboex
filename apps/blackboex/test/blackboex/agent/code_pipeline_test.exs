@@ -6,6 +6,8 @@ defmodule Blackboex.Agent.CodePipelineTest do
   alias Blackboex.Apis
   alias Blackboex.LLM.CircuitBreaker
   alias Blackboex.LLM.Usage
+  alias Blackboex.Organizations
+  alias Blackboex.Projects
 
   import Mox
 
@@ -155,6 +157,61 @@ defmodule Blackboex.Agent.CodePipelineTest do
 
       usage = Repo.get_by!(Usage, operation: "api_agent", project_id: api.project_id)
       assert usage.cost_cents == 4
+    end
+
+    test "attributes API agent LLM usage to the run initiator instead of API owner", %{
+      api: api,
+      org: org,
+      run: run,
+      user: owner
+    } do
+      collaborator = user_fixture()
+      {:ok, _membership} = Organizations.add_member(org, collaborator, :member)
+      project = Projects.get_project(org.id, api.project_id)
+      {:ok, _project_membership} = Projects.add_project_member(project, collaborator, :editor)
+
+      Blackboex.LLM.ClientMock
+      |> stub(:stream_text, fn _prompt, _opts ->
+        {:error, "no streaming in attribution test"}
+      end)
+      |> stub(:generate_text, fn _prompt, _opts ->
+        {:ok,
+         %{
+           content: """
+           ```elixir
+           @doc "Handle request"
+           @spec handle(map()) :: map()
+           def handle(params), do: %{result: params}
+           ```
+           """,
+           usage: %{input_tokens: 3, output_tokens: 5, cost_cents: 7}
+         }}
+      end)
+
+      _result =
+        CodePipeline.run_generation(api, "Create a handler",
+          run_id: run.id,
+          user_id: collaborator.id,
+          max_llm_calls: 1,
+          broadcast_fn: fn _event -> :ok end
+        )
+
+      usage =
+        Repo.get_by!(Usage,
+          operation: "api_agent",
+          project_id: api.project_id,
+          user_id: collaborator.id
+        )
+
+      assert usage.input_tokens == 3
+      assert usage.output_tokens == 5
+      assert usage.cost_cents == 7
+
+      refute Repo.get_by(Usage,
+               operation: "api_agent",
+               project_id: api.project_id,
+               user_id: owner.id
+             )
     end
 
     test "stops after exceeding max total LLM calls", %{api: api, run: run} do

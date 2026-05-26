@@ -74,5 +74,72 @@ defmodule Blackboex.ConversationsTest do
       assert sequences == Enum.to_list(0..11)
       assert Repo.reload!(run).event_count == 12
     end
+
+    test "caller-supplied sequence is ignored under the run lock", %{
+      conversation: conversation,
+      run: run
+    } do
+      assert {:ok, first} =
+               Conversations.append_event(%{
+                 run_id: run.id,
+                 conversation_id: conversation.id,
+                 sequence: 99,
+                 event_type: "system_message",
+                 content: "first"
+               })
+
+      assert {:ok, second} =
+               Conversations.append_event(%{
+                 run_id: run.id,
+                 conversation_id: conversation.id,
+                 sequence: 99,
+                 event_type: "assistant_message",
+                 content: "second"
+               })
+
+      assert first.sequence == 0
+      assert second.sequence == 1
+      assert Repo.reload!(run).event_count == 2
+    end
+  end
+
+  describe "cancel_run/1" do
+    setup %{api: api, org: org, user: user} do
+      conversation = conversation_fixture(api.id, org.id, api.project_id)
+
+      run =
+        run_fixture(%{
+          conversation_id: conversation.id,
+          api_id: api.id,
+          user_id: user.id,
+          organization_id: org.id,
+          project_id: api.project_id
+        })
+
+      {:ok, run} = Conversations.update_run_metrics(run, %{started_at: DateTime.utc_now()})
+      {:ok, running} = Conversations.complete_run(run, %{status: "running"})
+
+      %{conversation: conversation, run: running}
+    end
+
+    test "concurrent callers append one cancellation event", %{run: run} do
+      results =
+        1..8
+        |> Task.async_stream(
+          fn _ ->
+            Conversations.cancel_run(run)
+          end,
+          max_concurrency: 8,
+          timeout: 5_000
+        )
+        |> Enum.map(fn {:ok, result} -> result end)
+
+      assert Enum.all?(results, &match?({:ok, %{status: "cancelled"}}, &1))
+
+      assert [%{event_type: "status_change", content: "cancelled"}] =
+               Conversations.list_events(run.id)
+
+      assert Repo.reload!(run).status == "cancelled"
+    end
   end
 end

@@ -176,9 +176,7 @@ defmodule Blackboex.Agent.Session do
     Conversations.update_run_metrics(run, %{started_at: DateTime.utc_now()})
     mark_run_as_running(run)
 
-    # Reset validation_report for the new run
-    api = Apis.get_api(state.organization_id, state.api_id)
-    if api, do: Apis.update_api(api, %{validation_report: %{}})
+    reset_validation_report_for_generation(state)
 
     broadcast(state.run_id, {:agent_started, %{run_id: state.run_id, run_type: state.run_type}})
 
@@ -199,6 +197,15 @@ defmodule Blackboex.Agent.Session do
       {:error, _} -> {:ok, run}
     end
   end
+
+  defp reset_validation_report_for_generation(%{run_type: "generation"} = state) do
+    case Apis.get_api(state.organization_id, state.api_id) do
+      nil -> :ok
+      api -> Apis.update_api(api, %{validation_report: %{}})
+    end
+  end
+
+  defp reset_validation_report_for_generation(_state), do: :ok
 
   # ── Helpers ────────────────────────────────────────────────────
 

@@ -142,6 +142,31 @@ defmodule Blackboex.PageConversationsTest do
              ] = PageConversations.list_events(run.id)
     end
 
+    test "cancel_run/1 is idempotent under concurrent callers" do
+      run = page_run_fixture()
+      {:ok, run} = PageConversations.mark_run_running(run)
+      parent = self()
+
+      results =
+        1..8
+        |> Task.async_stream(
+          fn _ ->
+            Sandbox.allow(Blackboex.Repo, parent, self())
+            PageConversations.cancel_run(run)
+          end,
+          max_concurrency: 8,
+          timeout: 5_000
+        )
+        |> Enum.map(fn {:ok, result} -> result end)
+
+      assert Enum.all?(results, &match?({:ok, %{status: "canceled"}}, &1))
+
+      assert [%{event_type: "canceled", content: "Canceled by user"}] =
+               PageConversations.list_events(run.id)
+
+      assert Repo.reload!(run).status == "canceled"
+    end
+
     test "cancel_run/1 does not overwrite a completed run" do
       run = page_run_fixture()
       {:ok, run} = PageConversations.mark_run_running(run)
@@ -167,6 +192,26 @@ defmodule Blackboex.PageConversationsTest do
 
       assert e0.sequence == 0
       assert e1.sequence == 1
+    end
+
+    test "caller-supplied sequence is ignored under the run lock", %{run: run} do
+      {:ok, first} =
+        PageConversations.append_event(run, %{
+          sequence: 99,
+          event_type: "user_message",
+          content: "first"
+        })
+
+      {:ok, second} =
+        PageConversations.append_event(run, %{
+          sequence: 99,
+          event_type: "assistant_message",
+          content: "second"
+        })
+
+      assert first.sequence == 0
+      assert second.sequence == 1
+      assert Map.fetch!(Repo.reload!(run), :event_count) == 2
     end
 
     test "concurrent appends auto-assign contiguous unique sequence numbers", %{

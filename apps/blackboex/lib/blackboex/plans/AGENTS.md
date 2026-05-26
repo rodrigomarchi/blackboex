@@ -92,11 +92,20 @@ new draft Plan with parent_plan_id = parent.id
 → requires fresh approve_plan call (gate D2)
 ```
 
-After `start_continuation/2` produces the draft (with parent's `:done` tasks copied as `:skipped`), the LiveView enqueues `ProjectAgent.KickoffWorker` in continuation mode (`continuation: true, parent_plan_id, plan_id`). The worker calls `Planner.build_plan/2` with `:prior_partial_summary` (built from the parent's failure context + task statuses) and appends the produced `:pending` tasks via `Plans.add_planner_tasks_to_continuation/2`. The Plan never re-creates its conversation/run from scratch and `Plans` stays independent of `Planner` (which lives in `ProjectAgent`).
+`start_continuation/2` reloads and locks the parent Plan row before checking
+status, so stale caller structs cannot create a child after the database row
+has moved out of `:partial`/`:failed`. External callers should use
+`ProjectAgent.start_continuation/3`, which wraps this draft creation and
+continuation `KickoffWorker` insertion in one transaction. The worker calls
+`Planner.build_plan/2` with `:prior_partial_summary` (built from the parent's
+failure context + task statuses) and appends the produced `:pending` tasks via
+`Plans.add_planner_tasks_to_continuation/2`. The Plan never re-creates its
+conversation/run from scratch and `Plans` stays independent of `Planner`
+(which lives in `ProjectAgent`).
 
 ## Concurrency invariant
 
-Partial UNIQUE index `plans_one_active_per_project_idx ON plans (project_id) WHERE status IN ('approved','running')` enforces "at most one active plan per project". `Plans.approve_plan/3` translates the constraint violation into `{:error, :concurrent_active_plan}` for the loser. Two layers of translation:
+Partial UNIQUE index `plans_one_active_per_project_idx ON plans (project_id) WHERE status IN ('approved','running')` enforces "at most one active plan per project". `Plans.approve_plan/3` reloads and locks the Plan row before checking state, so stale `:draft` structs cannot re-approve terminal rows. It translates the active-plan constraint violation into `{:error, :concurrent_active_plan}` for the loser. Two layers of translation:
 
 1. **Update path (common case).** Ecto's `unique_constraint(:project_id, ...)` on `Plan.status_changeset/2` turns the violation into a changeset error with `[constraint: :unique, constraint_name: "plans_one_active_per_project_idx"]`. The facade detects this and returns the structured tuple.
 2. **Insert path (defensive).** A `try/rescue Ecto.ConstraintError` wraps the entire approval transaction so that a violation thrown from a path Ecto did not declare a unique_constraint for still maps to `{:error, :concurrent_active_plan}`.

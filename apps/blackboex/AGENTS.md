@@ -139,6 +139,7 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 - `compile/2` :: `(Api.t(), String.t()) -> {:ok, module()} | {:error, ...}`
 - `unload/1`, `module_name_for/1`
 - `validate_and_test/3`, `validate_on_save/4`
+- `extract_schema_attrs/1` — facade helper used after runtime compilation to derive `param_schema`, `example_request`, and `example_response`
 
 ## GenServers & Supervision
 

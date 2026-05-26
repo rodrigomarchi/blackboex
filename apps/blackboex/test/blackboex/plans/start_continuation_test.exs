@@ -57,6 +57,19 @@ defmodule Blackboex.Plans.StartContinuationTest do
       {:ok, parent} = Plans.mark_plan_done(parent)
       assert {:error, :parent_still_active} = Plans.start_continuation(parent, user)
     end
+
+    test "rejects a stale parent struct whose database row is no longer partial", %{
+      user: user,
+      project: project
+    } do
+      parent = approved_plan_fixture(%{project: project})
+      {:ok, parent} = Plans.mark_plan_running(parent)
+      {:ok, parent} = Plans.mark_plan_done(parent)
+      stale_parent = %{parent | status: "partial"}
+
+      assert {:error, :parent_still_active} = Plans.start_continuation(stale_parent, user)
+      refute Enum.any?(Plans.list_plans_for_project(project.id), &(&1.status == "draft"))
+    end
   end
 
   describe "start_continuation/2 — :failed parent allowed" do

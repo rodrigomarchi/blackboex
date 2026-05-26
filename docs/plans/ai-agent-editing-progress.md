@@ -1,12 +1,16 @@
 # AI Agent Editing Progress
 
 ## Current Status
-- Current phase: Phase 06 - completed
-- Current task: None.
-- Last completed step: Phase 06 full completion: event sequencing for all agent conversation contexts, race-safe creation coverage, durable proposal/cancel audit events, and UI-facing error hardening.
-- Known blockers: None. Historical caveat: `make test.domain` has failed because `apps/blackboex/test/blackboex/apis/template_e2e_test.exs` depends on `BlackboexWeb.ConnCase`; umbrella `make test` passed in the latest Phase 06 audit run. Phase 03 plan text still mentions possible per-tier rate limiting, while current code has only `RateLimiter.check_rate/2` and migrations dropped `llm_usage.tier`; use aggregate plan limits unless tier is reintroduced explicitly.
+- Current phase: Phase 07 - production audit closure complete
+- Current task: None. Phase 07 acceptance criteria are implemented and verified.
+- Last completed step: Post-completion production-readiness audit fixed additional ProjectAgent, Plans, and conversation event sequencing gaps; focused regressions, English-only docs check, compile warnings-as-errors, `make lint`, and `make test` passed.
+- Known blockers: None. `make test` emits expected warning/noise from existing failure-path tests, but exits 0.
 
 ## Completed
+- Phase 07 production-readiness audit closure: `ProjectAgent.KickoffWorker` validates supplied run scope and no longer records failures for malformed `{organization_id, project_id}` jobs; continuation parent/draft ids are project-scoped and paired; `ProjectAgent.start_continuation/3` creates drafts and enqueues continuation jobs transactionally; `ProjectAgent.approve_and_run/3` requires project access and wraps approval plus runner enqueue in one transaction; `Plans.approve_plan/3` and `Plans.start_continuation/2` reload and lock current plan rows before state transitions; all conversation append paths ignore caller-supplied `sequence` and assign sequence under the run lock.
+- Phase 07 increment 1: accepting an API edit proposal for a compiled/published API now compiles the proposed source overlay before live file/version/proposal writes, extracts schema attrs through the CodeGen facade, preserves `"published"` status, registers the accepted runtime for legacy and project-scoped routes, and returns stable `:compilation_failed` / `:runtime_registration_failed` errors. Runtime regressions prove accepted edits change HTTP behavior and compile failure leaves files, versions, proposal state, status, and endpoint behavior unchanged.
+- Phase 07 completion: edit runs no longer clear live API `validation_report`; Project/Page/Flow/Playground public agent facades reject malformed or missing-user payloads without enqueueing; API LLM usage is attributed to the run initiator; API events are unique on `(run_id, sequence)` with a new migration and changeset constraint; API/Page/Flow/Playground/Project cancellation locks and reloads before terminal transition and appends exactly one cancellation event; binary planner errors persist/broadcast generic messages; API Chat manifest/file streaming events include and require active `run_id`; and `BroadcastAdapter.topic_for/2` derives Page topics from the plan project instead of task params.
+- Phase 07 production audit planning: created the audit-closure plan with verified gaps for API edit accept runtime behavior, edit-run validation metadata mutation, public facade boundary holes, LLM caller attribution, API event uniqueness, planner binary error leakage, concurrent cancel idempotency, late unscoped UI file events, and BroadcastAdapter page topic scope.
 - Phase 06 production audit follow-up: `ProjectAgent.BroadcastAdapter` now normalizes structured child-agent failures before task persistence, `ProjectConversations` event metadata, and `project_plan:*` PubSub broadcasts; completed task events no longer include bogus `"error": "task failed"` metadata.
 - Phase 06 full completion: Page/Flow/Playground/Project runs now have run-level `event_count`, `append_event/2` locks the parent run and assigns contiguous sequence numbers atomically, Playground active conversation creation recovers unique races, API/Page/Flow/Playground/Project cancellation appends durable cancellation events, API proposal accept/reject appends durable resolution audit events, ProjectConversations exposes `cancel_run/1`, and agent/user-facing error surfaces use stable generic messages while logs keep sanitized technical detail.
 - Phase 06 API Conversations sequencing: `get_or_create_conversation/3` recovers from unique-insert races, `append_event/1` normalizes event attrs, locks the parent run with `FOR UPDATE`, assigns contiguous sequence numbers from `Run.event_count`/existing event count, inserts the event and increments `event_count` in one transaction; API Agent kickoff/session/recovery callers now omit manual `sequence`.
@@ -34,12 +38,165 @@
 - Clarified that the loop prompt's embedded `## Next` is only a bootstrap template when the progress file is missing.
 
 ## In Progress
-- Nenhum.
+- None.
 
 ## Next
-- No pending phase plan in `docs/plans/ai-agent-editing-phase-*.md`; future hardening should start from a new plan or explicit user request.
+- None. Phase 07 is complete; start a new explicit plan/request for further hardening.
 
 ## Run Log
+
+### 2026-05-26 17:30 - Phase 07 - production readiness audit
+Status: completed
+Scope:
+- Audit the Phase 07 changes from this session for production readiness.
+- Fix concrete gaps found during the audit with failing regressions first.
+
+Tests first:
+- Added focused regressions that failed first for: ProjectAgent pre-supplied `run_id` scope adoption; continuation parent/draft plans outside the requested project; continuation draft orphaning when the continuation kickoff conflicts; stale continuation parents; unauthorized `approve_and_run/3`; stale draft re-approval of terminal plans; caller-supplied event sequences; and malformed ProjectAgent failure jobs mutating another active run.
+
+Changes:
+- `ProjectAgent.KickoffWorker.ensure_run/6` validates pre-supplied runs by conversation, project, organization, and user.
+- Continuation worker mode validates parent and draft plan project scope plus `draft.parent_plan_id`.
+- Added `ProjectAgent.start_continuation/3`; the LiveView now uses it so draft creation and continuation job insertion commit atomically, rolling back on `:agent_busy`.
+- `ProjectAgent.approve_and_run/3` now authorizes project access and wraps approval plus `PlanRunnerWorker` insertion in one transaction.
+- `Plans.approve_plan/3` and `Plans.start_continuation/2` reload and lock current plan rows before state decisions, preventing stale structs from replaying transitions.
+- API/Page/Flow/Playground/Project conversation append paths now ignore caller-supplied `sequence` for run-scoped events and assign sequence under the run lock.
+- Project planner failure recording now checks `{organization_id, project_id}` before appending events, failing runs, or broadcasting.
+- Updated ProjectAgent, Plans, and conversation AGENTS docs for the changed contracts.
+
+Verification:
+- `rtk mix test apps/blackboex/test/blackboex/project_agent/kickoff_worker_test.exs` - failed first for scoped run/failure-handler gaps; passed after fixes, 8 tests.
+- `rtk mix test apps/blackboex/test/blackboex/project_agent/kickoff_worker_continuation_test.exs` - failed first for cross-project continuation ids; passed after fixes, 3 tests.
+- `rtk mix test apps/blackboex_web/test/blackboex_web/live/project_agent_live_continue_test.exs` - failed first for orphan continuation drafts on Oban conflict; passed after facade wiring, 8 tests.
+- `rtk mix test apps/blackboex/test/blackboex/plans/start_continuation_test.exs` - failed first for stale parent structs; passed after locked reload, 8 tests.
+- `rtk mix test apps/blackboex/test/blackboex/project_agent_test.exs` - failed first for unauthorized approval; passed after facade authorization/transaction, 9 tests.
+- `rtk mix test apps/blackboex/test/blackboex/plans/concurrent_approval_test.exs` - failed first for stale draft re-approval; passed after locked reload, 3 tests.
+- `rtk mix test apps/blackboex/test/blackboex/conversations_test.exs` - failed first for caller-supplied sequence; passed after sequence assignment fix.
+- `rtk mix test apps/blackboex/test/blackboex/conversations_test.exs apps/blackboex/test/blackboex/page_conversations_test.exs apps/blackboex/test/blackboex/flow_conversations_test.exs apps/blackboex/test/blackboex/playground_conversations_test.exs apps/blackboex/test/blackboex/project_conversations_test.exs` - passed, 85 tests.
+- `rtk mix test apps/blackboex/test/blackboex/project_agent_test.exs apps/blackboex/test/blackboex/project_agent/kickoff_worker_test.exs apps/blackboex/test/blackboex/project_agent/kickoff_worker_continuation_test.exs apps/blackboex/test/blackboex/plans/concurrent_approval_test.exs apps/blackboex/test/blackboex/plans/start_continuation_test.exs apps/blackboex/test/blackboex/conversations_test.exs apps/blackboex/test/blackboex/page_conversations_test.exs apps/blackboex/test/blackboex/flow_conversations_test.exs apps/blackboex/test/blackboex/playground_conversations_test.exs apps/blackboex/test/blackboex/project_conversations_test.exs apps/blackboex_web/test/blackboex_web/live/project_agent_live_continue_test.exs apps/blackboex_web/test/blackboex_web/live/project_agent_live_test.exs apps/blackboex/test/integration/project_agent_e2e_test.exs apps/blackboex/test/integration/project_agent_real_session_test.exs` - passed, 119 domain tests and 14 web tests.
+- `rtk mix test apps/blackboex_web/test/blackboex_web/plugs/dynamic_api_router_test.exs apps/blackboex/test/blackboex/agent/session_test.exs apps/blackboex/test/blackboex/agent/code_pipeline_test.exs apps/blackboex/test/blackboex/page_agent_test.exs apps/blackboex/test/blackboex/flow_agent_test.exs apps/blackboex/test/blackboex/playground_agent_integration_test.exs apps/blackboex/test/blackboex/agent/session/event_translator_test.exs apps/blackboex_web/test/blackboex_web/live/api_live/edit/chat_live_test.exs apps/blackboex/test/blackboex/project_agent/broadcast_adapter_test.exs` - passed, 144 domain tests and 45 web tests.
+- `rtk mix test apps/blackboex/test/blackboex/samples/english_only_test.exs` - passed, 1 test.
+- `rtk mix format --check-formatted` - passed.
+- `rtk git diff --check` - passed.
+- `rtk mix compile --warnings-as-errors` - passed.
+- `rtk make lint` - failed once on Credo nesting in the new locked-plan/failure-handler code; passed after extracting helpers.
+- `rtk make test` - passed, 2700 domain tests and web suite, 0 failures.
+
+Notes:
+- Audit started after Phase 07 was marked complete because the user explicitly requested a production-readiness audit and gap fixes.
+- Mini-audit: authorization now gates project planning approval and continuation entry points; state transitions that depend on current plan status lock/reload rows before decisions; Oban enqueue plus state creation/approval is transactional where missing; event sequencing is assigned by contexts rather than caller payloads; malformed worker failure payloads do not mutate scoped runs; no new migrations/FKs were added in this audit round; user-facing errors remain stable/generic.
+
+Next:
+- No known Phase 07 blockers remain. Continue only from a new explicit hardening request or a newly discovered production gap.
+
+### 2026-05-26 17:04 - Phase 07 - completion run
+Status: completed
+Scope:
+- Continue Phase 07 after the API edit accept runtime-contract increment.
+- Close remaining production-audit gaps in numeric plan order.
+
+Tests first:
+- Edit-run live-state immutability regression in `apps/blackboex/test/blackboex/agent/session_test.exs`.
+- Public facade boundary regressions in `project_agent_test.exs`, `page_agent_test.exs`, `flow_agent_test.exs`, and `playground_agent_integration_test.exs`.
+- API LLM caller attribution regression in `agent/code_pipeline_test.exs`.
+- Event uniqueness and concurrent cancel regressions in API/Page/Flow/Playground/Project conversation tests.
+- Planner binary error, API streaming `run_id`, late UI event, and BroadcastAdapter topic-scope regressions.
+
+Changes:
+- `Agent.Session` now resets live API `validation_report` only for generation runs.
+- Public facades for Project/Page/Flow/Playground agents now return stable errors for malformed or missing-user inputs and avoid enqueueing jobs without a real `user_id`; ProjectAgent also enforces project access and maps kickoff conflicts to `:agent_busy`.
+- `Agent.Session.ChainRunner` threads the run initiator into `CodePipeline`, and API LLM operation metadata uses that user for usage/rate attribution.
+- Added migration `20260526171000_make_api_event_sequence_unique.exs`; `Conversations.Event` now has a unique `(run_id, sequence)` changeset constraint.
+- API/Page/Flow/Playground/Project `cancel_run/1` functions now lock/reload inside the transaction before terminal-state decisions and append a single durable cancellation event.
+- `ProjectAgent.KickoffWorker` treats unexpected binary planner errors as generic user-facing failures while logging sanitized detail.
+- `Agent.Session.EventTranslator` includes `run_id` in manifest/file broadcasts, and API ChatLive ignores manifest/file events that do not match the active run.
+- `ProjectAgent.BroadcastAdapter.topic_for/2` derives Page topics from the plan project's organization instead of caller-controlled task params.
+- Updated AGENTS docs for the changed contracts.
+
+Verification:
+- `rtk mix test apps/blackboex/test/blackboex/agent/session_test.exs` - failed first for edit-run validation metadata mutation; passed after implementation, 50 tests.
+- `rtk mix test apps/blackboex/test/blackboex/project_agent_test.exs apps/blackboex/test/blackboex/page_agent_test.exs apps/blackboex/test/blackboex/flow_agent_test.exs apps/blackboex/test/blackboex/playground_agent_integration_test.exs` - failed first on boundary gaps; passed after implementation, 40 tests.
+- `rtk mix test apps/blackboex/test/blackboex/agent/code_pipeline_test.exs apps/blackboex/test/blackboex/agent/session_test.exs` - failed first on LLM caller attribution; passed after implementation, 85 tests.
+- `rtk mix test apps/blackboex/test/blackboex/conversations_test.exs apps/blackboex/test/blackboex/page_conversations_test.exs apps/blackboex/test/blackboex/flow_conversations_test.exs apps/blackboex/test/blackboex/playground_conversations_test.exs apps/blackboex/test/blackboex/project_conversations_test.exs` - failed first on duplicate API event sequences and repeated cancel events; passed after implementation, 83 tests.
+- `rtk mix test apps/blackboex/test/blackboex/project_agent/kickoff_worker_test.exs apps/blackboex/test/blackboex/agent/session/event_translator_test.exs apps/blackboex_web/test/blackboex_web/live/api_live/edit/chat_live_test.exs apps/blackboex/test/blackboex/project_agent/broadcast_adapter_test.exs` - failed first on planner binary leakage, missing stream `run_id`, late UI events, and missing `topic_for/2`; passed after implementation, 31 domain tests and 6 web tests.
+- `rtk mix test apps/blackboex_web/test/blackboex_web/plugs/dynamic_api_router_test.exs apps/blackboex/test/blackboex/agent/session_test.exs apps/blackboex/test/blackboex/agent/code_pipeline_test.exs apps/blackboex/test/blackboex/project_agent_test.exs apps/blackboex/test/blackboex/page_agent_test.exs apps/blackboex/test/blackboex/flow_agent_test.exs apps/blackboex/test/blackboex/playground_agent_integration_test.exs apps/blackboex/test/blackboex/conversations_test.exs apps/blackboex/test/blackboex/page_conversations_test.exs apps/blackboex/test/blackboex/flow_conversations_test.exs apps/blackboex/test/blackboex/playground_conversations_test.exs apps/blackboex/test/blackboex/project_conversations_test.exs apps/blackboex/test/blackboex/project_agent/kickoff_worker_test.exs apps/blackboex/test/blackboex/agent/session/event_translator_test.exs apps/blackboex_web/test/blackboex_web/live/api_live/edit/chat_live_test.exs apps/blackboex/test/blackboex/project_agent/broadcast_adapter_test.exs` - passed, 239 domain tests and 45 web tests.
+- `rtk mix test apps/blackboex/test/blackboex/samples/english_only_test.exs` - passed, 1 test.
+- `rtk mix format --check-formatted` - passed.
+- `rtk git diff --check` - passed.
+- `rtk mix compile --warnings-as-errors` - passed.
+- `rtk make lint` - failed once on an unreachable LiveView helper fallback; passed after removing the dead clause.
+- `rtk make test` - passed, 2690 domain tests and web suite, 0 failures; emitted the existing FlowAgent SQL sandbox ownership warning but exited 0.
+
+Notes:
+- Mini-audit: scope checks were tightened and task params no longer override project/org scope; accept/edit file promotion still compiles before live writes; cancel and event sequencing are transactional under run locks; new migration adds a unique event sequence index without FK changes; user-facing planner/UI errors are generic while logs keep sanitized detail; streaming file/manifest payloads are run-scoped; regressions cover runtime behavior, rollback, idempotency, sequence uniqueness, authorization, external payload sanitization, and UI late-event handling.
+- Divergence: the plan referred to `Plan.organization_id`, but the current `Plan` schema has only `project_id`. `BroadcastAdapter.topic_for/2` therefore derives organization from the plan's associated `Project` via preload.
+
+Next:
+- Phase 07 is complete.
+
+### 2026-05-26 16:37 - Phase 07 - API edit accept runtime contract
+Status: completed
+Scope:
+- Add end-to-end runtime coverage proving accepted API edit proposals update the registered HTTP runtime.
+- Add failure coverage proving compilation/schema-registration failure leaves live files, versions, proposal state, and endpoint behavior unchanged.
+
+Tests first:
+- Focused API edit proposal/runtime tests around `Apis.accept_edit_proposal/3`, `Apis.Registry`, and dynamic invocation behavior.
+- Confirmed the new tests failed first: valid accepted edits kept serving the old registered module, and invalid proposed code was accepted into live files/versions.
+
+Changes:
+- Added runtime regressions in `apps/blackboex_web/test/blackboex_web/plugs/dynamic_api_router_test.exs`.
+- Changed `Apis.accept_edit_proposal/3` so compiled/published APIs compile the proposed source overlay before live file writes and rollback with `:compilation_failed` before files, versions, proposal state, or endpoint behavior change.
+- Registered accepted runtimes through `Apis.Registry` for both legacy `/api/:org/:api` and project-scoped `/api/:org/:project/:api` routes while preserving published status.
+- Added `CodeGen.extract_schema_attrs/1` and routed `Agent.Session.SchemaRegistration.extract_schema_attrs/1` through the CodeGen facade.
+- Updated domain, Apis, and CodeGen AGENTS docs for the changed public/runtime contracts.
+
+Verification:
+- `rtk mix test apps/blackboex_web/test/blackboex_web/plugs/dynamic_api_router_test.exs` - failed first as expected with 2 runtime-contract failures; passed after implementation, 39 tests.
+- `rtk mix test apps/blackboex/test/blackboex/apis/api_edit_proposal_test.exs apps/blackboex_web/test/blackboex_web/plugs/dynamic_api_router_test.exs` - passed, 7 domain tests and 39 web tests.
+- `rtk mix test apps/blackboex/test/blackboex/apis apps/blackboex/test/blackboex/code_gen apps/blackboex_web/test/blackboex_web/plugs` - passed, 439 domain tests and 144 web tests.
+- `rtk mix format --check-formatted` - passed.
+- `rtk git diff --check` - passed.
+- `rtk mix compile --warnings-as-errors` - passed.
+- `rtk make lint` - passed, including format checks, Credo strict, Dialyzer, ESLint, and Prettier.
+- `rtk make test` - passed. The run emitted the existing async FlowAgent SQL sandbox ownership warning seen in prior logs, but exited 0.
+- `rtk mix test apps/blackboex/test/blackboex/samples/english_only_test.exs` - passed after progress/doc updates, 1 test.
+
+Notes:
+- Mini-audit: proposal resolution still locks the pending proposal and checks organization scope; no migrations/FKs were added; proposed runtime compilation happens before live files/versions/proposal resolution; compile and registration failures return stable atoms while detailed reasons stay in logs; accepted published APIs remain published; registry metadata uses persisted API auth/visibility and registers both route forms; regression coverage exercises HTTP runtime behavior, failed compile rollback, pending proposal preservation, version non-creation, and file/status preservation.
+- Divergence: current schema extraction is best-effort (`%{}` for no schema or rescued extraction errors), so this increment preserved that existing contract and centralized it in `CodeGen.extract_schema_attrs/1` rather than treating schema absence as an accept-blocking failure.
+
+Next:
+- Start Phase 07 increment 2: prevent edit runs from clearing live `validation_report` before accept/reject.
+
+### 2026-05-26 16:23 - Phase 07 - production audit
+Status: completed
+Scope:
+- Audit the Phase 01-06 implementation against the plan documents and current code instead of relying on the prior progress claims.
+- Document concrete production-readiness gaps in a new Phase 07 plan.
+- Fix the clean-context handoff document so it no longer breaks the tracked-text language gate or claims no Phase 07 exists.
+
+Tests first:
+- No code fix was implemented in this round, so no new failing product regression was added yet.
+- Ran the current umbrella test gate before doc edits to verify the actual state.
+
+Changes:
+- Added `docs/plans/ai-agent-editing-phase-07-production-audit-closure.md`.
+- Rewrote `docs/plans/ai-agent-editing-loop-prompt.md` in English and updated it to point at Phase 07.
+- Updated this progress file to mark Phase 07 as required.
+
+Verification:
+- `rtk make test` - failed before doc cleanup: domain suite had 1 failure in `Blackboex.Samples.EnglishOnlyTest` because the clean-context loop prompt contained non-English tracked text; web suite passed.
+- `rtk mix test apps/blackboex/test/blackboex/samples/english_only_test.exs` - passed after rewriting the clean-context loop prompt, 1 test.
+- `rtk make test` - passed after doc cleanup, 2673 domain tests and 1151 web tests, 0 failures.
+- `rtk make lint` - passed, including format checks, Credo strict, Dialyzer, ESLint, and Prettier.
+
+Notes:
+- Audit verdict: not production-ready. The tests added in Phase 01-06 cover many row-level and unit behaviors, but they do not prove the most important runtime contract: accepting an API edit must change the live registered endpoint.
+- The most urgent fix is the API edit accept runtime path. Do not start with lower-risk cleanup before that end-to-end contract is covered.
+
+Next:
+- Start Phase 07 increment 1 with failing runtime tests for `Apis.accept_edit_proposal/3` and the dynamic API route/registry behavior.
 
 ### 2026-05-26 15:56 - Phase 06 - production audit
 Status: completed

@@ -9,19 +9,24 @@ the matching per-artifact agent (`Agent`, `FlowAgent`, `PageAgent`,
 
 | Module | Role |
 |--------|------|
-| `Blackboex.ProjectAgent` | Public facade. `start_planning/3` opens a `ProjectConversation`+`ProjectRun` and enqueues `KickoffWorker`. `approve_and_run/3` approves a draft plan and enqueues `PlanRunnerWorker`. External callers use ONLY this. |
+| `Blackboex.ProjectAgent` | Public facade. `start_planning/3` validates/trims the user message, requires a current user with project access, opens a `ProjectConversation`+`ProjectRun`, and enqueues `KickoffWorker` while mapping Oban conflicts to `:agent_busy`. `start_continuation/3` creates the continuation draft and enqueues continuation `KickoffWorker` in one transaction, rolling back the draft on Oban conflict. `approve_and_run/3` requires project access and approves the draft plus enqueues `PlanRunnerWorker` transactionally. External callers use ONLY this. |
 | `Blackboex.ProjectAgent.Planner` | Pure module. Builds the prompt, drives typed emission through `Blackboex.LLM.generate_object/3` (or a test-stubbed `:project_planner_client` fun), returns `{:ok, %{plan_attrs, task_attrs}}`. Calls `Budget.touch_run/1` for heartbeat. |
 | `Blackboex.ProjectAgent.ProjectIndex` | Lightweight metadata-only index (`apis`, `flows`, `pages`, `playgrounds` per project). ETS-cached by `(project_id, max_artifact_updated_at)` so any artifact mutation auto-invalidates. The cache key is also embedded in the rendered text so prompt-cache hits are content-addressed. |
-| `Blackboex.ProjectAgent.KickoffWorker` | Oban worker on `:project_orchestration` (`max_attempts: 3`). Opens a `ProjectConversation`+`ProjectRun`, calls `Planner.build_plan/2`, persists `Plan` + `PlanTask` rows in `:draft`, broadcasts `{:plan_drafted, %{id, project_id, plan}}` on `project_plan:#{plan.id}` AND `project_plan:project:#{project.id}`. |
+| `Blackboex.ProjectAgent.KickoffWorker` | Oban worker on `:project_orchestration` (`max_attempts: 3`). Opens a `ProjectConversation`+`ProjectRun`, calls `Planner.build_plan/2`, persists `Plan` + `PlanTask` rows in `:draft`, broadcasts `{:plan_drafted, %{id, project_id, plan}}` on `project_plan:#{plan.id}` AND `project_plan:project:#{project.id}`. Unexpected binary/structured planner errors are persisted and broadcast only as generic user-facing failures; sanitized detail stays in logs. Failure persistence/broadcast is scoped to a valid `{organization_id, project_id}` pair so malformed jobs cannot fail another project's active run. |
 | `Blackboex.ProjectAgent.PlanRunnerWorker` | Oban worker on `:project_orchestration` (`max_attempts: 3`). Finds the next `:pending` task, resolves create/edit targets inside the current project, generates a `child_run_id`, locks the task, marks it `:running`, and inserts the matching child `KickoffWorker.new(%{run_id: child_run_id, …})` in one transaction. Oban unique conflicts roll back the running transition and fail the task as stable `agent_busy` instead of recording a child run id that no worker will create. Task params may provide prompt content but never override dispatch organization/project scope. Calls `Budget.touch_run/1`, exits, and is re-enqueued by `RecoveryWorker` after each terminal pickup. Finalizes the plan when all tasks are terminal (halt-on-fail per D6). |
-| `Blackboex.ProjectAgent.BroadcastAdapter` | Bridges per-artifact terminal events into the uniform LiveView-facing message `{:project_task_completed, %{plan_id, task_id, status, error}}` on `project_plan:#{plan.id}`. `error` must be `nil` or a stable user-facing string; raw child error terms are logged with `LogSanitizer` and never persisted/broadcast. `handle_terminal/4` is the production entry point (called by `RecoveryWorker`). **Idempotent.** `translate_message/2` and `topic_for/1` are vestigial (designed for option (c) listener that v1 does not ship); kept for backward-compatible tests but unused by the production caller. |
+| `Blackboex.ProjectAgent.BroadcastAdapter` | Bridges per-artifact terminal events into the uniform LiveView-facing message `{:project_task_completed, %{plan_id, task_id, status, error}}` on `project_plan:#{plan.id}`. `error` must be `nil` or a stable user-facing string; raw child error terms are logged with `LogSanitizer` and never persisted/broadcast. `handle_terminal/4` is the production entry point (called by `RecoveryWorker`). **Idempotent.** `topic_for/2` derives Page topics from the plan's owning project and ignores task param organization overrides. `translate_message/2` and `topic_for/1` remain for listener compatibility/tests. |
 | `Blackboex.ProjectAgent.RecoveryWorker` | Oban cron worker (registered every minute via `Oban.Plugins.Cron` in `config/config.exs`). Polls `Plans.list_running_tasks/0`; for each `:running` task with non-nil `child_run_id`, fetches the matching child Run via the appropriate `*Conversations.get_run/1` (`api`/`flow`/`page`/`playground`) and calls `BroadcastAdapter.handle_terminal/4` when terminal or stale. **This is the production caller of `handle_terminal/4`.** |
 
 ## Public API (`Blackboex.ProjectAgent`)
 
 ```elixir
-@spec start_planning(Project.t(), User.t(), String.t()) ::
-        {:ok, ProjectConversation.t(), ProjectRun.t()} | {:error, term()}
+@spec start_planning(Project.t(), Scope.t() | User.t() | map(), term()) ::
+        {:ok, ProjectConversation.t(), ProjectRun.t()}
+        | {:error, :invalid_message | :empty_message | :message_too_long | :forbidden | :agent_busy | term()}
+
+@spec start_continuation(Project.t(), Scope.t() | User.t() | map(), Plan.t()) ::
+        {:ok, Plan.t()}
+        | {:error, :forbidden | :agent_busy | :parent_still_active | term()}
 
 @spec approve_and_run(Plan.t(), User.t(), %{markdown_body: String.t()}) ::
         {:ok, Plan.t()} | {:error, term()}
@@ -47,7 +52,7 @@ If option (c) ever lands later, it replaces the `RecoveryWorker` cron pickup, no
 |---|---|---|
 | `Agent` (api) | `run:#{run_id}` | `{:agent_completed, %{run_id, status, ...}}` / `{:agent_failed, %{run_id, error}}` |
 | `FlowAgent` | `flow_agent:flow:#{flow_id}` | `{:run_completed, %{run_id, ...}}` / `{:run_failed, %{run_id, reason}}` |
-| `PageAgent` | `page_agent:#{org_id}:page:#{page_id}` | `{:run_completed, %{run_id, ...}}` / `{:run_failed, %{run_id, reason}}` |
+| `PageAgent` | `page_agent:#{org_id}:page:#{page_id}` | `{:run_completed, %{run_id, ...}}` / `{:run_failed, %{run_id, reason}}`; `BroadcastAdapter.topic_for/2` must derive `org_id` from the plan's project, not `task.params` |
 | `PlaygroundAgent` | `playground_agent:run:#{run_id}` | `{:run_completed, %{run_id, ...}}` / `{:run_failed, %{run_id, reason}}` |
 
 | Outbound surface (uniform) | Topic | Tuple |
@@ -92,11 +97,14 @@ database column and `RateLimiter` arity are reintroduced together.
 
 `KickoffWorker.perform/1` recognizes a continuation-mode args map
 (`%{"continuation" => true, "parent_plan_id" => …, "plan_id" => …}`).
-The LiveView enqueues this AFTER `Plans.start_continuation/2` has
-already created the draft Plan with parent's `:done` tasks copied as
-`:skipped`. The worker:
+External callers use `ProjectAgent.start_continuation/3`, which wraps
+`Plans.start_continuation/2` and continuation job insertion in one
+transaction. The worker receives a draft Plan that already has the
+parent's `:done` tasks copied as `:skipped`. The worker:
 
 1. Loads the parent and the existing draft Plan (must be `:draft`).
+   Both plans must belong to the requested project, and the draft's
+   `parent_plan_id` must match the supplied parent.
 2. Builds a `prior_partial_summary` string (parent status, failure
    reason, completed/failed/pending titles).
 3. Calls `Planner.build_plan/2` with `:prior_partial_summary` so the LLM

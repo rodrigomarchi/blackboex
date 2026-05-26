@@ -165,42 +165,53 @@ defmodule Blackboex.PageConversations do
 
   @spec cancel_run(PageRun.t()) ::
           {:ok, PageRun.t()} | {:error, :terminal_run | Ecto.Changeset.t()}
-  def cancel_run(%PageRun{status: "canceled"} = run), do: {:ok, run}
-
-  def cancel_run(%PageRun{status: status}) when status in ["completed", "failed"],
-    do: {:error, :terminal_run}
-
   def cancel_run(%PageRun{} = run) do
     transaction_result =
       Repo.transaction(fn ->
-        now = DateTime.utc_now()
-        duration = DateTime.diff(now, run.started_at || now, :millisecond)
+        case run.id |> PageConversationQueries.run_for_update() |> Repo.one() do
+          nil ->
+            Repo.rollback(:terminal_run)
 
-        canceled =
-          run
-          |> PageRun.completion_changeset(%{
-            status: "canceled",
-            error_message: "Canceled by user",
-            completed_at: now,
-            duration_ms: duration
-          })
-          |> update_or_rollback!()
+          %PageRun{status: "canceled"} = canceled ->
+            canceled
 
-        canceled
-        |> append_event(%{
-          event_type: "canceled",
-          content: "Canceled by user",
-          metadata: %{"status" => "canceled", "reason" => "user_cancelled"}
-        })
-        |> unwrap_insert!()
+          %PageRun{status: status} when status in ["completed", "failed"] ->
+            Repo.rollback(:terminal_run)
 
-        canceled
+          %PageRun{} = locked_run ->
+            cancel_locked_run(locked_run)
+        end
       end)
 
     case transaction_result do
       {:ok, canceled} -> {:ok, canceled}
       {:error, reason} -> {:error, reason}
     end
+  end
+
+  defp cancel_locked_run(%PageRun{} = run) do
+    now = DateTime.utc_now()
+    duration = DateTime.diff(now, run.started_at || now, :millisecond)
+
+    canceled =
+      run
+      |> PageRun.completion_changeset(%{
+        status: "canceled",
+        error_message: "Canceled by user",
+        completed_at: now,
+        duration_ms: duration
+      })
+      |> update_or_rollback!()
+
+    canceled
+    |> append_event(%{
+      event_type: "canceled",
+      content: "Canceled by user",
+      metadata: %{"status" => "canceled", "reason" => "user_cancelled"}
+    })
+    |> unwrap_insert!()
+
+    canceled
   end
 
   @spec list_runs(String.t(), keyword()) :: [PageRun.t()]
@@ -237,7 +248,7 @@ defmodule Blackboex.PageConversations do
 
           %PageRun{} = run ->
             event_count = locked_event_count(run_id)
-            sequence = Map.get(attrs, :sequence) || max(run.event_count || 0, event_count)
+            sequence = max(run.event_count || 0, event_count)
 
             event =
               attrs

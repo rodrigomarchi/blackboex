@@ -9,7 +9,7 @@ and applied atomically to `page.content`.
 
 | Module | Role |
 |--------|------|
-| `Blackboex.PageAgent` | Facade — `start/3` picks `:generate` vs `:edit` from `page.content`, checks org-scope IDOR, enqueues `KickoffWorker`. |
+| `Blackboex.PageAgent` | Facade — `start/3` rejects malformed/oversized messages, requires a current user, picks `:generate` vs `:edit` from `page.content`, checks org-scope IDOR, enqueues `KickoffWorker`, and maps Oban unique conflicts to `:agent_busy`. |
 | `PageAgent.KickoffWorker` | Oban worker on queue `:page_agent`, `max_attempts: 1`, `unique: [keys: [:page_id], period: 30]`. Creates conversation + run + initial user-message event, broadcasts `:run_started`, starts `Session`. |
 | `PageAgent.Session` | GenServer — CircuitBreaker check → `Task.Supervisor.async_nolink` on `Blackboex.SandboxTaskSupervisor` → 3-minute timeout. Monitored via Registry `PageAgent.SessionRegistry`. |
 | `PageAgent.ChainRunner` | Runs the pipeline in the task; on success calls `Pages.record_ai_edit` to apply the edit and broadcasts `:run_completed`; on failure marks run failed and broadcasts `:run_failed`; skips late success/failure persistence for canceled runs. |
@@ -22,7 +22,7 @@ and applied atomically to `page.content`.
 
 | Function | Signature | Returns | Description |
 |----------|-----------|---------|-------------|
-| `start/3` | `(Page.t(), scope(), String.t()) :: {:ok, Oban.Job.t()} \| {:error, :limit_exceeded \| :empty_message \| :unauthorized \| term()}` | Enqueued Oban job or error | Validates quota, checks org ownership (IDOR), picks run type, enqueues `KickoffWorker` |
+| `start/3` | `(Page.t(), scope(), term()) :: {:ok, Oban.Job.t()} \| {:error, :invalid_message \| :empty_message \| :message_too_long \| :unauthorized \| :agent_busy \| :limit_exceeded \| term()}` | Enqueued Oban job or stable error | Validates input and user scope, checks org ownership (IDOR), picks run type, enqueues `KickoffWorker` |
 
 `scope` is `%{user: %{id: term()}, organization: %{id: term()}}` — the standard
 `Blackboex.Accounts.Scope` struct satisfies this.
@@ -59,6 +59,8 @@ becomes the run's `run_summary`. Failing to emit a fence yields an error
 ## Budgeting and safety
 
 - IDOR check in `start/3`: `page.organization_id` must equal `scope.organization.id`.
+- Missing `scope.user.id` returns `{:error, :unauthorized}` and must not enqueue a job.
+- Non-binary `message` payloads return `{:error, :invalid_message}`; binary messages are trimmed and capped at 10_000 chars.
 - Session timeout: **3 minutes**.
 - Unique-job constraint on `page_id` for 30s prevents double-click spam.
 - `CircuitBreaker.allow?(:anthropic)` gates chain execution; on open, run fails.

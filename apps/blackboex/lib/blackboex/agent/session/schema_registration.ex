@@ -6,6 +6,7 @@ defmodule Blackboex.Agent.Session.SchemaRegistration do
   require Logger
 
   alias Blackboex.Apis
+  alias Blackboex.CodeGen
   alias Blackboex.CodeGen.Compiler
   alias Blackboex.Organizations
 
@@ -54,22 +55,6 @@ defmodule Blackboex.Agent.Session.SchemaRegistration do
 
   @spec extract_schema_attrs(module()) :: map()
   def extract_schema_attrs(module) do
-    alias Blackboex.CodeGen.SchemaExtractor
-
-    case SchemaExtractor.extract(module) do
-      {:ok, %{request: req, response: resp} = schema} ->
-        %{
-          param_schema: SchemaExtractor.to_param_schema(schema),
-          example_request: if(req, do: SchemaExtractor.generate_example(req), else: nil),
-          example_response: if(resp, do: SchemaExtractor.generate_example(resp), else: nil)
-        }
-
-      {:error, _} ->
-        %{}
-    end
-  rescue
-    e ->
-      Logger.warning("Schema extraction failed: #{Exception.message(e)}")
-      %{}
+    CodeGen.extract_schema_attrs(module)
   end
 end

@@ -76,6 +76,60 @@ defmodule Blackboex.Agent.SessionTest do
     end
   end
 
+  describe "edit run live-state immutability" do
+    setup :setup_test_data
+
+    test "starting and rejecting an edit run leaves existing validation_report unchanged",
+         context do
+      existing_report = %{"overall" => "pass", "compilation" => "pass"}
+      {:ok, _api} = Apis.update_api(context.api, %{validation_report: existing_report})
+
+      test_pid = self()
+
+      stub(Blackboex.LLM.ClientMock, :stream_text, fn _prompt, _opts ->
+        send(test_pid, {:llm_called, self()})
+        Process.sleep(:infinity)
+      end)
+
+      stub(Blackboex.LLM.ClientMock, :generate_text, fn _prompt, _opts ->
+        send(test_pid, {:llm_called, self()})
+        Process.sleep(:infinity)
+      end)
+
+      opts = %{build_session_opts(context) | run_type: "edit"}
+
+      {:ok, pid} = Session.start(opts)
+
+      task_pid =
+        receive do
+          {:llm_called, task_pid} -> task_pid
+        after
+          5_000 -> flunk("expected edit LLM task to start")
+        end
+
+      try do
+        assert Apis.get_api(context.org.id, context.api.id).validation_report == existing_report
+
+        proposal =
+          api_edit_proposal_fixture(context.api, %{
+            run: context.run,
+            user_id: context.user.id,
+            summary: "Reject without changing live validation metadata"
+          })
+
+        assert {:ok, %{status: "rejected"}} =
+                 Apis.reject_edit_proposal(context.org.id, proposal.id, %{
+                   user_id: context.user.id
+                 })
+
+        assert Apis.get_api(context.org.id, context.api.id).validation_report == existing_report
+      after
+        if Process.alive?(task_pid), do: Process.exit(task_pid, :kill)
+        if Process.alive?(pid), do: Process.exit(pid, :kill)
+      end
+    end
+  end
+
   # ── task_timeout tests ───────────────────────────────────────────
 
   describe "handle_info(:task_timeout, state)" do

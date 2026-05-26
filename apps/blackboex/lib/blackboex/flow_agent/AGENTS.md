@@ -69,6 +69,7 @@ All three mark the run as failed.
 ## Budgeting and safety
 
 - IDOR check in `start/3`: `flow.organization_id` must equal `scope.organization.id`.
+- Missing `scope.user.id` returns `{:error, :forbidden}` and must not enqueue a job.
 - Non-binary `message` payloads return `{:error, :invalid_message}`.
 - Binary `message` payloads are trimmed to max 10_000 chars.
 - Session timeout: **3 minutes**; timeout kills the async task before marking the run failed.

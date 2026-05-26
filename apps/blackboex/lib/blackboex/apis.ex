@@ -160,7 +160,13 @@ defmodule Blackboex.Apis do
 
   @spec accept_edit_proposal(Ecto.UUID.t(), Ecto.UUID.t(), map()) ::
           {:ok, Blackboex.Apis.EditProposals.accept_result()}
-          | {:error, :not_found | :forbidden | {:terminal_state, String.t()} | term()}
+          | {:error,
+             :not_found
+             | :forbidden
+             | :compilation_failed
+             | :runtime_registration_failed
+             | {:terminal_state, String.t()}
+             | term()}
   defdelegate accept_edit_proposal(organization_id, proposal_id, opts \\ %{}),
     to: Blackboex.Apis.EditProposals
 

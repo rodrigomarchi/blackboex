@@ -14,6 +14,20 @@ defmodule Blackboex.LLM do
     %Usage{} |> Usage.changeset(attrs) |> Repo.insert()
   end
 
+  # ── Guarded Operations ───────────────────────────────────────
+
+  @spec generate_text(String.t(), keyword()) ::
+          {:ok, Blackboex.LLM.Operation.operation_result()} | {:error, term()}
+  defdelegate generate_text(prompt, opts \\ []), to: Blackboex.LLM.Operation
+
+  @spec stream_text(String.t(), keyword()) ::
+          {:ok, Blackboex.LLM.Operation.operation_result()} | {:error, term()}
+  defdelegate stream_text(prompt, opts \\ []), to: Blackboex.LLM.Operation
+
+  @spec generate_object(ReqLLM.Context.prompt(), keyword() | map() | Zoi.Type.t(), keyword()) ::
+          {:ok, Blackboex.LLM.Operation.operation_result()} | {:error, term()}
+  defdelegate generate_object(messages, schema, opts \\ []), to: Blackboex.LLM.Operation
+
   # ── Circuit Breaker ─────────────────────────────────────────
 
   defdelegate allow?(provider), to: Blackboex.LLM.CircuitBreaker

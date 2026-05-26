@@ -34,12 +34,9 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
 
         api = socket.assigns.api
         files = Apis.list_files_with_virtual(api)
-
-        source_content =
-          files |> Enum.filter(&(&1.file_type == "source")) |> Enum.map_join("\n\n", & &1.content)
-
-        test_content =
-          files |> Enum.filter(&(&1.file_type == "test")) |> Enum.map_join("\n\n", & &1.content)
+        source_content = files_content(files, "source")
+        test_content = files_content(files, "test")
+        pending_edit = load_pending_edit(api, files)
 
         {llm_configured?, configure_url} = resolve_llm_context(socket.assigns.org, api)
 
@@ -47,7 +44,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
           assign(socket,
             chat_input: "",
             chat_loading: active_run_id != nil,
-            pending_edit: nil,
+            pending_edit: pending_edit,
             streaming_tokens: "",
             pipeline_status: nil,
             pre_edit_code: nil,
@@ -111,6 +108,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
             streaming_tokens={if(@chat_loading, do: @streaming_tokens, else: "")}
             run={@current_run}
             pipeline_status={@pipeline_status}
+            cancelable={not is_nil(@current_run_id)}
           />
         </div>
       </div>
@@ -201,13 +199,25 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
       nil ->
         {:noreply, socket}
 
-      %{code: proposed_code, test_code: proposed_test_code, instruction: instruction} ->
-        do_accept_edit(socket, proposed_code, proposed_test_code, instruction)
+      %{proposal_id: proposal_id} when is_binary(proposal_id) ->
+        do_accept_edit(socket, proposal_id)
+
+      _pending_without_proposal ->
+        {:noreply, put_flash(socket, :error, "No saved proposal to apply")}
     end
   end
 
   def handle_event("reject_edit", _params, socket) do
-    {:noreply, assign(socket, pending_edit: nil)}
+    case socket.assigns.pending_edit do
+      nil ->
+        {:noreply, socket}
+
+      %{proposal_id: proposal_id} when is_binary(proposal_id) ->
+        do_reject_edit(socket, proposal_id)
+
+      _pending_without_proposal ->
+        {:noreply, put_flash(socket, :error, "No saved proposal to reject")}
+    end
   end
 
   def handle_event("quick_action", %{"text" => text}, socket) do
@@ -228,21 +238,27 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   end
 
   def handle_event("cancel_pipeline", _params, socket) do
-    socket =
-      if previous = socket.assigns[:pre_edit_code] do
-        socket
-        |> assign(code: previous, pre_edit_code: nil)
-        |> put_flash(:info, "Edit cancelled, code reverted")
-      else
-        socket
-      end
+    case cancel_agent_run(socket.assigns.current_run_id) do
+      {:ok, canceled_run} ->
+        unsubscribe_run(socket.assigns.current_run_id)
 
-    {:noreply,
-     assign(socket,
-       pipeline_status: nil,
-       chat_loading: false,
-       streaming_tokens: ""
-     )}
+        {:noreply,
+         socket
+         |> assign_cancelled_chat(canceled_run)
+         |> put_flash(:info, "Agent run canceled.")}
+
+      {:error, :terminal_run} ->
+        unsubscribe_run(socket.assigns.current_run_id)
+
+        {:noreply,
+         socket
+         |> assign_cancelled_chat(socket.assigns.current_run)
+         |> put_flash(:info, "Agent run already finished.")}
+
+      {:error, reason} ->
+        Logger.warning("Failed to cancel API agent run: #{inspect(reason)}")
+        {:noreply, put_flash(socket, :error, "Could not cancel the agent run.")}
+    end
   end
 
   # ── Agent Pipeline handle_info ────────────────────────────────────────
@@ -273,7 +289,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   end
 
   def handle_info({:agent_streaming, %{delta: delta} = payload}, socket) do
-    if socket.assigns.current_run_id do
+    if active_agent_event?(socket, payload) do
       socket = maybe_switch_file_for_streaming(socket, payload)
       {:noreply, apply_streaming_delta(socket, delta)}
     else
@@ -281,7 +297,219 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     end
   end
 
-  def handle_info({:agent_action, %{tool: tool_name, args: args}}, socket) do
+  def handle_info({:agent_action, %{tool: tool_name, args: args} = payload}, socket) do
+    if active_agent_event?(socket, payload) do
+      handle_agent_action(socket, tool_name, args)
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_info({:agent_action, %{tool: tool_name} = payload}, socket) do
+    if active_agent_event?(socket, payload) do
+      status = H.agent_tool_to_status(tool_name)
+
+      {:noreply,
+       socket
+       |> assign(pipeline_status: status)
+       |> auto_select_file_for_step(status)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_info({:tool_started, %{tool: tool_name} = payload}, socket) do
+    if active_agent_event?(socket, payload) do
+      status = H.agent_tool_to_status(tool_name)
+
+      {:noreply,
+       socket
+       |> assign(pipeline_status: status)
+       |> auto_select_file_for_step(status)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_info({:step_started, %{step: step} = payload}, socket) do
+    if active_agent_event?(socket, payload) do
+      status = H.pipeline_step_to_status(step)
+
+      socket =
+        if status in [:compiling, :formatting, :linting, :fixing] do
+          refresh_files_from_db(socket)
+        else
+          socket
+        end
+
+      {:noreply,
+       socket
+       |> assign(pipeline_status: status, streaming_tokens: "")
+       |> auto_select_file_for_step(status)
+       |> recompute_editor_content()}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_info({:step_completed, %{step: step} = payload}, socket) do
+    if active_agent_event?(socket, payload) do
+      socket =
+        if step in [:compiling, :formatting, :linting, :fixing_compilation, :fixing_lint] do
+          refresh_files_from_db(socket)
+        else
+          socket
+        end
+
+      socket =
+        socket
+        |> assign(streaming_tokens: "")
+        |> maybe_update_code_from_step(payload)
+        |> recompute_editor_content()
+
+      {:noreply, socket}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_info({:step_failed, payload}, socket) do
+    if active_agent_event?(socket, payload) do
+      {:noreply, assign(socket, streaming_tokens: "")}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_info({:tool_result, %{tool: tool_name, success: success} = payload}, socket) do
+    if active_agent_event?(socket, payload) do
+      content = Map.get(payload, :content, "")
+      now = DateTime.utc_now()
+      seq = length(socket.assigns.agent_events)
+
+      event = %{
+        type: :tool_result,
+        tool: tool_name,
+        success: success,
+        content: content,
+        timestamp: now,
+        id: seq
+      }
+
+      socket =
+        socket
+        |> assign(agent_events: socket.assigns.agent_events ++ [event])
+        |> apply_result_to_editor(tool_name, success, content)
+
+      {:noreply, socket}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_info({:guardrail_triggered, %{type: type} = payload}, socket) do
+    if active_agent_event?(socket, payload) do
+      {:noreply, put_flash(socket, :error, "Agent limit reached: #{type}")}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_info({:agent_completed, %{run_id: run_id} = payload}, socket) do
+    if active_run_id?(socket, run_id) do
+      handle_agent_completed(socket, run_id, payload)
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_info({:manifest_ready, %{manifest: manifest_files}}, socket)
+      when is_list(manifest_files) do
+    files = merge_virtual_manifest_files(socket.assigns.files, manifest_files)
+
+    {:noreply,
+     assign(socket,
+       files: files,
+       pipeline_status: "Planning complete: #{length(manifest_files)} files"
+     )}
+  end
+
+  def handle_info({:file_started, %{path: path}}, socket) do
+    files = ensure_virtual_file(socket.assigns.files, path)
+    file = Enum.find(files, &(&1.path == path))
+
+    {:noreply,
+     assign(socket,
+       files: files,
+       selected_file: file,
+       streaming_tokens: "",
+       editor_live_content: nil,
+       pipeline_status: "Generating #{path}..."
+     )}
+  end
+
+  def handle_info({:file_completed, %{path: path}}, socket) do
+    file = Enum.find(socket.assigns.files, &(&1.path == path))
+
+    {:noreply,
+     assign(socket,
+       selected_file: file || socket.assigns.selected_file,
+       streaming_tokens: "",
+       editor_live_content: nil,
+       pipeline_status: "Completed #{path}"
+     )}
+  end
+
+  def handle_info({:agent_failed, %{error: error, run_id: run_id}}, socket) do
+    if active_run_id?(socket, run_id) do
+      Phoenix.PubSub.unsubscribe(Blackboex.PubSub, "run:#{run_id}")
+
+      api = Apis.get_api(socket.assigns.org.id, socket.assigns.api.id)
+      refreshed_api = api || socket.assigns.api
+
+      failed_run =
+        case AgentConversations.get_run(run_id) do
+          nil -> socket.assigns.current_run
+          run -> run
+        end
+
+      {:noreply,
+       socket
+       |> assign(
+         api: refreshed_api,
+         chat_loading: false,
+         current_run_id: nil,
+         current_run: failed_run,
+         pipeline_status: nil,
+         streaming_tokens: "",
+         generation_status: refreshed_api.generation_status
+       )
+       |> put_flash(:error, "Agent failed: #{error}")}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_info({:agent_message, %{role: "assistant", content: content}}, socket) do
+    seq = length(socket.assigns.agent_events)
+
+    event = %{
+      type: :message,
+      role: "assistant",
+      content: content,
+      timestamp: DateTime.utc_now(),
+      id: seq
+    }
+
+    {:noreply, assign(socket, agent_events: socket.assigns.agent_events ++ [event])}
+  end
+
+  def handle_info({:agent_message, _payload}, socket), do: {:noreply, socket}
+  def handle_info({:agent_started, _payload}, socket), do: {:noreply, socket}
+
+  # ── Private Helpers (socket-dependent) ───────────────────────────────
+
+  defp handle_agent_action(socket, tool_name, args) do
     now = DateTime.utc_now()
     seq = length(socket.assigns.agent_events)
     normalized_args = H.normalize_tool_input(args)
@@ -303,92 +531,12 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     {:noreply, socket}
   end
 
-  def handle_info({:agent_action, %{tool: tool_name}}, socket) do
-    status = H.agent_tool_to_status(tool_name)
+  defp handle_agent_completed(socket, run_id, payload) do
+    code = Map.get(payload, :code)
+    test_code = Map.get(payload, :test_code)
+    summary = Map.get(payload, :summary)
+    proposal_id = Map.get(payload, :proposal_id)
 
-    {:noreply,
-     socket
-     |> assign(pipeline_status: status)
-     |> auto_select_file_for_step(status)}
-  end
-
-  def handle_info({:tool_started, %{tool: tool_name}}, socket) do
-    status = H.agent_tool_to_status(tool_name)
-
-    {:noreply,
-     socket
-     |> assign(pipeline_status: status)
-     |> auto_select_file_for_step(status)}
-  end
-
-  def handle_info({:step_started, %{step: step}}, socket) do
-    status = H.pipeline_step_to_status(step)
-
-    socket =
-      if status in [:compiling, :formatting, :linting, :fixing] do
-        refresh_files_from_db(socket)
-      else
-        socket
-      end
-
-    {:noreply,
-     socket
-     |> assign(pipeline_status: status, streaming_tokens: "")
-     |> auto_select_file_for_step(status)
-     |> recompute_editor_content()}
-  end
-
-  def handle_info({:step_completed, %{step: step} = payload}, socket) do
-    socket =
-      if step in [:compiling, :formatting, :linting, :fixing_compilation, :fixing_lint] do
-        refresh_files_from_db(socket)
-      else
-        socket
-      end
-
-    socket =
-      socket
-      |> assign(streaming_tokens: "")
-      |> maybe_update_code_from_step(payload)
-      |> recompute_editor_content()
-
-    {:noreply, socket}
-  end
-
-  def handle_info({:step_failed, _payload}, socket) do
-    {:noreply, assign(socket, streaming_tokens: "")}
-  end
-
-  def handle_info({:tool_result, %{tool: tool_name, success: success} = payload}, socket) do
-    content = Map.get(payload, :content, "")
-    now = DateTime.utc_now()
-    seq = length(socket.assigns.agent_events)
-
-    event = %{
-      type: :tool_result,
-      tool: tool_name,
-      success: success,
-      content: content,
-      timestamp: now,
-      id: seq
-    }
-
-    socket =
-      socket
-      |> assign(agent_events: socket.assigns.agent_events ++ [event])
-      |> apply_result_to_editor(tool_name, success, content)
-
-    {:noreply, socket}
-  end
-
-  def handle_info({:guardrail_triggered, %{type: type}}, socket) do
-    {:noreply, put_flash(socket, :error, "Agent limit reached: #{type}")}
-  end
-
-  def handle_info(
-        {:agent_completed, %{code: code, test_code: test_code, summary: summary, run_id: run_id}},
-        socket
-      ) do
     Phoenix.PubSub.unsubscribe(Blackboex.PubSub, "run:#{run_id}")
 
     api = Apis.get_api(socket.assigns.org.id, socket.assigns.api.id)
@@ -400,7 +548,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
         run -> run
       end
 
-    files = Apis.list_files(refreshed_api.id)
+    files = Apis.list_files_with_virtual(refreshed_api)
     selected_file = Enum.find(files, &(&1.path == "/src/handler.ex"))
 
     socket =
@@ -426,6 +574,8 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     if effective_code != "" and effective_code != nil do
       handle_agent_code_completed(
         socket,
+        proposal_id,
+        run_id,
         effective_code,
         effective_test_code,
         summary,
@@ -435,109 +585,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
       {:noreply, put_flash(socket, :info, summary || "Agent completed")}
     end
   end
-
-  def handle_info({:manifest_ready, %{manifest: manifest_files}}, socket)
-      when is_list(manifest_files) do
-    files = Apis.list_files(socket.assigns.api.id)
-
-    {:noreply,
-     assign(socket,
-       files: files,
-       pipeline_status: "Planning complete: #{length(manifest_files)} files"
-     )}
-  end
-
-  def handle_info({:file_started, %{path: path}}, socket) do
-    api = socket.assigns.api
-    files = Apis.list_files(api.id)
-    file = Enum.find(files, &(&1.path == path))
-
-    {files, file} =
-      if is_nil(file) do
-        case Apis.create_file(api, %{
-               path: path,
-               content: "# Generating...\n",
-               file_type: "source"
-             }) do
-          {:ok, new_file} ->
-            updated_files = Apis.list_files(api.id)
-            {updated_files, new_file}
-
-          _ ->
-            virtual = %{path: path, content: "# Generating...\n", file_type: "source"}
-            {files, virtual}
-        end
-      else
-        {files, file}
-      end
-
-    {:noreply,
-     assign(socket,
-       files: files,
-       selected_file: file,
-       streaming_tokens: "",
-       editor_live_content: nil,
-       pipeline_status: "Generating #{path}..."
-     )}
-  end
-
-  def handle_info({:file_completed, %{path: path}}, socket) do
-    socket = refresh_files_from_db(socket)
-    file = Enum.find(socket.assigns.files, &(&1.path == path))
-
-    {:noreply,
-     assign(socket,
-       selected_file: file || socket.assigns.selected_file,
-       streaming_tokens: "",
-       editor_live_content: nil,
-       pipeline_status: "Completed #{path}"
-     )}
-  end
-
-  def handle_info({:agent_failed, %{error: error, run_id: run_id}}, socket) do
-    Phoenix.PubSub.unsubscribe(Blackboex.PubSub, "run:#{run_id}")
-
-    api = Apis.get_api(socket.assigns.org.id, socket.assigns.api.id)
-    refreshed_api = api || socket.assigns.api
-
-    failed_run =
-      case AgentConversations.get_run(run_id) do
-        nil -> socket.assigns.current_run
-        run -> run
-      end
-
-    {:noreply,
-     socket
-     |> assign(
-       api: refreshed_api,
-       chat_loading: false,
-       current_run_id: nil,
-       current_run: failed_run,
-       pipeline_status: nil,
-       streaming_tokens: "",
-       generation_status: refreshed_api.generation_status
-     )
-     |> put_flash(:error, "Agent failed: #{error}")}
-  end
-
-  def handle_info({:agent_message, %{role: "assistant", content: content}}, socket) do
-    seq = length(socket.assigns.agent_events)
-
-    event = %{
-      type: :message,
-      role: "assistant",
-      content: content,
-      timestamp: DateTime.utc_now(),
-      id: seq
-    }
-
-    {:noreply, assign(socket, agent_events: socket.assigns.agent_events ++ [event])}
-  end
-
-  def handle_info({:agent_message, _payload}, socket), do: {:noreply, socket}
-  def handle_info({:agent_started, _payload}, socket), do: {:noreply, socket}
-
-  # ── Private Helpers (socket-dependent) ───────────────────────────────
 
   defp shared_shell_assigns(assigns) do
     Map.take(assigns, [
@@ -588,35 +635,76 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     {conv, active_run && active_run.id}
   end
 
-  defp do_accept_edit(socket, proposed_code, proposed_test_code, _instruction) do
-    previous_code = socket.assigns.code
-    test_code = proposed_test_code || socket.assigns.test_code
-    api_id = socket.assigns.api.id
-    files = Apis.list_files(api_id)
-    selected_file = Enum.find(files, &(&1.path == "/src/handler.ex"))
+  defp do_accept_edit(socket, proposal_id) do
+    org_id = socket.assigns.org.id
+    user_id = socket.assigns.current_scope.user.id
 
-    {:noreply,
-     socket
-     |> assign(
-       code: proposed_code,
-       test_code: test_code,
-       pending_edit: nil,
-       pre_edit_code: previous_code,
-       chat_loading: false,
-       pipeline_status: nil,
-       current_run_id: nil,
-       streaming_tokens: "",
-       files: files,
-       selected_file: selected_file
-     )
-     |> put_flash(:info, "Change applied")}
+    case Apis.accept_edit_proposal(org_id, proposal_id, %{user_id: user_id}) do
+      {:ok, _result} ->
+        refreshed_api = Apis.get_api(org_id, socket.assigns.api.id) || socket.assigns.api
+        files = Apis.list_files_with_virtual(refreshed_api)
+        selected_file = select_after_reload(files, socket.assigns.selected_file)
+
+        {:noreply,
+         socket
+         |> assign(
+           api: refreshed_api,
+           code: files_content(files, "source"),
+           test_code: files_content(files, "test"),
+           pending_edit: nil,
+           chat_loading: false,
+           pipeline_status: nil,
+           current_run_id: nil,
+           streaming_tokens: "",
+           editor_live_content: nil,
+           files: files,
+           selected_file: selected_file,
+           versions: Apis.list_versions(refreshed_api.id),
+           validation_report: H.restore_validation_report(refreshed_api.validation_report),
+           test_summary: H.derive_test_summary(refreshed_api.validation_report)
+         )
+         |> put_flash(:info, "Change applied")}
+
+      {:error, {:terminal_state, _status}} ->
+        {:noreply,
+         socket
+         |> assign(pending_edit: nil)
+         |> put_flash(:error, "This proposal was already resolved")}
+
+      {:error, _reason} ->
+        {:noreply, put_flash(socket, :error, "Could not apply proposal")}
+    end
+  end
+
+  defp do_reject_edit(socket, proposal_id) do
+    org_id = socket.assigns.org.id
+    user_id = socket.assigns.current_scope.user.id
+
+    case Apis.reject_edit_proposal(org_id, proposal_id, %{user_id: user_id}) do
+      {:ok, _proposal} ->
+        {:noreply,
+         socket
+         |> assign(pending_edit: nil)
+         |> assign(editor_live_content: nil)
+         |> put_flash(:info, "Change rejected")}
+
+      {:error, {:terminal_state, _status}} ->
+        {:noreply,
+         socket
+         |> assign(pending_edit: nil)
+         |> put_flash(:error, "This proposal was already resolved")}
+
+      {:error, _reason} ->
+        {:noreply, put_flash(socket, :error, "Could not reject proposal")}
+    end
   end
 
   defp do_agent_chat(socket, message) do
     api = socket.assigns.api
     scope = socket.assigns.current_scope
+    agent_scope = Map.put(scope, :organization, socket.assigns.org)
 
-    case Blackboex.Agent.start_edit(api, message, scope.user.id) do
+    case Blackboex.Agent.start_edit(api, agent_scope, message) do
       {:ok, _api_id} ->
         user_msg = %{"role" => "user", "content" => message}
 
@@ -645,59 +733,180 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     end
   end
 
-  defp handle_agent_code_completed(socket, code, test_code, summary, _api) do
+  defp handle_agent_code_completed(socket, proposal_id, run_id, code, test_code, summary, _api) do
     assistant_msg = %{"role" => "assistant", "content" => summary || "Code updated successfully"}
     completion_event = %{type: :message, role: "assistant", content: assistant_msg["content"]}
     socket = assign(socket, agent_events: socket.assigns.agent_events ++ [completion_event])
 
-    has_previous_code = socket.assigns.code != ""
+    proposal = load_completion_proposal(socket.assigns.org.id, proposal_id, run_id)
 
-    if has_previous_code do
-      files_changed = build_files_changed(socket.assigns.files, socket.assigns.api.id)
-      code_diff = DiffEngine.compute_diff(socket.assigns.code, code)
+    cond do
+      proposal ->
+        {:noreply,
+         socket
+         |> assign(pending_edit: proposal_to_pending_edit(proposal, socket.assigns.files))
+         |> put_flash(:info, summary || "Code ready for review")}
 
-      {:noreply,
-       socket
-       |> assign(
-         pending_edit: %{
-           code: code,
-           test_code: test_code,
-           diff: code_diff,
-           test_diff: [],
-           files_changed: files_changed,
-           explanation: summary || "Agent completed",
-           instruction: summary,
-           validation: nil
-         }
-       )
-       |> put_flash(:info, summary || "Code ready for review")}
-    else
-      test_code = test_code || ""
+      socket.assigns.code != "" ->
+        {:noreply, put_flash(socket, :error, "Agent completed but no saved proposal was found")}
 
-      {:noreply,
-       socket
-       |> assign(code: code, test_code: test_code)
-       |> put_flash(:info, summary || "Code generated successfully")}
+      true ->
+        test_code = test_code || ""
+
+        {:noreply,
+         socket
+         |> assign(code: code, test_code: test_code)
+         |> put_flash(:info, summary || "Code generated successfully")}
     end
   end
 
-  defp build_files_changed(old_files, api_id) do
-    new_files = Apis.list_files(api_id)
+  defp load_pending_edit(api, files) do
+    api
+    |> Apis.list_pending_edit_proposals()
+    |> List.first()
+    |> case do
+      nil -> nil
+      proposal -> proposal_to_pending_edit(proposal, files)
+    end
+  end
 
-    new_files
-    |> Enum.map(fn new_file ->
-      old_file = Enum.find(old_files, &(&1.path == new_file.path))
-      old_content = if old_file, do: old_file.content || "", else: ""
-      new_content = new_file.content || ""
+  defp load_completion_proposal(org_id, proposal_id, run_id) do
+    with nil <- pending_proposal_by_id(org_id, proposal_id) do
+      pending_proposal_by_run(org_id, run_id)
+    end
+  end
+
+  defp pending_proposal_by_id(_org_id, nil), do: nil
+
+  defp pending_proposal_by_id(org_id, proposal_id) do
+    case Apis.get_edit_proposal(org_id, proposal_id) do
+      %{status: "pending"} = proposal -> proposal
+      _ -> nil
+    end
+  end
+
+  defp pending_proposal_by_run(org_id, run_id) do
+    case Apis.get_edit_proposal_by_run(org_id, run_id) do
+      %{status: "pending"} = proposal -> proposal
+      _ -> nil
+    end
+  end
+
+  defp proposal_to_pending_edit(proposal, current_files) do
+    proposed_files = Enum.map(proposal.files, &normalize_proposed_file/1)
+    source_code = proposed_files |> Enum.filter(&(&1.file_type == "source")) |> files_content()
+    test_code = proposed_files |> Enum.filter(&(&1.file_type == "test")) |> files_content()
+    primary_source = Enum.find(proposed_files, &(&1.path == "/src/handler.ex"))
+    current_source = Enum.find(current_files, &(&1.path == "/src/handler.ex"))
+
+    %{
+      proposal_id: proposal.id,
+      code: source_code,
+      test_code: test_code,
+      diff:
+        DiffEngine.compute_diff(
+          file_content(current_source),
+          file_content(primary_source)
+        ),
+      test_diff: [],
+      files_changed: files_changed_from_proposal(current_files, proposed_files),
+      explanation: proposal.summary || "Agent completed",
+      instruction: proposal.summary,
+      validation: H.restore_validation_report(proposal.validation_metadata)
+    }
+  end
+
+  defp files_changed_from_proposal(current_files, proposed_files) do
+    proposed_files
+    |> Enum.map(fn proposed_file ->
+      current_file = Enum.find(current_files, &(&1.path == proposed_file.path))
+      old_content = file_content(current_file)
+      new_content = file_content(proposed_file)
 
       %{
-        path: new_file.path,
+        path: proposed_file.path,
         content: new_content,
         diff: DiffEngine.compute_diff(old_content, new_content),
         changed: old_content != new_content
       }
     end)
     |> Enum.filter(& &1.changed)
+  end
+
+  defp normalize_proposed_file(file) do
+    path = file[:path] || file["path"]
+
+    %{
+      path: path,
+      content: file[:content] || file["content"] || "",
+      file_type: file[:file_type] || file["file_type"] || infer_file_type(path)
+    }
+  end
+
+  defp select_after_reload(files, nil), do: Enum.find(files, &(&1.path == "/src/handler.ex"))
+
+  defp select_after_reload(files, selected_file) do
+    selected_path = selected_file && selected_file.path
+
+    Enum.find(files, &(&1.path == selected_path)) ||
+      Enum.find(files, &(&1.path == "/src/handler.ex")) ||
+      List.first(files)
+  end
+
+  defp files_content(files, file_type) do
+    files
+    |> Enum.filter(&(&1.file_type == file_type))
+    |> files_content()
+  end
+
+  defp files_content(files) do
+    files
+    |> Enum.map_join("\n\n", &file_content/1)
+  end
+
+  defp file_content(nil), do: ""
+  defp file_content(%{content: content}) when is_binary(content), do: content
+  defp file_content(_file), do: ""
+
+  defp infer_file_type(path) when is_binary(path) do
+    cond do
+      String.starts_with?(path, "/test") -> "test"
+      String.ends_with?(path, ".md") -> "doc"
+      true -> "source"
+    end
+  end
+
+  defp infer_file_type(_path), do: "source"
+
+  defp merge_virtual_manifest_files(files, manifest_files) do
+    Enum.reduce(manifest_files, files, fn manifest_file, acc ->
+      case manifest_path(manifest_file) do
+        path when is_binary(path) -> ensure_virtual_file(acc, path)
+        _ -> acc
+      end
+    end)
+  end
+
+  defp manifest_path(file) when is_map(file), do: file[:path] || file["path"]
+  defp manifest_path(_file), do: nil
+
+  defp ensure_virtual_file(files, path) when is_binary(path) do
+    if Enum.any?(files, &(&1.path == path)) do
+      files
+    else
+      files ++ [virtual_file(path)]
+    end
+  end
+
+  defp ensure_virtual_file(files, _path), do: files
+
+  defp virtual_file(path) do
+    %{
+      path: path,
+      content: "# Generating...\n",
+      file_type: infer_file_type(path),
+      read_only: true
+    }
   end
 
   defp maybe_update_code_from_step(socket, %{code: code}) when is_binary(code) do
@@ -855,6 +1064,50 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
       %{content: content} when is_binary(content) -> content
       _ -> ""
     end
+  end
+
+  defp cancel_agent_run(nil), do: {:error, :missing_run}
+
+  defp cancel_agent_run(run_id) do
+    case AgentConversations.get_run(run_id) do
+      nil -> {:error, :missing_run}
+      run -> AgentConversations.cancel_run(run)
+    end
+  end
+
+  defp active_run_id?(socket, run_id) do
+    not is_nil(run_id) and socket.assigns.current_run_id == run_id
+  end
+
+  defp active_agent_event?(socket, payload) when is_map(payload) do
+    case socket.assigns.current_run_id do
+      nil ->
+        false
+
+      current_run_id ->
+        event_run_id = Map.get(payload, :run_id) || Map.get(payload, "run_id")
+        is_nil(event_run_id) or event_run_id == current_run_id
+    end
+  end
+
+  defp active_agent_event?(_socket, _payload), do: false
+
+  defp assign_cancelled_chat(socket, canceled_run) do
+    assign(socket,
+      pipeline_status: nil,
+      chat_loading: false,
+      streaming_tokens: "",
+      editor_live_content: nil,
+      pre_edit_code: nil,
+      current_run_id: nil,
+      current_run: canceled_run
+    )
+  end
+
+  defp unsubscribe_run(nil), do: :ok
+
+  defp unsubscribe_run(run_id) do
+    Phoenix.PubSub.unsubscribe(Blackboex.PubSub, "run:#{run_id}")
   end
 
   @spec resolve_llm_context(map() | nil, map()) :: {boolean(), String.t() | nil}

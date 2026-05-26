@@ -1,29 +1,14 @@
 defmodule Blackboex.Testing.TestGeneratorTest do
-  use ExUnit.Case, async: false
+  use Blackboex.DataCase, async: false
 
   @moduletag :unit
 
   import Mox
 
-  alias Blackboex.Apis.Api
+  alias Blackboex.LLM.Usage
   alias Blackboex.Testing.TestGenerator
 
-  setup :verify_on_exit!
-
-  @test_api %Api{
-    id: Ecto.UUID.generate(),
-    name: "Calculator",
-    slug: "calculator",
-    description: "A calculator API",
-    template_type: "computation",
-    method: "POST",
-    status: "published",
-    visibility: "public",
-    requires_auth: false,
-    param_schema: %{"number" => "integer"},
-    example_request: %{"number" => 42},
-    example_response: %{"result" => 84}
-  }
+  setup :create_user_and_org
 
   @valid_test_code ~S'''
   ```elixir
@@ -66,19 +51,31 @@ defmodule Blackboex.Testing.TestGeneratorTest do
   # ── generate_tests/2 ───────────────────────────────────────────
 
   describe "generate_tests/2" do
-    test "returns valid test code on successful generation" do
+    test "returns valid test code on successful generation", ctx do
+      api = test_api(ctx)
+
       Blackboex.LLM.ClientMock
       |> expect(:generate_text, fn _prompt, _opts ->
-        {:ok, %{content: @valid_test_code, usage: %{}}}
+        {:ok,
+         %{
+           content: @valid_test_code,
+           usage: %{input_tokens: 20, output_tokens: 30, cost_cents: 5}
+         }}
       end)
 
-      assert {:ok, %{code: code, usage: _usage}} = TestGenerator.generate_tests(@test_api)
+      assert {:ok, %{code: code, usage: usage}} = TestGenerator.generate_tests(api)
       assert String.contains?(code, "defmodule")
       assert String.contains?(code, "use ExUnit.Case")
       assert String.contains?(code, "test ")
+      assert usage.cost_cents == 5
+
+      persisted = Repo.get_by!(Usage, operation: "test_generator", project_id: api.project_id)
+      assert persisted.cost_cents == 5
     end
 
-    test "retry on syntax error - succeeds on second attempt" do
+    test "retry on syntax error - succeeds on second attempt", ctx do
+      api = test_api(ctx)
+
       bad_code = """
       ```elixir
       defmodule BrokenTest do
@@ -98,11 +95,13 @@ defmodule Blackboex.Testing.TestGeneratorTest do
         {:ok, %{content: @valid_test_code, usage: %{}}}
       end)
 
-      assert {:ok, %{code: code}} = TestGenerator.generate_tests(@test_api)
+      assert {:ok, %{code: code}} = TestGenerator.generate_tests(api)
       assert String.contains?(code, "defmodule")
     end
 
-    test "returns error after max retries exhausted" do
+    test "returns error after max retries exhausted", ctx do
+      api = test_api(ctx)
+
       bad_code = """
       ```elixir
       defmodule BrokenTest do
@@ -119,39 +118,33 @@ defmodule Blackboex.Testing.TestGeneratorTest do
         {:ok, %{content: bad_code, usage: %{}}}
       end)
 
-      assert {:error, :compile_error} = TestGenerator.generate_tests(@test_api)
+      assert {:error, :compile_error} = TestGenerator.generate_tests(api)
     end
 
-    test "returns error when LLM fails" do
+    test "returns error when LLM fails", ctx do
+      api = test_api(ctx)
+
       Blackboex.LLM.ClientMock
       |> expect(:generate_text, fn _prompt, _opts ->
         {:error, :api_error}
       end)
 
-      assert {:error, :generation_failed} = TestGenerator.generate_tests(@test_api)
+      assert {:error, :generation_failed} = TestGenerator.generate_tests(api)
     end
 
-    test "returns error when no code block found" do
+    test "returns error when no code block found", ctx do
+      api = test_api(ctx)
+
       Blackboex.LLM.ClientMock
       |> expect(:generate_text, fn _prompt, _opts ->
         {:ok, %{content: "Here are some tests but no code block", usage: %{}}}
       end)
 
-      assert {:error, :no_code_found} = TestGenerator.generate_tests(@test_api)
+      assert {:error, :no_code_found} = TestGenerator.generate_tests(api)
     end
 
-    test "delegates to generate_tests/2 from an Api struct with computation template type" do
-      api = %Api{
-        id: Ecto.UUID.generate(),
-        template_type: "computation",
-        name: "SimpleAPI",
-        slug: "simple-api",
-        description: "Simple computation",
-        method: "POST",
-        requires_auth: false,
-        organization_id: Ecto.UUID.generate(),
-        user_id: 0
-      }
+    test "delegates to generate_tests/2 from an Api struct with computation template type", ctx do
+      api = test_api(ctx, name: "SimpleAPI", description: "Simple computation")
 
       Blackboex.LLM.ClientMock
       |> expect(:generate_text, fn _prompt, _opts ->
@@ -167,7 +160,8 @@ defmodule Blackboex.Testing.TestGeneratorTest do
   # ── generate_tests_for_code/3 ──────────────────────────────────
 
   describe "generate_tests_for_code/3 - basic generation" do
-    test "returns {:ok, %{code: code}} with valid handler code and compilable LLM response" do
+    test "returns {:ok, %{code: code}} with valid handler code and compilable LLM response",
+         ctx do
       source = "def handle(%{\"n\" => n}), do: %{result: n * 2}"
 
       Blackboex.LLM.ClientMock
@@ -180,12 +174,14 @@ defmodule Blackboex.Testing.TestGeneratorTest do
          }}
       end)
 
-      assert {:ok, %{code: code}} = TestGenerator.generate_tests_for_code(source, "computation")
+      assert {:ok, %{code: code}} =
+               TestGenerator.generate_tests_for_code(source, "computation", generator_opts(ctx))
+
       assert String.contains?(code, "defmodule HandlerTest")
       assert String.contains?(code, "use ExUnit.Case")
     end
 
-    test "returns usage map alongside code" do
+    test "returns usage map alongside code", ctx do
       source = "def handle(p), do: %{result: p}"
 
       Blackboex.LLM.ClientMock
@@ -199,7 +195,7 @@ defmodule Blackboex.Testing.TestGeneratorTest do
       end)
 
       assert {:ok, %{code: _code, usage: usage}} =
-               TestGenerator.generate_tests_for_code(source, "computation")
+               TestGenerator.generate_tests_for_code(source, "computation", generator_opts(ctx))
 
       assert is_map(usage)
     end
@@ -209,7 +205,7 @@ defmodule Blackboex.Testing.TestGeneratorTest do
     # Code with `assert 1 ==` (incomplete expression) genuinely fails Code.string_to_quoted
     @bad_syntax_code "```elixir\ndefmodule BrokenTest do\n  use ExUnit.Case\n  test \"broken\" do\n    assert 1 ==\n  end\nend\n```"
 
-    test "succeeds on retry when first LLM response has non-compilable code" do
+    test "succeeds on retry when first LLM response has non-compilable code", ctx do
       source = "def handle(p), do: %{result: p}"
 
       good_code =
@@ -224,12 +220,12 @@ defmodule Blackboex.Testing.TestGeneratorTest do
       end)
 
       assert {:ok, %{code: code}} =
-               TestGenerator.generate_tests_for_code(source, "computation")
+               TestGenerator.generate_tests_for_code(source, "computation", generator_opts(ctx))
 
       assert String.contains?(code, "defmodule HandlerTest")
     end
 
-    test "returns {:error, :compile_error} when all retries fail" do
+    test "returns {:error, :compile_error} when all retries fail", ctx do
       source = "def handle(p), do: %{result: p}"
 
       # Initial call + 3 retry calls = 4 total
@@ -239,10 +235,10 @@ defmodule Blackboex.Testing.TestGeneratorTest do
       end)
 
       assert {:error, :compile_error} =
-               TestGenerator.generate_tests_for_code(source, "computation")
+               TestGenerator.generate_tests_for_code(source, "computation", generator_opts(ctx))
     end
 
-    test "retry merges usage tokens across LLM calls" do
+    test "retry merges usage tokens across LLM calls", ctx do
       source = "def handle(p), do: %{result: p}"
 
       good_code =
@@ -257,7 +253,7 @@ defmodule Blackboex.Testing.TestGeneratorTest do
       end)
 
       assert {:ok, %{usage: usage}} =
-               TestGenerator.generate_tests_for_code(source, "computation")
+               TestGenerator.generate_tests_for_code(source, "computation", generator_opts(ctx))
 
       assert usage.input_tokens == 15
       assert usage.output_tokens == 35
@@ -265,7 +261,7 @@ defmodule Blackboex.Testing.TestGeneratorTest do
   end
 
   describe "generate_tests_for_code/3 - LLM failure" do
-    test "returns {:error, :generation_failed} when LLM returns error" do
+    test "returns {:error, :generation_failed} when LLM returns error", ctx do
       source = "def handle(p), do: %{result: p}"
 
       Blackboex.LLM.ClientMock
@@ -274,10 +270,10 @@ defmodule Blackboex.Testing.TestGeneratorTest do
       end)
 
       assert {:error, :generation_failed} =
-               TestGenerator.generate_tests_for_code(source, "computation")
+               TestGenerator.generate_tests_for_code(source, "computation", generator_opts(ctx))
     end
 
-    test "returns {:error, :no_code_found} when LLM returns text without code block" do
+    test "returns {:error, :no_code_found} when LLM returns text without code block", ctx do
       source = "def handle(p), do: %{result: p}"
 
       Blackboex.LLM.ClientMock
@@ -286,12 +282,12 @@ defmodule Blackboex.Testing.TestGeneratorTest do
       end)
 
       assert {:error, :no_code_found} =
-               TestGenerator.generate_tests_for_code(source, "computation")
+               TestGenerator.generate_tests_for_code(source, "computation", generator_opts(ctx))
     end
   end
 
   describe "generate_tests_for_code/3 - template types" do
-    test "computation template includes Handler.handle in prompt context" do
+    test "computation template includes Handler.handle in prompt context", ctx do
       test_pid = self()
       source = "def handle(p), do: %{result: p}"
 
@@ -307,13 +303,15 @@ defmodule Blackboex.Testing.TestGeneratorTest do
          }}
       end)
 
-      assert {:ok, _} = TestGenerator.generate_tests_for_code(source, "computation")
+      assert {:ok, _} =
+               TestGenerator.generate_tests_for_code(source, "computation", generator_opts(ctx))
+
       assert_received {:prompt, prompt}
       assert String.contains?(prompt, "computation")
       assert String.contains?(prompt, "Handler.handle")
     end
 
-    test "crud template type generates tests successfully" do
+    test "crud template type generates tests successfully", ctx do
       source = ~S"""
       def handle_list(_), do: []
       def handle_create(p), do: {:ok, p}
@@ -329,11 +327,13 @@ defmodule Blackboex.Testing.TestGeneratorTest do
          }}
       end)
 
-      assert {:ok, %{code: code}} = TestGenerator.generate_tests_for_code(source, "crud")
+      assert {:ok, %{code: code}} =
+               TestGenerator.generate_tests_for_code(source, "crud", generator_opts(ctx))
+
       assert String.contains?(code, "defmodule CrudTest")
     end
 
-    test "webhook template type generates tests successfully" do
+    test "webhook template type generates tests successfully", ctx do
       source = "def handle_webhook(payload), do: {:ok, payload}"
 
       Blackboex.LLM.ClientMock
@@ -346,11 +346,13 @@ defmodule Blackboex.Testing.TestGeneratorTest do
          }}
       end)
 
-      assert {:ok, %{code: code}} = TestGenerator.generate_tests_for_code(source, "webhook")
+      assert {:ok, %{code: code}} =
+               TestGenerator.generate_tests_for_code(source, "webhook", generator_opts(ctx))
+
       assert String.contains?(code, "defmodule WebhookTest")
     end
 
-    test "crud template prompt mentions crud-specific functions" do
+    test "crud template prompt mentions crud-specific functions", ctx do
       test_pid = self()
       source = "def handle_list(_), do: []"
 
@@ -366,12 +368,14 @@ defmodule Blackboex.Testing.TestGeneratorTest do
          }}
       end)
 
-      assert {:ok, _} = TestGenerator.generate_tests_for_code(source, "crud")
+      assert {:ok, _} =
+               TestGenerator.generate_tests_for_code(source, "crud", generator_opts(ctx))
+
       assert_received {:prompt, prompt}
       assert String.contains?(prompt, "handle_list")
     end
 
-    test "webhook template prompt mentions handle_webhook" do
+    test "webhook template prompt mentions handle_webhook", ctx do
       test_pid = self()
       source = "def handle_webhook(p), do: {:ok, p}"
 
@@ -387,14 +391,16 @@ defmodule Blackboex.Testing.TestGeneratorTest do
          }}
       end)
 
-      assert {:ok, _} = TestGenerator.generate_tests_for_code(source, "webhook")
+      assert {:ok, _} =
+               TestGenerator.generate_tests_for_code(source, "webhook", generator_opts(ctx))
+
       assert_received {:prompt, prompt}
       assert String.contains?(prompt, "handle_webhook")
     end
   end
 
   describe "generate_tests_for_code/3 - streaming with token_callback" do
-    test "delivers tokens to callback and returns {:ok, result}" do
+    test "delivers tokens to callback and returns {:ok, result}", ctx do
       test_pid = self()
       source = "def handle(p), do: %{result: p}"
 
@@ -410,8 +416,10 @@ defmodule Blackboex.Testing.TestGeneratorTest do
       callback = fn token -> send(test_pid, {:token, token}) end
 
       assert {:ok, %{code: code}} =
-               TestGenerator.generate_tests_for_code(source, "computation",
-                 token_callback: callback
+               TestGenerator.generate_tests_for_code(
+                 source,
+                 "computation",
+                 generator_opts(ctx, token_callback: callback)
                )
 
       assert String.contains?(code, "defmodule HandlerTest")
@@ -421,7 +429,7 @@ defmodule Blackboex.Testing.TestGeneratorTest do
       _ = collected
     end
 
-    test "returns error when stream_text fails" do
+    test "returns error when stream_text fails", ctx do
       source = "def handle(p), do: %{result: p}"
 
       Blackboex.LLM.ClientMock
@@ -430,14 +438,16 @@ defmodule Blackboex.Testing.TestGeneratorTest do
       end)
 
       assert {:error, :generation_failed} =
-               TestGenerator.generate_tests_for_code(source, "computation",
-                 token_callback: fn _t -> :ok end
+               TestGenerator.generate_tests_for_code(
+                 source,
+                 "computation",
+                 generator_opts(ctx, token_callback: fn _t -> :ok end)
                )
     end
   end
 
   describe "generate_tests_for_code/3 - edge cases" do
-    test "handles empty source code gracefully" do
+    test "handles empty source code gracefully", ctx do
       Blackboex.LLM.ClientMock
       |> expect(:generate_text, fn _prompt, _opts ->
         {:ok,
@@ -448,11 +458,13 @@ defmodule Blackboex.Testing.TestGeneratorTest do
          }}
       end)
 
-      assert {:ok, %{code: code}} = TestGenerator.generate_tests_for_code("", "computation")
+      assert {:ok, %{code: code}} =
+               TestGenerator.generate_tests_for_code("", "computation", generator_opts(ctx))
+
       assert String.contains?(code, "defmodule")
     end
 
-    test "handles source code with special characters" do
+    test "handles source code with special characters", ctx do
       source = ~S'def handle(%{"key" => val}), do: %{result: "value: #{val}"}'
 
       Blackboex.LLM.ClientMock
@@ -466,10 +478,10 @@ defmodule Blackboex.Testing.TestGeneratorTest do
       end)
 
       assert {:ok, %{code: _code}} =
-               TestGenerator.generate_tests_for_code(source, "computation")
+               TestGenerator.generate_tests_for_code(source, "computation", generator_opts(ctx))
     end
 
-    test "accepts opts keyword list for client override" do
+    test "accepts opts keyword list for client override", ctx do
       source = "def handle(p), do: %{result: p}"
 
       Blackboex.LLM.ClientMock
@@ -483,9 +495,44 @@ defmodule Blackboex.Testing.TestGeneratorTest do
       end)
 
       assert {:ok, %{code: _code}} =
-               TestGenerator.generate_tests_for_code(source, "computation",
-                 client: Blackboex.LLM.ClientMock
+               TestGenerator.generate_tests_for_code(
+                 source,
+                 "computation",
+                 generator_opts(ctx, client: Blackboex.LLM.ClientMock)
                )
     end
+  end
+
+  defp test_api(ctx, attrs \\ %{}) do
+    api_fixture(
+      Map.merge(
+        %{
+          user: ctx.user,
+          org: ctx.org,
+          name: "Calculator",
+          description: "A calculator API",
+          template_type: "computation",
+          method: "POST",
+          status: "published",
+          visibility: "public",
+          requires_auth: false,
+          param_schema: %{"number" => "integer"},
+          example_request: %{"number" => 42},
+          example_response: %{"result" => 84}
+        },
+        Map.new(attrs)
+      )
+    )
+  end
+
+  defp generator_opts(ctx, extra \\ []) do
+    Keyword.merge(
+      [
+        project_id: ctx.project.id,
+        organization_id: ctx.org.id,
+        user_id: ctx.user.id
+      ],
+      extra
+    )
   end
 end

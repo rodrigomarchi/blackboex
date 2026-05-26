@@ -11,9 +11,11 @@ defmodule Blackboex.Agent.Pipeline.Budget do
   require Logger
 
   alias Blackboex.Conversations
+  alias Blackboex.LLM
   alias Blackboex.LogSanitizer
 
   @max_total_llm_calls 15
+  @llm_user_error "LLM request failed. Please try again."
 
   @type llm_ctx :: {module(), keyword()}
 
@@ -50,50 +52,31 @@ defmodule Blackboex.Agent.Pipeline.Budget do
   @spec sync_llm_call(term(), String.t(), String.t(), keyword()) ::
           {:ok, String.t()} | {:error, String.t()}
   defp sync_llm_call(client, prompt, system, llm_opts) do
-    case client.generate_text(prompt, Keyword.merge(llm_opts, system: system)) do
+    case LLM.generate_text(prompt, operation_opts(client, llm_opts, system)) do
       {:ok, %{content: content} = result} ->
-        accumulate_usage(result[:usage])
+        accumulate_usage(operation_usage(result))
         {:ok, content}
 
       {:error, reason} ->
-        {:error, "LLM call failed: #{LogSanitizer.sanitize(reason)}"}
+        Logger.warning("LLM call failed: #{LogSanitizer.sanitize(reason)}")
+        {:error, @llm_user_error}
     end
   end
 
   @spec stream_llm_call(term(), String.t(), String.t(), (String.t() -> :ok), keyword()) ::
           {:ok, String.t()} | {:error, String.t()}
   defp stream_llm_call(client, prompt, system, token_callback, llm_opts) do
-    case client.stream_text(prompt, Keyword.merge(llm_opts, system: system)) do
-      {:ok, %ReqLLM.StreamResponse{} = response} ->
-        content =
-          response
-          |> ReqLLM.StreamResponse.tokens()
-          |> Enum.reduce("", fn token, acc ->
-            token_callback.(token)
-            acc <> token
-          end)
+    opts = operation_opts(client, llm_opts, system, token_callback: token_callback)
 
+    case LLM.stream_text(prompt, opts) do
+      {:ok, %{content: content} = result} ->
         flush_stream_buffer(token_callback)
-        accumulate_usage(ReqLLM.StreamResponse.usage(response))
-        {:ok, content}
-
-      {:ok, stream} ->
-        content =
-          Enum.reduce(stream, "", fn
-            {:token, token}, acc ->
-              token_callback.(token)
-              acc <> token
-
-            token, acc when is_binary(token) ->
-              token_callback.(token)
-              acc <> token
-          end)
-
-        flush_stream_buffer(token_callback)
+        accumulate_usage(operation_usage(result))
         {:ok, content}
 
       {:error, reason} ->
-        {:error, "LLM stream failed: #{LogSanitizer.sanitize(reason)}"}
+        Logger.warning("LLM stream failed: #{LogSanitizer.sanitize(reason)}")
+        {:error, @llm_user_error}
     end
   rescue
     e ->
@@ -105,6 +88,24 @@ defmodule Blackboex.Agent.Pipeline.Budget do
       end
 
       sync_llm_call(client, prompt, system, llm_opts)
+  end
+
+  @spec operation_opts(module(), keyword(), String.t(), keyword()) :: keyword()
+  defp operation_opts(client, llm_opts, system, extra \\ []) do
+    llm_opts
+    |> Keyword.put(:client, client)
+    |> Keyword.put(:system, system)
+    |> Keyword.put_new(:operation, "api_agent")
+    |> Keyword.merge(extra)
+  end
+
+  @spec operation_usage(map()) :: map()
+  defp operation_usage(result) do
+    %{
+      input_tokens: Map.get(result, :input_tokens, 0) || 0,
+      output_tokens: Map.get(result, :output_tokens, 0) || 0,
+      cost_cents: Map.get(result, :cost_cents, 0) || 0
+    }
   end
 
   @spec flush_stream_buffer((String.t() -> :ok)) :: :ok
@@ -124,6 +125,7 @@ defmodule Blackboex.Agent.Pipeline.Budget do
     Process.put(:pipeline_llm_calls, 0)
     Process.put(:pipeline_input_tokens, 0)
     Process.put(:pipeline_output_tokens, 0)
+    Process.put(:pipeline_cost_cents, 0)
     Process.put(:pipeline_log, [])
     Process.put(:pipeline_max_llm_calls, @max_total_llm_calls)
   end
@@ -156,17 +158,24 @@ defmodule Blackboex.Agent.Pipeline.Budget do
   def accumulate_usage(usage) when is_map(usage) do
     input = Map.get(usage, :input_tokens, 0) || Map.get(usage, "input_tokens", 0) || 0
     output = Map.get(usage, :output_tokens, 0) || Map.get(usage, "output_tokens", 0) || 0
+    cost = Map.get(usage, :cost_cents, 0) || Map.get(usage, "cost_cents", 0) || 0
 
     Process.put(:pipeline_input_tokens, Process.get(:pipeline_input_tokens, 0) + input)
     Process.put(:pipeline_output_tokens, Process.get(:pipeline_output_tokens, 0) + output)
+    Process.put(:pipeline_cost_cents, Process.get(:pipeline_cost_cents, 0) + cost)
     :ok
   end
 
-  @spec get_accumulated_usage() :: %{input_tokens: integer(), output_tokens: integer()}
+  @spec get_accumulated_usage() :: %{
+          input_tokens: integer(),
+          output_tokens: integer(),
+          cost_cents: integer()
+        }
   def get_accumulated_usage do
     %{
       input_tokens: Process.get(:pipeline_input_tokens, 0),
-      output_tokens: Process.get(:pipeline_output_tokens, 0)
+      output_tokens: Process.get(:pipeline_output_tokens, 0),
+      cost_cents: Process.get(:pipeline_cost_cents, 0)
     }
   end
 

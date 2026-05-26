@@ -59,7 +59,6 @@ defmodule Blackboex.PlaygroundAgent.KickoffWorker do
            ),
          {:ok, _event} <-
            PlaygroundConversations.append_event(run, %{
-             sequence: 0,
              event_type: "user_message",
              content: trigger_message
            }) do

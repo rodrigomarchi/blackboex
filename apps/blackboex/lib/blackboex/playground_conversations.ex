@@ -27,18 +27,46 @@ defmodule Blackboex.PlaygroundConversations do
   def get_or_create_active_conversation(playground_id, organization_id, project_id) do
     case Repo.get_by(PlaygroundConversation, playground_id: playground_id, status: "active") do
       nil ->
-        %PlaygroundConversation{}
-        |> PlaygroundConversation.changeset(%{
-          playground_id: playground_id,
-          organization_id: organization_id,
-          project_id: project_id,
-          status: "active"
-        })
-        |> Repo.insert()
+        insert_or_fetch_active(playground_id, organization_id, project_id)
 
       conversation ->
         {:ok, conversation}
     end
+  end
+
+  defp insert_or_fetch_active(playground_id, organization_id, project_id) do
+    %PlaygroundConversation{}
+    |> PlaygroundConversation.changeset(%{
+      playground_id: playground_id,
+      organization_id: organization_id,
+      project_id: project_id,
+      status: "active"
+    })
+    |> Repo.insert()
+    |> recover_unique_race(playground_id)
+  end
+
+  defp recover_unique_race({:ok, _conversation} = ok, _playground_id), do: ok
+
+  defp recover_unique_race(
+         {:error, %Ecto.Changeset{} = changeset} = error,
+         playground_id
+       ) do
+    if unique_playground_violation?(changeset.errors) do
+      case Repo.get_by(PlaygroundConversation, playground_id: playground_id, status: "active") do
+        %PlaygroundConversation{} = conversation -> {:ok, conversation}
+        nil -> error
+      end
+    else
+      error
+    end
+  end
+
+  defp unique_playground_violation?(errors) do
+    Enum.any?(errors, fn
+      {_field, {_message, opts}} -> Keyword.get(opts, :constraint) == :unique
+      _other -> false
+    end)
   end
 
   @doc """
@@ -152,6 +180,46 @@ defmodule Blackboex.PlaygroundConversations do
     |> Repo.update()
   end
 
+  @spec cancel_run(PlaygroundRun.t()) ::
+          {:ok, PlaygroundRun.t()} | {:error, :terminal_run | Ecto.Changeset.t()}
+  def cancel_run(%PlaygroundRun{status: "canceled"} = run), do: {:ok, run}
+
+  def cancel_run(%PlaygroundRun{status: status}) when status in ["completed", "failed"],
+    do: {:error, :terminal_run}
+
+  def cancel_run(%PlaygroundRun{} = run) do
+    transaction_result =
+      Repo.transaction(fn ->
+        now = DateTime.utc_now()
+        duration = DateTime.diff(now, run.started_at || now, :millisecond)
+
+        canceled =
+          run
+          |> PlaygroundRun.completion_changeset(%{
+            status: "canceled",
+            error_message: "Canceled by user",
+            completed_at: now,
+            duration_ms: duration
+          })
+          |> update_or_rollback!()
+
+        canceled
+        |> append_event(%{
+          event_type: "canceled",
+          content: "Canceled by user",
+          metadata: %{"status" => "canceled", "reason" => "user_cancelled"}
+        })
+        |> unwrap_insert!()
+
+        canceled
+      end)
+
+    case transaction_result do
+      {:ok, canceled} -> {:ok, canceled}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
   @spec list_runs(String.t(), keyword()) :: [PlaygroundRun.t()]
   def list_runs(conversation_id, opts \\ []) do
     limit = Keyword.get(opts, :limit, 50)
@@ -168,13 +236,68 @@ defmodule Blackboex.PlaygroundConversations do
   def append_event(%PlaygroundRun{id: run_id}, attrs) do
     attrs =
       attrs
-      |> Map.new()
-      |> Map.put_new_lazy(:sequence, fn -> next_sequence(run_id) end)
+      |> normalize_event_attrs()
       |> Map.put(:run_id, run_id)
 
+    append_event_with_locked_run(run_id, attrs)
+  end
+
+  defp append_event_with_locked_run(run_id, attrs) do
+    transaction_result =
+      Repo.transaction(fn ->
+        case run_id |> PlaygroundConversationQueries.run_for_update() |> Repo.one() do
+          nil ->
+            attrs
+            |> Map.put_new(:sequence, 0)
+            |> insert_event()
+            |> unwrap_insert!()
+
+          %PlaygroundRun{} = run ->
+            event_count = locked_event_count(run_id)
+            sequence = Map.get(attrs, :sequence) || max(run.event_count || 0, event_count)
+
+            event =
+              attrs
+              |> Map.put(:sequence, sequence)
+              |> insert_event()
+              |> unwrap_insert!()
+
+            next_event_count = Enum.max([run.event_count || 0, event_count, sequence + 1])
+
+            run
+            |> Ecto.Changeset.change(event_count: next_event_count)
+            |> Repo.update!()
+
+            event
+        end
+      end)
+
+    case transaction_result do
+      {:ok, event} -> {:ok, event}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp locked_event_count(run_id) do
+    run_id
+    |> PlaygroundConversationQueries.event_count()
+    |> Repo.one() || 0
+  end
+
+  defp insert_event(attrs) do
     %PlaygroundEvent{}
     |> PlaygroundEvent.changeset(attrs)
     |> Repo.insert()
+  end
+
+  defp unwrap_insert!({:ok, event}), do: event
+  defp unwrap_insert!({:error, reason}), do: Repo.rollback(reason)
+
+  defp update_or_rollback!(changeset) do
+    case Repo.update(changeset) do
+      {:ok, struct} -> struct
+      {:error, reason} -> Repo.rollback(reason)
+    end
   end
 
   @spec list_events(String.t(), keyword()) :: [PlaygroundEvent.t()]
@@ -243,8 +366,35 @@ defmodule Blackboex.PlaygroundConversations do
 
   @spec next_sequence(String.t()) :: non_neg_integer()
   def next_sequence(run_id) do
-    run_id
-    |> PlaygroundConversationQueries.event_count()
-    |> Repo.one() || 0
+    event_count = locked_event_count(run_id)
+
+    case Repo.get(PlaygroundRun, run_id) do
+      %PlaygroundRun{event_count: run_event_count} when is_integer(run_event_count) ->
+        max(run_event_count, event_count)
+
+      _other ->
+        event_count
+    end
+  end
+
+  @event_keys %{
+    "run_id" => :run_id,
+    "sequence" => :sequence,
+    "event_type" => :event_type,
+    "content" => :content,
+    "metadata" => :metadata
+  }
+
+  defp normalize_event_attrs(attrs) when is_map(attrs) do
+    Enum.reduce(attrs, %{}, fn
+      {key, value}, acc when is_binary(key) ->
+        case Map.fetch(@event_keys, key) do
+          {:ok, atom_key} -> Map.put(acc, atom_key, value)
+          :error -> acc
+        end
+
+      {key, value}, acc ->
+        Map.put(acc, key, value)
+    end)
   end
 end

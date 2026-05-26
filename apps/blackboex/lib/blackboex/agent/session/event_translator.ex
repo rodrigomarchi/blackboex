@@ -70,19 +70,10 @@ defmodule Blackboex.Agent.Session.EventTranslator do
     )
 
     # Persist validation result incrementally on the API
-    persist_validation_result(step, success, payload, api_id, org_id)
+    persist_validation_result(step, success, payload, api_id, org_id, run_id)
 
-    # When planning step completes, create placeholder files in DB and notify LiveView
-    if step == :planning_files do
-      case Map.get(payload, :manifest) do
-        files when is_list(files) ->
-          StreamManager.create_manifest_placeholders(api_id, org_id, files)
-          Session.broadcast(run_id, {:manifest_ready, %{manifest: files}})
-
-        _ ->
-          :ok
-      end
-    end
+    # Manifest files are UI-only until generation completion or proposal acceptance.
+    maybe_broadcast_manifest_ready(step, payload, run_id)
   end
 
   def translate_pipeline_event(
@@ -116,16 +107,13 @@ defmodule Blackboex.Agent.Session.EventTranslator do
     )
 
     # Persist validation failure incrementally
-    persist_validation_result(step, false, %{content: error}, api_id, org_id)
+    persist_validation_result(step, false, %{content: error}, api_id, org_id, run_id)
   end
 
   # Multi-file pipeline events: track current file and forward to LiveView
-  def translate_pipeline_event({:file_started, payload}, run_id, _, api_id, org_id) do
+  def translate_pipeline_event({:file_started, payload}, run_id, _, _api_id, _org_id) do
     # Flush any remaining stream from previous file
     StreamManager.flush_remaining_stream(run_id)
-
-    # Save accumulated content of PREVIOUS file before switching
-    StreamManager.save_accumulated_file_content(api_id, org_id)
 
     # Now switch to the new file
     path = Map.get(payload, :path)
@@ -135,16 +123,8 @@ defmodule Blackboex.Agent.Session.EventTranslator do
     Session.broadcast(run_id, {:file_started, payload})
   end
 
-  def translate_pipeline_event({:file_completed, payload}, run_id, _, api_id, org_id) do
+  def translate_pipeline_event({:file_completed, payload}, run_id, _, _api_id, _org_id) do
     StreamManager.flush_remaining_stream(run_id)
-
-    # Save the completed file content to DB
-    path = Map.get(payload, :path) || Process.get(:current_streaming_file)
-    accumulated = Process.get(:current_streaming_content, "")
-
-    if path && accumulated != "" do
-      StreamManager.save_file_content_to_db(api_id, org_id, path, accumulated)
-    end
 
     Process.put(:current_streaming_file, nil)
     Process.put(:current_streaming_content, "")
@@ -156,9 +136,7 @@ defmodule Blackboex.Agent.Session.EventTranslator do
 
   @spec persist_event(map()) :: :ok
   def persist_event(attrs) do
-    seq = Conversations.next_sequence(attrs.run_id)
-
-    case Conversations.append_event(Map.put(attrs, :sequence, seq)) do
+    case Conversations.append_event(attrs) do
       {:ok, _} ->
         :ok
 
@@ -168,22 +146,12 @@ defmodule Blackboex.Agent.Session.EventTranslator do
     end
   end
 
-  @spec persist_validation_result(atom(), boolean(), map(), String.t(), String.t()) :: :ok
-  def persist_validation_result(step, success, payload, api_id, org_id) do
+  @spec persist_validation_result(atom(), boolean(), map(), String.t(), String.t(), String.t()) ::
+          :ok
+  def persist_validation_result(step, success, payload, api_id, org_id, run_id) do
     case step_to_validation_attrs(step, success, payload) do
-      nil ->
-        :ok
-
-      attrs ->
-        api = Apis.get_api(org_id, api_id)
-
-        if api do
-          current = api.validation_report || %{}
-          updated = Map.merge(current, attrs)
-          Apis.update_api(api, %{validation_report: updated})
-        end
-
-        :ok
+      nil -> :ok
+      attrs -> maybe_update_api_validation_report(attrs, api_id, org_id, run_id)
     end
   rescue
     e ->
@@ -266,6 +234,50 @@ defmodule Blackboex.Agent.Session.EventTranslator do
   def step_to_tool_name(_), do: "unknown"
 
   # ── Private helpers ────────────────────────────────────────────
+
+  @spec maybe_broadcast_manifest_ready(atom(), map(), String.t()) :: :ok
+  defp maybe_broadcast_manifest_ready(:planning_files, payload, run_id) do
+    case Map.get(payload, :manifest) do
+      files when is_list(files) ->
+        Session.broadcast(run_id, {:manifest_ready, %{manifest: files}})
+
+      _ ->
+        :ok
+    end
+  end
+
+  defp maybe_broadcast_manifest_ready(_step, _payload, _run_id), do: :ok
+
+  @spec edit_run?(String.t()) :: boolean()
+  defp edit_run?(run_id) do
+    case Conversations.get_run(run_id) do
+      %{run_type: "edit"} -> true
+      _ -> false
+    end
+  end
+
+  @spec maybe_update_api_validation_report(map(), String.t(), String.t(), String.t()) :: :ok
+  defp maybe_update_api_validation_report(attrs, api_id, org_id, run_id) do
+    if edit_run?(run_id) do
+      :ok
+    else
+      update_api_validation_report(attrs, api_id, org_id)
+    end
+  end
+
+  @spec update_api_validation_report(map(), String.t(), String.t()) :: :ok
+  defp update_api_validation_report(attrs, api_id, org_id) do
+    case Apis.get_api(org_id, api_id) do
+      nil ->
+        :ok
+
+      api ->
+        current = api.validation_report || %{}
+        updated = Map.merge(current, attrs)
+        Apis.update_api(api, %{validation_report: updated})
+        :ok
+    end
+  end
 
   @spec extract_step_content(map()) :: String.t()
   defp extract_step_content(%{manifest: files}) when is_list(files) and files != [] do

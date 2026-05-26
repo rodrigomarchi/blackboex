@@ -12,13 +12,16 @@ defmodule Blackboex.FlowAgent.ChainRunner do
   alias Blackboex.FlowConversations
   alias Blackboex.Flows
 
+  @llm_user_error "LLM request failed. Please try again."
+
   @type chain_result :: %{
           required(:kind) => :edit | :explain,
           optional(:definition) => map(),
           optional(:summary) => String.t(),
           optional(:answer) => String.t(),
           required(:input_tokens) => non_neg_integer(),
-          required(:output_tokens) => non_neg_integer()
+          required(:output_tokens) => non_neg_integer(),
+          required(:cost_cents) => non_neg_integer()
         }
 
   @spec run_chain(Session.t()) :: {:ok, chain_result()} | {:error, term()}
@@ -37,11 +40,14 @@ defmodule Blackboex.FlowAgent.ChainRunner do
       run_id: state.run_id,
       token_callback: token_callback,
       history: history,
-      project_id: state.project_id
+      project_id: state.project_id,
+      organization_id: state.organization_id,
+      user_id: state.user_id
     )
   rescue
     error ->
-      {:error, "ChainRunner.run_chain crashed: #{Exception.message(error)}"}
+      Logger.warning("FlowAgent run_chain crashed: #{Exception.message(error)}")
+      {:error, :run_chain_failed}
   catch
     # Sandbox owner exited (typical in tests) shows up as `(EXIT) shutdown`
     # from DBConnection.Holder.checkout. Convert to {:error, ...} so the
@@ -49,7 +55,8 @@ defmodule Blackboex.FlowAgent.ChainRunner do
     # instead of getting a `{:DOWN, ref, :process, _, reason}` with a noisy
     # crash report.
     :exit, reason ->
-      {:error, "ChainRunner.run_chain exited: #{inspect(reason)}"}
+      Logger.warning("FlowAgent run_chain exited: #{inspect(reason)}")
+      {:error, :run_chain_failed}
   end
 
   # The KickoffWorker already persisted the current user_message event before
@@ -72,45 +79,52 @@ defmodule Blackboex.FlowAgent.ChainRunner do
     # bubble an exception up to the supervisor.
     run = FlowConversations.get_run!(state.run_id)
 
-    _ =
-      FlowConversations.append_event(run, %{
-        event_type: "completed",
-        content: result.answer,
-        metadata: %{
-          kind: "explain",
+    if canceled_run?(run) do
+      Logger.info("Skipping FlowAgent explain success for canceled run #{state.run_id}")
+      :ok
+    else
+      _ =
+        FlowConversations.append_event(run, %{
+          event_type: "completed",
+          content: result.answer,
+          metadata: %{
+            kind: "explain",
+            input_tokens: result.input_tokens,
+            output_tokens: result.output_tokens,
+            cost_cents: cost_cents(result)
+          }
+        })
+
+      {:ok, completed} =
+        FlowConversations.complete_run(run, %{
+          run_summary: result.answer,
           input_tokens: result.input_tokens,
-          output_tokens: result.output_tokens
-        }
-      })
+          output_tokens: result.output_tokens,
+          cost_cents: cost_cents(result)
+        })
 
-    {:ok, completed} =
-      FlowConversations.complete_run(run, %{
-        run_summary: result.answer,
-        input_tokens: result.input_tokens,
-        output_tokens: result.output_tokens,
-        cost_cents: 0
-      })
+      FlowConversations.increment_conversation_stats(
+        FlowConversations.get_conversation(run.conversation_id),
+        total_runs: 1,
+        total_events: 2,
+        total_input_tokens: result.input_tokens,
+        total_output_tokens: result.output_tokens,
+        total_cost_cents: cost_cents(result)
+      )
 
-    FlowConversations.increment_conversation_stats(
-      FlowConversations.get_conversation(run.conversation_id),
-      total_runs: 1,
-      total_events: 2,
-      total_input_tokens: result.input_tokens,
-      total_output_tokens: result.output_tokens
-    )
+      # No `definition` key — the LiveView's pattern-match for :run_completed
+      # distinguishes explain vs. edit and skips the canvas reload for explain.
+      payload = %{
+        kind: :explain,
+        answer: result.answer,
+        run_id: state.run_id,
+        run: completed
+      }
 
-    # No `definition` key — the LiveView's pattern-match for :run_completed
-    # distinguishes explain vs. edit and skips the canvas reload for explain.
-    payload = %{
-      kind: :explain,
-      answer: result.answer,
-      run_id: state.run_id,
-      run: completed
-    }
-
-    StreamManager.broadcast_run(state.run_id, {:run_completed, payload})
-    StreamManager.broadcast_flow(state.flow_id, {:run_completed, Map.delete(payload, :run)})
-    :ok
+      StreamManager.broadcast_run(state.run_id, {:run_completed, payload})
+      StreamManager.broadcast_flow(state.flow_id, {:run_completed, Map.delete(payload, :run)})
+      :ok
+    end
   rescue
     error ->
       log_persistence_failure(:success, state.run_id, Exception.message(error), error)
@@ -123,57 +137,65 @@ defmodule Blackboex.FlowAgent.ChainRunner do
 
   def handle_chain_success(state, %{kind: :edit, definition: definition} = result) do
     run = FlowConversations.get_run!(state.run_id)
-    flow = Flows.get_flow(state.organization_id, state.flow_id)
-    scope = %{organization: %{id: state.organization_id}}
 
-    case apply_edit(flow, definition, scope) do
-      {:ok, _applied} ->
-        _ =
-          FlowConversations.append_event(run, %{
-            event_type: "completed",
-            content: result.summary,
-            metadata: %{
-              kind: "edit",
+    if canceled_run?(run) do
+      Logger.info("Skipping FlowAgent edit success for canceled run #{state.run_id}")
+      :ok
+    else
+      flow = Flows.get_flow(state.organization_id, state.flow_id)
+      scope = %{organization: %{id: state.organization_id}}
+
+      case apply_edit(flow, definition, scope) do
+        {:ok, _applied} ->
+          _ =
+            FlowConversations.append_event(run, %{
+              event_type: "completed",
+              content: result.summary,
+              metadata: %{
+                kind: "edit",
+                input_tokens: result.input_tokens,
+                output_tokens: result.output_tokens,
+                cost_cents: cost_cents(result)
+              }
+            })
+
+          {:ok, completed} =
+            FlowConversations.complete_run(run, %{
+              definition_after: definition,
+              run_summary: result.summary,
               input_tokens: result.input_tokens,
-              output_tokens: result.output_tokens
-            }
-          })
+              output_tokens: result.output_tokens,
+              cost_cents: cost_cents(result)
+            })
 
-        {:ok, completed} =
-          FlowConversations.complete_run(run, %{
-            definition_after: definition,
-            run_summary: result.summary,
-            input_tokens: result.input_tokens,
-            output_tokens: result.output_tokens,
-            cost_cents: 0
-          })
+          FlowConversations.increment_conversation_stats(
+            FlowConversations.get_conversation(run.conversation_id),
+            total_runs: 1,
+            total_events: 2,
+            total_input_tokens: result.input_tokens,
+            total_output_tokens: result.output_tokens,
+            total_cost_cents: cost_cents(result)
+          )
 
-        FlowConversations.increment_conversation_stats(
-          FlowConversations.get_conversation(run.conversation_id),
-          total_runs: 1,
-          total_events: 2,
-          total_input_tokens: result.input_tokens,
-          total_output_tokens: result.output_tokens
-        )
+          payload = %{
+            kind: :edit,
+            definition: definition,
+            summary: result.summary,
+            run_id: state.run_id
+          }
 
-        payload = %{
-          kind: :edit,
-          definition: definition,
-          summary: result.summary,
-          run_id: state.run_id
-        }
+          StreamManager.broadcast_run(
+            state.run_id,
+            {:run_completed, Map.put(payload, :run, completed)}
+          )
 
-        StreamManager.broadcast_run(
-          state.run_id,
-          {:run_completed, Map.put(payload, :run, completed)}
-        )
+          StreamManager.broadcast_flow(state.flow_id, {:run_completed, payload})
+          :ok
 
-        StreamManager.broadcast_flow(state.flow_id, {:run_completed, payload})
-        :ok
-
-      {:error, reason} ->
-        Logger.warning("record_ai_edit failed: #{inspect(reason)}")
-        handle_chain_failure(state, "failed to apply edit: #{inspect(reason)}")
+        {:error, reason} ->
+          Logger.warning("record_ai_edit failed: #{inspect(reason)}")
+          handle_chain_failure(state, "Failed to apply generated flow.")
+      end
     end
   rescue
     error ->
@@ -191,30 +213,42 @@ defmodule Blackboex.FlowAgent.ChainRunner do
 
     # DB persistence may fail if the database is unreachable; we still want to
     # unblock the LiveView, so the broadcast must always fire.
-    try do
-      run = FlowConversations.get_run!(state.run_id)
-      _ = FlowConversations.append_event(run, %{event_type: "failed", content: reason})
-      {:ok, _} = FlowConversations.fail_run(run, reason)
-    rescue
-      error ->
-        log_persistence_failure(:failure, state.run_id, Exception.message(error), error)
-    catch
-      # Sandbox owner gone (e.g. test exited before async chain finished) shows
-      # up as `(EXIT) shutdown` from DBConnection.Holder.checkout — catch it so
-      # the GenServer still terminates :normal.
-      :exit, exit_reason ->
-        log_persistence_failure(:failure, state.run_id, inspect(exit_reason), exit_reason)
+    broadcast? =
+      try do
+        run = FlowConversations.get_run!(state.run_id)
+
+        if canceled_run?(run) do
+          Logger.info("Skipping FlowAgent failure for canceled run #{state.run_id}: #{reason}")
+          false
+        else
+          _ = FlowConversations.append_event(run, %{event_type: "failed", content: reason})
+          {:ok, _} = FlowConversations.fail_run(run, reason)
+          true
+        end
+      rescue
+        error ->
+          log_persistence_failure(:failure, state.run_id, Exception.message(error), error)
+          true
+      catch
+        # Sandbox owner gone (e.g. test exited before async chain finished) shows
+        # up as `(EXIT) shutdown` from DBConnection.Holder.checkout — catch it so
+        # the GenServer still terminates :normal.
+        :exit, exit_reason ->
+          log_persistence_failure(:failure, state.run_id, inspect(exit_reason), exit_reason)
+          true
+      end
+
+    if broadcast? do
+      StreamManager.broadcast_run(
+        state.run_id,
+        {:run_failed, %{reason: reason, run_id: state.run_id}}
+      )
+
+      StreamManager.broadcast_flow(
+        state.flow_id,
+        {:run_failed, %{reason: reason, run_id: state.run_id}}
+      )
     end
-
-    StreamManager.broadcast_run(
-      state.run_id,
-      {:run_failed, %{reason: reason, run_id: state.run_id}}
-    )
-
-    StreamManager.broadcast_flow(
-      state.flow_id,
-      {:run_failed, %{reason: reason, run_id: state.run_id}}
-    )
 
     :ok
   end
@@ -226,11 +260,16 @@ defmodule Blackboex.FlowAgent.ChainRunner do
 
   # ── helpers ──────────────────────────────────────────────
 
+  defp canceled_run?(%{status: "canceled"}), do: true
+  defp canceled_run?(_run), do: false
+
   defp apply_edit(nil, _definition, _scope), do: {:error, :flow_not_found}
 
   defp apply_edit(flow, definition, scope) do
     Flows.record_ai_edit(flow, definition, scope)
   end
+
+  defp cost_cents(result), do: Map.get(result, :cost_cents, 0) || 0
 
   # Persistence failures from rescue/catch blocks fall into two buckets:
   #
@@ -256,19 +295,42 @@ defmodule Blackboex.FlowAgent.ChainRunner do
   defp benign_sandbox_failure?({:shutdown, %DBConnection.ConnectionError{}}), do: true
   defp benign_sandbox_failure?(_), do: false
 
-  defp format_error({:crashed, reason}), do: "Agent process crashed: #{inspect(reason)}"
+  defp format_error({:crashed, reason}) do
+    Logger.warning("FlowAgent task crashed: #{inspect(reason)}")
+    "Agent process failed. Please try again."
+  end
+
   defp format_error(:no_json_block), do: "model response did not contain a JSON block"
 
   defp format_error({:invalid_json, reason}) when is_binary(reason),
     do: "Invalid JSON: #{reason}"
 
-  defp format_error({:invalid_json, reason}), do: "Invalid JSON: #{inspect(reason)}"
+  defp format_error({:invalid_json, reason}) do
+    Logger.warning("FlowAgent invalid JSON error: #{inspect(reason)}")
+    "Invalid JSON returned by the model."
+  end
 
   defp format_error({:invalid_flow, reason}) when is_binary(reason),
     do: "Invalid flow: #{reason}"
 
-  defp format_error({:invalid_flow, reason}), do: "Invalid flow: #{inspect(reason)}"
-  defp format_error(err) when is_binary(err), do: err
-  defp format_error(%{message: msg}) when is_binary(msg), do: msg
-  defp format_error(err), do: inspect(err)
+  defp format_error({:invalid_flow, reason}) do
+    Logger.warning("FlowAgent invalid flow error: #{inspect(reason)}")
+    "Invalid flow returned by the model."
+  end
+
+  defp format_error(err) when is_binary(err) do
+    if technical_error_string?(err), do: @llm_user_error, else: err
+  end
+
+  defp format_error(%{message: msg}) when is_binary(msg), do: format_error(msg)
+
+  defp format_error(err) do
+    Logger.warning("FlowAgent unexpected error: #{inspect(err)}")
+    "Agent failed. Please try again."
+  end
+
+  defp technical_error_string?(error) do
+    String.starts_with?(error, ["LLM call failed:", "LLM stream failed:"]) or
+      String.contains?(error, ["%{", "#Ecto.", "#DBConnection.", "{:"])
+  end
 end

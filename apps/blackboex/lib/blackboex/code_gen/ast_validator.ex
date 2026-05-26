@@ -6,44 +6,7 @@ defmodule Blackboex.CodeGen.ASTValidator do
   dangerous operations like file I/O, system commands, or process manipulation.
   """
 
-  @blocked_modules [
-    File,
-    System,
-    Process,
-    Port,
-    IO,
-    Code,
-    Module,
-    Node,
-    Application,
-    # HTTP clients — prevent SSRF and data exfiltration
-    Req,
-    Req.Request,
-    HTTPoison,
-    # Ecto database modules — DTOs allowed, but no DB access
-    Ecto.Repo,
-    Ecto.Query,
-    Ecto.Adapters.SQL,
-    Ecto.Migration,
-    Ecto.Migrator,
-    Ecto.Multi
-  ]
-
-  @blocked_erlang_modules [
-    :os,
-    :erlang,
-    :ets,
-    :dets,
-    :mnesia,
-    :net,
-    :gen_tcp,
-    :gen_udp,
-    :httpc,
-    # HTTP client backends
-    :finch,
-    :mint,
-    :hackney
-  ]
+  alias Blackboex.LLM.SecurityConfig
 
   # Kernel functions that must be blocked as bare calls
   @blocked_kernel_functions [
@@ -111,7 +74,7 @@ defmodule Blackboex.CodeGen.ASTValidator do
     module = Module.concat(parts)
 
     acc =
-      if module in @blocked_modules do
+      if blocked_elixir_module?(module) do
         ["blocked module: #{inspect(module)}" | acc]
       else
         acc
@@ -125,7 +88,7 @@ defmodule Blackboex.CodeGen.ASTValidator do
     module = Module.concat(parts)
 
     acc =
-      if module in @blocked_modules do
+      if blocked_elixir_module?(module) do
         ["blocked module: #{inspect(module)}" | acc]
       else
         check_blocked_function_call(acc, module, func)
@@ -138,13 +101,28 @@ defmodule Blackboex.CodeGen.ASTValidator do
   defp walk({{:., _meta1, [erlang_mod, _func]}, _meta2, args}, acc)
        when is_atom(erlang_mod) do
     acc =
-      if erlang_mod in @blocked_erlang_modules do
-        ["blocked Erlang module: #{inspect(erlang_mod)}" | acc]
-      else
-        acc
+      cond do
+        blocked_elixir_module?(erlang_mod) ->
+          ["blocked module: #{inspect(erlang_mod)}" | acc]
+
+        blocked_erlang_module?(erlang_mod) ->
+          ["blocked Erlang module: #{inspect(erlang_mod)}" | acc]
+
+        true ->
+          acc
       end
 
     walk_list(args, acc)
+  end
+
+  # Quoted module atom such as :"Elixir.System" may appear as the module atom
+  # itself rather than an alias node. Block it before dynamic dispatch can use it.
+  defp walk(atom, acc) when is_atom(atom) do
+    if blocked_elixir_module?(atom) do
+      ["blocked module: #{inspect(atom)}" | acc]
+    else
+      acc
+    end
   end
 
   # Blocked Kernel functions as bare calls: spawn(...), exit(...), etc.
@@ -186,7 +164,7 @@ defmodule Blackboex.CodeGen.ASTValidator do
     walk_list(list, acc)
   end
 
-  # Leaf nodes (atoms, numbers, strings)
+  # Leaf nodes (numbers, strings, non-module atoms)
   defp walk(_leaf, acc), do: acc
 
   defp walk_children({_form, _meta, children}, acc) when is_list(children) do
@@ -204,7 +182,7 @@ defmodule Blackboex.CodeGen.ASTValidator do
   defp check_import([{:__aliases__, _meta, parts} | _rest], acc) do
     module = Module.concat(parts)
 
-    if module in @blocked_modules do
+    if blocked_elixir_module?(module) do
       ["blocked import: import #{inspect(module)} is not allowed" | acc]
     else
       acc
@@ -216,7 +194,7 @@ defmodule Blackboex.CodeGen.ASTValidator do
   defp check_require([{:__aliases__, _meta, parts} | _rest], acc) do
     module = Module.concat(parts)
 
-    if module in @blocked_modules do
+    if blocked_elixir_module?(module) do
       ["blocked require: require #{inspect(module)} is not allowed" | acc]
     else
       acc
@@ -233,6 +211,26 @@ defmodule Blackboex.CodeGen.ASTValidator do
     else
       acc
     end
+  end
+
+  defp blocked_elixir_module?(module) when is_atom(module) do
+    module in prohibited_elixir_modules()
+  end
+
+  defp blocked_erlang_module?(module) when is_atom(module) do
+    module in prohibited_erlang_modules()
+  end
+
+  defp prohibited_elixir_modules do
+    SecurityConfig.prohibited_modules()
+    |> Enum.reject(&String.starts_with?(&1, ":"))
+    |> Enum.map(&Module.concat(String.split(&1, ".")))
+  end
+
+  defp prohibited_erlang_modules do
+    SecurityConfig.prohibited_modules()
+    |> Enum.filter(&String.starts_with?(&1, ":"))
+    |> Enum.map(fn ":" <> module -> String.to_atom(module) end)
   end
 
   # Safely format parse error messages — Code.string_to_quoted can return

@@ -15,6 +15,11 @@ defmodule Blackboex.FlowAgentTest do
   defp scope_for(user, org), do: %{user: %{id: user.id}, organization: %{id: org.id}}
 
   describe "start/3 validation" do
+    test "rejects non-binary message with a stable error", %{user: user, org: org} do
+      flow = flow_fixture(%{user: user, org: org})
+      assert {:error, :invalid_message} = FlowAgent.start(flow, scope_for(user, org), nil)
+    end
+
     test "rejects empty message", %{user: user, org: org} do
       flow = flow_fixture(%{user: user, org: org})
       assert {:error, :empty_message} = FlowAgent.start(flow, scope_for(user, org), "   ")
@@ -144,6 +149,14 @@ defmodule Blackboex.FlowAgentTest do
         worker: KickoffWorker,
         args: %{"flow_id" => flow.id, "trigger_message" => "oi"}
       )
+    end
+
+    test "second concurrent start returns :agent_busy", %{user: user, org: org} do
+      flow = flow_fixture(%{user: user, org: org})
+      scope = scope_for(user, org)
+
+      assert {:ok, %Oban.Job{}} = FlowAgent.start(flow, scope, "primeiro")
+      assert {:error, :agent_busy} = FlowAgent.start(flow, scope, "segundo")
     end
   end
 end

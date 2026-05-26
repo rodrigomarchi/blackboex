@@ -10,8 +10,8 @@ defmodule Blackboex.Integration.ProjectAgentRealSessionTest do
   prior version was theatrical: it called `handle_terminal/4` from test
   code because nothing in production did. After the gap-fix milestone:
 
-    * `PlanRunnerWorker.enqueue_child/2` does real `Oban.insert!` of the
-      matching per-artifact KickoffWorker (no synthetic UUID).
+    * `PlanRunnerWorker.dispatch_child/2` does real `Oban.insert` of the
+      matching per-artifact KickoffWorker and rejects Oban conflicts.
     * `ProjectAgent.RecoveryWorker` is the production caller of
       `BroadcastAdapter.handle_terminal/4`. It polls for `:running`
       tasks and translates terminal child Runs to the uniform broadcast.
@@ -25,8 +25,8 @@ defmodule Blackboex.Integration.ProjectAgentRealSessionTest do
         → Plans.approve_plan
         → enqueues PlanRunnerWorker
       PlanRunnerWorker.perform/1
-        → enqueue_child generates real child_run_id, marks task :running,
-          Oban.insert!(Blackboex.Agent.KickoffWorker.new(%{run_id: child_run_id, ...}))
+        → dispatch_child generates real child_run_id, marks task :running,
+          and inserts Blackboex.Agent.KickoffWorker.new(%{run_id: child_run_id, ...})
       [Per-artifact Run row reaches a terminal status — see "Why we
        short-circuit" below.]
       ProjectAgent.RecoveryWorker.perform/1 (production caller)
@@ -146,8 +146,8 @@ defmodule Blackboex.Integration.ProjectAgentRealSessionTest do
       assert approved_plan.status == "approved"
 
       # 4. PlanRunnerWorker — real production path. Generates a real
-      # child_run_id, marks task :running, and Oban.insert!s the
-      # matching per-artifact KickoffWorker.
+      # child_run_id, marks task :running, and Oban.inserts the matching
+      # per-artifact KickoffWorker.
       assert :ok = perform_job(PlanRunnerWorker, %{"plan_id" => approved_plan.id})
 
       [task_running] = Plans.list_tasks(approved_plan)

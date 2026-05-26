@@ -31,6 +31,7 @@ defmodule Blackboex.FlowAgent.SessionTest do
       flow_id: flow.id,
       conversation_id: conv.id,
       organization_id: org.id,
+      project_id: flow.project_id,
       user_id: user.id,
       run_type: :edit,
       trigger_message: "edit this flow",
@@ -85,6 +86,43 @@ defmodule Blackboex.FlowAgent.SessionTest do
   end
 
   describe "lifecycle" do
+    test "kills the async task process after timeout", ctx do
+      opts = base_opts(ctx)
+      parent = self()
+
+      Mox.stub(Blackboex.LLM.ClientMock, :stream_text, fn _p, _o ->
+        send(parent, {:llm_called, self()})
+        Process.sleep(:infinity)
+      end)
+
+      Mox.stub(Blackboex.LLM.ClientMock, :generate_text, fn _p, _o ->
+        send(parent, {:llm_called, self()})
+        Process.sleep(:infinity)
+      end)
+
+      {:ok, pid} = Session.start(opts)
+      session_ref = Process.monitor(pid)
+
+      task_pid =
+        receive do
+          {:llm_called, task_pid} -> task_pid
+        after
+          5_000 -> flunk("expected blocking LLM task to start")
+        end
+
+      task_ref = Process.monitor(task_pid)
+
+      try do
+        send(pid, :task_timeout)
+
+        assert_receive {:DOWN, ^session_ref, :process, ^pid, :normal}, 5_000
+        assert_receive {:DOWN, ^task_ref, :process, ^task_pid, :killed}, 2_000
+      after
+        Process.demonitor(task_ref, [:flush])
+        if Process.alive?(task_pid), do: Process.exit(task_pid, :kill)
+      end
+    end
+
     test "marks run as running when chain starts", ctx do
       opts = base_opts(ctx)
 

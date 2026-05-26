@@ -39,7 +39,7 @@ defmodule Blackboex.ProjectConversations.ProjectEventTest do
   describe "valid_event_types/0" do
     test "returns expected list" do
       assert ProjectEvent.valid_event_types() ==
-               ~w(user_message assistant_message plan_drafted plan_approved task_dispatched task_completed task_failed completed failed)
+               ~w(user_message assistant_message plan_drafted plan_approved task_dispatched task_completed task_failed completed failed canceled)
     end
   end
 

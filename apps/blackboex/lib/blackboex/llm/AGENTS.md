@@ -5,12 +5,15 @@ AI model interface layer. Facade: `Blackboex.LLM` (`llm.ex`).
 ## Request Flow
 
 ```
-1. LLM.allow?(user_id, plan)                             ← RateLimiter check
-2. LLM.CircuitBreaker.allow?(provider)                   ← reject if open
-3. {:ok, client, opts} = LLM.Config.client_for_project(project_id)
-4. client.generate_text(prompt, Keyword.merge(opts, user_opts))
-5. on success: LLM.record_success(provider) + LLM.record_usage(attrs)
-   on failure: LLM.record_failure(provider)
+1. LLM.generate_text/2 or LLM.generate_object/3
+2. LLM.Operation validates project/user/org metadata
+3. LLM.Operation checks CircuitBreaker.allow?(provider)
+4. LLM.Operation checks RateLimiter.check_rate(user_id, plan)
+5. LLM.Operation resolves the project API key through Config
+6. LLM.Operation calls the provider/client
+7. on success: record_success(provider) + record_usage(attrs)
+   on failure: record_failure(provider)
+8. LLM.Operation emits `Events.emit_llm_call/1` for the normalized call metrics
 ```
 
 ### Per-project API key
@@ -39,13 +42,20 @@ key to use.
 The facade now exposes circuit breaker and rate limiter operations directly:
 
 ```elixir
+LLM.generate_text(prompt, opts)             # guarded text call + usage persistence
+LLM.stream_text(prompt, opts)               # guarded streaming call + usage persistence
+LLM.generate_object(messages, schema, opts) # guarded structured call + usage persistence
 LLM.record_usage(attrs)                    # persists LLM.Usage record
-LLM.allow?(user_id, plan)                 # RateLimiter.check_rate/2
+LLM.allow?(provider)                       # CircuitBreaker.allow?/1
 LLM.record_success(provider)              # CircuitBreaker.record_success/1
 LLM.record_failure(provider)              # CircuitBreaker.record_failure/1
 LLM.allowed_modules()                     # delegates to SecurityConfig
 LLM.prohibited_modules()                  # delegates to SecurityConfig
 ```
+
+All production LLM calls should go through `LLM.generate_text/2`,
+`LLM.stream_text/2`, or `LLM.generate_object/3`. Direct provider-client calls
+belong only inside `LLM.Operation` / provider adapters such as `ReqLLMClient`.
 
 ## SecurityConfig — Single Source of Truth
 
@@ -64,14 +74,16 @@ SecurityConfig.prohibited_modules() :: [String.t()]
 |--------|---------|
 | `SecurityConfig` | Single source for allowed/prohibited module lists |
 | `Config` | `client/0` — resolves mock in test, `ReqLLMClient` in prod |
+| `Operation` | Guarded LLM execution path for text, streaming, and structured calls: circuit/rate checks, provider call, usage/cost persistence, canonical LLM telemetry |
 | `CircuitBreaker` | GenServer. Per-provider health: closed/open/half_open |
 | `RateLimiter` | Per-user token bucket (ExRated). `check_rate(user_id, plan)` |
+| `PromptSanitizer` | Shared prompt-boundary sanitizer. Caps untrusted text and neutralizes line-start backtick/tilde fences with a zero-width prefix before interpolation. |
 | `PromptFragments` | Canonical source for shared prompt text fragments (handler rules, code quality, etc.) |
 | `PromptParsers` | Response parsing (code blocks, SEARCH/REPLACE, sanitization) |
 | `Prompts` | System prompts and generation prompt builders (composes from PromptFragments) |
 | `EditPrompts` | SEARCH/REPLACE diff format for conversational editing |
-| `StreamHandler` | Fire-and-forget streaming task |
-| `Usage` | Schema for `llm_usage` table (now includes `tier` column) |
+| `StreamHandler` | Fire-and-forget streaming task backed by `LLM.stream_text/2` |
+| `Usage` | Schema for `llm_usage` table |
 | `PromptCache` | Sole sanctioned constructor for Anthropic `cache_control` segments. `stable_segment/2` defaults to `ttl: "1h"`; `volatile_segment/1` is non-cached. Enforced by `Credo.Check.Custom.AnthropicCacheTtl` |
 
 ## Prompt cache discipline (Δ2 — M4)
@@ -100,11 +112,10 @@ explicit at every call site.
 closed ──[5 failures in 60s]──► open ──[30s]──► half_open ──[2 successes]──► closed
 ```
 
-Caller is responsible for `allow?` before and `record_success/failure` after every LLM call.
+`LLM.Operation` is responsible for `allow?` before and
+`record_success/failure` after guarded LLM calls.
 
 ## Rate Limits
-
-### Aggregate (no `:tier` opt — backward-compatible default)
 
 | Plan | Requests/hour |
 |------|--------------|
@@ -112,80 +123,31 @@ Caller is responsible for `allow?` before and `record_success/failure` after eve
 | `:pro` | 100 |
 | `:enterprise` | 1_000 |
 
-### Per-tier (independent counters)
+There is no per-tier counter in current code. The former `llm_usage.tier`
+column was dropped; do not pass `tier:` or document per-tier behavior unless
+the schema and `RateLimiter` are reintroduced together.
 
-`RateLimiter.check_rate(user_id, plan, tier: :planner | :executor | :navigation)`
-maintains a separate ExRated bucket per tier. Tiers do **not** share budget
-with each other or with the aggregate counter (they are independent
-counters, not slices of a shared cap).
+## Model Routing
 
-| Plan | Planner | Executor | Navigation |
-|------|---------|----------|------------|
-| `:free` | 2/h | 10/h | 50/h |
-| `:pro` | 20/h | 100/h | 500/h |
-| `:enterprise` | 200/h | 1_000/h | 5_000/h |
+`Blackboex.LLM.Config.client_for_project(project_id)` resolves only the
+project-scoped API key. Callers can pass `:model` to `LLM.Operation`, which
+is forwarded to text clients or used as the structured-call model.
 
-Omitting the `:tier` opt preserves the existing aggregate semantics so
-all current callers (`apps/blackboex/lib/blackboex/playgrounds/executor.ex`,
-`apps/blackboex_web/lib/blackboex_web/plugs/rate_limiter.ex`, etc.) are
-unaffected.
+`LLM.Operation` extracts token counts from provider usage metadata and
+persists `cost_cents` when the provider returns `cost_cents`,
+`total_cost_cents`, `total_cost`, or `cost`.
 
-## Three-tier model routing
-
-`Blackboex.LLM.Config.client_for_project(project_id, opts \\ [])` accepts
-a `:tier` option (`:planner | :executor | :navigation`) that selects the
-model from `config :blackboex, :llm_models`:
-
-```elixir
-config :blackboex, :llm_models, %{
-  planner:    "anthropic:claude-opus-4-7",
-  executor:   "anthropic:claude-sonnet-4-6",
-  navigation: "anthropic:claude-haiku-4-5"
-}
-```
-
-When the caller does **not** pass an explicit `:tier` opt (arity-1
-`client_for_project/1` or arity-2 with no tier in opts), the resolver
-emits `[api_key: …]` only — neither `:model` nor `:tier` is injected.
-This preserves byte-for-byte backward compatibility for every existing
-caller and lets `ReqLLMClient` fall back to its native default model.
-
-When the caller does pass `tier:`, the resolver emits
-`[api_key: key, model: model_for_tier(tier), tier: tier]`. `ReqLLM`
-honors the `:model` opt; the `:tier` value is forwarded so
-`LLM.record_usage/1` can persist it on the `llm_usage.tier` column for
-per-tier telemetry (M7).
-
-Invalid tiers return `{:error, :invalid_tier}`.
-
-## `LLM.Usage.tier` column
-
-Every `Blackboex.LLM.Usage` row carries a `tier` field with canonical
-values `"planner" | "executor" | "navigation"` (default `"executor"`,
-validated via `validate_inclusion/3`). Callers thread `:tier` through
-`LLM.record_usage/1` attrs; the changeset casts it directly. M7
-telemetry consumes this column to emit `:llm_tokens_by_tier` events
-without re-counting at the call site.
-
-## Telemetry events (M7)
-
-`LLM.record_usage/1` emits `[:blackboex, :llm, :tokens_by_tier]` AFTER
-the `Usage` row is persisted, but ONLY when the caller passed `:tier`
-(or `"tier"`) in attrs. This preserves backward compat: existing
-non-tier-aware callers see no behavior change.
-
-| Event | Measurements | Metadata |
-|---|---|---|
-| `[:blackboex, :llm, :tokens_by_tier]` | `%{input_tokens, output_tokens}` | `%{project_id, tier, plan_id}` (`plan_id` is `nil` if not provided) |
-
-Cardinality is bounded at `(project_id, tier)` — three series per
-project — so the event is safe for Prometheus exporters per
-`feedback_phase10_gotchas.md` ("metric cardinality").
+`LLM.Operation` is also the canonical source for
+`[:blackboex, :llm, :call]` telemetry. Do not translate ReqLLM's lower-level
+`[:req_llm, :token_usage]` event into the same Blackboex event; that double
+counts wrapped provider calls.
 
 ## Gotchas
 
-1. **Never call `ReqLLMClient` directly** — always use `Config.client()`.
+1. **Never call `ReqLLMClient` directly** — use `LLM.generate_text/2` or `LLM.generate_object/3` for new production paths.
 2. **`Prompts` no longer owns module lists** — `SecurityConfig` does. Check before adding to Prompts.
-3. **`usage` map may be empty** — always use `Map.get(usage, :input_tokens, 0)` with defaults.
-4. **`StreamHandler` task is detached** — always set a `Process.send_after/3` timeout in LiveView.
-5. **Recovery timeout is lazy** — circuit stays open until next `allow?` call after 30s.
+3. **Generated-code module atoms are policy too** — keep `Function` and dangerous Erlang aliases in `SecurityConfig.prohibited_modules/0`; `ASTValidator` blocks quoted module atoms such as `:"Elixir.System"` before dynamic dispatch can use them.
+4. **Use `PromptSanitizer` for untrusted prompt text** — current artifact content, user messages, history, error text, and continuation summaries must be capped and fence-neutralized before interpolation.
+5. **`usage` map may be empty** — always use `Map.get(usage, :input_tokens, 0)` with defaults.
+6. **`StreamHandler` task is detached** — always set a `Process.send_after/3` timeout in LiveView.
+7. **Recovery timeout is lazy** — circuit stays open until next `allow?` call after 30s.

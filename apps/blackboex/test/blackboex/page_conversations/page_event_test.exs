@@ -40,7 +40,7 @@ defmodule Blackboex.PageConversations.PageEventTest do
   describe "valid_event_types/0" do
     test "returns expected list" do
       assert PageEvent.valid_event_types() ==
-               ~w(user_message assistant_message content_delta completed failed)
+               ~w(user_message assistant_message content_delta completed failed canceled)
     end
   end
 

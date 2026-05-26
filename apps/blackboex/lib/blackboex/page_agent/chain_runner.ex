@@ -15,11 +15,14 @@ defmodule Blackboex.PageAgent.ChainRunner do
   alias Blackboex.PageConversations
   alias Blackboex.Pages
 
+  @llm_user_error "LLM request failed. Please try again."
+
   @type chain_result :: %{
           content: String.t(),
           summary: String.t(),
           input_tokens: non_neg_integer(),
-          output_tokens: non_neg_integer()
+          output_tokens: non_neg_integer(),
+          cost_cents: non_neg_integer()
         }
 
   @spec run_chain(Session.t()) :: {:ok, chain_result()} | {:error, term()}
@@ -43,7 +46,9 @@ defmodule Blackboex.PageAgent.ChainRunner do
       run_id: state.run_id,
       token_callback: token_callback,
       history: history,
-      project_id: state.project_id
+      project_id: state.project_id,
+      organization_id: state.organization_id,
+      user_id: state.user_id
     )
   end
 
@@ -63,6 +68,10 @@ defmodule Blackboex.PageAgent.ChainRunner do
         Logger.warning("PageRun #{state.run_id} disappeared during execution; skipping success")
         :ok
 
+      %{status: "canceled"} ->
+        Logger.info("Skipping PageAgent success for canceled run #{state.run_id}")
+        :ok
+
       run ->
         do_handle_success(state, run, content, result)
     end
@@ -80,7 +89,8 @@ defmodule Blackboex.PageAgent.ChainRunner do
             content: result.summary,
             metadata: %{
               input_tokens: result.input_tokens,
-              output_tokens: result.output_tokens
+              output_tokens: result.output_tokens,
+              cost_cents: cost_cents(result)
             }
           })
 
@@ -90,7 +100,7 @@ defmodule Blackboex.PageAgent.ChainRunner do
             run_summary: result.summary,
             input_tokens: result.input_tokens,
             output_tokens: result.output_tokens,
-            cost_cents: 0
+            cost_cents: cost_cents(result)
           })
 
         PageConversations.increment_conversation_stats(
@@ -98,7 +108,8 @@ defmodule Blackboex.PageAgent.ChainRunner do
           total_runs: 1,
           total_events: 2,
           total_input_tokens: result.input_tokens,
-          total_output_tokens: result.output_tokens
+          total_output_tokens: result.output_tokens,
+          total_cost_cents: cost_cents(result)
         )
 
         broadcast_completion(state, content, result.summary, completed)
@@ -106,7 +117,7 @@ defmodule Blackboex.PageAgent.ChainRunner do
 
       {:error, reason} ->
         Logger.warning("Pages.record_ai_edit failed: #{inspect(reason)}")
-        handle_chain_failure(state, "failed to apply edit: #{inspect(reason)}")
+        handle_chain_failure(state, "Failed to apply generated content.")
     end
   end
 
@@ -118,6 +129,10 @@ defmodule Blackboex.PageAgent.ChainRunner do
       nil ->
         Logger.warning("PageRun #{state.run_id} disappeared before failure recorded")
         broadcast_failure(state, reason)
+        :ok
+
+      %{status: "canceled"} ->
+        Logger.info("Skipping PageAgent failure for canceled run #{state.run_id}: #{reason}")
         :ok
 
       run ->
@@ -139,6 +154,8 @@ defmodule Blackboex.PageAgent.ChainRunner do
     Pages.record_ai_edit(page, content, scope)
   end
 
+  defp cost_cents(result), do: Map.get(result, :cost_cents, 0) || 0
+
   defp broadcast_completion(state, content, summary, run) do
     payload = %{content: content, summary: summary, run_id: state.run_id, run: run}
     StreamManager.broadcast_run(state.run_id, {:run_completed, payload})
@@ -158,12 +175,19 @@ defmodule Blackboex.PageAgent.ChainRunner do
     "Internal agent error. Try again."
   end
 
-  defp format_error(err) when is_binary(err), do: err
+  defp format_error(err) when is_binary(err) do
+    if technical_error_string?(err), do: @llm_user_error, else: err
+  end
 
-  defp format_error(%{message: msg}) when is_binary(msg), do: msg
+  defp format_error(%{message: msg}) when is_binary(msg), do: format_error(msg)
 
   defp format_error(err) do
     Logger.warning("PageAgent unexpected error: #{inspect(err)}")
     "Erro inesperado. Tente novamente."
+  end
+
+  defp technical_error_string?(error) do
+    String.starts_with?(error, ["LLM call failed:", "LLM stream failed:"]) or
+      String.contains?(error, ["%{", "#Ecto.", "#DBConnection.", "{:"])
   end
 end

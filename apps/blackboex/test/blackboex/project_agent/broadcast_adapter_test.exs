@@ -11,6 +11,7 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapterTest do
 
   alias Blackboex.Plans
   alias Blackboex.ProjectAgent.BroadcastAdapter
+  alias Blackboex.ProjectConversations
 
   @project_plan_topic_prefix "project_plan:"
 
@@ -100,6 +101,13 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapterTest do
       assert :ok = BroadcastAdapter.handle_terminal(task, plan, :completed, nil)
 
       assert Plans.get_task!(task.id).status == "done"
+
+      event =
+        plan.run_id
+        |> ProjectConversations.list_events()
+        |> Enum.find(&(&1.event_type == "task_completed" and &1.metadata["task_id"] == task.id))
+
+      refute Map.has_key?(event.metadata, "error")
     end
 
     test "marks task :failed on :failed", %{plan: plan, task: task} do
@@ -108,6 +116,40 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapterTest do
       reloaded = Plans.get_task!(task.id)
       assert reloaded.status == "failed"
       assert reloaded.error_message == "kaboom"
+    end
+
+    test "sanitizes structured failure errors before storing or broadcasting", %{
+      plan: plan,
+      task: task
+    } do
+      error = %{provider: :anthropic, secret: "sk-test1234567890"}
+
+      assert :ok = BroadcastAdapter.handle_terminal(task, plan, :failed, error)
+
+      assert_receive {:project_task_completed,
+                      %{
+                        plan_id: plan_id,
+                        task_id: task_id,
+                        status: :failed,
+                        error: "Task failed. Please try again."
+                      }}
+
+      assert plan_id == plan.id
+      assert task_id == task.id
+
+      reloaded = Plans.get_task!(task.id)
+      assert reloaded.error_message == "Task failed. Please try again."
+      refute reloaded.error_message =~ "sk-"
+      refute reloaded.error_message =~ "%{"
+
+      event =
+        plan.run_id
+        |> ProjectConversations.list_events()
+        |> Enum.find(&(&1.event_type == "task_failed" and &1.metadata["task_id"] == task.id))
+
+      assert event.metadata["error"] == "Task failed. Please try again."
+      refute inspect(event.metadata) =~ "sk-"
+      refute inspect(event.metadata) =~ "%{provider"
     end
 
     test "is idempotent — second terminal call is a no-op", %{plan: plan, task: task} do

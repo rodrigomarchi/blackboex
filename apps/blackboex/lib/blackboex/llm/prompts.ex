@@ -5,6 +5,13 @@ defmodule Blackboex.LLM.Prompts do
   """
 
   alias Blackboex.LLM.PromptFragments
+  alias Blackboex.LLM.PromptSanitizer
+
+  @max_context_chars 30_000
+  @max_description_chars 10_000
+  @max_file_content_chars 30_000
+  @max_file_description_chars 500
+  @max_path_chars 200
 
   @spec system_prompt() :: String.t()
   def system_prompt do
@@ -84,8 +91,13 @@ defmodule Blackboex.LLM.Prompts do
   def handler_generation_prompt(description, manifest_files) do
     file_list =
       manifest_files
-      |> Enum.map(fn f -> "- #{f["path"]}: #{f["description"]}" end)
+      |> Enum.map(fn f ->
+        "- #{sanitize_path(f["path"])}: " <>
+          PromptSanitizer.sanitize(f["description"], max_chars: @max_file_description_chars)
+      end)
       |> Enum.join("\n")
+
+    safe_description = sanitize_description(description)
 
     """
     ## Project Structure
@@ -105,7 +117,7 @@ defmodule Blackboex.LLM.Prompts do
       In multi-file mode, schemas are ALWAYS in separate files.
 
     ## User Description
-    #{description}
+    #{safe_description}
 
     Generate the handler code. Return ONLY the code in a ```elixir block.
     """
@@ -116,21 +128,26 @@ defmodule Blackboex.LLM.Prompts do
     files_section =
       current_files
       |> Enum.map(fn file ->
+        safe_path = sanitize_path(file.path)
+        safe_content = PromptSanitizer.sanitize(file.content, max_chars: @max_file_content_chars)
+
         """
-        ### #{file.path}
+        ### #{safe_path}
         ```elixir
-        #{file.content}
+        #{safe_content}
         ```
         """
       end)
       |> Enum.join("\n")
+
+    safe_instruction = PromptSanitizer.sanitize(instruction, max_chars: @max_description_chars)
 
     """
     ## Current Project Files
     #{files_section}
 
     ## Edit Instruction
-    #{instruction}
+    #{safe_instruction}
 
     Return SEARCH/REPLACE blocks for the files that need to change.
     Prefix each group of changes with the file path:
@@ -192,22 +209,35 @@ defmodule Blackboex.LLM.Prompts do
   @doc "System prompt for generating a single helper file in a multi-file project."
   @spec helper_file_system_prompt(String.t(), String.t(), String.t(), String.t()) :: String.t()
   def helper_file_system_prompt(description, context, path, file_desc) do
+    safe_description = sanitize_description(description)
+    safe_context = PromptSanitizer.sanitize(context, max_chars: @max_context_chars)
+    safe_path = sanitize_path(path)
+    safe_file_desc = PromptSanitizer.sanitize(file_desc, max_chars: @max_file_description_chars)
+
     """
     #{system_prompt()}
 
     You are generating a single helper file for an Elixir API project.
 
     ## API Description
-    #{description}
+    #{safe_description}
 
     ## Already Generated Files (reference only)
-    #{context}
+    #{safe_context}
 
-    ## File to Generate: #{path}
-    Description: #{file_desc}
+    ## File to Generate: #{safe_path}
+    Description: #{safe_file_desc}
 
     Generate ONLY the code for this file. Return it in a single ```elixir block.
     Follow the same rules as the handler: @moduledoc, @doc, @spec on public functions.
     """
+  end
+
+  defp sanitize_description(description) do
+    PromptSanitizer.sanitize(description, max_chars: @max_description_chars)
+  end
+
+  defp sanitize_path(path) do
+    PromptSanitizer.sanitize(path, max_chars: @max_path_chars)
   end
 end

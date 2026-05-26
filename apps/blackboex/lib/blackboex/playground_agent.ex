@@ -12,16 +12,39 @@ defmodule Blackboex.PlaygroundAgent do
   alias Blackboex.PlaygroundAgent.KickoffWorker
   alias Blackboex.Playgrounds.Playground
 
-  @type scope :: %{user: %{id: term()}}
+  @max_message_chars 10_000
 
-  @spec start(Playground.t(), scope(), String.t()) ::
-          {:ok, Oban.Job.t()} | {:error, :empty_message | term()}
-  def start(%Playground{} = playground, scope, message) when is_binary(message) do
-    case String.trim(message) do
-      "" -> {:error, :empty_message}
-      trimmed -> do_start(playground, scope, trimmed)
+  @type scope :: %{optional(:organization) => map(), optional(:user) => map()}
+
+  @spec start(Playground.t(), scope(), term()) ::
+          {:ok, Oban.Job.t()}
+          | {:error,
+             :invalid_message
+             | :empty_message
+             | :message_too_long
+             | :unauthorized
+             | :agent_busy
+             | term()}
+  def start(%Playground{} = playground, scope, message) do
+    with {:ok, message} <- normalize_message(message),
+         :ok <- authorize(playground, scope) do
+      do_start(playground, scope, message)
     end
   end
+
+  defp normalize_message(message) when is_binary(message) do
+    case String.trim(message) do
+      "" -> {:error, :empty_message}
+      trimmed -> validate_message_size(trimmed)
+    end
+  end
+
+  defp normalize_message(_message), do: {:error, :invalid_message}
+
+  defp validate_message_size(message) when byte_size(message) > @max_message_chars,
+    do: {:error, :message_too_long}
+
+  defp validate_message_size(message), do: {:ok, message}
 
   defp do_start(playground, scope, message) do
     run_type = if String.trim(playground.code || "") == "", do: "generate", else: "edit"
@@ -39,7 +62,17 @@ defmodule Blackboex.PlaygroundAgent do
     args
     |> KickoffWorker.new()
     |> Oban.insert()
+    |> normalize_insert_result()
   end
+
+  defp normalize_insert_result({:ok, %Oban.Job{conflict?: true}}), do: {:error, :agent_busy}
+  defp normalize_insert_result(other), do: other
+
+  defp authorize(%Playground{organization_id: playground_org_id}, %{organization: %{id: org_id}})
+       when not is_nil(org_id) and playground_org_id == org_id,
+       do: :ok
+
+  defp authorize(_playground, _scope), do: {:error, :unauthorized}
 
   defp user_id(%{user: %{id: id}}), do: id
   defp user_id(%{user_id: id}), do: id

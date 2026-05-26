@@ -7,7 +7,7 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapter do
 
       {:project_task_completed, %{plan_id: plan_id, task_id: task_id,
                                    status: :completed | :failed,
-                                   error: term() | nil}}
+                                   error: String.t() | nil}}
 
   ## Verified per-surface terminal contracts
 
@@ -42,6 +42,9 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapter do
   keep this restart-safe.
   """
 
+  require Logger
+
+  alias Blackboex.LogSanitizer
   alias Blackboex.Plans
   alias Blackboex.Plans.{Plan, PlanTask}
   alias Blackboex.ProjectAgent.PlanRunnerWorker
@@ -54,6 +57,7 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapter do
   @type translation :: {:terminal, terminal_status(), term() | nil} | :ignore
 
   @project_plan_topic "project_plan:"
+  @generic_task_error "Task failed. Please try again."
 
   @doc """
   Subscribes the calling process to the matching per-artifact topic so it
@@ -179,13 +183,7 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapter do
           ProjectConversations.append_event(run, %{
             event_type: event_type,
             content: content,
-            metadata: %{
-              "task_id" => task.id,
-              "task_order" => task.order,
-              "artifact_type" => task.artifact_type,
-              "action" => task.action,
-              "error" => format_error(error)
-            }
+            metadata: task_event_metadata(task, status, error)
           })
 
         :ok
@@ -202,7 +200,12 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapter do
 
   @spec broadcast_uniform(Plan.t(), PlanTask.t(), terminal_status(), term() | nil) :: :ok
   defp broadcast_uniform(%Plan{id: plan_id}, %PlanTask{id: task_id}, status, error) do
-    payload = %{plan_id: plan_id, task_id: task_id, status: status, error: error}
+    payload = %{
+      plan_id: plan_id,
+      task_id: task_id,
+      status: status,
+      error: broadcast_error(status, error)
+    }
 
     case Phoenix.PubSub.broadcast(
            Blackboex.PubSub,
@@ -228,8 +231,37 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapter do
   @spec terminal?(String.t()) :: boolean()
   defp terminal?(status), do: status in ~w(done failed skipped)
 
+  defp task_event_metadata(%PlanTask{} = task, status, error) do
+    metadata = %{
+      "task_id" => task.id,
+      "task_order" => task.order,
+      "artifact_type" => task.artifact_type,
+      "action" => task.action
+    }
+
+    case status do
+      :failed -> Map.put(metadata, "error", format_error(error))
+      :completed -> metadata
+    end
+  end
+
+  defp broadcast_error(:failed, error), do: format_error(error)
+  defp broadcast_error(:completed, _error), do: nil
+
   @spec format_error(term()) :: String.t()
   defp format_error(nil), do: "task failed"
-  defp format_error(error) when is_binary(error), do: error
-  defp format_error(error), do: inspect(error)
+
+  defp format_error(error) when is_binary(error) do
+    if technical_error_string?(error), do: @generic_task_error, else: error
+  end
+
+  defp format_error(error) do
+    Logger.warning("ProjectAgent child task failed: #{LogSanitizer.sanitize(error)}")
+    @generic_task_error
+  end
+
+  defp technical_error_string?(error) do
+    String.contains?(error, ["%{", "#Ecto.", "#DBConnection.", "{:", "sk-"]) or
+      String.starts_with?(error, ["LLM call failed:", "LLM stream failed:"])
+  end
 end

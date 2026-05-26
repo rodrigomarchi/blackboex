@@ -24,6 +24,11 @@ defmodule Blackboex.PageConversations.PageConversationQueries do
     )
   end
 
+  @spec run_for_update(String.t()) :: Ecto.Query.t()
+  def run_for_update(run_id) do
+    from(r in PageRun, where: r.id == ^run_id, lock: "FOR UPDATE")
+  end
+
   @spec recent_events_for_page(String.t(), pos_integer()) :: Ecto.Query.t()
   def recent_events_for_page(page_id, limit) do
     from(e in PageEvent,

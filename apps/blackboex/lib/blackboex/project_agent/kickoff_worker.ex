@@ -18,6 +18,8 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
   require Logger
 
   alias Blackboex.Accounts.User
+  alias Blackboex.LogSanitizer
+  alias Blackboex.Organizations
   alias Blackboex.Plans
   alias Blackboex.Plans.Plan
   alias Blackboex.Plans.PlanTask
@@ -42,6 +44,7 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
 
     with {:ok, project} <- fetch_project(organization_id, project_id),
          {:ok, user} <- fetch_user(user_id),
+         {:ok, organization} <- fetch_organization(organization_id),
          {:ok, conversation} <- open_conversation(project, organization_id),
          {:ok, run} <-
            ensure_run(args, conversation, project, organization_id, user_id, user_message),
@@ -52,7 +55,13 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
            }),
          {:ok, _running_run} <- ProjectConversations.mark_run_running(run),
          {:ok, %{plan_attrs: plan_attrs, task_attrs: task_attrs}} <-
-           Planner.build_plan(project, %{user_message: user_message, run_id: run.id}),
+           Planner.build_plan(project, %{
+             user_message: user_message,
+             run_id: run.id,
+             user_id: user.id,
+             organization_id: organization.id,
+             plan: organization.plan
+           }),
          {:ok, plan} <-
            Plans.create_draft_plan(project, user, %{
              user_message: user_message,
@@ -99,6 +108,8 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
     } = args
 
     with {:ok, project} <- fetch_project(organization_id, project_id),
+         {:ok, user} <- fetch_user(args["user_id"]),
+         {:ok, organization} <- fetch_organization(organization_id),
          {:ok, parent} <- fetch_plan(parent_plan_id),
          {:ok, draft} <- fetch_draft_plan(plan_id),
          summary = build_prior_partial_summary(parent),
@@ -106,7 +117,10 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
            Planner.build_plan(project, %{
              user_message: user_message,
              run_id: draft.run_id,
-             prior_partial_summary: summary
+             prior_partial_summary: summary,
+             user_id: user.id,
+             organization_id: organization.id,
+             plan: organization.plan
            }),
          {:ok, plan_with_tasks} <-
            Plans.add_planner_tasks_to_continuation(draft, task_attrs) do
@@ -191,6 +205,15 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
     end
   end
 
+  @spec fetch_organization(Ecto.UUID.t()) ::
+          {:ok, Blackboex.Organizations.Organization.t()} | {:error, :org_not_found}
+  defp fetch_organization(organization_id) do
+    case Organizations.get_organization(organization_id) do
+      nil -> {:error, :org_not_found}
+      organization -> {:ok, organization}
+    end
+  end
+
   @spec open_conversation(Blackboex.Projects.Project.t(), Ecto.UUID.t()) ::
           {:ok, Blackboex.ProjectConversations.ProjectConversation.t()}
           | {:error, Ecto.Changeset.t()}
@@ -235,7 +258,7 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
 
   @spec handle_failure(map(), term()) :: {:error, term()}
   defp handle_failure(args, reason) do
-    Logger.warning("ProjectAgent.KickoffWorker failed: #{inspect(reason)}")
+    Logger.warning("ProjectAgent.KickoffWorker failed: #{LogSanitizer.sanitize(reason)}")
     formatted = format_reason(reason)
 
     case ProjectConversations.get_active_conversation(args["project_id"]) do
@@ -271,7 +294,7 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
   defp broadcast_plan_failed(project_id, reason, formatted) do
     payload = %{
       project_id: project_id,
-      reason: reason,
+      reason: formatted,
       message: friendly_failure_message(reason),
       detail: formatted
     }
@@ -291,7 +314,7 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
     do: "Anthropic API key is not configured for this project — open LLM Integrations to add one."
 
   defp friendly_failure_message(:rate_limited),
-    do: "Rate limit reached for the planner tier. Try again in a moment."
+    do: "Rate limit reached for LLM planning. Try again in a moment."
 
   defp friendly_failure_message(:project_not_found),
     do: "Project could not be found."
@@ -306,12 +329,12 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
     do: "Planner failed: #{reason}"
 
   defp friendly_failure_message(reason),
-    do: "Planner failed: #{inspect(reason)}"
+    do: format_reason(reason)
 
   @spec format_reason(term()) :: String.t()
   defp format_reason(reason) when is_binary(reason), do: reason
   defp format_reason(reason) when is_atom(reason), do: Atom.to_string(reason)
-  defp format_reason(reason), do: inspect(reason)
+  defp format_reason(_reason), do: "Planner failed. Please try again."
 
   @spec broadcast_plan_drafted(Blackboex.Plans.Plan.t()) :: :ok
   defp broadcast_plan_drafted(plan) do

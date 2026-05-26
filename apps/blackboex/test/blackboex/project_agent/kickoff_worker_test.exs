@@ -92,12 +92,41 @@ defmodule Blackboex.ProjectAgent.KickoffWorkerTest do
       end)
 
       args = base_args(ctx)
+      Phoenix.PubSub.subscribe(Blackboex.PubSub, "project_plan:project:#{ctx.project.id}")
 
       assert {:error, _} = perform_job(KickoffWorker, args)
 
       conv = ProjectConversations.get_active_conversation(ctx.project.id)
       [run | _] = ProjectConversations.list_runs(conv.id)
       assert run.status == "failed"
+
+      assert_receive {:plan_failed, %{message: message}}
+      assert message == "Rate limit reached for LLM planning. Try again in a moment."
+      refute message =~ "tier"
+    end
+
+    test "uses generic messages for unexpected structured planner errors", ctx do
+      Application.put_env(:blackboex, :project_planner_client, fn _project, _prompt ->
+        {:error, %{provider: :anthropic, secret: "sk-test1234567890"}}
+      end)
+
+      args = base_args(ctx)
+      Phoenix.PubSub.subscribe(Blackboex.PubSub, "project_plan:project:#{ctx.project.id}")
+
+      assert {:error, _} = perform_job(KickoffWorker, args)
+
+      conv = ProjectConversations.get_active_conversation(ctx.project.id)
+      [run | _] = ProjectConversations.list_runs(conv.id)
+      assert run.status == "failed"
+      assert run.error_message == "Planner failed. Please try again."
+      refute run.error_message =~ "sk-"
+      refute run.error_message =~ "%{"
+
+      assert_receive {:plan_failed, payload}
+      assert payload.message == "Planner failed. Please try again."
+      assert payload.detail == "Planner failed. Please try again."
+      refute inspect(payload) =~ "sk-"
+      refute inspect(payload) =~ "%{provider"
     end
   end
 

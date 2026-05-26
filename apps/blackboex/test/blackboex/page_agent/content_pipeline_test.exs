@@ -1,9 +1,12 @@
 defmodule Blackboex.PageAgent.ContentPipelineTest do
-  use ExUnit.Case, async: false
+  use Blackboex.DataCase, async: false
 
   @moduletag :unit
 
+  alias Blackboex.LLM.Usage
   alias Blackboex.PageAgent.ContentPipeline
+
+  setup :create_user_and_org
 
   defp start_recording_client do
     case Process.whereis(__MODULE__.RecordingClient) do
@@ -27,7 +30,7 @@ defmodule Blackboex.PageAgent.ContentPipelineTest do
 
     @impl true
     def generate_text(_prompt, _opts) do
-      {:ok, %{content: @canned, usage: %{input_tokens: 42, output_tokens: 17}}}
+      {:ok, %{content: @canned, usage: %{input_tokens: 42, output_tokens: 17, cost_cents: 9}}}
     end
 
     @impl true
@@ -73,67 +76,102 @@ defmodule Blackboex.PageAgent.ContentPipelineTest do
   end
 
   describe "run/4 without streaming" do
-    test ":generate returns content + summary + token usage" do
+    test ":generate returns content + summary + token usage", ctx do
       assert {:ok, result} =
-               ContentPipeline.run(:generate, "write intro", nil, client: StubClient)
+               ContentPipeline.run(
+                 :generate,
+                 "write intro",
+                 nil,
+                 operation_opts(ctx, client: __MODULE__.StubClient)
+               )
 
       assert result.content =~ "# Title"
       assert result.summary == "wrote intro."
       assert result.input_tokens == 42
       assert result.output_tokens == 17
+      assert result.cost_cents == 9
+
+      usage = Repo.get_by!(Usage, operation: "page_agent", project_id: ctx.project.id)
+      assert usage.cost_cents == 9
     end
 
-    test ":edit forwards content_before to the prompt" do
+    test ":edit forwards content_before to the prompt", ctx do
       start_recording_client()
 
       assert {:ok, _} =
-               ContentPipeline.run(:edit, "change", "old content", client: RecordingClient)
+               ContentPipeline.run(
+                 :edit,
+                 "change",
+                 "old content",
+                 operation_opts(ctx, client: __MODULE__.RecordingClient)
+               )
 
       %{prompt: prompt} = RecordingClient.last_prompt()
       assert prompt =~ "old content"
       assert prompt =~ "change"
     end
 
-    test "returns error when response has no content block" do
+    test "returns error when response has no content block", ctx do
       assert {:error, msg} =
-               ContentPipeline.run(:generate, "x", nil, client: EmptyBlockClient)
+               ContentPipeline.run(
+                 :generate,
+                 "x",
+                 nil,
+                 operation_opts(ctx, client: __MODULE__.EmptyBlockClient)
+               )
 
       assert msg =~ "block"
     end
 
-    test "returns error when client fails" do
+    test "returns error when client fails", ctx do
       assert {:error, msg} =
-               ContentPipeline.run(:generate, "x", nil, client: FailingClient)
+               ContentPipeline.run(
+                 :generate,
+                 "x",
+                 nil,
+                 operation_opts(ctx, client: __MODULE__.FailingClient)
+               )
 
-      assert msg =~ "timeout" or msg =~ "LLM"
+      assert msg == "LLM request failed. Please try again."
+      refute msg =~ ":timeout"
     end
 
-    test "without token_callback uses generate_text path" do
-      assert {:ok, _} = ContentPipeline.run(:generate, "x", nil, client: StubClient)
+    test "without token_callback uses generate_text path", ctx do
+      assert {:ok, _} =
+               ContentPipeline.run(
+                 :generate,
+                 "x",
+                 nil,
+                 operation_opts(ctx, client: __MODULE__.StubClient)
+               )
     end
   end
 
   describe "run/4 with streaming" do
-    test "invokes token_callback for each streamed token" do
+    test "invokes token_callback for each streamed token", ctx do
       parent = self()
       callback = fn token -> send(parent, {:tok, token}) end
 
       assert {:ok, _} =
-               ContentPipeline.run(:generate, "x", nil,
-                 client: StubClient,
-                 token_callback: callback
+               ContentPipeline.run(
+                 :generate,
+                 "x",
+                 nil,
+                 operation_opts(ctx, client: __MODULE__.StubClient, token_callback: callback)
                )
 
       assert_received {:tok, _}
     end
 
-    test "returns success with streamed content assembled" do
+    test "returns success with streamed content assembled", ctx do
       callback = fn _ -> :ok end
 
       assert {:ok, result} =
-               ContentPipeline.run(:generate, "x", nil,
-                 client: StubClient,
-                 token_callback: callback
+               ContentPipeline.run(
+                 :generate,
+                 "x",
+                 nil,
+                 operation_opts(ctx, client: __MODULE__.StubClient, token_callback: callback)
                )
 
       assert result.content =~ "Title"
@@ -141,19 +179,32 @@ defmodule Blackboex.PageAgent.ContentPipelineTest do
   end
 
   describe "history" do
-    test "forwards history option to the prompt" do
+    test "forwards history option to the prompt", ctx do
       start_recording_client()
       history = [%{role: "user", content: "old question"}]
 
       assert {:ok, _} =
-               ContentPipeline.run(:generate, "new", nil,
-                 client: RecordingClient,
-                 history: history
+               ContentPipeline.run(
+                 :generate,
+                 "new",
+                 nil,
+                 operation_opts(ctx, client: __MODULE__.RecordingClient, history: history)
                )
 
       %{prompt: prompt} = RecordingClient.last_prompt()
       assert prompt =~ "old question"
       assert prompt =~ "new"
     end
+  end
+
+  defp operation_opts(ctx, extra) do
+    Keyword.merge(
+      [
+        project_id: ctx.project.id,
+        organization_id: ctx.org.id,
+        user_id: ctx.user.id
+      ],
+      extra
+    )
   end
 end

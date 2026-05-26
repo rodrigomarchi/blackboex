@@ -8,7 +8,12 @@ defmodule Blackboex.PlaygroundAgent.Prompts do
   execution model — different from the multi-file API generation prompts.
   """
 
+  alias Blackboex.LLM.PromptSanitizer
+
   @type run_type :: :generate | :edit
+  @max_code_before 30_000
+  @max_history_chars 500
+  @max_message_chars 10_000
 
   @environment_rules """
   EXECUTION ENVIRONMENT (strict sandbox):
@@ -92,11 +97,11 @@ defmodule Blackboex.PlaygroundAgent.Prompts do
       :generate ->
         """
         #{history_block}User request:
-        #{message}
+        #{sanitize_message(message)}
         """
 
       :edit ->
-        current = code_before || ""
+        current = PromptSanitizer.sanitize(code_before || "", max_chars: @max_code_before)
 
         """
         #{history_block}Current code:
@@ -105,7 +110,7 @@ defmodule Blackboex.PlaygroundAgent.Prompts do
         ```
 
         User request:
-        #{message}
+        #{sanitize_message(message)}
         """
     end
   end
@@ -116,8 +121,8 @@ defmodule Blackboex.PlaygroundAgent.Prompts do
     lines =
       history
       |> Enum.map(fn
-        %{role: "user", content: c} -> "- User: #{truncate(c)}"
-        %{role: "assistant", content: c} -> "- Assistant: #{truncate(c)}"
+        %{role: "user", content: c} -> "- User: #{sanitize_history(c)}"
+        %{role: "assistant", content: c} -> "- Assistant: #{sanitize_history(c)}"
         _ -> nil
       end)
       |> Enum.reject(&is_nil/1)
@@ -132,13 +137,9 @@ defmodule Blackboex.PlaygroundAgent.Prompts do
     end
   end
 
-  defp truncate(text) when is_binary(text) do
-    if String.length(text) > 500 do
-      String.slice(text, 0, 500) <> "..."
-    else
-      text
-    end
+  defp sanitize_history(text) do
+    PromptSanitizer.sanitize(text, max_chars: @max_history_chars, truncation: :ellipsis)
   end
 
-  defp truncate(_), do: ""
+  defp sanitize_message(text), do: PromptSanitizer.sanitize(text, max_chars: @max_message_chars)
 end

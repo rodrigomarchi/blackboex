@@ -259,7 +259,7 @@ defmodule BlackboexWeb.ApiLive.Index do
 
     case Apis.create_api_with_files(attrs) do
       {:ok, api} ->
-        maybe_enqueue_generation(api, description, user.id, org.id)
+        maybe_enqueue_generation(api, description, Map.put(scope, :organization, org))
 
         {:noreply,
          push_navigate(socket,
@@ -304,10 +304,10 @@ defmodule BlackboexWeb.ApiLive.Index do
     end
   end
 
-  defp maybe_enqueue_generation(_api, "", _user_id, _org_id), do: :ok
+  defp maybe_enqueue_generation(_api, "", _scope), do: :ok
 
-  defp maybe_enqueue_generation(api, description, user_id, _org_id) do
-    Blackboex.Agent.start_generation(api, description, user_id)
+  defp maybe_enqueue_generation(api, description, scope) do
+    Blackboex.Agent.start_generation(api, scope, description)
   end
 
   # ── Render ───────────────────────────────────────────────────────────────

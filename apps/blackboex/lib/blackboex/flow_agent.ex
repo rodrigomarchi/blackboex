@@ -20,22 +20,32 @@ defmodule Blackboex.FlowAgent do
 
   @type scope :: %{optional(:organization) => map(), optional(:user) => map()}
 
-  @spec start(Flow.t(), scope(), String.t()) ::
+  @spec start(Flow.t(), scope(), term()) ::
           {:ok, Oban.Job.t()}
           | {:error,
-             :empty_message
+             :invalid_message
+             | :empty_message
              | :message_too_long
              | :forbidden
+             | :agent_busy
              | :limit_exceeded
              | :definition_too_large
              | :definition_invalid
              | term()}
-  def start(%Flow{} = flow, scope, message) when is_binary(message) do
-    case String.trim(message) do
-      "" -> {:error, :empty_message}
-      trimmed -> maybe_start(flow, scope, trimmed)
+  def start(%Flow{} = flow, scope, message) do
+    with {:ok, message} <- normalize_message(message) do
+      maybe_start(flow, scope, message)
     end
   end
+
+  defp normalize_message(message) when is_binary(message) do
+    case String.trim(message) do
+      "" -> {:error, :empty_message}
+      trimmed -> {:ok, trimmed}
+    end
+  end
+
+  defp normalize_message(_message), do: {:error, :invalid_message}
 
   defp maybe_start(_flow, _scope, trimmed) when byte_size(trimmed) > @max_message_chars do
     {:error, :message_too_long}
@@ -59,8 +69,12 @@ defmodule Blackboex.FlowAgent do
       args
       |> KickoffWorker.new()
       |> Oban.insert()
+      |> normalize_insert_result()
     end
   end
+
+  defp normalize_insert_result({:ok, %Oban.Job{conflict?: true}}), do: {:error, :agent_busy}
+  defp normalize_insert_result(other), do: other
 
   defp check_definition_size(nil), do: :ok
   defp check_definition_size(def) when def == %{}, do: :ok

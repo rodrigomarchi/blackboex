@@ -188,6 +188,26 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
 
       refute render(view) =~ "NOISE"
     end
+
+    test "cancel_chat cancels the active durable run and shows a stable message", ctx do
+      conv = page_conversation_fixture(%{page: ctx.page})
+      run = page_run_fixture(%{conversation: conv, user: ctx.user, status: "running"})
+
+      {:ok, view, _} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
+      send(view.pid, {:run_started, %{run_id: run.id, run_type: "edit", page_id: ctx.page.id}})
+
+      assert render(view) =~ "Agent thinking"
+      assert has_element?(view, ~s(button[phx-click="cancel_chat"]))
+
+      html =
+        view
+        |> element(~s(button[phx-click="cancel_chat"]))
+        |> render_click()
+
+      refute html =~ "Agent thinking"
+      assert html =~ "Agent run canceled."
+      assert PageConversations.get_run!(run.id).status == "canceled"
+    end
   end
 
   describe "new_chat" do

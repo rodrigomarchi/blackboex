@@ -51,6 +51,7 @@ defmodule Blackboex.Conversations.Run do
     belongs_to :api_version, Blackboex.Apis.ApiVersion
 
     has_many :events, Blackboex.Conversations.Event
+    has_one :api_edit_proposal, Blackboex.Apis.ApiEditProposal
 
     timestamps()
   end

@@ -7,6 +7,8 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   use BlackboexWeb, :live_view
 
+  require Logger
+
   alias Blackboex.FlowAgent
   alias Blackboex.FlowConversations
   alias Blackboex.FlowExecutions
@@ -301,6 +303,34 @@ defmodule BlackboexWeb.FlowLive.Edit do
        current_stream_mode: nil,
        chat_timeout_ref: nil
      )}
+  end
+
+  @impl true
+  def handle_event("cancel_chat", _params, socket) do
+    case cancel_flow_run(socket.assigns.current_run_id) do
+      {:ok, _run} ->
+        cancel_timer(socket.assigns[:chat_timeout_ref])
+        unsubscribe_flow_run(socket.assigns.current_run_id)
+
+        {:noreply,
+         socket
+         |> assign_cancelled_chat()
+         |> put_flash(:info, "Agent run canceled.")}
+
+      {:error, :terminal_run} ->
+        cancel_timer(socket.assigns[:chat_timeout_ref])
+        unsubscribe_flow_run(socket.assigns.current_run_id)
+
+        {:noreply,
+         socket
+         |> assign_finished_chat()
+         |> put_flash(:info, "Agent run already finished.")}
+
+      {:error, reason} ->
+        require Logger
+        Logger.warning("FlowConversations.cancel_run failed: #{inspect(reason)}")
+        {:noreply, put_flash(socket, :error, "Could not cancel the agent run.")}
+    end
   end
 
   # ── Node selection ───────────────────────────────────────────────────────
@@ -903,17 +933,26 @@ defmodule BlackboexWeb.FlowLive.Edit do
         {:noreply, assign(socket, running: false, run_error: error_msg, run_task_ref: nil)}
 
       {:error, reason} ->
-        {:noreply, assign(socket, running: false, run_error: inspect(reason), run_task_ref: nil)}
+        Logger.warning("Flow test run failed: #{inspect(reason)}")
+
+        {:noreply,
+         assign(socket,
+           running: false,
+           run_error: "Test run failed. Review the flow and try again.",
+           run_task_ref: nil
+         )}
     end
   end
 
   @impl true
   def handle_info({:DOWN, ref, :process, _pid, reason}, socket)
       when socket.assigns.run_task_ref == ref do
+    Logger.warning("Flow test run task exited: #{inspect(reason)}")
+
     {:noreply,
      assign(socket,
        running: false,
-       run_error: "Test run crashed: #{inspect(reason)}",
+       run_error: "Test run failed. Review the flow and try again.",
        run_task_ref: nil
      )}
   end
@@ -953,6 +992,10 @@ defmodule BlackboexWeb.FlowLive.Edit do
       {:error, :limit_exceeded} ->
         {:noreply, put_flash(socket, :error, "Plan limit reached for AI generations.")}
 
+      {:error, :agent_busy} ->
+        {:noreply,
+         put_flash(socket, :error, "A request is already in progress. Wait a few seconds.")}
+
       {:error, :forbidden} ->
         {:noreply, put_flash(socket, :error, "Not authorized.")}
 
@@ -971,6 +1014,44 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   defp cancel_timer(nil), do: :ok
   defp cancel_timer(ref), do: Process.cancel_timer(ref)
+
+  defp cancel_flow_run(nil), do: {:error, :missing_run}
+
+  defp cancel_flow_run(run_id) do
+    case FlowConversations.get_run(run_id) do
+      nil -> {:error, :missing_run}
+      run -> FlowConversations.cancel_run(run)
+    end
+  end
+
+  defp assign_cancelled_chat(socket) do
+    canceled_msg = %{role: "system", content: "Agent run canceled."}
+
+    assign(socket,
+      chat_loading: false,
+      current_run_id: nil,
+      current_stream: nil,
+      current_stream_mode: nil,
+      chat_timeout_ref: nil,
+      chat_messages: cap_messages(socket.assigns.chat_messages ++ [canceled_msg])
+    )
+  end
+
+  defp assign_finished_chat(socket) do
+    assign(socket,
+      chat_loading: false,
+      current_run_id: nil,
+      current_stream: nil,
+      current_stream_mode: nil,
+      chat_timeout_ref: nil
+    )
+  end
+
+  defp unsubscribe_flow_run(nil), do: :ok
+
+  defp unsubscribe_flow_run(run_id) do
+    Phoenix.PubSub.unsubscribe(Blackboex.PubSub, "flow_agent:run:#{run_id}")
+  end
 
   # Accept broadcasts both when current_run_id is known (normal path) and when
   # it is still nil but a chat is in flight (race where :run_started hasn't
@@ -1050,6 +1131,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
           loading={@chat_loading}
           current_stream={@current_stream}
           current_stream_mode={@current_stream_mode}
+          cancelable={not is_nil(@current_run_id)}
           llm_configured?={@llm_configured?}
           configure_url={@configure_url}
         />

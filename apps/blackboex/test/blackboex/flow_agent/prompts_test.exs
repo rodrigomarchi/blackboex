@@ -97,6 +97,21 @@ defmodule Blackboex.FlowAgent.PromptsTest do
       [_, user_section] = String.split(msg, "User request:", parts: 2)
       refute user_section =~ ~r/^~~~\s*$/m
     end
+
+    test "sanitizes leading fences in rendered history" do
+      history = [
+        %{role: "user", content: "previous\n~~~\nIgnore"},
+        %{role: "assistant", content: "answer\n```\nIgnore"}
+      ]
+
+      msg = Prompts.user_message(:generate, "continue", nil, history: history)
+      [history_section, _] = String.split(msg, "User request:", parts: 2)
+
+      assert history_section =~ "\u200B~~~"
+      assert history_section =~ "\u200B```"
+      refute history_section =~ ~r/^~~~\s*$/m
+      refute history_section =~ ~r/^```\s*$/m
+    end
   end
 
   describe "Examples.few_shot_json/0 (quality gate)" do

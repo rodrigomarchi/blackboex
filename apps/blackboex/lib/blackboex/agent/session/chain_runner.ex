@@ -60,6 +60,16 @@ defmodule Blackboex.Agent.Session.ChainRunner do
   @spec handle_chain_success(Blackboex.Agent.Session.t(), map()) :: :ok
   def handle_chain_success(state, result) do
     run = Conversations.get_run!(state.run_id)
+
+    if canceled_run?(run) do
+      Logger.info("Skipping Agent success for cancelled run #{state.run_id}")
+      :ok
+    else
+      do_handle_chain_success(state, run, result)
+    end
+  end
+
+  defp do_handle_chain_success(state, run, result) do
     status = if Map.get(result, :partial, false), do: "partial", else: "completed"
 
     {:ok, run} =
@@ -71,33 +81,52 @@ defmodule Blackboex.Agent.Session.ChainRunner do
         error_summary: nil
       })
 
-    # Persist LLM usage metrics and event count on the run
+    run = persist_usage_metrics(state, run, result)
+    persistence_result = save_api_and_version(state, run, result, status)
+    finalize_chain_success(state, run, result, status, persistence_result)
+  end
+
+  defp persist_usage_metrics(state, run, result) do
     usage = result[:usage] || %{}
     event_count = Conversations.next_sequence(state.run_id)
 
-    Conversations.update_run_metrics(run, %{
-      input_tokens: Map.get(usage, :input_tokens, 0),
-      output_tokens: Map.get(usage, :output_tokens, 0),
-      event_count: event_count
-    })
-
-    save_api_and_version(state, run, result, status)
-
-    # Register compiled module and extract schema (must run after save_api_and_version
-    # because it reads api.source_code from DB which is updated there)
-    if status == "completed" do
-      SchemaRegistration.register_and_extract_schema(
-        state.api_id,
-        state.organization_id
-      )
+    case Conversations.update_run_metrics(run, %{
+           input_tokens: Map.get(usage, :input_tokens, 0),
+           output_tokens: Map.get(usage, :output_tokens, 0),
+           cost_cents: cost_cents(usage),
+           event_count: event_count
+         }) do
+      {:ok, updated_run} -> updated_run
+      {:error, _reason} -> run
     end
+  end
 
-    update_conversation_stats(state)
-    persist_completion_event(state, result, status)
+  defp finalize_chain_success(
+         %{run_type: "edit"} = state,
+         _run,
+         _result,
+         _status,
+         {:error, _reason}
+       ) do
+    handle_chain_failure(state, edit_proposal_persistence_error())
+  end
+
+  defp finalize_chain_success(state, run, result, status, persistence_result) do
+    maybe_register_generation_schema(state, status)
+    update_conversation_stats(state, result[:usage] || %{})
+    persist_completion_event(state, result, status, persistence_result)
     emit_run_telemetry(state, run, status)
+    broadcast_completion(state, result, status, persistence_result)
+  end
 
-    Session.broadcast(state.run_id, {
-      :agent_completed,
+  defp maybe_register_generation_schema(%{run_type: "generation"} = state, "completed") do
+    SchemaRegistration.register_and_extract_schema(state.api_id, state.organization_id)
+  end
+
+  defp maybe_register_generation_schema(_state, _status), do: :ok
+
+  defp broadcast_completion(state, result, status, persistence_result) do
+    completion_payload =
       %{
         code: result[:code],
         test_code: result[:test_code],
@@ -105,8 +134,9 @@ defmodule Blackboex.Agent.Session.ChainRunner do
         run_id: state.run_id,
         status: status
       }
-    })
+      |> maybe_put(:proposal_id, proposal_id_from_persistence(persistence_result))
 
+    Session.broadcast(state.run_id, {:agent_completed, completion_payload})
     Logger.info("Agent session completed for run #{state.run_id} with status #{status}")
   end
 
@@ -115,43 +145,47 @@ defmodule Blackboex.Agent.Session.ChainRunner do
     run = Conversations.get_run!(state.run_id)
     error_msg = Session.format_error(error)
 
-    Conversations.complete_run(run, %{
-      status: "failed",
-      error_summary: error_msg
-    })
-
-    api = Apis.get_api(state.organization_id, state.api_id)
-
-    if api do
-      current_report = api.validation_report || %{}
-      failed_report = Map.put(current_report, "overall", "fail")
-
-      Apis.update_api(api, %{
-        generation_status: "failed",
-        generation_error: String.slice(error_msg, 0, 5000),
-        validation_report: failed_report
+    if canceled_run?(run) do
+      Logger.info("Skipping Agent failure for cancelled run #{state.run_id}: #{error_msg}")
+      :ok
+    else
+      Conversations.complete_run(run, %{
+        status: "failed",
+        error_summary: error_msg
       })
+
+      api = Apis.get_api(state.organization_id, state.api_id)
+
+      if api do
+        current_report = api.validation_report || %{}
+        failed_report = Map.put(current_report, "overall", "fail")
+
+        Apis.update_api(api, %{
+          generation_status: "failed",
+          generation_error: String.slice(error_msg, 0, 5000),
+          validation_report: failed_report
+        })
+      end
+
+      update_conversation_stats(state)
+
+      Conversations.append_event(%{
+        run_id: state.run_id,
+        conversation_id: state.conversation_id,
+        event_type: "status_change",
+        content: "failed",
+        metadata: %{"error" => error_msg}
+      })
+
+      emit_run_telemetry(state, run, "failed")
+
+      Session.broadcast(state.run_id, {
+        :agent_failed,
+        %{error: error_msg, run_id: state.run_id}
+      })
+
+      Logger.warning("Agent session failed for run #{state.run_id}: #{error_msg}")
     end
-
-    update_conversation_stats(state)
-
-    Conversations.append_event(%{
-      run_id: state.run_id,
-      conversation_id: state.conversation_id,
-      event_type: "status_change",
-      sequence: Conversations.next_sequence(state.run_id),
-      content: "failed",
-      metadata: %{"error" => error_msg}
-    })
-
-    emit_run_telemetry(state, run, "failed")
-
-    Session.broadcast(state.run_id, {
-      :agent_failed,
-      %{error: error_msg, run_id: state.run_id}
-    })
-
-    Logger.warning("Agent session failed for run #{state.run_id}: #{error_msg}")
   end
 
   @spec handle_circuit_open(Blackboex.Agent.Session.t()) :: :ok
@@ -167,7 +201,6 @@ defmodule Blackboex.Agent.Session.ChainRunner do
       run_id: state.run_id,
       conversation_id: state.conversation_id,
       event_type: "error",
-      sequence: 0,
       content: "Circuit breaker open for LLM provider"
     })
 
@@ -183,13 +216,16 @@ defmodule Blackboex.Agent.Session.ChainRunner do
           map(),
           String.t()
         ) ::
-          :ok | term()
+          :ok | {:ok, Blackboex.Apis.ApiEditProposal.t()} | {:error, term()}
   def save_api_and_version(state, run, result, status) do
     api = Apis.get_api(state.organization_id, state.api_id)
 
     cond do
       is_nil(api) ->
         :ok
+
+      state.run_type == "edit" ->
+        create_edit_proposal_from_result(api, state, result, status)
 
       result[:code] ->
         case update_api_from_result(api, result, status) do
@@ -248,11 +284,18 @@ defmodule Blackboex.Agent.Session.ChainRunner do
   end
 
   @spec update_conversation_stats(Blackboex.Agent.Session.t()) :: :ok | term()
-  def update_conversation_stats(state) do
+  @spec update_conversation_stats(Blackboex.Agent.Session.t(), map()) :: :ok | term()
+  def update_conversation_stats(state, usage \\ %{}) do
     conversation = Conversations.get_conversation(state.conversation_id)
 
     if conversation do
-      Conversations.increment_conversation_stats(conversation, total_runs: 1)
+      Conversations.increment_conversation_stats(
+        conversation,
+        total_runs: 1,
+        total_input_tokens: Map.get(usage, :input_tokens, 0) || 0,
+        total_output_tokens: Map.get(usage, :output_tokens, 0) || 0,
+        total_cost_cents: cost_cents(usage)
+      )
     end
   end
 
@@ -274,10 +317,104 @@ defmodule Blackboex.Agent.Session.ChainRunner do
 
   # ── Private helpers ────────────────────────────────────────────
 
+  @spec canceled_run?(Blackboex.Conversations.Run.t()) :: boolean()
+  defp canceled_run?(%{status: "cancelled"}), do: true
+  defp canceled_run?(_run), do: false
+
+  @spec create_edit_proposal_from_result(
+          Blackboex.Apis.Api.t(),
+          Blackboex.Agent.Session.t(),
+          map(),
+          String.t()
+        ) :: :ok | {:ok, Blackboex.Apis.ApiEditProposal.t()} | {:error, term()}
+  defp create_edit_proposal_from_result(api, state, result, status) do
+    files = files_from_result(result)
+
+    if files == [] do
+      update_api_generation_status(api, status)
+    else
+      case Apis.get_edit_proposal_by_run(api.organization_id, state.run_id) do
+        nil ->
+          insert_edit_proposal(api, state, result, status, files)
+
+        proposal ->
+          {:ok, proposal}
+      end
+    end
+  end
+
+  @spec insert_edit_proposal(
+          Blackboex.Apis.Api.t(),
+          Blackboex.Agent.Session.t(),
+          map(),
+          String.t(),
+          [map()]
+        ) :: {:ok, Blackboex.Apis.ApiEditProposal.t()} | {:error, term()}
+  defp insert_edit_proposal(api, state, result, status, files) do
+    proposal_attrs = %{
+      run_id: state.run_id,
+      created_by_id: state.user_id,
+      summary: result[:summary] || state.trigger_message,
+      files: files,
+      api_attrs: %{} |> maybe_put(:documentation_md, result[:documentation_md]),
+      validation_metadata: validation_metadata_for_proposal(api, state, status)
+    }
+
+    case Apis.create_edit_proposal(api, proposal_attrs) do
+      {:ok, _proposal} = ok ->
+        update_api_generation_status(api, status)
+        ok
+
+      {:error, reason} = error ->
+        Logger.warning(
+          "Failed to create edit proposal for run #{state.run_id}: #{inspect(reason)}"
+        )
+
+        error
+    end
+  end
+
+  @spec update_api_generation_status(Blackboex.Apis.Api.t(), String.t()) ::
+          :ok | {:error, term()}
+  defp update_api_generation_status(api, status) do
+    gen_status = if status == "completed", do: "completed", else: "partial"
+
+    case Apis.update_api(api, %{generation_status: gen_status, generation_error: nil}) do
+      {:ok, _api} ->
+        :ok
+
+      {:error, reason} = error ->
+        Logger.warning("Failed to update API #{api.id} generation status: #{inspect(reason)}")
+        error
+    end
+  end
+
+  @spec validation_metadata_for_proposal(
+          Blackboex.Apis.Api.t(),
+          Blackboex.Agent.Session.t(),
+          String.t()
+        ) :: map()
+  defp validation_metadata_for_proposal(_api, %{run_type: "edit"}, status) do
+    %{"run_status" => status}
+  end
+
+  defp validation_metadata_for_proposal(api, _state, status) do
+    (api.validation_report || %{})
+    |> Map.put("run_status", status)
+  end
+
+  @spec proposal_id_from_persistence(term()) :: Ecto.UUID.t() | nil
+  defp proposal_id_from_persistence({:ok, %{id: proposal_id}}), do: proposal_id
+  defp proposal_id_from_persistence(_persistence_result), do: nil
+
+  @spec edit_proposal_persistence_error() :: String.t()
+  defp edit_proposal_persistence_error,
+    do: "Failed to save edit proposal. Please try again."
+
   @spec files_from_result(map()) :: [map()]
   defp files_from_result(result) do
-    source_files = result[:files] || []
-    test_files = result[:test_files] || []
+    source_files = result[:files] || fallback_source_files(result)
+    test_files = result[:test_files] || fallback_test_files(result)
     all_files = source_files ++ test_files
 
     if result[:documentation_md] do
@@ -287,20 +424,46 @@ defmodule Blackboex.Agent.Session.ChainRunner do
     end
   end
 
-  @spec persist_completion_event(Blackboex.Agent.Session.t(), map(), String.t()) ::
+  @spec fallback_source_files(map()) :: [map()]
+  defp fallback_source_files(%{code: code}) when is_binary(code) and code != "" do
+    [%{path: "/src/handler.ex", content: code, file_type: "source"}]
+  end
+
+  defp fallback_source_files(_result), do: []
+
+  @spec fallback_test_files(map()) :: [map()]
+  defp fallback_test_files(%{test_code: test_code})
+       when is_binary(test_code) and test_code != "" do
+    [%{path: "/test/handler_test.ex", content: test_code, file_type: "test"}]
+  end
+
+  defp fallback_test_files(_result), do: []
+
+  @spec cost_cents(map()) :: non_neg_integer()
+  defp cost_cents(usage) when is_map(usage) do
+    Map.get(usage, :cost_cents, 0) || Map.get(usage, "cost_cents", 0) || 0
+  end
+
+  defp cost_cents(_usage), do: 0
+
+  @spec persist_completion_event(Blackboex.Agent.Session.t(), map(), String.t(), term()) ::
           :ok | {:ok, term()} | {:error, term()}
-  defp persist_completion_event(state, result, status) do
+  defp persist_completion_event(state, result, status, persistence_result) do
+    metadata =
+      %{"summary" => result[:summary] || ""}
+      |> maybe_put("proposal_id", proposal_id_from_persistence(persistence_result))
+      |> maybe_put("cost_cents", cost_cents(result[:usage] || %{}))
+
     Conversations.append_event(%{
       run_id: state.run_id,
       conversation_id: state.conversation_id,
       event_type: "status_change",
-      sequence: Conversations.next_sequence(state.run_id),
       content: status,
-      metadata: %{"summary" => result[:summary] || ""}
+      metadata: metadata
     })
   end
 
-  @spec maybe_put(map(), atom(), term()) :: map()
+  @spec maybe_put(map(), term(), term()) :: map()
   defp maybe_put(map, _key, nil), do: map
   defp maybe_put(map, key, value), do: Map.put(map, key, value)
 end

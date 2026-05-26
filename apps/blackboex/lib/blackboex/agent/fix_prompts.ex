@@ -8,6 +8,11 @@ defmodule Blackboex.Agent.FixPrompts do
 
   alias Blackboex.LLM.PromptFragments
   alias Blackboex.LLM.PromptParsers
+  alias Blackboex.LLM.PromptSanitizer
+
+  @max_code_chars 30_000
+  @max_context_chars 5_000
+  @max_error_chars 10_000
 
   @spec fix_compilation(String.t(), String.t(), String.t()) :: {String.t(), String.t()}
   def fix_compilation(code, errors, context_log \\ "") do
@@ -48,13 +53,15 @@ defmodule Blackboex.Agent.FixPrompts do
     """
 
     context_section = build_context_section(context_log)
+    safe_errors = sanitize_error_text(errors)
+    safe_code = sanitize_code(code)
 
     prompt = """
     #{context_section}## Compilation Errors
-    #{errors}
+    #{safe_errors}
 
     ## Code to Fix
-    #{code}
+    #{safe_code}
     """
 
     {system, prompt}
@@ -93,13 +100,15 @@ defmodule Blackboex.Agent.FixPrompts do
     """
 
     context_section = build_context_section(context_log)
+    safe_issues = sanitize_error_text(issues)
+    safe_code = sanitize_code(code)
 
     prompt = """
     #{context_section}## Lint Issues
-    #{issues}
+    #{safe_issues}
 
     ## Code to Fix
-    #{code}
+    #{safe_code}
     """
 
     {system, prompt}
@@ -141,16 +150,72 @@ defmodule Blackboex.Agent.FixPrompts do
     """
 
     context_section = build_context_section(context_log)
+    safe_failures = sanitize_error_text(failures)
+    safe_code = sanitize_code(code)
+    safe_test_code = sanitize_code(test_code)
 
     prompt = """
     #{context_section}## Test Failures
-    #{failures}
+    #{safe_failures}
 
     ## Handler Code
-    #{code}
+    #{safe_code}
 
     ## Test Code
-    #{test_code}
+    #{safe_test_code}
+    """
+
+    {system, prompt}
+  end
+
+  @doc "Builds the prompt pair for fixing compilation errors in a multi-file API project."
+  @spec fix_multi_file_compilation([map()], String.t()) :: {String.t(), String.t()}
+  def fix_multi_file_compilation(files, error_text) when is_list(files) do
+    all_code =
+      files
+      |> Enum.map(&format_file_for_prompt/1)
+      |> Enum.join("\n\n")
+
+    safe_error_text = sanitize_error_text(error_text)
+
+    system = """
+    You are fixing compilation errors in a multi-file Elixir project.
+    The project has #{length(files)} source files.
+
+    #{PromptFragments.handler_rules()}
+    #{PromptFragments.allowed_and_prohibited_modules()}
+
+    Common fixes (do NOT repeat past mistakes — read the errors carefully):
+    - "blocked function: String.to_atom" / "String.to_existing_atom" / "List.to_atom" →
+      These are PERMANENTLY blocked by the security validator. NEVER substitute one
+      for another. Replace with a Map lookup or pattern matching.
+      WRONG: `String.to_existing_atom(key)`, `String.to_atom(key)`, `List.to_atom(chars)`
+      RIGHT: `case key do "foo" -> :foo; "bar" -> :bar; _ -> :unknown end`
+      RIGHT: `Map.get(%{"foo" => :foo, "bar" => :bar}, key, :unknown)`
+    - "defines disallowed module" → only Request, Response, Params allowed; inline the rest.
+    - "uses json()" / "references conn" → handler returns plain maps; no Plug helpers.
+    - "elsif" → does not exist in Elixir; use `cond do ... end` or pattern matching.
+
+    Return fixes using path-annotated SEARCH/REPLACE blocks:
+
+    <<<< /src/filename.ex
+    <<<<<<< SEARCH
+    (exact lines to find)
+    =======
+    (replacement lines)
+    >>>>>>> REPLACE
+
+    Only fix the files that have errors. Use the exact file paths shown.
+    """
+
+    prompt = """
+    ## Source Files
+    #{all_code}
+
+    ## Compilation Errors
+    #{safe_error_text}
+
+    Fix the errors using path-annotated SEARCH/REPLACE blocks.
     """
 
     {system, prompt}
@@ -179,10 +244,32 @@ defmodule Blackboex.Agent.FixPrompts do
   defp build_context_section(""), do: ""
 
   defp build_context_section(context_log) do
-    """
-    ## Pipeline History (what happened before this fix — do NOT repeat previous mistakes)
-    #{context_log}
+    safe_context = PromptSanitizer.sanitize(context_log, max_chars: @max_context_chars)
 
     """
+    ## Pipeline History (what happened before this fix — do NOT repeat previous mistakes)
+    #{safe_context}
+
+    """
+  end
+
+  defp sanitize_code(code), do: PromptSanitizer.sanitize(code, max_chars: @max_code_chars)
+
+  defp sanitize_error_text(text), do: PromptSanitizer.sanitize(text, max_chars: @max_error_chars)
+
+  defp format_file_for_prompt(file) when is_map(file) do
+    path = file_value(file, :path)
+    content = file_value(file, :content)
+
+    """
+    ### #{PromptSanitizer.sanitize(path, max_chars: 200)}
+    ```elixir
+    #{sanitize_code(content)}
+    ```
+    """
+  end
+
+  defp file_value(file, key) do
+    Map.get(file, key) || Map.get(file, Atom.to_string(key)) || ""
   end
 end

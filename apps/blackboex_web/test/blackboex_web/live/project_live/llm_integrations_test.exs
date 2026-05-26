@@ -5,7 +5,9 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrationsTest do
 
   @moduletag :liveview
 
+  alias Blackboex.LLM.Usage
   alias Blackboex.ProjectEnvVars
+  alias Blackboex.Repo
 
   setup [:register_and_log_in_user, :create_org]
   setup :set_mox_from_context
@@ -139,9 +141,14 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrationsTest do
       :ok
     end
 
-    test "shows 'Connection OK' on success", %{conn: conn, org: org, project: project} do
+    test "shows 'Connection OK' on success and records usage", %{
+      conn: conn,
+      org: org,
+      project: project,
+      user: user
+    } do
       expect(Blackboex.LLM.ClientMock, :generate_text, fn _prompt, _opts ->
-        {:ok, %{content: "pong", usage: %{}}}
+        {:ok, %{content: "pong", usage: %{input_tokens: 1, output_tokens: 1, cost_cents: 1}}}
       end)
 
       {:ok, view, _html} =
@@ -150,6 +157,24 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrationsTest do
       html = render_hook(view, "test_connection", %{})
 
       assert html =~ "Connection OK"
+
+      assert %Usage{
+               input_tokens: 1,
+               output_tokens: 1,
+               cost_cents: 1,
+               operation: "project_llm_integration_test",
+               project_id: project_id,
+               organization_id: organization_id,
+               user_id: user_id
+             } =
+               Repo.get_by(Usage,
+                 project_id: project.id,
+                 operation: "project_llm_integration_test"
+               )
+
+      assert project_id == project.id
+      assert organization_id == org.id
+      assert user_id == user.id
     end
 
     test "shows 'Invalid key' on 401", %{conn: conn, org: org, project: project} do

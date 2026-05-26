@@ -8,7 +8,9 @@ defmodule Blackboex.Agent.Session do
   3. Chain runs via Task.async_nolink (non-blocking)
   4. LangChain callbacks persist Events and broadcast PubSub
   5. Guardrails checked after each tool execution via callbacks
-  6. On submit_code: saves results, creates ApiVersion, updates Api
+  6. On submit_code:
+     - generation applies files, creates ApiVersion, updates Api
+     - edit creates a pending ApiEditProposal; accept applies files/version
   7. On failure/guardrail: saves partial results, marks run as failed/partial
   8. GenServer terminates after completion
   """
@@ -22,6 +24,8 @@ defmodule Blackboex.Agent.Session do
   alias Blackboex.Conversations
   alias Blackboex.LLM.CircuitBreaker
   alias Blackboex.Telemetry.Events
+
+  @llm_user_error "LLM request failed. Please try again."
 
   @type start_opts :: %{
           run_id: String.t(),
@@ -46,6 +50,7 @@ defmodule Blackboex.Agent.Session do
           current_code: String.t() | nil,
           current_tests: String.t() | nil,
           task_ref: reference() | nil,
+          task_pid: pid() | nil,
           timeout_timer: reference() | nil
         }
 
@@ -60,6 +65,7 @@ defmodule Blackboex.Agent.Session do
     :current_code,
     :current_tests,
     :task_ref,
+    :task_pid,
     :timeout_timer
   ]
 
@@ -124,7 +130,7 @@ defmodule Blackboex.Agent.Session do
   @impl true
   def handle_info({ref, {:ok, chain_result}}, %{task_ref: ref} = state) do
     Process.demonitor(ref, [:flush])
-    if state.timeout_timer, do: Process.cancel_timer(state.timeout_timer)
+    cancel_timer(state.timeout_timer)
     ChainRunner.handle_chain_success(state, chain_result)
     {:stop, :normal, state}
   end
@@ -132,14 +138,14 @@ defmodule Blackboex.Agent.Session do
   @impl true
   def handle_info({ref, {:error, error}}, %{task_ref: ref} = state) do
     Process.demonitor(ref, [:flush])
-    if state.timeout_timer, do: Process.cancel_timer(state.timeout_timer)
+    cancel_timer(state.timeout_timer)
     ChainRunner.handle_chain_failure(state, error)
     {:stop, :normal, state}
   end
 
   @impl true
   def handle_info({:DOWN, ref, :process, _pid, reason}, %{task_ref: ref} = state) do
-    if state.timeout_timer, do: Process.cancel_timer(state.timeout_timer)
+    cancel_timer(state.timeout_timer)
     ChainRunner.handle_chain_failure(state, {:crashed, reason})
     {:stop, :normal, state}
   end
@@ -148,6 +154,8 @@ defmodule Blackboex.Agent.Session do
   def handle_info(:task_timeout, state) do
     Logger.warning("Agent task timeout (7 min) for run #{state.run_id}, marking as failed")
     Events.emit_session_timeout(%{run_id: state.run_id})
+    cancel_timer(state.timeout_timer)
+    kill_task(state)
     ChainRunner.handle_chain_failure(state, "Agent task exceeded 7-minute timeout")
     {:stop, :normal, state}
   end
@@ -180,7 +188,7 @@ defmodule Blackboex.Agent.Session do
       end)
 
     timer_ref = Process.send_after(self(), :task_timeout, :timer.minutes(7))
-    {:noreply, %{state | task_ref: task.ref, timeout_timer: timer_ref}}
+    {:noreply, %{state | task_ref: task.ref, task_pid: task.pid, timeout_timer: timer_ref}}
   end
 
   @spec mark_run_as_running(Blackboex.Conversations.Run.t()) ::
@@ -195,10 +203,38 @@ defmodule Blackboex.Agent.Session do
   # ── Helpers ────────────────────────────────────────────────────
 
   @spec format_error(term()) :: String.t()
-  def format_error({:crashed, reason}), do: "Agent process crashed: #{inspect(reason)}"
-  def format_error(%{message: msg}) when is_binary(msg), do: msg
-  def format_error(error) when is_binary(error), do: error
-  def format_error(error), do: inspect(error)
+  def format_error({:crashed, reason}) do
+    Logger.warning("Agent process crashed: #{inspect(reason)}")
+    "Agent process failed. Please try again."
+  end
+
+  def format_error(%{message: msg}) when is_binary(msg), do: format_error(msg)
+
+  def format_error(error) when is_binary(error) do
+    if technical_error_string?(error), do: @llm_user_error, else: error
+  end
+
+  def format_error(error) do
+    Logger.warning("Agent unexpected error: #{inspect(error)}")
+    "Agent failed. Please try again."
+  end
+
+  defp technical_error_string?(error) do
+    String.starts_with?(error, ["LLM call failed:", "LLM stream failed:"]) or
+      String.contains?(error, ["%{", "#Ecto.", "#DBConnection.", "{:"])
+  end
+
+  defp cancel_timer(nil), do: :ok
+  defp cancel_timer(ref), do: Process.cancel_timer(ref)
+
+  # async_nolink tasks otherwise survive the Session after timeout and can keep
+  # LLM streams or DB resources open.
+  defp kill_task(%{task_pid: nil}), do: :ok
+
+  defp kill_task(%{task_pid: pid}) when is_pid(pid) do
+    if Process.alive?(pid), do: Process.exit(pid, :kill)
+    :ok
+  end
 
   @spec broadcast(String.t(), term()) :: :ok
   def broadcast(run_id, message) do

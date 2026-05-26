@@ -11,6 +11,7 @@ defmodule BlackboexWeb.Components.Editor.PageChatPanel do
     * `phx-submit="send_chat"` on the form (value under `"message"`)
     * `phx-change="chat_input_change"` on the form
     * `phx-click="new_chat"` on the header button
+    * `phx-click="cancel_chat"` on the header cancel button while a run is active
   """
 
   use BlackboexWeb, :html
@@ -29,6 +30,7 @@ defmodule BlackboexWeb.Components.Editor.PageChatPanel do
   attr :input, :string, default: ""
   attr :loading, :boolean, default: false
   attr :current_stream, :string, default: nil
+  attr :cancelable, :boolean, default: false
   attr :llm_configured?, :boolean, default: true
   attr :configure_url, :string, default: nil
 
@@ -57,6 +59,8 @@ defmodule BlackboexWeb.Components.Editor.PageChatPanel do
       input_disabled={@loading}
       submit_disabled={@loading}
       new_conversation_disabled={@loading || @messages == []}
+      show_cancel?={@loading and @cancelable}
+      cancel_event="cancel_chat"
     >
       <:timeline>
         <.basic_timeline

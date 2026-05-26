@@ -12,11 +12,11 @@ and applied atomically to `page.content`.
 | `Blackboex.PageAgent` | Facade — `start/3` picks `:generate` vs `:edit` from `page.content`, checks org-scope IDOR, enqueues `KickoffWorker`. |
 | `PageAgent.KickoffWorker` | Oban worker on queue `:page_agent`, `max_attempts: 1`, `unique: [keys: [:page_id], period: 30]`. Creates conversation + run + initial user-message event, broadcasts `:run_started`, starts `Session`. |
 | `PageAgent.Session` | GenServer — CircuitBreaker check → `Task.Supervisor.async_nolink` on `Blackboex.SandboxTaskSupervisor` → 3-minute timeout. Monitored via Registry `PageAgent.SessionRegistry`. |
-| `PageAgent.ChainRunner` | Runs the pipeline in the task; on success calls `Pages.record_ai_edit` to apply the edit and broadcasts `:run_completed`; on failure marks run failed and broadcasts `:run_failed`. |
-| `PageAgent.ContentPipeline` | Single LLM call via `Blackboex.LLM.Config.client()`. No validation/fix loops. Streams when a `token_callback` is provided. Extracts markdown via `ContentParser`. |
+| `PageAgent.ChainRunner` | Runs the pipeline in the task; on success calls `Pages.record_ai_edit` to apply the edit and broadcasts `:run_completed`; on failure marks run failed and broadcasts `:run_failed`; skips late success/failure persistence for canceled runs. |
+| `PageAgent.ContentPipeline` | Single guarded LLM call via `Blackboex.LLM.generate_text/2` or `stream_text/2`. No validation/fix loops. Streams when a `token_callback` is provided. Extracts markdown via `ContentParser` and returns token/cost metrics. |
 | `PageAgent.ContentParser` | Extracts the first `~~~markdown` / `~~~md` / `~~~` (or backtick fallback) fence; picks up an optional `Summary:` line for `summary`. Tilde fence avoids ambiguity with nested ` ```elixir ` code blocks inside the page content. |
 | `PageAgent.StreamManager` | Buffers LLM tokens in the process dictionary; flushes on 20+ chars or `\n` as `{:content_delta, %{delta, run_id}}` broadcasts. Also exposes `broadcast_run/2`, `broadcast_page/2`. |
-| `PageAgent.Prompts` | Dedicated system prompts (`:generate` and `:edit`) in English. Teaches the model to return CommonMark+GFM markdown, instructs preservation of tone/style on edit, truncates `content_before` at 30k chars. |
+| `PageAgent.Prompts` | Dedicated system prompts (`:generate` and `:edit`) in English. Teaches the model to return CommonMark+GFM markdown, instructs preservation of tone/style on edit, and uses `LLM.PromptSanitizer` for `content_before`, user messages, and rendered history. |
 
 ## Public API
 
@@ -62,6 +62,10 @@ becomes the run's `run_summary`. Failing to emit a fence yields an error
 - Session timeout: **3 minutes**.
 - Unique-job constraint on `page_id` for 30s prevents double-click spam.
 - `CircuitBreaker.allow?(:anthropic)` gates chain execution; on open, run fails.
+- `ContentPipeline` persists `llm_usage` through `LLM.Operation`; `ChainRunner` copies returned token/cost metrics into the run and conversation totals.
+- `PageConversations.cancel_run/1` marks runs `"canceled"`; late chain results must not update `page.content` after cancellation.
+- `Prompts.user_message/4` caps current content at 30k chars and neutralizes line-start
+  `~~~` / ```` ``` ```` fences in current content, user messages, and history.
 
 ## Applying the edit
 

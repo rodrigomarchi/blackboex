@@ -12,7 +12,7 @@ defmodule Blackboex.PlaygroundConversations.PlaygroundEvent do
 
   @type t :: %__MODULE__{}
 
-  @valid_event_types ~w(user_message assistant_message code_delta completed failed)
+  @valid_event_types ~w(user_message assistant_message code_delta completed failed canceled)
 
   @primary_key {:id, :binary_id, autogenerate: true}
   @foreign_key_type :binary_id

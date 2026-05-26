@@ -85,7 +85,6 @@ defmodule Blackboex.PageAgent.KickoffWorker do
            ),
          {:ok, _event} <-
            PageConversations.append_event(run, %{
-             sequence: 0,
              event_type: "user_message",
              content: ctx.trigger_message
            }) do

@@ -42,6 +42,7 @@ defmodule Blackboex.Apis.Api do
     belongs_to :user, Blackboex.Accounts.User, type: :id
 
     has_many :files, Blackboex.Apis.ApiFile
+    has_many :edit_proposals, Blackboex.Apis.ApiEditProposal
     has_one :conversation, Blackboex.Conversations.Conversation
 
     timestamps()

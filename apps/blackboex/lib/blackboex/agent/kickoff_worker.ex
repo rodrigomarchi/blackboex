@@ -22,6 +22,7 @@ defmodule Blackboex.Agent.KickoffWorker do
 
   alias Blackboex.Agent.Session
   alias Blackboex.Conversations
+  alias Blackboex.LogSanitizer
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: args}) do
@@ -70,7 +71,6 @@ defmodule Blackboex.Agent.KickoffWorker do
         run_id: run.id,
         conversation_id: conversation.id,
         event_type: "user_message",
-        sequence: 0,
         role: "user",
         content: trigger_message
       })
@@ -99,11 +99,13 @@ defmodule Blackboex.Agent.KickoffWorker do
         :ok
 
       {:error, reason} ->
-        Logger.error("Failed to start agent session for run #{run.id}: #{inspect(reason)}")
+        Logger.error(
+          "Failed to start agent session for run #{run.id}: #{LogSanitizer.sanitize(reason)}"
+        )
 
         Conversations.complete_run(run, %{
           status: "failed",
-          error_summary: "Failed to start agent session: #{inspect(reason)}"
+          error_summary: "Failed to start agent session. Please try again."
         })
 
         {:error, reason}

@@ -217,6 +217,38 @@ defmodule Blackboex.FlowConversationsTest do
     end
   end
 
+  describe "cancel_run/1" do
+    setup [:setup_conversation]
+
+    test "marks a running run as canceled", %{user: user, conversation: conv} do
+      run = flow_run_fixture(%{conversation: conv, user: user})
+      {:ok, run} = FlowConversations.mark_run_running(run)
+
+      assert {:ok, canceled} = FlowConversations.cancel_run(run)
+      assert canceled.status == "canceled"
+      assert canceled.error_message == "Canceled by user"
+      assert %DateTime{} = canceled.completed_at
+      assert is_integer(canceled.duration_ms)
+
+      assert [
+               %{
+                 event_type: "canceled",
+                 content: "Canceled by user",
+                 metadata: %{"status" => "canceled", "reason" => "user_cancelled"}
+               }
+             ] = FlowConversations.list_events(run.id)
+    end
+
+    test "does not overwrite a completed run", %{user: user, conversation: conv} do
+      run = flow_run_fixture(%{conversation: conv, user: user})
+      {:ok, run} = FlowConversations.mark_run_running(run)
+      {:ok, completed} = FlowConversations.complete_run(run, %{definition_after: %{}})
+
+      assert {:error, :terminal_run} = FlowConversations.cancel_run(completed)
+      assert Repo.reload!(completed).status == "completed"
+    end
+  end
+
   describe "append_event/2" do
     setup [:setup_conversation]
 
@@ -235,6 +267,38 @@ defmodule Blackboex.FlowConversationsTest do
                  event_type: "assistant_message",
                  content: "response"
                })
+    end
+
+    test "concurrent appends auto-assign contiguous unique sequence numbers",
+         %{user: user, conversation: conv} do
+      run = flow_run_fixture(%{conversation: conv, user: user})
+      parent = self()
+
+      results =
+        1..12
+        |> Task.async_stream(
+          fn index ->
+            Sandbox.allow(Blackboex.Repo, parent, self())
+
+            FlowConversations.append_event(run, %{
+              event_type: "user_message",
+              content: "event #{index}"
+            })
+          end,
+          max_concurrency: 12,
+          timeout: 5_000
+        )
+        |> Enum.map(fn {:ok, result} -> result end)
+
+      assert Enum.all?(results, &match?({:ok, _event}, &1))
+
+      sequences =
+        run.id
+        |> FlowConversations.list_events()
+        |> Enum.map(& &1.sequence)
+
+      assert sequences == Enum.to_list(0..11)
+      assert Map.fetch!(Repo.reload!(run), :event_count) == 12
     end
 
     test "unique constraint prevents duplicate (run_id, sequence)",

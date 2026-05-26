@@ -9,12 +9,13 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrations do
   Actions:
     * Save/update key (upsert via `ProjectEnvVars.put_llm_key/4`)
     * Remove key (`ProjectEnvVars.delete_llm_key/2`)
-    * Test connection — a short `generate_text` ping through the resolved
-      `Blackboex.LLM.Config.client_for_project/1` to surface
+    * Test connection — a short `Blackboex.LLM.generate_text/2` ping through
+      the guarded operation wrapper and the resolved project client to surface
       `:invalid_api_key`, `:rate_limited` or generic errors to the user.
   """
   use BlackboexWeb, :live_view
 
+  alias Blackboex.LLM
   alias Blackboex.LLM.Config, as: LLMConfig
   alias Blackboex.ProjectEnvVars
 
@@ -212,10 +213,12 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrations do
   end
 
   defp do_test_connection(socket, project) do
+    scope = socket.assigns.current_scope
+
     {state, message} =
       case LLMConfig.client_for_project(project.id) do
         {:ok, client, opts} ->
-          probe_connection(client, opts)
+          probe_connection(scope, project, client, opts)
 
         {:error, :not_configured} ->
           {:error, "Configure a key first."}
@@ -271,8 +274,10 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrations do
     end
   end
 
-  defp probe_connection(client, opts) do
-    case client.generate_text("ping", Keyword.merge(opts, max_tokens: 1)) do
+  @spec probe_connection(struct(), struct(), module(), keyword()) ::
+          {:ok, String.t()} | {:error, String.t()}
+  defp probe_connection(scope, project, client, opts) do
+    case LLM.generate_text("ping", probe_operation_opts(scope, project, client, opts)) do
       {:ok, _response} ->
         {:ok, "Connection OK"}
 
@@ -285,6 +290,23 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrations do
       {:error, _other} ->
         {:error, "Network error"}
     end
+  end
+
+  @spec probe_operation_opts(struct(), struct(), module(), keyword()) :: keyword()
+  defp probe_operation_opts(scope, project, client, opts) do
+    {:ok, provider} = LLMConfig.get_provider(:anthropic)
+
+    Keyword.merge(opts,
+      client: client,
+      max_tokens: 1,
+      model: provider.model,
+      operation: "project_llm_integration_test",
+      organization_id: scope.organization.id,
+      plan: :free,
+      project_id: project.id,
+      provider: provider.name,
+      user_id: scope.user.id
+    )
   end
 
   defp test_class(:ok), do: "text-emerald-700"

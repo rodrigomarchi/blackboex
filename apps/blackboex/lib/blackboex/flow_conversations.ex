@@ -177,6 +177,46 @@ defmodule Blackboex.FlowConversations do
     |> Repo.update()
   end
 
+  @spec cancel_run(FlowRun.t()) ::
+          {:ok, FlowRun.t()} | {:error, :terminal_run | Ecto.Changeset.t()}
+  def cancel_run(%FlowRun{status: "canceled"} = run), do: {:ok, run}
+
+  def cancel_run(%FlowRun{status: status}) when status in ["completed", "failed"],
+    do: {:error, :terminal_run}
+
+  def cancel_run(%FlowRun{} = run) do
+    transaction_result =
+      Repo.transaction(fn ->
+        now = DateTime.utc_now()
+        duration = DateTime.diff(now, run.started_at || now, :millisecond)
+
+        canceled =
+          run
+          |> FlowRun.completion_changeset(%{
+            status: "canceled",
+            error_message: "Canceled by user",
+            completed_at: now,
+            duration_ms: duration
+          })
+          |> update_or_rollback!()
+
+        canceled
+        |> append_event(%{
+          event_type: "canceled",
+          content: "Canceled by user",
+          metadata: %{"status" => "canceled", "reason" => "user_cancelled"}
+        })
+        |> unwrap_insert!()
+
+        canceled
+      end)
+
+    case transaction_result do
+      {:ok, canceled} -> {:ok, canceled}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
   @spec list_runs(String.t(), keyword()) :: [FlowRun.t()]
   def list_runs(conversation_id, opts \\ []) do
     limit = Keyword.get(opts, :limit, 50)
@@ -193,13 +233,68 @@ defmodule Blackboex.FlowConversations do
   def append_event(%FlowRun{id: run_id}, attrs) do
     attrs =
       attrs
-      |> Map.new()
-      |> Map.put_new_lazy(:sequence, fn -> next_sequence(run_id) end)
+      |> normalize_event_attrs()
       |> Map.put(:run_id, run_id)
 
+    append_event_with_locked_run(run_id, attrs)
+  end
+
+  defp append_event_with_locked_run(run_id, attrs) do
+    transaction_result =
+      Repo.transaction(fn ->
+        case run_id |> FlowConversationQueries.run_for_update() |> Repo.one() do
+          nil ->
+            attrs
+            |> Map.put_new(:sequence, 0)
+            |> insert_event()
+            |> unwrap_insert!()
+
+          %FlowRun{} = run ->
+            event_count = locked_event_count(run_id)
+            sequence = Map.get(attrs, :sequence) || max(run.event_count || 0, event_count)
+
+            event =
+              attrs
+              |> Map.put(:sequence, sequence)
+              |> insert_event()
+              |> unwrap_insert!()
+
+            next_event_count = Enum.max([run.event_count || 0, event_count, sequence + 1])
+
+            run
+            |> Ecto.Changeset.change(event_count: next_event_count)
+            |> Repo.update!()
+
+            event
+        end
+      end)
+
+    case transaction_result do
+      {:ok, event} -> {:ok, event}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp locked_event_count(run_id) do
+    run_id
+    |> FlowConversationQueries.event_count()
+    |> Repo.one() || 0
+  end
+
+  defp insert_event(attrs) do
     %FlowEvent{}
     |> FlowEvent.changeset(attrs)
     |> Repo.insert()
+  end
+
+  defp unwrap_insert!({:ok, event}), do: event
+  defp unwrap_insert!({:error, reason}), do: Repo.rollback(reason)
+
+  defp update_or_rollback!(changeset) do
+    case Repo.update(changeset) do
+      {:ok, struct} -> struct
+      {:error, reason} -> Repo.rollback(reason)
+    end
   end
 
   @spec list_events(String.t(), keyword()) :: [FlowEvent.t()]
@@ -268,8 +363,35 @@ defmodule Blackboex.FlowConversations do
 
   @spec next_sequence(String.t()) :: non_neg_integer()
   def next_sequence(run_id) do
-    run_id
-    |> FlowConversationQueries.event_count()
-    |> Repo.one() || 0
+    event_count = locked_event_count(run_id)
+
+    case Repo.get(FlowRun, run_id) do
+      %FlowRun{event_count: run_event_count} when is_integer(run_event_count) ->
+        max(run_event_count, event_count)
+
+      _other ->
+        event_count
+    end
+  end
+
+  @event_keys %{
+    "run_id" => :run_id,
+    "sequence" => :sequence,
+    "event_type" => :event_type,
+    "content" => :content,
+    "metadata" => :metadata
+  }
+
+  defp normalize_event_attrs(attrs) when is_map(attrs) do
+    Enum.reduce(attrs, %{}, fn
+      {key, value}, acc when is_binary(key) ->
+        case Map.fetch(@event_keys, key) do
+          {:ok, atom_key} -> Map.put(acc, atom_key, value)
+          :error -> acc
+        end
+
+      {key, value}, acc ->
+        Map.put(acc, key, value)
+    end)
   end
 end

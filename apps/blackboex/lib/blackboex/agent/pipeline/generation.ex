@@ -17,12 +17,16 @@ defmodule Blackboex.Agent.Pipeline.Generation do
   alias Blackboex.Docs.DocGenerator
   alias Blackboex.LLM.EditPrompts
   alias Blackboex.LLM.Prompts
+  alias Blackboex.LLM.PromptSanitizer
   alias Blackboex.Testing.TestGenerator
   alias Blackboex.Testing.TestPrompts
 
   @type broadcast_fn :: (term() -> :ok)
   @type file_entry :: %{path: String.t(), content: String.t(), file_type: String.t()}
   @type llm_ctx :: Budget.llm_ctx()
+  @llm_user_error "LLM request failed. Please try again."
+  @max_prompt_content_chars 30_000
+  @max_user_message_chars 10_000
 
   # ── Step 1: Generate Code ──────────────────────────────────────
 
@@ -39,8 +43,9 @@ defmodule Blackboex.Agent.Pipeline.Generation do
 
     template_type = Budget.template_atom(api.template_type)
     system = Prompts.generation_system_prompt(template_type)
+    safe_description = PromptSanitizer.sanitize(description, max_chars: @max_user_message_chars)
 
-    case Budget.guarded_llm_call(llm_ctx, description, system) do
+    case Budget.guarded_llm_call(llm_ctx, safe_description, system) do
       {:ok, content} ->
         code = CodeParser.extract_code(content)
 
@@ -55,8 +60,9 @@ defmodule Blackboex.Agent.Pipeline.Generation do
 
       {:error, reason} ->
         Budget.log_step("generate", :fail, reason)
-        broadcast.({:step_failed, %{step: :generating_code, error: reason}})
-        {:error, reason}
+        error = user_facing_error(reason)
+        broadcast.({:step_failed, %{step: :generating_code, error: error}})
+        {:error, error}
     end
   end
 
@@ -88,8 +94,9 @@ defmodule Blackboex.Agent.Pipeline.Generation do
 
       {:error, reason} ->
         Budget.log_step("edit_code", :fail, reason)
-        broadcast.({:step_failed, %{step: :generating_code, error: reason}})
-        {:error, reason}
+        error = user_facing_error(reason)
+        broadcast.({:step_failed, %{step: :generating_code, error: error}})
+        {:error, error}
     end
   end
 
@@ -112,17 +119,23 @@ defmodule Blackboex.Agent.Pipeline.Generation do
       broadcast.({:step_started, %{step: :generating_tests}})
       Budget.touch_run(run_id)
 
-      system = TestPrompts.edit_system_prompt(instruction)
+      safe_instruction = PromptSanitizer.sanitize(instruction, max_chars: @max_user_message_chars)
+      safe_code = PromptSanitizer.sanitize(code, max_chars: @max_prompt_content_chars)
+
+      safe_current_tests =
+        PromptSanitizer.sanitize(current_tests, max_chars: @max_prompt_content_chars)
+
+      system = TestPrompts.edit_system_prompt(safe_instruction)
 
       prompt = """
       ## Current Handler Code
       ```elixir
-      #{code}
+      #{safe_code}
       ```
 
       ## Current Test Code
       ```elixir
-      #{current_tests}
+      #{safe_current_tests}
       ```
 
       Return ONLY SEARCH/REPLACE blocks for the test changes needed.
@@ -176,13 +189,16 @@ defmodule Blackboex.Agent.Pipeline.Generation do
         if(tc, do: [token_callback: tc], else: [])
 
     case TestGenerator.generate_tests_for_code(code, api.template_type || "computation", gen_opts) do
-      {:ok, %{code: test_code}} ->
+      {:ok, %{code: test_code} = result} ->
+        Budget.accumulate_usage(result[:usage])
         broadcast.({:step_completed, %{step: :generating_tests, test_code: test_code}})
         {:ok, test_code}
 
       {:error, reason} ->
-        broadcast.({:step_failed, %{step: :generating_tests, error: inspect(reason)}})
-        {:error, "Test generation failed: #{inspect(reason)}"}
+        error = "Test generation failed. Please try again."
+        Budget.log_step("generate_tests", :fail, user_facing_error(reason))
+        broadcast.({:step_failed, %{step: :generating_tests, error: error}})
+        {:error, error}
     end
   end
 
@@ -258,8 +274,9 @@ defmodule Blackboex.Agent.Pipeline.Generation do
 
       {:error, reason} ->
         Budget.log_step("generate_handler", :fail, inspect(reason))
-        broadcast.({:step_failed, %{step: :generating_code, error: inspect(reason)}})
-        {:error, reason}
+        error = user_facing_error(reason)
+        broadcast.({:step_failed, %{step: :generating_code, error: error}})
+        {:error, error}
     end
   end
 
@@ -345,7 +362,14 @@ defmodule Blackboex.Agent.Pipeline.Generation do
 
     context =
       generated_so_far
-      |> Enum.map(fn f -> "### #{f["path"]}\n```elixir\n#{f["content"]}\n```" end)
+      |> Enum.map(fn f ->
+        safe_path = PromptSanitizer.sanitize(f["path"], max_chars: 200)
+
+        safe_content =
+          PromptSanitizer.sanitize(f["content"], max_chars: @max_prompt_content_chars)
+
+        "### #{safe_path}\n```elixir\n#{safe_content}\n```"
+      end)
       |> Enum.join("\n\n")
 
     system = Prompts.helper_file_system_prompt(description, context, path, file_desc)
@@ -378,8 +402,9 @@ defmodule Blackboex.Agent.Pipeline.Generation do
 
       {:error, reason} ->
         Budget.log_step("generate_helper", :fail, "#{path}: #{inspect(reason)}")
-        broadcast.({:step_failed, %{step: :generating_helpers, error: inspect(reason)}})
-        {:error, reason}
+        error = user_facing_error(reason)
+        broadcast.({:step_failed, %{step: :generating_helpers, error: error}})
+        {:error, error}
     end
   end
 
@@ -422,7 +447,9 @@ defmodule Blackboex.Agent.Pipeline.Generation do
            api.template_type || "computation",
            gen_opts
          ) do
-      {:ok, %{code: test_code}} ->
+      {:ok, %{code: test_code} = result} ->
+        Budget.accumulate_usage(result[:usage])
+
         test_files = [
           %{path: "/test/handler_test.ex", content: test_code, file_type: "test"}
         ]
@@ -431,8 +458,10 @@ defmodule Blackboex.Agent.Pipeline.Generation do
         {:ok, test_files}
 
       {:error, reason} ->
-        broadcast.({:step_failed, %{step: :generating_tests, error: inspect(reason)}})
-        {:error, "Test generation failed: #{inspect(reason)}"}
+        error = "Test generation failed. Please try again."
+        Budget.log_step("generate_tests", :fail, user_facing_error(reason))
+        broadcast.({:step_failed, %{step: :generating_tests, error: error}})
+        {:error, error}
     end
   end
 
@@ -461,9 +490,21 @@ defmodule Blackboex.Agent.Pipeline.Generation do
 
       {:error, reason} ->
         Budget.log_step("edit_files", :fail, inspect(reason))
-        broadcast.({:step_failed, %{step: :generating_code, error: inspect(reason)}})
-        {:error, reason}
+        error = user_facing_error(reason)
+        broadcast.({:step_failed, %{step: :generating_code, error: error}})
+        {:error, error}
     end
+  end
+
+  defp user_facing_error(reason) when is_binary(reason) do
+    if technical_error_string?(reason), do: @llm_user_error, else: reason
+  end
+
+  defp user_facing_error(_reason), do: "Agent failed. Please try again."
+
+  defp technical_error_string?(reason) do
+    String.starts_with?(reason, ["LLM call failed:", "LLM stream failed:"]) or
+      String.contains?(reason, ["%{", "#Ecto.", "#DBConnection.", "{:"])
   end
 
   @spec apply_path_annotated_edits([file_entry()], String.t()) :: [file_entry()]

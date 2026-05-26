@@ -3,6 +3,7 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
   use Oban.Testing, repo: Blackboex.Repo
 
   alias Blackboex.PlaygroundAgent.KickoffWorker
+  alias Blackboex.PlaygroundConversations
   alias Blackboex.Playgrounds
 
   @moduletag :liveview
@@ -83,6 +84,43 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
         worker: KickoffWorker,
         args: %{"playground_id" => playground.id, "trigger_message" => "write hello"}
       )
+    end
+
+    test "busy agent response shows stable message",
+         %{conn: conn, org: org, project: project, playground: playground, user: user} do
+      scope = %{user: user, organization: org}
+      assert {:ok, %Oban.Job{}} = Blackboex.PlaygroundAgent.start(playground, scope, "first")
+
+      {:ok, view, _} = live(conn, edit_path(org, project, playground))
+
+      view
+      |> element(~s(button[phx-click="switch_bottom_tab"][phx-value-tab="chat"]))
+      |> render_click()
+
+      html =
+        view
+        |> form("form[phx-submit='send_chat']", %{message: "second"})
+        |> render_submit()
+
+      assert html =~ "A request is already in progress"
+      refute html =~ ":agent_busy"
+    end
+
+    test "oversized message shows stable message",
+         %{conn: conn, org: org, project: project, playground: playground} do
+      {:ok, view, _} = live(conn, edit_path(org, project, playground))
+
+      view
+      |> element(~s(button[phx-click="switch_bottom_tab"][phx-value-tab="chat"]))
+      |> render_click()
+
+      html =
+        view
+        |> form("form[phx-submit='send_chat']", %{message: String.duplicate("a", 10_001)})
+        |> render_submit()
+
+      assert html =~ "Message is too long"
+      refute html =~ ":message_too_long"
     end
   end
 
@@ -216,6 +254,35 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
 
       html = render(view)
       assert html =~ "Agent failed: LLM failed"
+    end
+
+    test "cancel_chat cancels the active durable run and shows a stable message",
+         %{conn: conn, org: org, project: project, playground: playground, user: user} do
+      conv =
+        playground_conversation_fixture(%{
+          playground: playground,
+          user: user,
+          org: org,
+          project: project
+        })
+
+      run = playground_run_fixture(%{conversation: conv, user: user, status: "running"})
+
+      {:ok, view, _} = live(conn, edit_path(org, project, playground))
+
+      send(view.pid, {:run_started, %{run_id: run.id, run_type: "edit"}})
+
+      assert render(view) =~ "Agent thinking"
+      assert has_element?(view, ~s(button[phx-click="cancel_chat"]))
+
+      html =
+        view
+        |> element(~s(button[phx-click="cancel_chat"]))
+        |> render_click()
+
+      refute html =~ "Agent thinking"
+      assert html =~ "Agent run canceled."
+      assert PlaygroundConversations.get_run!(run.id).status == "canceled"
     end
   end
 end

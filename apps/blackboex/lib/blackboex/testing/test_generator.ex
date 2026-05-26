@@ -9,7 +9,7 @@ defmodule Blackboex.Testing.TestGenerator do
 
   alias Blackboex.Apis.Api
   alias Blackboex.Docs.OpenApiGenerator
-  alias Blackboex.LLM.Config
+  alias Blackboex.LLM
   alias Blackboex.Testing.TestPrompts
 
   @max_retries 3
@@ -29,8 +29,8 @@ defmodule Blackboex.Testing.TestGenerator do
       template_type: template_type,
       method: "POST",
       requires_auth: false,
-      organization_id: Ecto.UUID.generate(),
-      user_id: 0
+      organization_id: Keyword.get(opts, :organization_id),
+      user_id: Keyword.get(opts, :user_id)
     }
 
     generate_tests(api, Keyword.put(opts, :source_code, source_code))
@@ -45,42 +45,28 @@ defmodule Blackboex.Testing.TestGenerator do
     source_code = Keyword.get(opts, :source_code)
     prompt = TestPrompts.build_generation_prompt(api, openapi_spec, source_code)
     system = TestPrompts.system_prompt()
+    operation_opts = operation_opts(api, opts, system)
 
-    with {:ok, client, llm_opts} <- resolve_client(api, opts),
-         {:ok, response, usage} <- call_llm_and_normalize(client, prompt, system, opts, llm_opts),
+    with {:ok, response, usage} <- call_llm_and_normalize(prompt, opts, operation_opts),
          {:ok, code} <- TestPrompts.parse_response(response) do
-      validate_with_retry(code, system, client, llm_opts, opts, 0, usage)
+      validate_with_retry(code, system, opts, operation_opts, 0, usage)
     end
   end
 
-  defp call_llm_and_normalize(client, prompt, system, opts, llm_opts) do
-    case call_llm(client, prompt, system, opts, llm_opts) do
+  defp call_llm_and_normalize(prompt, opts, operation_opts) do
+    case call_llm(prompt, opts, operation_opts) do
       {:ok, response, usage} -> {:ok, response, usage}
       {:error, _reason} -> {:error, :generation_failed}
     end
   end
 
-  # Merges the API's `project_id` into opts so the shared
-  # `Config.resolve_client/1` helper can resolve the project-scoped key.
-  # Explicit `:client` / `:api_key` in opts still take precedence.
-  defp resolve_client(%Api{project_id: project_id}, opts) do
-    merged =
-      if is_binary(project_id) and is_nil(opts[:project_id]) do
-        Keyword.put(opts, :project_id, project_id)
-      else
-        opts
-      end
-
-    Config.resolve_client(merged)
-  end
-
-  defp validate_with_retry(_code, _system, _client, _llm_opts, _opts, attempt, _usage)
+  defp validate_with_retry(_code, _system, _opts, _operation_opts, attempt, _usage)
        when attempt >= @max_retries do
     Logger.debug("Test generation failed after #{@max_retries} retry attempts")
     {:error, :compile_error}
   end
 
-  defp validate_with_retry(code, system, client, llm_opts, opts, attempt, usage) do
+  defp validate_with_retry(code, system, opts, operation_opts, attempt, usage) do
     case Code.string_to_quoted(code) do
       {:ok, _ast} ->
         {:ok, %{code: code, usage: usage}}
@@ -93,40 +79,40 @@ defmodule Blackboex.Testing.TestGenerator do
         )
 
         retry_prompt = TestPrompts.build_retry_prompt(code, error_msg)
-        retry_from_llm(retry_prompt, system, client, llm_opts, opts, attempt, usage)
+        retry_from_llm(retry_prompt, system, opts, operation_opts, attempt, usage)
     end
   end
 
-  defp retry_from_llm(retry_prompt, system, client, llm_opts, opts, attempt, prev_usage) do
-    case call_llm(client, retry_prompt, system, opts, llm_opts) do
+  defp retry_from_llm(retry_prompt, system, opts, operation_opts, attempt, prev_usage) do
+    case call_llm(retry_prompt, opts, operation_opts) do
       {:ok, response, usage} ->
         merged = merge_usage(prev_usage, usage)
-        handle_retry_response(response, system, client, llm_opts, opts, attempt, merged)
+        handle_retry_response(response, system, opts, operation_opts, attempt, merged)
 
       {:error, _reason} ->
         {:error, :generation_failed}
     end
   end
 
-  defp handle_retry_response(response, system, client, llm_opts, opts, attempt, usage) do
+  defp handle_retry_response(response, system, opts, operation_opts, attempt, usage) do
     case TestPrompts.parse_response(response) do
       {:ok, fixed_code} ->
-        validate_with_retry(fixed_code, system, client, llm_opts, opts, attempt + 1, usage)
+        validate_with_retry(fixed_code, system, opts, operation_opts, attempt + 1, usage)
 
       {:error, :no_code_found} ->
         {:error, :compile_error}
     end
   end
 
-  defp call_llm(client, prompt, system, opts, llm_opts) do
+  defp call_llm(prompt, opts, operation_opts) do
     token_callback = Keyword.get(opts, :token_callback)
 
     if token_callback do
-      call_llm_streaming(client, prompt, system, token_callback, llm_opts)
+      call_llm_streaming(prompt, token_callback, operation_opts)
     else
-      case client.generate_text(prompt, Keyword.merge(llm_opts, system: system)) do
+      case LLM.generate_text(prompt, operation_opts) do
         {:ok, %{content: content} = response} ->
-          {:ok, content, Map.get(response, :usage, %{})}
+          {:ok, content, usage_from_operation(response)}
 
         {:error, reason} ->
           {:error, reason}
@@ -134,27 +120,12 @@ defmodule Blackboex.Testing.TestGenerator do
     end
   end
 
-  defp call_llm_streaming(client, prompt, system, token_callback, llm_opts) do
-    case client.stream_text(prompt, Keyword.merge(llm_opts, system: system)) do
-      {:ok, %ReqLLM.StreamResponse{} = response} ->
-        full =
-          response
-          |> ReqLLM.StreamResponse.tokens()
-          |> Enum.reduce("", fn token, acc ->
-            token_callback.(token)
-            acc <> token
-          end)
+  defp call_llm_streaming(prompt, token_callback, operation_opts) do
+    operation_opts = Keyword.put(operation_opts, :token_callback, token_callback)
 
-        {:ok, full, %{}}
-
-      {:ok, stream} ->
-        full =
-          Enum.reduce(stream, "", fn {:token, token}, acc ->
-            token_callback.(token)
-            acc <> token
-          end)
-
-        {:ok, full, %{}}
+    case LLM.stream_text(prompt, operation_opts) do
+      {:ok, %{content: content} = response} ->
+        {:ok, content, usage_from_operation(response)}
 
       {:error, reason} ->
         {:error, reason}
@@ -164,7 +135,34 @@ defmodule Blackboex.Testing.TestGenerator do
   defp merge_usage(prev, new) do
     %{
       input_tokens: Map.get(prev, :input_tokens, 0) + Map.get(new, :input_tokens, 0),
-      output_tokens: Map.get(prev, :output_tokens, 0) + Map.get(new, :output_tokens, 0)
+      output_tokens: Map.get(prev, :output_tokens, 0) + Map.get(new, :output_tokens, 0),
+      cost_cents: Map.get(prev, :cost_cents, 0) + Map.get(new, :cost_cents, 0)
+    }
+  end
+
+  defp operation_opts(%Api{} = api, opts, system) do
+    opts
+    |> Keyword.take([
+      :api_key,
+      :client,
+      :model,
+      :organization_id,
+      :plan,
+      :project_id,
+      :provider,
+      :user_id
+    ])
+    |> Keyword.put_new(:project_id, api.project_id)
+    |> Keyword.put_new(:organization_id, api.organization_id)
+    |> Keyword.put_new(:user_id, api.user_id)
+    |> Keyword.merge(system: system, operation: "test_generator")
+  end
+
+  defp usage_from_operation(response) do
+    %{
+      input_tokens: response.input_tokens,
+      output_tokens: response.output_tokens,
+      cost_cents: response.cost_cents
     }
   end
 end

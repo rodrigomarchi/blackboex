@@ -4,7 +4,7 @@ defmodule Blackboex.ApisFixtures do
   """
 
   alias Blackboex.Apis
-  alias Blackboex.Apis.{ApiKey, InvocationLog, MetricRollup}
+  alias Blackboex.Apis.{ApiEditProposal, ApiKey, InvocationLog, MetricRollup}
   alias Blackboex.Repo
 
   @doc """
@@ -95,6 +95,61 @@ defmodule Blackboex.ApisFixtures do
 
     api = api_fixture(%{user: user, org: org, project: project})
     %{org: org, api: api, project: project}
+  end
+
+  @doc """
+  Creates an API edit proposal for the given API.
+
+  Provide `:run` or the fixture will create an edit run in the API's conversation.
+  """
+  @spec api_edit_proposal_fixture(Blackboex.Apis.Api.t(), map()) :: ApiEditProposal.t()
+  def api_edit_proposal_fixture(api, attrs \\ %{}) do
+    user_id = attrs[:created_by_id] || attrs[:user_id] || api.user_id
+
+    conversation =
+      attrs[:conversation] ||
+        Blackboex.ConversationsFixtures.conversation_fixture(
+          api.id,
+          api.organization_id,
+          api.project_id
+        )
+
+    run =
+      attrs[:run] ||
+        Blackboex.ConversationsFixtures.run_fixture(%{
+          conversation_id: conversation.id,
+          api_id: api.id,
+          user_id: user_id,
+          organization_id: api.organization_id,
+          project_id: api.project_id,
+          run_type: "edit",
+          trigger_message: attrs[:summary] || "Edit API"
+        })
+
+    known_keys = [:conversation, :run, :user_id]
+    extra = Map.drop(attrs, known_keys)
+
+    {:ok, proposal} =
+      Apis.create_edit_proposal(
+        api,
+        Map.merge(
+          %{
+            run_id: run.id,
+            created_by_id: user_id,
+            summary: "Generated edit proposal",
+            files: [
+              %{
+                path: "/src/handler.ex",
+                content: "def handle(_), do: %{ok: true}",
+                file_type: "source"
+              }
+            ]
+          },
+          extra
+        )
+      )
+
+    proposal
   end
 
   @doc """

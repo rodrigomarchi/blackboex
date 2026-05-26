@@ -2,13 +2,19 @@ defmodule Blackboex.Agent.CodePipelineTest do
   use Blackboex.DataCase, async: false
 
   alias Blackboex.Agent.CodePipeline
+  alias Blackboex.Agent.Pipeline.Budget
   alias Blackboex.Apis
+  alias Blackboex.LLM.CircuitBreaker
+  alias Blackboex.LLM.Usage
 
   import Mox
 
   @moduletag :unit
 
   defp create_api_with_run(_context) do
+    CircuitBreaker.reset(:anthropic)
+    on_exit(fn -> CircuitBreaker.reset(:anthropic) end)
+
     {user, org} = user_and_org_fixture()
 
     {:ok, api} =
@@ -31,7 +37,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
         trigger_message: "test"
       })
 
-    %{api: api, run: run, org: org}
+    %{api: api, run: run, org: org, user: user}
   end
 
   # ── run_generation: LLM failure on first call ──────────────────
@@ -79,12 +85,77 @@ defmodule Blackboex.Agent.CodePipelineTest do
       assert_received {:broadcast, {:step_started, %{step: :generating_code}}}
       assert_received {:broadcast, {:step_failed, %{step: :generating_code, error: _}}}
     end
+
+    test "step_failed broadcast does not expose inspected LLM errors", %{api: api, run: run} do
+      test_pid = self()
+
+      Blackboex.LLM.ClientMock
+      |> stub(:stream_text, fn _prompt, _opts ->
+        {:error, %{provider: :anthropic, secret: "sk-test1234567890"}}
+      end)
+      |> stub(:generate_text, fn _prompt, _opts ->
+        {:error, %{provider: :anthropic, secret: "sk-test1234567890"}}
+      end)
+
+      broadcast = fn event -> send(test_pid, {:broadcast, event}) end
+
+      assert {:error, reason} =
+               CodePipeline.run_generation(api, "Create a handler",
+                 run_id: run.id,
+                 broadcast_fn: broadcast
+               )
+
+      assert reason == "LLM request failed. Please try again."
+      assert_received {:broadcast, {:step_failed, %{step: :generating_code, error: error}}}
+      assert error == "LLM request failed. Please try again."
+      refute error =~ "sk-"
+      refute error =~ "%{"
+    end
   end
 
   # ── guarded_llm_call: max calls exceeded ───────────────────────
 
   describe "max LLM calls guard" do
     setup [:create_api_with_run]
+
+    test "guarded calls go through the LLM operation wrapper and accumulate cost",
+         %{api: api, org: org, user: user} do
+      Budget.reset_counters()
+      provider = :"budget_test_#{System.unique_integer([:positive])}"
+      CircuitBreaker.reset(provider)
+      on_exit(fn -> CircuitBreaker.reset(provider) end)
+
+      Blackboex.LLM.ClientMock
+      |> stub(:stream_text, fn _prompt, _opts ->
+        {:error, :unexpected_stream}
+      end)
+      |> stub(:generate_text, fn _prompt, _opts ->
+        {:ok, %{content: "ok", usage: %{input_tokens: 2, output_tokens: 3, cost_cents: 4}}}
+      end)
+
+      llm_ctx =
+        {Blackboex.LLM.ClientMock,
+         [
+           project_id: api.project_id,
+           organization_id: org.id,
+           user_id: user.id,
+           operation: "api_agent",
+           plan: org.plan,
+           provider: provider,
+           model: "budget-test-model"
+         ]}
+
+      assert {:ok, "ok"} = Budget.guarded_llm_call(llm_ctx, "prompt", "system")
+
+      assert Budget.get_accumulated_usage() == %{
+               input_tokens: 2,
+               output_tokens: 3,
+               cost_cents: 4
+             }
+
+      usage = Repo.get_by!(Usage, operation: "api_agent", project_id: api.project_id)
+      assert usage.cost_cents == 4
+    end
 
     test "stops after exceeding max total LLM calls", %{api: api, run: run} do
       call_count = :counters.new(1, [:atomics])

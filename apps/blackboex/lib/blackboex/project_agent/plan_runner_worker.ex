@@ -12,13 +12,16 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorker do
     4. If there is none → `finalize_plan/2` (`:done` if all `:done`/`:skipped`,
        else `:partial` with the first failure reason).
     5. Otherwise →
-       a. Pre-generate a `child_run_id` UUID.
-       b. Enqueue the matching per-artifact `KickoffWorker` with
-          `%{"run_id" => child_run_id, ...}` so the worker uses the pre-known
-          run id when creating its DB row.
-       c. Mark the `PlanTask` `:running` with `child_run_id` so the
+       a. Resolve the task artifact in the current plan project.
+       b. Pre-generate a `child_run_id` UUID.
+       c. Lock the `PlanTask`, mark it `:running`, and enqueue the matching
+          per-artifact `KickoffWorker` with `%{"run_id" => child_run_id, ...}`
+          in one transaction.
+       d. Treat Oban unique conflicts as `agent_busy`; roll back the running
+          transition when the child job was not inserted.
+       e. Keep the committed `child_run_id` on the `PlanTask` so the
           `RecoveryWorker` can poll `*Conversations.get_run!/1` against it.
-       d. Touch the planner Run heartbeat and exit.
+       f. Touch the planner Run heartbeat and exit.
 
   **No PubSub subscription is made from this worker.** Advancement is driven
   by `Blackboex.ProjectAgent.RecoveryWorker` (poll-based, every 30s), which
@@ -28,6 +31,8 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorker do
   """
 
   use Oban.Worker, queue: :project_orchestration, max_attempts: 3
+
+  import Ecto.Query, only: [from: 2]
 
   require Logger
 
@@ -185,8 +190,7 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorker do
 
   @spec dispatch_next(Plan.t(), PlanTask.t()) :: :ok | {:error, term()}
   defp dispatch_next(plan, task) do
-    with {:ok, child_run_id} <- enqueue_child(plan, task),
-         {:ok, _running_task} <- Plans.mark_task_running(task, child_run_id) do
+    with {:ok, _dispatch} <- dispatch_child(plan, task) do
       _ = Budget.touch_run(plan.run_id)
 
       _ =
@@ -210,33 +214,75 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorker do
           "PlanRunnerWorker: failed to dispatch task #{task.id} (#{task.artifact_type}/#{task.action}): #{inspect(reason)}"
         )
 
-        _ = Plans.mark_task_failed(task, "dispatch_failed: #{inspect(reason)}")
+        _ = Plans.mark_task_failed(task, dispatch_error_message(reason))
         # Re-enqueue ourselves so finalize_plan/2 fires next pass.
         _ = Oban.insert(__MODULE__.new(%{"plan_id" => plan.id}))
         :ok
     end
   end
 
+  @spec dispatch_error_message(term()) :: String.t()
+  defp dispatch_error_message(:agent_busy), do: "agent_busy"
+  defp dispatch_error_message(:invalid_artifact_scope), do: "invalid_artifact_scope"
+  defp dispatch_error_message({:invalid_artifact_scope, _type, _id}), do: "invalid_artifact_scope"
+  defp dispatch_error_message(_reason), do: "dispatch_failed"
+
   # ── Real dispatch ──────────────────────────────────────────────
   #
   # Dispatches the matching per-artifact KickoffWorker.
   # Strategy:
-  #   1. Pre-generate a child_run_id UUID.
-  #   2. Build KickoffWorker args that include `run_id: child_run_id`.
-  #   3. Insert the Oban job via `Oban.insert!/2`.
+  #   1. Resolve create/edit targets inside the plan project.
+  #   2. Pre-generate a child_run_id UUID.
+  #   3. Lock the pending PlanTask and mark it running.
+  #   4. Build KickoffWorker args that include `run_id: child_run_id`.
+  #   5. Insert the Oban job via `Oban.insert/2` and reject conflicts.
   #
   # The child KickoffWorker uses the pre-supplied run_id when creating its DB
   # Run row (see each worker's `perform/1` — they accept an optional "run_id"
-  # arg and use it as `%RunStruct{id: run_id}` before `Repo.insert`). This
-  # guarantees `task.child_run_id` matches the actual DB row that the
-  # RecoveryWorker queries via `*Conversations.get_run!/1`.
-  @spec enqueue_child(Plan.t(), PlanTask.t()) :: {:ok, Ecto.UUID.t()} | {:error, term()}
-  defp enqueue_child(plan, %PlanTask{} = task) do
+  # arg and use it as `%RunStruct{id: run_id}` before `Repo.insert`).
+  #
+  # The task transition and child job insertion run in one transaction. If Oban
+  # reports a unique conflict or any child enqueue step fails, the `running`
+  # transition is rolled back before the task is marked failed.
+  @spec dispatch_child(Plan.t(), PlanTask.t()) ::
+          {:ok, %{child_run_id: Ecto.UUID.t(), task: PlanTask.t(), job: Oban.Job.t()}}
+          | {:error, term()}
+  defp dispatch_child(plan, %PlanTask{} = task) do
     child_run_id = Ecto.UUID.generate()
 
-    with {:ok, ctx} <- load_dispatch_context(plan),
-         {:ok, _job} <- do_enqueue(task, child_run_id, ctx) do
-      {:ok, child_run_id}
+    with {:ok, ctx} <- load_dispatch_context(plan) do
+      Repo.transaction(fn -> run_dispatch_transaction(task, child_run_id, ctx) end)
+    end
+  end
+
+  @spec run_dispatch_transaction(PlanTask.t(), Ecto.UUID.t(), map()) ::
+          %{child_run_id: Ecto.UUID.t(), task: PlanTask.t(), job: Oban.Job.t()} | no_return()
+  defp run_dispatch_transaction(task, child_run_id, ctx) do
+    case do_dispatch_transaction(task, child_run_id, ctx) do
+      {:ok, dispatch} -> dispatch
+      {:error, reason} -> Repo.rollback(reason)
+    end
+  end
+
+  @spec do_dispatch_transaction(PlanTask.t(), Ecto.UUID.t(), map()) ::
+          {:ok, %{child_run_id: Ecto.UUID.t(), task: PlanTask.t(), job: Oban.Job.t()}}
+          | {:error, term()}
+  defp do_dispatch_transaction(task, child_run_id, ctx) do
+    with {:ok, running_task} <- mark_task_running_locked(task.id, child_run_id),
+         {:ok, job} <- do_enqueue(running_task, child_run_id, ctx) do
+      {:ok, %{child_run_id: child_run_id, task: running_task, job: job}}
+    end
+  end
+
+  @spec mark_task_running_locked(Ecto.UUID.t(), Ecto.UUID.t()) ::
+          {:ok, PlanTask.t()} | {:error, term()}
+  defp mark_task_running_locked(task_id, child_run_id) do
+    query = from(t in PlanTask, where: t.id == ^task_id, lock: "FOR UPDATE")
+
+    case Repo.one(query) do
+      %PlanTask{status: "pending"} = task -> Plans.mark_task_running(task, child_run_id)
+      %PlanTask{} -> {:error, :task_not_pending}
+      nil -> {:error, :task_not_found}
     end
   end
 
@@ -307,7 +353,7 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorker do
         "run_id" => child_run_id
       }
 
-      {:ok, Oban.insert!(AgentKickoffWorker.new(args))}
+      insert_child_job(AgentKickoffWorker.new(args))
     end
   rescue
     e -> {:error, Exception.message(e)}
@@ -337,7 +383,7 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorker do
         "run_id" => child_run_id
       }
 
-      {:ok, Oban.insert!(FlowKickoffWorker.new(args))}
+      insert_child_job(FlowKickoffWorker.new(args))
     end
   rescue
     e -> {:error, Exception.message(e)}
@@ -348,21 +394,18 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorker do
            artifact_type: "page",
            action: action,
            target_artifact_id: artifact_id,
-           params: params,
            title: title
          } = task,
          child_run_id,
          ctx
        ) do
-    org_id = Map.get(params || %{}, "organization_id") || ctx.organization_id
     run_type = if action == "edit", do: "edit", else: "generate"
     trigger = build_trigger(task)
 
-    with {:ok, page_id} <-
-           resolve_artifact_id(:page, artifact_id, action, title, %{ctx | organization_id: org_id}) do
+    with {:ok, page_id} <- resolve_artifact_id(:page, artifact_id, action, title, ctx) do
       args = %{
         "page_id" => page_id,
-        "organization_id" => org_id,
+        "organization_id" => ctx.organization_id,
         "project_id" => ctx.project_id,
         "user_id" => ctx.user_id,
         "run_type" => run_type,
@@ -370,7 +413,7 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorker do
         "run_id" => child_run_id
       }
 
-      {:ok, Oban.insert!(PageKickoffWorker.new(args))}
+      insert_child_job(PageKickoffWorker.new(args))
     end
   rescue
     e -> {:error, Exception.message(e)}
@@ -400,7 +443,7 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorker do
         "run_id" => child_run_id
       }
 
-      {:ok, Oban.insert!(PlaygroundKickoffWorker.new(args))}
+      insert_child_job(PlaygroundKickoffWorker.new(args))
     end
   rescue
     e -> {:error, Exception.message(e)}
@@ -412,12 +455,27 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorker do
 
   # ── Artifact resolution for :create tasks ─────────────────────
   #
-  # For :edit tasks, the artifact must already exist (target_artifact_id is set).
+  # For :edit tasks, the artifact must already exist in the plan project.
   # For :create tasks, target_artifact_id is nil — we create the artifact now
-  # so the child KickoffWorker has a real ID to work with.
+  # inside the plan project so the child KickoffWorker has a real ID to work with.
+  @spec insert_child_job(Ecto.Changeset.t()) :: {:ok, Oban.Job.t()} | {:error, term()}
+  defp insert_child_job(changeset) do
+    case Oban.insert(changeset) do
+      {:ok, %Oban.Job{conflict?: true}} -> {:error, :agent_busy}
+      {:ok, %Oban.Job{} = job} -> {:ok, job}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
   @spec resolve_artifact_id(atom(), Ecto.UUID.t() | nil, String.t(), String.t(), map()) ::
           {:ok, Ecto.UUID.t()} | {:error, term()}
-  defp resolve_artifact_id(_type, id, _action, _title, _ctx) when is_binary(id), do: {:ok, id}
+  defp resolve_artifact_id(type, id, "edit", _title, ctx) when is_binary(id) do
+    validate_artifact_scope(type, id, ctx)
+  end
+
+  defp resolve_artifact_id(type, id, "create", _title, _ctx) when is_binary(id) do
+    {:error, {:unexpected_artifact_id, type, id}}
+  end
 
   defp resolve_artifact_id(:api, nil, "create", title, ctx) do
     case Apis.create_api(%{
@@ -435,7 +493,8 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorker do
     case Flows.create_flow(%{
            name: title,
            organization_id: ctx.organization_id,
-           project_id: ctx.project_id
+           project_id: ctx.project_id,
+           user_id: ctx.user_id
          }) do
       {:ok, flow} -> {:ok, flow.id}
       {:error, reason} -> {:error, {:create_flow_failed, reason}}
@@ -469,6 +528,40 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorker do
   defp resolve_artifact_id(type, nil, action, _title, _ctx) do
     {:error, {:missing_artifact_id, type, action}}
   end
+
+  @spec validate_artifact_scope(atom(), Ecto.UUID.t(), map()) ::
+          {:ok, Ecto.UUID.t()} | {:error, term()}
+  defp validate_artifact_scope(:api, api_id, ctx) do
+    ctx.organization_id
+    |> Apis.get_api(api_id)
+    |> validate_artifact_project(:api, api_id, ctx.project_id)
+  end
+
+  defp validate_artifact_scope(:flow, flow_id, ctx) do
+    ctx.organization_id
+    |> Flows.get_flow(flow_id)
+    |> validate_artifact_project(:flow, flow_id, ctx.project_id)
+  end
+
+  defp validate_artifact_scope(:page, page_id, ctx) do
+    ctx.organization_id
+    |> Pages.get_for_org(page_id)
+    |> validate_artifact_project(:page, page_id, ctx.project_id)
+  end
+
+  defp validate_artifact_scope(:playground, playground_id, ctx) do
+    ctx.organization_id
+    |> Playgrounds.get_for_org(playground_id)
+    |> validate_artifact_project(:playground, playground_id, ctx.project_id)
+  end
+
+  @spec validate_artifact_project(struct() | nil, atom(), Ecto.UUID.t(), Ecto.UUID.t()) ::
+          {:ok, Ecto.UUID.t()} | {:error, term()}
+  defp validate_artifact_project(%{id: id, project_id: project_id}, _type, id, project_id),
+    do: {:ok, id}
+
+  defp validate_artifact_project(_artifact, type, id, _project_id),
+    do: {:error, {:invalid_artifact_scope, type, id}}
 
   @spec org_id_from_project(Ecto.UUID.t()) :: String.t() | nil
   defp org_id_from_project(project_id) do

@@ -9,7 +9,7 @@ defmodule Blackboex.Docs.DocGenerator do
   alias Blackboex.Apis.Api
   alias Blackboex.Docs.DocPrompts
   alias Blackboex.Docs.OpenApiGenerator
-  alias Blackboex.LLM.Config
+  alias Blackboex.LLM
 
   @spec generate(Api.t(), keyword()) ::
           {:ok, %{doc: String.t(), usage: map()}}
@@ -21,33 +21,19 @@ defmodule Blackboex.Docs.DocGenerator do
     system = DocPrompts.system_prompt()
     token_callback = Keyword.get(opts, :token_callback)
 
-    with {:ok, client, llm_opts} <- resolve_client(api, opts) do
-      if token_callback do
-        generate_streaming(client, prompt, system, token_callback, llm_opts)
-      else
-        generate_batch(client, prompt, system, llm_opts)
-      end
+    operation_opts = operation_opts(api, opts, system)
+
+    if token_callback do
+      generate_streaming(prompt, token_callback, operation_opts)
+    else
+      generate_batch(prompt, operation_opts)
     end
   end
 
-  # Merges the API's `project_id` into opts so the shared
-  # `Config.resolve_client/1` helper can resolve the project-scoped key.
-  # Explicit `:client` / `:api_key` in opts still take precedence.
-  defp resolve_client(%Api{project_id: project_id}, opts) do
-    merged =
-      if is_binary(project_id) and is_nil(opts[:project_id]) do
-        Keyword.put(opts, :project_id, project_id)
-      else
-        opts
-      end
-
-    Config.resolve_client(merged)
-  end
-
-  defp generate_batch(client, prompt, system, llm_opts) do
-    case client.generate_text(prompt, Keyword.merge(llm_opts, system: system)) do
+  defp generate_batch(prompt, operation_opts) do
+    case LLM.generate_text(prompt, operation_opts) do
       {:ok, %{content: content} = response} ->
-        {:ok, %{doc: String.trim(content), usage: Map.get(response, :usage, %{})}}
+        {:ok, %{doc: String.trim(content), usage: usage_from_operation(response)}}
 
       {:error, reason} ->
         Logger.debug("Doc generation failed: #{inspect(reason)}")
@@ -55,31 +41,42 @@ defmodule Blackboex.Docs.DocGenerator do
     end
   end
 
-  defp generate_streaming(client, prompt, system, token_callback, llm_opts) do
-    case client.stream_text(prompt, Keyword.merge(llm_opts, system: system)) do
-      {:ok, %ReqLLM.StreamResponse{} = response} ->
-        full =
-          response
-          |> ReqLLM.StreamResponse.tokens()
-          |> Enum.reduce("", fn token, acc ->
-            token_callback.(token)
-            acc <> token
-          end)
+  defp generate_streaming(prompt, token_callback, operation_opts) do
+    operation_opts = Keyword.put(operation_opts, :token_callback, token_callback)
 
-        {:ok, %{doc: String.trim(full), usage: %{}}}
-
-      {:ok, stream} ->
-        full =
-          Enum.reduce(stream, "", fn {:token, token}, acc ->
-            token_callback.(token)
-            acc <> token
-          end)
-
-        {:ok, %{doc: String.trim(full), usage: %{}}}
+    case LLM.stream_text(prompt, operation_opts) do
+      {:ok, %{content: content} = response} ->
+        {:ok, %{doc: String.trim(content), usage: usage_from_operation(response)}}
 
       {:error, reason} ->
         Logger.debug("Doc generation streaming failed: #{inspect(reason)}")
         {:error, :generation_failed}
     end
+  end
+
+  defp operation_opts(%Api{} = api, opts, system) do
+    opts
+    |> Keyword.take([
+      :api_key,
+      :client,
+      :model,
+      :organization_id,
+      :plan,
+      :project_id,
+      :provider,
+      :user_id
+    ])
+    |> Keyword.put_new(:project_id, api.project_id)
+    |> Keyword.put_new(:organization_id, api.organization_id)
+    |> Keyword.put_new(:user_id, api.user_id)
+    |> Keyword.merge(system: system, operation: "doc_generator")
+  end
+
+  defp usage_from_operation(response) do
+    %{
+      input_tokens: response.input_tokens,
+      output_tokens: response.output_tokens,
+      cost_cents: response.cost_cents
+    }
   end
 end

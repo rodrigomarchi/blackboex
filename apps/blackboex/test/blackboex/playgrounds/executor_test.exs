@@ -116,6 +116,11 @@ defmodule Blackboex.Playgrounds.ExecutorTest do
     test "allows basic arithmetic and data structures" do
       assert {:ok, _} = Executor.execute("[1, 2, 3] |> Enum.sum()")
     end
+
+    test "keeps playground-specific helper modules allowed" do
+      assert {:ok, output} = Executor.execute("Blackboex.Playgrounds.Http")
+      assert output =~ "Blackboex.Playgrounds.Http"
+    end
   end
 
   describe "execute/3 env bindings" do

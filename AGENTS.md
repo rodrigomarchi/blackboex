@@ -46,12 +46,15 @@ infra/                — Docker, deployment
 ### Security
 - `Blackboex.LLM.SecurityConfig` is the SINGLE source for allowed/prohibited modules
 - Never duplicate these lists. Always reference `SecurityConfig`
+- Exception: `Blackboex.Playgrounds.Executor.allowed_modules/0` is an explicitly
+  documented playground-specific allowlist because playground scripts allow
+  interactive `IO` and helper modules that generated API handlers cannot use.
 
 ## Sub-AGENTS.md Index
 
 - `apps/blackboex/AGENTS.md` — Domain contexts, public APIs, invariants
 - `apps/blackboex/lib/blackboex/accounts/AGENTS.md` — Auth, Scope, UserToken, UserQueries
-- `apps/blackboex/lib/blackboex/apis/AGENTS.md` — Core entity, sub-contexts, lifecycle, Registry
+- `apps/blackboex/lib/blackboex/apis/AGENTS.md` — Core entity, sub-contexts, lifecycle, edit proposals, Registry
 - `apps/blackboex/lib/blackboex/flows/AGENTS.md` — Visual workflow flows, Drawflow editor, CRUD
 - `apps/blackboex/lib/blackboex/agent/AGENTS.md` — AI agent facade, Pipeline.*, Session.*
 - `apps/blackboex/lib/blackboex/code_gen/AGENTS.md` — Compiler, sandbox, DiffEngine
@@ -121,7 +124,7 @@ make lint.js      # JavaScript ESLint + format check
 ```
 Agent ──→ CodeGen, LLM, Conversations, Apis, Testing, Docs
 CodeGen ──→ LLM
-Apis ──→ CodeGen.Compiler, Audit
+Apis ──→ CodeGen.Compiler, Audit, Conversations (edit proposal run validation)
 Accounts ──→ Organizations (creates personal org on registration)
 ```
 
@@ -131,7 +134,7 @@ A first-run setup wizard at `/setup` (`apps/blackboex_web/lib/blackboex_web/live
 
 ## Key Data Flows
 
-**1. Agent Generation:** User message → `Agent.start_generation/3` → Oban `KickoffWorker` → `Agent.Session` GenServer → `Agent.Pipeline.*` (2-4 LLM calls) → `Conversations` event persistence → PubSub broadcast → LiveView update
+**1. Agent Generation:** Scoped user message → `Agent.start_generation/3` → Oban `KickoffWorker` → `Agent.Session` GenServer → `Agent.Pipeline.*` (2-4 LLM calls) → `Conversations` event persistence → PubSub broadcast → LiveView update
 
 **2. API Invocation:** HTTP `POST /api/*` → `DynamicApiRouter` → `ApiAuth` (key verification) → `RateLimiter` (4 layers) → Sandbox execution → JSON response
 

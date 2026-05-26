@@ -32,6 +32,7 @@ defmodule Blackboex.PageConversations.PageRun do
     field :input_tokens, :integer, default: 0
     field :output_tokens, :integer, default: 0
     field :cost_cents, :integer, default: 0
+    field :event_count, :integer, default: 0
     field :duration_ms, :integer
 
     field :started_at, :utc_datetime_usec

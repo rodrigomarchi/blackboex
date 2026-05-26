@@ -37,6 +37,9 @@ defmodule BlackboexWeb.Components.Editor.Chat.Panel do
   attr :new_conversation_value_action, :string, default: nil
   attr :new_conversation_disabled, :boolean, default: false
   attr :new_conversation_label, :string, default: "New conversation"
+  attr :show_cancel?, :boolean, default: false
+  attr :cancel_event, :string, default: nil
+  attr :cancel_label, :string, default: "Cancel"
   attr :class, :any, default: nil
 
   slot :composer_before
@@ -53,17 +56,29 @@ defmodule BlackboexWeb.Components.Editor.Chat.Panel do
         <.section_heading icon={@icon} icon_class="size-4 text-primary" compact>
           {@title}
         </.section_heading>
-        <.button
-          :if={@show_new_conversation?}
-          variant="ghost-muted"
-          size="compact"
-          phx-click={@new_conversation_event}
-          phx-value-action={@new_conversation_value_action}
-          disabled={@new_conversation_disabled}
-          class="px-0"
-        >
-          {@new_conversation_label}
-        </.button>
+        <div class="flex items-center gap-2">
+          <.button
+            :if={@show_cancel? and is_binary(@cancel_event)}
+            type="button"
+            variant="outline-destructive"
+            size="compact"
+            phx-click={@cancel_event}
+            class="gap-1"
+          >
+            <.icon name="hero-x-mark" class="size-3" /> {@cancel_label}
+          </.button>
+          <.button
+            :if={@show_new_conversation?}
+            variant="ghost-muted"
+            size="compact"
+            phx-click={@new_conversation_event}
+            phx-value-action={@new_conversation_value_action}
+            disabled={@new_conversation_disabled}
+            class="px-0"
+          >
+            {@new_conversation_label}
+          </.button>
+        </div>
       </div>
 
       <div class="min-h-0 flex-1 overflow-y-auto" id={@timeline_id} phx-hook="ChatAutoScroll">

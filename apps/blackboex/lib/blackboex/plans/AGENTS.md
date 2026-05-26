@@ -144,7 +144,7 @@ Forbidden edits (each surfaces a `violation/0`):
 
 ## SPIKE outcome (typed plan emission backend)
 
-**Decision: PASS — M5 commits to `ReqLLM.Generation.generate_object/4`.**
+**Decision: PASS — M5 uses typed object emission through `Blackboex.LLM.generate_object/3`.**
 
 The M2 spike (`test/blackboex/plans/typed_emission_spike_test.exs`, `@moduletag :integration`) verifies:
 
@@ -152,7 +152,11 @@ The M2 spike (`test/blackboex/plans/typed_emission_spike_test.exs`, `@moduletag 
 2. **Object validates against an Ecto changeset.** Casting a well-shaped string-keyed or atom-keyed map to a stripped-down `PlanTask`-shaped embedded schema produces a valid changeset that survives `Ecto.Changeset.apply_action/2`.
 3. **Failure modes surface as `{:error, _}`.** Schema mismatches (invalid enum value, missing required field, extra unknown garbage) yield invalid changesets — the test's wrapper turns those into `{:error, {:invalid_object, %Ecto.Changeset{}}}` without raising.
 
-Fallback (NOT exercised in M2): if a future `req_llm` upgrade removes or renames `generate_object/4`, M5's Planner should switch to `instructor_lite ~> 1.2` (already declared in `apps/blackboex/mix.exs`). Wrap `InstructorLite.instruct/2` with the existing `LLM.allow?/2` + `LLM.CircuitBreaker` checks so rate-limit / circuit-breaker invariants are not bypassed.
+Production planner calls must stay behind `Blackboex.LLM.Operation` via
+`Blackboex.LLM.generate_object/3`; the wrapper owns provider resolution,
+circuit/rate checks, failure recording, and `llm_usage` persistence. If a
+future `req_llm` upgrade removes or renames `generate_object/4`, switch the
+provider adapter behind the wrapper rather than bypassing the wrapper.
 
 The spike test runs as part of `make test` (no `:slow` tag; `@moduletag :integration` is not excluded by the default suite).
 
@@ -176,7 +180,7 @@ The spike test runs as part of `make test` (no `:slow` tag; `@moduletag :integra
 
 - Project-level Planner LLM call assembling the prompt (M5)
 - `PlanRunnerWorker` callback-driven advancement (M5)
-- LLM tier routing (`:planner`/`:executor`/`:navigation`) and `tier` plumbing on `LLM.Usage` (M4)
+- Optional future LLM operation categories. The current schema/rate limiter has no `tier` field.
 - Custom Credo check `Credo.Check.Custom.AnthropicCacheTtl` (M4)
 - LiveView UI / `Blackboex.Features` flag (M6)
-- Per-tier telemetry (`:llm_tokens_by_tier`) (M7)
+- Operation-level LLM telemetry (M7)

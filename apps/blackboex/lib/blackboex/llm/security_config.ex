@@ -15,10 +15,12 @@ defmodule Blackboex.LLM.SecurityConfig do
   )
 
   @prohibited_modules ~w(
-    File System IO Code Port Process Node
-    Application :erlang :os Module Kernel.SpecialForms
+    File System IO Code Port Process Node Function
+    Application :erlang :os :file :io :code :port :process Module Kernel.SpecialForms
     GenServer Agent Task Supervisor
-    ETS :ets DETS :dets
+    ETS :ets DETS :dets :mnesia :net :gen_tcp :gen_udp :httpc :finch :mint :hackney
+    Req Req.Request HTTPoison
+    Ecto.Repo Ecto.Query Ecto.Adapters.SQL Ecto.Migration Ecto.Migrator Ecto.Multi
   )
 
   @spec allowed_modules() :: [String.t()]

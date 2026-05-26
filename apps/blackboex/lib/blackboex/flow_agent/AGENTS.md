@@ -10,22 +10,22 @@ auto-layouted, validated, and atomically applied to `flow.definition`.
 
 | Module | Role |
 |--------|------|
-| `Blackboex.FlowAgent` | Facade — `start/3` validates message length, checks org ownership (IDOR), picks `:generate` (empty definition) vs `:edit`, enqueues `KickoffWorker`. |
+| `Blackboex.FlowAgent` | Facade — `start/3` rejects malformed messages, validates message length, checks org ownership (IDOR), picks `:generate` (empty definition) vs `:edit`, enqueues `KickoffWorker`, and maps Oban unique conflicts to `:agent_busy`. |
 | `FlowAgent.KickoffWorker` | Oban worker on queue `:flow_agent`, `max_attempts: 1`, `unique: [keys: [:flow_id], period: 30]`. Creates conversation + run + initial user-message event, broadcasts `:run_started`, starts `Session`. |
-| `FlowAgent.Session` | GenServer — CircuitBreaker check → `Task.Supervisor.async_nolink` on `Blackboex.SandboxTaskSupervisor` → 3-minute timeout. Monitored via `FlowAgent.SessionRegistry`. |
-| `FlowAgent.ChainRunner` | Runs the pipeline in the task; on success calls `Flows.record_ai_edit` and broadcasts `:run_completed`; on failure marks run failed and broadcasts `:run_failed`. |
-| `FlowAgent.DefinitionPipeline` | Single LLM call via `Blackboex.LLM.Config.client()`. Streams tokens through `StreamManager`, parses via `DefinitionParser`, fills missing positions via `AutoLayout`, validates via `BlackboexFlow.validate`. |
+| `FlowAgent.Session` | GenServer — CircuitBreaker check → `Task.Supervisor.async_nolink` on `Blackboex.SandboxTaskSupervisor` → 3-minute timeout. Stores `task_ref` + `task_pid` and kills the async task on timeout. Monitored via `FlowAgent.SessionRegistry`. |
+| `FlowAgent.ChainRunner` | Runs the pipeline in the task; on success calls `Flows.record_ai_edit` and broadcasts `:run_completed`; on failure marks run failed and broadcasts `:run_failed`; skips late success/failure persistence for canceled runs. |
+| `FlowAgent.DefinitionPipeline` | Single guarded LLM call via `Blackboex.LLM.generate_text/2` or `stream_text/2`. Streams tokens through `StreamManager`, parses via `DefinitionParser`, fills missing positions via `AutoLayout`, validates via `BlackboexFlow.validate`, and returns token/cost metrics. |
 | `FlowAgent.DefinitionParser` | Extracts `~~~json ... ~~~` (or `~~~` / ```` ```json ```` fallbacks) from the model response; also picks the optional `Summary:` line. |
 | `FlowAgent.AutoLayout` | BFS from start node, assigns `x = 50 + depth * 200`, spreads siblings vertically `y += 150`. Preserves existing positions; disconnected components stack below. |
 | `FlowAgent.StreamManager` | Buffers LLM tokens in the process dictionary; flushes on 20+ chars or `\n` as `{:definition_delta, %{delta, run_id}}` broadcasts. |
-| `FlowAgent.Prompts` | System prompts (`:generate` / `:edit`) in English teaching the canonical schema + the 11 node types. Injects three real templates as few-shot examples via `Prompts.Examples`. |
+| `FlowAgent.Prompts` | System prompts (`:generate` / `:edit`) in English teaching the canonical schema + the 11 node types. Injects three real templates as few-shot examples via `Prompts.Examples`; user messages and rendered history go through `LLM.PromptSanitizer`. |
 | `FlowAgent.Prompts.Examples` | Serializes `HelloWorld`, `RestApiCrud`, and `AllNodesDemo` at compile time for inclusion in the system prompt. Compile-time dependency ensures examples always match live templates. |
 
 ## Public API
 
 | Function | Signature | Returns | Description |
 |----------|-----------|---------|-------------|
-| `start/3` | `(Flow.t(), scope(), String.t()) :: {:ok, Oban.Job.t()} \| {:error, :empty_message \| :message_too_long \| :forbidden \| :limit_exceeded \| term()}` | Enqueued Oban job or error | Validates input, authorizes, picks run type, enqueues `KickoffWorker` |
+| `start/3` | `(Flow.t(), scope(), term()) :: {:ok, Oban.Job.t()} \| {:error, :invalid_message \| :empty_message \| :message_too_long \| :forbidden \| :agent_busy \| :limit_exceeded \| term()}` | Enqueued Oban job or stable error | Validates input, authorizes, picks run type, enqueues `KickoffWorker` |
 
 `scope` is `%{user: %{id: term()}, organization: %{id: term()}}` — the standard
 `Blackboex.Accounts.Scope` struct satisfies this.
@@ -69,12 +69,16 @@ All three mark the run as failed.
 ## Budgeting and safety
 
 - IDOR check in `start/3`: `flow.organization_id` must equal `scope.organization.id`.
-- `message` trimmed to max 10_000 chars.
-- Session timeout: **3 minutes**.
-- Unique-job constraint on `flow_id` for 30s prevents double-click spam.
+- Non-binary `message` payloads return `{:error, :invalid_message}`.
+- Binary `message` payloads are trimmed to max 10_000 chars.
+- Session timeout: **3 minutes**; timeout kills the async task before marking the run failed.
+- Unique-job constraint on `flow_id` for 30s prevents double-click spam; facade conflicts return `{:error, :agent_busy}`.
 - `CircuitBreaker.allow?(:anthropic)` gates chain execution; on open, run fails.
-- User-supplied messages have leading `~~~` / ```` ``` ```` sequences neutralized
-  (zero-width space) in `Prompts.user_message/4` to prevent fence-escape injection.
+- `DefinitionPipeline` persists `llm_usage` through `LLM.Operation`; `ChainRunner` copies returned token/cost metrics into the run and conversation totals.
+- `FlowConversations.cancel_run/1` marks runs `"canceled"`; late chain results must not update `flow.definition` after cancellation.
+- User-supplied messages and rendered history have leading `~~~` / ```` ``` ````
+  sequences neutralized (zero-width space) in `Prompts.user_message/4` to
+  prevent fence-escape injection.
 
 ## Applying the edit
 

@@ -22,6 +22,11 @@ defmodule Blackboex.PlaygroundConversations.PlaygroundConversationQueries do
     )
   end
 
+  @spec run_for_update(String.t()) :: Ecto.Query.t()
+  def run_for_update(run_id) do
+    from(r in PlaygroundRun, where: r.id == ^run_id, lock: "FOR UPDATE")
+  end
+
   @spec recent_events_for_playground(String.t(), pos_integer()) :: Ecto.Query.t()
   def recent_events_for_playground(playground_id, limit) do
     from(e in PlaygroundEvent,

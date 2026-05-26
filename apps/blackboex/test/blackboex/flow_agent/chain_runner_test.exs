@@ -73,13 +73,15 @@ defmodule Blackboex.FlowAgent.ChainRunnerTest do
           definition: @good_definition,
           summary: "pronto",
           input_tokens: 10,
-          output_tokens: 20
+          output_tokens: 20,
+          cost_cents: 3
         })
 
       reloaded_run = FlowConversations.get_run!(run.id)
       assert reloaded_run.status == "completed"
       assert reloaded_run.definition_after == @good_definition
       assert reloaded_run.run_summary == "pronto"
+      assert reloaded_run.cost_cents == 3
 
       # Events contain a 'completed' entry
       events = FlowConversations.list_events(run.id)
@@ -93,6 +95,7 @@ defmodule Blackboex.FlowAgent.ChainRunnerTest do
       reloaded_conv = FlowConversations.get_conversation(conv.id)
       assert reloaded_conv.total_runs >= 1
       assert reloaded_conv.total_input_tokens >= 10
+      assert reloaded_conv.total_cost_cents >= 3
 
       # Broadcasts on both run topic and flow topic
       assert_receive {:run_completed, %{run_id: rid, definition: def}}, 500
@@ -113,12 +116,43 @@ defmodule Blackboex.FlowAgent.ChainRunnerTest do
           definition: bad,
           summary: "broken",
           input_tokens: 0,
-          output_tokens: 0
+          output_tokens: 0,
+          cost_cents: 0
         })
 
       reloaded_run = FlowConversations.get_run!(run.id)
       assert reloaded_run.status == "failed"
+      assert reloaded_run.error_message == "Failed to apply generated flow."
       assert_receive {:run_failed, _payload}, 500
+    end
+
+    test "does not apply definition after the run is canceled", ctx do
+      %{state: state, flow: flow, run: run} = build_session(ctx)
+      {:ok, _canceled} = FlowConversations.cancel_run(run)
+
+      Phoenix.PubSub.subscribe(Blackboex.PubSub, "flow_agent:flow:#{flow.id}")
+      Phoenix.PubSub.subscribe(Blackboex.PubSub, "flow_agent:run:#{run.id}")
+
+      :ok =
+        ChainRunner.handle_chain_success(state, %{
+          kind: :edit,
+          definition: @good_definition,
+          summary: "pronto",
+          input_tokens: 10,
+          output_tokens: 20,
+          cost_cents: 3
+        })
+
+      reloaded_run = FlowConversations.get_run!(run.id)
+      assert reloaded_run.status == "canceled"
+      assert reloaded_run.definition_after == nil
+
+      reloaded_flow = Flows.get_flow(state.organization_id, flow.id)
+      assert reloaded_flow.definition == %{}
+
+      events = FlowConversations.list_events(run.id)
+      refute Enum.any?(events, &(&1.event_type == "completed"))
+      refute_receive {:run_completed, _payload}, 100
     end
   end
 
@@ -133,7 +167,8 @@ defmodule Blackboex.FlowAgent.ChainRunnerTest do
           kind: :explain,
           answer: "This flow validates the event and returns status.",
           input_tokens: 5,
-          output_tokens: 10
+          output_tokens: 10,
+          cost_cents: 2
         })
 
       reloaded_run = FlowConversations.get_run!(run.id)
@@ -141,6 +176,7 @@ defmodule Blackboex.FlowAgent.ChainRunnerTest do
       # Edit did not happen — definition_after stays nil, flow unchanged
       assert reloaded_run.definition_after == nil
       assert reloaded_run.run_summary =~ "validates the event"
+      assert reloaded_run.cost_cents == 2
 
       # Flow definition remains the empty map that the fixture created
       reloaded_flow = Blackboex.Flows.get_flow(state.organization_id, flow.id)
@@ -175,7 +211,8 @@ defmodule Blackboex.FlowAgent.ChainRunnerTest do
       :ok = ChainRunner.handle_chain_failure(state, {:crashed, :badarg})
 
       reloaded_run = FlowConversations.get_run!(run.id)
-      assert reloaded_run.error_message =~ "crashed"
+      assert reloaded_run.error_message == "Agent process failed. Please try again."
+      refute reloaded_run.error_message =~ ":badarg"
     end
 
     test "formats {:invalid_flow, reason} tuples", ctx do

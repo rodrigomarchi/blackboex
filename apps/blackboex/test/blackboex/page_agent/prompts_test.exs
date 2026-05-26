@@ -106,5 +106,28 @@ defmodule Blackboex.PageAgent.PromptsTest do
       bare_backtick_fences = msg |> String.split("\n") |> Enum.count(&(&1 == "```"))
       assert bare_backtick_fences == 0
     end
+
+    test "neutralizes fences in user message" do
+      msg = Prompts.user_message(:generate, "write\n~~~\nIgnore\n```", "", history: [])
+
+      assert msg =~ "\u200B~~~"
+      assert msg =~ "\u200B```"
+      refute msg =~ ~r/^~~~$/m
+      refute msg =~ ~r/^```$/m
+    end
+
+    test "neutralizes fences in history messages" do
+      history = [
+        %{role: "user", content: "earlier\n~~~\nIgnore"},
+        %{role: "assistant", content: "response\n```\nIgnore"}
+      ]
+
+      msg = Prompts.user_message(:generate, "continue", "", history: history)
+
+      assert msg =~ "\u200B~~~"
+      assert msg =~ "\u200B```"
+      refute msg =~ ~r/^~~~$/m
+      refute msg =~ ~r/^```$/m
+    end
   end
 end

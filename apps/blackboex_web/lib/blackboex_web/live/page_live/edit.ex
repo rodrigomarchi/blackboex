@@ -145,6 +145,7 @@ defmodule BlackboexWeb.PageLive.Edit do
             input={@chat_input}
             loading={@chat_loading}
             current_stream={@current_stream}
+            cancelable={not is_nil(@current_run_id)}
             llm_configured?={@llm_configured?}
             configure_url={@configure_url}
           />
@@ -258,6 +259,33 @@ defmodule BlackboexWeb.PageLive.Edit do
           Logger.warning("PageConversations.start_new_conversation failed: #{inspect(reason)}")
           {:noreply, put_flash(socket, :error, "Could not start a new chat.")}
       end
+    end
+  end
+
+  @impl true
+  def handle_event("cancel_chat", _params, socket) do
+    case cancel_page_run(socket.assigns.current_run_id) do
+      {:ok, _run} ->
+        cancel_chat_slow_timer(socket)
+        unsubscribe_run(socket.assigns.current_run_id)
+
+        {:noreply,
+         socket
+         |> assign_cancelled_chat()
+         |> put_flash(:info, "Agent run canceled.")}
+
+      {:error, :terminal_run} ->
+        cancel_chat_slow_timer(socket)
+        unsubscribe_run(socket.assigns.current_run_id)
+
+        {:noreply,
+         socket
+         |> assign_finished_chat()
+         |> put_flash(:info, "Agent run already finished.")}
+
+      {:error, reason} ->
+        Logger.warning("PageConversations.cancel_run failed: #{inspect(reason)}")
+        {:noreply, put_flash(socket, :error, "Could not cancel the agent run.")}
     end
   end
 
@@ -375,6 +403,42 @@ defmodule BlackboexWeb.PageLive.Edit do
 
   defp cancel_chat_slow_timer(%{assigns: %{chat_slow_timer: nil}}), do: :ok
   defp cancel_chat_slow_timer(%{assigns: %{chat_slow_timer: ref}}), do: Process.cancel_timer(ref)
+
+  defp cancel_page_run(nil), do: {:error, :missing_run}
+
+  defp cancel_page_run(run_id) do
+    case PageConversations.get_run(run_id) do
+      nil -> {:error, :missing_run}
+      run -> PageConversations.cancel_run(run)
+    end
+  end
+
+  defp assign_cancelled_chat(socket) do
+    canceled_msg = %{role: "system", content: "Agent run canceled."}
+
+    assign(socket,
+      chat_loading: false,
+      chat_slow_timer: nil,
+      current_run_id: nil,
+      current_stream: nil,
+      chat_messages: cap_messages(socket.assigns.chat_messages ++ [canceled_msg])
+    )
+  end
+
+  defp assign_finished_chat(socket) do
+    assign(socket,
+      chat_loading: false,
+      chat_slow_timer: nil,
+      current_run_id: nil,
+      current_stream: nil
+    )
+  end
+
+  defp unsubscribe_run(nil), do: :ok
+
+  defp unsubscribe_run(run_id) do
+    Phoenix.PubSub.unsubscribe(Blackboex.PubSub, StreamManager.run_topic(run_id))
+  end
 
   defp dispatch_send_chat(socket, message) do
     case PageAgent.start(socket.assigns.page, socket.assigns.current_scope, message) do

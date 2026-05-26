@@ -49,7 +49,8 @@ defmodule Blackboex.PageAgent.ChainRunnerTest do
         content: "# new content",
         summary: "wrote intro",
         input_tokens: 100,
-        output_tokens: 200
+        output_tokens: 200,
+        cost_cents: 7
       }
 
       # Seed the page content so there's something to replace.
@@ -71,12 +72,14 @@ defmodule Blackboex.PageAgent.ChainRunnerTest do
       assert reloaded.content_after == "# new content"
       assert reloaded.input_tokens == 100
       assert reloaded.output_tokens == 200
+      assert reloaded.cost_cents == 7
 
       # conversation stats incremented
       conv = PageConversations.get_conversation(ctx.conv.id)
       assert conv.total_runs == 1
       assert conv.total_input_tokens == 100
       assert conv.total_output_tokens == 200
+      assert conv.total_cost_cents == 7
 
       # broadcast on run topic
       assert_receive {:run_completed, %{content: "# new content", run_id: _}}, 100
@@ -89,14 +92,43 @@ defmodule Blackboex.PageAgent.ChainRunnerTest do
         content: String.duplicate("a", 1_048_577),
         summary: "ok",
         input_tokens: 1,
-        output_tokens: 1
+        output_tokens: 1,
+        cost_cents: 1
       }
 
       ChainRunner.handle_chain_success(ctx.state, too_big)
 
       reloaded = PageConversations.get_run!(ctx.run.id)
       assert reloaded.status == "failed"
+      assert reloaded.error_message == "Failed to apply generated content."
       assert_receive {:run_failed, %{reason: _}}, 100
+    end
+
+    test "does not apply content after the run is canceled", ctx do
+      {:ok, _page} = Blackboex.Pages.update_page(ctx.page, %{content: "# original"})
+      {:ok, running} = PageConversations.mark_run_running(ctx.run)
+      {:ok, _canceled} = PageConversations.cancel_run(running)
+
+      result = %{
+        content: "# new content",
+        summary: "wrote intro",
+        input_tokens: 100,
+        output_tokens: 200,
+        cost_cents: 7
+      }
+
+      ChainRunner.handle_chain_success(ctx.state, result)
+
+      updated_page = Blackboex.Pages.get_page(ctx.page.project_id, ctx.page.id)
+      assert updated_page.content == "# original"
+
+      reloaded = PageConversations.get_run!(ctx.run.id)
+      assert reloaded.status == "canceled"
+      assert reloaded.content_after == nil
+
+      events = PageConversations.list_events(ctx.run.id)
+      refute Enum.any?(events, &(&1.event_type == "completed"))
+      refute_receive {:run_completed, _}, 100
     end
   end
 

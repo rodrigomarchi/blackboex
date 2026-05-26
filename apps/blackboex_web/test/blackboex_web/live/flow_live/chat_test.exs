@@ -94,6 +94,22 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
         args: %{"flow_id" => flow.id, "trigger_message" => "create a hello world flow"}
       )
     end
+
+    test "second concurrent message shows busy error", %{conn: conn, user: user} do
+      %{flow: flow} = do_setup_flow(user)
+      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      view |> element("button", "Agent") |> render_click()
+
+      scope = %{user: %{id: user.id}, organization: %{id: flow.organization_id}}
+      assert {:ok, %Oban.Job{}} = Blackboex.FlowAgent.start(flow, scope, "already running")
+
+      html =
+        view
+        |> form("form[phx-submit='send_chat']", %{"message" => "new request"})
+        |> render_submit()
+
+      assert html =~ "A request is already in progress"
+    end
   end
 
   describe "handle_info broadcasts" do
@@ -280,6 +296,46 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
       :timer.sleep(50)
       html = render(view)
       assert html =~ "boom"
+    end
+
+    test "cancel_chat cancels the active durable run and shows a stable message",
+         %{conn: conn, user: user} do
+      %{flow: flow} = do_setup_flow(user)
+
+      {:ok, conv} =
+        FlowConversations.get_or_create_active_conversation(
+          flow.id,
+          flow.organization_id,
+          flow.project_id
+        )
+
+      {:ok, run} =
+        FlowConversations.create_run(%{
+          conversation_id: conv.id,
+          flow_id: flow.id,
+          organization_id: flow.organization_id,
+          user_id: user.id,
+          run_type: "edit",
+          status: "running",
+          trigger_message: "cancel me",
+          definition_before: %{}
+        })
+
+      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+
+      send(view.pid, {:run_started, %{run_id: run.id, run_type: "edit", flow_id: flow.id}})
+
+      assert render(view) =~ "Agent thinking"
+      assert has_element?(view, ~s(button[phx-click="cancel_chat"]))
+
+      html =
+        view
+        |> element(~s(button[phx-click="cancel_chat"]))
+        |> render_click()
+
+      refute html =~ "Agent thinking"
+      assert html =~ "Agent run canceled."
+      assert FlowConversations.get_run!(run.id).status == "canceled"
     end
   end
 

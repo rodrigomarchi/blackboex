@@ -60,7 +60,6 @@ defmodule Blackboex.FlowAgent.KickoffWorker do
            ),
          {:ok, _event} <-
            FlowConversations.append_event(run, %{
-             sequence: 0,
              event_type: "user_message",
              content: trigger_message
            }) do

@@ -113,6 +113,7 @@ All from `BlackboexWeb.Components.*`.
 
 **Agent chat UI rule**:
 All user-facing AI chat surfaces (API, Page, Playground, Flow, Project Agent) MUST compose `BlackboexWeb.Components.Editor.Chat.Panel` (`<.agent_chat_panel>`, `<.basic_timeline>`, and common timeline steps). Agent-specific chat modules are adapters only: they may map domain events and preserve LiveView event contracts, but they must not duplicate shell, composer, empty state, message bubble, streaming, or thinking markup.
+Durable cancel controls also belong in this shared shell: adapters pass `show_cancel?`/`cancel_event` only when a backend `current_run_id` exists. API chat uses `"cancel_pipeline"`; Page, Flow, and Playground chats use `"cancel_chat"`.
 
 **Editor LiveComponents** (use `<.live_component module={...}>`):
 `Editor.ChatPanel`, `Editor.RequestBuilder`, `Editor.ResponseViewer`
@@ -1423,14 +1424,16 @@ AI agent chat timeline + input for the Playground editor. Renders message bubble
 | `input` | `:string` | `""` | Current input value |
 | `loading` | `:boolean` | `false` | Shows thinking/streaming indicator |
 | `current_stream` | `:string` | `nil` | Streaming code tokens in progress |
+| `cancelable` | `:boolean` | `false` | Shows the shared cancel button while `loading` when a backend run id exists |
 
-Events consumed from parent: `"send_chat"` (form submit, `"message"` field), `"chat_input_change"` (form change), `"new_chat"` (header button).
+Events consumed from parent: `"send_chat"` (form submit, `"message"` field), `"chat_input_change"` (form change), `"new_chat"` (header button), `"cancel_chat"` (cancel button when `cancelable`).
 
 ```heex
 <.playground_chat_panel
   messages={@chat_messages}
   input={@chat_input}
   loading={@chat_loading}
+  cancelable={not is_nil(@current_run_id)}
   current_stream={@streaming_tokens}
 />
 ```

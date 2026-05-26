@@ -12,7 +12,7 @@ Each context has its own AGENTS.md — **read it before generating code in that 
 | **Organizations** | `Blackboex.Organizations` | Organization, Membership, Invitation | `OrganizationQueries` |
 | **Settings** | `Blackboex.Settings` | InstanceSetting | — |
 | **Onboarding** | `Blackboex.Onboarding` | — | — |
-| **Apis** | `Blackboex.Apis` | Api, ApiKey, ApiVersion, ApiFile | `ApiQueries`, `FileQueries`, `VersionQueries` |
+| **Apis** | `Blackboex.Apis` | Api, ApiKey, ApiVersion, ApiFile, ApiEditProposal | `ApiQueries`, `FileQueries`, `VersionQueries`, `ApiEditProposalQueries` |
 | **Flows** | `Blackboex.Flows` | Flow | `FlowQueries` |
 | **FlowExecutions** | `Blackboex.FlowExecutions` | FlowExecution, NodeExecution | `FlowExecutionQueries` |
 | **ProjectEnvVars** | `Blackboex.ProjectEnvVars` | ProjectEnvVar | `ProjectEnvVarQueries` |
@@ -24,7 +24,7 @@ Each context has its own AGENTS.md — **read it before generating code in that 
 | **Agent** | `Blackboex.Agent` | — | — |
 | **CodeGen** | `Blackboex.CodeGen` | — | — |
 | **Billing** | `Blackboex.Billing` | Subscription, UsageEvent, DailyUsage | `BillingQueries` |
-| **LLM** | `Blackboex.LLM` | Usage | — |
+| **LLM** | `Blackboex.LLM` | Usage | `Operation`, `PromptSanitizer` |
 | **Testing** | `Blackboex.Testing` | TestSuite, TestRequest | `TestingQueries` |
 | **Docs** | `Blackboex.Docs` | — | — |
 | **Audit** | `Blackboex.Audit` | AuditLog | `AuditQueries` |
@@ -73,6 +73,7 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 - `publish/2`, `unpublish/1` — lifecycle transitions
 - `create_version/2`, `rollback_to_version/3`, `list_versions/1`
 - `list_files/1`, `create_file/2`, `update_file_content/3`, `upsert_files/3`
+- `create_edit_proposal/2`, `get_edit_proposal/2`, `accept_edit_proposal/3`, `reject_edit_proposal/3` — durable review/apply flow for API AI edit output
 - **Removed from Apis:** `start_agent_generation/3`, `start_agent_edit/3` → now in `Agent` facade
 
 ### Samples
@@ -81,17 +82,21 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 - Managed sample records carry `sample_uuid`; sync updates by this stable identity.
 
 ### Agent
-- `Agent.start_generation/3` — entry point for AI code generation
-- `Agent.start_edit/3` — entry point for AI code editing
+- `Agent.start_generation/3` — `(Api.t(), scope, message)`, validates scope/message and enqueues AI code generation
+- `Agent.start_edit/3` — `(Api.t(), scope, instruction)`, validates scope/message and enqueues AI code editing
 
 ### Conversations
-- `get_or_create_conversation/2`, `create_run/1`, `complete_run/2`
-- `touch_run/1`, `list_stale_runs/1`, `append_event/1`, `next_sequence/1`
+- `get_or_create_conversation/3` — race-safe lazy API conversation creation
+- `create_run/1`, `complete_run/2`
+- `cancel_run/1` — marks API runs `"cancelled"` and appends a durable `status_change` cancellation event
+- `touch_run/1`, `list_stale_runs/1`
+- `append_event/1` — assigns event sequence under a run row lock and increments `Run.event_count` atomically
+- `next_sequence/1` — informational compatibility helper, not a sequence reservation primitive
 
 ### ProjectAgent (M5)
 - `start_planning/3 :: (Project.t(), User.t(), String.t()) -> {:ok, ProjectConversation.t(), ProjectRun.t()} | {:error, term()}` — opens a `ProjectConversation` + `ProjectRun` (`run_type: "plan"`), enqueues `ProjectAgent.KickoffWorker` on `:project_orchestration`.
 - `approve_and_run/3 :: (Plan.t(), User.t(), %{markdown_body}) -> {:ok, Plan.t()} | {:error, term()}` — re-validates the markdown via `Plans.approve_plan/3`, transitions `:draft → :approved`, enqueues `PlanRunnerWorker`. Surfaces `{:error, :concurrent_active_plan}` for the partial-unique loser.
-- Sub-modules (NOT for direct external use): `Planner` (typed emission via `ReqLLM.Generation.generate_object/4` behind a test seam), `ProjectIndex` (ETS-cached project metadata digest), `KickoffWorker` (creates plan + tasks), `PlanRunnerWorker` (callback-driven advancement on `:project_orchestration`), `BroadcastAdapter` (uniform contract: `subscribe/2`, `handle_terminal/4`, `translate_message/2`, `topic_for/1`).
+- Sub-modules (NOT for direct external use): `Planner` (typed emission via guarded `LLM.generate_object/3` behind a test seam), `ProjectIndex` (ETS-cached project metadata digest), `KickoffWorker` (creates plan + tasks), `PlanRunnerWorker` (callback-driven advancement on `:project_orchestration`; validates edit targets by project and commits task running state plus child Oban job atomically, treating child conflicts as `agent_busy`), `BroadcastAdapter` (uniform contract: `subscribe/2`, `handle_terminal/4`, `translate_message/2`, `topic_for/1`; child failure errors are normalized before task/event persistence and PubSub).
 - Listener pattern: M5 ships **option (b) — Poll-only / runner re-entry** with the `subscribe/2` seam pre-built so an option-(c) per-task GenServer can land later without contract changes. See `lib/blackboex/project_agent/AGENTS.md`.
 
 ### Features (M6)
@@ -117,8 +122,8 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 
 ### ProjectConversations (M1)
 - `get_or_create_active_conversation/2`, `start_new_conversation/2`, `archive_active_conversation/1`
-- Run lifecycle: `create_run/1`, `mark_run_running/1`, `complete_run/2`, `fail_run/2`
-- Events: `append_event/2`, `list_events/2`, `list_active_conversation_events/2`
+- Run lifecycle: `create_run/1`, `mark_run_running/1`, `complete_run/2`, `fail_run/2`, `cancel_run/1`
+- Events: `append_event/2`, `list_events/2`, `list_active_conversation_events/2`; append locks the parent run and advances `event_count` atomically
 
 ### Billing
 - `get_subscription/1`, `create_or_update_subscription/1`
@@ -157,10 +162,10 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 
 1. **Scope always present** — every operation receives `%Scope{user, organization, membership}`
 2. **Advisory locks on create_api** — `pg_advisory_xact_lock` prevents race conditions
-3. **Conversations are event-sourced** — append-only Events with sequence numbers
+3. **Conversations are event-sourced** — append-only Events with sequence numbers assigned by conversation facades under run-level locks; callers should not pre-reserve sequence numbers
 4. **Billing gates expensive operations** — `Enforcement.check/2` before create_api, llm_generation
 5. **CircuitBreaker protects LLM calls** — 5 failures in 60s opens circuit, 30s recovery
-6. **SecurityConfig is single source** — `LLM.SecurityConfig` owns allowed/prohibited module lists
+6. **SecurityConfig is single source** — `LLM.SecurityConfig` owns generated API allowed/prohibited module lists; playground allowlisting is separate and explicitly documented
 
 ## Test Infrastructure
 

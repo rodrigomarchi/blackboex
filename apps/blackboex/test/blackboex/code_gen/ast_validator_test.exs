@@ -4,6 +4,7 @@ defmodule Blackboex.CodeGen.ASTValidatorTest do
   @moduletag :unit
 
   alias Blackboex.CodeGen.ASTValidator
+  alias Blackboex.LLM.SecurityConfig
 
   describe "validate/1 with safe code" do
     test "accepts code using allowed modules (Enum, Map, String, List, Jason)" do
@@ -94,6 +95,50 @@ defmodule Blackboex.CodeGen.ASTValidatorTest do
   end
 
   describe "validate/1 rejects dangerous code" do
+    test "rejects every prohibited Elixir module from SecurityConfig when directly referenced" do
+      modules =
+        SecurityConfig.prohibited_modules()
+        |> Enum.reject(&String.starts_with?(&1, ":"))
+
+      for module_name <- modules do
+        code = """
+        defmodule MyApi do
+          def handle(_params) do
+            #{module_name}.module_info()
+          end
+        end
+        """
+
+        assert {:error, reasons} = ASTValidator.validate(code),
+               "#{module_name} from SecurityConfig was not rejected"
+
+        assert Enum.any?(reasons, &String.contains?(&1, module_name)),
+               "expected #{module_name} in #{inspect(reasons)}"
+      end
+    end
+
+    test "rejects every prohibited Erlang module from SecurityConfig when directly called" do
+      modules =
+        SecurityConfig.prohibited_modules()
+        |> Enum.filter(&String.starts_with?(&1, ":"))
+
+      for ":" <> module_name <- modules do
+        code = """
+        defmodule MyApi do
+          def handle(_params) do
+            :#{module_name}.module_info()
+          end
+        end
+        """
+
+        assert {:error, reasons} = ASTValidator.validate(code),
+               ":#{module_name} from SecurityConfig was not rejected"
+
+        assert Enum.any?(reasons, &String.contains?(&1, ":#{module_name}")),
+               "expected :#{module_name} in #{inspect(reasons)}"
+      end
+    end
+
     test "rejects File.read" do
       code = """
       defmodule MyApi do
@@ -317,6 +362,47 @@ defmodule Blackboex.CodeGen.ASTValidatorTest do
 
       assert {:error, reasons} = ASTValidator.validate(code)
       assert Enum.any?(reasons, &String.contains?(&1, "Port"))
+    end
+
+    test "rejects prohibited Elixir modules referenced through quoted module atoms" do
+      code = """
+      defmodule MyApi do
+        def handle(_params) do
+          :"Elixir.System".cmd("ls", [])
+        end
+      end
+      """
+
+      assert {:error, reasons} = ASTValidator.validate(code)
+      assert Enum.any?(reasons, &String.contains?(&1, "System"))
+    end
+
+    test "rejects prohibited Elixir module atoms before dynamic dispatch can use them" do
+      code = """
+      defmodule MyApi do
+        def handle(_params) do
+          mod = :"Elixir.File"
+          mod.read("/etc/passwd")
+        end
+      end
+      """
+
+      assert {:error, reasons} = ASTValidator.validate(code)
+      assert Enum.any?(reasons, &String.contains?(&1, "File"))
+    end
+
+    test "rejects Function.capture dynamic dispatch bypasses" do
+      code = """
+      defmodule MyApi do
+        def handle(params) do
+          fun = Function.capture(params["module"], :run, 0)
+          fun.()
+        end
+      end
+      """
+
+      assert {:error, reasons} = ASTValidator.validate(code)
+      assert Enum.any?(reasons, &String.contains?(&1, "Function"))
     end
   end
 

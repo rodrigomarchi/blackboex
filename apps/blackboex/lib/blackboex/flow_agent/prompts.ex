@@ -14,12 +14,12 @@ defmodule Blackboex.FlowAgent.Prompts do
   """
 
   alias Blackboex.FlowAgent.Prompts.Examples
+  alias Blackboex.LLM.PromptSanitizer
 
   @type run_type :: :generate | :edit
 
   @max_history_chars 500
-  # Unicode zero-width space used to neutralize user-supplied fence openers.
-  @zwsp "\u200B"
+  @max_message_chars 10_000
 
   @structural_contract """
   STRUCTURAL CONTRACT (validated before saving):
@@ -174,7 +174,7 @@ defmodule Blackboex.FlowAgent.Prompts do
   defp build_user_message(:generate, message, _definition_before, history) do
     """
     #{render_history(history)}User request:
-    #{sanitize(message)}
+    #{sanitize_message(message)}
     """
   end
 
@@ -188,7 +188,7 @@ defmodule Blackboex.FlowAgent.Prompts do
     ~~~
 
     User request:
-    #{sanitize(message)}
+    #{sanitize_message(message)}
     """
   end
 
@@ -198,8 +198,8 @@ defmodule Blackboex.FlowAgent.Prompts do
     lines =
       history
       |> Enum.map(fn
-        %{role: "user", content: c} -> "- User: #{truncate(c)}"
-        %{role: "assistant", content: c} -> "- Assistant: #{truncate(c)}"
+        %{role: "user", content: c} -> "- User: #{sanitize_history(c)}"
+        %{role: "assistant", content: c} -> "- Assistant: #{sanitize_history(c)}"
         _ -> nil
       end)
       |> Enum.reject(&is_nil/1)
@@ -210,26 +210,11 @@ defmodule Blackboex.FlowAgent.Prompts do
     end
   end
 
-  defp truncate(text) when is_binary(text) do
-    if String.length(text) > @max_history_chars do
-      String.slice(text, 0, @max_history_chars) <> "..."
-    else
-      text
-    end
+  defp sanitize_history(text) do
+    PromptSanitizer.sanitize(text, max_chars: @max_history_chars, truncation: :ellipsis)
   end
 
-  defp truncate(_), do: ""
-
-  # Defensive: if the user message starts lines with `~~~` the LLM could be
-  # tricked into closing our fence early. Prepend a zero-width space to any
-  # leading triple-tilde/triple-backtick sequence so the neutralized version
-  # is no longer a valid markdown fence.
-  defp sanitize(message) when is_binary(message) do
-    message
-    |> String.replace(~r/(^|\n)(~~~|```)/, "\\1" <> @zwsp <> "\\2")
-  end
-
-  defp sanitize(_), do: ""
+  defp sanitize_message(text), do: PromptSanitizer.sanitize(text, max_chars: @max_message_chars)
 
   defp serialize_definition(nil), do: "{}"
   defp serialize_definition(definition) when is_map(definition), do: Jason.encode!(definition)

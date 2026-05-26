@@ -20,12 +20,12 @@ Docs.generate(api, opts \\ []) :: {:ok, %{doc: String.t(), usage: map()}} | {:er
 Docs.generate_openapi(api, opts \\ []) :: map()
 ```
 
-Options for `generate/2`: `:client` (LLM client, defaults to `Config.client/0`), `:token_callback` (activates streaming).
+Options for `generate/2`: `:client` (test seam), `:token_callback` (activates streaming), plus LLM operation metadata (`:project_id`, `:organization_id`, `:user_id`) when the API struct does not already carry it.
 
 ## DocGenerator
 
-- Batch mode: `client.generate_text/2` → `{:ok, %{doc: string, usage: map}}`
-- Streaming mode: `token_callback` provided → usage is always `%{}` (streaming doesn't surface token counts)
+- Batch mode: `Blackboex.LLM.generate_text/2` → `{:ok, %{doc: string, usage: map}}`
+- Streaming mode: `token_callback` provided → `Blackboex.LLM.stream_text/2`; usage/cost comes from the wrapper and is zero only when the provider stream has no usage metadata.
 - Soft failure in pipeline: `documentation_md: nil` if doc generation fails, does not abort
 
 ## OpenApiGenerator
@@ -55,6 +55,6 @@ Deterministic, no LLM. Returns plain `map()` (JSON-serializable).
 
 ## Gotchas
 
-1. **Streaming usage is empty** — `usage: %{}` in streaming mode. Callers recording usage will record zeros.
+1. **Use the wrapper** — DocGenerator LLM calls must stay on `Blackboex.LLM.generate_text/2` / `stream_text/2` so circuit breaker recording, rate limits, and `llm_usage` rows remain consistent.
 2. **Stub Api in pipeline** — generates with `name: "API"`, `method: "POST"`, `requires_auth: true`. OpenAPI spec is for LLM context only.
 3. **Mock LLM, not DocGenerator** — use `Blackboex.LLM.ClientMock` in tests. `DocGeneratorTest` uses `async: false` (global mock).

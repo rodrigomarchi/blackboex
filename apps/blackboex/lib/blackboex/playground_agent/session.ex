@@ -45,6 +45,7 @@ defmodule Blackboex.PlaygroundAgent.Session do
           trigger_message: String.t() | nil,
           code_before: String.t() | nil,
           task_ref: reference() | nil,
+          task_pid: pid() | nil,
           timeout_timer: reference() | nil
         }
 
@@ -59,6 +60,7 @@ defmodule Blackboex.PlaygroundAgent.Session do
     :trigger_message,
     :code_before,
     :task_ref,
+    :task_pid,
     :timeout_timer
   ]
 
@@ -144,6 +146,8 @@ defmodule Blackboex.PlaygroundAgent.Session do
   @impl true
   def handle_info(:task_timeout, state) do
     Logger.warning("PlaygroundAgent task timeout for run #{state.run_id}")
+    cancel_timer(state.timeout_timer)
+    kill_task(state)
     ChainRunner.handle_chain_failure(state, "Agent exceeded the 3-minute timeout")
     {:stop, :normal, state}
   end
@@ -163,11 +167,20 @@ defmodule Blackboex.PlaygroundAgent.Session do
       end)
 
     timer = Process.send_after(self(), :task_timeout, @session_timeout_ms)
-    {:noreply, %{state | task_ref: task.ref, timeout_timer: timer}}
+    {:noreply, %{state | task_ref: task.ref, task_pid: task.pid, timeout_timer: timer}}
   end
 
   defp cancel_timer(nil), do: :ok
   defp cancel_timer(ref), do: Process.cancel_timer(ref)
+
+  # async_nolink tasks otherwise survive the Session after timeout and can keep
+  # LLM streams or DB resources open.
+  defp kill_task(%{task_pid: nil}), do: :ok
+
+  defp kill_task(%{task_pid: pid}) when is_pid(pid) do
+    if Process.alive?(pid), do: Process.exit(pid, :kill)
+    :ok
+  end
 
   @spec via(String.t()) ::
           {:via, Registry, {Blackboex.PlaygroundAgent.SessionRegistry, String.t()}}

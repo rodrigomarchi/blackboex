@@ -20,10 +20,11 @@ Conversation (1 per API, permanent)
 get_or_create_conversation(api_id, org_id) :: {:ok, Conversation.t()} | {:error, ...}
 create_run(attrs) :: {:ok, Run.t()} | {:error, Ecto.Changeset.t()}
 complete_run(Run.t(), attrs) :: {:ok, Run.t()} | {:error, Ecto.Changeset.t()}
+cancel_run(Run.t()) :: {:ok, Run.t()} | {:error, :terminal_run | Ecto.Changeset.t()}
 touch_run(run_id) :: :ok                          # heartbeat — MUST be called by long steps
 list_stale_runs(stale_after_ms) :: [Run.t()]      # used by RecoveryWorker
-append_event(attrs) :: {:ok, Event.t()} | {:error, Ecto.Changeset.t()}
-next_sequence(run_id) :: non_neg_integer()        # SELECT COUNT(*) — safe only with single writer
+append_event(attrs) :: {:ok, Event.t()} | {:error, Ecto.Changeset.t()} # assigns sequence under run lock
+next_sequence(run_id) :: non_neg_integer()        # informational compatibility helper; do not pre-reserve sequences
 list_runs(conversation_id, opts) :: [Run.t()]
 list_events(run_id, opts) :: [Event.t()]
 ```
@@ -33,6 +34,7 @@ list_events(run_id, opts) :: [Event.t()]
 ```
 pending ──► running ──► completed
                   ├──► failed
+                  ├──► cancelled
                   └──► partial
 ```
 
@@ -44,14 +46,19 @@ Valid tool names: `generate_code`, `compile_code`, `format_code`, `lint_code`, `
 
 ## Schema Notes
 
-- `Event` — no `updated_at`. Immutable. `sequence` is `SELECT COUNT(*)`, not a DB sequence.
+- `Event` — no `updated_at`. Immutable. `append_event/1` locks the parent `Run`,
+  assigns `sequence` from the run-level `event_count` counter, inserts the event,
+  and increments `event_count` in one transaction.
 - `Run.updated_at` — used as heartbeat by `RecoveryWorker`. Touch every ~30s during long operations.
 - `Conversation` — unique on `[:organization_id, :api_id]`. Created lazily, never deleted.
 
 ## Gotchas
 
 1. **`touch_run/1` is liveness** — RecoveryWorker marks runs with `updated_at < cutoff` as failed. Every long pipeline step must call it.
-2. **Sequence numbers not atomic** — safe only because `Agent.Session` is the sole writer per run.
-3. **`complete_run/2` not idempotent** — calling twice overwrites `completed_at`. Pipeline calls it twice by design (pending→running, then final status).
-4. **Events have no `updated_at`** — never call `Repo.update/1` on an event.
-5. **`list_runs/2` returns no preloads** — call `Repo.preload/2` explicitly.
+2. **Sequence assignment belongs in `append_event/1`** — callers should omit
+   `sequence`; the facade serializes appends with `FOR UPDATE` on the run row.
+3. **`cancel_run/1` uses `"cancelled"`** — API runs use the existing double-L status; Page/Flow/Playground use `"canceled"`.
+4. **Late agent results must check cancellation** — `Agent.Session.ChainRunner` skips success/failure persistence for `"cancelled"` runs so canceled edits cannot apply later.
+5. **`complete_run/2` not idempotent** — calling twice overwrites `completed_at`. Pipeline calls it twice by design (pending→running, then final status).
+6. **Events have no `updated_at`** — never call `Repo.update/1` on an event.
+7. **`list_runs/2` returns no preloads** — call `Repo.preload/2` explicitly.

@@ -38,6 +38,11 @@ defmodule Blackboex.Conversations.ConversationQueries do
     from(r in Run, where: r.id == ^run_id)
   end
 
+  @spec run_for_update(String.t()) :: Ecto.Query.t()
+  def run_for_update(run_id) do
+    from(r in Run, where: r.id == ^run_id, lock: "FOR UPDATE")
+  end
+
   # ── Events ─────────────────────────────────────────────────
 
   @spec events_for_run(String.t(), pos_integer()) :: Ecto.Query.t()

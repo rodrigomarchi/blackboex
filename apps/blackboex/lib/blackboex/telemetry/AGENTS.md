@@ -43,7 +43,12 @@ Infrastructure-level events emitted directly via `:telemetry.execute/3` (both ha
 |---|---|---|
 | `BlackboexWeb.Telemetry.measure_beam_stats/0` | `[:blackboex, :beam, :stats]` | `process_count`, `memory_bytes`, `run_queue_length` |
 | `BlackboexWeb.BeamMonitor` | `[:blackboex, :beam, :high_message_queue]` | `queue_len` |
-| `Blackboex.LLM.record_usage/1` | `[:blackboex, :llm, :tokens_by_tier]` | `input_tokens`, `output_tokens` (metadata: `project_id`, `tier`, `plan_id`) — fires only when `:tier` was recorded; cardinality bounded at `(project_id, tier)` |
+
+LLM call metrics are emitted by `Blackboex.LLM.Operation` through
+`Events.emit_llm_call/1` after provider usage has been normalized. Do not
+translate ReqLLM's lower-level `[:req_llm, :token_usage]` event into
+`[:blackboex, :llm, :call]`; all production calls should already pass through
+the wrapper and translation would double-count requests.
 
 ## Event Naming Convention
 
@@ -110,10 +115,9 @@ Rule: if a tag value grows with user activity, it must not be a Prometheus label
 
 ## Telemetry Handlers in `Blackboex.Application`
 
-`attach_telemetry_handlers/0` wires two handlers at startup:
+`attach_telemetry_handlers/0` wires one handler at startup:
 
-1. **`"blackboex-req-llm-token-usage"`** — translates `[:req_llm, :token_usage]` (ReqLLMClient library event) into `Events.emit_llm_call/1`.
-2. **`"blackboex-ecto-pool-saturation"`** — listens to `[:blackboex, :repo, :query, :stop]`; emits `Events.emit_pool_saturation/1` when `queue_time > 50ms`.
+1. **`"blackboex-ecto-pool-saturation"`** — listens to `[:blackboex, :repo, :query, :stop]`; emits `Events.emit_pool_saturation/1` when `queue_time > 50ms`.
 
 New `:telemetry.attach` calls must go in `attach_telemetry_handlers/0`. Re-attaching the same handler ID raises — detach first if needed in tests.
 

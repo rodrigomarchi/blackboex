@@ -1,10 +1,17 @@
 defmodule Blackboex.PlaygroundAgent.CodePipelineTest do
-  use ExUnit.Case, async: true
+  use Blackboex.DataCase, async: false
 
+  alias Blackboex.LLM.Usage
   alias Blackboex.PlaygroundAgent.CodePipeline
+
+  setup :create_user_and_org
 
   defmodule StubClient do
     @behaviour Blackboex.LLM.ClientBehaviour
+
+    alias ReqLLM.StreamChunk
+    alias ReqLLM.StreamResponse
+    alias ReqLLM.StreamResponse.MetadataHandle
 
     @canned """
     Here it is:
@@ -16,13 +23,24 @@ defmodule Blackboex.PlaygroundAgent.CodePipelineTest do
 
     @impl true
     def generate_text(_prompt, _opts) do
-      {:ok, %{content: @canned, usage: %{input_tokens: 42, output_tokens: 17}}}
+      {:ok, %{content: @canned, usage: %{input_tokens: 42, output_tokens: 17, cost_cents: 6}}}
     end
 
     @impl true
     def stream_text(_prompt, _opts) do
-      tokens = String.graphemes(@canned)
-      {:ok, Stream.map(tokens, & &1)}
+      {:ok, metadata_handle} =
+        MetadataHandle.start_link(fn ->
+          %{usage: %{input_tokens: 42, output_tokens: 17, cost_cents: 6}}
+        end)
+
+      {:ok,
+       %StreamResponse{
+         stream: [StreamChunk.text(@canned)],
+         metadata_handle: metadata_handle,
+         cancel: fn -> :ok end,
+         model: nil,
+         context: nil
+       }}
     end
   end
 
@@ -43,49 +61,86 @@ defmodule Blackboex.PlaygroundAgent.CodePipelineTest do
   end
 
   describe "run/4 without streaming" do
-    test ":generate returns code + summary + usage" do
+    test ":generate returns code + summary + usage", ctx do
       assert {:ok, result} =
-               CodePipeline.run(:generate, "add 1+1", nil, client: StubClient)
+               CodePipeline.run(
+                 :generate,
+                 "add 1+1",
+                 nil,
+                 operation_opts(ctx, client: StubClient)
+               )
 
       assert result.code =~ "IO.puts"
       assert result.summary == "simple sum"
       assert result.input_tokens == 42
       assert result.output_tokens == 17
+      assert result.cost_cents == 6
+
+      usage = Repo.get_by!(Usage, operation: "playground_agent", project_id: ctx.project.id)
+      assert usage.cost_cents == 6
     end
 
-    test ":edit includes code_before in user prompt" do
+    test ":edit includes code_before in user prompt", ctx do
       assert {:ok, _result} =
-               CodePipeline.run(:edit, "add IO.inspect", "x = 1", client: StubClient)
+               CodePipeline.run(
+                 :edit,
+                 "add IO.inspect",
+                 "x = 1",
+                 operation_opts(ctx, client: StubClient)
+               )
     end
 
-    test "returns error when response has no code block" do
+    test "returns error when response has no code block", ctx do
       assert {:error, msg} =
-               CodePipeline.run(:generate, "do something", nil, client: EmptyBlockClient)
+               CodePipeline.run(
+                 :generate,
+                 "do something",
+                 nil,
+                 operation_opts(ctx, client: EmptyBlockClient)
+               )
 
       assert msg =~ "code block"
     end
 
-    test "returns error when client fails" do
+    test "returns error when client fails", ctx do
       assert {:error, msg} =
-               CodePipeline.run(:generate, "do something", nil, client: FailingClient)
+               CodePipeline.run(
+                 :generate,
+                 "do something",
+                 nil,
+                 operation_opts(ctx, client: FailingClient)
+               )
 
-      assert msg =~ "LLM failure" or msg =~ "timeout"
+      assert msg == "LLM request failed. Please try again."
+      refute msg =~ ":timeout"
     end
   end
 
   describe "run/4 with streaming callback" do
-    test "invokes token_callback for each streamed token" do
+    test "invokes token_callback for each streamed token", ctx do
       parent = self()
       callback = fn token -> send(parent, {:token, token}) end
 
       assert {:ok, _result} =
-               CodePipeline.run(:generate, "add 1+1", nil,
-                 client: StubClient,
-                 token_callback: callback
+               CodePipeline.run(
+                 :generate,
+                 "add 1+1",
+                 nil,
+                 operation_opts(ctx, client: StubClient, token_callback: callback)
                )
 
-      # StubClient.stream_text yields graphemes — assert we received some
       assert_received {:token, _}
     end
+  end
+
+  defp operation_opts(ctx, extra) do
+    Keyword.merge(
+      [
+        project_id: ctx.project.id,
+        organization_id: ctx.org.id,
+        user_id: ctx.user.id
+      ],
+      extra
+    )
   end
 end

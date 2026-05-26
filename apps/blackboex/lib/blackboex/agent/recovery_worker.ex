@@ -46,7 +46,6 @@ defmodule Blackboex.Agent.RecoveryWorker do
       run_id: run.id,
       conversation_id: run.conversation_id,
       event_type: "status_change",
-      sequence: Conversations.next_sequence(run.id),
       content: "failed",
       metadata: %{"reason" => "stale_recovery", "stale_after_ms" => @stale_after_ms}
     })

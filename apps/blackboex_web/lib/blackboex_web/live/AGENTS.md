@@ -280,7 +280,7 @@ any will raise a `KeyError` at render time because none implement `update/2` wit
 
 | Component | Module | Required Assigns | Optional Assigns |
 |-----------|--------|-----------------|-----------------|
-| `ChatPanel` | `BlackboexWeb.Components.Editor.ChatPanel` | `events`, `input`, `loading`, `api_id`, `pending_edit`, `streaming_tokens`, `run`, `template_type` | `pipeline_status` |
+| `ChatPanel` | `BlackboexWeb.Components.Editor.ChatPanel` | `events`, `input`, `loading`, `api_id`, `pending_edit`, `streaming_tokens`, `run`, `template_type` | `pipeline_status`, `cancelable` |
 | `RequestBuilder` | `BlackboexWeb.Components.Editor.RequestBuilder` | `method`, `url`, `params`, `headers`, `body_json`, `body_error`, `api_key`, `loading`, `active_tab` | — |
 | `ResponseViewer` | `BlackboexWeb.Components.Editor.ResponseViewer` | `response`, `loading`, `error`, `violations`, `response_tab` | — |
 
@@ -292,11 +292,12 @@ any will raise a `KeyError` at render time because none implement `update/2` wit
 | `input` | `string` | Current chat input field value |
 | `loading` | `boolean` | `true` while the pipeline is running (combine `@chat_loading` and `@generation_status` check) |
 | `api_id` | `string` | API UUID, used for routing events back to the parent |
-| `pending_edit` | `map \| nil` | Pending diff proposal; `nil` when nothing is pending |
+| `pending_edit` | `map \| nil` | Durable `ApiEditProposal` review adapter with `proposal_id`; `nil` when nothing is pending |
 | `streaming_tokens` | `string` | Pass `""` when not loading; pass `@streaming_tokens` when `@chat_loading` is `true` |
 | `run` | `map \| nil` | The current `Run` struct for displaying the run summary |
 | `template_type` | `string` | Used by `quick_actions/1` helper to populate suggestion pills |
 | `pipeline_status` | `string \| nil` | Optional; displayed as status label in the header |
+| `cancelable` | `boolean` | Optional; pass `not is_nil(@current_run_id)` so the shared cancel control only appears after a durable backend run exists |
 
 ### RequestBuilder assign details
 
@@ -365,9 +366,11 @@ importing the module.
 | `input` | no | `""` | Current input field value |
 | `loading` | no | `false` | Shows thinking indicator when `true` |
 | `current_stream` | no | `nil` | Streaming token string; shown as streaming code block |
+| `cancelable` | no | `false` | Shows the shared cancel control while loading after `current_run_id` is known |
 
 Event contract (parent must handle): `phx-submit="send_chat"` (field: `"message"`),
-`phx-change="chat_input_change"`, `phx-click="new_chat"`.
+`phx-change="chat_input_change"`, `phx-click="new_chat"`, and `phx-click="cancel_chat"`
+when `cancelable` is true.
 
 ---
 
@@ -445,7 +448,7 @@ end
 | `ApiLive.Show` | app | Redirect shim to `/apis/:id/edit`. Kept for backward compatibility. | — |
 | `ApiLive.New` | app | Redirect shim to `/apis`. Creation now happens via modal on Index. | — |
 | `ApiLive.Analytics` | app | Redirect shim to `/apis/:id/edit`. Kept for backward compatibility. | — |
-| `ApiLive.Edit.ChatLive` | editor | AI agent chat with 3-panel workspace layout (file tree left, file editor center, chat right): conversation history, streaming tokens, pipeline status, pending diff review. PubSub: `api:#{id}`, `run:#{run_id}`. | `send_chat`, `accept_edit`, `reject_edit`, `quick_action`, `clear_conversation`, `cancel_pipeline` |
+| `ApiLive.Edit.ChatLive` | editor | AI agent chat with 3-panel workspace layout (file tree left, file editor center, chat right): conversation history, streaming tokens, pipeline status, durable pending edit proposal review. Mount reloads pending `ApiEditProposal` rows; accept/reject delegate to `Blackboex.Apis.accept_edit_proposal/3` and `reject_edit_proposal/3`. Manifest and file streaming events add virtual in-memory file rows only; they must not create `ApiFile` rows before proposal acceptance. Cancel delegates to `Blackboex.Conversations.cancel_run/1` when a durable `current_run_id` exists. PubSub: `api:#{id}`, `run:#{run_id}`. | `send_chat`, `accept_edit`, `reject_edit`, `quick_action`, `clear_conversation`, `cancel_pipeline` |
 | `ApiLive.Edit.CodeLive` | editor | Read-only syntax-highlighted view of current API source code. | command palette only |
 | `ApiLive.Edit.TestsLive` | editor | Read-only syntax-highlighted view of generated test code. | command palette only |
 | `ApiLive.Edit.ValidationLive` | editor | `ValidationDashboard` component: compilation, format, credo, test pass/fail from `validation_report`. | command palette only |
@@ -771,3 +774,13 @@ Key rules:
 - Use `cond` (not nested `if`) when the scope check has more than two branches.
 - Pass `search: query` as a keyword option to the context list function — keep filtering
   in the `*Queries` module, not in the LiveView.
+
+### Pattern: Project LLM Integration Ping
+
+`ProjectLive.LlmIntegrations` resolves the project key with
+`Blackboex.LLM.Config.client_for_project/1`, but the actual ping must still go
+through `Blackboex.LLM.generate_text/2` with `project_id`,
+`organization_id`, `user_id`, provider, model, and operation metadata. Never
+call the resolved client's `generate_text/2` directly from a LiveView; that
+bypasses circuit breaker recording, rate limits, `llm_usage`, and canonical LLM
+telemetry.

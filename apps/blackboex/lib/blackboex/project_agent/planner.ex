@@ -1,8 +1,8 @@
 defmodule Blackboex.ProjectAgent.Planner do
   @moduledoc """
-  Pure-ish module that builds the Planner prompt, drives the typed
-  emission backend (`ReqLLM.Generation.generate_object/4` per M2 SPIKE),
-  and returns `{:ok, %{plan_attrs, task_attrs}}`.
+  Pure-ish module that builds the Planner prompt, drives typed object emission
+  through `Blackboex.LLM.generate_object/3`, and returns
+  `{:ok, %{plan_attrs, task_attrs}}`.
 
   ## Cacheable prompt assembly
 
@@ -22,24 +22,25 @@ defmodule Blackboex.ProjectAgent.Planner do
   `Agent.RecoveryWorker` from killing the planner Run at the 120s stale
   threshold.
 
-  ## Tier
+  ## LLM operation
 
   All planner LLM calls flow through
-  `Blackboex.LLM.Config.client_for_project(project_id, tier: :planner)`.
-  Per-tier rate limiting (`Blackboex.LLM.RateLimiter.check_rate(user_id,
-  plan, tier: :planner)`) is the caller's responsibility (`KickoffWorker`
-  enforces this before invoking the Planner).
+  `Blackboex.LLM.Operation`, which resolves the project-scoped provider,
+  checks the circuit breaker and aggregate plan rate limit, records
+  success/failure, and persists `llm_usage`. The current codebase does not
+  have a separate planner tier.
 
   ## Test seam
 
   In test env an opt-in client function can be configured under
   `:project_planner_client` (a 2-arity fun); when set the Planner uses it
-  instead of `ReqLLM.Generation.generate_object/4`. This lets unit tests
+  instead of the production wrapper path. This lets unit tests
   bypass network access without compromising the production code path.
   """
 
   alias Blackboex.Agent.Pipeline.Budget
-  alias Blackboex.LLM.Config, as: LLMConfig
+  alias Blackboex.LLM
+  alias Blackboex.LLM.PromptSanitizer
   alias Blackboex.Plans.MarkdownRenderer
   alias Blackboex.Plans.Plan
   alias Blackboex.Plans.PlanTask
@@ -54,6 +55,9 @@ defmodule Blackboex.ProjectAgent.Planner do
           required(:plan_attrs) => map(),
           required(:task_attrs) => [map()]
         }
+
+  @max_continuation_summary_chars 5_000
+  @max_user_message_chars 10_000
 
   @system_prompt """
   You are the Project Agent Planner. Your job is to translate a user's
@@ -130,10 +134,19 @@ defmodule Blackboex.ProjectAgent.Planner do
   end
 
   @spec build_volatile_text(String.t(), String.t() | nil) :: String.t()
-  defp build_volatile_text(user_message, nil), do: "User request: " <> user_message
+  defp build_volatile_text(user_message, nil) do
+    "User request: " <> sanitize_user_message(user_message)
+  end
 
   defp build_volatile_text(user_message, summary) when is_binary(summary) do
-    "Prior plan summary (continuation):\n" <> summary <> "\n\nUser request: " <> user_message
+    safe_summary = PromptSanitizer.sanitize(summary, max_chars: @max_continuation_summary_chars)
+
+    "Prior plan summary (continuation):\n" <>
+      safe_summary <> "\n\nUser request: " <> sanitize_user_message(user_message)
+  end
+
+  defp sanitize_user_message(user_message) do
+    PromptSanitizer.sanitize(user_message, max_chars: @max_user_message_chars)
   end
 
   @doc """
@@ -156,7 +169,7 @@ defmodule Blackboex.ProjectAgent.Planner do
 
     _ = Budget.touch_run(run_id)
 
-    case call_emission_backend(project, prompt) do
+    case call_emission_backend(project, prompt, attrs) do
       {:ok, %{tasks: []}} ->
         {:error, :empty_plan}
 
@@ -235,15 +248,15 @@ defmodule Blackboex.ProjectAgent.Planner do
 
   # ── LLM emission backend ───────────────────────────────────────
 
-  @spec call_emission_backend(Project.t(), prompt()) ::
+  @spec call_emission_backend(Project.t(), prompt(), map()) ::
           {:ok, %{title: String.t(), tasks: [map()]}} | {:error, term()}
-  defp call_emission_backend(project, prompt) do
+  defp call_emission_backend(project, prompt, attrs) do
     case Application.get_env(:blackboex, :project_planner_client) do
       fun when is_function(fun, 2) ->
         fun.(project, prompt)
 
       _ ->
-        do_call_req_llm(project, prompt)
+        do_call_req_llm(project, prompt, attrs)
     end
   end
 
@@ -289,32 +302,53 @@ defmodule Blackboex.ProjectAgent.Planner do
     ]
   ]
 
-  @spec do_call_req_llm(Project.t(), prompt()) ::
+  @spec do_call_req_llm(Project.t(), prompt(), map()) ::
           {:ok, %{title: String.t(), tasks: [map()]}} | {:error, term()}
-  defp do_call_req_llm(project, prompt) do
-    with {:ok, _client_mod, llm_opts} <- LLMConfig.client_for_project(project.id),
-         model = planner_model(),
-         messages = build_req_llm_messages(prompt),
-         # Force tool-calling for typed object emission. The Anthropic
-         # `output_format` (structured outputs, beta Nov/2025) is only
-         # supported on a small set of newer models; tool-calling is
-         # universally supported and equally strict for our use case.
-         req_opts =
-           llm_opts
-           |> Keyword.merge(max_tokens: 4096, temperature: 0.2)
-           |> Keyword.update(
-             :provider_options,
-             [anthropic_structured_output_mode: :tool_strict],
-             fn po -> Keyword.put(po, :anthropic_structured_output_mode, :tool_strict) end
-           ),
-         {:ok, response} <-
-           ReqLLM.Generation.generate_object(model, messages, @plan_schema, req_opts) do
-      object = ReqLLM.Response.object(response)
-      validate_plan_object(object)
-    else
-      {:error, :not_configured} -> {:error, :planner_backend_not_configured}
-      {:error, reason} -> {:error, reason}
+  defp do_call_req_llm(project, prompt, attrs) do
+    messages = build_req_llm_messages(prompt)
+
+    # Force tool-calling for typed object emission. The Anthropic
+    # `output_format` (structured outputs, beta Nov/2025) is only
+    # supported on a small set of newer models; tool-calling is
+    # universally supported and equally strict for our use case.
+    opts =
+      attrs
+      |> planner_operation_opts(project)
+      |> Keyword.merge(max_tokens: 4096, temperature: 0.2)
+      |> Keyword.update(
+        :provider_options,
+        [anthropic_structured_output_mode: :tool_strict],
+        fn po -> Keyword.put(po, :anthropic_structured_output_mode, :tool_strict) end
+      )
+
+    case LLM.generate_object(messages, @plan_schema, opts) do
+      {:ok, %{object: object}} ->
+        validate_plan_object(object)
+
+      {:error, :not_configured} ->
+        {:error, :planner_backend_not_configured}
+
+      {:error, reason} ->
+        {:error, reason}
     end
+  end
+
+  @spec planner_operation_opts(map(), Project.t()) :: keyword()
+  defp planner_operation_opts(attrs, project) do
+    [
+      model: planner_model(),
+      operation: "project_planner",
+      organization_id: value_from_attrs(attrs, :organization_id, project.organization_id),
+      plan: value_from_attrs(attrs, :plan, :free),
+      project_id: project.id,
+      provider: :anthropic,
+      user_id: value_from_attrs(attrs, :user_id, nil)
+    ]
+  end
+
+  @spec value_from_attrs(map(), atom(), term()) :: term()
+  defp value_from_attrs(attrs, key, default) do
+    Map.get(attrs, key) || Map.get(attrs, Atom.to_string(key), default)
   end
 
   @spec planner_model() :: String.t()

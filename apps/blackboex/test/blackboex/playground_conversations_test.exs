@@ -5,6 +5,7 @@ defmodule Blackboex.PlaygroundConversationsTest do
   alias Blackboex.PlaygroundConversations.PlaygroundConversation
   alias Blackboex.PlaygroundConversations.PlaygroundEvent
   alias Blackboex.PlaygroundConversations.PlaygroundRun
+  alias Ecto.Adapters.SQL.Sandbox
 
   setup [:create_user_and_org]
 
@@ -43,6 +44,32 @@ defmodule Blackboex.PlaygroundConversationsTest do
         )
 
       assert first.id == second.id
+    end
+
+    test "concurrent callers return the same active conversation", %{user: user, org: org} do
+      pg = playground_fixture(%{user: user, org: org})
+      parent = self()
+
+      results =
+        1..8
+        |> Task.async_stream(
+          fn _ ->
+            Sandbox.allow(Blackboex.Repo, parent, self())
+
+            PlaygroundConversations.get_or_create_active_conversation(
+              pg.id,
+              pg.organization_id,
+              pg.project_id
+            )
+          end,
+          max_concurrency: 8,
+          timeout: 5_000
+        )
+        |> Enum.map(fn {:ok, result} -> result end)
+
+      assert Enum.all?(results, &match?({:ok, _conversation}, &1))
+      ids = for {:ok, conversation} <- results, do: conversation.id
+      assert length(Enum.uniq(ids)) == 1
     end
   end
 
@@ -150,6 +177,38 @@ defmodule Blackboex.PlaygroundConversationsTest do
     end
   end
 
+  describe "cancel_run/1" do
+    setup [:setup_conversation]
+
+    test "marks a running run as canceled", %{user: user, conversation: conv} do
+      run = playground_run_fixture(%{conversation: conv, user: user})
+      {:ok, run} = PlaygroundConversations.mark_run_running(run)
+
+      assert {:ok, canceled} = PlaygroundConversations.cancel_run(run)
+      assert canceled.status == "canceled"
+      assert canceled.error_message == "Canceled by user"
+      assert %DateTime{} = canceled.completed_at
+      assert is_integer(canceled.duration_ms)
+
+      assert [
+               %{
+                 event_type: "canceled",
+                 content: "Canceled by user",
+                 metadata: %{"status" => "canceled", "reason" => "user_cancelled"}
+               }
+             ] = PlaygroundConversations.list_events(run.id)
+    end
+
+    test "does not overwrite a completed run", %{user: user, conversation: conv} do
+      run = playground_run_fixture(%{conversation: conv, user: user})
+      {:ok, run} = PlaygroundConversations.mark_run_running(run)
+      {:ok, completed} = PlaygroundConversations.complete_run(run, %{code_after: "done"})
+
+      assert {:error, :terminal_run} = PlaygroundConversations.cancel_run(completed)
+      assert Repo.reload!(completed).status == "completed"
+    end
+  end
+
   describe "append_event/2" do
     setup [:setup_conversation]
 
@@ -167,6 +226,38 @@ defmodule Blackboex.PlaygroundConversationsTest do
                  event_type: "assistant_message",
                  content: "reply"
                })
+    end
+
+    test "concurrent appends auto-assign contiguous unique sequence numbers",
+         %{user: user, conversation: conv} do
+      run = playground_run_fixture(%{conversation: conv, user: user})
+      parent = self()
+
+      results =
+        1..12
+        |> Task.async_stream(
+          fn index ->
+            Sandbox.allow(Blackboex.Repo, parent, self())
+
+            PlaygroundConversations.append_event(run, %{
+              event_type: "user_message",
+              content: "event #{index}"
+            })
+          end,
+          max_concurrency: 12,
+          timeout: 5_000
+        )
+        |> Enum.map(fn {:ok, result} -> result end)
+
+      assert Enum.all?(results, &match?({:ok, _event}, &1))
+
+      sequences =
+        run.id
+        |> PlaygroundConversations.list_events()
+        |> Enum.map(& &1.sequence)
+
+      assert sequences == Enum.to_list(0..11)
+      assert Map.fetch!(Repo.reload!(run), :event_count) == 12
     end
 
     test "unique constraint prevents duplicate (run_id, sequence)",

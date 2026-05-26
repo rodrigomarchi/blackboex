@@ -1,12 +1,16 @@
 defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
-  use ExUnit.Case, async: true
+  use Blackboex.DataCase, async: false
 
   import Mox
 
   alias Blackboex.FlowAgent.DefinitionPipeline
+  alias Blackboex.LLM.Usage
+  alias ReqLLM.StreamChunk
+  alias ReqLLM.StreamResponse
+  alias ReqLLM.StreamResponse.MetadataHandle
 
-  setup :verify_on_exit!
   setup :set_mox_from_context
+  setup :create_user_and_org
 
   @minimal_flow %{
     "version" => "1.0",
@@ -37,13 +41,9 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
 
   defp fenced(flow), do: "~~~json\n#{Jason.encode!(flow)}\n~~~\n\nSummary: ready."
 
-  defp stub_llm_generate(content, usage \\ %{input_tokens: 10, output_tokens: 20}) do
+  defp stub_llm_generate(content, usage \\ %{input_tokens: 10, output_tokens: 20, cost_cents: 4}) do
     stub(Blackboex.LLM.ClientMock, :stream_text, fn _prompt, _opts ->
-      stream =
-        [{:token, content}]
-        |> Stream.map(& &1)
-
-      {:ok, stream}
+      {:ok, stream_response(content, usage)}
     end)
 
     stub(Blackboex.LLM.ClientMock, :generate_text, fn _prompt, _opts ->
@@ -51,8 +51,23 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
     end)
   end
 
+  defp stream_response(content, usage) do
+    {:ok, metadata_handle} =
+      MetadataHandle.start_link(fn ->
+        %{usage: usage}
+      end)
+
+    %StreamResponse{
+      stream: [StreamChunk.text(content)],
+      metadata_handle: metadata_handle,
+      cancel: fn -> :ok end,
+      model: nil,
+      context: nil
+    }
+  end
+
   describe "run/4 happy path — edit mode" do
-    test "returns {:ok, %{kind: :edit, definition, summary}} when LLM yields valid JSON" do
+    test "returns {:ok, %{kind: :edit, definition, summary}} when LLM yields valid JSON", ctx do
       stub_llm_generate(fenced(@minimal_flow))
 
       token_cb = fn _ -> :ok end
@@ -62,20 +77,23 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
                  :generate,
                  "create a hello world flow",
                  nil,
-                 token_callback: token_cb,
-                 client: Blackboex.LLM.ClientMock
+                 operation_opts(ctx, token_callback: token_cb, client: Blackboex.LLM.ClientMock)
                )
 
       assert result.kind == :edit
       assert result.definition == @minimal_flow
       assert result.summary == "ready."
-      assert result.input_tokens >= 0
-      assert result.output_tokens >= 0
+      assert result.input_tokens == 10
+      assert result.output_tokens == 20
+      assert result.cost_cents == 4
+
+      usage = Repo.get_by!(Usage, operation: "flow_agent", project_id: ctx.project.id)
+      assert usage.cost_cents == 4
     end
   end
 
   describe "run/4 happy path — explain mode" do
-    test "returns {:ok, %{kind: :explain, answer}} when LLM answers a question" do
+    test "returns {:ok, %{kind: :explain, answer}} when LLM answers a question", ctx do
       stub_llm_generate("Answer: This flow receives an event and validates it.")
 
       assert {:ok, result} =
@@ -83,14 +101,14 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
                  :edit,
                  "explain how this flow works",
                  %{"version" => "1.0", "nodes" => [], "edges" => []},
-                 client: Blackboex.LLM.ClientMock
+                 operation_opts(ctx, client: Blackboex.LLM.ClientMock)
                )
 
       assert result.kind == :explain
       assert result.answer == "This flow receives an event and validates it."
     end
 
-    test "accepts prose without Answer: prefix as a fallback" do
+    test "accepts prose without Answer: prefix as a fallback", ctx do
       stub_llm_generate("The flow validates the received event and returns the status.")
 
       assert {:ok, %{kind: :explain, answer: answer}} =
@@ -98,7 +116,7 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
                  :edit,
                  "explain the flow",
                  %{"version" => "1.0", "nodes" => [], "edges" => []},
-                 client: Blackboex.LLM.ClientMock
+                 operation_opts(ctx, client: Blackboex.LLM.ClientMock)
                )
 
       assert answer =~ "validates the received event"
@@ -106,29 +124,45 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
   end
 
   describe "run/4 error paths" do
-    test "LLM returns empty content → {:error, :no_content}" do
+    test "LLM returns empty content → {:error, :no_content}", ctx do
       stub_llm_generate("   \n   ")
 
       assert {:error, :no_content} =
-               DefinitionPipeline.run(:generate, "hi", nil, client: Blackboex.LLM.ClientMock)
+               DefinitionPipeline.run(
+                 :generate,
+                 "hi",
+                 nil,
+                 operation_opts(ctx, client: Blackboex.LLM.ClientMock)
+               )
     end
 
-    test "LLM returns invalid JSON → {:error, {:invalid_json, _}}" do
+    test "LLM returns invalid JSON → {:error, {:invalid_json, _}}", ctx do
       stub_llm_generate("~~~json\n{not valid\n~~~")
 
       assert {:error, {:invalid_json, _}} =
-               DefinitionPipeline.run(:generate, "hi", nil, client: Blackboex.LLM.ClientMock)
+               DefinitionPipeline.run(
+                 :generate,
+                 "hi",
+                 nil,
+                 operation_opts(ctx, client: Blackboex.LLM.ClientMock)
+               )
     end
 
-    test "LLM returns JSON that fails BlackboexFlow.validate → {:error, {:invalid_flow, _}}" do
+    test "LLM returns JSON that fails BlackboexFlow.validate → {:error, {:invalid_flow, _}}",
+         ctx do
       bad = %{"version" => "9.99", "nodes" => [], "edges" => []}
       stub_llm_generate(fenced(bad))
 
       assert {:error, {:invalid_flow, _reason}} =
-               DefinitionPipeline.run(:generate, "oi", nil, client: Blackboex.LLM.ClientMock)
+               DefinitionPipeline.run(
+                 :generate,
+                 "oi",
+                 nil,
+                 operation_opts(ctx, client: Blackboex.LLM.ClientMock)
+               )
     end
 
-    test "LLM failure propagates as {:error, reason}" do
+    test "LLM failure propagates as {:error, reason}", ctx do
       stub(Blackboex.LLM.ClientMock, :stream_text, fn _prompt, _opts ->
         {:error, :timeout}
       end)
@@ -138,12 +172,17 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
       end)
 
       assert {:error, _reason} =
-               DefinitionPipeline.run(:generate, "oi", nil, client: Blackboex.LLM.ClientMock)
+               DefinitionPipeline.run(
+                 :generate,
+                 "oi",
+                 nil,
+                 operation_opts(ctx, client: Blackboex.LLM.ClientMock)
+               )
     end
   end
 
   describe "run/4 auto-layout integration" do
-    test "applies AutoLayout when LLM omits positions, then validates" do
+    test "applies AutoLayout when LLM omits positions, then validates", ctx do
       missing_positions = %{
         "version" => "1.0",
         "nodes" => [
@@ -164,11 +203,27 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
       stub_llm_generate(fenced(missing_positions))
 
       assert {:ok, result} =
-               DefinitionPipeline.run(:generate, "oi", nil, client: Blackboex.LLM.ClientMock)
+               DefinitionPipeline.run(
+                 :generate,
+                 "oi",
+                 nil,
+                 operation_opts(ctx, client: Blackboex.LLM.ClientMock)
+               )
 
       for node <- result.definition["nodes"] do
         assert %{"x" => _, "y" => _} = node["position"]
       end
     end
+  end
+
+  defp operation_opts(ctx, extra) do
+    Keyword.merge(
+      [
+        project_id: ctx.project.id,
+        organization_id: ctx.org.id,
+        user_id: ctx.user.id
+      ],
+      extra
+    )
   end
 end

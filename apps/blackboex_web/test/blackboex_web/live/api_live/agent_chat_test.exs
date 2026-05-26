@@ -11,6 +11,7 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
   import Mox
 
   alias Blackboex.Apis
+  alias Blackboex.Conversations, as: AgentConversations
 
   setup :register_and_log_in_user
 
@@ -51,7 +52,7 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
 
   describe "agent chat happy path" do
     test "full flow: send → run_started → streaming → tools → completed → accept",
-         %{conn: conn, org: org, api: api} do
+         %{conn: conn, org: org, api: api, user: user} do
       {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
       open_chat_and_send(lv, "Add multiply")
 
@@ -70,7 +71,15 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
       assert render(lv) =~ "Compile"
 
       # Completion
-      complete_agent(lv, run_id, "def handle(p), do: %{result: 42}", "Done")
+      complete_agent_with_proposal(
+        lv,
+        api,
+        user,
+        run_id,
+        "def handle(p), do: %{result: 42}",
+        "Done"
+      )
+
       html = render(lv)
       assert html =~ "Accept"
       assert html =~ "Done"
@@ -83,13 +92,13 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
     end
 
     test "completion with test_code updates test_code assign",
-         %{conn: conn, org: org, api: api} do
+         %{conn: conn, org: org, api: api, user: user} do
       {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
       open_chat_and_send(lv, "Add tests")
 
       run_id = start_agent_run(lv)
 
-      complete_agent(lv, run_id, "def handle(p), do: p", "Added tests",
+      complete_agent_with_proposal(lv, api, user, run_id, "def handle(p), do: p", "Added tests",
         test_code: "defmodule T do\n  test \"ok\", do: assert true\nend"
       )
 
@@ -187,12 +196,12 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
     end
 
     test "reject edit clears pending_edit",
-         %{conn: conn, org: org, api: api} do
+         %{conn: conn, org: org, api: api, user: user} do
       {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
       open_chat_and_send(lv, "Change")
 
       run_id = start_agent_run(lv)
-      complete_agent(lv, run_id, "new_code()", "Changed")
+      complete_agent_with_proposal(lv, api, user, run_id, "new_code()", "Changed")
 
       assert render(lv) =~ "Accept"
 
@@ -239,6 +248,11 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
 
       assert render(lv) =~ "Agent failed"
       refute render(lv) =~ "Thinking..."
+
+      # The test injects the failure event directly, so the Oban job created by
+      # the first submit is still queued unless we clear it to model a completed
+      # backend failure.
+      Blackboex.Repo.delete_all(Oban.Job)
 
       # Second attempt should work
       lv |> form("form[phx-submit=send_chat]", %{chat_input: "Try 2"}) |> render_submit()
@@ -371,40 +385,49 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
   # ── cancel_pipeline ────────────────────────────────────────────────────
 
   describe "cancel_pipeline" do
-    test "clears loading state and pipeline_status",
-         %{conn: conn, org: org, api: api} do
+    test "cancels the active durable run and clears loading state",
+         %{conn: conn, org: org, api: api, user: user} do
       {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
       open_chat_and_send(lv, "Do it")
-      _run_id = start_agent_run(lv)
+      run = running_agent_run(api, org, user)
+      send(lv.pid, {:agent_run_started, %{run_id: run.id, run_type: "edit"}})
 
       assert render(lv) =~ "Thinking..."
 
-      render_click(lv, "cancel_pipeline")
+      assert has_element?(lv, ~s(button[phx-click="cancel_pipeline"]))
+
+      lv
+      |> element(~s(button[phx-click="cancel_pipeline"]))
+      |> render_click()
 
       html = render(lv)
       refute html =~ "Thinking..."
+      assert html =~ "Agent run canceled."
+      assert AgentConversations.get_run!(run.id).status == "cancelled"
     end
 
     test "shows info flash when no pre_edit_code is set",
-         %{conn: conn, org: org, api: api} do
+         %{conn: conn, org: org, api: api, user: user} do
       {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
       open_chat_and_send(lv, "Do it")
-      _run_id = start_agent_run(lv)
+      run = running_agent_run(api, org, user)
+      send(lv.pid, {:agent_run_started, %{run_id: run.id, run_type: "edit"}})
 
       render_click(lv, "cancel_pipeline")
 
-      # No revert flash — only loading cleared
+      # No revert flash — only the durable run is canceled.
       html = render(lv)
       refute html =~ "Edit cancelled"
+      assert html =~ "Agent run canceled."
     end
 
-    test "reverts code and shows flash when pre_edit_code is present",
-         %{conn: conn, org: org, api: api} do
+    test "does not locally revert a durable accepted edit",
+         %{conn: conn, org: org, api: api, user: user} do
       {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
       open_chat_and_send(lv, "Change it")
 
       run_id = start_agent_run(lv)
-      complete_agent(lv, run_id, "new_code_here()", "Done")
+      complete_agent_with_proposal(lv, api, user, run_id, "new_code_here()", "Done")
 
       # Accept sets pre_edit_code to the previous code
       render_click(lv, "accept_edit")
@@ -412,10 +435,58 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
 
       # Now trigger another run so cancel can revert
       open_chat_and_send(lv, "Another change")
-      _run_id2 = start_agent_run(lv)
+      run2 = running_agent_run(api, org, user)
+      send(lv.pid, {:agent_run_started, %{run_id: run2.id, run_type: "edit"}})
 
       render_click(lv, "cancel_pipeline")
-      assert render(lv) =~ "Edit cancelled, code reverted"
+      refute render(lv) =~ "Edit cancelled, code reverted"
+      assert AgentConversations.get_run!(run2.id).status == "cancelled"
+    end
+
+    test "ignores late completion for a run canceled in the UI",
+         %{conn: conn, org: org, api: api, user: user} do
+      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+      open_chat_and_send(lv, "Do it")
+      run = running_agent_run(api, org, user)
+      send(lv.pid, {:agent_run_started, %{run_id: run.id, run_type: "edit"}})
+
+      lv
+      |> element(~s(button[phx-click="cancel_pipeline"]))
+      |> render_click()
+
+      complete_agent_with_proposal(lv, api, user, run.id, "late_code()", "Late completion")
+
+      html = render(lv)
+      assert html =~ "Agent run canceled."
+      refute html =~ "Late completion"
+      refute html =~ "Accept"
+      refute html =~ "Reject"
+    end
+
+    test "ignores late tool results for a run canceled in the UI",
+         %{conn: conn, org: org, api: api, user: user} do
+      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+      open_chat_and_send(lv, "Format it")
+      run = running_agent_run(api, org, user)
+      send(lv.pid, {:agent_run_started, %{run_id: run.id, run_type: "edit"}})
+
+      lv
+      |> element(~s(button[phx-click="cancel_pipeline"]))
+      |> render_click()
+
+      send(lv.pid, {
+        :tool_result,
+        %{
+          tool: "format_code",
+          success: true,
+          content: "def late_format, do: :changed",
+          run_id: run.id
+        }
+      })
+
+      html = render(lv)
+      assert html =~ "Agent run canceled."
+      refute html =~ "late_format"
     end
   end
 
@@ -433,12 +504,12 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
     end
 
     test "clears pending_edit and shows flash",
-         %{conn: conn, org: org, api: api} do
+         %{conn: conn, org: org, api: api, user: user} do
       {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
       open_chat_and_send(lv, "Update")
 
       run_id = start_agent_run(lv)
-      complete_agent(lv, run_id, "updated_code()", "Updated")
+      complete_agent_with_proposal(lv, api, user, run_id, "updated_code()", "Updated")
 
       assert render(lv) =~ "Accept"
 
@@ -908,6 +979,19 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
     run_id
   end
 
+  defp running_agent_run(api, org, user) do
+    conversation = conversation_fixture(api.id, org.id, api.project_id)
+
+    run_fixture(%{
+      conversation_id: conversation.id,
+      api_id: api.id,
+      user_id: user.id,
+      organization_id: org.id,
+      run_type: "edit",
+      status: "running"
+    })
+  end
+
   defp send_tool_result(lv, run_id, tool, success, summary) do
     send(
       lv.pid,
@@ -923,18 +1007,43 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
   end
 
   defp complete_agent(lv, run_id, code, summary, opts \\ []) do
+    payload =
+      %{
+        code: code,
+        test_code: Keyword.get(opts, :test_code),
+        summary: summary,
+        run_id: run_id,
+        status: "completed"
+      }
+      |> maybe_put(:proposal_id, Keyword.get(opts, :proposal_id))
+
     send(
       lv.pid,
-      {:agent_completed,
-       %{
-         code: code,
-         test_code: Keyword.get(opts, :test_code),
-         summary: summary,
-         run_id: run_id,
-         status: "completed"
-       }}
+      {:agent_completed, payload}
     )
   end
+
+  defp complete_agent_with_proposal(lv, api, user, run_id, code, summary, opts \\ []) do
+    proposal =
+      api_edit_proposal_fixture(api, %{
+        user_id: user.id,
+        summary: summary,
+        files: proposal_files(code, Keyword.get(opts, :test_code))
+      })
+
+    complete_agent(lv, run_id, code, summary, Keyword.put(opts, :proposal_id, proposal.id))
+  end
+
+  defp proposal_files(code, test_code) do
+    [
+      %{path: "/src/handler.ex", content: code, file_type: "source"},
+      %{path: "/test/handler_test.ex", content: test_code, file_type: "test"}
+    ]
+    |> Enum.reject(&(is_nil(&1.content) or &1.content == ""))
+  end
+
+  defp maybe_put(map, _key, nil), do: map
+  defp maybe_put(map, key, value), do: Map.put(map, key, value)
 
   defp stub_pipeline_mocks do
     Blackboex.LLM.ClientMock

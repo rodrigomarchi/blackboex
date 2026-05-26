@@ -11,6 +11,8 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   import BlackboexWeb.Components.Shared.PlaygroundEditorField
   import BlackboexWeb.Components.Shared.UnderlineTabs
 
+  require Logger
+
   alias Blackboex.PlaygroundAgent
   alias Blackboex.PlaygroundConversations
   alias Blackboex.Playgrounds
@@ -308,8 +310,39 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
            |> put_flash(:info, "New chat started.")}
 
         {:error, reason} ->
-          {:noreply, put_flash(socket, :error, "Could not start a new chat: #{inspect(reason)}")}
+          Logger.warning(
+            "PlaygroundConversations.start_new_conversation failed: #{inspect(reason)}"
+          )
+
+          {:noreply, put_flash(socket, :error, "Could not start a new chat.")}
       end
+    end
+  end
+
+  @impl true
+  def handle_event("cancel_chat", _params, socket) do
+    case cancel_playground_run(socket.assigns.current_run_id) do
+      {:ok, _run} ->
+        cancel_chat_slow_timer(socket)
+        unsubscribe_run(socket.assigns.current_run_id)
+
+        {:noreply,
+         socket
+         |> assign_cancelled_chat()
+         |> put_flash(:info, "Agent run canceled.")}
+
+      {:error, :terminal_run} ->
+        cancel_chat_slow_timer(socket)
+        unsubscribe_run(socket.assigns.current_run_id)
+
+        {:noreply,
+         socket
+         |> assign_finished_chat()
+         |> put_flash(:info, "Agent run already finished.")}
+
+      {:error, reason} ->
+        Logger.warning("PlaygroundConversations.cancel_run failed: #{inspect(reason)}")
+        {:noreply, put_flash(socket, :error, "Could not cancel the agent run.")}
     end
   end
 
@@ -332,30 +365,52 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
 
         case PlaygroundAgent.start(playground, scope, message) do
           {:ok, _job} ->
-            user_msg = %{role: "user", content: message}
-            slow_timer = Process.send_after(self(), :chat_slow_warning, 30_000)
-
-            {:noreply,
-             socket
-             |> assign(
-               playground: playground,
-               chat_input: "",
-               chat_loading: true,
-               chat_slow_timer: slow_timer,
-               chat_messages: socket.assigns.chat_messages ++ [user_msg],
-               active_bottom_tab: "chat"
-             )}
-
-          {:error, :empty_message} ->
-            {:noreply, socket}
-
-          {:error, :limit_exceeded} ->
-            {:noreply, put_flash(socket, :error, "Plan generation limit reached.")}
+            apply_send_chat_success(socket, playground, message)
 
           {:error, reason} ->
-            {:noreply, put_flash(socket, :error, "Failed to start agent: #{inspect(reason)}")}
+            apply_send_chat_error(socket, reason)
         end
     end
+  end
+
+  defp apply_send_chat_success(socket, playground, message) do
+    user_msg = %{role: "user", content: message}
+    slow_timer = Process.send_after(self(), :chat_slow_warning, 30_000)
+
+    {:noreply,
+     socket
+     |> assign(
+       playground: playground,
+       chat_input: "",
+       chat_loading: true,
+       chat_slow_timer: slow_timer,
+       chat_messages: socket.assigns.chat_messages ++ [user_msg],
+       active_bottom_tab: "chat"
+     )}
+  end
+
+  defp apply_send_chat_error(socket, :empty_message), do: {:noreply, socket}
+
+  defp apply_send_chat_error(socket, :invalid_message),
+    do: {:noreply, put_flash(socket, :error, "Message is invalid.")}
+
+  defp apply_send_chat_error(socket, :message_too_long),
+    do: {:noreply, put_flash(socket, :error, "Message is too long. Shorten it and try again.")}
+
+  defp apply_send_chat_error(socket, :limit_exceeded),
+    do: {:noreply, put_flash(socket, :error, "Plan generation limit reached.")}
+
+  defp apply_send_chat_error(socket, :agent_busy),
+    do:
+      {:noreply,
+       put_flash(socket, :error, "A request is already in progress. Wait a few seconds.")}
+
+  defp apply_send_chat_error(socket, :unauthorized),
+    do: {:noreply, put_flash(socket, :error, "Not authorized.")}
+
+  defp apply_send_chat_error(socket, reason) do
+    Logger.warning("PlaygroundAgent.start failed: #{inspect(reason)}")
+    {:noreply, put_flash(socket, :error, "Failed to start agent. Try again.")}
   end
 
   # ── Async Results ─────────────────────────────────────────
@@ -521,6 +576,42 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
     end
   end
 
+  defp cancel_playground_run(nil), do: {:error, :missing_run}
+
+  defp cancel_playground_run(run_id) do
+    case PlaygroundConversations.get_run(run_id) do
+      nil -> {:error, :missing_run}
+      run -> PlaygroundConversations.cancel_run(run)
+    end
+  end
+
+  defp assign_cancelled_chat(socket) do
+    canceled_msg = %{role: "system", content: "Agent run canceled."}
+
+    assign(socket,
+      chat_loading: false,
+      chat_slow_timer: nil,
+      current_run_id: nil,
+      current_stream: nil,
+      chat_messages: socket.assigns.chat_messages ++ [canceled_msg]
+    )
+  end
+
+  defp assign_finished_chat(socket) do
+    assign(socket,
+      chat_loading: false,
+      chat_slow_timer: nil,
+      current_run_id: nil,
+      current_stream: nil
+    )
+  end
+
+  defp unsubscribe_run(nil), do: :ok
+
+  defp unsubscribe_run(run_id) do
+    Phoenix.PubSub.unsubscribe(Blackboex.PubSub, "playground_agent:run:#{run_id}")
+  end
+
   defp ensure_code_synced(playground, nil), do: playground
 
   defp ensure_code_synced(playground, code) when is_binary(code) do
@@ -636,6 +727,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
                   input={@chat_input}
                   loading={@chat_loading}
                   current_stream={@current_stream}
+                  cancelable={not is_nil(@current_run_id)}
                   llm_configured?={@llm_configured?}
                   configure_url={@configure_url}
                 />

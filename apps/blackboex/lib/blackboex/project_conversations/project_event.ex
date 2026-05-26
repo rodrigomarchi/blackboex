@@ -10,7 +10,7 @@ defmodule Blackboex.ProjectConversations.ProjectEvent do
 
   @type t :: %__MODULE__{}
 
-  @valid_event_types ~w(user_message assistant_message plan_drafted plan_approved task_dispatched task_completed task_failed completed failed)
+  @valid_event_types ~w(user_message assistant_message plan_drafted plan_approved task_dispatched task_completed task_failed completed failed canceled)
 
   @primary_key {:id, :binary_id, autogenerate: true}
   @foreign_key_type :binary_id

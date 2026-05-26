@@ -2,9 +2,10 @@ defmodule Blackboex.Playgrounds.Executor do
   @moduledoc """
   Executes playground code in a sandboxed environment.
 
-  Uses `ASTValidator.validate/1` for initial security validation, then applies
-  additional playground-specific checks (allowlist approach for module calls,
-  blocking dynamic module construction, Function.capture, defmodule).
+  Uses a playground-specific AST parser and allowlist security model rather
+  than `Blackboex.CodeGen.ASTValidator`, because playground scripts
+  intentionally allow `IO` and helper modules that generated API handlers
+  cannot use.
 
   Evaluates the pre-validated AST via `Code.eval_quoted/2` inside a
   process-isolated sandbox with heap and timeout limits.

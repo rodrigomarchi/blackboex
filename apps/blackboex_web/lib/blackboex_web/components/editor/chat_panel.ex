@@ -42,6 +42,7 @@ defmodule BlackboexWeb.Components.Editor.ChatPanel do
     assigns =
       assigns
       |> assign(:grouped_events, grouped_events)
+      |> assign(:cancelable, Map.get(assigns, :cancelable, false))
       |> assign(
         :timeline_empty,
         grouped_events == [] and assigns.pending_edit == nil and assigns.streaming_tokens == "" and
@@ -65,6 +66,8 @@ defmodule BlackboexWeb.Components.Editor.ChatPanel do
         change_event={nil}
         new_conversation_event="request_confirm"
         new_conversation_value_action="clear_conversation"
+        show_cancel?={@loading and @cancelable}
+        cancel_event="cancel_pipeline"
       >
         <:timeline>
           <%= if @grouped_events != [] or @loading or @streaming_tokens != "" or @run do %>

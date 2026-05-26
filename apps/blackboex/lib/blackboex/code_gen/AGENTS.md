@@ -32,9 +32,9 @@ Source code
 ## Security Rules
 
 - **Handler style enforced:** Pure functions returning maps. No Plug.Conn manipulation.
-- **No forbidden modules:** System, File, Port, :os, :erlang (subset), Code, Process (subset)
+- **No forbidden modules:** `AstValidator` derives blocked Elixir/Erlang modules from `LLM.SecurityConfig.prohibited_modules/0` (System, File, Port, network clients, DB modules, :os, :erlang, etc.)
 - **No network access:** No :httpc, :hackney, Req, HTTPoison
-- **No code generation:** No Code.compile_string, Code.eval_string, apply/3 with dynamic module
+- **No code generation or dynamic dispatch bypasses:** No Code.compile_string, Code.eval_string, Function.capture, apply/3 with dynamic module, or quoted prohibited module atoms such as `:"Elixir.System"`
 - **SecurityConfig is the source:** `LLM.SecurityConfig` owns the lists — AstValidator reads from it. Never duplicate.
 
 ## Runtime Env Vars (`conn.assigns.env`)
@@ -72,4 +72,5 @@ from Handler code.
 
 1. **Module.create/3 persists until purge** — always call `Compiler.unload/1` before recompiling same module.
 2. **Dynamic modules lost on restart** — Registry reloads from DB on init. Never clear `source_code` on a published API.
-3. **ExUnit module leak** — use `SandboxCase` instead of `use ExUnit.Case` in generated tests.
+3. **SecurityConfig drift guard** — add/update `SecurityConfig` first when generated-code policy changes; AST validation tests iterate that list directly, including quoted Elixir module atoms and Erlang aliases.
+4. **ExUnit module leak** — use `SandboxCase` instead of `use ExUnit.Case` in generated tests.

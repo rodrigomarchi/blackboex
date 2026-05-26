@@ -5,8 +5,12 @@ defmodule Blackboex.LLM.EditPrompts do
   """
 
   alias Blackboex.LLM.PromptFragments
+  alias Blackboex.LLM.PromptSanitizer
 
   @max_history_messages 10
+  @max_current_code_chars 30_000
+  @max_history_chars 500
+  @max_instruction_chars 10_000
 
   # ── System Prompts ──────────────────────────────────────────────────────
 
@@ -41,15 +45,17 @@ defmodule Blackboex.LLM.EditPrompts do
   @spec build_edit_prompt(String.t(), String.t(), [map()]) :: String.t()
   def build_edit_prompt(current_code, instruction, history) do
     history_section = format_history(history)
+    safe_current_code = PromptSanitizer.sanitize(current_code, max_chars: @max_current_code_chars)
+    safe_instruction = PromptSanitizer.sanitize(instruction, max_chars: @max_instruction_chars)
 
     """
     #{history_section}## Current Code
     ```elixir
-    #{current_code}
+    #{safe_current_code}
     ```
 
     ## Instruction
-    #{instruction}
+    #{safe_instruction}
 
     Return ONLY SEARCH/REPLACE blocks for the changes needed.
     """
@@ -65,8 +71,15 @@ defmodule Blackboex.LLM.EditPrompts do
     formatted =
       recent
       |> Enum.map(fn msg ->
-        role = String.capitalize(msg["role"])
-        "#{role}: #{msg["content"]}"
+        role = msg |> Map.get("role", "") |> to_string() |> String.capitalize()
+
+        content =
+          PromptSanitizer.sanitize(msg["content"],
+            max_chars: @max_history_chars,
+            truncation: :ellipsis
+          )
+
+        "#{role}: #{content}"
       end)
       |> Enum.join("\n\n")
 

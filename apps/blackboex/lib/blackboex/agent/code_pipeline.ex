@@ -27,6 +27,7 @@ defmodule Blackboex.Agent.CodePipeline do
   alias Blackboex.LLM.Config
   alias Blackboex.LLM.Prompts
   alias Blackboex.LLM.Templates
+  alias Blackboex.Organizations
 
   @max_total_llm_calls 15
 
@@ -319,14 +320,39 @@ defmodule Blackboex.Agent.CodePipeline do
   # platform fallback: APIs whose project has no key (or APIs without
   # a project_id) propagate `{:error, :not_configured}` to the caller.
   @spec resolve_llm_ctx(Api.t()) :: {:ok, Budget.llm_ctx()} | {:error, :not_configured}
-  defp resolve_llm_ctx(%Api{project_id: project_id}) when is_binary(project_id) do
+  defp resolve_llm_ctx(%Api{project_id: project_id} = api) when is_binary(project_id) do
     case Config.client_for_project(project_id) do
-      {:ok, client, llm_opts} -> {:ok, {client, llm_opts}}
-      {:error, :not_configured} = err -> err
+      {:ok, client, llm_opts} ->
+        {:ok, {client, Keyword.merge(llm_opts, operation_metadata(api))}}
+
+      {:error, :not_configured} = err ->
+        err
     end
   end
 
   defp resolve_llm_ctx(%Api{}), do: {:error, :not_configured}
+
+  defp operation_metadata(%Api{} = api) do
+    [
+      api_id: api.id,
+      model: Config.default_provider().model,
+      operation: "api_agent",
+      organization_id: api.organization_id,
+      plan: organization_plan(api.organization_id),
+      project_id: api.project_id,
+      provider: Config.default_provider().name,
+      user_id: api.user_id
+    ]
+  end
+
+  defp organization_plan(nil), do: :free
+
+  defp organization_plan(organization_id) do
+    case Organizations.get_organization(organization_id) do
+      %{plan: plan} when is_atom(plan) -> plan
+      _organization -> :free
+    end
+  end
 
   # ── Private Planning Steps ──────────────────────────────────────
 
@@ -419,7 +445,8 @@ defmodule Blackboex.Agent.CodePipeline do
         {:error, "Invalid manifest structure"}
 
       {:error, reason} ->
-        {:error, "JSON parse error: #{inspect(reason)}"}
+        Logger.warning("Agent manifest JSON parse failed: #{inspect(reason)}")
+        {:error, "Invalid manifest JSON returned by the model."}
     end
   end
 

@@ -17,7 +17,7 @@ API test framework. Facade: `Blackboex.Testing` (`testing.ex`).
 |--------|---------|
 | `Testing` | Facade: CRUD for TestSuite + TestRequest, security transforms |
 | `TestingQueries` | Query builders for suites and requests |
-| `TestGenerator` | LLM call + compile-check retry (max 3 retries) |
+| `TestGenerator` | Guarded LLM call via `Blackboex.LLM.Operation` + compile-check retry (max 3 retries), returning token/cost usage |
 | `TestRunner` | Executes tests in isolated sandbox (30s timeout, 20MB heap) |
 | `TestSuite` | Schema: `test_suites`. One per generation run per API. |
 | `TestRequest` | Schema: `test_requests`. One per manual HTTP request from UI. |
@@ -55,6 +55,7 @@ clear_history(api_id) :: {:ok, non_neg_integer()}
 
 ## Gotchas
 
+1. **Use the LLM wrapper** — TestGenerator calls must go through `Blackboex.LLM.generate_text/2` / `stream_text/2`; retry usage is merged and API pipeline callers accumulate it into run metrics.
 1. **Handler module name collision** — `TestRunner` always compiles handler as `Handler`. Concurrent runs for different APIs overwrite each other. Safe only with single-tenant execution.
 2. **Empty test module** — `TestRunner` errors if no `"test "/1` functions found. LLM may generate arity-2 tests that SandboxCase doesn't define.
 3. **Module leak on crash** — `purge_modules/1` only runs in success path. Leaked modules persist until node restart.

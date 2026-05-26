@@ -60,6 +60,22 @@ defmodule Blackboex.Agent.SessionTest do
     }
   end
 
+  describe "format_error/1" do
+    test "does not expose inspected crash terms" do
+      assert Session.format_error({:crashed, {:badarg, %{secret: "value"}}}) ==
+               "Agent process failed. Please try again."
+
+      assert Session.format_error({:unexpected, %{secret: "value"}}) ==
+               "Agent failed. Please try again."
+    end
+
+    test "does not expose technical LLM wrapper strings" do
+      error = ~s(LLM call failed: %{secret: "sk-test1234567890", provider: :anthropic})
+
+      assert Session.format_error(error) == "LLM request failed. Please try again."
+    end
+  end
+
   # ── task_timeout tests ───────────────────────────────────────────
 
   describe "handle_info(:task_timeout, state)" do
@@ -151,6 +167,42 @@ defmodule Blackboex.Agent.SessionTest do
       api = Apis.get_api(context.org.id, context.api.id)
       assert api.validation_report["overall"] == "fail"
     end
+
+    test "kills the async task process after timeout", context do
+      test_pid = self()
+
+      stub(Blackboex.LLM.ClientMock, :stream_text, fn _prompt, _opts ->
+        send(test_pid, {:llm_called, self()})
+        Process.sleep(:infinity)
+      end)
+
+      stub(Blackboex.LLM.ClientMock, :generate_text, fn _prompt, _opts ->
+        send(test_pid, {:llm_called, self()})
+        Process.sleep(:infinity)
+      end)
+
+      {:ok, pid} = Session.start(build_session_opts(context))
+      session_ref = Process.monitor(pid)
+
+      task_pid =
+        receive do
+          {:llm_called, task_pid} -> task_pid
+        after
+          5_000 -> flunk("expected blocking LLM task to start")
+        end
+
+      task_ref = Process.monitor(task_pid)
+
+      try do
+        send(pid, :task_timeout)
+
+        assert_receive {:DOWN, ^session_ref, :process, ^pid, :normal}, 5_000
+        assert_receive {:DOWN, ^task_ref, :process, ^task_pid, :killed}, 2_000
+      after
+        Process.demonitor(task_ref, [:flush])
+        if Process.alive?(task_pid), do: Process.exit(task_pid, :kill)
+      end
+    end
   end
 
   # ── timer cancellation tests ─────────────────────────────────────
@@ -228,7 +280,8 @@ defmodule Blackboex.Agent.SessionTest do
       refute updated_run.error_summary =~ "timeout"
     end
 
-    test "process DOWN message marks run as failed with crashed reason (not timeout)", context do
+    test "process DOWN message marks run as failed with stable crashed reason (not timeout)",
+         context do
       test_pid = self()
 
       stub(Blackboex.LLM.ClientMock, :stream_text, fn _prompt, _opts ->
@@ -260,7 +313,7 @@ defmodule Blackboex.Agent.SessionTest do
 
       updated_run = Conversations.get_run!(context.run.id)
       assert updated_run.status == "failed"
-      assert updated_run.error_summary =~ "crashed"
+      assert updated_run.error_summary == "Agent process failed. Please try again."
       refute updated_run.error_summary =~ "timeout"
     end
   end
@@ -591,7 +644,7 @@ defmodule Blackboex.Agent.SessionTest do
       assert updated_run.error_summary == "Rate limit exceeded"
     end
 
-    test "error with atom reason formats as inspect", context do
+    test "error with atom reason uses stable generic message", context do
       test_pid = self()
 
       stub(Blackboex.LLM.ClientMock, :stream_text, fn _prompt, _opts ->
@@ -621,7 +674,7 @@ defmodule Blackboex.Agent.SessionTest do
       assert_receive {:DOWN, ^ref, :process, ^pid, :normal}, 5_000
 
       updated_run = Conversations.get_run!(context.run.id)
-      assert updated_run.error_summary == ":api_not_found"
+      assert updated_run.error_summary == "Agent failed. Please try again."
     end
 
     test "failure sets API generation_status to 'failed'", context do
@@ -1052,7 +1105,7 @@ defmodule Blackboex.Agent.SessionTest do
       assert api.generation_status == "completed"
     end
 
-    test "version source is chat_edit for edit run type", context do
+    test "edit run completion creates a pending proposal instead of chat_edit version", context do
       test_pid = self()
 
       stub(Blackboex.LLM.ClientMock, :stream_text, fn _prompt, _opts ->
@@ -1095,6 +1148,8 @@ defmodule Blackboex.Agent.SessionTest do
         2_000 -> :ok
       end
 
+      new_code = "def handle(params), do: %{status: 200, body: params}"
+
       if Process.alive?(pid) do
         fake_ref = make_ref()
 
@@ -1103,18 +1158,32 @@ defmodule Blackboex.Agent.SessionTest do
           %{state | task_ref: fake_ref, timeout_timer: nil}
         end)
 
-        new_code = "def handle(params), do: %{status: 200, body: params}"
+        send(
+          pid,
+          {fake_ref,
+           {:ok,
+            %{
+              code: new_code,
+              files: [%{path: "/src/handler.ex", content: new_code, file_type: "source"}],
+              summary: "Edited",
+              usage: %{}
+            }}}
+        )
 
-        send(pid, {fake_ref, {:ok, %{code: new_code, summary: "Edited", usage: %{}}}})
         assert_receive {:DOWN, ^ref, :process, ^pid, :normal}, 5_000
       else
         assert_receive {:DOWN, ^ref, :process, ^pid, :normal}, 1_000
       end
 
-      versions = Apis.list_versions(context.api.id)
-      assert versions != []
-      latest = hd(versions)
-      assert latest.source == "chat_edit"
+      assert Apis.list_versions(context.api.id) == []
+      assert Apis.get_file(context.api.id, "/src/handler.ex") == nil
+
+      proposal = Apis.get_edit_proposal_by_run(context.org.id, edit_run.id)
+      assert proposal.status == "pending"
+      assert [%{"path" => "/src/handler.ex", "content" => ^new_code}] = proposal.files
+
+      updated_run = Conversations.get_run!(edit_run.id)
+      assert updated_run.api_version_id == nil
     end
 
     test "run.api_version_id is set after version creation", context do

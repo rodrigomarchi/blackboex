@@ -5,6 +5,7 @@ defmodule Blackboex.PageConversationsTest do
 
   alias Blackboex.PageConversations
   alias Blackboex.PageConversations.PageConversation
+  alias Ecto.Adapters.SQL.Sandbox
 
   setup do
     {user, org} = user_and_org_fixture()
@@ -121,6 +122,34 @@ defmodule Blackboex.PageConversationsTest do
       assert failed.status == "failed"
       assert failed.error_message == "boom"
     end
+
+    test "cancel_run/1 marks a running run as canceled" do
+      run = page_run_fixture()
+      {:ok, run} = PageConversations.mark_run_running(run)
+
+      assert {:ok, canceled} = PageConversations.cancel_run(run)
+      assert canceled.status == "canceled"
+      assert canceled.error_message == "Canceled by user"
+      assert %DateTime{} = canceled.completed_at
+      assert is_integer(canceled.duration_ms)
+
+      assert [
+               %{
+                 event_type: "canceled",
+                 content: "Canceled by user",
+                 metadata: %{"status" => "canceled", "reason" => "user_cancelled"}
+               }
+             ] = PageConversations.list_events(run.id)
+    end
+
+    test "cancel_run/1 does not overwrite a completed run" do
+      run = page_run_fixture()
+      {:ok, run} = PageConversations.mark_run_running(run)
+      {:ok, completed} = PageConversations.complete_run(run, %{content_after: "# done"})
+
+      assert {:error, :terminal_run} = PageConversations.cancel_run(completed)
+      assert Repo.reload!(completed).status == "completed"
+    end
   end
 
   describe "append_event/2 and listing" do
@@ -138,6 +167,38 @@ defmodule Blackboex.PageConversationsTest do
 
       assert e0.sequence == 0
       assert e1.sequence == 1
+    end
+
+    test "concurrent appends auto-assign contiguous unique sequence numbers", %{
+      run: run
+    } do
+      parent = self()
+
+      results =
+        1..12
+        |> Task.async_stream(
+          fn index ->
+            Sandbox.allow(Blackboex.Repo, parent, self())
+
+            PageConversations.append_event(run, %{
+              event_type: "user_message",
+              content: "event #{index}"
+            })
+          end,
+          max_concurrency: 12,
+          timeout: 5_000
+        )
+        |> Enum.map(fn {:ok, result} -> result end)
+
+      assert Enum.all?(results, &match?({:ok, _event}, &1))
+
+      sequences =
+        run.id
+        |> PageConversations.list_events()
+        |> Enum.map(& &1.sequence)
+
+      assert sequences == Enum.to_list(0..11)
+      assert Map.fetch!(Repo.reload!(run), :event_count) == 12
     end
 
     test "list_active_conversation_events/2 returns events from active conversation only",

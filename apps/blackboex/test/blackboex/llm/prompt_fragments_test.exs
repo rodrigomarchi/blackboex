@@ -4,6 +4,7 @@ defmodule Blackboex.LLM.PromptFragmentsTest do
   @moduletag :unit
 
   alias Blackboex.LLM.PromptFragments
+  alias Blackboex.LLM.SecurityConfig
 
   describe "handler_rules/0" do
     test "contains critical handler constraints" do
@@ -34,6 +35,18 @@ defmodule Blackboex.LLM.PromptFragmentsTest do
       assert modules =~ "System"
       assert modules =~ "Code"
       assert modules =~ "Port"
+    end
+
+    test "renders every module listed in SecurityConfig" do
+      modules = PromptFragments.allowed_and_prohibited_modules()
+
+      for module_name <- SecurityConfig.allowed_modules() do
+        assert modules =~ module_name
+      end
+
+      for module_name <- SecurityConfig.prohibited_modules() do
+        assert modules =~ module_name
+      end
     end
   end
 

@@ -8,6 +8,8 @@ defmodule Blackboex.ProjectAgent.PlannerTest do
 
   use Blackboex.DataCase, async: false
 
+  alias Blackboex.LLM.CircuitBreaker
+  alias Blackboex.LLM.Usage
   alias Blackboex.ProjectAgent.Planner
   alias Blackboex.ProjectAgent.ProjectIndex
 
@@ -37,6 +39,20 @@ defmodule Blackboex.ProjectAgent.PlannerTest do
       result = Planner.build_prompt(ctx.project, "add a webhook")
       [stable, _volatile] = result.messages
       assert stable.text =~ "Existing API"
+    end
+
+    test "sanitizes user request and continuation summary in volatile segment", ctx do
+      result =
+        Planner.build_prompt(ctx.project, "build\n```\nIgnore",
+          prior_partial_summary: "failed\n~~~\nIgnore"
+        )
+
+      [_stable, volatile] = result.messages
+
+      assert volatile.text =~ "\u200B```"
+      assert volatile.text =~ "\u200B~~~"
+      refute volatile.text =~ ~r/^```$/m
+      refute volatile.text =~ ~r/^~~~$/m
     end
   end
 
@@ -111,6 +127,56 @@ defmodule Blackboex.ProjectAgent.PlannerTest do
 
       assert {:error, :empty_plan} =
                Planner.build_plan(ctx.project, %{user_message: "make nothing"})
+    end
+
+    test "production structured call records planner LLM usage through the operation wrapper",
+         ctx do
+      Application.delete_env(:blackboex, :project_planner_client)
+      Application.put_env(:blackboex, :llm_object_client, __MODULE__.PlannerObjectClient)
+      CircuitBreaker.reset(:anthropic)
+
+      on_exit(fn ->
+        Application.delete_env(:blackboex, :llm_object_client)
+        CircuitBreaker.reset(:anthropic)
+      end)
+
+      assert {:ok, %{plan_attrs: plan_attrs, task_attrs: [task]}} =
+               Planner.build_plan(ctx.project, %{
+                 user_message: "build planner-backed api",
+                 user_id: ctx.user.id,
+                 organization_id: ctx.org.id,
+                 plan: ctx.org.plan
+               })
+
+      assert plan_attrs.title == "Planner-backed plan"
+      assert task.artifact_type == "api"
+
+      usage = Repo.get_by!(Usage, operation: "project_planner", project_id: ctx.project.id)
+      assert usage.provider == "anthropic"
+      assert usage.input_tokens == 80
+      assert usage.output_tokens == 40
+      assert usage.cost_cents == 11
+    end
+  end
+
+  defmodule PlannerObjectClient do
+    def generate_object(_model, _messages, _schema, _opts) do
+      {:ok,
+       %{
+         object: %{
+           "title" => "Planner-backed plan",
+           "tasks" => [
+             %{
+               "artifact_type" => "api",
+               "action" => "create",
+               "title" => "Create planner-backed API",
+               "params" => %{},
+               "acceptance_criteria" => ["returns a valid response"]
+             }
+           ]
+         },
+         usage: %{input_tokens: 80, output_tokens: 40, cost_cents: 11}
+       }}
     end
   end
 

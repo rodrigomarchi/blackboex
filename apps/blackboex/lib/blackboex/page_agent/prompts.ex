@@ -5,9 +5,13 @@ defmodule Blackboex.PageAgent.Prompts do
   agent (Elixir code) and the API agent (multi-file handlers).
   """
 
+  alias Blackboex.LLM.PromptSanitizer
+
   @type run_type :: :generate | :edit
 
   @max_content_before 30_000
+  @max_history_chars 500
+  @max_message_chars 10_000
 
   @editor_rules """
   CONTEXT:
@@ -83,11 +87,11 @@ defmodule Blackboex.PageAgent.Prompts do
       :generate ->
         """
         #{history_block}User request:
-        #{message}
+        #{sanitize_message(message)}
         """
 
       :edit ->
-        current = content_before |> Kernel.||("") |> truncate_content() |> sanitize_fences()
+        current = PromptSanitizer.sanitize(content_before || "", max_chars: @max_content_before)
 
         """
         #{history_block}Current content:
@@ -96,20 +100,9 @@ defmodule Blackboex.PageAgent.Prompts do
         ~~~
 
         User request:
-        #{message}
+        #{sanitize_message(message)}
         """
     end
-  end
-
-  # Defuse prompt-injection attempts where the user puts a literal fence in
-  # their page content to break out of the wrapper and inject instructions.
-  # Any line that starts with three (or more) tildes/backticks gets a leading
-  # zero-width space inserted so the markdown parser still treats it as text
-  # but the LLM no longer sees a fence terminator.
-  defp sanitize_fences(content) when is_binary(content) do
-    content
-    |> String.replace(~r/^(~~~+)/m, "\u200B\\1")
-    |> String.replace(~r/^(```+)/m, "\u200B\\1")
   end
 
   defp render_history([]), do: ""
@@ -118,8 +111,8 @@ defmodule Blackboex.PageAgent.Prompts do
     lines =
       history
       |> Enum.map(fn
-        %{role: "user", content: c} -> "- User: #{truncate_msg(c)}"
-        %{role: "assistant", content: c} -> "- Assistant: #{truncate_msg(c)}"
+        %{role: "user", content: c} -> "- User: #{sanitize_history(c)}"
+        %{role: "assistant", content: c} -> "- Assistant: #{sanitize_history(c)}"
         _ -> nil
       end)
       |> Enum.reject(&is_nil/1)
@@ -130,17 +123,9 @@ defmodule Blackboex.PageAgent.Prompts do
     end
   end
 
-  defp truncate_msg(text) when is_binary(text) do
-    if String.length(text) > 500, do: String.slice(text, 0, 500) <> "...", else: text
+  defp sanitize_history(text) do
+    PromptSanitizer.sanitize(text, max_chars: @max_history_chars, truncation: :ellipsis)
   end
 
-  defp truncate_msg(_), do: ""
-
-  defp truncate_content(content) when is_binary(content) do
-    if String.length(content) > @max_content_before do
-      String.slice(content, 0, @max_content_before) <> "\n\n[truncated by size]"
-    else
-      content
-    end
-  end
+  defp sanitize_message(text), do: PromptSanitizer.sanitize(text, max_chars: @max_message_chars)
 end

@@ -10,10 +10,13 @@ defmodule Blackboex.PlaygroundAgent.CodePipeline do
 
   require Logger
 
-  alias Blackboex.LLM.Config
+  alias Blackboex.LLM
+  alias Blackboex.LogSanitizer
   alias Blackboex.PlaygroundAgent.CodeParser
   alias Blackboex.PlaygroundAgent.Prompts
   alias Blackboex.PlaygroundAgent.StreamManager
+
+  @llm_user_error "LLM request failed. Please try again."
 
   @type run_type :: :generate | :edit
 
@@ -21,7 +24,8 @@ defmodule Blackboex.PlaygroundAgent.CodePipeline do
           code: String.t(),
           summary: String.t(),
           input_tokens: non_neg_integer(),
-          output_tokens: non_neg_integer()
+          output_tokens: non_neg_integer(),
+          cost_cents: non_neg_integer()
         }
 
   @type opts :: [
@@ -30,6 +34,9 @@ defmodule Blackboex.PlaygroundAgent.CodePipeline do
           client: module() | nil,
           history: [%{role: String.t(), content: String.t()}] | nil,
           project_id: Ecto.UUID.t() | nil,
+          organization_id: Ecto.UUID.t() | nil,
+          user_id: integer() | String.t() | nil,
+          plan: atom() | nil,
           api_key: String.t() | nil
         ]
 
@@ -43,9 +50,8 @@ defmodule Blackboex.PlaygroundAgent.CodePipeline do
     system = Prompts.system_prompt(run_type)
     prompt = Prompts.user_message(run_type, message, code_before, history: history)
 
-    with {:ok, client, llm_opts} <- Config.resolve_client(opts),
-         {:ok, %{content: content, usage: usage}} <-
-           call_llm(client, prompt, system, token_callback, llm_opts),
+    with {:ok, %{content: content, usage: usage}} <-
+           call_llm(prompt, system, token_callback, opts),
          :ok <- maybe_flush(run_id),
          {:ok, code} <- CodeParser.extract_code(content) do
       summary = CodeParser.extract_summary(content)
@@ -61,50 +67,28 @@ defmodule Blackboex.PlaygroundAgent.CodePipeline do
         {:error, reason}
 
       {:error, reason} ->
-        {:error, "LLM failure: #{inspect(reason)}"}
+        Logger.warning("PlaygroundAgent LLM failure: #{LogSanitizer.sanitize(reason)}")
+        {:error, @llm_user_error}
     end
   end
 
   # ── LLM invocation ───────────────────────────────────────────────
 
-  defp call_llm(client, prompt, system, nil, llm_opts) do
-    case client.generate_text(prompt, Keyword.merge(llm_opts, system: system)) do
-      {:ok, %{content: _content} = result} ->
-        {:ok, %{content: result.content, usage: result[:usage] || %{}}}
+  defp call_llm(prompt, system, nil, opts) do
+    case LLM.generate_text(prompt, operation_opts(opts, system)) do
+      {:ok, %{content: content} = result} ->
+        {:ok, %{content: content, usage: usage_from_operation(result)}}
 
       {:error, reason} ->
         {:error, reason}
     end
   end
 
-  defp call_llm(client, prompt, system, token_callback, llm_opts)
+  defp call_llm(prompt, system, token_callback, opts)
        when is_function(token_callback, 1) do
-    case client.stream_text(prompt, Keyword.merge(llm_opts, system: system)) do
-      {:ok, %ReqLLM.StreamResponse{} = response} ->
-        content =
-          response
-          |> ReqLLM.StreamResponse.tokens()
-          |> Enum.reduce("", fn token, acc ->
-            token_callback.(token)
-            acc <> token
-          end)
-
-        usage = ReqLLM.StreamResponse.usage(response) || %{}
-        {:ok, %{content: content, usage: usage}}
-
-      {:ok, stream} ->
-        content =
-          Enum.reduce(stream, "", fn
-            {:token, token}, acc ->
-              token_callback.(token)
-              acc <> token
-
-            token, acc when is_binary(token) ->
-              token_callback.(token)
-              acc <> token
-          end)
-
-        {:ok, %{content: content, usage: %{}}}
+    case LLM.stream_text(prompt, operation_opts(opts, system, token_callback: token_callback)) do
+      {:ok, %{content: content} = result} ->
+        {:ok, %{content: content, usage: usage_from_operation(result)}}
 
       {:error, reason} ->
         {:error, reason}
@@ -112,7 +96,23 @@ defmodule Blackboex.PlaygroundAgent.CodePipeline do
   rescue
     e ->
       Logger.debug("Playground stream failed, falling back to sync: #{Exception.message(e)}")
-      call_llm(client, prompt, system, nil, llm_opts)
+      call_llm(prompt, system, nil, opts)
+  end
+
+  defp operation_opts(opts, system, extra \\ []) do
+    opts
+    |> Keyword.take([
+      :api_key,
+      :client,
+      :model,
+      :organization_id,
+      :plan,
+      :project_id,
+      :provider,
+      :user_id
+    ])
+    |> Keyword.merge(system: system, operation: "playground_agent")
+    |> Keyword.merge(extra)
   end
 
   defp maybe_flush(nil), do: :ok
@@ -127,7 +127,16 @@ defmodule Blackboex.PlaygroundAgent.CodePipeline do
       code: code,
       summary: summary,
       input_tokens: Map.get(usage, :input_tokens, 0) || 0,
-      output_tokens: Map.get(usage, :output_tokens, 0) || 0
+      output_tokens: Map.get(usage, :output_tokens, 0) || 0,
+      cost_cents: Map.get(usage, :cost_cents, 0) || 0
+    }
+  end
+
+  defp usage_from_operation(result) do
+    %{
+      input_tokens: result.input_tokens,
+      output_tokens: result.output_tokens,
+      cost_cents: result.cost_cents
     }
   end
 end

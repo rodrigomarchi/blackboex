@@ -206,6 +206,36 @@ defmodule Blackboex.Conversations.RunTest do
     end
   end
 
+  describe "cancel_run/1" do
+    test "marks a running API run as cancelled", context do
+      {:ok, run} = Conversations.create_run(valid_attrs(context))
+      {:ok, run} = Conversations.update_run_metrics(run, %{started_at: DateTime.utc_now()})
+      {:ok, running} = Conversations.complete_run(run, %{status: "running"})
+
+      assert {:ok, cancelled} = Conversations.cancel_run(running)
+      assert cancelled.status == "cancelled"
+      assert cancelled.error_summary == "Canceled by user"
+      assert %DateTime{} = cancelled.completed_at
+      assert is_integer(cancelled.duration_ms)
+
+      assert [
+               %{
+                 event_type: "status_change",
+                 content: "cancelled",
+                 metadata: %{"status" => "cancelled", "reason" => "user_cancelled"}
+               }
+             ] = Conversations.list_events(run.id)
+    end
+
+    test "does not overwrite a completed API run", context do
+      {:ok, run} = Conversations.create_run(valid_attrs(context))
+      {:ok, completed} = Conversations.complete_run(run, %{status: "completed"})
+
+      assert {:error, :terminal_run} = Conversations.cancel_run(completed)
+      assert Repo.reload!(completed).status == "completed"
+    end
+  end
+
   # ── admin_changeset/3 ───────────────────────────────────────────
 
   describe "admin_changeset/3" do

@@ -7,6 +7,7 @@ Facade: `Blackboex.Apis` (`apis.ex`). All web/worker code calls through this fac
 | Module | Purpose | File |
 |--------|---------|------|
 | `Apis.Files` | File CRUD, upsert, snapshots | `apis/files.ex` |
+| `Apis.EditProposals` | Durable API AI edit review, accept, reject | `apis/edit_proposals.ex` |
 | `Apis.Versions` | Version creation, rollback, listing | `apis/versions.ex` |
 | `Apis.Lifecycle` | publish, unpublish, deploy | `apis/lifecycle.ex` |
 | `Apis.Templates` | `create_api_from_template/3`, template listing | `apis/templates.ex` |
@@ -19,6 +20,7 @@ Facade: `Blackboex.Apis` (`apis.ex`). All web/worker code calls through this fac
 |--------|-------|------|
 | `Apis.ApiQueries` | Api record lookups, list, search | `apis/api_queries.ex` |
 | `Apis.FileQueries` | File lookups by api/path/type | `apis/file_queries.ex` |
+| `Apis.ApiEditProposalQueries` | Edit proposal lookup/list queries | `apis/api_edit_proposal_queries.ex` |
 | `Apis.VersionQueries` | Version lookups, latest, rollback | `apis/version_queries.ex` |
 
 **Rule:** All `Ecto.Query` composition lives in `*Queries` modules. Sub-contexts call queries, not inline `from` expressions.
@@ -29,6 +31,7 @@ Facade: `Blackboex.Apis` (`apis.ex`). All web/worker code calls through this fac
 Lifecycle  ──→ ApiQueries, Apis.Registry, CodeGen.Compiler, Audit
 Versions   ──→ VersionQueries, FileQueries (snapshots)
 Files      ──→ FileQueries
+EditProposals ──→ ApiEditProposalQueries, Files, Versions
 Keys       ──→ Audit
 Analytics  ──→ ApiQueries, Apis.DashboardQueries
 Templates  ──→ ApiQueries, Files
@@ -52,6 +55,7 @@ draft ──→ compiled ──→ published ──→ compiled  (unpublish)
 | `ApiKey` | `api_keys` | SHA-256 hash only. Plain key returned once. |
 | `ApiVersion` | `api_versions` | Immutable. `file_snapshots` jsonb. |
 | `ApiFile` | `api_files` | Virtual filesystem per API |
+| `ApiEditProposal` | `api_edit_proposals` | Durable pending AI edit output. Accepting applies files and creates a `chat_edit` version; rejecting leaves files unchanged. Accept/reject appends a run-scoped audit event when `run_id` is present. |
 | `ApiFileRevision` | `api_file_revisions` | Append-only revision history |
 | `InvocationLog` | `invocation_logs` | Append-only. No `updated_at`. |
 | `MetricRollup` | `api_metric_rollups` | Unique `(api_id, date, hour)` |
@@ -87,6 +91,14 @@ create_file(Api.t(), map()) :: {:ok, ApiFile.t()} | {:error, Ecto.Changeset.t()}
 update_file_content(ApiFile.t(), content, user_id) :: {:ok, ApiFile.t()} | {:error, ...}
 upsert_files(Api.t(), [map()], user_id) :: {:ok, [ApiFile.t()]} | {:error, ...}
 
+# Edit proposals (delegated to Apis.EditProposals)
+create_edit_proposal(Api.t(), map()) :: {:ok, ApiEditProposal.t()} | {:error, Ecto.Changeset.t()}
+get_edit_proposal(org_id, proposal_id) :: ApiEditProposal.t() | nil
+get_edit_proposal_by_run(org_id, run_id) :: ApiEditProposal.t() | nil
+list_pending_edit_proposals(Api.t()) :: [ApiEditProposal.t()]
+accept_edit_proposal(org_id, proposal_id, opts) :: {:ok, %{proposal, version, files}} | {:error, ...}
+reject_edit_proposal(org_id, proposal_id, opts) :: {:ok, ApiEditProposal.t()} | {:error, ...}
+
 # Templates (delegated to Apis.Templates)
 create_api_from_template(template_type, org_id, user_id) :: {:ok, Api.t()} | {:error, ...}
 ```
@@ -117,6 +129,7 @@ Org-level aggregated queries. `get_org_summary/1`, `list_apis_with_stats/2`, `se
 5. Order on delete: `Registry.unregister/1` → `Compiler.unload/1` → DB delete.
 6. Plain API key returned once. Never log, store, or put in a changeset field.
 7. `InvocationLog` is append-only. Never `Repo.update` a log record.
+8. API edit proposal acceptance/rejection must leave a durable conversation event with proposal, user, organization, project, API, and version id when applicable.
 
 ## Testing
 

@@ -10,7 +10,7 @@ defmodule Blackboex.PageConversations.PageEvent do
 
   @type t :: %__MODULE__{}
 
-  @valid_event_types ~w(user_message assistant_message content_delta completed failed)
+  @valid_event_types ~w(user_message assistant_message content_delta completed failed canceled)
 
   @max_content_bytes 1_048_576
 

@@ -38,9 +38,18 @@ make db.rollback               # Rollback last migration
 make db.gen.migration NAME=x   # Generate migration
 make db.reset                  # Drop + create + migrate + seed
 
+# CI + Deploy (matches retro_hex_chat pattern; see Deployment section below)
+make ci                        # Parallel CI: compile + lint + credo + tests + dialyzer
+make ci.quick                  # CI without dialyzer
+make deploy REF=main           # CI gate + parallel deploy to sun + moon
+make deploy.sun  REF=main      # CI gate + deploy to production only
+make deploy.moon REF=main      # CI gate + deploy to staging only
+make deploy.skip-ci REF=main   # Deploy without running CI (already validated)
+
 # Utilities
 make routes                    # List all routes
 make iex                       # Interactive console
+make app.tree                  # OTP supervision tree
 make docker.up                 # Start Docker services
 make docker.down               # Stop Docker services
 make docker.reset              # Reset Docker volumes
@@ -49,6 +58,82 @@ make docker.reset              # Reset Docker volumes
 ## Architecture
 
 Umbrella app with strict domain/web separation. See `AGENTS.md` for full context map, inter-context dependencies, data flows, test patterns, and config differences.
+
+## Deployment
+
+Blackboex ships via **DeployEx** on two Hetzner servers managed by the
+[`retro_hex_chat_infra`](https://github.com/rodrigomarchi/retro_hex_chat_infra)
+Ansible repo (alongside `retro_hex_chat`, `rodrigomarchi`, etc.). Deploy is
+**server-side**: the orchestrator scp's `scripts/deploy.sh` to the target and
+the server builds the release with asdf+`mix release`.
+
+**Hosts and domains:**
+
+| Env | Host | IP | Domains | DeployEx dashboard |
+|---|---|---|---|---|
+| Production | sun | `178.156.247.214` | `blackboex.com`, `blackboex.app` | https://deployex.sun.retrohexchat.app/ |
+| Staging | moon | `89.167.50.159` | `moon.blackboex.app`, `moon.blackboex.com` | https://deployex.moon.retrohexchat.app/ |
+
+DeployEx admin credentials live in the infra vault (`vault_deployex_admin_password`).
+
+**Standard flow (commit → push → deploy):**
+
+```bash
+git commit -am "..."           # commits MUST happen first (server pulls main)
+git push
+make deploy.moon REF=main      # staging first; runs CI locally then deploys
+# validate https://moon.blackboex.app/
+make deploy.sun  REF=main      # promote to production
+```
+
+**Anatomy of a deploy:**
+
+1. `scripts/deploy_all.exs` runs `scripts/ci.exs` locally (compile + format
+   + credo + tests + dialyzer + lint.js + JS tests, in parallel stages)
+2. If CI passes, `scp scripts/deploy.sh <host>:~/deploy.sh` and `ssh ... bash ~/deploy.sh REF`
+3. Server-side `deploy.sh`: `git fetch && git checkout REF` in `~/blackboex`,
+   loads asdf, `mix release blackboex` (versions itself as
+   `{mix_version}-{short_sha}`), copies the tarball to
+   `~/releases/dist/blackboex/`, writes `~/releases/versions/blackboex/local/current.json`
+4. DeployEx polls `current.json` every ~5 s, extracts the new release into
+   `/var/lib/deployex/service/blackboex/blackboex-<random>/`, runs the
+   `pre_commands` (= `eval Blackboex.Release.migrate`), then starts the BEAM.
+   Phoenix listens on `base_port` (4006) or `base_port+1` (4007) — blue/green.
+5. Nginx upstream points at both replica ports; once the new replica answers,
+   DeployEx graceful-shuts the old one.
+
+**Release env vars** come from `deployex.yaml` (per-app `env:` block in the
+infra repo's `inventory/group_vars/all/vars.yml`). The block injects
+`DATABASE_URL`, `SECRET_KEY_BASE`, `CLOAK_KEY`, `MAILER_API_KEY`,
+`RELEASE_COOKIE`, `PHX_HOST`, `PHX_SERVER`, `POOL_SIZE`,
+`PLAYGROUND_BASE_URL`, and `DATABASE_SSL=false` (localhost Postgres). Secrets
+themselves come from the infra vault under `vault_blackboex_*`. To change a
+secret: `cd retro_hex_chat_infra && make vault-edit`, then on the same repo
+`ansible -m template …` to re-render `/opt/deployex/deployex.yaml` and
+`ansible … -m systemd -a "name=deployex state=restarted"`.
+
+**Logs:** `ssh -p 2222 rodrigo@<ip> 'sudo tail -f /var/log/monitored-apps/blackboex/blackboex-*-stderr.log'`
+or, from the infra repo, `make logs-blackboex`.
+
+**Rollback:** redeploy with `REF=<old-tag-or-sha>`. DeployEx keeps the last
+3 tarballs in `~/releases/dist/blackboex/`. Migrations are forward-only —
+roll back a destructive migration manually via `bin/blackboex eval`.
+
+**Things future agents commonly get wrong:**
+
+- The Dockerfile is **only for local dev / parity sanity** — production
+  doesn't run Docker. It builds natively on the server with asdf.
+- `.tool-versions` MUST match the server's asdf (currently
+  `erlang 27.3.4.6 / elixir 1.18.4-otp-27`). The server doesn't auto-install
+  new versions.
+- `rel/overlays/bin/server` is the entrypoint deployex spawns; it runs
+  `eval Blackboex.Release.migrate` then `bin/blackboex start`. Don't break it.
+- Per-app secrets in `deployex.yaml` override the global env file —
+  blackboex's `SECRET_KEY_BASE` does not collide with `retro_hex_chat`'s.
+- After changing infra vars affecting blackboex env, re-render
+  `/opt/deployex/deployex.yaml` (`ansible -m template`) and restart deployex —
+  re-running the full `--tags deployex` triggers a deployex daemon rebuild
+  (~10 min) which is almost never what you want.
 
 ## Development Workflow — Mandatory Rules
 

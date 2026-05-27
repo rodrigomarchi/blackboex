@@ -61,7 +61,7 @@ if config_env() == :prod do
   maybe_ipv6 = if System.get_env("ECTO_IPV6") in ~w(true 1), do: [:inet6], else: []
 
   config :blackboex, Blackboex.Repo,
-    ssl: true,
+    ssl: System.get_env("DATABASE_SSL", "true") in ["true", "1"],
     url: database_url,
     pool_size: String.to_integer(System.get_env("POOL_SIZE") || "10"),
     socket_options: maybe_ipv6

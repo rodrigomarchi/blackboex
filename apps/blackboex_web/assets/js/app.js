@@ -19,6 +19,7 @@ import EditorAutoScroll from "./hooks/global/editor_auto_scroll_hook";
 import KeyboardShortcuts from "./hooks/global/keyboard_shortcuts_hook";
 import ResizablePanels from "./hooks/resizable_panels";
 import SidebarTreeDnD from "./hooks/sidebar_tree_dnd";
+import { createPlausibleTracker } from "./lib/analytics/plausible";
 import { installClipboardHandler } from "./lib/browser/clipboard";
 import { installDownloadFileHandler } from "./lib/browser/download_file";
 import { lazyHook } from "./lib/bootstrap/lazy_hook";
@@ -49,6 +50,10 @@ installTopbar(topbar, window, {
 });
 installClipboardHandler(window);
 installDownloadFileHandler(window);
+
+const plausible = createPlausibleTracker({ domain: "moon.blackboex.app" });
+plausible.attachAutoTracking();
+window.plausible = plausible;
 
 liveSocket.connect();
 window.liveSocket = liveSocket;

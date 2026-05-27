@@ -51,7 +51,12 @@ installTopbar(topbar, window, {
 installClipboardHandler(window);
 installDownloadFileHandler(window);
 
-const plausible = createPlausibleTracker({ domain: "moon.blackboex.app" });
+const plausibleEnv =
+  document.querySelector('meta[name="plausible-env"]')?.content || "prod";
+const plausible = createPlausibleTracker({
+  domain: "blackboex.com",
+  defaultProps: { env: plausibleEnv },
+});
 plausible.attachAutoTracking();
 window.plausible = plausible;
 

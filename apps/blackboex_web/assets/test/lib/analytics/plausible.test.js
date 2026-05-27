@@ -123,6 +123,27 @@ describe("createPlausibleTracker", () => {
     });
   });
 
+  it("merges defaultProps into every event, per-call props win", async () => {
+    const { win } = makeWin("https://blackboex.com/");
+    const { doc } = makeDoc();
+    const fetchImpl = vi.fn().mockResolvedValue(new Response(null));
+
+    const tracker = createPlausibleTracker({
+      domain: "blackboex.com",
+      defaultProps: { env: "prod", plan: "free" },
+      win,
+      doc,
+      sendBeacon: null,
+      fetch: fetchImpl,
+    });
+
+    tracker.trackEvent("Signup", { plan: "pro" });
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const body = JSON.parse(fetchImpl.mock.calls[0][1].body);
+    expect(body.props).toEqual({ env: "prod", plan: "pro" });
+  });
+
   it("does not send when running on localhost", () => {
     const { win } = makeWin("http://localhost:4006/");
     const { doc } = makeDoc();

@@ -1,15 +1,16 @@
-.PHONY: help setup deps server stress-server iex routes \
+.PHONY: help setup deps server stress-server iex routes app.tree \
        e2e e2e.stress e2e.full-stress \
-       test test.unit test.integration test.liveview test.all test.cover \
-       test.domain test.web test.failed test.file test.line test.js test.js.watch \
+       test test.unit test.integration test.liveview test.all test.cover test.cover.all \
+       test.domain test.web test.failed test.file test.line test.seed test.js test.js.watch \
        lint lint.js lint.js.fix format format.check credo dialyzer precommit compile \
+       ci ci.quick \
        assets.setup assets.build assets.deploy \
        clean clean.deps clean.build clean.all \
        deps.tree deps.update deps.unlock \
        db.setup db.create db.migrate db.rollback db.reset db.seed db.gen.migration \
        docker.up docker.down docker.ps docker.logs docker.reset docker.stop \
        observability observability.down \
-       deploy deploy.sun deploy.moon
+       deploy deploy.sun deploy.moon deploy.skip-ci deploy-sun deploy-moon
 
 DOMAIN_APP = apps/blackboex
 WEB_APP    = apps/blackboex_web
@@ -107,6 +108,12 @@ test.all: ## Run ALL tests (including slow tags)
 test.cover: ## Run tests with coverage report
 	mix test --cover
 
+test.cover.all: ## Run ALL tests with coverage (incl. integration + liveview + slow)
+	mix test --include integration --include liveview --include slow --cover
+
+test.seed: ## Run tests with a specific seed (usage: make test.seed SEED=12345)
+	mix test --seed $(SEED)
+
 test.domain: ## Run domain app tests only
 	cd $(DOMAIN_APP) && mix test
 
@@ -166,8 +173,17 @@ lint.js.fix: ## Auto-fix ESLint + Prettier issues
 precommit: ## Run pre-commit pipeline (compile + format + test)
 	mix precommit
 
+ci: ## Run all CI checks locally with maximum parallelism
+	elixir scripts/ci.exs
+
+ci.quick: ## Run CI checks without dialyzer (faster iteration)
+	elixir scripts/ci.exs --quick
+
 compile: ## Compile with warnings as errors
 	mix compile --warnings-as-errors
+
+app.tree: ## Show OTP application supervision tree
+	mix app.tree --app blackboex
 
 # ── Assets ─────────────────────────────────────────────────────────────
 assets.setup: ## Install esbuild and tailwind
@@ -205,19 +221,29 @@ deps.unlock: ## Remove unused dependencies from lock file
 	mix deps.unlock --unused
 
 # ── Deploy ────────────────────────────────────────────────────────────
-# Server-side build via DeployEx. The script runs on the target host,
-# checks out the requested ref, builds with asdf's Elixir/Erlang, drops
-# the tarball + current.json under ~/releases, and DeployEx auto-picks it.
+# `scripts/deploy_all.exs` orchestrates: run CI locally (scripts/ci.exs),
+# scp scripts/deploy.sh to the target, then ssh+bash it. Server-side build
+# via asdf+mix release drops tarball + current.json under ~/releases for
+# DeployEx to pick up automatically.
 REF ?= main
 SSH_PORT ?= 2222
 DEPLOY_USER ?= rodrigo
 SUN_IP ?= 178.156.247.214
 MOON_IP ?= 89.167.50.159
 
-deploy.sun: ## Deploy to production (Sun) — usage: make deploy.sun [REF=main]
-	ssh -p $(SSH_PORT) $(DEPLOY_USER)@$(SUN_IP) 'bash blackboex/scripts/deploy.sh $(REF)'
+DEPLOY_ENV = SSH_PORT=$(SSH_PORT) DEPLOY_USER=$(DEPLOY_USER) SUN_IP=$(SUN_IP) MOON_IP=$(MOON_IP)
 
-deploy.moon: ## Deploy to staging (Moon) — usage: make deploy.moon [REF=main]
-	ssh -p $(SSH_PORT) $(DEPLOY_USER)@$(MOON_IP) 'bash blackboex/scripts/deploy.sh $(REF)'
+deploy: ## CI + deploy to both environments in parallel — usage: make deploy REF=main
+	$(DEPLOY_ENV) elixir scripts/deploy_all.exs --ref $(REF)
 
-deploy: deploy.moon deploy.sun ## Deploy to both staging then production
+deploy.sun: ## CI + deploy to production only — usage: make deploy.sun REF=main
+	$(DEPLOY_ENV) elixir scripts/deploy_all.exs --ref $(REF) --only sun
+
+deploy.moon: ## CI + deploy to staging only — usage: make deploy.moon REF=main
+	$(DEPLOY_ENV) elixir scripts/deploy_all.exs --ref $(REF) --only moon
+
+deploy.skip-ci: ## Deploy to both WITHOUT running CI first (use after pre-validated runs)
+	$(DEPLOY_ENV) elixir scripts/deploy_all.exs --ref $(REF) --skip-ci
+
+deploy-sun: deploy.sun ## Alias for deploy.sun
+deploy-moon: deploy.moon ## Alias for deploy.moon

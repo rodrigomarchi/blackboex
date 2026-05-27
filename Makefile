@@ -8,7 +8,8 @@
        deps.tree deps.update deps.unlock \
        db.setup db.create db.migrate db.rollback db.reset db.seed db.gen.migration \
        docker.up docker.down docker.ps docker.logs docker.reset docker.stop \
-       observability observability.down
+       observability observability.down \
+       deploy deploy.sun deploy.moon
 
 DOMAIN_APP = apps/blackboex
 WEB_APP    = apps/blackboex_web
@@ -202,3 +203,21 @@ deps.update: ## Update all dependencies
 
 deps.unlock: ## Remove unused dependencies from lock file
 	mix deps.unlock --unused
+
+# ── Deploy ────────────────────────────────────────────────────────────
+# Server-side build via DeployEx. The script runs on the target host,
+# checks out the requested ref, builds with asdf's Elixir/Erlang, drops
+# the tarball + current.json under ~/releases, and DeployEx auto-picks it.
+REF ?= main
+SSH_PORT ?= 2222
+DEPLOY_USER ?= rodrigo
+SUN_IP ?= 178.156.247.214
+MOON_IP ?= 89.167.50.159
+
+deploy.sun: ## Deploy to production (Sun) — usage: make deploy.sun [REF=main]
+	ssh -p $(SSH_PORT) $(DEPLOY_USER)@$(SUN_IP) 'bash blackboex/scripts/deploy.sh $(REF)'
+
+deploy.moon: ## Deploy to staging (Moon) — usage: make deploy.moon [REF=main]
+	ssh -p $(SSH_PORT) $(DEPLOY_USER)@$(MOON_IP) 'bash blackboex/scripts/deploy.sh $(REF)'
+
+deploy: deploy.moon deploy.sun ## Deploy to both staging then production

@@ -29,6 +29,48 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
   end
 
   # ──────────────────────────────────────────────────────────────
+  # get_llm_metrics/2 — conversation/run stats are API-scoped
+  # ──────────────────────────────────────────────────────────────
+
+  describe "get_llm_metrics/2 conversation & run stats (API-only)" do
+    test "conversation stats count only api-subject conversations", %{
+      org: org,
+      api: api,
+      project: project
+    } do
+      _api_conv = agent_conversation_fixture(%{api: api})
+      _project_conv = agent_conversation_fixture(%{subject_type: :project, project: project})
+
+      metrics = DashboardQueries.get_llm_metrics(org.id)
+
+      assert metrics.conversations.total == 1
+    end
+
+    test "run stats count only api-subject runs", %{
+      org: org,
+      api: api,
+      user: user,
+      project: project
+    } do
+      _api_run = agent_run_fixture(%{api: api, user: user, status: :completed})
+
+      _project_run =
+        agent_run_fixture(%{
+          subject_type: :project,
+          project: project,
+          user: user,
+          run_type: :plan,
+          status: :completed
+        })
+
+      metrics = DashboardQueries.get_llm_metrics(org.id)
+
+      assert metrics.runs.total == 1
+      assert metrics.runs.completed == 1
+    end
+  end
+
+  # ──────────────────────────────────────────────────────────────
   # get_org_summary/1
   # ──────────────────────────────────────────────────────────────
 

@@ -10,7 +10,7 @@ defmodule BlackboexWeb.Components.Editor.ChatPanel do
   import BlackboexWeb.Components.UI.AlertBanner
 
   import BlackboexWeb.Components.Editor.Chat.Panel,
-    only: [agent_chat_panel: 1, streaming_step: 1, thinking_step: 1]
+    only: [agent_chat_panel: 1, streaming_step: 1, thinking_step: 1, timeline_container: 1]
 
   import BlackboexWeb.Components.Editor.Chat.ChatMessage, only: [render_message_step: 1]
 
@@ -71,7 +71,7 @@ defmodule BlackboexWeb.Components.Editor.ChatPanel do
       >
         <:timeline>
           <%= if @grouped_events != [] or @loading or @streaming_tokens != "" or @run do %>
-            <div class="relative ml-7 mr-4 my-3 border-l border-border pl-4">
+            <.timeline_container>
               <%= for entry <- @grouped_events do %>
                 <%= case entry do %>
                   <% {:message, event} -> %>
@@ -101,7 +101,7 @@ defmodule BlackboexWeb.Components.Editor.ChatPanel do
               />
 
               <.render_run_summary :if={@run && !@loading} run={@run} />
-            </div>
+            </.timeline_container>
           <% end %>
 
           <div :if={@pending_edit} class="px-4 pb-4">

@@ -974,6 +974,11 @@ defmodule BlackboexWeb.FlowLive.Edit do
      )}
   end
 
+  # Catch-all: a stale/late task `{ref, _}` / `{:DOWN, ...}` whose ref no longer
+  # matches (or any unrelated message) must not crash the LiveView.
+  @impl true
+  def handle_info(_msg, socket), do: {:noreply, socket}
+
   # ── Chat helpers ─────────────────────────────────────────────────────────
 
   defp dispatch_send_chat(socket, message) do

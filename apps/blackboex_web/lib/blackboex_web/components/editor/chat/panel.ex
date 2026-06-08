@@ -130,6 +130,27 @@ defmodule BlackboexWeb.Components.Editor.Chat.Panel do
     """
   end
 
+  slot :inner_block, required: true
+  attr :class, :any, default: nil
+
+  @doc """
+  The canonical timeline container: the vertical-rule wrapper every chat
+  family's timeline lives inside. Single source for the wrapper markup +
+  `data-component="agent-chat-timeline"` (previously copy-pasted in
+  `basic_timeline`, the API `ChatPanel`, and the Project panel).
+  """
+  @spec timeline_container(map()) :: Phoenix.LiveView.Rendered.t()
+  def timeline_container(assigns) do
+    ~H"""
+    <div
+      data-component="agent-chat-timeline"
+      class={["relative ml-7 mr-4 my-3 border-l border-border pl-4", @class]}
+    >
+      {render_slot(@inner_block)}
+    </div>
+    """
+  end
+
   attr :messages, :list, required: true
   attr :loading, :boolean, default: false
   attr :current_stream, :string, default: nil
@@ -141,10 +162,7 @@ defmodule BlackboexWeb.Components.Editor.Chat.Panel do
     assigns = Map.put(assigns, :streaming?, present?(assigns.current_stream))
 
     ~H"""
-    <div
-      data-component="agent-chat-timeline"
-      class="relative ml-7 mr-4 my-3 border-l border-border pl-4"
-    >
+    <.timeline_container>
       <%= for msg <- @messages do %>
         <%= case message_role(msg) do %>
           <% role when role in ["user", "assistant"] -> %>
@@ -161,7 +179,7 @@ defmodule BlackboexWeb.Components.Editor.Chat.Panel do
         mode={@current_stream_mode}
       />
       <.thinking_step :if={@loading and not @streaming?} label={@thinking_label} />
-    </div>
+    </.timeline_container>
     """
   end
 

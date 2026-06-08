@@ -120,13 +120,18 @@ defmodule Blackboex.ProjectAgent.RecoveryWorker do
 
   # Every child run is now a unified `AgentRun` whose status is an `Ecto.Enum`
   # atom, so the terminal/translate logic operates on atoms directly.
-  @terminal_statuses [:completed, :failed, :cancelled]
+  #
+  # `:partial` IS terminal: a budget-exhausted run (e.g. the API agent) still
+  # produced a real, persisted artifact and broadcast `:agent_run_completed`, so
+  # it must advance the plan as `:completed` — not be left non-terminal until the
+  # 15-min stale sweep force-fails it.
+  @terminal_statuses [:completed, :partial, :failed, :cancelled]
 
   @spec terminal_status?(atom()) :: boolean()
   defp terminal_status?(status), do: status in @terminal_statuses
 
   @spec translate_status(atom()) :: BroadcastAdapter.terminal_status()
-  defp translate_status(:completed), do: :completed
+  defp translate_status(status) when status in [:completed, :partial], do: :completed
   defp translate_status(_failed_or_cancelled), do: :failed
 
   @spec stale?(map()) :: boolean()

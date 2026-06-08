@@ -8,11 +8,15 @@ defmodule Blackboex.Agents.KickoffWorker do
   persist the initial `user_message` event, broadcast `:agent_run_started`, then
   start the `Agents.Session`.
 
-  `unique: [keys: [:subject_id], period: 30]` preserves the legacy per-subject
-  30s dedup that prevented duplicate concurrent runs.
+  `unique: [keys: [:subject_id, :run_type], period: 30]` dedups duplicate
+  concurrent runs of the SAME run_type on a subject, while still allowing
+  distinct run_types to run concurrently (e.g. an API generation and an edit).
   """
 
-  use Oban.Worker, queue: :agents, max_attempts: 1, unique: [keys: [:subject_id], period: 30]
+  use Oban.Worker,
+    queue: :agents,
+    max_attempts: 1,
+    unique: [keys: [:subject_id, :run_type], period: 30]
 
   require Logger
 

@@ -551,6 +551,29 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
     end
   end
 
+  # Fallback: a completed run whose result lacks the expected :code shape still
+  # clears the in-flight state for the current run (no stuck "thinking" spinner).
+  @impl true
+  def handle_info({:agent_run_completed, %{run_id: run_id}}, socket) do
+    if socket.assigns.current_run_id == run_id do
+      cancel_chat_slow_timer(socket)
+
+      {:noreply,
+       assign(socket,
+         chat_loading: false,
+         chat_slow_timer: nil,
+         current_run_id: nil,
+         current_stream: nil
+       )}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  # Catch-all: never crash the LiveView on an unrelated/unexpected message.
+  @impl true
+  def handle_info(_msg, socket), do: {:noreply, socket}
+
   # ── Helpers ───────────────────────────────────────────────
 
   defp playground_subject(playground) do

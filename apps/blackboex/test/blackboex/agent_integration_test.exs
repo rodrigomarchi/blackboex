@@ -126,12 +126,25 @@ defmodule Blackboex.AgentIntegrationTest do
       refute_enqueued(worker: KickoffWorker)
     end
 
-    test "second concurrent start returns :agent_busy", %{user: user, org: org} do
+    test "second concurrent start of the SAME run_type returns :agent_busy", %{
+      user: user,
+      org: org
+    } do
       api = api_fixture(%{user: user, org: org})
       scope = %{user: %{id: user.id}, organization: %{id: org.id}}
 
       assert {:ok, _} = Agent.start_generation(api, scope, "first")
       assert {:error, :agent_busy} = Agent.start_generation(api, scope, "second")
+    end
+
+    test "generation and edit can run concurrently on the same api", %{user: user, org: org} do
+      api = api_fixture(%{user: user, org: org})
+      scope = %{user: %{id: user.id}, organization: %{id: org.id}}
+
+      # Dedup is scoped to [subject_id, run_type]: a generation does not block a
+      # concurrent edit of the same API (and vice-versa).
+      assert {:ok, _} = Agent.start_generation(api, scope, "build it")
+      assert {:ok, _} = Agent.start_edit(api, scope, "also edit it")
     end
   end
 

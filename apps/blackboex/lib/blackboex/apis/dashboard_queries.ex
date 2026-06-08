@@ -846,11 +846,11 @@ defmodule Blackboex.Apis.DashboardQueries do
     end)
   end
 
-  # Unified across all agent families now (api/flow/page/playground/project),
-  # keyed by organization. status is an Ecto.Enum atom.
+  # API-scoped: the LLM/API dashboard counts only api-subject conversations,
+  # not other families (flow/page/playground/project). status is an Ecto.Enum atom.
   defp query_conversation_stats(org_id) do
     AgentConversation
-    |> where([c], c.organization_id == ^org_id)
+    |> where([c], c.organization_id == ^org_id and c.subject_type == :api)
     |> select([c], %{
       total: count(c.id),
       active: filter(count(c.id), c.status == :active),
@@ -862,7 +862,10 @@ defmodule Blackboex.Apis.DashboardQueries do
 
   defp query_run_stats(org_id, start_dt) do
     AgentRun
-    |> where([r], r.organization_id == ^org_id and r.inserted_at >= ^start_dt)
+    |> where(
+      [r],
+      r.organization_id == ^org_id and r.subject_type == :api and r.inserted_at >= ^start_dt
+    )
     |> select([r], %{
       total: count(r.id),
       completed: filter(count(r.id), r.status == :completed),

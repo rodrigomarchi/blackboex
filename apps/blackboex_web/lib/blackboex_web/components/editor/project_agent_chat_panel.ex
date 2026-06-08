@@ -30,7 +30,7 @@ defmodule BlackboexWeb.Components.Editor.ProjectAgentChatPanel do
   import BlackboexWeb.Components.Badge
 
   import BlackboexWeb.Components.Editor.Chat.Panel,
-    only: [agent_chat_panel: 1, message_step: 1, thinking_step: 1]
+    only: [agent_chat_panel: 1, message_step: 1, thinking_step: 1, timeline_container: 1]
 
   import BlackboexWeb.Components.Shared.Panel
   import BlackboexWeb.Components.UI.AlertBanner
@@ -85,16 +85,13 @@ defmodule BlackboexWeb.Components.Editor.ProjectAgentChatPanel do
       new_conversation_disabled={@new_chat_disabled}
     >
       <:timeline>
-        <div
-          data-component="agent-chat-timeline"
-          class="relative ml-7 mr-4 my-3 border-l border-border pl-4"
-        >
+        <.timeline_container>
           <%= for entry <- @events do %>
             <.entry_step entry={entry} plan={@plan} loading={@loading} />
           <% end %>
 
           <.thinking_step :if={@loading} label="Agent thinking..." />
-        </div>
+        </.timeline_container>
       </:timeline>
     </.agent_chat_panel>
     """

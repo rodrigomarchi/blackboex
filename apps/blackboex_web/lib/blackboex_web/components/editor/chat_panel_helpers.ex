@@ -114,15 +114,23 @@ defmodule BlackboexWeb.Components.Editor.ChatPanelHelpers do
     |> String.slice(0, 20)
   end
 
-  @spec run_type_icon(String.t()) :: String.t()
+  @spec run_type_icon(String.t() | atom()) :: String.t()
+  def run_type_icon(type) when is_atom(type) and not is_nil(type),
+    do: run_type_icon(Atom.to_string(type))
+
   def run_type_icon("generation"), do: "hero-bolt"
+  def run_type_icon("generate"), do: "hero-bolt"
   def run_type_icon("edit"), do: "hero-pencil-square"
   def run_type_icon("test_only"), do: "hero-beaker"
   def run_type_icon("doc_only"), do: "hero-document-text"
   def run_type_icon(_), do: "hero-bolt"
 
-  @spec run_type_label(String.t()) :: String.t()
+  @spec run_type_label(String.t() | atom()) :: String.t()
+  def run_type_label(type) when is_atom(type) and not is_nil(type),
+    do: run_type_label(Atom.to_string(type))
+
   def run_type_label("generation"), do: "Generation"
+  def run_type_label("generate"), do: "Generation"
   def run_type_label("edit"), do: "Edit"
   def run_type_label("test_only"), do: "Test Only"
   def run_type_label("doc_only"), do: "Docs Only"

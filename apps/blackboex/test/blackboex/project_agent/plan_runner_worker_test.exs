@@ -16,15 +16,13 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorkerTest do
   use Blackboex.DataCase, async: false
   use Oban.Testing, repo: Blackboex.Repo
 
-  alias Blackboex.Agent.KickoffWorker, as: AgentKickoffWorker
+  alias Blackboex.Agents.Adapters.Api, as: ApiAdapter
+  alias Blackboex.Agents.KickoffWorker, as: AgentsKickoffWorker
   alias Blackboex.Apis
-  alias Blackboex.FlowAgent.KickoffWorker, as: FlowKickoffWorker
   alias Blackboex.Flows
-  alias Blackboex.PageAgent.KickoffWorker, as: PageKickoffWorker
   alias Blackboex.Pages
   alias Blackboex.Plans
   alias Blackboex.Plans.MarkdownRenderer
-  alias Blackboex.PlaygroundAgent.KickoffWorker, as: PlaygroundKickoffWorker
   alias Blackboex.Playgrounds
   alias Blackboex.ProjectAgent.BroadcastAdapter
   alias Blackboex.ProjectAgent.PlanRunnerWorker
@@ -114,7 +112,7 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorkerTest do
       assert task.error_message == "agent_busy"
 
       assert [%Oban.Job{args: %{"run_id" => ^existing_run_id}}] =
-               all_enqueued(worker: AgentKickoffWorker, args: %{"api_id" => api.id})
+               all_enqueued(worker: AgentsKickoffWorker, args: %{"subject_id" => api.id})
     end
 
     @tag :capture_log
@@ -130,7 +128,7 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorkerTest do
       assert task.child_run_id == nil
       assert task.error_message == "invalid_artifact_scope"
 
-      refute_enqueued(worker: AgentKickoffWorker, args: %{"api_id" => other_api.id})
+      refute_enqueued(worker: AgentsKickoffWorker, args: %{"subject_id" => other_api.id})
     end
 
     @tag :capture_log
@@ -146,7 +144,7 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorkerTest do
       assert task.child_run_id == nil
       assert task.error_message == "invalid_artifact_scope"
 
-      refute_enqueued(worker: FlowKickoffWorker, args: %{"flow_id" => other_flow.id})
+      refute_enqueued(worker: AgentsKickoffWorker, args: %{"subject_id" => other_flow.id})
     end
 
     @tag :capture_log
@@ -162,7 +160,7 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorkerTest do
       assert task.child_run_id == nil
       assert task.error_message == "invalid_artifact_scope"
 
-      refute_enqueued(worker: PageKickoffWorker, args: %{"page_id" => other_page.id})
+      refute_enqueued(worker: AgentsKickoffWorker, args: %{"subject_id" => other_page.id})
     end
 
     test "page dispatch ignores organization_id supplied in task params", ctx do
@@ -181,9 +179,10 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorkerTest do
       assert is_binary(task.child_run_id)
 
       assert_enqueued(
-        worker: PageKickoffWorker,
+        worker: AgentsKickoffWorker,
         args: %{
-          "page_id" => page.id,
+          "subject_type" => "page",
+          "subject_id" => page.id,
           "organization_id" => ctx.org.id,
           "project_id" => ctx.project.id,
           "run_id" => task.child_run_id
@@ -230,8 +229,8 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorkerTest do
       assert task.error_message == "invalid_artifact_scope"
 
       refute_enqueued(
-        worker: PlaygroundKickoffWorker,
-        args: %{"playground_id" => other_playground.id}
+        worker: AgentsKickoffWorker,
+        args: %{"subject_id" => other_playground.id}
       )
     end
   end
@@ -382,22 +381,25 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorkerTest do
   end
 
   defp insert_api_agent_job(ctx, api, run_id, run_type) do
-    AgentKickoffWorker.new(%{
-      "api_id" => api.id,
+    AgentsKickoffWorker.new(%{
+      "adapter" => to_string(ApiAdapter),
+      "subject_type" => "api",
+      "subject_id" => api.id,
       "organization_id" => ctx.org.id,
       "project_id" => ctx.project.id,
       "user_id" => ctx.user.id,
       "run_type" => run_type,
       "trigger_message" => "existing run",
+      "input" => %{},
       "run_id" => run_id
     })
     |> Oban.insert!()
   end
 
-  defp child_worker("api"), do: {AgentKickoffWorker, "api_id"}
-  defp child_worker("flow"), do: {FlowKickoffWorker, "flow_id"}
-  defp child_worker("page"), do: {PageKickoffWorker, "page_id"}
-  defp child_worker("playground"), do: {PlaygroundKickoffWorker, "playground_id"}
+  defp child_worker("api"), do: {AgentsKickoffWorker, "subject_id"}
+  defp child_worker("flow"), do: {AgentsKickoffWorker, "subject_id"}
+  defp child_worker("page"), do: {AgentsKickoffWorker, "subject_id"}
+  defp child_worker("playground"), do: {AgentsKickoffWorker, "subject_id"}
 
   defp get_created_artifact("api", org_id, project_id, id) do
     case Apis.get_api(org_id, id) do

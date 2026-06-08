@@ -108,21 +108,18 @@ defmodule Blackboex.ApisFixtures do
 
     conversation =
       attrs[:conversation] ||
-        Blackboex.ConversationsFixtures.conversation_fixture(
-          api.id,
-          api.organization_id,
-          api.project_id
-        )
+        get_or_create_api_conversation(api)
 
     run =
       attrs[:run] ||
-        Blackboex.ConversationsFixtures.run_fixture(%{
-          conversation_id: conversation.id,
-          api_id: api.id,
-          user_id: user_id,
+        Blackboex.AgentConversationsFixtures.agent_run_fixture(%{
+          conversation: conversation,
+          subject_type: :api,
+          subject_id: api.id,
           organization_id: api.organization_id,
           project_id: api.project_id,
-          run_type: "edit",
+          user_id: user_id,
+          run_type: :edit,
           trigger_message: attrs[:summary] || "Edit API"
         })
 
@@ -150,6 +147,18 @@ defmodule Blackboex.ApisFixtures do
       )
 
     proposal
+  end
+
+  defp get_or_create_api_conversation(api) do
+    {:ok, conversation} =
+      Blackboex.AgentConversations.get_or_create_active_conversation(%{
+        type: :api,
+        id: api.id,
+        organization_id: api.organization_id,
+        project_id: api.project_id
+      })
+
+    conversation
   end
 
   @doc """

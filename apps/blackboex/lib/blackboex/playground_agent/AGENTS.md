@@ -1,86 +1,60 @@
 # PlaygroundAgent
 
-AI chat agent dedicated to Playgrounds. Generates or edits the single-file Elixir
-script of a `Blackboex.Playgrounds.Playground`. Separate pipeline from the API
-`Blackboex.Agent` — Playground scripts have a simpler model (single file, no
-validation/fix loops), a different sandbox (`Blackboex.Playgrounds.Executor`),
-and dedicated prompts teaching the model about that sandbox.
+AI chat agent that generates or edits the single-file Elixir script of a
+`Blackboex.Playgrounds.Playground`. As of the agent unification, the Playground
+family runs on the shared `Blackboex.Agents` runtime and persists through
+`Blackboex.AgentConversations` (the unified `agent_*` tables). There is no longer
+a bespoke Playground runtime or conversation context.
 
 ## Modules
 
 | Module | Role |
 |--------|------|
-| `Blackboex.PlaygroundAgent` | Facade — `start/3` rejects malformed/oversized messages, checks org ownership (IDOR), picks `:generate` vs `:edit` from `playground.code`, enqueues `KickoffWorker`, and maps Oban unique conflicts to `:agent_busy`. |
-| `PlaygroundAgent.KickoffWorker` | Oban worker on queue `:playground_agent`, `max_attempts: 1`, `unique: [keys: [:playground_id], period: 30]`. Creates conversation + run + initial user-message event, broadcasts `:run_started`, starts `Session`. |
-| `PlaygroundAgent.Session` | GenServer — CircuitBreaker check → `Task.Supervisor.async_nolink` on `Blackboex.SandboxTaskSupervisor` → 3-minute timeout. Stores `task_ref` + `task_pid` and kills the async task on timeout. Monitored via Registry `PlaygroundAgent.SessionRegistry`. |
-| `PlaygroundAgent.ChainRunner` | Runs the pipeline in the task; on success calls `Playgrounds.record_ai_edit` to apply the edit atomically and broadcasts `:run_completed`; on failure marks run failed and broadcasts `:run_failed`; skips late success/failure persistence for canceled runs. |
-| `PlaygroundAgent.CodePipeline` | Single guarded LLM call via `Blackboex.LLM.generate_text/2` or `stream_text/2`. No validation/fix loops. Streams when a `token_callback` is provided. Extracts code via `CodeParser` and returns token/cost metrics. |
-| `PlaygroundAgent.CodeParser` | Extracts the first ```` ```elixir/```ex/``` ```` fence; picks up an optional `Summary:` line for `summary`. |
-| `PlaygroundAgent.StreamManager` | Buffers LLM tokens in the process dictionary; flushes on 20+ chars or `\n` as `{:code_delta, %{delta, run_id}}` broadcasts. Also exposes `broadcast_run/2`, `broadcast_playground/2`. |
-| `PlaygroundAgent.Prompts` | Dedicated system prompts (`:generate` and `:edit`) teaching the model about the Playground sandbox: allowlist (Enum/Map/List/…/Jason), helpers (`Blackboex.Playgrounds.Http`, `…Api`), style (PT comments, `IO.puts`, pipe operator, `{:ok, _} \| {:error, _}` handling), forbidden constructs (`defmodule`, `Function.capture`, `File`, `System`, `:erlang`), and shared fence/cap sanitization for code, messages, and history. |
+| `Blackboex.PlaygroundAgent` | Thin facade — `start/3` delegates to `Blackboex.Agents.Engine.start(Blackboex.Agents.Adapters.Playground, …)`. |
+| `Blackboex.Agents.Adapters.Playground` | The family seam: `subject_type :playground`, 3-min timeout, org-ownership `authorize/3`, `load_subject/1` (`Playgrounds.get_playground/2`), `build_run_args/3` (generate/edit + `code_before` in `input`), `run_pipeline/3` (calls `CodePipeline`), `apply_result/2` (`Playgrounds.record_ai_edit/3`), and the ```elixir fence parser (`parse_stream_chunk/2`). |
+| `PlaygroundAgent.CodePipeline` | Single guarded LLM call (`LLM.generate_text/2` / `stream_text/2`); streams via the `token_callback` (the `Agents.StreamManager` sink) and flushes via `Agents.StreamManager.flush_remaining/1`. Extracts code via `CodeParser`. Unchanged by the unification except the StreamManager alias. |
+| `PlaygroundAgent.CodeParser` | Extracts the first ```` ```elixir/```ex/``` ```` fence; picks up an optional `Summary:` line. |
+| `PlaygroundAgent.Prompts` | Dedicated `:generate`/`:edit` system prompts (sandbox allowlist, helpers, forbidden constructs, fence/cap sanitization). |
 
-## Public API
+The generic runtime (Engine, KickoffWorker, Session, ChainRunner, StreamManager,
+Topics) lives under `Blackboex.Agents` — see `agents/AGENTS.md`.
 
-| Function | Signature | Returns | Description |
-|----------|-----------|---------|-------------|
-| `start/3` | `(Playground.t(), scope(), term()) :: {:ok, Oban.Job.t()} \| {:error, :invalid_message \| :empty_message \| :message_too_long \| :unauthorized \| :agent_busy \| term()}` | Enqueued Oban job or stable error | Validates input and scope, picks `generate`/`edit` run type, enqueues `KickoffWorker` |
+## Flow
 
-`scope` is `%{user: %{id: term()}, organization: %{id: term()}}` — the standard
-`Blackboex.Accounts.Scope` struct satisfies this.
+`PlaygroundAgent.start/3` → `Agents.Engine.start/5` → `:agents` Oban queue →
+`Agents.KickoffWorker` (get-or-create conversation, create run, seq-0
+`user_message`, `:agent_run_started`) → `Agents.Session` → `Agents.ChainRunner`
+→ `Adapters.Playground.run_pipeline` (`CodePipeline`) →
+`Adapters.Playground.apply_result` (`Playgrounds.record_ai_edit/3`) →
+`AgentConversations.complete_run` + `:agent_run_completed`.
 
-## PubSub topics
+## PubSub (unified — `Blackboex.Agents.Topics`)
 
 | Topic | Messages |
 |-------|----------|
-| `"playground_agent:playground:#{playground_id}"` | `{:run_started, %{run_id, run_type, playground_id}}` |
-| `"playground_agent:run:#{run_id}"` | `{:code_delta, %{delta, run_id}}`, `{:run_completed, %{code, summary, run_id, run: Run.t()}}`, `{:run_failed, %{reason, run_id}}` |
+| `agent:subject:playground:#{playground_id}` | `{:agent_run_started, %{run_id, subject_type, subject_id, run_type}}` |
+| `agent:run:#{run_id}` | `{:agent_delta, %{run_id, kind: :code, delta}}`, `{:agent_run_completed, %{run_id, result}}`, `{:agent_run_failed, %{run_id, reason}}` |
 
-`PlaygroundLive.Edit` subscribes to the playground topic in `mount` and to the run topic
-when it receives `:run_started`.
+`PlaygroundLive.Edit` subscribes to the subject topic in `mount` and to the run
+topic on `:agent_run_started`.
 
-## Supervision tree
+## Safety / budgeting
 
-In `Blackboex.Application`, alongside `Blackboex.Agent.*`:
-
-```elixir
-{Registry, keys: :unique, name: Blackboex.PlaygroundAgent.SessionRegistry},
-{DynamicSupervisor, name: Blackboex.PlaygroundAgent.SessionSupervisor, strategy: :one_for_one}
-```
-
-Tasks run under the shared `Blackboex.SandboxTaskSupervisor`.
-
-## Prompt response contract
-
-The LLM must respond with exactly one fenced Elixir block; everything outside the
-fence is ignored for code extraction, but a `Summary: ...` line (if present) becomes
-the run's `run_summary`. Failing to emit a code fence yields an error
-`"model response did not contain an Elixir code block"` and marks the run failed.
-
-## Budgeting and safety
-
-- Non-binary `message` payloads return `{:error, :invalid_message}`.
-- Binary `message` payloads are trimmed to max 10_000 chars.
-- Missing `scope.user.id` returns `{:error, :unauthorized}` and must not enqueue a job.
-- `playground.organization_id` must equal `scope.organization.id`.
-- Session timeout: **3 minutes** (vs 7 min for the API pipeline — single LLM call is fast); timeout kills the async task before marking the run failed.
-- Unique-job constraint on `playground_id` for 30s prevents double-click spam; facade conflicts return `{:error, :agent_busy}`.
-- `CircuitBreaker.allow?(:anthropic)` gates chain execution; on open, run fails with a
-  user-friendly message.
-- `CodePipeline` persists `llm_usage` through `LLM.Operation`; `ChainRunner` copies returned token/cost metrics into the run and conversation totals.
-- `PlaygroundConversations.cancel_run/1` marks runs `"canceled"`; late chain results must not update `playground.code` or create AI snapshots after cancellation.
-- `Prompts.user_message/4` caps current code at 30k chars and neutralizes line-start
-  `~~~` / ```` ``` ```` fences in current code, user messages, and history.
-
-## Applying the edit
-
-`ChainRunner.handle_chain_success/2` calls `Blackboex.Playgrounds.record_ai_edit/3`, which
-atomically:
-1. Creates a `PlaygroundExecution` with `status: "ai_snapshot"` and `code_snapshot: code_before`
-   (so the history sidebar can revert the AI's edit by selecting the prior snapshot).
-2. Updates `playground.code` to the new code.
+- Validation (`:invalid_message`/`:empty_message`/`:message_too_long`),
+  org-ownership authorization, and `:agent_busy` (unique `[subject_id]` 30s) all
+  live in the `Engine` + adapter now.
+- Session timeout 3 min (`adapter.timeout_ms()`); kills the async task before
+  failing the run. `CircuitBreaker.allow?(:anthropic)` gates execution.
+- `CodePipeline` persists `llm_usage` via `LLM.Operation`; `ChainRunner` copies
+  token/cost metrics into the run + conversation totals (run `output` jsonb holds
+  the generated code).
+- Cancellation: `AgentConversations.cancel_run/1` sets status `:cancelled` (event
+  `:canceled`); `ChainRunner` skips late results for cancelled runs.
 
 ## Tests
 
-- `Blackboex.PlaygroundAgent.*Test` — unit tests per module.
-- `Blackboex.PlaygroundAgentIntegrationTest` (`@moduletag :integration`) — smoke test running
-  `ChainRunner.run_chain` end-to-end with a `Mox`-stubbed `Blackboex.LLM.ClientMock`.
+- `Blackboex.PlaygroundAgent.{CodeParser,CodePipeline,Prompts}Test` — surviving units.
+- `Blackboex.Agents.Adapters.PlaygroundTest` — the fence stream parser.
+- `Blackboex.PlaygroundAgentIntegrationTest` (`@moduletag :integration`) — e2e via
+  the unified runtime (start → drain → code applied + run completed + broadcast),
+  plus `Agents.ChainRunner` + adapter failure/cancellation paths and Session timeout.

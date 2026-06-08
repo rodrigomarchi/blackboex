@@ -354,19 +354,27 @@ These are **not** LiveComponents — they are stateless function components rend
 | `<.execution_history>` | `Editor.ExecutionHistory` | `executions` | `selected_execution_id` |
 | `<.terminal_output>` | `Editor.TerminalOutput` | — | `output`, `status`, `duration_ms`, `run_number` |
 
-### Playground chat panel (function component, NOT a LiveComponent)
+### Unified agent chat panel (function component, NOT a LiveComponent)
 
-`PlaygroundChatPanel` (`Editor.PlaygroundChatPanel`) uses `use BlackboexWeb, :html` — it is
-a **function component**, not a LiveComponent. Render it with `<.playground_chat_panel>` after
-importing the module.
+`AgentChat` (`Editor.AgentChat`) uses `use BlackboexWeb, :html` — it is a **function
+component**, not a LiveComponent. Render it with `<.agent_chat variant={...}>` after importing
+the module. The single `variant` (`:flow`, `:page`, or `:playground`) selects the
+title/icon/timeline id/placeholder/empty copy; it replaces the former
+`flow_chat_panel` / `page_chat_panel` / `playground_chat_panel` wrappers. (The API chat is the
+`ChatPanel` LiveComponent and the Project Agent chat is `ProjectAgentChatPanel` — both kept
+separate because their timelines are family-specific.)
 
 | attr | Required | Default | Notes |
 |------|----------|---------|-------|
+| `variant` | yes | — | `:flow`, `:page`, or `:playground` |
 | `messages` | yes | — | List of `%{role, content}` maps; roles: `"user"`, `"assistant"`, `"system"` |
 | `input` | no | `""` | Current input field value |
 | `loading` | no | `false` | Shows thinking indicator when `true` |
 | `current_stream` | no | `nil` | Streaming token string; shown as streaming code block |
+| `current_stream_mode` | no | `nil` | Flow only: `:edit` streams code, `:explain` streams markdown |
 | `cancelable` | no | `false` | Shows the shared cancel control while loading after `current_run_id` is known |
+| `llm_configured?` | no | `true` | Shows the not-configured banner when `false` |
+| `configure_url` | no | `nil` | Link target for the not-configured banner |
 
 Event contract (parent must handle): `phx-submit="send_chat"` (field: `"message"`),
 `phx-change="chat_input_change"`, `phx-click="new_chat"`, and `phx-click="cancel_chat"`
@@ -448,7 +456,7 @@ end
 | `ApiLive.Show` | app | Redirect shim to `/apis/:id/edit`. Kept for backward compatibility. | — |
 | `ApiLive.New` | app | Redirect shim to `/apis`. Creation now happens via modal on Index. | — |
 | `ApiLive.Analytics` | app | Redirect shim to `/apis/:id/edit`. Kept for backward compatibility. | — |
-| `ApiLive.Edit.ChatLive` | editor | AI agent chat with 3-panel workspace layout (file tree left, file editor center, chat right): conversation history, streaming tokens, pipeline status, durable pending edit proposal review. Mount reloads pending `ApiEditProposal` rows; accept/reject delegate to `Blackboex.Apis.accept_edit_proposal/3` and `reject_edit_proposal/3`. Manifest and file streaming events add virtual in-memory file rows only, must include the active `run_id`, and must not create `ApiFile` rows before proposal acceptance. Cancel delegates to `Blackboex.Conversations.cancel_run/1` when a durable `current_run_id` exists; late run-scoped manifest/file events after cancel are ignored. PubSub: `api:#{id}`, `run:#{run_id}`. | `send_chat`, `accept_edit`, `reject_edit`, `quick_action`, `clear_conversation`, `cancel_pipeline` |
+| `ApiLive.Edit.ChatLive` | editor | AI agent chat with 3-panel workspace layout (file tree left, file editor center, chat right): conversation history, streaming tokens, pipeline status, durable pending edit proposal review. Mount reloads pending `ApiEditProposal` rows; accept/reject delegate to `Blackboex.Apis.accept_edit_proposal/3` and `reject_edit_proposal/3`. Manifest and file streaming events add virtual in-memory file rows only, must include the active `run_id`, and must not create `ApiFile` rows before proposal acceptance. Cancel delegates to `Blackboex.AgentConversations.cancel_run/1` when a durable `current_run_id` exists; late run-scoped manifest/file events after cancel are ignored. Runs on the unified `Blackboex.Agents` runtime — PubSub via `Blackboex.Agents.Topics`: subject topic `agent:subject:api:#{id}` (carries `:agent_run_started`), run topic `agent:run:#{run_id}` (intermediate `:agent_streaming`/`:agent_action`/`:tool_result`/`:file_*`/`:manifest_ready` + terminal `:agent_run_completed` with a result map / `:agent_run_failed`). | `send_chat`, `accept_edit`, `reject_edit`, `quick_action`, `clear_conversation`, `cancel_pipeline` |
 | `ApiLive.Edit.CodeLive` | editor | Read-only syntax-highlighted view of current API source code. | command palette only |
 | `ApiLive.Edit.TestsLive` | editor | Read-only syntax-highlighted view of generated test code. | command palette only |
 | `ApiLive.Edit.ValidationLive` | editor | `ValidationDashboard` component: compilation, format, credo, test pass/fail from `validation_report`. | command palette only |

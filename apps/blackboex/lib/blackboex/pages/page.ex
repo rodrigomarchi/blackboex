@@ -60,6 +60,7 @@ defmodule Blackboex.Pages.Page do
     )
     |> validate_inclusion(:status, @valid_statuses)
     |> unique_constraint([:project_id, :slug], error_key: :slug)
+    |> foreign_key_constraint(:project_id)
   end
 
   @doc """

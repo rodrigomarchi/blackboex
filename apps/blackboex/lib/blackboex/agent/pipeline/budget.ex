@@ -10,7 +10,8 @@ defmodule Blackboex.Agent.Pipeline.Budget do
 
   require Logger
 
-  alias Blackboex.Conversations
+  alias Blackboex.AgentConversations
+  alias Blackboex.Agents.Topics
   alias Blackboex.LLM
   alias Blackboex.LogSanitizer
 
@@ -84,7 +85,7 @@ defmodule Blackboex.Agent.Pipeline.Budget do
       run_id = Process.get(:pipeline_run_id)
 
       if run_id do
-        Phoenix.PubSub.broadcast(Blackboex.PubSub, "run:#{run_id}", {:stream_reset, %{}})
+        Topics.broadcast_run(run_id, {:stream_reset, %{}})
       end
 
       sync_llm_call(client, prompt, system, llm_opts)
@@ -242,7 +243,7 @@ defmodule Blackboex.Agent.Pipeline.Budget do
 
   @spec touch_run(String.t() | nil) :: :ok | {:ok, term()}
   def touch_run(nil), do: :ok
-  def touch_run(run_id), do: Conversations.touch_run(run_id)
+  def touch_run(run_id), do: AgentConversations.touch_run(run_id)
 
   @spec template_atom(String.t() | nil) :: :crud | :webhook | :computation
   def template_atom("crud"), do: :crud

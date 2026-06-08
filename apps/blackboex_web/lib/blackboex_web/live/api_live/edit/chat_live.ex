@@ -10,9 +10,10 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
 
   require Logger
 
+  alias Blackboex.AgentConversations
+  alias Blackboex.Agents.Topics
   alias Blackboex.Apis
   alias Blackboex.CodeGen.DiffEngine
-  alias Blackboex.Conversations, as: AgentConversations
   alias Blackboex.ProjectEnvVars
   alias Blackboex.Projects
   alias BlackboexWeb.ApiLive.Edit.ChatLiveHelpers, as: H
@@ -28,7 +29,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
         api_id = socket.assigns.api.id
         {agent_conversation, active_run_id} = resolve_agent_state(api_id)
 
-        Phoenix.PubSub.subscribe(Blackboex.PubSub, "api:#{api_id}")
+        Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.subject_topic(:api, api_id))
 
         {agent_events, current_run} = load_conversation_events(agent_conversation)
 
@@ -266,10 +267,10 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   @impl true
   def handle_info({:agent_run_started, %{run_id: run_id, run_type: _type}}, socket) do
     if old_run = socket.assigns.current_run_id do
-      Phoenix.PubSub.unsubscribe(Blackboex.PubSub, "run:#{old_run}")
+      Phoenix.PubSub.unsubscribe(Blackboex.PubSub, Topics.run_topic(old_run))
     end
 
-    Phoenix.PubSub.subscribe(Blackboex.PubSub, "run:#{run_id}")
+    Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run_id))
     run = AgentConversations.get_run(run_id)
 
     handler_file = Enum.find(socket.assigns.files, &(&1.path == "/src/handler.ex"))
@@ -318,69 +319,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     end
   end
 
-  def handle_info({:tool_started, %{tool: tool_name} = payload}, socket) do
-    if active_agent_event?(socket, payload) do
-      status = H.agent_tool_to_status(tool_name)
-
-      {:noreply,
-       socket
-       |> assign(pipeline_status: status)
-       |> auto_select_file_for_step(status)}
-    else
-      {:noreply, socket}
-    end
-  end
-
-  def handle_info({:step_started, %{step: step} = payload}, socket) do
-    if active_agent_event?(socket, payload) do
-      status = H.pipeline_step_to_status(step)
-
-      socket =
-        if status in [:compiling, :formatting, :linting, :fixing] do
-          refresh_files_from_db(socket)
-        else
-          socket
-        end
-
-      {:noreply,
-       socket
-       |> assign(pipeline_status: status, streaming_tokens: "")
-       |> auto_select_file_for_step(status)
-       |> recompute_editor_content()}
-    else
-      {:noreply, socket}
-    end
-  end
-
-  def handle_info({:step_completed, %{step: step} = payload}, socket) do
-    if active_agent_event?(socket, payload) do
-      socket =
-        if step in [:compiling, :formatting, :linting, :fixing_compilation, :fixing_lint] do
-          refresh_files_from_db(socket)
-        else
-          socket
-        end
-
-      socket =
-        socket
-        |> assign(streaming_tokens: "")
-        |> maybe_update_code_from_step(payload)
-        |> recompute_editor_content()
-
-      {:noreply, socket}
-    else
-      {:noreply, socket}
-    end
-  end
-
-  def handle_info({:step_failed, payload}, socket) do
-    if active_agent_event?(socket, payload) do
-      {:noreply, assign(socket, streaming_tokens: "")}
-    else
-      {:noreply, socket}
-    end
-  end
-
   def handle_info({:tool_result, %{tool: tool_name, success: success} = payload}, socket) do
     if active_agent_event?(socket, payload) do
       content = Map.get(payload, :content, "")
@@ -407,17 +345,9 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     end
   end
 
-  def handle_info({:guardrail_triggered, %{type: type} = payload}, socket) do
-    if active_agent_event?(socket, payload) do
-      {:noreply, put_flash(socket, :error, "Agent limit reached: #{type}")}
-    else
-      {:noreply, socket}
-    end
-  end
-
-  def handle_info({:agent_completed, %{run_id: run_id} = payload}, socket) do
+  def handle_info({:agent_run_completed, %{run_id: run_id, result: result}}, socket) do
     if active_run_id?(socket, run_id) do
-      handle_agent_completed(socket, run_id, payload)
+      handle_agent_completed(socket, run_id, result)
     else
       {:noreply, socket}
     end
@@ -472,9 +402,9 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     end
   end
 
-  def handle_info({:agent_failed, %{error: error, run_id: run_id}}, socket) do
+  def handle_info({:agent_run_failed, %{run_id: run_id, reason: reason}}, socket) do
     if active_run_id?(socket, run_id) do
-      Phoenix.PubSub.unsubscribe(Blackboex.PubSub, "run:#{run_id}")
+      Phoenix.PubSub.unsubscribe(Blackboex.PubSub, Topics.run_topic(run_id))
 
       api = Apis.get_api(socket.assigns.org.id, socket.assigns.api.id)
       refreshed_api = api || socket.assigns.api
@@ -496,28 +426,11 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
          streaming_tokens: "",
          generation_status: refreshed_api.generation_status
        )
-       |> put_flash(:error, "Agent failed: #{error}")}
+       |> put_flash(:error, "Agent failed: #{reason}")}
     else
       {:noreply, socket}
     end
   end
-
-  def handle_info({:agent_message, %{role: "assistant", content: content}}, socket) do
-    seq = length(socket.assigns.agent_events)
-
-    event = %{
-      type: :message,
-      role: "assistant",
-      content: content,
-      timestamp: DateTime.utc_now(),
-      id: seq
-    }
-
-    {:noreply, assign(socket, agent_events: socket.assigns.agent_events ++ [event])}
-  end
-
-  def handle_info({:agent_message, _payload}, socket), do: {:noreply, socket}
-  def handle_info({:agent_started, _payload}, socket), do: {:noreply, socket}
 
   # ── Private Helpers (socket-dependent) ───────────────────────────────
 
@@ -543,13 +456,13 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     {:noreply, socket}
   end
 
-  defp handle_agent_completed(socket, run_id, payload) do
-    code = Map.get(payload, :code)
-    test_code = Map.get(payload, :test_code)
-    summary = Map.get(payload, :summary)
-    proposal_id = Map.get(payload, :proposal_id)
+  defp handle_agent_completed(socket, run_id, result) do
+    code = Map.get(result, :code)
+    test_code = Map.get(result, :test_code)
+    summary = Map.get(result, :summary)
+    proposal_id = Map.get(result, :proposal_id)
 
-    Phoenix.PubSub.unsubscribe(Blackboex.PubSub, "run:#{run_id}")
+    Phoenix.PubSub.unsubscribe(Blackboex.PubSub, Topics.run_topic(run_id))
 
     api = Apis.get_api(socket.assigns.org.id, socket.assigns.api.id)
     refreshed_api = api || socket.assigns.api
@@ -613,7 +526,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   end
 
   defp resolve_agent_state(api_id) do
-    case AgentConversations.get_conversation_by_api(api_id) do
+    case AgentConversations.get_active_conversation(%{type: :api, id: api_id}) do
       nil -> {nil, nil}
       conv -> find_active_run(conv)
     end
@@ -639,10 +552,10 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   defp find_active_run(conv) do
     active_run =
       AgentConversations.list_runs(conv.id, limit: 1)
-      |> Enum.find(&(&1.status == "running"))
+      |> Enum.find(&(&1.status == :running))
 
     if active_run,
-      do: Phoenix.PubSub.subscribe(Blackboex.PubSub, "run:#{active_run.id}")
+      do: Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(active_run.id))
 
     {conv, active_run && active_run.id}
   end
@@ -921,27 +834,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     }
   end
 
-  defp maybe_update_code_from_step(socket, %{code: code}) when is_binary(code) do
-    assign(socket, code: code)
-  end
-
-  defp maybe_update_code_from_step(socket, %{test_code: test_code}) when is_binary(test_code) do
-    assign(socket, test_code: test_code)
-  end
-
-  defp maybe_update_code_from_step(socket, %{step: :generating_docs, content: doc})
-       when is_binary(doc) do
-    files =
-      Enum.map(socket.assigns.files, fn
-        %{path: "/README.md"} = f -> %{f | content: doc}
-        f -> f
-      end)
-
-    assign(socket, files: files)
-  end
-
-  defp maybe_update_code_from_step(socket, _payload), do: socket
-
   defp apply_action_to_editor(socket, "compile_code", %{"code" => code}) do
     assign(socket, code: code)
   end
@@ -997,23 +889,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
 
   defp selected_file_content(assigns),
     do: (assigns.selected_file && assigns.selected_file.content) || ""
-
-  defp refresh_files_from_db(socket) do
-    api = Blackboex.Repo.reload!(socket.assigns.api)
-    files = Apis.list_files_with_virtual(api)
-    current_path = socket.assigns.selected_file && socket.assigns.selected_file.path
-    selected = Enum.find(files, &(&1.path == current_path))
-    handler = Enum.find(files, &(&1.path == "/src/handler.ex"))
-    test_file = Enum.find(files, &(&1.path == "/test/handler_test.ex"))
-
-    assign(socket,
-      api: api,
-      files: files,
-      selected_file: selected || socket.assigns.selected_file,
-      code: (handler && handler.content) || socket.assigns.code,
-      test_code: (test_file && test_file.content) || socket.assigns.test_code
-    )
-  end
 
   defp auto_select_file_for_step(socket, status)
        when status in [:generating, :compiling, :formatting, :linting] do
@@ -1107,8 +982,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     end
   end
 
-  defp active_agent_event?(_socket, _payload), do: false
-
   defp assign_cancelled_chat(socket, canceled_run) do
     assign(socket,
       pipeline_status: nil,
@@ -1124,7 +997,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   defp unsubscribe_run(nil), do: :ok
 
   defp unsubscribe_run(run_id) do
-    Phoenix.PubSub.unsubscribe(Blackboex.PubSub, "run:#{run_id}")
+    Phoenix.PubSub.unsubscribe(Blackboex.PubSub, Topics.run_topic(run_id))
   end
 
   @spec resolve_llm_context(map() | nil, map()) :: {boolean(), String.t() | nil}

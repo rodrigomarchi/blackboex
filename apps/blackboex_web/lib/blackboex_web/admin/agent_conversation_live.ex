@@ -4,14 +4,14 @@ defmodule BlackboexWeb.Admin.AgentConversationLive do
   Read-only.
   """
 
-  alias Blackboex.Conversations.Conversation
+  alias Blackboex.AgentConversations.AgentConversation
 
   use Backpex.LiveResource,
     adapter_config: [
-      schema: Conversation,
+      schema: AgentConversation,
       repo: Blackboex.Repo,
-      update_changeset: &Conversation.admin_changeset/3,
-      create_changeset: &Conversation.admin_changeset/3
+      update_changeset: &AgentConversation.admin_changeset/3,
+      create_changeset: &AgentConversation.admin_changeset/3
     ],
     layout: {BlackboexWeb.Layouts, :admin}
 
@@ -24,9 +24,14 @@ defmodule BlackboexWeb.Admin.AgentConversationLive do
   @impl Backpex.LiveResource
   def fields do
     [
-      api_id: %{
+      subject_type: %{
         module: Backpex.Fields.Text,
-        label: "API ID"
+        label: "Subject",
+        searchable: true
+      },
+      subject_id: %{
+        module: Backpex.Fields.Text,
+        label: "Subject ID"
       },
       organization_id: %{
         module: Backpex.Fields.Text,

@@ -11,13 +11,13 @@ defmodule Blackboex.ProjectAgent do
   """
 
   alias Blackboex.Accounts.{Scope, User}
+  alias Blackboex.AgentConversations
+  alias Blackboex.AgentConversations.{AgentConversation, AgentRun}
   alias Blackboex.Organizations
   alias Blackboex.Plans
   alias Blackboex.Plans.Plan
   alias Blackboex.ProjectAgent.KickoffWorker
   alias Blackboex.ProjectAgent.PlanRunnerWorker
-  alias Blackboex.ProjectConversations
-  alias Blackboex.ProjectConversations.{ProjectConversation, ProjectRun}
   alias Blackboex.Projects
   alias Blackboex.Projects.Project
   alias Blackboex.Repo
@@ -32,7 +32,7 @@ defmodule Blackboex.ProjectAgent do
   Returns `{:ok, conversation, run}` on success.
   """
   @spec start_planning(Project.t(), User.t() | Scope.t() | map(), term()) ::
-          {:ok, ProjectConversation.t(), ProjectRun.t()}
+          {:ok, AgentConversation.t(), AgentRun.t()}
           | {:error,
              :invalid_message
              | :empty_message
@@ -153,18 +153,22 @@ defmodule Blackboex.ProjectAgent do
   defp create_run_and_enqueue(project, user, user_message) do
     Repo.transaction(fn ->
       with {:ok, conversation} <-
-             ProjectConversations.get_or_create_active_conversation(
-               project.id,
-               project.organization_id
-             ),
+             AgentConversations.get_or_create_active_conversation(%{
+               type: :project,
+               id: project.id,
+               organization_id: project.organization_id,
+               project_id: project.id
+             }),
            {:ok, run} <-
-             ProjectConversations.create_run(%{
+             AgentConversations.create_run(%{
                conversation_id: conversation.id,
+               subject_type: :project,
+               subject_id: project.id,
                project_id: project.id,
                organization_id: project.organization_id,
                user_id: user.id,
-               run_type: "plan",
-               status: "pending",
+               run_type: :plan,
+               status: :pending,
                trigger_message: user_message
              }),
            {:ok, _job} <- enqueue_kickoff(project, user, user_message, run) do
@@ -210,7 +214,7 @@ defmodule Blackboex.ProjectAgent do
     |> Oban.insert()
   end
 
-  @spec enqueue_kickoff(Project.t(), User.t(), String.t(), ProjectRun.t()) ::
+  @spec enqueue_kickoff(Project.t(), User.t(), String.t(), AgentRun.t()) ::
           {:ok, Oban.Job.t()} | {:error, :agent_busy | Ecto.Changeset.t()}
   defp enqueue_kickoff(project, user, user_message, run) do
     %{

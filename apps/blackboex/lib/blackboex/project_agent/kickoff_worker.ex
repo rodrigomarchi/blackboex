@@ -1,7 +1,7 @@
 defmodule Blackboex.ProjectAgent.KickoffWorker do
   @moduledoc ~S"""
-  Oban worker that opens a `ProjectConversation` + `ProjectRun` for the
-  given project, calls `Blackboex.ProjectAgent.Planner.build_plan/2` to
+  Oban worker that opens a project-subject `AgentConversation` + `AgentRun`
+  for the given project, calls `Blackboex.ProjectAgent.Planner.build_plan/2` to
   produce a typed plan, persists `Plan` + `PlanTask` rows in `:draft`,
   and broadcasts `{:plan_drafted, plan}` on `project_plan:#{plan.id}` and
   the project-scoped topic `project_plan:project:#{project_id}` (used by
@@ -18,14 +18,14 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
   require Logger
 
   alias Blackboex.Accounts.User
+  alias Blackboex.AgentConversations
+  alias Blackboex.AgentConversations.AgentRun
   alias Blackboex.LogSanitizer
   alias Blackboex.Organizations
   alias Blackboex.Plans
   alias Blackboex.Plans.Plan
   alias Blackboex.Plans.PlanTask
   alias Blackboex.ProjectAgent.Planner
-  alias Blackboex.ProjectConversations
-  alias Blackboex.ProjectConversations.ProjectRun
   alias Blackboex.Projects
   alias Blackboex.Repo
 
@@ -50,11 +50,11 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
          {:ok, run} <-
            ensure_run(args, conversation, project, organization_id, user_id, user_message),
          {:ok, _event} <-
-           ProjectConversations.append_event(run, %{
-             event_type: "user_message",
+           AgentConversations.append_event(run, %{
+             event_type: :user_message,
              content: user_message
            }),
-         {:ok, _running_run} <- ProjectConversations.mark_run_running(run),
+         {:ok, _running_run} <- AgentConversations.mark_run_running(run),
          {:ok, %{plan_attrs: plan_attrs, task_attrs: task_attrs}} <-
            Planner.build_plan(project, %{
              user_message: user_message,
@@ -72,13 +72,13 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
            }),
          {:ok, plan_with_run} <- link_plan_to_run(plan, run),
          {:ok, _drafted_event} <-
-           ProjectConversations.append_event(run, %{
-             event_type: "plan_drafted",
+           AgentConversations.append_event(run, %{
+             event_type: :plan_drafted,
              content: plan_attrs.title,
              metadata: %{"plan_id" => plan.id, "tasks_count" => length(task_attrs)}
            }),
          {:ok, _completed_run} <-
-           ProjectConversations.complete_run(run, %{status: "completed"}) do
+           AgentConversations.complete_run(run, %{status: :completed}) do
       broadcast_plan_drafted(plan_with_run)
       :ok
     else
@@ -194,7 +194,7 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
 
   @spec link_plan_to_run(
           Blackboex.Plans.Plan.t(),
-          Blackboex.ProjectConversations.ProjectRun.t()
+          AgentRun.t()
         ) :: {:ok, Blackboex.Plans.Plan.t()} | {:error, Ecto.Changeset.t()}
   defp link_plan_to_run(plan, run) do
     plan
@@ -229,20 +229,25 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
   end
 
   @spec open_conversation(Blackboex.Projects.Project.t(), Ecto.UUID.t()) ::
-          {:ok, Blackboex.ProjectConversations.ProjectConversation.t()}
+          {:ok, Blackboex.AgentConversations.AgentConversation.t()}
           | {:error, Ecto.Changeset.t()}
   defp open_conversation(project, organization_id) do
-    ProjectConversations.get_or_create_active_conversation(project.id, organization_id)
+    AgentConversations.get_or_create_active_conversation(%{
+      type: :project,
+      id: project.id,
+      organization_id: organization_id,
+      project_id: project.id
+    })
   end
 
   @spec ensure_run(
           map(),
-          Blackboex.ProjectConversations.ProjectConversation.t(),
+          Blackboex.AgentConversations.AgentConversation.t(),
           Blackboex.Projects.Project.t(),
           Ecto.UUID.t(),
           Ecto.UUID.t() | integer(),
           String.t()
-        ) :: {:ok, Blackboex.ProjectConversations.ProjectRun.t()} | {:error, term()}
+        ) :: {:ok, AgentRun.t()} | {:error, term()}
   defp ensure_run(
          %{"run_id" => run_id},
          conversation,
@@ -252,11 +257,11 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
          _user_message
        )
        when is_binary(run_id) do
-    case ProjectConversations.get_run(run_id) do
+    case AgentConversations.get_run(run_id) do
       nil ->
         {:error, :run_not_found}
 
-      %ProjectRun{
+      %AgentRun{
         conversation_id: conversation_id,
         project_id: project_id,
         organization_id: ^organization_id,
@@ -265,19 +270,21 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
       when conversation_id == conversation.id and project_id == project.id ->
         {:ok, run}
 
-      %ProjectRun{} ->
+      %AgentRun{} ->
         {:error, :run_scope_mismatch}
     end
   end
 
   defp ensure_run(_args, conversation, project, organization_id, user_id, user_message) do
-    ProjectConversations.create_run(%{
+    AgentConversations.create_run(%{
       conversation_id: conversation.id,
+      subject_type: :project,
+      subject_id: project.id,
       project_id: project.id,
       organization_id: organization_id,
       user_id: user_id,
-      run_type: "plan",
-      status: "pending",
+      run_type: :plan,
+      status: :pending,
       trigger_message: user_message
     })
   end
@@ -296,15 +303,15 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
   end
 
   defp record_scoped_failure(args, reason, formatted) do
-    args["project_id"]
-    |> ProjectConversations.get_active_conversation()
+    %{type: :project, id: args["project_id"]}
+    |> AgentConversations.get_active_conversation()
     |> record_failure_for_conversation(reason, formatted)
   end
 
   defp record_failure_for_conversation(nil, _reason, _formatted), do: :ok
 
   defp record_failure_for_conversation(conv, reason, formatted) do
-    case ProjectConversations.list_runs(conv.id) do
+    case AgentConversations.list_runs(conv.id) do
       [run | _] -> record_failure_for_run(run, reason, formatted)
       _ -> :ok
     end
@@ -312,13 +319,13 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
 
   defp record_failure_for_run(run, reason, formatted) do
     _ =
-      ProjectConversations.append_event(run, %{
-        event_type: "failed",
+      AgentConversations.append_event(run, %{
+        event_type: :failed,
         content: friendly_failure_message(reason),
         metadata: %{"reason" => formatted}
       })
 
-    _ = ProjectConversations.fail_run(run, formatted)
+    _ = AgentConversations.fail_run(run, formatted)
     :ok
   end
 

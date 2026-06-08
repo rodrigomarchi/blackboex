@@ -4,7 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="csrf-token" content={get_csrf_token()} />
-    <meta name="plausible-env" content={Application.get_env(:blackboex_web, :plausible_env, "prod")} />
+    <meta
+      name="plausible-env"
+      content={Application.get_env(:blackboex_web, :plausible_env, "prod")}
+    />
     <link rel="icon" type="image/svg+xml" href={~p"/images/logo_icon.svg"} />
     <.live_title default="BlackBoex">
       {assigns[:page_title]}

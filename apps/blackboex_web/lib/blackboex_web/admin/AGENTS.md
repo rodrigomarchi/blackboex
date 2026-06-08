@@ -193,9 +193,9 @@ Prevents the field from being edited. Used together with `only: [:show]` for dis
 |---|---|---|---|
 | `Admin.ApiKeyLive` | `Blackboex.Apis.ApiKey` | `/admin/api-keys` | Searchable by `key_prefix` and `label`. Key hash not exposed. |
 | `Admin.ApiVersionLive` | `Blackboex.Apis.ApiVersion` | `/admin/api-versions` | Sorted newest-first. Compilation errors rendered as pre-formatted text. |
-| `Admin.AgentConversationLive` | `Blackboex.Conversations.Conversation` | `/admin/agent-conversations` | Token/cost aggregates visible. Searchable by `status`. |
-| `Admin.AgentRunLive` | `Blackboex.Conversations.Run` | `/admin/agent-runs` | Full run detail including `final_code`, `error_summary`, `run_summary` in show view. |
-| `Admin.AgentEventLive` | `Blackboex.Conversations.Event` | `/admin/agent-events` | Schema has `inserted_at` only — no `updated_at`. Content shown in show view only. |
+| `Admin.AgentConversationLive` | `Blackboex.AgentConversations.AgentConversation` | `/admin/agent-conversations` | Unified across all families. Shows `subject_type`/`subject_id`; token/cost aggregates visible. Searchable by `subject_type`/`status`. |
+| `Admin.AgentRunLive` | `Blackboex.AgentConversations.AgentRun` | `/admin/agent-runs` | Full run detail. Unified fields: `subject_type`/`subject_id`/`run_summary`/`error_message`/`api_version_id` in show view (no `final_code`/`error_summary`/`api_id`). |
+| `Admin.AgentEventLive` | `Blackboex.AgentConversations.AgentEvent` | `/admin/agent-events` | Schema has `inserted_at` only — no `updated_at`. Content shown in show view only. |
 | `Admin.DataStoreEntryLive` | `Blackboex.Apis.DataStore.Entry` | `/admin/data-store-entries` | Editable with caution. JSONB `value` rendered with `inspect/2` in show view. |
 | `Admin.InvocationLogLive` | `Blackboex.Apis.InvocationLog` | `/admin/invocation-logs` | Sorted newest-first. Searchable by method, path, IP. |
 | `Admin.MetricRollupLive` | `Blackboex.Apis.MetricRollup` | `/admin/metric-rollups` | Hourly rollups with p95 duration. |
@@ -344,7 +344,7 @@ The `fields/0` definition controls what is *displayed*. It does not prevent writ
 Even resources documented as "Read-only" wire up `admin_changeset/3`. This is required by Backpex. The practical read-only constraint comes from not providing meaningful write access in practice, not from the Backpex config. To truly prevent writes, the `can?/3` callback could return `false` for `:new`, `:edit`, `:delete` actions — but currently no resource does this.
 
 ### `AgentEventLive` — no `updated_at`
-`Blackboex.Conversations.Event` has `inserted_at` only. Do not add `updated_at` to the field list — it does not exist on the schema and will cause a runtime error.
+`Blackboex.AgentConversations.AgentEvent` has `inserted_at` only. Do not add `updated_at` to the field list — it does not exist on the schema and will cause a runtime error.
 
 ### `VersionLive` — uses `recorded_at`, not `inserted_at`
 `Blackboex.Audit.Version` is an ExAudit table. Its timestamp column is `recorded_at`, not `inserted_at`. The `init_order` is set accordingly: `%{by: :recorded_at, direction: :desc}`.

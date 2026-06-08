@@ -26,14 +26,15 @@ Free-form Markdown pages within projects for planning, documentation, and notes.
 | `delete_page/1` | `(page)` | `{:ok, Page.t()} \| {:error, ...}` | Delete a page (children become root) |
 | `move_page/3` | `(page, new_parent_id, position)` | `{:ok, Page.t()} \| {:error, atom()}` | Move page in tree; validates depth ≤5, no circular refs |
 | `change_page/2` | `(page, attrs \\ %{})` | `Ecto.Changeset.t()` | Build changeset for form use |
-| `record_ai_edit/3` | `(page, new_content, scope)` | `{:ok, Page.t()} \| {:error, Ecto.Changeset.t() \| :unauthorized}` | Applies an AI-generated content update. Defense-in-depth IDOR check: `page.organization_id` must equal `scope.organization.id`. Only `:content` is mutated. Called from `Blackboex.PageAgent.ChainRunner`. |
+| `record_ai_edit/3` | `(page, new_content, scope)` | `{:ok, Page.t()} \| {:error, Ecto.Changeset.t() \| :unauthorized}` | Applies an AI-generated content update. Defense-in-depth IDOR check: `page.organization_id` must equal `scope.organization.id`. Only `:content` is mutated. Called from `Blackboex.Agents.Adapters.Page.apply_result/2`. |
 
 ## Key Patterns
 
 - **Slug**: Auto-generated from title with nanoid hash, immutable after creation (`update_changeset` excludes slug)
 - **Content validation**: Max 1MB (1,048,576 chars)
 - **LIKE search**: Sanitizes `%`, `_`, `\` wildcards before interpolation
-- **Denormalized `organization_id`**: Follows project-scoped entity convention (same as Api, Flow)
+- **Denormalized `organization_id`**: Follows project-scoped entity convention (same as Api, Flow). Tenant coherence is DB-enforced by a composite FK `(project_id, organization_id) → projects(id, organization_id)` (`pages_project_id_fkey`, `match: :full`); `changeset/2` declares `foreign_key_constraint(:project_id)`. Locked by `Blackboex.Tenancy.CompositeTenantFkTest`.
+- **Status CHECK (DB backstop)**: `pages_status_check` mirrors `@valid_statuses` (`draft`/`published`) alongside `validate_inclusion/3`; a raw out-of-range write raises `Ecto.ConstraintError` (`type: :check`). Locked by `Blackboex.Tenancy.EnumCheckConstraintsTest`.
 - Managed sample pages store `sample_uuid` and `sample_manifest_version`; `Blackboex.Samples.Manifest` is the source of truth.
 
 ## Policy Rules

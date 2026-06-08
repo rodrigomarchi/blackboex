@@ -8,11 +8,11 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveHelpers do
   # ── Event display conversion ───────────────────────────────────────────
 
   @spec event_to_display(map()) :: map() | nil
-  def event_to_display(%{event_type: "user_message"} = e) do
+  def event_to_display(%{event_type: :user_message} = e) do
     %{type: :message, role: "user", content: e.content, timestamp: e.inserted_at, id: e.sequence}
   end
 
-  def event_to_display(%{event_type: "assistant_message"} = e) do
+  def event_to_display(%{event_type: type} = e) when type in [:assistant_message, :completed] do
     %{
       type: :message,
       role: "assistant",
@@ -22,7 +22,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveHelpers do
     }
   end
 
-  def event_to_display(%{event_type: "tool_call"} = e) do
+  def event_to_display(%{event_type: :tool_call} = e) do
     args = normalize_tool_input(e.tool_input)
 
     %{
@@ -35,7 +35,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveHelpers do
     }
   end
 
-  def event_to_display(%{event_type: "tool_result"} = e) do
+  def event_to_display(%{event_type: :tool_result} = e) do
     %{
       type: :tool_result,
       tool: e.tool_name,
@@ -47,7 +47,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveHelpers do
     }
   end
 
-  def event_to_display(%{event_type: "status_change"} = e) do
+  def event_to_display(%{event_type: :status_change} = e) do
     %{type: :status, content: e.content, timestamp: e.inserted_at, id: e.sequence}
   end
 
@@ -64,19 +64,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveHelpers do
   def normalize_tool_input(_), do: %{}
 
   # ── Pipeline status mapping ────────────────────────────────────────────
-
-  @spec pipeline_step_to_status(atom()) :: atom()
-  def pipeline_step_to_status(:generating_code), do: :generating
-  def pipeline_step_to_status(:generating_tests), do: :generating_tests
-  def pipeline_step_to_status(:compiling), do: :compiling
-  def pipeline_step_to_status(:formatting), do: :formatting
-  def pipeline_step_to_status(:linting), do: :linting
-  def pipeline_step_to_status(:fixing_compilation), do: :fixing
-  def pipeline_step_to_status(:fixing_lint), do: :fixing
-  def pipeline_step_to_status(:fixing_tests), do: :fixing
-  def pipeline_step_to_status(:generating_docs), do: :generating_docs
-  def pipeline_step_to_status(:submitting), do: :submitting
-  def pipeline_step_to_status(_), do: :processing
 
   @spec agent_tool_to_status(String.t()) :: atom()
   def agent_tool_to_status("generate_code"), do: :generating

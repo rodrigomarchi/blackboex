@@ -58,6 +58,7 @@ defmodule Blackboex.Playgrounds.Playground do
         "must contain only lowercase letters, numbers, and hyphens, and not start/end with a hyphen"
     )
     |> unique_constraint([:project_id, :slug], error_key: :slug)
+    |> foreign_key_constraint(:project_id)
   end
 
   @doc """

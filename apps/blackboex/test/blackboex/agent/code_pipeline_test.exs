@@ -3,6 +3,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
 
   alias Blackboex.Agent.CodePipeline
   alias Blackboex.Agent.Pipeline.Budget
+  alias Blackboex.Agents.Topics
   alias Blackboex.Apis
   alias Blackboex.LLM.CircuitBreaker
   alias Blackboex.LLM.Usage
@@ -27,15 +28,23 @@ defmodule Blackboex.Agent.CodePipelineTest do
         user_id: user.id
       })
 
-    conversation = conversation_fixture(api.id, org.id, api.project_id)
+    conversation =
+      agent_conversation_fixture(%{
+        subject_type: :api,
+        api: api,
+        organization_id: org.id,
+        project_id: api.project_id
+      })
 
     run =
-      run_fixture(%{
-        conversation_id: conversation.id,
-        api_id: api.id,
+      agent_run_fixture(%{
+        conversation: conversation,
+        subject_type: :api,
+        subject_id: api.id,
         user_id: user.id,
         organization_id: org.id,
         project_id: Blackboex.Projects.get_default_project(org.id).id,
+        run_type: :generation,
         trigger_message: "test"
       })
 
@@ -717,7 +726,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
       run_id = run.id
 
       # Subscribe to PubSub to catch the stream_reset broadcast
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, "run:#{run_id}")
+      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run_id))
 
       # Mock: stream_text raises, generate_text returns code for sync fallback.
       # The pipeline will call guarded_llm_call multiple times, so we stub (not expect).

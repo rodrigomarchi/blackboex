@@ -10,11 +10,11 @@ defmodule Blackboex.PlaygroundAgent.CodePipeline do
 
   require Logger
 
+  alias Blackboex.Agents.StreamManager
   alias Blackboex.LLM
   alias Blackboex.LogSanitizer
   alias Blackboex.PlaygroundAgent.CodeParser
   alias Blackboex.PlaygroundAgent.Prompts
-  alias Blackboex.PlaygroundAgent.StreamManager
 
   @llm_user_error "LLM request failed. Please try again."
 

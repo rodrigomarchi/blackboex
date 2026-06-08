@@ -36,18 +36,19 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorker do
 
   require Logger
 
-  alias Blackboex.Agent.KickoffWorker, as: AgentKickoffWorker
   alias Blackboex.Agent.Pipeline.Budget
+  alias Blackboex.AgentConversations
+  alias Blackboex.Agents.Adapters.Api, as: ApiAdapter
+  alias Blackboex.Agents.Adapters.Flow, as: FlowAdapter
+  alias Blackboex.Agents.Adapters.Page, as: PageAdapter
+  alias Blackboex.Agents.Adapters.Playground, as: PlaygroundAdapter
+  alias Blackboex.Agents.KickoffWorker, as: AgentsKickoffWorker
   alias Blackboex.Apis
-  alias Blackboex.FlowAgent.KickoffWorker, as: FlowKickoffWorker
   alias Blackboex.Flows
-  alias Blackboex.PageAgent.KickoffWorker, as: PageKickoffWorker
   alias Blackboex.Pages
   alias Blackboex.Plans
   alias Blackboex.Plans.{Plan, PlanTask}
-  alias Blackboex.PlaygroundAgent.KickoffWorker, as: PlaygroundKickoffWorker
   alias Blackboex.Playgrounds
-  alias Blackboex.ProjectConversations
   alias Blackboex.Projects.Project
   alias Blackboex.Repo
 
@@ -98,7 +99,7 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorker do
     cond do
       Enum.all?(tasks, &(&1.status in ~w(done skipped))) ->
         _ = Plans.mark_plan_done(plan)
-        _ = append_terminal_event(plan, "completed", "Plan completed", %{})
+        _ = append_terminal_event(plan, :completed, "Plan completed", %{})
         broadcast_plan_status_changed(plan, :done, nil)
         :ok
 
@@ -107,7 +108,7 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorker do
         _ = Plans.mark_plan_partial(plan, reason)
 
         _ =
-          append_terminal_event(plan, "failed", "Plan halted: #{reason}", %{
+          append_terminal_event(plan, :failed, "Plan halted: #{reason}", %{
             "reason" => reason,
             "plan_status" => "partial"
           })
@@ -120,17 +121,17 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorker do
     end
   end
 
-  @spec append_terminal_event(Plan.t(), String.t(), String.t(), map()) :: :ok
+  @spec append_terminal_event(Plan.t(), atom(), String.t(), map()) :: :ok
   defp append_terminal_event(%Plan{run_id: nil}, _type, _content, _meta), do: :ok
 
   defp append_terminal_event(%Plan{run_id: run_id}, event_type, content, metadata) do
-    case Blackboex.ProjectConversations.get_run(run_id) do
+    case AgentConversations.get_run(run_id) do
       nil ->
         :ok
 
       run ->
         _ =
-          Blackboex.ProjectConversations.append_event(run, %{
+          AgentConversations.append_event(run, %{
             event_type: event_type,
             content: content,
             metadata: metadata
@@ -196,7 +197,7 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorker do
       _ =
         append_terminal_event(
           plan,
-          "task_dispatched",
+          :task_dispatched,
           "Working on: #{task.title}",
           %{
             "task_id" => task.id,
@@ -287,7 +288,7 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorker do
   end
 
   # Loads org/user context needed to build child worker args.
-  # Primary source: the plan's ProjectRun (has organization_id + user_id).
+  # Primary source: the plan's planner AgentRun (has organization_id + user_id).
   # Fallback: load the Project row for organization_id; use plan.approved_by_user_id for user_id.
   @spec load_dispatch_context(Plan.t()) ::
           {:ok,
@@ -307,7 +308,7 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorker do
          project_id: project_id,
          approved_by_user_id: approver_id
        }) do
-    case ProjectConversations.get_run(run_id) do
+    case AgentConversations.get_run(run_id) do
       nil ->
         {:ok,
          %{
@@ -338,22 +339,25 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorker do
          child_run_id,
          ctx
        ) do
-    # Agent.KickoffWorker uses "generation" (not "generate") for create runs.
+    # The API agent uses "generation" (not "generate") for create runs.
     run_type = if action == "edit", do: "edit", else: "generation"
     trigger = build_trigger(task)
 
     with {:ok, api_id} <- resolve_artifact_id(:api, artifact_id, action, title, ctx) do
       args = %{
-        "api_id" => api_id,
+        "adapter" => to_string(ApiAdapter),
+        "subject_type" => "api",
+        "subject_id" => api_id,
         "organization_id" => ctx.organization_id,
         "project_id" => ctx.project_id,
         "user_id" => ctx.user_id,
         "run_type" => run_type,
         "trigger_message" => trigger,
+        "input" => %{},
         "run_id" => child_run_id
       }
 
-      insert_child_job(AgentKickoffWorker.new(args))
+      insert_child_job(AgentsKickoffWorker.new(args))
     end
   rescue
     e -> {:error, Exception.message(e)}
@@ -374,16 +378,19 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorker do
 
     with {:ok, flow_id} <- resolve_artifact_id(:flow, artifact_id, action, title, ctx) do
       args = %{
-        "flow_id" => flow_id,
+        "adapter" => to_string(FlowAdapter),
+        "subject_type" => "flow",
+        "subject_id" => flow_id,
         "organization_id" => ctx.organization_id,
         "project_id" => ctx.project_id,
         "user_id" => ctx.user_id,
         "run_type" => run_type,
         "trigger_message" => trigger,
+        "input" => %{},
         "run_id" => child_run_id
       }
 
-      insert_child_job(FlowKickoffWorker.new(args))
+      insert_child_job(AgentsKickoffWorker.new(args))
     end
   rescue
     e -> {:error, Exception.message(e)}
@@ -404,16 +411,19 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorker do
 
     with {:ok, page_id} <- resolve_artifact_id(:page, artifact_id, action, title, ctx) do
       args = %{
-        "page_id" => page_id,
+        "adapter" => to_string(PageAdapter),
+        "subject_type" => "page",
+        "subject_id" => page_id,
         "organization_id" => ctx.organization_id,
         "project_id" => ctx.project_id,
         "user_id" => ctx.user_id,
         "run_type" => run_type,
         "trigger_message" => trigger,
+        "input" => %{},
         "run_id" => child_run_id
       }
 
-      insert_child_job(PageKickoffWorker.new(args))
+      insert_child_job(AgentsKickoffWorker.new(args))
     end
   rescue
     e -> {:error, Exception.message(e)}
@@ -434,16 +444,19 @@ defmodule Blackboex.ProjectAgent.PlanRunnerWorker do
 
     with {:ok, playground_id} <- resolve_artifact_id(:playground, artifact_id, action, title, ctx) do
       args = %{
-        "playground_id" => playground_id,
+        "adapter" => to_string(PlaygroundAdapter),
+        "subject_type" => "playground",
+        "subject_id" => playground_id,
         "organization_id" => ctx.organization_id,
         "project_id" => ctx.project_id,
         "user_id" => ctx.user_id,
         "run_type" => run_type,
         "trigger_message" => trigger,
+        "input" => %{"code_before" => ""},
         "run_id" => child_run_id
       }
 
-      insert_child_job(PlaygroundKickoffWorker.new(args))
+      insert_child_job(AgentsKickoffWorker.new(args))
     end
   rescue
     e -> {:error, Exception.message(e)}

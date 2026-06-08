@@ -43,7 +43,7 @@ defmodule Blackboex.Apis.Api do
 
     has_many :files, Blackboex.Apis.ApiFile
     has_many :edit_proposals, Blackboex.Apis.ApiEditProposal
-    has_one :conversation, Blackboex.Conversations.Conversation
+    has_one :conversation, Blackboex.AgentConversations.AgentConversation, foreign_key: :api_id
 
     timestamps()
   end
@@ -92,6 +92,7 @@ defmodule Blackboex.Apis.Api do
     |> validate_json_size(:example_request)
     |> validate_json_size(:example_response)
     |> unique_constraint([:project_id, :slug])
+    |> foreign_key_constraint(:project_id)
   end
 
   @doc """

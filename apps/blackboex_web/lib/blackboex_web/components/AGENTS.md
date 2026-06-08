@@ -77,7 +77,7 @@ Violation of this rule creates inconsistent UI, breaks dark mode, bypasses seman
 | Editor page toolbar | `<.editor_page_header>` | `editor/page_header.ex` |
 | Playground list sidebar | `<.playground_tree>` | `editor/playground_tree.ex` |
 | Auto-save state indicator | `<.save_indicator>` | `editor/save_indicator.ex` |
-| Playground AI chat | `<.playground_chat_panel>` | `editor/playground_chat_panel.ex` |
+| Unified AI chat (Flow/Page/Playground) | `<.agent_chat variant={...}>` | `editor/agent_chat.ex` |
 | Unified agent chat shell + timeline | `<.agent_chat_panel>` / `<.basic_timeline>` | `editor/chat/panel.ex` |
 | Unified nav tree | `<SidebarTreeComponent>` (live_component) | `sidebar_tree_component.ex` |
 | Plan markdown editor (Project Agent) | `<.live_component module={BlackboexWeb.ProjectAgentLive.PlanEditorComponent}>` | `live/project_agent_live/plan_editor_component.ex` |
@@ -109,7 +109,7 @@ Violation of this rule creates inconsistent UI, breaks dark mode, bypasses seman
 All from `BlackboexWeb.Components.*`.
 
 **Editor function components** (import `BlackboexWeb.Components.Editor.*`):
-`Toolbar` → `<.editor_toolbar>`, `CommandPalette` → `<.command_palette>`, `ValidationDashboard` → `<.validation_dashboard>`, `StatusBar` → `<.status_bar>`, `RightPanel` → `<.right_panel>`, `BottomPanel` → `<.bottom_panel>`, `CodeViewer` → `<.code_viewer>`, `CodeLabel` → `<.code_label>`, `PageHeader` → `<.editor_page_header>`, `PlaygroundTree` → `<.playground_tree>`, `SaveIndicator` → `<.save_indicator>`, `PlaygroundChatPanel` → `<.playground_chat_panel>`
+`Toolbar` → `<.editor_toolbar>`, `CommandPalette` → `<.command_palette>`, `ValidationDashboard` → `<.validation_dashboard>`, `StatusBar` → `<.status_bar>`, `RightPanel` → `<.right_panel>`, `BottomPanel` → `<.bottom_panel>`, `CodeViewer` → `<.code_viewer>`, `CodeLabel` → `<.code_label>`, `PageHeader` → `<.editor_page_header>`, `PlaygroundTree` → `<.playground_tree>`, `SaveIndicator` → `<.save_indicator>`, `AgentChat` → `<.agent_chat variant={:flow \| :page \| :playground}>`
 
 **Agent chat UI rule**:
 All user-facing AI chat surfaces (API, Page, Playground, Flow, Project Agent) MUST compose `BlackboexWeb.Components.Editor.Chat.Panel` (`<.agent_chat_panel>`, `<.basic_timeline>`, and common timeline steps). Agent-specific chat modules are adapters only: they may map domain events and preserve LiveView event contracts, but they must not duplicate shell, composer, empty state, message bubble, streaming, or thinking markup.
@@ -1412,29 +1412,40 @@ Tiny inline auto-save state indicator. Shows "Saved" (muted), "Saving..." (amber
 
 ---
 
-#### `<.playground_chat_panel>`
+#### `<.agent_chat>`
 
-Module: `BlackboexWeb.Components.Editor.PlaygroundChatPanel`
+Module: `BlackboexWeb.Components.Editor.AgentChat`
 
-AI agent chat timeline + input for the Playground editor. Renders message bubbles, streaming code blocks, a thinking indicator, and a submit form. Visually consistent with the API `ChatPanel`.
+Single parameterized AI chat panel for the streaming-message agent families — **Flow**, **Page**, and **Playground**. Picks the title/icon/timeline id/placeholder/empty-state copy from `variant`, then composes the shared `<.agent_chat_panel>` shell + `<.basic_timeline>` (message bubbles, streaming block, thinking indicator, submit form, optional `LlmNotConfiguredBanner`). Replaces the former `flow_chat_panel` / `page_chat_panel` / `playground_chat_panel` wrappers.
+
+The API chat (`ChatPanel` LiveComponent) and Project Agent chat (`ProjectAgentChatPanel`) are NOT routed through this component — their timelines are family-specific surfaces (grouped tool steps + pending-edit review; rich `plan_drafted` / `task_*` entries). They compose `<.agent_chat_panel>` directly.
 
 | Attr | Type | Default | Description |
 |------|------|---------|-------------|
+| `variant` | `:atom` | required | `:flow`, `:page`, or `:playground` — selects title/icon/timeline id/placeholder/empty copy |
 | `messages` | `:list` | required | List of `%{role, content}` maps (role: `"user"`, `"assistant"`, `"system"`) |
 | `input` | `:string` | `""` | Current input value |
 | `loading` | `:boolean` | `false` | Shows thinking/streaming indicator |
-| `current_stream` | `:string` | `nil` | Streaming code tokens in progress |
+| `current_stream` | `:string` | `nil` | Streaming tokens in progress |
+| `current_stream_mode` | `:atom` | `nil` | Flow only: `:edit` streams code, `:explain` streams markdown |
 | `cancelable` | `:boolean` | `false` | Shows the shared cancel button while `loading` when a backend run id exists |
+| `llm_configured?` | `:boolean` | `true` | Shows the `LlmNotConfiguredBanner` when `false` |
+| `configure_url` | `:string` | `nil` | Link target for the not-configured banner |
+
+Timeline ids by variant: `#flow-chat-timeline`, `#page-chat-timeline`, `#playground-chat-timeline`.
 
 Events consumed from parent: `"send_chat"` (form submit, `"message"` field), `"chat_input_change"` (form change), `"new_chat"` (header button), `"cancel_chat"` (cancel button when `cancelable`).
 
 ```heex
-<.playground_chat_panel
+<.agent_chat
+  variant={:playground}
   messages={@chat_messages}
   input={@chat_input}
   loading={@chat_loading}
   cancelable={not is_nil(@current_run_id)}
-  current_stream={@streaming_tokens}
+  current_stream={@current_stream}
+  llm_configured?={@llm_configured?}
+  configure_url={@configure_url}
 />
 ```
 

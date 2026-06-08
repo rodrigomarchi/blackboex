@@ -69,8 +69,8 @@ defmodule Blackboex.Integration.ProjectAgentRealSessionTest do
 
   import Mox
 
-  alias Blackboex.Agent.KickoffWorker, as: AgentKickoffWorker
-  alias Blackboex.Conversations
+  alias Blackboex.AgentConversations
+  alias Blackboex.Agents.KickoffWorker, as: AgentsKickoffWorker
   alias Blackboex.LLM.CircuitBreaker
   alias Blackboex.LLM.ClientMock
   alias Blackboex.Plans
@@ -155,11 +155,15 @@ defmodule Blackboex.Integration.ProjectAgentRealSessionTest do
       assert is_binary(task_running.child_run_id)
 
       # CRITICAL ASSERTION: the production code path must enqueue the
-      # real Blackboex.Agent.KickoffWorker, not a stub. This is the
-      # gap the audit caught and the fix milestone closed.
+      # unified Blackboex.Agents.KickoffWorker (with the api subject), not a
+      # stub. This is the gap the audit caught and the fix milestone closed.
       assert_enqueued(
-        worker: AgentKickoffWorker,
-        args: %{"run_id" => task_running.child_run_id, "api_id" => api.id}
+        worker: AgentsKickoffWorker,
+        args: %{
+          "run_id" => task_running.child_run_id,
+          "subject_type" => "api",
+          "subject_id" => api.id
+        }
       )
 
       reloaded_plan = Plans.get_plan!(approved_plan.id)
@@ -171,24 +175,25 @@ defmodule Blackboex.Integration.ProjectAgentRealSessionTest do
       # run_id arg). We do it directly to avoid the async Session that
       # would otherwise race with the test sandbox.
       {:ok, conversation} =
-        Conversations.get_or_create_conversation(api.id, ctx.org.id, project.id)
+        AgentConversations.get_or_create_active_conversation(%{
+          type: :api,
+          id: api.id,
+          organization_id: ctx.org.id,
+          project_id: project.id
+        })
 
       {:ok, child_run} =
-        Conversations.create_run(
+        AgentConversations.create_run(
           %{
             conversation_id: conversation.id,
-            api_id: api.id,
+            subject_type: :api,
+            subject_id: api.id,
             user_id: ctx.user.id,
             organization_id: ctx.org.id,
             project_id: project.id,
-            run_type: "edit",
-            status: "pending",
+            run_type: :edit,
+            status: :pending,
             trigger_message: "tweak posts api handler",
-            config: %{
-              "max_iterations" => 15,
-              "max_time_ms" => 300_000,
-              "max_cost_cents" => 50
-            },
             model: "claude-sonnet-4-5-20250929"
           },
           task_running.child_run_id
@@ -197,10 +202,10 @@ defmodule Blackboex.Integration.ProjectAgentRealSessionTest do
       assert child_run.id == task_running.child_run_id
 
       # 6. Transition the Run to :failed — what a real failed Session
-      # would write. RecoveryWorker reads it via Conversations.get_run/1.
+      # would write. RecoveryWorker reads it via AgentConversations.get_run/1.
       {:ok, _terminal_run} =
         child_run
-        |> Ecto.Changeset.change(status: "failed", error_summary: "simulated failure")
+        |> Ecto.Changeset.change(status: :failed, error_message: "simulated failure")
         |> Repo.update()
 
       # 7. PRODUCTION WIRING: drive the RecoveryWorker. This is now the

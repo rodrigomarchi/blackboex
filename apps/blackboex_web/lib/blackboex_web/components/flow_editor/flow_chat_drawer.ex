@@ -1,6 +1,6 @@
 defmodule BlackboexWeb.Components.FlowEditor.FlowChatDrawer do
   @moduledoc """
-  Right-side drawer that wraps the `FlowChatPanel` inside the Flow editor.
+  Right-side drawer that wraps the Flow agent chat inside the Flow editor.
 
   Rendered only when `@show` is true. Close button dispatches
   `phx-click="toggle_chat"` so the parent LiveView flips the visibility
@@ -9,7 +9,7 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowChatDrawer do
 
   use BlackboexWeb, :html
 
-  import BlackboexWeb.Components.Editor.FlowChatPanel
+  import BlackboexWeb.Components.Editor.AgentChat
 
   attr :show, :boolean, default: false
   attr :messages, :list, default: []
@@ -29,7 +29,8 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowChatDrawer do
   def flow_chat_drawer(assigns) do
     ~H"""
     <aside class="flex w-[26rem] shrink-0 flex-col border-l bg-card animate-in slide-in-from-right duration-200">
-      <.flow_chat_panel
+      <.agent_chat
+        variant={:flow}
         messages={@messages}
         input={@input}
         loading={@loading}

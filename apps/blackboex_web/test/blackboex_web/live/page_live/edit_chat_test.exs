@@ -4,12 +4,12 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
 
   @moduletag :liveview
 
-  # The LiveView logs warnings on simulated :run_failed broadcasts; capture so
-  # the suite output is clean.
+  # The LiveView logs warnings on simulated :agent_run_failed broadcasts; capture
+  # so the suite output is clean.
   @moduletag :capture_log
 
-  alias Blackboex.PageAgent.KickoffWorker
-  alias Blackboex.PageConversations
+  alias Blackboex.AgentConversations
+  alias Blackboex.Agents.KickoffWorker
   alias Blackboex.Pages
 
   setup :register_and_log_in_user
@@ -31,6 +31,40 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
     |> render_click()
   end
 
+  defp page_subject(page) do
+    %{
+      type: :page,
+      id: page.id,
+      organization_id: page.organization_id,
+      project_id: page.project_id
+    }
+  end
+
+  # Seeds an active page conversation + run via the unified facade.
+  defp seed_active_run(page, user, run_attrs \\ %{}) do
+    {:ok, conv} = AgentConversations.get_or_create_active_conversation(page_subject(page))
+
+    {:ok, run} =
+      AgentConversations.create_run(
+        Map.merge(
+          %{
+            conversation_id: conv.id,
+            subject_type: :page,
+            subject_id: page.id,
+            organization_id: page.organization_id,
+            project_id: page.project_id,
+            user_id: user.id,
+            run_type: :edit,
+            trigger_message: "old request",
+            input: %{}
+          },
+          run_attrs
+        )
+      )
+
+    {conv, run}
+  end
+
   describe "mount" do
     test "initializes chat assigns with empty defaults", ctx do
       {:ok, view, html} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
@@ -40,14 +74,10 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
     end
 
     test "hydrates chat history from existing active conversation", ctx do
-      conv = page_conversation_fixture(%{page: ctx.page})
-      run = page_run_fixture(%{conversation: conv, user: ctx.user})
+      {_conv, run} = seed_active_run(ctx.page, ctx.user)
 
       {:ok, _} =
-        PageConversations.append_event(run, %{
-          event_type: "user_message",
-          content: "old request"
-        })
+        AgentConversations.append_event(run, %{event_type: :user_message, content: "old request"})
 
       {:ok, _view, html} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
       assert html =~ "old request"
@@ -77,7 +107,7 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
       refute_enqueued(worker: KickoffWorker)
     end
 
-    test "valid message enqueues Oban job and appends the user message", ctx do
+    test "valid message enqueues the unified KickoffWorker and appends the user message", ctx do
       {:ok, view, _} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
 
       html =
@@ -90,7 +120,11 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
 
       assert_enqueued(
         worker: KickoffWorker,
-        args: %{"page_id" => ctx.page.id, "trigger_message" => "write intro"}
+        args: %{
+          "subject_type" => "page",
+          "subject_id" => ctx.page.id,
+          "trigger_message" => "write intro"
+        }
       )
     end
 
@@ -107,47 +141,39 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
   end
 
   describe "PubSub flow" do
-    test ":run_started triggers thinking state and subscribes to run topic", ctx do
+    test ":agent_run_started triggers thinking state and subscribes to run topic", ctx do
       {:ok, view, _} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
       run_id = Ecto.UUID.generate()
 
-      send(view.pid, {:run_started, %{run_id: run_id, run_type: "edit", page_id: ctx.page.id}})
+      send(view.pid, {:agent_run_started, %{run_id: run_id, run_type: :edit}})
 
       assert render(view) =~ "Agent thinking"
     end
 
-    test ":content_delta accumulates into the streaming block", ctx do
+    test ":agent_delta accumulates into the streaming block", ctx do
       {:ok, view, _} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
       run_id = Ecto.UUID.generate()
 
-      send(view.pid, {:run_started, %{run_id: run_id, run_type: "edit", page_id: ctx.page.id}})
-      send(view.pid, {:content_delta, %{delta: "# AI Title", run_id: run_id}})
+      send(view.pid, {:agent_run_started, %{run_id: run_id, run_type: :edit}})
+      send(view.pid, {:agent_delta, %{kind: :content, delta: "# AI Title", run_id: run_id}})
 
       html = render(view)
       assert html =~ "AI Title"
     end
 
-    test ":run_completed reloads page, appends assistant message, updates content", ctx do
+    test ":agent_run_completed reloads page, appends assistant message, updates content", ctx do
       {:ok, view, _} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
       run_id = Ecto.UUID.generate()
-      send(view.pid, {:run_started, %{run_id: run_id, run_type: "edit", page_id: ctx.page.id}})
+      send(view.pid, {:agent_run_started, %{run_id: run_id, run_type: :edit}})
 
       # Persist the edit before broadcasting (matches the ChainRunner order).
       {:ok, _} =
-        Pages.record_ai_edit(ctx.page, "# AI-generated body", %{
-          user: ctx.user,
-          organization: ctx.org
-        })
+        Pages.record_ai_edit(ctx.page, "# AI-generated body", %{organization: ctx.org})
 
       send(
         view.pid,
-        {:run_completed,
-         %{
-           content: "# AI-generated body",
-           summary: "wrote body",
-           run_id: run_id,
-           run: nil
-         }}
+        {:agent_run_completed,
+         %{run_id: run_id, result: %{content: "# AI-generated body", summary: "wrote body"}}}
       )
 
       html = render(view)
@@ -158,12 +184,12 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
       assert reloaded.content == "# AI-generated body"
     end
 
-    test ":run_failed appends a generic system message and flashes", ctx do
+    test ":agent_run_failed appends a generic system message and flashes", ctx do
       {:ok, view, _} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
       run_id = Ecto.UUID.generate()
 
-      send(view.pid, {:run_started, %{run_id: run_id, run_type: "edit", page_id: ctx.page.id}})
-      send(view.pid, {:run_failed, %{reason: "LLM failed", run_id: run_id}})
+      send(view.pid, {:agent_run_started, %{run_id: run_id, run_type: :edit}})
+      send(view.pid, {:agent_run_failed, %{reason: "LLM failed", run_id: run_id}})
 
       html = render(view)
       assert html =~ "Agent failed"
@@ -174,7 +200,7 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
     test ":chat_slow_warning adds a warning message when still loading", ctx do
       {:ok, view, _} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
       run_id = Ecto.UUID.generate()
-      send(view.pid, {:run_started, %{run_id: run_id, run_type: "edit", page_id: ctx.page.id}})
+      send(view.pid, {:agent_run_started, %{run_id: run_id, run_type: :edit}})
 
       send(view.pid, :chat_slow_warning)
 
@@ -183,18 +209,18 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
 
     test "deltas from a different run_id are ignored", ctx do
       {:ok, view, _} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
-      send(view.pid, {:run_started, %{run_id: "a", run_type: "edit", page_id: ctx.page.id}})
-      send(view.pid, {:content_delta, %{delta: "NOISE", run_id: "other"}})
+      send(view.pid, {:agent_run_started, %{run_id: "a", run_type: :edit}})
+      send(view.pid, {:agent_delta, %{kind: :content, delta: "NOISE", run_id: "other"}})
 
       refute render(view) =~ "NOISE"
     end
 
     test "cancel_chat cancels the active durable run and shows a stable message", ctx do
-      conv = page_conversation_fixture(%{page: ctx.page})
-      run = page_run_fixture(%{conversation: conv, user: ctx.user, status: "running"})
+      {_conv, run} = seed_active_run(ctx.page, ctx.user)
+      {:ok, _} = AgentConversations.mark_run_running(run)
 
       {:ok, view, _} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
-      send(view.pid, {:run_started, %{run_id: run.id, run_type: "edit", page_id: ctx.page.id}})
+      send(view.pid, {:agent_run_started, %{run_id: run.id, run_type: :edit}})
 
       assert render(view) =~ "Agent thinking"
       assert has_element?(view, ~s(button[phx-click="cancel_chat"]))
@@ -206,20 +232,16 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
 
       refute html =~ "Agent thinking"
       assert html =~ "Agent run canceled."
-      assert PageConversations.get_run!(run.id).status == "canceled"
+      assert AgentConversations.get_run!(run.id).status == :cancelled
     end
   end
 
   describe "new_chat" do
     test "archives active conversation and clears chat_messages", ctx do
-      conv = page_conversation_fixture(%{page: ctx.page})
-      run = page_run_fixture(%{conversation: conv, user: ctx.user})
+      {conv, run} = seed_active_run(ctx.page, ctx.user)
 
       {:ok, _} =
-        PageConversations.append_event(run, %{
-          event_type: "user_message",
-          content: "old request"
-        })
+        AgentConversations.append_event(run, %{event_type: :user_message, content: "old request"})
 
       {:ok, view, html} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
       assert html =~ "old request"
@@ -231,17 +253,16 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
 
       refute html =~ "old request"
 
-      old = PageConversations.get_conversation(conv.id)
-      assert old.status == "archived"
+      assert AgentConversations.get_conversation(conv.id).status == :archived
 
-      active = PageConversations.get_active_conversation(ctx.page.id)
+      active = AgentConversations.get_active_conversation(page_subject(ctx.page))
       assert active && active.id != conv.id
     end
 
     test "is blocked while chat is loading", ctx do
       {:ok, view, _} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
       run_id = Ecto.UUID.generate()
-      send(view.pid, {:run_started, %{run_id: run_id, run_type: "edit", page_id: ctx.page.id}})
+      send(view.pid, {:agent_run_started, %{run_id: run_id, run_type: :edit}})
 
       html = render(view)
       # New conversation button is disabled during loading
@@ -255,8 +276,8 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
       {:ok, view, _} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
       run_id = Ecto.UUID.generate()
 
-      send(view.pid, {:run_started, %{run_id: run_id, run_type: "edit", page_id: ctx.page.id}})
-      send(view.pid, {:run_failed, %{reason: "boom %Internal{...}", run_id: run_id}})
+      send(view.pid, {:agent_run_started, %{run_id: run_id, run_type: :edit}})
+      send(view.pid, {:agent_run_failed, %{reason: "boom %Internal{...}", run_id: run_id}})
 
       html = render(view)
       assert html =~ "Agent failed"
@@ -268,23 +289,22 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
       {:ok, view, _} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
       run_id = Ecto.UUID.generate()
 
-      send(view.pid, {:run_started, %{run_id: run_id, run_type: "edit", page_id: ctx.page.id}})
+      send(view.pid, {:agent_run_started, %{run_id: run_id, run_type: :edit}})
 
-      {:ok, _} =
-        Pages.record_ai_edit(ctx.page, "x", %{user: ctx.user, organization: ctx.org})
+      {:ok, _} = Pages.record_ai_edit(ctx.page, "x", %{organization: ctx.org})
 
       send(
         view.pid,
-        {:run_completed, %{content: "x", summary: "ok", run_id: run_id, run: nil}}
+        {:agent_run_completed, %{run_id: run_id, result: %{content: "x", summary: "ok"}}}
       )
 
       send(view.pid, :chat_slow_warning)
 
-      refute render(view) =~ "demorando"
+      refute render(view) =~ "taking longer than expected"
     end
   end
 
   # Cross-org IDOR for the chat path is exercised at the agent layer
-  # (Blackboex.PageAgentTest "cross-org scope returns :unauthorized") and at the
-  # router level by SetOrganizationFromUrl. No additional LV-level test here.
+  # (Blackboex.PageAgentIntegrationTest "rejects pages outside the scope org")
+  # and at the router level by SetOrganizationFromUrl.
 end

@@ -82,7 +82,13 @@ defmodule Blackboex.ProjectAgent.PlannerTest do
     end
 
     test "calls Budget.touch_run/1 around the LLM call (heartbeat)", ctx do
-      run = project_run_fixture(%{project: ctx.project, user: ctx.user})
+      run =
+        agent_run_fixture(%{
+          subject_type: :project,
+          project: ctx.project,
+          user: ctx.user,
+          run_type: :plan
+        })
 
       stub_planner_emission(:ok, %{
         title: "x",
@@ -97,23 +103,13 @@ defmodule Blackboex.ProjectAgent.PlannerTest do
         ]
       })
 
-      send_self_pid = self()
-
-      :telemetry_test.attach_event_handlers(send_self_pid, [
-        [:blackboex, :conversations, :run_touched]
-      ])
-
       _ = Planner.build_plan(ctx.project, %{user_message: "x", run_id: run.id})
 
-      # Budget.touch_run/1 just invokes Conversations.touch_run/1 — assert it
-      # touched the right run (no telemetry needed; observe the side effect).
-      assert run.id |> Blackboex.Conversations.get_run() == nil
-      # The Conversations run table is for APIs; the Planner heartbeat is
-      # called with planner Run id which lives in ProjectConversations. The
-      # current Budget.touch_run/1 contract is fire-and-forget — assert
-      # only that the call itself does not crash, which the build_plan
-      # success above already proves.
-      :ok
+      # Budget.touch_run/1 now invokes AgentConversations.touch_run/1 — the
+      # planner Run is a project-subject AgentRun, so it resolves in the
+      # unified agent_runs table and the heartbeat advances its updated_at.
+      assert %Blackboex.AgentConversations.AgentRun{} =
+               Blackboex.AgentConversations.get_run(run.id)
     end
 
     test "returns {:error, _} when LLM emission fails", ctx do

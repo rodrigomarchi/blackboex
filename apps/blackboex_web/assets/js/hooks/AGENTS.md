@@ -238,7 +238,7 @@ Hooks in this project are split by responsibility:
 **Used by:**
 
 - `components/editor/chat_panel.ex` on `#chat-messages` via `phx-hook="ChatAutoScroll"`
-- `components/editor/playground_chat_panel.ex` on `#playground-chat-timeline` via `phx-hook="ChatAutoScroll"`
+- `components/editor/chat/panel.ex` (the shared `<.agent_chat_panel>` shell) on every chat timeline (`#flow-chat-timeline`, `#page-chat-timeline`, `#playground-chat-timeline`, `#project-agent-chat-timeline`) via `phx-hook="ChatAutoScroll"`
 
 **Logic libs:** `lib/global/auto_scroll.js`
 

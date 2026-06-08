@@ -3,8 +3,8 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
 
   @moduletag :liveview
 
+  alias Blackboex.AgentConversations
   alias Blackboex.Apis
-  alias Blackboex.Conversations, as: AgentConversations
 
   setup [:register_and_log_in_user, :create_org_and_api]
 
@@ -132,7 +132,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
       user: user
     } do
       {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
-      run = start_agent_run(lv, api, org, user)
+      run = start_agent_run(lv, api, user)
 
       manifest = [
         %{"path" => "/src/planned_helper.ex", "purpose" => "helper"},
@@ -155,7 +155,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
       user: user
     } do
       {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
-      run = start_agent_run(lv, api, org, user)
+      run = start_agent_run(lv, api, user)
 
       send(lv.pid, {:file_started, %{run_id: run.id, path: "/src/streamed_helper.ex"}})
 
@@ -170,10 +170,10 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
       user: user
     } do
       {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
-      run = start_agent_run(lv, api, org, user)
+      run = start_agent_run(lv, api, user)
 
       render_click(lv, "cancel_pipeline")
-      assert AgentConversations.get_run!(run.id).status == "cancelled"
+      assert AgentConversations.get_run!(run.id).status == :cancelled
 
       send(
         lv.pid,
@@ -194,20 +194,30 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
     end
   end
 
-  defp start_agent_run(lv, api, org, user) do
-    conversation = conversation_fixture(api.id, org.id, api.project_id)
-
-    run =
-      run_fixture(%{
-        conversation_id: conversation.id,
-        api_id: api.id,
-        user_id: user.id,
-        organization_id: org.id,
-        project_id: api.project_id,
-        run_type: "edit"
+  defp start_agent_run(lv, api, user) do
+    {:ok, conversation} =
+      AgentConversations.get_or_create_active_conversation(%{
+        type: :api,
+        id: api.id,
+        organization_id: api.organization_id,
+        project_id: api.project_id
       })
 
-    send(lv.pid, {:agent_run_started, %{run_id: run.id, run_type: "edit"}})
+    {:ok, run} =
+      AgentConversations.create_run(%{
+        conversation_id: conversation.id,
+        subject_type: :api,
+        subject_id: api.id,
+        user_id: user.id,
+        organization_id: api.organization_id,
+        project_id: api.project_id,
+        run_type: :edit,
+        trigger_message: "edit"
+      })
+
+    {:ok, run} = AgentConversations.mark_run_running(run)
+
+    send(lv.pid, {:agent_run_started, %{run_id: run.id, run_type: :edit}})
     render(lv)
     run
   end

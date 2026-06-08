@@ -148,10 +148,10 @@ defmodule BlackboexWeb.ProjectAgentLiveTest do
       {:ok, _done_task} = Plans.mark_task_done(running_task)
 
       # The production caller (BroadcastAdapter.handle_terminal/4)
-      # appends a task_completed ProjectEvent. Simulate that here.
+      # appends a task_completed AgentEvent. Simulate that here.
       _ =
-        Blackboex.ProjectConversations.append_event(run, %{
-          event_type: "task_completed",
+        Blackboex.AgentConversations.append_event(run, %{
+          event_type: :task_completed,
           content: "Task completed: Do thing",
           metadata: %{"task_id" => task.id}
         })
@@ -212,33 +212,37 @@ defmodule BlackboexWeb.ProjectAgentLiveTest do
     project = Blackboex.Repo.get!(Blackboex.Projects.Project, plan.project_id)
 
     {:ok, conv} =
-      Blackboex.ProjectConversations.get_or_create_active_conversation(
-        plan.project_id,
-        project.organization_id
-      )
+      Blackboex.AgentConversations.get_or_create_active_conversation(%{
+        type: :project,
+        id: plan.project_id,
+        organization_id: project.organization_id,
+        project_id: plan.project_id
+      })
 
     {:ok, run} =
-      Blackboex.ProjectConversations.create_run(%{
+      Blackboex.AgentConversations.create_run(%{
         conversation_id: conv.id,
+        subject_type: :project,
+        subject_id: plan.project_id,
         project_id: plan.project_id,
         organization_id: project.organization_id,
         user_id: user.id,
-        run_type: "plan",
-        status: "completed",
+        run_type: :plan,
+        status: :completed,
         trigger_message: plan.user_message
       })
 
     _ = Blackboex.Repo.update!(Ecto.Changeset.change(plan, run_id: run.id))
 
     _ =
-      Blackboex.ProjectConversations.append_event(run, %{
-        event_type: "user_message",
+      Blackboex.AgentConversations.append_event(run, %{
+        event_type: :user_message,
         content: plan.user_message
       })
 
     {:ok, _} =
-      Blackboex.ProjectConversations.append_event(run, %{
-        event_type: "plan_drafted",
+      Blackboex.AgentConversations.append_event(run, %{
+        event_type: :plan_drafted,
         content: plan.title,
         metadata: %{"plan_id" => plan.id}
       })

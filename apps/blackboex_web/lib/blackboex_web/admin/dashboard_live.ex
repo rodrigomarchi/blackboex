@@ -189,7 +189,7 @@ defmodule BlackboexWeb.Admin.DashboardLive do
       # API data
       api_keys: Repo.aggregate(Blackboex.Apis.ApiKey, :count),
       api_versions: Repo.aggregate(Blackboex.Apis.ApiVersion, :count),
-      api_conversations: Repo.aggregate(Blackboex.Conversations.Conversation, :count),
+      api_conversations: Repo.aggregate(Blackboex.AgentConversations.AgentConversation, :count),
       data_store_entries: Repo.aggregate(Blackboex.Apis.DataStore.Entry, :count),
       invocation_logs: Repo.aggregate(Blackboex.Apis.InvocationLog, :count),
       metric_rollups: Repo.aggregate(Blackboex.Apis.MetricRollup, :count),

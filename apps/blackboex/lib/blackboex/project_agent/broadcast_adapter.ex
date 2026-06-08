@@ -1,9 +1,8 @@
 defmodule Blackboex.ProjectAgent.BroadcastAdapter do
   @moduledoc ~S"""
-  Uniform broadcast contract bridging the four heterogeneous per-artifact
-  KickoffWorker stacks (`Agent`, `FlowAgent`, `PageAgent`, `PlaygroundAgent`)
-  into a single LiveView-facing message shape on
-  `"project_plan:#{plan.id}"`:
+  Uniform broadcast contract over the unified `Blackboex.Agents` runtime (all
+  families — api/flow/page/playground), translating its terminal run broadcasts
+  into a single LiveView-facing message shape on `"project_plan:#{plan.id}"`:
 
       {:project_task_completed, %{plan_id: plan_id, task_id: task_id,
                                    status: :completed | :failed,
@@ -13,15 +12,14 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapter do
 
   | artifact_type | topic | terminal tuples (current code paths) |
   |---------------|-------|--------------------------------------|
-  | `"api"`         | `run:#{run_id}` | `{:agent_completed, %{run_id, status, ...}}` / `{:agent_failed, %{run_id, error}}` |
-  | `"flow"`        | `flow_agent:flow:#{flow_id}` | `{:run_completed, %{run_id, ...}}` / `{:run_failed, %{run_id, reason}}` |
-  | `"page"`        | `page_agent:#{org_id}:page:#{page_id}` | `{:run_completed, %{run_id, ...}}` / `{:run_failed, %{run_id, reason}}` |
-  | `"playground"`  | `playground_agent:run:#{run_id}` | `{:run_completed, %{run_id, ...}}` / `{:run_failed, %{run_id, reason}}` |
+  | `"api"`         | `agent:run:#{run_id}` (unified) | `{:agent_run_completed, %{run_id, ...}}` / `{:agent_run_failed, %{run_id, reason}}` |
+  | `"flow"`        | `agent:run:#{run_id}` (unified) | `{:agent_run_completed, %{run_id, ...}}` / `{:agent_run_failed, %{run_id, reason}}` |
+  | `"page"`        | `agent:run:#{run_id}` (unified) | `{:agent_run_completed, %{run_id, ...}}` / `{:agent_run_failed, %{run_id, reason}}` |
+  | `"playground"`  | `agent:run:#{run_id}` (unified) | `{:agent_run_completed, %{run_id, ...}}` / `{:agent_run_failed, %{run_id, reason}}` |
 
-  The `Agent` stack does not broadcast a normalized terminal message on the
-  `api:#{api_id}` topic — `Agent.Session/ChainRunner` broadcasts the terminal
-  `:agent_completed` / `:agent_failed` on the per-run topic `run:#{run_id}`.
-  This adapter therefore subscribes to `run:#{run_id}` for `"api"` tasks.
+  Every family broadcasts its terminal `:agent_run_completed` / `:agent_run_failed`
+  on the unified per-run topic `agent:run:#{run_id}`; this adapter subscribes there
+  for all artifact types.
 
   ## Idempotency
 
@@ -44,13 +42,12 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapter do
 
   require Logger
 
+  alias Blackboex.AgentConversations
+  alias Blackboex.Agents.Topics
   alias Blackboex.LogSanitizer
   alias Blackboex.Plans
   alias Blackboex.Plans.{Plan, PlanTask}
   alias Blackboex.ProjectAgent.PlanRunnerWorker
-  alias Blackboex.ProjectConversations
-  alias Blackboex.Projects.Project
-  alias Blackboex.Repo
 
   @typedoc "Translated terminal status from any of the four surfaces."
   @type terminal_status :: :completed | :failed
@@ -85,36 +82,18 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapter do
   `topic_for/2` derives the organization from the owning project and ignores
   caller-controlled task params.
   """
+  # All families are migrated to the unified runtime → the run topic
+  # `agent:run:#{child_run_id}` carries the terminal broadcast for every type.
   @spec topic_for(PlanTask.t()) :: String.t()
-  def topic_for(%PlanTask{artifact_type: "api", child_run_id: run_id}) when is_binary(run_id) do
-    "run:#{run_id}"
-  end
-
-  def topic_for(%PlanTask{artifact_type: "flow", target_artifact_id: flow_id})
-      when is_binary(flow_id) do
-    "flow_agent:flow:#{flow_id}"
-  end
-
-  def topic_for(%PlanTask{artifact_type: "page", target_artifact_id: page_id, params: params})
-      when is_binary(page_id) and is_map(params) do
-    org_id = Map.get(params, "organization_id") || Map.get(params, :organization_id)
-    "page_agent:#{org_id}:page:#{page_id}"
-  end
-
-  def topic_for(%PlanTask{artifact_type: "playground", child_run_id: run_id})
+  def topic_for(%PlanTask{child_run_id: run_id})
       when is_binary(run_id) do
-    "playground_agent:run:#{run_id}"
+    Topics.run_topic(run_id)
   end
 
   @doc """
   Returns the per-artifact topic using the plan's trusted project scope.
   """
   @spec topic_for(PlanTask.t(), Plan.t()) :: String.t()
-  def topic_for(%PlanTask{artifact_type: "page", target_artifact_id: page_id}, %Plan{} = plan)
-      when is_binary(page_id) do
-    "page_agent:#{plan_organization_id(plan)}:page:#{page_id}"
-  end
-
   def topic_for(%PlanTask{} = task, %Plan{}), do: topic_for(task)
 
   @doc """
@@ -125,31 +104,24 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapter do
   Only messages whose embedded `:run_id` matches `task.child_run_id` are
   translated; everything else returns `:ignore`.
   """
+  # Multi-clause: each surface's terminal tuple is one head; the message's
+  # `run_id` must equal the task's `child_run_id` (matched via the shared `id`).
+  # Every family now speaks the unified runtime vocabulary
+  # (`:agent_run_completed`/`:agent_run_failed`); the per-family `:agent_*`/
+  # `:run_*` tuples are gone.
   @spec translate_message(term(), PlanTask.t()) :: translation()
-  def translate_message(message, %PlanTask{child_run_id: run_id}) do
-    case message do
-      {:agent_completed, %{run_id: ^run_id} = _payload} ->
-        {:terminal, :completed, nil}
+  def translate_message({:agent_run_completed, %{run_id: id}}, %PlanTask{child_run_id: id}),
+    do: {:terminal, :completed, nil}
 
-      {:agent_failed, %{run_id: ^run_id, error: error}} ->
-        {:terminal, :failed, error}
+  def translate_message({:agent_run_failed, %{run_id: id, reason: reason}}, %PlanTask{
+        child_run_id: id
+      }),
+      do: {:terminal, :failed, reason}
 
-      {:agent_failed, %{run_id: ^run_id}} ->
-        {:terminal, :failed, nil}
+  def translate_message({:agent_run_failed, %{run_id: id}}, %PlanTask{child_run_id: id}),
+    do: {:terminal, :failed, nil}
 
-      {:run_completed, %{run_id: ^run_id}} ->
-        {:terminal, :completed, nil}
-
-      {:run_failed, %{run_id: ^run_id, reason: reason}} ->
-        {:terminal, :failed, reason}
-
-      {:run_failed, %{run_id: ^run_id}} ->
-        {:terminal, :failed, nil}
-
-      _ ->
-        :ignore
-    end
-  end
+  def translate_message(_message, %PlanTask{}), do: :ignore
 
   @doc """
   Marks the task terminal in the DB, re-broadcasts the uniform
@@ -179,12 +151,12 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapter do
   defp append_task_event(%Plan{run_id: nil}, _task, _status, _error), do: :ok
 
   defp append_task_event(%Plan{run_id: run_id}, %PlanTask{} = task, status, error) do
-    case ProjectConversations.get_run(run_id) do
+    case AgentConversations.get_run(run_id) do
       nil ->
         :ok
 
       run ->
-        event_type = if status == :completed, do: "task_completed", else: "task_failed"
+        event_type = if status == :completed, do: :task_completed, else: :task_failed
 
         content =
           case status do
@@ -193,7 +165,7 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapter do
           end
 
         _ =
-          ProjectConversations.append_event(run, %{
+          AgentConversations.append_event(run, %{
             event_type: event_type,
             content: content,
             metadata: task_event_metadata(task, status, error)
@@ -276,16 +248,5 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapter do
   defp technical_error_string?(error) do
     String.contains?(error, ["%{", "#Ecto.", "#DBConnection.", "{:", "sk-"]) or
       String.starts_with?(error, ["LLM call failed:", "LLM stream failed:"])
-  end
-
-  defp plan_organization_id(%Plan{project: %Project{organization_id: org_id}})
-       when is_binary(org_id),
-       do: org_id
-
-  defp plan_organization_id(%Plan{} = plan) do
-    case Repo.preload(plan, :project).project do
-      %Project{organization_id: org_id} when is_binary(org_id) -> org_id
-      _other -> nil
-    end
   end
 end

@@ -99,11 +99,8 @@ config :blackboex, Oban,
   repo: Blackboex.Repo,
   queues: [
     analytics: 5,
-    generation: 3,
     flows: 5,
-    playground_agent: 5,
-    page_agent: 5,
-    flow_agent: 5,
+    agents: 10,
     project_orchestration: 5
   ],
   plugins: [
@@ -111,7 +108,6 @@ config :blackboex, Oban,
     {Oban.Plugins.Cron,
      crontab: [
        {"0 * * * *", Blackboex.Apis.MetricRollupWorker},
-       {"*/2 * * * *", Blackboex.Agent.RecoveryWorker},
        {"* * * * *", Blackboex.ProjectAgent.RecoveryWorker}
      ]}
   ]

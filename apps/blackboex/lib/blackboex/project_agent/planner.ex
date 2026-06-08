@@ -19,7 +19,7 @@ defmodule Blackboex.ProjectAgent.Planner do
   `Budget.touch_run/1` is invoked around the LLM call and (when the real
   ReqLLM streaming API lands in M5+) between streaming chunks so the
   planner Run's `updated_at` advances every few seconds. This prevents
-  `Agent.RecoveryWorker` from killing the planner Run at the 120s stale
+  `ProjectAgent.RecoveryWorker` from killing the planner Run at the 120s stale
   threshold.
 
   ## LLM operation

@@ -9,8 +9,9 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   require Logger
 
+  alias Blackboex.AgentConversations
+  alias Blackboex.Agents.Topics
   alias Blackboex.FlowAgent
-  alias Blackboex.FlowConversations
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutor
   alias Blackboex.FlowExecutor.BlackboexFlow
@@ -58,7 +59,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
         chat_messages = load_chat_history(flow.id)
 
         if connected?(socket) do
-          Phoenix.PubSub.subscribe(Blackboex.PubSub, "flow_agent:flow:#{flow.id}")
+          Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.subject_topic(:flow, flow.id))
         end
 
         {llm_configured?, configure_url} = resolve_llm_context(org, flow.project_id)
@@ -117,21 +118,30 @@ defmodule BlackboexWeb.FlowLive.Edit do
     {configured?, url}
   end
 
+  defp flow_subject(flow) do
+    %{
+      type: :flow,
+      id: flow.id,
+      organization_id: flow.organization_id,
+      project_id: flow.project_id
+    }
+  end
+
   defp load_chat_history(flow_id) do
-    flow_id
-    |> FlowConversations.list_active_conversation_events(limit: @chat_message_cap)
+    %{type: :flow, id: flow_id}
+    |> AgentConversations.list_active_conversation_events(limit: @chat_message_cap)
     |> Enum.flat_map(&event_to_message/1)
   end
 
-  defp event_to_message(%{event_type: "user_message", content: c, run_id: run_id})
+  defp event_to_message(%{event_type: :user_message, content: c, run_id: run_id})
        when is_binary(c),
        do: [%{role: "user", content: c, run_id: run_id}]
 
-  defp event_to_message(%{event_type: "completed", content: c, run_id: run_id})
+  defp event_to_message(%{event_type: :completed, content: c, run_id: run_id})
        when is_binary(c),
        do: [%{role: "assistant", content: c, run_id: run_id}]
 
-  defp event_to_message(%{event_type: "failed", content: c})
+  defp event_to_message(%{event_type: :failed, content: c})
        when is_binary(c),
        do: [%{role: "system", content: c}]
 
@@ -290,7 +300,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   def handle_event("new_chat", _params, socket) do
     flow = socket.assigns.flow
 
-    _ = FlowConversations.archive_active_conversation(flow.id)
+    _ = AgentConversations.archive_active_conversation(flow_subject(flow))
     cancel_timer(socket.assigns[:chat_timeout_ref])
 
     {:noreply,
@@ -328,7 +338,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
       {:error, reason} ->
         require Logger
-        Logger.warning("FlowConversations.cancel_run failed: #{inspect(reason)}")
+        Logger.warning("AgentConversations.cancel_run failed: #{inspect(reason)}")
         {:noreply, put_flash(socket, :error, "Could not cancel the agent run.")}
     end
   end
@@ -781,9 +791,9 @@ defmodule BlackboexWeb.FlowLive.Edit do
   # ── Flow Agent broadcasts ──────────────────────────────────────────────
 
   @impl true
-  def handle_info({:run_started, %{run_id: run_id}}, socket) do
+  def handle_info({:agent_run_started, %{run_id: run_id}}, socket) do
     if connected?(socket) do
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, "flow_agent:run:#{run_id}")
+      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run_id))
     end
 
     {:noreply,
@@ -797,7 +807,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   end
 
   @impl true
-  def handle_info({:definition_delta, %{delta: delta, run_id: run_id}}, socket) do
+  def handle_info({:agent_delta, %{kind: :definition, delta: delta, run_id: run_id}}, socket) do
     # When chat_loading is true but current_run_id isn't yet set, the user's
     # run_started broadcast was delayed — still belongs to the active chat,
     # accept the delta and lock in the run_id now so completion can match.
@@ -816,7 +826,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   end
 
   @impl true
-  def handle_info({:explain_delta, %{delta: delta, run_id: run_id}}, socket) do
+  def handle_info({:agent_delta, %{kind: :explain, delta: delta, run_id: run_id}}, socket) do
     if chat_run_match?(socket, run_id) do
       next = (socket.assigns.current_stream || "") <> delta
 
@@ -832,8 +842,11 @@ defmodule BlackboexWeb.FlowLive.Edit do
   end
 
   @impl true
+  def handle_info({:agent_delta, _payload}, socket), do: {:noreply, socket}
+
+  @impl true
   def handle_info(
-        {:run_completed, %{kind: :explain, run_id: run_id, answer: answer}},
+        {:agent_run_completed, %{run_id: run_id, result: %{kind: :explain, answer: answer}}},
         socket
       ) do
     if chat_run_match?(socket, run_id) do
@@ -855,7 +868,8 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   @impl true
   def handle_info(
-        {:run_completed, %{run_id: run_id, definition: definition, summary: summary}},
+        {:agent_run_completed,
+         %{run_id: run_id, result: %{kind: :edit, definition: definition, summary: summary}}},
         socket
       )
       when is_map(definition) do
@@ -881,7 +895,10 @@ defmodule BlackboexWeb.FlowLive.Edit do
   end
 
   @impl true
-  def handle_info({:run_failed, %{run_id: run_id, reason: reason}}, socket) do
+  def handle_info({:agent_run_completed, _payload}, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_info({:agent_run_failed, %{run_id: run_id, reason: reason}}, socket) do
     if chat_run_match?(socket, run_id) do
       system_msg = %{role: "system", content: reason}
       cancel_timer(socket.assigns[:chat_timeout_ref])
@@ -989,14 +1006,11 @@ defmodule BlackboexWeb.FlowLive.Edit do
            "The current flow is too large for agent editing. Simplify it and try again."
          )}
 
-      {:error, :limit_exceeded} ->
-        {:noreply, put_flash(socket, :error, "Plan limit reached for AI generations.")}
-
       {:error, :agent_busy} ->
         {:noreply,
          put_flash(socket, :error, "A request is already in progress. Wait a few seconds.")}
 
-      {:error, :forbidden} ->
+      {:error, :unauthorized} ->
         {:noreply, put_flash(socket, :error, "Not authorized.")}
 
       {:error, reason} ->
@@ -1018,9 +1032,9 @@ defmodule BlackboexWeb.FlowLive.Edit do
   defp cancel_flow_run(nil), do: {:error, :missing_run}
 
   defp cancel_flow_run(run_id) do
-    case FlowConversations.get_run(run_id) do
+    case AgentConversations.get_run(run_id) do
       nil -> {:error, :missing_run}
-      run -> FlowConversations.cancel_run(run)
+      run -> AgentConversations.cancel_run(run)
     end
   end
 
@@ -1050,7 +1064,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   defp unsubscribe_flow_run(nil), do: :ok
 
   defp unsubscribe_flow_run(run_id) do
-    Phoenix.PubSub.unsubscribe(Blackboex.PubSub, "flow_agent:run:#{run_id}")
+    Phoenix.PubSub.unsubscribe(Blackboex.PubSub, Topics.run_topic(run_id))
   end
 
   # Accept broadcasts both when current_run_id is known (normal path) and when

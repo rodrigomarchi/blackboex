@@ -2,8 +2,8 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
   use BlackboexWeb.ConnCase, async: false
   use Oban.Testing, repo: Blackboex.Repo
 
-  alias Blackboex.PlaygroundAgent.KickoffWorker
-  alias Blackboex.PlaygroundConversations
+  alias Blackboex.AgentConversations
+  alias Blackboex.Agents.KickoffWorker
   alias Blackboex.Playgrounds
 
   @moduletag :liveview
@@ -22,6 +22,41 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
 
   defp edit_path(org, project, playground) do
     ~p"/orgs/#{org.slug}/projects/#{project.slug}/playgrounds/#{playground.slug}/edit"
+  end
+
+  defp playground_subject(pg) do
+    %{
+      type: :playground,
+      id: pg.id,
+      organization_id: pg.organization_id,
+      project_id: pg.project_id
+    }
+  end
+
+  # Seeds an active playground conversation + run via the unified facade.
+  defp seed_active_run(playground, user, run_attrs \\ %{}) do
+    {:ok, conv} =
+      AgentConversations.get_or_create_active_conversation(playground_subject(playground))
+
+    {:ok, run} =
+      AgentConversations.create_run(
+        Map.merge(
+          %{
+            conversation_id: conv.id,
+            subject_type: :playground,
+            subject_id: playground.id,
+            organization_id: playground.organization_id,
+            project_id: playground.project_id,
+            user_id: user.id,
+            run_type: :edit,
+            trigger_message: "old request",
+            input: %{"code_before" => ""}
+          },
+          run_attrs
+        )
+      )
+
+    {conv, run}
   end
 
   describe "bottom panel tabs" do
@@ -64,7 +99,7 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
       assert Playgrounds.get_playground(project.id, playground.id).code == playground.code
     end
 
-    test "valid message enqueues Oban job and appends user message",
+    test "valid message enqueues the unified KickoffWorker and appends user message",
          %{conn: conn, org: org, project: project, playground: playground} do
       {:ok, view, _} = live(conn, edit_path(org, project, playground))
 
@@ -82,7 +117,7 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
 
       assert_enqueued(
         worker: KickoffWorker,
-        args: %{"playground_id" => playground.id, "trigger_message" => "write hello"}
+        args: %{"subject_id" => playground.id, "trigger_message" => "write hello"}
       )
     end
 
@@ -125,7 +160,7 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
   end
 
   describe "agent PubSub events" do
-    test "run_started → subscribes to run topic and shows thinking state",
+    test "agent_run_started → subscribes to run topic and shows thinking state",
          %{conn: conn, org: org, project: project, playground: playground} do
       {:ok, view, _} = live(conn, edit_path(org, project, playground))
 
@@ -134,13 +169,12 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
       |> render_click()
 
       run_id = Ecto.UUID.generate()
-
-      send(view.pid, {:run_started, %{run_id: run_id, run_type: "edit"}})
+      send(view.pid, {:agent_run_started, %{run_id: run_id, run_type: :edit}})
 
       assert render(view) =~ "Agent thinking"
     end
 
-    test "code_delta updates the streaming code block",
+    test "agent_delta updates the streaming code block",
          %{conn: conn, org: org, project: project, playground: playground} do
       {:ok, view, _} = live(conn, edit_path(org, project, playground))
 
@@ -149,21 +183,21 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
       |> render_click()
 
       run_id = Ecto.UUID.generate()
-      send(view.pid, {:run_started, %{run_id: run_id, run_type: "edit"}})
-      send(view.pid, {:code_delta, %{delta: "IO.puts(\"oi\")", run_id: run_id}})
+      send(view.pid, {:agent_run_started, %{run_id: run_id, run_type: :edit}})
+      send(view.pid, {:agent_delta, %{kind: :code, delta: "IO.puts(\"oi\")", run_id: run_id}})
 
       html = render(view)
       assert html =~ "Streaming"
       assert html =~ "IO.puts"
     end
 
-    test "run_completed reloads playground, appends assistant message, pushes set_value event",
+    test "agent_run_completed reloads playground, appends assistant message, pushes set_value",
          %{conn: conn, org: org, project: project, playground: playground} do
       {:ok, pg} = Playgrounds.update_playground(playground, %{code: "old"})
       {:ok, view, _} = live(conn, edit_path(org, project, pg))
 
       run_id = Ecto.UUID.generate()
-      send(view.pid, {:run_started, %{run_id: run_id, run_type: "edit"}})
+      send(view.pid, {:agent_run_started, %{run_id: run_id, run_type: :edit}})
 
       new_code = "IO.puts(:hello)"
       # ChainRunner persists the edit BEFORE broadcasting, so mirror that here.
@@ -171,7 +205,8 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
 
       send(
         view.pid,
-        {:run_completed, %{code: new_code, summary: "escreve hello", run_id: run_id}}
+        {:agent_run_completed,
+         %{run_id: run_id, result: %{code: new_code, summary: "escreve hello"}}}
       )
 
       html = render(view)
@@ -184,22 +219,10 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
 
     test "new_chat archives the active conversation and clears chat_messages",
          %{conn: conn, org: org, project: project, playground: playground, user: user} do
-      # Seed an active conversation with history so we can verify the clear.
-      conv =
-        playground_conversation_fixture(%{
-          playground: playground,
-          user: user,
-          org: org,
-          project: project
-        })
-
-      run = playground_run_fixture(%{conversation: conv, user: user})
+      {conv, run} = seed_active_run(playground, user)
 
       {:ok, _} =
-        Blackboex.PlaygroundConversations.append_event(run, %{
-          event_type: "user_message",
-          content: "old request"
-        })
+        AgentConversations.append_event(run, %{event_type: :user_message, content: "old request"})
 
       {:ok, view, _} = live(conn, edit_path(org, project, playground))
 
@@ -218,11 +241,9 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
       refute html =~ "old request"
       assert html =~ "Ask the agent"
 
-      # Previously active conversation is now archived; a new active exists.
-      old = Blackboex.PlaygroundConversations.get_conversation(conv.id)
-      assert old.status == "archived"
+      assert AgentConversations.get_conversation(conv.id).status == :archived
 
-      active = Blackboex.PlaygroundConversations.get_active_conversation(playground.id)
+      active = AgentConversations.get_active_conversation(playground_subject(playground))
       assert active != nil
       assert active.id != conv.id
     end
@@ -236,21 +257,20 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
       |> render_click()
 
       run_id = Ecto.UUID.generate()
-      send(view.pid, {:run_started, %{run_id: run_id, run_type: "edit"}})
+      send(view.pid, {:agent_run_started, %{run_id: run_id, run_type: :edit}})
 
       html = render(view)
-      # Button should be disabled while loading
       assert html =~ ~s(phx-click="new_chat")
       assert html =~ "disabled"
     end
 
-    test "run_failed appends system message and flashes error",
+    test "agent_run_failed appends system message and flashes error",
          %{conn: conn, org: org, project: project, playground: playground} do
       {:ok, view, _} = live(conn, edit_path(org, project, playground))
 
       run_id = Ecto.UUID.generate()
-      send(view.pid, {:run_started, %{run_id: run_id, run_type: "edit"}})
-      send(view.pid, {:run_failed, %{reason: "LLM failed", run_id: run_id}})
+      send(view.pid, {:agent_run_started, %{run_id: run_id, run_type: :edit}})
+      send(view.pid, {:agent_run_failed, %{reason: "LLM failed", run_id: run_id}})
 
       html = render(view)
       assert html =~ "Agent failed: LLM failed"
@@ -258,19 +278,12 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
 
     test "cancel_chat cancels the active durable run and shows a stable message",
          %{conn: conn, org: org, project: project, playground: playground, user: user} do
-      conv =
-        playground_conversation_fixture(%{
-          playground: playground,
-          user: user,
-          org: org,
-          project: project
-        })
-
-      run = playground_run_fixture(%{conversation: conv, user: user, status: "running"})
+      {_conv, run} = seed_active_run(playground, user)
+      {:ok, _} = AgentConversations.mark_run_running(run)
 
       {:ok, view, _} = live(conn, edit_path(org, project, playground))
 
-      send(view.pid, {:run_started, %{run_id: run.id, run_type: "edit"}})
+      send(view.pid, {:agent_run_started, %{run_id: run.id, run_type: :edit}})
 
       assert render(view) =~ "Agent thinking"
       assert has_element?(view, ~s(button[phx-click="cancel_chat"]))
@@ -282,7 +295,7 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
 
       refute html =~ "Agent thinking"
       assert html =~ "Agent run canceled."
-      assert PlaygroundConversations.get_run!(run.id).status == "canceled"
+      assert AgentConversations.get_run!(run.id).status == :cancelled
     end
   end
 end

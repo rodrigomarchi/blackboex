@@ -6,11 +6,11 @@ defmodule Blackboex.ProjectAgentTest do
   use Blackboex.DataCase, async: false
   use Oban.Testing, repo: Blackboex.Repo
 
+  alias Blackboex.AgentConversations
   alias Blackboex.Plans
   alias Blackboex.Plans.MarkdownRenderer
   alias Blackboex.ProjectAgent
   alias Blackboex.ProjectAgent.KickoffWorker
-  alias Blackboex.ProjectConversations
   alias Blackboex.Repo
 
   setup [:create_user_and_org, :create_project]
@@ -21,11 +21,13 @@ defmodule Blackboex.ProjectAgentTest do
                ProjectAgent.start_planning(ctx.project, ctx.user, "build a CRUD")
 
       assert conversation.project_id == ctx.project.id
-      assert run.run_type == "plan"
+      assert conversation.subject_type == :project
+      assert run.run_type == :plan
       assert run.trigger_message == "build a CRUD"
-      assert run.status in ["pending", "running"]
+      assert run.status in [:pending, :running]
 
-      assert ProjectConversations.get_active_conversation(ctx.project.id).id == conversation.id
+      assert AgentConversations.get_active_conversation(%{type: :project, id: ctx.project.id}).id ==
+               conversation.id
 
       assert_enqueued(
         worker: Blackboex.ProjectAgent.KickoffWorker,

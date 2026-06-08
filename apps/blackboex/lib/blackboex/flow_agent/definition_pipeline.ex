@@ -12,10 +12,10 @@ defmodule Blackboex.FlowAgent.DefinitionPipeline do
 
   require Logger
 
+  alias Blackboex.Agents.StreamManager
   alias Blackboex.FlowAgent.AutoLayout
   alias Blackboex.FlowAgent.DefinitionParser
   alias Blackboex.FlowAgent.Prompts
-  alias Blackboex.FlowAgent.StreamManager
   alias Blackboex.FlowExecutor.BlackboexFlow
   alias Blackboex.LLM
 

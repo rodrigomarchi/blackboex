@@ -1,0 +1,128 @@
+defmodule Blackboex.Agents.KickoffWorker do
+  @moduledoc """
+  The single Oban worker that bootstraps every agent run (replaces the per-family
+  kickoff workers).
+
+  In order: resolve the adapter, get-or-create the active conversation, create the
+  run (honoring a caller-supplied `run_id` for the Project meta-orchestrator),
+  persist the initial `user_message` event, broadcast `:agent_run_started`, then
+  start the `Agents.Session`.
+
+  `unique: [keys: [:subject_id], period: 30]` preserves the legacy per-subject
+  30s dedup that prevented duplicate concurrent runs.
+  """
+
+  use Oban.Worker, queue: :agents, max_attempts: 1, unique: [keys: [:subject_id], period: 30]
+
+  require Logger
+
+  alias Blackboex.AgentConversations
+  alias Blackboex.Agents.Session
+  alias Blackboex.Agents.Topics
+
+  @impl Oban.Worker
+  def perform(%Oban.Job{args: args}) do
+    %{
+      "adapter" => adapter_str,
+      "subject_type" => subject_type_str,
+      "subject_id" => subject_id,
+      "organization_id" => organization_id,
+      "project_id" => project_id,
+      "user_id" => user_id,
+      "run_type" => run_type,
+      "trigger_message" => trigger_message
+    } = args
+
+    input = Map.get(args, "input", %{})
+    pre_run_id = Map.get(args, "run_id")
+
+    with {:ok, adapter} <- resolve_adapter(adapter_str) do
+      subject = %{
+        type: adapter.subject_type(),
+        id: subject_id,
+        organization_id: organization_id,
+        project_id: project_id
+      }
+
+      bootstrap(adapter, subject, %{
+        subject_type: subject_type_str,
+        user_id: user_id,
+        run_type: run_type,
+        trigger_message: trigger_message,
+        input: input,
+        pre_run_id: pre_run_id
+      })
+    end
+  end
+
+  defp bootstrap(adapter, subject, params) do
+    with {:ok, conversation} <- AgentConversations.get_or_create_active_conversation(subject),
+         {:ok, run} <- create_run(conversation, subject, params),
+         {:ok, _event} <-
+           AgentConversations.append_event(run, %{
+             event_type: :user_message,
+             role: :user,
+             content: params.trigger_message
+           }) do
+      Topics.broadcast_subject(subject.type, subject.id, {
+        :agent_run_started,
+        %{
+          run_id: run.id,
+          subject_type: subject.type,
+          subject_id: subject.id,
+          run_type: run.run_type
+        }
+      })
+
+      start_session(adapter, run)
+    end
+  end
+
+  defp create_run(conversation, subject, params) do
+    AgentConversations.create_run(
+      %{
+        conversation_id: conversation.id,
+        subject_type: subject.type,
+        subject_id: subject.id,
+        organization_id: subject.organization_id,
+        project_id: subject.project_id,
+        user_id: params.user_id,
+        run_type: params.run_type,
+        status: :pending,
+        trigger_message: params.trigger_message,
+        input: params.input
+      },
+      params.pre_run_id
+    )
+  end
+
+  defp start_session(adapter, run) do
+    case Session.start(%{run_id: run.id, adapter: adapter}) do
+      {:ok, _pid} ->
+        Logger.info("Agent session started for run #{run.id} (#{run.run_type})")
+        :ok
+
+      {:error, reason} ->
+        Logger.error("Failed to start agent session: #{inspect(reason)}")
+        {:ok, _} = AgentConversations.fail_run(run, "session_start_failed")
+        {:error, reason}
+    end
+  end
+
+  # Safe module resolution: the atom must already exist (compiled module) and the
+  # module must implement the adapter contract. Never `String.to_atom/1`.
+  defp resolve_adapter(adapter_str) do
+    adapter = String.to_existing_atom(adapter_str)
+
+    if Code.ensure_loaded?(adapter) and function_exported?(adapter, :subject_type, 0) do
+      {:ok, adapter}
+    else
+      {:error, :unknown_adapter}
+    end
+  rescue
+    ArgumentError -> {:error, :unknown_adapter}
+  end
+
+  @impl Oban.Worker
+  def timeout(_job), do: :timer.minutes(5)
+end

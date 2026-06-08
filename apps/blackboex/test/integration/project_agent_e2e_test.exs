@@ -31,13 +31,13 @@ defmodule Blackboex.Integration.ProjectAgentE2ETest do
   @moduletag :integration
   @moduletag :capture_log
 
+  alias Blackboex.AgentConversations
   alias Blackboex.Plans
   alias Blackboex.Plans.MarkdownRenderer
   alias Blackboex.ProjectAgent
   alias Blackboex.ProjectAgent.BroadcastAdapter
   alias Blackboex.ProjectAgent.KickoffWorker
   alias Blackboex.ProjectAgent.PlanRunnerWorker
-  alias Blackboex.ProjectConversations
   alias Blackboex.Repo
 
   # Plan §M8 calls for `:register_and_log_in_user`, which lives only on
@@ -89,10 +89,11 @@ defmodule Blackboex.Integration.ProjectAgentE2ETest do
       assert {:ok, conversation, run} =
                ProjectAgent.start_planning(ctx.project, ctx.user, "build blog CRUD")
 
-      assert run.run_type == "plan"
+      assert run.run_type == :plan
       assert run.trigger_message == "build blog CRUD"
 
-      assert ProjectConversations.get_active_conversation(ctx.project.id).id == conversation.id
+      assert AgentConversations.get_active_conversation(%{type: :project, id: ctx.project.id}).id ==
+               conversation.id
 
       # 2. Run the enqueued KickoffWorker — the stubbed planner emits the
       # plan; KickoffWorker persists it as :draft.

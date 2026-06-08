@@ -9,9 +9,9 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapterTest do
   use Blackboex.DataCase, async: false
   use Oban.Testing, repo: Blackboex.Repo
 
+  alias Blackboex.AgentConversations
   alias Blackboex.Plans
   alias Blackboex.ProjectAgent.BroadcastAdapter
-  alias Blackboex.ProjectConversations
 
   @project_plan_topic_prefix "project_plan:"
 
@@ -104,8 +104,8 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapterTest do
 
       event =
         plan.run_id
-        |> ProjectConversations.list_events()
-        |> Enum.find(&(&1.event_type == "task_completed" and &1.metadata["task_id"] == task.id))
+        |> AgentConversations.list_events()
+        |> Enum.find(&(&1.event_type == :task_completed and &1.metadata["task_id"] == task.id))
 
       refute Map.has_key?(event.metadata, "error")
     end
@@ -144,8 +144,8 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapterTest do
 
       event =
         plan.run_id
-        |> ProjectConversations.list_events()
-        |> Enum.find(&(&1.event_type == "task_failed" and &1.metadata["task_id"] == task.id))
+        |> AgentConversations.list_events()
+        |> Enum.find(&(&1.event_type == :task_failed and &1.metadata["task_id"] == task.id))
 
       assert event.metadata["error"] == "Task failed. Please try again."
       refute inspect(event.metadata) =~ "sk-"
@@ -180,42 +180,22 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapterTest do
       %{task: task}
     end
 
-    test "translates Agent :agent_completed → :completed", %{task: task} do
+    test "translates unified :agent_run_completed → :completed", %{task: task} do
       run_id = task.child_run_id
 
       assert {:terminal, :completed, nil} =
                BroadcastAdapter.translate_message(
-                 {:agent_completed, %{run_id: run_id, status: "completed"}},
+                 {:agent_run_completed, %{run_id: run_id}},
                  task
                )
     end
 
-    test "translates Agent :agent_failed → :failed with error", %{task: task} do
-      run_id = task.child_run_id
-
-      assert {:terminal, :failed, "boom"} =
-               BroadcastAdapter.translate_message(
-                 {:agent_failed, %{run_id: run_id, error: "boom"}},
-                 task
-               )
-    end
-
-    test "translates Flow/Page/Playground :run_completed → :completed", %{task: task} do
-      run_id = task.child_run_id
-
-      assert {:terminal, :completed, nil} =
-               BroadcastAdapter.translate_message(
-                 {:run_completed, %{run_id: run_id}},
-                 task
-               )
-    end
-
-    test "translates Flow/Page/Playground :run_failed with reason → :failed", %{task: task} do
+    test "translates unified :agent_run_failed with reason → :failed", %{task: task} do
       run_id = task.child_run_id
 
       assert {:terminal, :failed, "kapow"} =
                BroadcastAdapter.translate_message(
-                 {:run_failed, %{run_id: run_id, reason: "kapow"}},
+                 {:agent_run_failed, %{run_id: run_id, reason: "kapow"}},
                  task
                )
     end
@@ -239,58 +219,35 @@ defmodule Blackboex.ProjectAgent.BroadcastAdapterTest do
 
       assert :ignore =
                BroadcastAdapter.translate_message(
-                 {:agent_completed, %{run_id: other, status: "completed"}},
+                 {:agent_run_completed, %{run_id: other}},
                  task
                )
     end
   end
 
   describe "topic_for/1" do
-    test "api -> per-run topic" do
+    test "api -> unified per-run topic" do
       run_id = Ecto.UUID.generate()
       task = %Blackboex.Plans.PlanTask{artifact_type: "api", child_run_id: run_id}
-      assert BroadcastAdapter.topic_for(task) == "run:#{run_id}"
+      assert BroadcastAdapter.topic_for(task) == "agent:run:#{run_id}"
     end
 
-    test "flow -> flow agent topic" do
-      flow_id = Ecto.UUID.generate()
-      task = %Blackboex.Plans.PlanTask{artifact_type: "flow", target_artifact_id: flow_id}
-      assert BroadcastAdapter.topic_for(task) == "flow_agent:flow:#{flow_id}"
+    test "flow -> unified per-run topic" do
+      run_id = Ecto.UUID.generate()
+      task = %Blackboex.Plans.PlanTask{artifact_type: "flow", child_run_id: run_id}
+      assert BroadcastAdapter.topic_for(task) == "agent:run:#{run_id}"
     end
 
-    test "page -> org-scoped page agent topic" do
-      page_id = Ecto.UUID.generate()
-      org_id = Ecto.UUID.generate()
-
-      task = %Blackboex.Plans.PlanTask{
-        artifact_type: "page",
-        target_artifact_id: page_id,
-        params: %{"organization_id" => org_id}
-      }
-
-      assert BroadcastAdapter.topic_for(task) == "page_agent:#{org_id}:page:#{page_id}"
+    test "page -> unified per-run topic" do
+      run_id = Ecto.UUID.generate()
+      task = %Blackboex.Plans.PlanTask{artifact_type: "page", child_run_id: run_id}
+      assert BroadcastAdapter.topic_for(task) == "agent:run:#{run_id}"
     end
 
-    test "page with plan ignores task param organization overrides", %{plan: plan, org: org} do
-      page_id = Ecto.UUID.generate()
-      attacker_org_id = Ecto.UUID.generate()
-
-      task = %Blackboex.Plans.PlanTask{
-        artifact_type: "page",
-        target_artifact_id: page_id,
-        params: %{"organization_id" => attacker_org_id}
-      }
-
-      assert BroadcastAdapter.topic_for(task, plan) == "page_agent:#{org.id}:page:#{page_id}"
-
-      refute BroadcastAdapter.topic_for(task, plan) ==
-               "page_agent:#{attacker_org_id}:page:#{page_id}"
-    end
-
-    test "playground -> per-run topic" do
+    test "playground -> unified per-run topic" do
       run_id = Ecto.UUID.generate()
       task = %Blackboex.Plans.PlanTask{artifact_type: "playground", child_run_id: run_id}
-      assert BroadcastAdapter.topic_for(task) == "playground_agent:run:#{run_id}"
+      assert BroadcastAdapter.topic_for(task) == "agent:run:#{run_id}"
     end
   end
 end

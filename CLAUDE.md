@@ -202,7 +202,6 @@ Every schema that needs to be inserted in a test MUST use a fixture function —
 | `ProjectsFixtures` | `project_fixture/1`, `project_membership_fixture/1`, `create_project/1` | Project, ProjectMembership |
 | `ApisFixtures` | `api_fixture/1`, `api_key_fixture/2`, `invocation_log_fixture/1`, `metric_rollup_fixture/1`, `create_api/1`, `create_org_and_api/1` | Api, ApiKey, InvocationLog, MetricRollup |
 | `ApiFilesFixtures` | `api_file_fixture/1`, `default_files_fixture/2`, `latest_revision/1` | ApiFile, ApiFileRevision |
-| `ConversationsFixtures` | `conversation_fixture/3`, `run_fixture/1` | Conversation, Run |
 | `FlowsFixtures` | `flow_fixture/1`, `flow_from_template_fixture/1`, `create_flow/1`, `create_org_and_flow/1` | Flow |
 | `FlowExecutionsFixtures` | `flow_execution_fixture/1`, `node_execution_fixture/1` | FlowExecution, NodeExecution |
 | `ProjectEnvVarsFixtures` | `project_env_var_fixture/1`, `llm_anthropic_key_fixture/1` | ProjectEnvVar |
@@ -210,10 +209,7 @@ Every schema that needs to be inserted in a test MUST use a fixture function —
 | `PagesFixtures` | `page_fixture/1`, `create_page/1`, `create_page_tree/1` | Page |
 | `PlaygroundsFixtures` | `playground_fixture/1`, `create_playground/1` | Playground |
 | `PlaygroundExecutionsFixtures` | `execution_fixture/1` | PlaygroundExecution |
-| `PlaygroundConversationsFixtures` | `playground_conversation_fixture/1`, `playground_run_fixture/1`, `playground_event_fixture/1` | PlaygroundConversation, PlaygroundRun, PlaygroundEvent |
-| `PageConversationsFixtures` | `page_conversation_fixture/1`, `page_run_fixture/1`, `page_event_fixture/1` | PageConversation, PageRun, PageEvent |
-| `FlowConversationsFixtures` | `flow_conversation_fixture/1`, `flow_run_fixture/1`, `flow_event_fixture/1` | FlowConversation, FlowRun, FlowEvent |
-| `ProjectConversationsFixtures` | `project_conversation_fixture/1`, `project_run_fixture/1`, `project_event_fixture/1` | ProjectConversation, ProjectRun, ProjectEvent |
+| `AgentConversationsFixtures` | `agent_conversation_fixture/1`, `agent_run_fixture/1`, `agent_event_fixture/1` | AgentConversation, AgentRun, AgentEvent (unified — all 5 families incl. project subject) |
 | `PlansFixtures` | `plan_fixture/1`, `plan_task_fixture/1`, `approved_plan_fixture/1`, `partial_plan_fixture/1` | Plan, PlanTask |
 | `TestingFixtures` | `test_suite_fixture/1` | TestSuite |
 | `MockDefaults` | `stub_llm_client/1` | — |
@@ -246,7 +242,6 @@ Available named setups:
 - `:create_page` — creates page for existing user + org (optionally uses `:project` from context), returns `%{page}`
 - `:create_page_tree` — creates root + 2 children + 1 grandchild pages for existing user + org + project, returns `%{root_page, child_1, child_2, grandchild}`
 - `:create_playground` — creates playground for existing user + org (optionally uses `:project` from context), returns `%{playground}`
-- `:create_project_conversation` — creates an active ProjectConversation for the existing `:project` in context, returns `%{project_conversation}`
 - `:create_plan` — creates a draft `Plan` for the existing `:project` in context, returns `%{plan}`
 - `:create_plan_task` — creates a `PlanTask` (and a `Plan` if needed) for the existing context, returns `%{plan_task}` (and `%{plan}` if it had to create one)
 - `:create_partial_plan` — creates a `Plan` in `:partial` state with one `:done` and one `:failed` task for the existing `:project`, returns `%{partial_plan}`
@@ -286,9 +281,10 @@ AGENTS.md                                          — Root: stack, structure, c
 ├── apps/blackboex/AGENTS.md                       — Domain: context map, public APIs, invariants
 │   ├── lib/blackboex/accounts/AGENTS.md           — Auth, Scope, UserToken, multi-tenancy
 │   ├── lib/blackboex/apis/AGENTS.md               — Core entity, lifecycle, Registry, deployment
-│   ├── lib/blackboex/agent/AGENTS.md              — AI pipeline, Session, CodePipeline
+│   ├── lib/blackboex/agent/AGENTS.md              — API agent facade + Adapters.Api + PipelineBridge + reused CodePipeline (on the unified Agents runtime)
+│   ├── lib/blackboex/agents/AGENTS.md             — Unified agent runtime: Engine/Session/ChainRunner/KickoffWorker/Topics + per-family Adapters
 │   ├── lib/blackboex/code_gen/AGENTS.md           — Compiler, sandbox, validation
-│   ├── lib/blackboex/conversations/AGENTS.md      — Event-sourced runs/events
+│   ├── lib/blackboex/agent_conversations/AGENTS.md — Unified conversation model: agent_conversations/runs/events
 │   ├── lib/blackboex/docs/AGENTS.md               — DocGenerator, OpenAPI
 │   ├── lib/blackboex/llm/AGENTS.md                — CircuitBreaker, RateLimiter, prompts
 │   ├── lib/blackboex/organizations/AGENTS.md      — Multi-tenancy, memberships
@@ -296,7 +292,7 @@ AGENTS.md                                          — Root: stack, structure, c
 │   ├── lib/blackboex/telemetry/AGENTS.md          — OpenTelemetry, events
 │   ├── lib/blackboex/testing/AGENTS.md            — TestRunner, validation
 │   ├── lib/blackboex/flow_agent/AGENTS.md         — Flow AI agent (NL → JSON)
-│   ├── lib/blackboex/flow_conversations/AGENTS.md — Flow chat persistence
+│   ├── lib/blackboex/project_agent/AGENTS.md      — Project meta-orchestrator (planner, plan runner, broadcast/recovery)
 │   └── lib/blackboex/audit/AGENTS.md              — ExAudit, AuditLog
 ├── apps/blackboex_web/AGENTS.md                   — Web: routing, auth flow, plugs
 │   ├── lib/blackboex_web/components/AGENTS.md     — FULL component catalog (SaladUI + shared + editor)

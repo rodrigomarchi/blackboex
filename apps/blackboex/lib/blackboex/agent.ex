@@ -1,108 +1,54 @@
 defmodule Blackboex.Agent do
   @moduledoc """
-  The Agent context. Orchestrates AI-powered code generation and editing.
+  Public entry point for the API AI agent (code generation + editing). Thin
+  facade over the unified agent runtime: `start_generation/3` and `start_edit/3`
+  delegate to `Blackboex.Agents.Engine.start/5` with the
+  `Blackboex.Agents.Adapters.Api` adapter (generate-vs-edit passed via
+  `run_type`), which authorizes, persists via `Blackboex.AgentConversations`, and
+  runs the existing multi-file `Agent.CodePipeline`.
 
-  Provides the public entry points for starting agent generation and edit jobs.
-  Internally delegates to `Agent.KickoffWorker` for Oban job enqueueing and
-  `Agent.Session` for stateful pipeline execution.
+  Preserves the historical contract: returns `{:ok, api_id}` (not the Oban job),
+  and flips `Api.generation_status` to `"generating"` on a successful generation
+  enqueue so the API list/editor reflects in-flight work immediately.
   """
 
   alias Blackboex.Accounts.Scope
-  alias Blackboex.Agent.KickoffWorker
+  alias Blackboex.Agents.Adapters.Api, as: ApiAdapter
+  alias Blackboex.Agents.Engine
   alias Blackboex.Apis
   alias Blackboex.Apis.Api
 
-  @max_message_chars 10_000
-
   @type scope :: Scope.t() | %{optional(:user) => map(), optional(:organization) => map()}
 
-  @spec start_generation(Api.t(), scope(), term()) ::
-          {:ok, String.t()}
-          | {:error,
-             :invalid_message
-             | :empty_message
-             | :message_too_long
-             | :unauthorized
-             | :agent_busy
-             | term()}
+  @type error ::
+          :invalid_message
+          | :empty_message
+          | :message_too_long
+          | :unauthorized
+          | :agent_busy
+          | term()
+
+  @spec start_generation(Api.t(), scope(), term()) :: {:ok, String.t()} | {:error, error()}
   def start_generation(%Api{} = api, scope, description) do
-    start(api, scope, description, "generation")
+    start(api, scope, description, :generation)
   end
 
-  @spec start_edit(Api.t(), scope(), term()) ::
-          {:ok, String.t()}
-          | {:error,
-             :invalid_message
-             | :empty_message
-             | :message_too_long
-             | :unauthorized
-             | :agent_busy
-             | term()}
+  @spec start_edit(Api.t(), scope(), term()) :: {:ok, String.t()} | {:error, error()}
   def start_edit(%Api{} = api, scope, instruction) do
-    start(api, scope, instruction, "edit")
+    start(api, scope, instruction, :edit)
   end
 
   defp start(api, scope, message, run_type) do
-    with {:ok, message} <- normalize_message(message),
-         :ok <- authorize(api, scope),
-         {:ok, user_id} <- fetch_user_id(scope) do
-      enqueue(api, user_id, run_type, message)
-    end
-  end
-
-  defp enqueue(api, user_id, run_type, message) do
-    args = %{
-      "api_id" => api.id,
-      "organization_id" => api.organization_id,
-      "project_id" => api.project_id,
-      "user_id" => user_id,
-      "run_type" => run_type,
-      "trigger_message" => message
-    }
-
-    case args |> KickoffWorker.new() |> Oban.insert() do
-      {:ok, %Oban.Job{conflict?: true}} ->
-        {:error, :agent_busy}
-
+    case Engine.start(ApiAdapter, api, scope, message, run_type: run_type) do
       {:ok, _job} ->
-        mark_generation_started(api, run_type)
+        if run_type == :generation do
+          Apis.update_api(api, %{generation_status: "generating"})
+        end
+
         {:ok, api.id}
 
-      {:error, reason} ->
-        {:error, reason}
+      {:error, _reason} = error ->
+        error
     end
   end
-
-  defp normalize_message(message) when is_binary(message) do
-    case String.trim(message) do
-      "" ->
-        {:error, :empty_message}
-
-      trimmed ->
-        if String.length(trimmed) > @max_message_chars do
-          {:error, :message_too_long}
-        else
-          {:ok, trimmed}
-        end
-    end
-  end
-
-  defp normalize_message(_message), do: {:error, :invalid_message}
-
-  defp authorize(%Api{organization_id: api_org_id}, %{organization: %{id: scope_org_id}})
-       when not is_nil(scope_org_id) and api_org_id == scope_org_id,
-       do: :ok
-
-  defp authorize(_api, _scope), do: {:error, :unauthorized}
-
-  defp fetch_user_id(%{user: %{id: user_id}}) when not is_nil(user_id), do: {:ok, user_id}
-  defp fetch_user_id(%{user_id: user_id}) when not is_nil(user_id), do: {:ok, user_id}
-  defp fetch_user_id(_scope), do: {:error, :unauthorized}
-
-  defp mark_generation_started(api, "generation") do
-    Apis.update_api(api, %{generation_status: "generating"})
-    :ok
-  end
-
-  defp mark_generation_started(_api, _run_type), do: :ok
 end

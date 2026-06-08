@@ -10,11 +10,11 @@ defmodule Blackboex.PageAgent.ContentPipeline do
 
   require Logger
 
+  alias Blackboex.Agents.StreamManager
   alias Blackboex.LLM
   alias Blackboex.LogSanitizer
   alias Blackboex.PageAgent.ContentParser
   alias Blackboex.PageAgent.Prompts
-  alias Blackboex.PageAgent.StreamManager
 
   @llm_user_error "LLM request failed. Please try again."
 

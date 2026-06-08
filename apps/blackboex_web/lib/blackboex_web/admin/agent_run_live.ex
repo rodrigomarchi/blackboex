@@ -4,14 +4,14 @@ defmodule BlackboexWeb.Admin.AgentRunLive do
   Read-only.
   """
 
-  alias Blackboex.Conversations.Run
+  alias Blackboex.AgentConversations.AgentRun
 
   use Backpex.LiveResource,
     adapter_config: [
-      schema: Run,
+      schema: AgentRun,
       repo: Blackboex.Repo,
-      update_changeset: &Run.admin_changeset/3,
-      create_changeset: &Run.admin_changeset/3
+      update_changeset: &AgentRun.admin_changeset/3,
+      create_changeset: &AgentRun.admin_changeset/3
     ],
     layout: {BlackboexWeb.Layouts, :admin}
 
@@ -24,6 +24,11 @@ defmodule BlackboexWeb.Admin.AgentRunLive do
   @impl Backpex.LiveResource
   def fields do
     [
+      subject_type: %{
+        module: Backpex.Fields.Text,
+        label: "Subject",
+        searchable: true
+      },
       run_type: %{
         module: Backpex.Fields.Text,
         label: "Type",
@@ -70,12 +75,7 @@ defmodule BlackboexWeb.Admin.AgentRunLive do
         module: Backpex.Fields.Number,
         label: "Duration (ms)"
       },
-      final_code: %{
-        module: Backpex.Fields.Textarea,
-        label: "Final Code",
-        only: [:show]
-      },
-      error_summary: %{
+      error_message: %{
         module: Backpex.Fields.Text,
         label: "Error",
         only: [:show]
@@ -89,9 +89,14 @@ defmodule BlackboexWeb.Admin.AgentRunLive do
         module: Backpex.Fields.Text,
         label: "Conversation ID"
       },
-      api_id: %{
+      subject_id: %{
         module: Backpex.Fields.Text,
-        label: "API ID"
+        label: "Subject ID"
+      },
+      api_version_id: %{
+        module: Backpex.Fields.Text,
+        label: "API Version ID",
+        only: [:show]
       },
       inserted_at: %{
         module: Backpex.Fields.DateTime,

@@ -8,13 +8,13 @@ defmodule BlackboexWeb.PageLive.Edit do
   require Logger
 
   import BlackboexWeb.Components.Badge
-  import BlackboexWeb.Components.Editor.PageChatPanel
+  import BlackboexWeb.Components.Editor.AgentChat
   import BlackboexWeb.Components.Editor.SaveIndicator
   import BlackboexWeb.Components.Shared.TiptapEditorField
 
+  alias Blackboex.AgentConversations
+  alias Blackboex.Agents.Topics
   alias Blackboex.PageAgent
-  alias Blackboex.PageAgent.StreamManager
-  alias Blackboex.PageConversations
   alias Blackboex.Pages
   alias Blackboex.ProjectEnvVars
 
@@ -37,10 +37,7 @@ defmodule BlackboexWeb.PageLive.Edit do
         chat_messages = load_chat_messages(page.id)
 
         if connected?(socket) do
-          Phoenix.PubSub.subscribe(
-            Blackboex.PubSub,
-            StreamManager.page_topic(page.organization_id, page.id)
-          )
+          Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.subject_topic(:page, page.id))
         end
 
         {:ok,
@@ -140,7 +137,8 @@ defmodule BlackboexWeb.PageLive.Edit do
           class="border-l shrink-0 overflow-hidden"
           style="width: var(--page-chat-width, 380px); min-width: 280px; max-width: 600px;"
         >
-          <.page_chat_panel
+          <.agent_chat
+            variant={:page}
             messages={@chat_messages}
             input={@chat_input}
             loading={@chat_loading}
@@ -243,11 +241,7 @@ defmodule BlackboexWeb.PageLive.Edit do
     else
       page = socket.assigns.page
 
-      case PageConversations.start_new_conversation(
-             page.id,
-             page.organization_id,
-             page.project_id
-           ) do
+      case AgentConversations.start_new_conversation(page_subject(page)) do
         {:ok, _new_conv} ->
           {:noreply,
            socket
@@ -255,8 +249,7 @@ defmodule BlackboexWeb.PageLive.Edit do
            |> put_flash(:info, "New chat started.")}
 
         {:error, reason} ->
-          require Logger
-          Logger.warning("PageConversations.start_new_conversation failed: #{inspect(reason)}")
+          Logger.warning("AgentConversations.start_new_conversation failed: #{inspect(reason)}")
           {:noreply, put_flash(socket, :error, "Could not start a new chat.")}
       end
     end
@@ -292,9 +285,9 @@ defmodule BlackboexWeb.PageLive.Edit do
   # ── AI Agent PubSub ────────────────────────────────────────
 
   @impl true
-  def handle_info({:run_started, %{run_id: run_id}}, socket) do
+  def handle_info({:agent_run_started, %{run_id: run_id}}, socket) do
     if connected?(socket) do
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, StreamManager.run_topic(run_id))
+      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run_id))
     end
 
     {:noreply,
@@ -307,7 +300,7 @@ defmodule BlackboexWeb.PageLive.Edit do
   end
 
   @impl true
-  def handle_info({:content_delta, %{delta: delta, run_id: run_id}}, socket) do
+  def handle_info({:agent_delta, %{kind: :content, delta: delta, run_id: run_id}}, socket) do
     if socket.assigns.current_run_id == run_id do
       {:noreply, assign(socket, current_stream: (socket.assigns.current_stream || "") <> delta)}
     else
@@ -316,7 +309,13 @@ defmodule BlackboexWeb.PageLive.Edit do
   end
 
   @impl true
-  def handle_info({:run_completed, %{content: content, summary: summary, run_id: run_id}}, socket) do
+  def handle_info({:agent_delta, _payload}, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_info(
+        {:agent_run_completed, %{run_id: run_id, result: %{content: content, summary: summary}}},
+        socket
+      ) do
     if socket.assigns.current_run_id == run_id do
       cancel_chat_slow_timer(socket)
       project = socket.assigns.current_scope.project
@@ -339,7 +338,7 @@ defmodule BlackboexWeb.PageLive.Edit do
   end
 
   @impl true
-  def handle_info({:run_failed, %{reason: reason, run_id: run_id}}, socket) do
+  def handle_info({:agent_run_failed, %{reason: reason, run_id: run_id}}, socket) do
     if socket.assigns.current_run_id == run_id do
       cancel_chat_slow_timer(socket)
       Logger.warning("PageAgent run #{run_id} failed: #{reason}")
@@ -383,23 +382,28 @@ defmodule BlackboexWeb.PageLive.Edit do
 
   # ── Private ────────────────────────────────────────────────
 
-  defp load_chat_messages(page_id) do
-    page_id
-    |> PageConversations.list_active_conversation_events()
-    |> Enum.map(&event_to_message/1)
-    |> Enum.reject(&is_nil/1)
+  defp page_subject(page) do
+    %{
+      type: :page,
+      id: page.id,
+      organization_id: page.organization_id,
+      project_id: page.project_id
+    }
   end
 
-  defp event_to_message(%{event_type: "user_message", content: content, inserted_at: ts}),
-    do: %{role: "user", content: content, timestamp: ts}
+  defp load_chat_messages(page_id) do
+    %{type: :page, id: page_id}
+    |> AgentConversations.list_active_conversation_events(limit: @max_chat_messages)
+    |> Enum.flat_map(&event_to_message/1)
+  end
 
-  defp event_to_message(%{event_type: "assistant_message", content: content, inserted_at: ts}),
-    do: %{role: "assistant", content: content, timestamp: ts}
+  defp event_to_message(%{event_type: :user_message, content: content, inserted_at: ts}),
+    do: [%{role: "user", content: content, timestamp: ts}]
 
-  defp event_to_message(%{event_type: "completed", content: content, inserted_at: ts}),
-    do: %{role: "assistant", content: content, timestamp: ts}
+  defp event_to_message(%{event_type: :completed, content: content, inserted_at: ts}),
+    do: [%{role: "assistant", content: content || "", timestamp: ts}]
 
-  defp event_to_message(_), do: nil
+  defp event_to_message(_), do: []
 
   defp cancel_chat_slow_timer(%{assigns: %{chat_slow_timer: nil}}), do: :ok
   defp cancel_chat_slow_timer(%{assigns: %{chat_slow_timer: ref}}), do: Process.cancel_timer(ref)
@@ -407,9 +411,9 @@ defmodule BlackboexWeb.PageLive.Edit do
   defp cancel_page_run(nil), do: {:error, :missing_run}
 
   defp cancel_page_run(run_id) do
-    case PageConversations.get_run(run_id) do
+    case AgentConversations.get_run(run_id) do
       nil -> {:error, :missing_run}
-      run -> PageConversations.cancel_run(run)
+      run -> AgentConversations.cancel_run(run)
     end
   end
 
@@ -437,7 +441,7 @@ defmodule BlackboexWeb.PageLive.Edit do
   defp unsubscribe_run(nil), do: :ok
 
   defp unsubscribe_run(run_id) do
-    Phoenix.PubSub.unsubscribe(Blackboex.PubSub, StreamManager.run_topic(run_id))
+    Phoenix.PubSub.unsubscribe(Blackboex.PubSub, Topics.run_topic(run_id))
   end
 
   defp dispatch_send_chat(socket, message) do

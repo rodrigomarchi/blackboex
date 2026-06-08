@@ -58,6 +58,7 @@ defmodule Blackboex.Flows.Flow do
     )
     |> validate_inclusion(:status, @valid_statuses)
     |> unique_constraint([:project_id, :slug])
+    |> foreign_key_constraint(:project_id)
   end
 
   @doc """

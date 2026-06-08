@@ -4,14 +4,14 @@ defmodule BlackboexWeb.Admin.AgentEventLive do
   Read-only. Note: Event uses `inserted_at` only (no `updated_at`).
   """
 
-  alias Blackboex.Conversations.Event
+  alias Blackboex.AgentConversations.AgentEvent
 
   use Backpex.LiveResource,
     adapter_config: [
-      schema: Event,
+      schema: AgentEvent,
       repo: Blackboex.Repo,
-      update_changeset: &Event.admin_changeset/3,
-      create_changeset: &Event.admin_changeset/3
+      update_changeset: &AgentEvent.admin_changeset/3,
+      create_changeset: &AgentEvent.admin_changeset/3
     ],
     layout: {BlackboexWeb.Layouts, :admin}
 

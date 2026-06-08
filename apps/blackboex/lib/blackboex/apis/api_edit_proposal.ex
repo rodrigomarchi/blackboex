@@ -26,7 +26,7 @@ defmodule Blackboex.Apis.ApiEditProposal do
     belongs_to :api, Blackboex.Apis.Api
     belongs_to :organization, Blackboex.Organizations.Organization
     belongs_to :project, Blackboex.Projects.Project
-    belongs_to :run, Blackboex.Conversations.Run
+    belongs_to :run, Blackboex.AgentConversations.AgentRun
     belongs_to :created_by, Blackboex.Accounts.User, type: :id
     belongs_to :resolved_by, Blackboex.Accounts.User, type: :id
 

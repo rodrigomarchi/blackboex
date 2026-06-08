@@ -9,9 +9,12 @@ defmodule BlackboexWeb.Components.Editor.ProjectAgentChatPanel do
   live INSIDE the conversation as inline rich messages — there is no
   separate plan editor view.
 
-  Visually consistent with `FlowChatPanel` / `PageChatPanel` /
-  `PlaygroundChatPanel`: same `ChatAutoScroll` hook, same `inline_input`
-  composer, same `LlmNotConfiguredBanner` for missing API keys.
+  Visually consistent with the unified `AgentChat` panel (Flow / Page /
+  Playground variants): same `ChatAutoScroll` hook, same `inline_input`
+  composer, same `LlmNotConfiguredBanner` for missing API keys. Kept as its
+  own component because its timeline renders rich `plan_drafted` / `task_*`
+  entries (plus `entry_from_event/1`) rather than the shared
+  streaming-message timeline.
 
   ## Event contract (parent LiveView)
 
@@ -357,9 +360,9 @@ defmodule BlackboexWeb.Components.Editor.ProjectAgentChatPanel do
   end
 
   @doc """
-  Translates a `ProjectEvent` row into a chat-timeline entry. Used by
-  the LiveView when seeding the stream from the DB or when a new event
-  arrives via PubSub.
+  Translates an `AgentEvent` row (subject `:project`) into a chat-timeline
+  entry. Used by the LiveView when seeding the stream from the DB or when a
+  new event arrives via PubSub.
   """
   @spec entry_from_event(map()) :: entry()
   def entry_from_event(%{event_type: type, id: id, content: content, metadata: metadata}) do
@@ -368,15 +371,15 @@ defmodule BlackboexWeb.Components.Editor.ProjectAgentChatPanel do
     Map.merge(base, extra_for_kind(base.kind, metadata))
   end
 
-  defp type_to_kind("user_message"), do: :user_message
-  defp type_to_kind("assistant_message"), do: :assistant_message
-  defp type_to_kind("plan_drafted"), do: :plan_drafted
-  defp type_to_kind("plan_approved"), do: :plan_approved
-  defp type_to_kind("task_dispatched"), do: :task_dispatched
-  defp type_to_kind("task_completed"), do: :task_completed
-  defp type_to_kind("task_failed"), do: :task_failed
-  defp type_to_kind("completed"), do: :completed
-  defp type_to_kind("failed"), do: :failed
+  defp type_to_kind(:user_message), do: :user_message
+  defp type_to_kind(:assistant_message), do: :assistant_message
+  defp type_to_kind(:plan_drafted), do: :plan_drafted
+  defp type_to_kind(:plan_approved), do: :plan_approved
+  defp type_to_kind(:task_dispatched), do: :task_dispatched
+  defp type_to_kind(:task_completed), do: :task_completed
+  defp type_to_kind(:task_failed), do: :task_failed
+  defp type_to_kind(:completed), do: :completed
+  defp type_to_kind(:failed), do: :failed
   defp type_to_kind(_), do: :unknown
 
   defp extra_for_kind(_kind, _metadata), do: %{}

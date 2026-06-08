@@ -176,6 +176,8 @@ The spike test runs as part of `make test` (no `:slow` tag; `@moduletag :integra
 | `plans` | partial UNIQUE `(project_id) WHERE status IN ('approved','running')` (`plans_one_active_per_project_idx`); indexes on `(project_id, status)`, `(run_id)`, `(parent_plan_id)`, `(approved_by_user_id)`. FKs: `project_id` cascade, `run_id` nilify, `parent_plan_id` nilify, `approved_by_user_id` nilify. |
 | `plan_tasks` | unique `(plan_id, order)`; indexes on `(plan_id, status)`, `(child_run_id)`. FK: `plan_id` cascade. |
 
+Enum CHECK constraints (DB backstop for `validate_inclusion/3`, mirror the `@valid_*` lists): `plans_status_check`; `plan_tasks_status_check`, `plan_tasks_artifact_type_check`, `plan_tasks_action_check`. A raw write with an out-of-range value raises `Ecto.ConstraintError` (`type: :check`). Locked by `Blackboex.Tenancy.EnumCheckConstraintsTest`.
+
 ## Fixtures
 
 `Blackboex.PlansFixtures` is auto-imported via `DataCase` and `ConnCase`:

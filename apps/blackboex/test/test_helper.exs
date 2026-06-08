@@ -23,7 +23,7 @@ Ecto.Adapters.SQL.Sandbox.mode(Blackboex.Repo, :manual)
 
       if label == {:gen_server, :terminate} do
         case Map.get(report, :name, nil) do
-          {Blackboex.Agent.SessionRegistry, _} -> :stop
+          {Blackboex.Agents.SessionRegistry, _} -> :stop
           _ -> :ignore
         end
       else

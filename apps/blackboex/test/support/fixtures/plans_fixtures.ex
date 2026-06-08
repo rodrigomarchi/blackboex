@@ -5,9 +5,9 @@ defmodule Blackboex.PlansFixtures do
   """
 
   alias Blackboex.AccountsFixtures
+  alias Blackboex.AgentConversations
   alias Blackboex.Plans.Plan
   alias Blackboex.Plans.PlanTask
-  alias Blackboex.ProjectConversations
   alias Blackboex.Repo
 
   @doc """
@@ -39,10 +39,10 @@ defmodule Blackboex.PlansFixtures do
       model_tier_caps: %{}
     }
 
-    # Match production: every Plan is linked to a ProjectRun on a
-    # ProjectConversation. Fixtures auto-wire one when `:run_id` isn't
-    # explicitly provided so the LV's conversation-scoped lookups find
-    # the plan.
+    # Match production: every Plan is linked to a project-subject `AgentRun`
+    # on a project-subject `AgentConversation`. Fixtures auto-wire one when
+    # `:run_id` isn't explicitly provided so the LV's conversation-scoped
+    # lookups find the plan.
     final_attrs = Map.merge(base, extra) |> ensure_run_id(project, attrs)
 
     {:ok, plan} =
@@ -64,19 +64,23 @@ defmodule Blackboex.PlansFixtures do
       end
 
     {:ok, conv} =
-      ProjectConversations.get_or_create_active_conversation(
-        project.id,
-        project.organization_id
-      )
+      AgentConversations.get_or_create_active_conversation(%{
+        type: :project,
+        id: project.id,
+        organization_id: project.organization_id,
+        project_id: project.id
+      })
 
     {:ok, run} =
-      ProjectConversations.create_run(%{
+      AgentConversations.create_run(%{
         conversation_id: conv.id,
+        subject_type: :project,
+        subject_id: project.id,
         project_id: project.id,
         organization_id: project.organization_id,
         user_id: user_id,
-        run_type: "plan",
-        status: "completed",
+        run_type: :plan,
+        status: :completed,
         trigger_message: "fixture"
       })
 

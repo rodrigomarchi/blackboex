@@ -11,9 +11,8 @@ defmodule Blackboex.ProjectAgent.RecoveryWorker do
 
   1. Resolve the child run from the appropriate `*Conversations.get_run/1`
      based on `artifact_type`.
-  2. If the child run is **terminal** (`completed`/`failed`/`canceled`/
-     `cancelled`): call `BroadcastAdapter.handle_terminal/4` with the
-     appropriate status.
+  2. If the child run is **terminal** (`:completed`/`:failed`/`:cancelled`):
+     call `BroadcastAdapter.handle_terminal/4` with the appropriate status.
   3. If the child run is **stale** — still `"running"` or `"pending"` but
      `updated_at` older than `@stale_threshold_ms` — call
      `BroadcastAdapter.handle_terminal/4` with `:failed`.
@@ -32,12 +31,9 @@ defmodule Blackboex.ProjectAgent.RecoveryWorker do
 
   require Logger
 
-  alias Blackboex.Conversations
-  alias Blackboex.FlowConversations
-  alias Blackboex.PageConversations
+  alias Blackboex.AgentConversations
   alias Blackboex.Plans
   alias Blackboex.Plans.PlanTask
-  alias Blackboex.PlaygroundConversations
   alias Blackboex.ProjectAgent.BroadcastAdapter
   alias Blackboex.Repo
 
@@ -83,9 +79,11 @@ defmodule Blackboex.ProjectAgent.RecoveryWorker do
 
   @spec handle_child_run(map(), PlanTask.t(), map()) :: :ok
   defp handle_child_run(run, task, plan) do
+    status = run.status
+
     cond do
-      terminal_status?(run.status) ->
-        translated = translate_status(run.status)
+      terminal_status?(status) ->
+        translated = translate_status(status)
         error = if translated == :failed, do: child_run_error(run), else: nil
         BroadcastAdapter.handle_terminal(task, plan, translated, error)
 
@@ -106,11 +104,11 @@ defmodule Blackboex.ProjectAgent.RecoveryWorker do
     Map.get(run, :error_message) || Map.get(run, :error_summary)
   end
 
+  # Every family is on the unified model now — all child runs are `AgentRun`s.
   @spec resolve_child_run(String.t(), Ecto.UUID.t()) :: map() | nil
-  defp resolve_child_run("api", run_id), do: Conversations.get_run(run_id)
-  defp resolve_child_run("flow", run_id), do: FlowConversations.get_run(run_id)
-  defp resolve_child_run("page", run_id), do: PageConversations.get_run(run_id)
-  defp resolve_child_run("playground", run_id), do: PlaygroundConversations.get_run(run_id)
+  defp resolve_child_run(type, run_id) when type in ~w(api flow page playground) do
+    AgentConversations.get_run(run_id)
+  end
 
   defp resolve_child_run(type, run_id) do
     Logger.warning(
@@ -120,14 +118,16 @@ defmodule Blackboex.ProjectAgent.RecoveryWorker do
     nil
   end
 
-  @terminal_statuses ~w(completed failed canceled cancelled)
+  # Every child run is now a unified `AgentRun` whose status is an `Ecto.Enum`
+  # atom, so the terminal/translate logic operates on atoms directly.
+  @terminal_statuses [:completed, :failed, :cancelled]
 
-  @spec terminal_status?(String.t()) :: boolean()
+  @spec terminal_status?(atom()) :: boolean()
   defp terminal_status?(status), do: status in @terminal_statuses
 
-  @spec translate_status(String.t()) :: BroadcastAdapter.terminal_status()
-  defp translate_status("completed"), do: :completed
-  defp translate_status(_failed_or_canceled), do: :failed
+  @spec translate_status(atom()) :: BroadcastAdapter.terminal_status()
+  defp translate_status(:completed), do: :completed
+  defp translate_status(_failed_or_cancelled), do: :failed
 
   @spec stale?(map()) :: boolean()
   defp stale?(%{updated_at: updated_at}) when not is_nil(updated_at) do

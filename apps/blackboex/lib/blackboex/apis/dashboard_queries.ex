@@ -6,8 +6,8 @@ defmodule Blackboex.Apis.DashboardQueries do
 
   import Ecto.Query, warn: false
 
+  alias Blackboex.AgentConversations.{AgentConversation, AgentRun}
   alias Blackboex.Apis.{Api, ApiKey, InvocationLog, MetricRollup}
-  alias Blackboex.Conversations.{Conversation, Run}
   alias Blackboex.FlowExecutions.FlowExecution
   alias Blackboex.Flows.Flow
   alias Blackboex.LLM.Usage, as: LlmUsage
@@ -846,12 +846,14 @@ defmodule Blackboex.Apis.DashboardQueries do
     end)
   end
 
+  # Unified across all agent families now (api/flow/page/playground/project),
+  # keyed by organization. status is an Ecto.Enum atom.
   defp query_conversation_stats(org_id) do
-    Conversation
+    AgentConversation
     |> where([c], c.organization_id == ^org_id)
     |> select([c], %{
       total: count(c.id),
-      active: filter(count(c.id), c.status == "active"),
+      active: filter(count(c.id), c.status == :active),
       total_tokens: sum(c.total_input_tokens) + sum(c.total_output_tokens),
       total_cost_cents: sum(c.total_cost_cents)
     })
@@ -859,12 +861,12 @@ defmodule Blackboex.Apis.DashboardQueries do
   end
 
   defp query_run_stats(org_id, start_dt) do
-    Run
+    AgentRun
     |> where([r], r.organization_id == ^org_id and r.inserted_at >= ^start_dt)
     |> select([r], %{
       total: count(r.id),
-      completed: filter(count(r.id), r.status == "completed"),
-      failed: filter(count(r.id), r.status == "failed"),
+      completed: filter(count(r.id), r.status == :completed),
+      failed: filter(count(r.id), r.status == :failed),
       avg_iterations: avg(r.iteration_count),
       avg_duration_ms: avg(r.duration_ms)
     })

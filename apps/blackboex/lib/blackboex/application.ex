@@ -31,17 +31,10 @@ defmodule Blackboex.Application do
       {Task.Supervisor, name: Blackboex.LoggingSupervisor, max_children: 1000},
       Blackboex.Apis.Registry,
       Blackboex.LLM.CircuitBreaker,
-      {Registry, keys: :unique, name: Blackboex.Agent.SessionRegistry},
-      {DynamicSupervisor, name: Blackboex.Agent.SessionSupervisor, strategy: :one_for_one},
-      {Registry, keys: :unique, name: Blackboex.PlaygroundAgent.SessionRegistry},
+      # Unified agent runtime (Blackboex.Agents.*) — shared by every family.
+      {Registry, keys: :unique, name: Blackboex.Agents.SessionRegistry},
       {DynamicSupervisor,
-       name: Blackboex.PlaygroundAgent.SessionSupervisor, strategy: :one_for_one},
-      {Registry, keys: :unique, name: Blackboex.PageAgent.SessionRegistry},
-      {DynamicSupervisor,
-       name: Blackboex.PageAgent.SessionSupervisor, strategy: :one_for_one, max_children: 100},
-      {Registry, keys: :unique, name: Blackboex.FlowAgent.SessionRegistry},
-      {DynamicSupervisor,
-       name: Blackboex.FlowAgent.SessionSupervisor, strategy: :one_for_one, max_children: 100}
+       name: Blackboex.Agents.SessionSupervisor, strategy: :one_for_one, max_children: 200}
     ]
 
     Supervisor.start_link(children, strategy: :one_for_one, name: Blackboex.Supervisor)

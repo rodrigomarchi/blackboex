@@ -3,24 +3,32 @@ defmodule Blackboex.Apis.ApiEditProposalTest do
 
   @moduletag :unit
 
+  alias Blackboex.AgentConversations
   alias Blackboex.Apis
   alias Blackboex.Apis.ApiEditProposal
-  alias Blackboex.Conversations
 
   setup do
     {user, org} = user_and_org_fixture()
     project = Blackboex.Projects.get_default_project(org.id)
     api = api_fixture(%{user: user, org: org, project: project})
-    conversation = conversation_fixture(api.id, org.id, project.id)
+
+    conversation =
+      agent_conversation_fixture(%{
+        subject_type: :api,
+        api: api,
+        organization_id: org.id,
+        project_id: project.id
+      })
 
     run =
-      run_fixture(%{
-        conversation_id: conversation.id,
-        api_id: api.id,
+      agent_run_fixture(%{
+        conversation: conversation,
+        subject_type: :api,
+        subject_id: api.id,
         user_id: user.id,
         organization_id: org.id,
         project_id: project.id,
-        run_type: "edit",
+        run_type: :edit,
         trigger_message: "Change the response"
       })
 
@@ -82,7 +90,7 @@ defmodule Blackboex.Apis.ApiEditProposalTest do
 
       assert [
                %{
-                 event_type: "status_change",
+                 event_type: :status_change,
                  content: "proposal_accepted",
                  metadata: %{
                    "proposal_id" => ^proposal_id,
@@ -94,7 +102,7 @@ defmodule Blackboex.Apis.ApiEditProposalTest do
                    "user_id" => ^user_id
                  }
                }
-             ] = Conversations.list_events(run.id)
+             ] = AgentConversations.list_events(run.id)
     end
 
     test "rejecting a pending proposal leaves files and versions unchanged", %{
@@ -143,7 +151,7 @@ defmodule Blackboex.Apis.ApiEditProposalTest do
 
       assert [
                %{
-                 event_type: "status_change",
+                 event_type: :status_change,
                  content: "proposal_rejected",
                  metadata: %{
                    "proposal_id" => ^proposal_id,
@@ -154,7 +162,7 @@ defmodule Blackboex.Apis.ApiEditProposalTest do
                    "user_id" => ^user_id
                  }
                }
-             ] = Conversations.list_events(run.id)
+             ] = AgentConversations.list_events(run.id)
     end
 
     test "accepting or rejecting a proposal from another organization is forbidden", %{
@@ -219,16 +227,24 @@ defmodule Blackboex.Apis.ApiEditProposalTest do
       user: user
     } do
       other_api = api_fixture(%{user: user, org: org, project: project})
-      other_conversation = conversation_fixture(other_api.id, org.id, project.id)
+
+      other_conversation =
+        agent_conversation_fixture(%{
+          subject_type: :api,
+          api: other_api,
+          organization_id: org.id,
+          project_id: project.id
+        })
 
       other_run =
-        run_fixture(%{
-          conversation_id: other_conversation.id,
-          api_id: other_api.id,
+        agent_run_fixture(%{
+          conversation: other_conversation,
+          subject_type: :api,
+          subject_id: other_api.id,
           user_id: user.id,
           organization_id: org.id,
           project_id: project.id,
-          run_type: "edit"
+          run_type: :edit
         })
 
       assert {:error, :run_scope_mismatch} =

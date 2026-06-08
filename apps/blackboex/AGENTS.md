@@ -18,9 +18,8 @@ Each context has its own AGENTS.md — **read it before generating code in that 
 | **ProjectEnvVars** | `Blackboex.ProjectEnvVars` | ProjectEnvVar | `ProjectEnvVarQueries` |
 | **Projects** | `Blackboex.Projects` | Project, ProjectMembership | `ProjectQueries` |
 | **Samples** | `Blackboex.Samples.Manifest` | — | — |
-| **Conversations** | `Blackboex.Conversations` | Conversation, Run, Event | `ConversationQueries` |
-| **ProjectConversations** | `Blackboex.ProjectConversations` | ProjectConversation, ProjectRun, ProjectEvent | `ProjectConversationQueries` |
 | **Plans** | `Blackboex.Plans` | Plan, PlanTask | `PlanQueries` |
+| **AgentConversations** | `Blackboex.AgentConversations` | AgentConversation, AgentRun, AgentEvent | `AgentConversationQueries` | unified conversation/run/event model. All five families (api/flow/page/playground/project) now persist here — the per-family `*Conversations` contexts (incl. `ProjectConversations`) are gone. See `agent_conversations/AGENTS.md` |
 | **Agent** | `Blackboex.Agent` | — | — |
 | **CodeGen** | `Blackboex.CodeGen` | — | — |
 | **Billing** | `Blackboex.Billing` | Subscription, UsageEvent, DailyUsage | `BillingQueries` |
@@ -94,7 +93,7 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 - `next_sequence/1` — informational compatibility helper, not a sequence reservation primitive
 
 ### ProjectAgent (M5)
-- `start_planning/3 :: (Project.t(), User.t(), String.t()) -> {:ok, ProjectConversation.t(), ProjectRun.t()} | {:error, term()}` — opens a `ProjectConversation` + `ProjectRun` (`run_type: "plan"`), enqueues `ProjectAgent.KickoffWorker` on `:project_orchestration`.
+- `start_planning/3 :: (Project.t(), User.t(), String.t()) -> {:ok, AgentConversation.t(), AgentRun.t()} | {:error, term()}` — opens a project-subject `AgentConversation` + `AgentRun` (`subject_type: :project`, `run_type: :plan`) via `AgentConversations`, enqueues `ProjectAgent.KickoffWorker` on `:project_orchestration`.
 - `approve_and_run/3 :: (Plan.t(), User.t(), %{markdown_body}) -> {:ok, Plan.t()} | {:error, term()}` — re-validates the markdown via `Plans.approve_plan/3`, transitions `:draft → :approved`, enqueues `PlanRunnerWorker`. Surfaces `{:error, :concurrent_active_plan}` for the partial-unique loser.
 - Sub-modules (NOT for direct external use): `Planner` (typed emission via guarded `LLM.generate_object/3` behind a test seam), `ProjectIndex` (ETS-cached project metadata digest), `KickoffWorker` (creates plan + tasks), `PlanRunnerWorker` (callback-driven advancement on `:project_orchestration`; validates edit targets by project and commits task running state plus child Oban job atomically, treating child conflicts as `agent_busy`), `BroadcastAdapter` (uniform contract: `subscribe/2`, `handle_terminal/4`, `translate_message/2`, `topic_for/1`; child failure errors are normalized before task/event persistence and PubSub).
 - Listener pattern: M5 ships **option (b) — Poll-only / runner re-entry** with the `subscribe/2` seam pre-built so an option-(c) per-task GenServer can land later without contract changes. See `lib/blackboex/project_agent/AGENTS.md`.
@@ -119,11 +118,6 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 - `MarkdownRenderer.render/1 :: Plan.t() -> String.t()` — pure
 - `MarkdownParser.parse_and_validate/2 :: (String.t(), Plan.t()) -> {:ok, %{title, tasks}} | {:error, [violation]}`
 - Allowed edits: `acceptance_criteria`, `params`, task `title`, reordering. Forbidden: `:invalid_artifact_type`, `:invalid_action`, `:target_artifact_changed`, `:structural_field_renamed`.
-
-### ProjectConversations (M1)
-- `get_or_create_active_conversation/2`, `start_new_conversation/2`, `archive_active_conversation/1`
-- Run lifecycle: `create_run/1`, `mark_run_running/1`, `complete_run/2`, `fail_run/2`, `cancel_run/1`
-- Events: `append_event/2`, `list_events/2`, `list_active_conversation_events/2`; append locks the parent run and advances `event_count` atomically
 
 ### Billing
 - `get_subscription/1`, `create_or_update_subscription/1`
@@ -153,8 +147,10 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 
 | Worker | Queue | Schedule | Purpose |
 |--------|-------|----------|---------|
-| `Agent.KickoffWorker` | generation (3) | On-demand | Start agent run |
-| `Agent.RecoveryWorker` | generation (3) | Every 2 min | Recover stale runs |
+| `Agents.KickoffWorker` | agents (1) | On-demand | Start a unified agent run (api/flow/page/playground) |
+| `ProjectAgent.KickoffWorker` | project_orchestration | On-demand | Project planner: open conversation/run, build + persist draft `Plan` |
+| `ProjectAgent.PlanRunnerWorker` | project_orchestration | On-demand | Advance an approved `Plan` one task at a time |
+| `ProjectAgent.RecoveryWorker` | project_orchestration | Every 1 min (cron) | Poll `:running` `PlanTask`s and drive their child `AgentRun`s to terminal |
 | `Billing.UsageAggregationWorker` | billing (10) | Daily | Aggregate usage events |
 | `Apis.MetricRollupWorker` | analytics (5) | Hourly | Rollup API metrics |
 | `Workers.FlowExecutionWorker` | flows (3) | On-demand | Run a flow execution asynchronously |
@@ -167,6 +163,7 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 4. **Billing gates expensive operations** — `Enforcement.check/2` before create_api, llm_generation
 5. **CircuitBreaker protects LLM calls** — 5 failures in 60s opens circuit, 30s recovery
 6. **SecurityConfig is single source** — `LLM.SecurityConfig` owns generated API allowed/prohibited module lists; playground allowlisting is separate and explicitly documented
+7. **Tenant scoping via `Blackboex.Tenancy`** — `*Queries` modules compose `Tenancy.scope_org/2` / `scope_project/2` (accept a `%Scope{}` or raw id) instead of open-coding `where(... organization_id == ^id ...)`. A `%Scope{}` missing the tenant raises `ArgumentError` rather than returning every row. `ApiQueries`/`FlowQueries` are the reference adopters; migrate other `*Queries` to it over time.
 
 ## Test Infrastructure
 

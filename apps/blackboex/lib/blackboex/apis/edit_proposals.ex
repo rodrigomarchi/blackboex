@@ -3,6 +3,8 @@ defmodule Blackboex.Apis.EditProposals do
   Sub-context for durable API edit proposal lifecycle.
   """
 
+  alias Blackboex.AgentConversations
+  alias Blackboex.AgentConversations.AgentRun
   alias Blackboex.Apis.Api
   alias Blackboex.Apis.ApiEditProposal
   alias Blackboex.Apis.ApiEditProposalQueries
@@ -11,7 +13,6 @@ defmodule Blackboex.Apis.EditProposals do
   alias Blackboex.Apis.Versions
   alias Blackboex.CodeGen
   alias Blackboex.CodeGen.Compiler
-  alias Blackboex.Conversations
   alias Blackboex.Repo
 
   require Logger
@@ -343,12 +344,10 @@ defmodule Blackboex.Apis.EditProposals do
       }
       |> maybe_put("version_id", version && version.id)
 
-    case Conversations.get_run(proposal.run_id) do
-      %{conversation_id: conversation_id} ->
-        case Conversations.append_event(%{
-               run_id: proposal.run_id,
-               conversation_id: conversation_id,
-               event_type: "status_change",
+    case AgentConversations.get_run(proposal.run_id) do
+      %AgentRun{} = run ->
+        case AgentConversations.append_event(run, %{
+               event_type: :status_change,
                content: content,
                metadata: metadata
              }) do
@@ -399,12 +398,13 @@ defmodule Blackboex.Apis.EditProposals do
   defp ensure_run_scope(_api, nil), do: :ok
 
   defp ensure_run_scope(api, run_id) do
-    case Conversations.get_run(run_id) do
+    case AgentConversations.get_run(run_id) do
       nil ->
         {:error, :run_not_found}
 
-      %{api_id: api_id, organization_id: org_id, project_id: project_id}
-      when api_id == api.id and org_id == api.organization_id and project_id == api.project_id ->
+      %{subject_id: subject_id, organization_id: org_id, project_id: project_id}
+      when subject_id == api.id and org_id == api.organization_id and
+             project_id == api.project_id ->
         :ok
 
       _run ->

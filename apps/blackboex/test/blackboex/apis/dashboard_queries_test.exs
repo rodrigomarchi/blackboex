@@ -9,6 +9,11 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
 
   setup do
     {user, org} = user_and_org_fixture()
+    # Capture the org's default project here, while it is the only project, so
+    # tests stay deterministic even when they later create a second project in
+    # the same wall-clock second (get_default_project tie-breaks only on the
+    # second-precision inserted_at).
+    project = Blackboex.Projects.get_default_project(org.id)
 
     {:ok, api} =
       Apis.create_api(%{
@@ -16,11 +21,11 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
         slug: "test-api-#{System.unique_integer([:positive])}",
         template_type: "computation",
         organization_id: org.id,
-        project_id: Blackboex.Projects.get_default_project(org.id).id,
+        project_id: project.id,
         user_id: user.id
       })
 
-    %{org: org, api: api, user: user}
+    %{org: org, api: api, user: user, project: project}
   end
 
   # ──────────────────────────────────────────────────────────────
@@ -355,7 +360,8 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
   end
 
   describe "overview_summary/1 with {:project, id}" do
-    test "excludes rows from other projects in same org", %{org: org, api: api, user: user} do
+    test "excludes rows from other projects in same org",
+         %{org: org, api: api, user: user, project: default_project} do
       other_project =
         Blackboex.ProjectsFixtures.project_fixture(%{user: user, org: org, name: "Side"})
 
@@ -365,8 +371,6 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
       invocation_log_fixture(%{api_id: api.id, status_code: 200, duration_ms: 50})
       invocation_log_fixture(%{api_id: other_api.id, status_code: 200, duration_ms: 50})
       invocation_log_fixture(%{api_id: other_api.id, status_code: 500, duration_ms: 10})
-
-      default_project = Blackboex.Projects.get_default_project(org.id)
 
       summary = DashboardQueries.overview_summary({:project, default_project.id})
 
@@ -485,7 +489,8 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
   end
 
   describe "api_metrics/2 with {:project, id}" do
-    test "filters by project_id and excludes other projects", %{org: org, api: api, user: user} do
+    test "filters by project_id and excludes other projects",
+         %{org: org, api: api, user: user, project: default_project} do
       other_project =
         Blackboex.ProjectsFixtures.project_fixture(%{user: user, org: org, name: "Side"})
 
@@ -494,8 +499,6 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
       invocation_log_fixture(%{api_id: api.id, status_code: 200, duration_ms: 50})
       invocation_log_fixture(%{api_id: other_api.id, status_code: 200, duration_ms: 80})
       invocation_log_fixture(%{api_id: other_api.id, status_code: 500, duration_ms: 10})
-
-      default_project = Blackboex.Projects.get_default_project(org.id)
 
       metrics = DashboardQueries.api_metrics({:project, default_project.id}, "24h")
 
@@ -612,18 +615,19 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
   end
 
   describe "flow_metrics/2 with {:project, id}" do
-    test "excludes executions from other projects in same org", %{org: org, user: user} do
+    test "excludes executions from other projects in same org",
+         %{org: org, user: user, project: default_project} do
       other_project =
         Blackboex.ProjectsFixtures.project_fixture(%{user: user, org: org, name: "Side"})
 
-      default_flow = flow_fixture(%{user: user, org: org, name: "Default Flow"})
+      default_flow =
+        flow_fixture(%{user: user, org: org, project: default_project, name: "Default Flow"})
+
       side_flow = flow_fixture(%{user: user, org: org, project: other_project, name: "Side"})
 
       complete_flow_execution!(default_flow, 30)
       complete_flow_execution!(side_flow, 40)
       fail_flow_execution!(side_flow)
-
-      default_project = Blackboex.Projects.get_default_project(org.id)
 
       metrics = DashboardQueries.flow_metrics({:project, default_project.id}, "24h")
 
@@ -745,9 +749,8 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
   end
 
   describe "llm_metrics/2 with {:project, id}" do
-    test "excludes rows from other projects in the same org", %{org: org, user: user} do
-      default = Blackboex.Projects.get_default_project(org.id)
-
+    test "excludes rows from other projects in the same org",
+         %{org: org, user: user, project: default} do
       other_project =
         Blackboex.ProjectsFixtures.project_fixture(%{user: user, org: org, name: "Side"})
 
@@ -831,9 +834,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
       assert totals.gens == 2
     end
 
-    test "project scope isolates data", %{org: org, user: user} do
-      default = Blackboex.Projects.get_default_project(org.id)
-
+    test "project scope isolates data", %{org: org, user: user, project: default} do
       other_project =
         Blackboex.ProjectsFixtures.project_fixture(%{user: user, org: org, name: "Side"})
 

@@ -5,16 +5,17 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   """
   use BlackboexWeb, :live_view
 
+  import BlackboexWeb.Components.Editor.AgentChat
   import BlackboexWeb.Components.Editor.ExecutionHistory
-  import BlackboexWeb.Components.Editor.PlaygroundChatPanel
   import BlackboexWeb.Components.Editor.TerminalOutput
   import BlackboexWeb.Components.Shared.PlaygroundEditorField
   import BlackboexWeb.Components.Shared.UnderlineTabs
 
   require Logger
 
+  alias Blackboex.AgentConversations
+  alias Blackboex.Agents.Topics
   alias Blackboex.PlaygroundAgent
-  alias Blackboex.PlaygroundConversations
   alias Blackboex.Playgrounds
   alias Blackboex.Playgrounds.Completer
   alias Blackboex.Policy
@@ -41,7 +42,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
         if connected?(socket) do
           Phoenix.PubSub.subscribe(
             Blackboex.PubSub,
-            "playground_agent:playground:#{playground.id}"
+            Topics.subject_topic(:playground, playground.id)
           )
         end
 
@@ -298,11 +299,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
     else
       pg = socket.assigns.playground
 
-      case PlaygroundConversations.start_new_conversation(
-             pg.id,
-             pg.organization_id,
-             pg.project_id
-           ) do
+      case AgentConversations.start_new_conversation(playground_subject(pg)) do
         {:ok, _new_conv} ->
           {:noreply,
            socket
@@ -310,9 +307,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
            |> put_flash(:info, "New chat started.")}
 
         {:error, reason} ->
-          Logger.warning(
-            "PlaygroundConversations.start_new_conversation failed: #{inspect(reason)}"
-          )
+          Logger.warning("AgentConversations.start_new_conversation failed: #{inspect(reason)}")
 
           {:noreply, put_flash(socket, :error, "Could not start a new chat.")}
       end
@@ -341,7 +336,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
          |> put_flash(:info, "Agent run already finished.")}
 
       {:error, reason} ->
-        Logger.warning("PlaygroundConversations.cancel_run failed: #{inspect(reason)}")
+        Logger.warning("AgentConversations.cancel_run failed: #{inspect(reason)}")
         {:noreply, put_flash(socket, :error, "Could not cancel the agent run.")}
     end
   end
@@ -464,9 +459,9 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   # ── AI Agent PubSub ───────────────────────────────────────
 
   @impl true
-  def handle_info({:run_started, %{run_id: run_id}}, socket) do
+  def handle_info({:agent_run_started, %{run_id: run_id}}, socket) do
     if connected?(socket) do
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, "playground_agent:run:#{run_id}")
+      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run_id))
     end
 
     {:noreply,
@@ -479,7 +474,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   end
 
   @impl true
-  def handle_info({:code_delta, %{delta: delta, run_id: run_id}}, socket) do
+  def handle_info({:agent_delta, %{kind: :code, delta: delta, run_id: run_id}}, socket) do
     if socket.assigns.current_run_id == run_id do
       {:noreply, assign(socket, current_stream: (socket.assigns.current_stream || "") <> delta)}
     else
@@ -488,7 +483,13 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   end
 
   @impl true
-  def handle_info({:run_completed, %{code: code, summary: summary, run_id: run_id}}, socket) do
+  def handle_info({:agent_delta, _payload}, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_info(
+        {:agent_run_completed, %{run_id: run_id, result: %{code: code, summary: summary}}},
+        socket
+      ) do
     if socket.assigns.current_run_id == run_id do
       cancel_chat_slow_timer(socket)
       project = socket.assigns.current_scope.project
@@ -512,7 +513,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   end
 
   @impl true
-  def handle_info({:run_failed, %{reason: reason, run_id: run_id}}, socket) do
+  def handle_info({:agent_run_failed, %{reason: reason, run_id: run_id}}, socket) do
     if socket.assigns.current_run_id == run_id do
       cancel_chat_slow_timer(socket)
       failure_msg = %{role: "system", content: "Agent failed: #{reason}"}
@@ -552,19 +553,28 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
 
   # ── Helpers ───────────────────────────────────────────────
 
+  defp playground_subject(playground) do
+    %{
+      type: :playground,
+      id: playground.id,
+      organization_id: playground.organization_id,
+      project_id: playground.project_id
+    }
+  end
+
   defp load_chat_messages(playground_id) do
-    playground_id
-    |> PlaygroundConversations.list_active_conversation_events(limit: 200)
+    %{type: :playground, id: playground_id}
+    |> AgentConversations.list_active_conversation_events(limit: 200)
     |> Enum.flat_map(&event_to_message/1)
   end
 
-  defp event_to_message(%{event_type: "user_message", content: content}),
+  defp event_to_message(%{event_type: :user_message, content: content}),
     do: [%{role: "user", content: content}]
 
-  defp event_to_message(%{event_type: "completed", content: content, run_id: run_id}),
+  defp event_to_message(%{event_type: :completed, content: content, run_id: run_id}),
     do: [%{role: "assistant", content: content || "", run_id: run_id}]
 
-  defp event_to_message(%{event_type: "failed", content: content}),
+  defp event_to_message(%{event_type: :failed, content: content}),
     do: [%{role: "system", content: "Agent failed: #{content}"}]
 
   defp event_to_message(_), do: []
@@ -579,9 +589,9 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   defp cancel_playground_run(nil), do: {:error, :missing_run}
 
   defp cancel_playground_run(run_id) do
-    case PlaygroundConversations.get_run(run_id) do
+    case AgentConversations.get_run(run_id) do
       nil -> {:error, :missing_run}
-      run -> PlaygroundConversations.cancel_run(run)
+      run -> AgentConversations.cancel_run(run)
     end
   end
 
@@ -609,7 +619,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   defp unsubscribe_run(nil), do: :ok
 
   defp unsubscribe_run(run_id) do
-    Phoenix.PubSub.unsubscribe(Blackboex.PubSub, "playground_agent:run:#{run_id}")
+    Phoenix.PubSub.unsubscribe(Blackboex.PubSub, Topics.run_topic(run_id))
   end
 
   defp ensure_code_synced(playground, nil), do: playground
@@ -722,7 +732,8 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
               </div>
 
               <div :if={@active_bottom_tab == "chat"} class="flex-1 overflow-hidden">
-                <.playground_chat_panel
+                <.agent_chat
+                  variant={:playground}
                   messages={@chat_messages}
                   input={@chat_input}
                   loading={@chat_loading}

@@ -33,7 +33,6 @@ defmodule BlackboexWeb.ConnCase do
       import Blackboex.AccountsFixtures
       import Blackboex.OrganizationsFixtures
       import Blackboex.ApisFixtures
-      import Blackboex.ConversationsFixtures
       import Blackboex.TestingFixtures
       import Blackboex.ApiFilesFixtures
       import Blackboex.ProjectsFixtures
@@ -42,10 +41,8 @@ defmodule BlackboexWeb.ConnCase do
       import Blackboex.PagesFixtures
       import Blackboex.PlaygroundsFixtures
       import Blackboex.PlaygroundExecutionsFixtures
-      import Blackboex.PlaygroundConversationsFixtures
-      import Blackboex.PageConversationsFixtures
       import Blackboex.PlansFixtures
-      import Blackboex.ProjectConversationsFixtures
+      import Blackboex.AgentConversationsFixtures
       import Blackboex.LlmFixtures
       import Blackboex.ProjectEnvVarsFixtures
       import Blackboex.InstanceSettingsFixtures

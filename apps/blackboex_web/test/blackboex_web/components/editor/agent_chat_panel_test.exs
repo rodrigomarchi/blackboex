@@ -5,11 +5,9 @@ defmodule BlackboexWeb.Components.Editor.AgentChatPanelTest do
 
   import Phoenix.LiveViewTest
 
+  alias BlackboexWeb.Components.Editor.AgentChat
   alias BlackboexWeb.Components.Editor.Chat.Panel
   alias BlackboexWeb.Components.Editor.ChatPanel
-  alias BlackboexWeb.Components.Editor.FlowChatPanel
-  alias BlackboexWeb.Components.Editor.PageChatPanel
-  alias BlackboexWeb.Components.Editor.PlaygroundChatPanel
   alias BlackboexWeb.Components.Editor.ProjectAgentChatPanel
 
   describe "canonical shell" do
@@ -69,19 +67,50 @@ defmodule BlackboexWeb.Components.Editor.AgentChatPanelTest do
     test "API, Page, Playground, Flow, and Project chats all use the canonical shell marker" do
       assert render_component(ChatPanel, api_assigns()) =~ ~s(data-component="agent-chat-panel")
 
-      assert rendered_to_string(PageChatPanel.page_chat_panel(simple_assigns())) =~
-               ~s(data-component="agent-chat-panel")
-
-      assert rendered_to_string(PlaygroundChatPanel.playground_chat_panel(simple_assigns())) =~
+      assert rendered_to_string(AgentChat.agent_chat(Map.put(simple_assigns(), :variant, :page))) =~
                ~s(data-component="agent-chat-panel")
 
       assert rendered_to_string(
-               FlowChatPanel.flow_chat_panel(Map.put(simple_assigns(), :current_stream_mode, nil))
+               AgentChat.agent_chat(Map.put(simple_assigns(), :variant, :playground))
              ) =~
+               ~s(data-component="agent-chat-panel")
+
+      assert rendered_to_string(AgentChat.agent_chat(Map.put(simple_assigns(), :variant, :flow))) =~
                ~s(data-component="agent-chat-panel")
 
       assert rendered_to_string(ProjectAgentChatPanel.project_agent_chat_panel(project_assigns())) =~
                ~s(data-component="agent-chat-panel")
+    end
+
+    test "agent_chat renders the variant title, timeline id, and empty-state copy" do
+      flow = rendered_to_string(AgentChat.agent_chat(Map.put(empty_assigns(), :variant, :flow)))
+      assert flow =~ "Flow Agent"
+      assert flow =~ ~s(id="flow-chat-timeline")
+
+      page = rendered_to_string(AgentChat.agent_chat(Map.put(empty_assigns(), :variant, :page)))
+      assert page =~ "Page Assistant"
+      assert page =~ ~s(id="page-chat-timeline")
+      assert page =~ "Ask the agent to write or edit this page content."
+
+      playground =
+        rendered_to_string(AgentChat.agent_chat(Map.put(empty_assigns(), :variant, :playground)))
+
+      assert playground =~ "Playground Agent"
+      assert playground =~ ~s(id="playground-chat-timeline")
+      assert playground =~ "Ask the agent"
+    end
+
+    test "agent_chat wires send_chat, chat_input_change, new_chat and cancel events" do
+      html =
+        rendered_to_string(
+          AgentChat.agent_chat(Map.merge(simple_assigns(), %{variant: :page, loading: true}))
+        )
+
+      assert html =~ ~s(phx-submit="send_chat")
+      assert html =~ ~s(phx-change="chat_input_change")
+      assert html =~ ~s(phx-click="new_chat")
+      assert html =~ ~s(phx-click="cancel_chat")
+      assert html =~ ~s(name="message")
     end
 
     test "Project Agent user and assistant messages reuse the canonical timeline message style" do
@@ -112,10 +141,14 @@ defmodule BlackboexWeb.Components.Editor.AgentChatPanelTest do
       input: "",
       loading: false,
       current_stream: nil,
+      current_stream_mode: nil,
+      cancelable: true,
       llm_configured?: true,
       configure_url: "/settings/llm"
     }
   end
+
+  defp empty_assigns, do: Map.put(simple_assigns(), :messages, [])
 
   defp project_assigns do
     %{

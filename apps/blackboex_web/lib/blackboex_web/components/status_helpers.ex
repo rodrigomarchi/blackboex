@@ -48,7 +48,10 @@ defmodule BlackboexWeb.Components.StatusHelpers do
   @doc """
   Returns CSS classes for process state badges (pending, generating, running, etc.).
   """
-  @spec process_status_classes(String.t()) :: String.t()
+  @spec process_status_classes(String.t() | atom()) :: String.t()
+  def process_status_classes(status) when is_atom(status) and not is_nil(status),
+    do: process_status_classes(Atom.to_string(status))
+
   def process_status_classes("pending"),
     do: "border-warning bg-warning/10 text-warning-foreground"
 

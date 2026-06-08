@@ -6,9 +6,9 @@ defmodule Blackboex.Plans.PlanQueries do
 
   import Ecto.Query, warn: false
 
+  alias Blackboex.AgentConversations.AgentRun
   alias Blackboex.Plans.Plan
   alias Blackboex.Plans.PlanTask
-  alias Blackboex.ProjectConversations.ProjectRun
 
   @active_statuses ~w(approved running)
 
@@ -44,7 +44,7 @@ defmodule Blackboex.Plans.PlanQueries do
 
     base =
       from(p in Plan,
-        join: r in ProjectRun,
+        join: r in AgentRun,
         on: r.id == p.run_id,
         where: r.conversation_id == ^conversation_id,
         order_by: [desc: p.inserted_at],
@@ -61,7 +61,7 @@ defmodule Blackboex.Plans.PlanQueries do
   @spec active_for_conversation(Ecto.UUID.t()) :: Ecto.Query.t()
   def active_for_conversation(conversation_id) do
     from(p in Plan,
-      join: r in ProjectRun,
+      join: r in AgentRun,
       on: r.id == p.run_id,
       where: r.conversation_id == ^conversation_id and p.status in ^@active_statuses,
       limit: 1

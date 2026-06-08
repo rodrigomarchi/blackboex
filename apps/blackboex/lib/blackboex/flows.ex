@@ -98,7 +98,8 @@ defmodule Blackboex.Flows do
   @doc """
   Persists a definition produced by the Flow AI agent. Scoped variant of
   `update_definition/2` that enforces organization ownership before touching
-  the row. Used by `FlowAgent.ChainRunner` after a successful LLM run.
+  the row. Used by `Blackboex.Agents.Adapters.Flow.apply_result/2` after a
+  successful LLM run.
   """
   @spec record_ai_edit(Flow.t(), map(), map()) ::
           {:ok, Flow.t()} | {:error, Ecto.Changeset.t() | :unauthorized}

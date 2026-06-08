@@ -2,7 +2,9 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
   use BlackboexWeb.ConnCase, async: false
   use Oban.Testing, repo: Blackboex.Repo
 
-  alias Blackboex.FlowConversations
+  alias Blackboex.AgentConversations
+  alias Blackboex.Agents.KickoffWorker
+  alias Blackboex.Agents.Topics
 
   @moduletag :liveview
   # Several tests simulate FlowAgent run lifecycle (success/failure broadcasts)
@@ -23,6 +25,39 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
       })
 
     %{org: org, flow: flow}
+  end
+
+  defp flow_subject(flow) do
+    %{
+      type: :flow,
+      id: flow.id,
+      organization_id: flow.organization_id,
+      project_id: flow.project_id
+    }
+  end
+
+  defp seed_active_run(flow, user, run_attrs) do
+    {:ok, conv} = AgentConversations.get_or_create_active_conversation(flow_subject(flow))
+
+    {:ok, run} =
+      AgentConversations.create_run(
+        Map.merge(
+          %{
+            conversation_id: conv.id,
+            subject_type: :flow,
+            subject_id: flow.id,
+            organization_id: flow.organization_id,
+            project_id: flow.project_id,
+            user_id: user.id,
+            run_type: :edit,
+            trigger_message: "seeded",
+            input: %{}
+          },
+          run_attrs
+        )
+      )
+
+    {conv, run}
   end
 
   describe "mount" do
@@ -73,10 +108,11 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
       |> form("form[phx-submit='send_chat']", %{"message" => "   "})
       |> render_submit()
 
-      refute_enqueued(worker: Blackboex.FlowAgent.KickoffWorker)
+      refute_enqueued(worker: KickoffWorker)
     end
 
-    test "valid message enqueues KickoffWorker and shows loading", %{conn: conn, user: user} do
+    test "valid message enqueues the unified KickoffWorker and shows loading",
+         %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
       {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
       view |> element("button", "Agent") |> render_click()
@@ -90,8 +126,12 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
       assert html =~ "create a hello world flow"
 
       assert_enqueued(
-        worker: Blackboex.FlowAgent.KickoffWorker,
-        args: %{"flow_id" => flow.id, "trigger_message" => "create a hello world flow"}
+        worker: KickoffWorker,
+        args: %{
+          "subject_type" => "flow",
+          "subject_id" => flow.id,
+          "trigger_message" => "create a hello world flow"
+        }
       )
     end
 
@@ -113,7 +153,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
   end
 
   describe "handle_info broadcasts" do
-    test "{:run_started} sets chat_loading and subscribes to run topic",
+    test "{:agent_run_started} sets chat_loading and subscribes to run topic",
          %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
       {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
@@ -122,8 +162,8 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
 
       Phoenix.PubSub.broadcast(
         Blackboex.PubSub,
-        "flow_agent:flow:#{flow.id}",
-        {:run_started, %{run_id: run_id, run_type: "generate", flow_id: flow.id}}
+        Topics.subject_topic(:flow, flow.id),
+        {:agent_run_started, %{run_id: run_id, run_type: :generate}}
       )
 
       :timer.sleep(50)
@@ -131,7 +171,8 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
       assert html =~ "Agent thinking"
     end
 
-    test "{:explain_delta} streams markdown into the panel", %{conn: conn, user: user} do
+    test "{:agent_delta, kind: :explain} streams markdown into the panel",
+         %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
       {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
 
@@ -139,16 +180,17 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
 
       Phoenix.PubSub.broadcast(
         Blackboex.PubSub,
-        "flow_agent:flow:#{flow.id}",
-        {:run_started, %{run_id: run_id, run_type: "edit", flow_id: flow.id}}
+        Topics.subject_topic(:flow, flow.id),
+        {:agent_run_started, %{run_id: run_id, run_type: :edit}}
       )
 
       :timer.sleep(50)
 
       Phoenix.PubSub.broadcast(
         Blackboex.PubSub,
-        "flow_agent:run:#{run_id}",
-        {:explain_delta, %{delta: "This flow **validates** events.", run_id: run_id}}
+        Topics.run_topic(run_id),
+        {:agent_delta,
+         %{kind: :explain, delta: "This flow **validates** events.", run_id: run_id}}
       )
 
       :timer.sleep(50)
@@ -158,7 +200,8 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
       assert html =~ "<strong>validates</strong>"
     end
 
-    test "{:definition_delta} appends to the stream view", %{conn: conn, user: user} do
+    test "{:agent_delta, kind: :definition} appends to the stream view",
+         %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
       {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
 
@@ -166,16 +209,16 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
 
       Phoenix.PubSub.broadcast(
         Blackboex.PubSub,
-        "flow_agent:flow:#{flow.id}",
-        {:run_started, %{run_id: run_id, run_type: "generate", flow_id: flow.id}}
+        Topics.subject_topic(:flow, flow.id),
+        {:agent_run_started, %{run_id: run_id, run_type: :generate}}
       )
 
       :timer.sleep(50)
 
       Phoenix.PubSub.broadcast(
         Blackboex.PubSub,
-        "flow_agent:run:#{run_id}",
-        {:definition_delta, %{delta: "{\"version\":\"1.0\"", run_id: run_id}}
+        Topics.run_topic(run_id),
+        {:agent_delta, %{kind: :definition, delta: "{\"version\":\"1.0\"", run_id: run_id}}
       )
 
       :timer.sleep(50)
@@ -183,7 +226,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
       assert html =~ "version"
     end
 
-    test "{:run_completed, kind: :explain} appends assistant message, NO canvas reload",
+    test "{:agent_run_completed, kind: :explain} appends assistant message, NO canvas reload",
          %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
       {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
@@ -198,17 +241,17 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
 
       Phoenix.PubSub.broadcast(
         Blackboex.PubSub,
-        "flow_agent:flow:#{flow.id}",
-        {:run_started, %{run_id: run_id, run_type: "edit", flow_id: flow.id}}
+        Topics.subject_topic(:flow, flow.id),
+        {:agent_run_started, %{run_id: run_id, run_type: :edit}}
       )
 
       :timer.sleep(50)
 
       Phoenix.PubSub.broadcast(
         Blackboex.PubSub,
-        "flow_agent:run:#{run_id}",
-        {:run_completed,
-         %{kind: :explain, answer: "This flow validates the event.", run_id: run_id}}
+        Topics.run_topic(run_id),
+        {:agent_run_completed,
+         %{run_id: run_id, result: %{kind: :explain, answer: "This flow validates the event."}}}
       )
 
       :timer.sleep(80)
@@ -218,7 +261,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
       refute html =~ "Agent thinking"
     end
 
-    test "{:run_completed} updates flow and pushes 'flow_chat:reload_definition'",
+    test "{:agent_run_completed, kind: :edit} updates flow and pushes reload",
          %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
       {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
@@ -227,8 +270,8 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
 
       Phoenix.PubSub.broadcast(
         Blackboex.PubSub,
-        "flow_agent:flow:#{flow.id}",
-        {:run_started, %{run_id: run_id, run_type: "generate", flow_id: flow.id}}
+        Topics.subject_topic(:flow, flow.id),
+        {:agent_run_started, %{run_id: run_id, run_type: :generate}}
       )
 
       :timer.sleep(50)
@@ -242,12 +285,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
             "position" => %{"x" => 50, "y" => 250},
             "data" => %{}
           },
-          %{
-            "id" => "n2",
-            "type" => "end",
-            "position" => %{"x" => 250, "y" => 250},
-            "data" => %{}
-          }
+          %{"id" => "n2", "type" => "end", "position" => %{"x" => 250, "y" => 250}, "data" => %{}}
         ],
         "edges" => [
           %{
@@ -262,8 +300,12 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
 
       Phoenix.PubSub.broadcast(
         Blackboex.PubSub,
-        "flow_agent:run:#{run_id}",
-        {:run_completed, %{run_id: run_id, definition: new_definition, summary: "criei o hello"}}
+        Topics.run_topic(run_id),
+        {:agent_run_completed,
+         %{
+           run_id: run_id,
+           result: %{kind: :edit, definition: new_definition, summary: "criei o hello"}
+         }}
       )
 
       :timer.sleep(80)
@@ -273,7 +315,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
       refute html =~ "Agent thinking"
     end
 
-    test "{:run_failed} shows system message", %{conn: conn, user: user} do
+    test "{:agent_run_failed} shows system message", %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
       {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
 
@@ -281,16 +323,16 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
 
       Phoenix.PubSub.broadcast(
         Blackboex.PubSub,
-        "flow_agent:flow:#{flow.id}",
-        {:run_started, %{run_id: run_id, run_type: "generate", flow_id: flow.id}}
+        Topics.subject_topic(:flow, flow.id),
+        {:agent_run_started, %{run_id: run_id, run_type: :generate}}
       )
 
       :timer.sleep(50)
 
       Phoenix.PubSub.broadcast(
         Blackboex.PubSub,
-        "flow_agent:run:#{run_id}",
-        {:run_failed, %{run_id: run_id, reason: "boom"}}
+        Topics.run_topic(run_id),
+        {:agent_run_failed, %{run_id: run_id, reason: "boom"}}
       )
 
       :timer.sleep(50)
@@ -301,29 +343,12 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
     test "cancel_chat cancels the active durable run and shows a stable message",
          %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
-
-      {:ok, conv} =
-        FlowConversations.get_or_create_active_conversation(
-          flow.id,
-          flow.organization_id,
-          flow.project_id
-        )
-
-      {:ok, run} =
-        FlowConversations.create_run(%{
-          conversation_id: conv.id,
-          flow_id: flow.id,
-          organization_id: flow.organization_id,
-          user_id: user.id,
-          run_type: "edit",
-          status: "running",
-          trigger_message: "cancel me",
-          definition_before: %{}
-        })
+      {_conv, run} = seed_active_run(flow, user, %{trigger_message: "cancel me"})
+      {:ok, _} = AgentConversations.mark_run_running(run)
 
       {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
 
-      send(view.pid, {:run_started, %{run_id: run.id, run_type: "edit", flow_id: flow.id}})
+      send(view.pid, {:agent_run_started, %{run_id: run.id, run_type: :edit}})
 
       assert render(view) =~ "Agent thinking"
       assert has_element?(view, ~s(button[phx-click="cancel_chat"]))
@@ -335,7 +360,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
 
       refute html =~ "Agent thinking"
       assert html =~ "Agent run canceled."
-      assert FlowConversations.get_run!(run.id).status == "canceled"
+      assert AgentConversations.get_run!(run.id).status == :cancelled
     end
   end
 
@@ -366,31 +391,10 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
   end
 
   describe "new_chat" do
-    test "archives current conversation and clears messages",
-         %{conn: conn, user: user} do
+    test "archives current conversation and clears messages", %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
-
-      # Seed a conversation with one run + one user message event.
-      {:ok, conv} =
-        FlowConversations.get_or_create_active_conversation(
-          flow.id,
-          flow.organization_id,
-          flow.project_id
-        )
-
-      {:ok, run} =
-        FlowConversations.create_run(%{
-          conversation_id: conv.id,
-          flow_id: flow.id,
-          organization_id: flow.organization_id,
-          user_id: user.id,
-          run_type: "edit",
-          status: "completed",
-          trigger_message: "oi"
-        })
-
-      {:ok, _} =
-        FlowConversations.append_event(run, %{event_type: "user_message", content: "oi"})
+      {_conv, run} = seed_active_run(flow, user, %{run_type: :edit, trigger_message: "oi"})
+      {:ok, _} = AgentConversations.append_event(run, %{event_type: :user_message, content: "oi"})
 
       {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
       view |> element("button", "Agent") |> render_click()
@@ -399,8 +403,8 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
       # Clicking "New conversation" archives the current thread.
       view |> element("button", "New conversation") |> render_click()
 
-      # Old active conversation is archived
-      refute FlowConversations.get_active_conversation(flow.id)
+      # Old active conversation is archived (no active conversation remains).
+      refute AgentConversations.get_active_conversation(flow_subject(flow))
     end
   end
 end

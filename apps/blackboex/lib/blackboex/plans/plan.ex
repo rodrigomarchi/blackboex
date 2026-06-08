@@ -39,7 +39,7 @@ defmodule Blackboex.Plans.Plan do
     field :failure_reason, :string
 
     belongs_to :project, Blackboex.Projects.Project
-    belongs_to :run, Blackboex.ProjectConversations.ProjectRun
+    belongs_to :run, Blackboex.AgentConversations.AgentRun
     belongs_to :parent_plan, Blackboex.Plans.Plan
 
     belongs_to :approved_by_user, Blackboex.Accounts.User,

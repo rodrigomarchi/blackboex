@@ -42,6 +42,8 @@ Facade: `Blackboex.Flows` (`flows.ex`). All web/worker code calls through this f
 - **Organization scoping**: Always use `org_id` in lookups — never expose cross-org data
 - **Slug uniqueness**: Per project, auto-generated from name
 - **Definition as opaque JSONB**: Server does not validate Drawflow internal structure
+- **Tenant coherence (DB-enforced)**: `flow.organization_id` must equal its project's `organization_id` — composite FK `(project_id, organization_id) → projects(id, organization_id)` (`flows_project_id_fkey`, `match: :full`). `changeset/2` declares `foreign_key_constraint(:project_id)` so violations return `{:error, changeset}`. Locked by `Blackboex.Tenancy.CompositeTenantFkTest`.
+- **Status CHECK (DB backstop)**: `flows_status_check` mirrors `@valid_statuses` (`draft`/`active`/`archived`) alongside `validate_inclusion/3`; a raw out-of-range write raises `Ecto.ConstraintError` (`type: :check`). Locked by `Blackboex.Tenancy.EnumCheckConstraintsTest`.
 
 
 ## Web Layer

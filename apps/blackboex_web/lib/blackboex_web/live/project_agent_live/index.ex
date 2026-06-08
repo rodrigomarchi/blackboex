@@ -5,8 +5,8 @@ defmodule BlackboexWeb.ProjectAgentLive.Index do
   The whole interaction (describe goal, review plan, approve, watch
   execution, recover from partial) lives inside a single conversational
   timeline rendered by `BlackboexWeb.Components.Editor.ProjectAgentChatPanel`.
-  Events are persisted as `ProjectEvent` rows by the backend workers and
-  streamed into the UI via PubSub.
+  Events are persisted as unified `AgentEvent` rows (subject `:project`) by the
+  backend workers and streamed into the UI via PubSub.
 
   Plan approval and "Continue from where you stopped" are inline rich
   cards inside the chat — there is no separate form / editor view.
@@ -37,11 +37,11 @@ defmodule BlackboexWeb.ProjectAgentLive.Index do
 
   import BlackboexWeb.Components.Editor.ProjectAgentChatPanel
 
+  alias Blackboex.AgentConversations
   alias Blackboex.Features
   alias Blackboex.LLM
   alias Blackboex.Plans
   alias Blackboex.ProjectAgent
-  alias Blackboex.ProjectConversations
   alias BlackboexWeb.Components.Editor.ProjectAgentChatPanel
 
   @impl true
@@ -64,7 +64,9 @@ defmodule BlackboexWeb.ProjectAgentLive.Index do
           Phoenix.PubSub.subscribe(Blackboex.PubSub, project_topic(project.id))
         end
 
-        active_conv = ProjectConversations.get_active_conversation(project.id)
+        active_conv =
+          AgentConversations.get_active_conversation(%{type: :project, id: project.id})
+
         plan = plan_for_active_conversation(active_conv)
         socket = subscribe_to_plan(socket, plan)
 
@@ -256,7 +258,7 @@ defmodule BlackboexWeb.ProjectAgentLive.Index do
   # Plan lookup is scoped to the *active* conversation so that starting a new
   # chat (which archives the active conversation) returns nil even though older
   # plans linger in the DB.
-  @spec plan_for_active_conversation(ProjectConversations.ProjectConversation.t() | nil) ::
+  @spec plan_for_active_conversation(AgentConversations.AgentConversation.t() | nil) ::
           Plans.Plan.t() | nil
   defp plan_for_active_conversation(nil), do: nil
 
@@ -268,7 +270,7 @@ defmodule BlackboexWeb.ProjectAgentLive.Index do
       end
   end
 
-  # The chat timeline is sourced from `ProjectEvent` rows. The most
+  # The chat timeline is sourced from `AgentEvent` rows. The most
   # recent (or active) plan's `run_id` anchors which run we read events
   # from; if no plan exists, we read events from the latest run on the
   # latest active conversation.
@@ -334,17 +336,17 @@ defmodule BlackboexWeb.ProjectAgentLive.Index do
 
   @spec load_events(Blackboex.Projects.Project.t(), Plans.Plan.t() | nil) :: [map()]
   defp load_events(_project, %Plans.Plan{run_id: run_id}) when is_binary(run_id) do
-    ProjectConversations.list_events(run_id)
+    AgentConversations.list_events(run_id)
   end
 
   defp load_events(project, _plan) do
-    case ProjectConversations.get_active_conversation(project.id) do
+    case AgentConversations.get_active_conversation(%{type: :project, id: project.id}) do
       nil ->
         []
 
       conv ->
-        case ProjectConversations.list_runs(conv.id) do
-          [%{id: run_id} | _] -> ProjectConversations.list_events(run_id)
+        case AgentConversations.list_runs(conv.id) do
+          [%{id: run_id} | _] -> AgentConversations.list_events(run_id)
           _ -> []
         end
     end
@@ -352,8 +354,8 @@ defmodule BlackboexWeb.ProjectAgentLive.Index do
 
   @spec refresh_plan_from_assign(Phoenix.LiveView.Socket.t()) :: Plans.Plan.t() | nil
   defp refresh_plan_from_assign(%{assigns: %{plan: nil, project: project}}) do
-    project.id
-    |> ProjectConversations.get_active_conversation()
+    %{type: :project, id: project.id}
+    |> AgentConversations.get_active_conversation()
     |> plan_for_active_conversation()
   end
 
@@ -446,7 +448,14 @@ defmodule BlackboexWeb.ProjectAgentLive.Index do
   defp do_new_chat(socket) do
     project = socket.assigns.project
 
-    case ProjectConversations.start_new_conversation(project.id, project.organization_id) do
+    subject = %{
+      type: :project,
+      id: project.id,
+      organization_id: project.organization_id,
+      project_id: project.id
+    }
+
+    case AgentConversations.start_new_conversation(subject) do
       {:ok, _new_conv} ->
         {:noreply,
          socket
@@ -455,7 +464,7 @@ defmodule BlackboexWeb.ProjectAgentLive.Index do
 
       {:error, reason} ->
         require Logger
-        Logger.warning("ProjectConversations.start_new_conversation failed: #{inspect(reason)}")
+        Logger.warning("AgentConversations.start_new_conversation failed: #{inspect(reason)}")
         {:noreply, put_flash(socket, :error, "Could not start a new chat.")}
     end
   end

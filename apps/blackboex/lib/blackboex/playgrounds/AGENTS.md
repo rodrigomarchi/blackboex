@@ -57,7 +57,7 @@ Interactive single-cell Elixir REPL within projects for code experimentation.
 - **Slug**: Auto-generated from name with nanoid hash, immutable after creation
 - **Code validation**: Max 256KB (262,144 chars)
 - **`last_output` validation**: Max 64KB (65,536 chars)
-- **Denormalized `organization_id`**: Follows project-scoped entity convention
+- **Denormalized `organization_id`**: Follows project-scoped entity convention. Tenant coherence is DB-enforced by a composite FK `(project_id, organization_id) → projects(id, organization_id)` (`playgrounds_project_id_fkey`, `match: :full`); `changeset/2` declares `foreign_key_constraint(:project_id)`. Locked by `Blackboex.Tenancy.CompositeTenantFkTest`.
 - Managed sample playgrounds store `sample_uuid` and `sample_manifest_version`; `Blackboex.Samples.Manifest` is the source of truth.
 
 ## Policy Rules
@@ -80,7 +80,7 @@ Defined in `Blackboex.Policy` under `object :playground`:
 ## AI Edits
 
 `record_ai_edit(playground, new_code, code_before)` is the transactional hand-off from
-`Blackboex.PlaygroundAgent.ChainRunner` into this context. Inside a single `Repo.transaction`
+`Blackboex.Agents.Adapters.Playground.apply_result/2` into this context. Inside a single `Repo.transaction`
 it creates a `PlaygroundExecution` with `status: "ai_snapshot"` and `code_snapshot: code_before`
 (so the history sidebar can revert), then updates `playground.code` to `new_code`. Either both
 changes land or both roll back. The execution appears in the standard history list alongside

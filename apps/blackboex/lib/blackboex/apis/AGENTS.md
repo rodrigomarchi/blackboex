@@ -45,7 +45,7 @@ draft ──→ compiled ──→ published ──→ compiled  (unpublish)
 
 `generation_status` is orthogonal: `generating | complete | error`. Set by `Agent` context, not `Apis`.
 
-**No PubSub in Apis context.** PubSub is driven by `Agent.Session` on `"run:#{run_id}"`.
+**No PubSub in Apis context.** PubSub is driven by the unified `Blackboex.Agents` runtime (`Adapters.Api.PipelineBridge`) on the run topic `agent:run:#{run_id}` (`Blackboex.Agents.Topics`).
 
 ## Key Schemas
 
@@ -131,6 +131,8 @@ Org-level aggregated queries. `get_org_summary/1`, `list_apis_with_stats/2`, `se
 7. `InvocationLog` is append-only. Never `Repo.update` a log record.
 8. API edit proposal acceptance/rejection must leave a durable conversation event with proposal, user, organization, project, API, and version id when applicable.
 9. Accepting an edit proposal for a compiled or published API must compile the proposed source overlay before writing live files, keep published APIs published, and register the accepted runtime for both legacy and project-scoped API routes.
+10. `api.organization_id` must equal its project's `organization_id`. Enforced at the app level by `ensure_project_in_org/2` (used by `create_api`/`move_api`) and at the DB level by a composite FK `(project_id, organization_id) → projects(id, organization_id)` (`apis_project_id_fkey`, `match: :full`). `changeset/2` declares `foreign_key_constraint(:project_id)`, so a tenant-incoherent insert returns `{:error, changeset}` instead of raising. Never drop the composite FK back to a plain `project_id` reference. Locked by `Blackboex.Tenancy.CompositeTenantFkTest`.
+11. `status`/`method`/`template_type`/`visibility` are guarded by DB CHECK constraints (`apis_status_check`, `apis_method_check`, `apis_template_type_check`, `apis_visibility_check`) mirroring the `@valid_*` lists, in addition to the changeset's `validate_inclusion/3`. A raw write (admin/eval) with an out-of-range value raises `Ecto.ConstraintError` (`type: :check`). Keep the CHECK values in sync with `@valid_*` when adding enum values. Locked by `Blackboex.Tenancy.EnumCheckConstraintsTest`.
 
 ## Testing
 

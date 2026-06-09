@@ -44,8 +44,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
           </.button>
           <div
             :if={!@selected_execution}
-            class="flex size-7 items-center justify-center rounded-lg"
-            style="background: #0ea5e915; color: #0ea5e9"
+            class="flex size-7 items-center justify-center rounded-lg bg-sky-500/10 text-sky-500"
           >
             <.icon name="hero-clock" class="size-3.5" />
           </div>

@@ -2,7 +2,7 @@
        e2e e2e.stress e2e.full-stress \
        test test.unit test.integration test.liveview test.all test.cover test.cover.all \
        test.domain test.web test.failed test.file test.line test.seed test.js test.js.watch \
-       lint lint.js lint.js.fix format format.check credo dialyzer precommit compile \
+       lint lint.js lint.js.fix lint.styles lint.bundle audit.styles format format.check credo dialyzer precommit compile \
        ci ci.quick \
        assets.setup assets.build assets.deploy \
        clean clean.deps clean.build clean.all \
@@ -146,7 +146,7 @@ e2e.full-stress: ## Run all flows in parallel max stress (requires make stress-s
 	ulimit -n 65536 && DISABLE_CODE_RELOAD=true DB_POOL_SIZE=200 mix run apps/blackboex/priv/scripts/e2e_flows.exs -- --full-stress --requests 200 --concurrency 50
 
 # ── Static Analysis ───────────────────────────────────────────────────
-lint: format.check credo dialyzer lint.js ## Run all static analysis checks
+lint: format.check credo dialyzer lint.js lint.styles lint.bundle ## Run all static analysis checks
 
 format: ## Auto-format all source files
 	mix format
@@ -169,6 +169,15 @@ lint.js: ## Run ESLint + Prettier check on JS
 lint.js.fix: ## Auto-fix ESLint + Prettier issues
 	npm run lint:fix --prefix $(WEB_APP)/assets
 	npm run format --prefix $(WEB_APP)/assets
+
+lint.styles: ## Enforce the inline-style allowlist (no stray static style= attrs)
+	@mix lint.inline_styles
+
+audit.styles: ## Advisory: report all hardcoded styles worth migrating to CSS/Tailwind
+	@mix audit.styles
+
+lint.bundle: ## Enforce frontend JS bundle size budgets
+	npm run bundle:budget --prefix $(WEB_APP)/assets
 
 precommit: ## Run pre-commit pipeline (compile + format + test)
 	mix precommit

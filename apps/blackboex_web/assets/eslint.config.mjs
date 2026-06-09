@@ -85,4 +85,19 @@ export default [
       },
     },
   },
+  {
+    // Node-side build/lint scripts (CommonJS, not browser modules).
+    files: ["scripts/**/*.cjs"],
+    languageOptions: {
+      sourceType: "commonjs",
+      globals: {
+        ...globals.node,
+      },
+    },
+    rules: {
+      "no-console": "off",
+      "jsdoc/require-file-overview": "off",
+      "jsdoc/require-jsdoc": "off",
+    },
+  },
 ];

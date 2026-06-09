@@ -40,10 +40,7 @@ defmodule BlackboexWeb.Showcase.Sections.RunModal do
           <div class="flex flex-col w-full h-full">
             <div class="flex items-center justify-between border-b px-4 py-3">
               <div class="flex items-center gap-2">
-                <div
-                  class="flex size-7 items-center justify-center rounded-lg"
-                  style="background: #10b98115; color: #10b981"
-                >
+                <div class="flex size-7 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-500">
                   <.icon name="hero-play" class="size-3.5" />
                 </div>
                 <span class="font-semibold text-sm">Test Run</span>

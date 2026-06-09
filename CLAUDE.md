@@ -18,7 +18,10 @@ NEVER commit unless the user explicitly asks for it. Always wait for an instruct
 make setup                     # First-time setup (docker + deps + db)
 make server                    # Dev server (localhost:4000)
 make test                      # Full test suite
-make lint                      # All static analysis (format + credo + dialyzer)
+make lint                      # All static analysis (format + credo + dialyzer + js + inline-styles + bundle)
+make lint.styles               # Enforce inline-style allowlist (no stray static style= attrs)
+make audit.styles              # Advisory: report hardcoded styles worth moving to CSS/Tailwind
+make lint.bundle               # Enforce frontend JS bundle size budgets (gzip)
 make precommit                 # compile + format + test
 
 # Targeted testing

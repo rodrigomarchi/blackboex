@@ -1,0 +1,17 @@
+# Inline Style Allowlist
+# Format: relative/path/from/web_lib:content_snippet
+# Lines starting with # are comments, blank lines are ignored.
+#
+# This list is intentionally EMPTY. Static inline `style="..."` attributes
+# should be moved to a Tailwind utility or a CSS class instead of being
+# allowlisted — the linter exists to keep them out, not to hide them.
+#
+# Only add an entry here for a static inline style that genuinely cannot be a
+# class (e.g. a value required verbatim by a third-party widget). Dynamic
+# styles — `style={expr}` HEEx expressions or `#{}` interpolation — are always
+# allowed and never need an entry.
+#
+# The snippet is matched as a substring of the trimmed line content.
+#
+# A second section, [style-helpers], allowlists `defp *_style` helper
+# functions that build CSS strings (snippet matched the same way).

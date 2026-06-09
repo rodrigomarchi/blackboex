@@ -14,7 +14,7 @@ defmodule BlackboexWeb.Components.Editor.BottomPanel do
   @spec bottom_panel(map()) :: Phoenix.LiveView.Rendered.t()
   def bottom_panel(assigns) do
     ~H"""
-    <div class="flex flex-col border-t bg-card" style="height: 35vh; min-height: 200px;">
+    <div class="flex flex-col border-t bg-card h-[35vh] min-h-[200px]">
       <div class="flex items-center border-b px-2 shrink-0">
         <.underline_tabs
           tabs={bottom_tabs(assigns)}

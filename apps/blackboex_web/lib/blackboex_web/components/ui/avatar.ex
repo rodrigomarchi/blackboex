@@ -23,11 +23,10 @@ defmodule BlackboexWeb.Components.Avatar do
   def avatar_image(assigns) do
     ~H"""
     <img
-      class={classes(["aspect-square h-full w-full", @class])}
+      class={classes(["aspect-square h-full w-full hidden", @class])}
       {@rest}
       phx-update="ignore"
-      style="display:none"
-      onload="this.style.display=''"
+      onload="this.classList.remove('hidden')"
     />
     """
   end

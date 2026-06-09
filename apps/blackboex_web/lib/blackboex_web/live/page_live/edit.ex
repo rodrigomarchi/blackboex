@@ -138,8 +138,7 @@ defmodule BlackboexWeb.PageLive.Edit do
         />
         <aside
           id="page-chat-sidebar"
-          class="border-l shrink-0 overflow-hidden"
-          style="width: var(--page-chat-width, 380px); min-width: 280px; max-width: 600px;"
+          class="border-l shrink-0 overflow-hidden w-[var(--page-chat-width,380px)] min-w-[280px] max-w-[600px]"
         >
           <.agent_chat
             variant={:page}

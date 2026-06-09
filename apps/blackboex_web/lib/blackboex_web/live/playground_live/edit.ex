@@ -801,8 +801,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
             <%!-- Output / Chat tabs --%>
             <div
               id="output-pane"
-              class="shrink-0 overflow-hidden flex flex-col"
-              style="height: var(--playground-output-pane-height, 320px);"
+              class="shrink-0 overflow-hidden flex flex-col h-[var(--playground-output-pane-height,320px)]"
             >
               <div class="shrink-0 bg-zinc-800 border-b border-zinc-700">
                 <.underline_tabs
@@ -851,8 +850,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
           <%!-- Right sidebar: execution history --%>
           <div
             id="history-sidebar"
-            class="shrink-0 overflow-hidden hidden md:block"
-            style="width: var(--playground-history-sidebar-width, 256px);"
+            class="shrink-0 overflow-hidden hidden md:block w-[var(--playground-history-sidebar-width,256px)]"
           >
             <.execution_history
               executions={@executions}

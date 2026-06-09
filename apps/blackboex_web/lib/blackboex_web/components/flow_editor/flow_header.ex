@@ -43,6 +43,7 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
             size="pill"
             phx-click="deactivate_flow"
             class="bg-muted/50 text-muted-foreground hover:bg-accent-orange/15 hover:text-accent-orange transition-colors"
+            data-testid="flow-action-pause"
           >
             <.icon name="hero-pause-circle-mini" class="size-3.5" /> Pause
           </.button>
@@ -55,6 +56,7 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
             size="pill"
             phx-click="activate_flow"
             class="bg-status-completed/15 text-status-completed-foreground hover:bg-status-completed/25 transition-colors"
+            data-testid="flow-action-activate"
           >
             <.icon name="hero-bolt-mini" class="size-3.5" /> Activate
           </.button>
@@ -64,7 +66,10 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
       <div class="flex items-center gap-2">
         <div class="hidden md:flex items-center gap-1 rounded border bg-muted/50 px-2 py-1">
           <.icon name="hero-link-mini" class="size-3.5 text-accent-emerald shrink-0" />
-          <span class="text-2xs text-muted-foreground font-mono truncate max-w-[200px]">
+          <span
+            class="text-2xs text-muted-foreground font-mono truncate max-w-[200px]"
+            data-testid="flow-webhook-url"
+          >
             /webhooks/flows/{@flow.organization_id}/{@flow.project_id}/{@flow.slug}
           </span>
           <.button
@@ -83,16 +88,32 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
           variant={if @chat_open, do: "primary", else: "outline"}
           size="sm"
           phx-click="toggle_chat"
+          data-testid="flow-action-agent"
         >
           <.icon name="hero-sparkles" class="mr-1.5 size-4 text-accent-violet" /> Agent
         </.button>
-        <.button variant="outline" size="sm" phx-click="open_executions_drawer">
+        <.button
+          variant="outline"
+          size="sm"
+          phx-click="open_executions_drawer"
+          data-testid="flow-action-history"
+        >
           <.icon name="hero-clock" class="mr-1.5 size-4 text-accent-sky" /> History
         </.button>
-        <.button variant="outline" size="sm" phx-click="open_run_drawer">
+        <.button
+          variant="outline"
+          size="sm"
+          phx-click="open_run_drawer"
+          data-testid="flow-action-run"
+        >
           <.icon name="hero-play" class="mr-1.5 size-4 text-accent-emerald" /> Run
         </.button>
-        <.button variant="outline" size="sm" phx-click="request_json_preview">
+        <.button
+          variant="outline"
+          size="sm"
+          phx-click="request_json_preview"
+          data-testid="flow-action-json"
+        >
           <.icon name="hero-code-bracket" class="mr-1.5 size-4 text-accent-violet" /> JSON
         </.button>
         <.button
@@ -100,6 +121,7 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
           size="sm"
           phx-click="request_save"
           disabled={@saving}
+          data-testid="flow-action-save"
         >
           <%= if @saving do %>
             <.icon name="hero-arrow-path" class="mr-1.5 size-4 animate-spin" /> Saving...

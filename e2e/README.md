@@ -18,6 +18,10 @@ The headed/headless/UI targets reset the dedicated `blackboex_e2e` database
 before running. That keeps the first-run onboarding wizard reachable and avoids
 polluting dev or test data.
 
+Full headed/headless runs execute `@feature:onboarding` first, then run the
+remaining features. This keeps the first-run setup scenario independent from
+workspace-seeding features such as pages, playgrounds, and flows.
+
 ## Running By Feature
 
 Feature runs use `@feature:<name>` tags in spec titles. Specs are grouped by
@@ -27,6 +31,7 @@ feature grow across multiple spec files while keeping one stable command.
 ```bash
 make e2e.browser.feature FEATURE=pages
 make e2e.browser.feature FEATURE=playgrounds
+make e2e.browser.feature FEATURE=flows
 make e2e.browser.feature.headed FEATURE=playgrounds
 make e2e.browser.feature.reset FEATURE=onboarding
 ```

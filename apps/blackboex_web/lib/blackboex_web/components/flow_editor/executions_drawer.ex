@@ -29,7 +29,10 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
     assigns = assign(assigns, width_class: width_class)
 
     ~H"""
-    <aside class={"flex shrink-0 flex-col border-l bg-card animate-in slide-in-from-right duration-200 #{@width_class} transition-[width] ease-in-out"}>
+    <aside
+      class={"flex shrink-0 flex-col border-l bg-card animate-in slide-in-from-right duration-200 #{@width_class} transition-[width] ease-in-out"}
+      data-testid="flow-executions-drawer"
+    >
       <%!-- Drawer header --%>
       <div class="flex items-center justify-between border-b px-4 py-3">
         <div class="flex items-center gap-2">
@@ -113,6 +116,9 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
       <button
         :for={exec <- @executions}
         type="button"
+        data-testid="flow-execution-row"
+        data-execution-id={exec.id}
+        data-execution-status={exec.status}
         class="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-muted/30 transition-colors text-left"
         phx-click="select_execution"
         phx-value-id={exec.id}
@@ -150,7 +156,11 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
     <div class="p-3 space-y-3">
       <%!-- Status summary --%>
       <div class="flex flex-wrap items-center gap-1.5">
-        <.badge variant="status" class={"gap-1 #{execution_status_classes(@execution.status)}"}>
+        <.badge
+          variant="status"
+          class={"gap-1 #{execution_status_classes(@execution.status)}"}
+          data-testid="flow-execution-status"
+        >
           <.icon name={status_icon(@execution.status)} class="size-3" />
           {@execution.status}
         </.badge>
@@ -160,6 +170,18 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
         <span class="text-2xs text-muted-foreground/70">
           {format_time(@execution.inserted_at)}
         </span>
+      </div>
+
+      <div :if={@execution.error} data-testid="flow-execution-error">
+        <div class="flex items-center gap-1 mb-1.5">
+          <.icon name="hero-exclamation-circle-mini" class="size-3 text-destructive" />
+          <span class="text-2xs font-medium text-muted-foreground uppercase tracking-wide">
+            Error
+          </span>
+        </div>
+        <div class="rounded border border-destructive/20 bg-destructive/10 px-2.5 py-2 text-xs text-destructive-foreground">
+          {@execution.error}
+        </div>
       </div>
 
       <%!-- Input --%>
@@ -207,6 +229,10 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
             <% meta = node_icon(ne.node_type) %>
             <button
               type="button"
+              data-testid="flow-execution-node-row"
+              data-node-id={ne.node_id}
+              data-node-type={ne.node_type}
+              data-node-status={ne.status}
               class={"w-full flex items-center gap-2 px-3 py-2 hover:bg-muted/30 transition-colors text-left #{if @expanded_node == ne.node_id, do: "bg-muted/20", else: ""}"}
               phx-click="toggle_exec_node"
               phx-value-node-id={ne.node_id}

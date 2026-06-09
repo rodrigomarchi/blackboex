@@ -189,8 +189,8 @@ defmodule BlackboexWeb.FlowLive.Index do
       case result do
         {:ok, flow} ->
           {:noreply,
-           push_navigate(socket,
-             to: ~p"/flows/#{flow.id}/edit"
+           redirect(socket,
+             to: flow_edit_path(socket.assigns.current_scope, flow)
            )}
 
         {:error, :limit_exceeded, details} ->
@@ -216,7 +216,7 @@ defmodule BlackboexWeb.FlowLive.Index do
     ~H"""
     <.page_header icon="hero-arrow-path" icon_class="text-accent-violet" title="Flows">
       <:actions>
-        <.button variant="primary" phx-click="open_create_modal">
+        <.button variant="primary" phx-click="open_create_modal" data-testid="flow-index-create">
           <.icon name="hero-plus" class="mr-2 size-4 text-accent-emerald" /> Create Flow
         </.button>
       </:actions>
@@ -243,7 +243,9 @@ defmodule BlackboexWeb.FlowLive.Index do
           }
         >
           <:actions :if={@search == ""}>
-            <.button variant="primary" phx-click="open_create_modal">Create Flow</.button>
+            <.button variant="primary" phx-click="open_create_modal" data-testid="flow-empty-create">
+              Create Flow
+            </.button>
           </:actions>
         </.empty_state>
       <% else %>
@@ -253,7 +255,7 @@ defmodule BlackboexWeb.FlowLive.Index do
               <.icon_badge icon="hero-arrow-path" color="accent-violet" />
               <div class="min-w-0">
                 <.link
-                  navigate={~p"/flows/#{flow.id}/edit"}
+                  navigate={flow_edit_path(@current_scope, flow)}
                   class="font-medium text-sm hover:underline truncate block"
                 >
                   {flow.name}
@@ -275,7 +277,7 @@ defmodule BlackboexWeb.FlowLive.Index do
           <:action :let={flow}>
             <div class="flex items-center gap-2">
               <.link
-                navigate={~p"/flows/#{flow.id}/edit"}
+                navigate={flow_edit_path(@current_scope, flow)}
                 class="inline-flex items-center link-primary"
               >
                 <.icon name="hero-pencil-square-mini" class="mr-1 size-3" /> Edit
@@ -314,5 +316,16 @@ defmodule BlackboexWeb.FlowLive.Index do
       />
     </.page>
     """
+  end
+
+  defp flow_edit_path(scope, flow) do
+    case scope do
+      %{organization: %{slug: org_slug}, project: %{slug: project_slug}}
+      when is_binary(org_slug) and is_binary(project_slug) ->
+        "/orgs/#{org_slug}/projects/#{project_slug}/flows/#{flow.id}/edit"
+
+      _ ->
+        "/flows/#{flow.id}/edit"
+    end
   end
 end

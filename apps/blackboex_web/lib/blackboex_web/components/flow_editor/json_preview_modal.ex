@@ -16,6 +16,7 @@ defmodule BlackboexWeb.Components.FlowEditor.JsonPreviewModal do
     <div
       class="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
       phx-click="close_json_modal"
+      data-testid="flow-json-modal"
     >
       <div
         class="flex flex-col w-[80vw] h-[80vh] rounded-xl border bg-card shadow-2xl"
@@ -55,6 +56,7 @@ defmodule BlackboexWeb.Components.FlowEditor.JsonPreviewModal do
               variant="ghost-muted"
               size="icon-sm"
               phx-click="close_json_modal"
+              data-testid="flow-json-close"
             >
               <.icon name="hero-x-mark" class="size-5" />
             </.button>

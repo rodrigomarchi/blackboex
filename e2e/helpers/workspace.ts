@@ -13,6 +13,15 @@ export type SeedPlaygroundInput = {
   code?: string;
 };
 
+export type SeedFlowInput = {
+  key?: string;
+  name: string;
+  description?: string;
+  template?: string;
+  definition?: Record<string, unknown>;
+  activate?: boolean;
+};
+
 export type SeededPage = {
   id: string;
   title: string;
@@ -30,6 +39,15 @@ export type SeededPlayground = {
   lastOutput: string | null;
 };
 
+export type SeededFlow = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  status: string;
+  webhookPath: string;
+};
+
 export type SeededWorkspace = {
   email: string;
   password: string;
@@ -37,6 +55,7 @@ export type SeededWorkspace = {
   project: { id: string; name: string; slug: string };
   pages: SeededPage[];
   playgrounds: SeededPlayground[];
+  flows: SeededFlow[];
 };
 
 const repoRoot =
@@ -47,9 +66,11 @@ const repoRoot =
 export function seedWorkspace({
   pages = [],
   playgrounds = [],
+  flows = [],
 }: {
   pages?: SeedPageInput[];
   playgrounds?: SeedPlaygroundInput[];
+  flows?: SeedFlowInput[];
 } = {}): SeededWorkspace {
   const runId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const password = 'test-password-123';
@@ -70,6 +91,7 @@ export function seedWorkspace({
         E2E_PROJECT_NAME: `Pages Project ${runId}`,
         E2E_PAGES: JSON.stringify(pages),
         E2E_PLAYGROUNDS: JSON.stringify(playgrounds),
+        E2E_FLOWS: JSON.stringify(flows),
       },
     },
   );

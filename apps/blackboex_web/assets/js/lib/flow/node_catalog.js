@@ -85,6 +85,14 @@ export function countOutputs(editor, nodeId) {
   return node ? Object.keys(node.outputs).length : 0;
 }
 
+function escapeAttr(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
 /**
  * Renders the HTML body Drawflow stores for a node.
  *
@@ -99,7 +107,10 @@ export function countOutputs(editor, nodeId) {
  */
 export function buildNodeHTML(type, outputs, data) {
   const cfg = nodeConfig[type];
-  if (!cfg) return `<div class="df-node"><strong>${type}</strong></div>`;
+  const safeType = escapeAttr(type);
+  if (!cfg) {
+    return `<div class="df-node" data-testid="flow-canvas-node" data-node-type="${safeType}"><strong>${type}</strong></div>`;
+  }
 
   const name = (data && data.name) || cfg.label;
 
@@ -112,7 +123,7 @@ export function buildNodeHTML(type, outputs, data) {
       </div>`
       : "";
 
-  return `<div class="df-node" style="--node-color: ${cfg.color}">
+  return `<div class="df-node" data-testid="flow-canvas-node" data-node-type="${safeType}" style="--node-color: ${cfg.color}">
     <div class="df-node-header">
       <div class="df-node-icon-wrap" style="background: ${cfg.color}15; color: ${cfg.color}">
         ${cfg.icon}

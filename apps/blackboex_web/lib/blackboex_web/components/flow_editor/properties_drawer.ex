@@ -34,7 +34,12 @@ defmodule BlackboexWeb.Components.FlowEditor.PropertiesDrawer do
     assigns = assign(assigns, json: json)
 
     ~H"""
-    <aside class="flex w-96 shrink-0 flex-col border-l bg-card animate-in slide-in-from-right duration-200">
+    <aside
+      class="flex w-96 shrink-0 flex-col border-l bg-card animate-in slide-in-from-right duration-200"
+      data-testid="flow-properties-drawer"
+      data-node-id={@node.id}
+      data-node-type={@node.type}
+    >
       <div class="flex items-center justify-between border-b px-4 py-3">
         <div class="flex items-center gap-2">
           <div class="flex size-7 items-center justify-center rounded-lg bg-accent-violet/10 text-accent-violet">
@@ -64,7 +69,12 @@ defmodule BlackboexWeb.Components.FlowEditor.PropertiesDrawer do
     assigns = assign(assigns, width_class: width_class)
 
     ~H"""
-    <aside class={"flex shrink-0 flex-col border-l bg-card animate-in slide-in-from-right duration-200 #{@width_class} transition-[width] ease-in-out"}>
+    <aside
+      class={"flex shrink-0 flex-col border-l bg-card animate-in slide-in-from-right duration-200 #{@width_class} transition-[width] ease-in-out"}
+      data-testid="flow-properties-drawer"
+      data-node-id={@node.id}
+      data-node-type={@node.type}
+    >
       <%!-- Drawer header --%>
       <div class="flex items-center justify-between border-b px-4 py-3">
         <div class="flex items-center gap-2">

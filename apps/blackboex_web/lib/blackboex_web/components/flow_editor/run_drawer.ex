@@ -24,7 +24,10 @@ defmodule BlackboexWeb.Components.FlowEditor.RunDrawer do
 
   def run_drawer(assigns) do
     ~H"""
-    <aside class="flex w-96 shrink-0 flex-col border-l bg-card animate-in slide-in-from-right duration-200">
+    <aside
+      class="flex w-96 shrink-0 flex-col border-l bg-card animate-in slide-in-from-right duration-200"
+      data-testid="flow-run-drawer"
+    >
       <%!-- Drawer header --%>
       <div class="flex items-center justify-between border-b px-4 py-3">
         <div class="flex items-center gap-2">
@@ -58,6 +61,7 @@ defmodule BlackboexWeb.Components.FlowEditor.RunDrawer do
           phx-click="execute_test_run"
           disabled={@running}
           class="w-full"
+          data-testid="flow-run-execute"
         >
           <%= if @running do %>
             <.icon name="hero-arrow-path" class="mr-1.5 size-4 animate-spin" /> Running...

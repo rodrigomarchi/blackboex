@@ -192,10 +192,12 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           Name each output branch (one per line)
         </p>
         <.inline_textarea
+          name="branch_labels"
           value={format_branch_labels(@data["branch_labels"])}
           rows="4"
           placeholder="Success\nError\nDefault"
           class="text-xs leading-relaxed"
+          data-testid="flow-prop-branch_labels"
           phx-blur="update_node_data"
           phx-value-field="branch_labels"
         />
@@ -485,6 +487,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           name="flow_id"
           value={@data["flow_id"]}
           options={[{"Select a flow...", ""} | Enum.map(@org_flows, &{&1.name, &1.id})]}
+          data-testid="flow-prop-flow_id"
           phx-change="select_sub_flow"
         />
       </div>
@@ -867,9 +870,11 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
     <div>
       <.field_label icon={@icon} icon_color={@icon_color}>{@label}</.field_label>
       <.inline_textarea
+        name={@field}
         value={@value}
         rows="3"
         placeholder={@placeholder}
+        data-testid={"flow-prop-#{@field}"}
         phx-blur="update_node_data"
         phx-value-field={@field}
       />
@@ -882,9 +887,11 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
     <div>
       <.field_label icon={@icon} icon_color={@icon_color}>{@label}</.field_label>
       <.inline_input
+        name={@field}
         type={@type}
         value={@value}
         placeholder={@placeholder}
+        data-testid={"flow-prop-#{@field}"}
         phx-blur="update_node_data"
         phx-value-field={@field}
       />
@@ -901,15 +908,15 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
 
   def prop_select(assigns) do
     ~H"""
-    <div>
+    <form phx-change="update_node_data">
       <.field_label icon={@icon} icon_color={@icon_color}>{@label}</.field_label>
       <.inline_select
+        name={@field}
         options={@options}
         value={@value}
-        phx-change="update_node_data"
-        phx-value-field={@field}
+        data-testid={"flow-prop-#{@field}"}
       />
-    </div>
+    </form>
     """
   end
 

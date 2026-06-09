@@ -1,0 +1,280 @@
+import { expect, Locator, Page } from '@playwright/test';
+import { SeededFlow, SeededWorkspace } from '../helpers/workspace';
+
+export class FlowEditorPage {
+  readonly page: Page;
+  readonly root: Locator;
+  readonly canvas: Locator;
+  readonly palette: Locator;
+  readonly runDrawer: Locator;
+  readonly executionsDrawer: Locator;
+  readonly jsonModal: Locator;
+  readonly propertiesDrawer: Locator;
+
+  constructor(page: Page) {
+    this.page = page;
+    this.root = page.getByTestId('flow-editor');
+    this.canvas = page.getByTestId('flow-canvas');
+    this.palette = page.getByTestId('flow-node-palette');
+    this.runDrawer = page.getByTestId('flow-run-drawer');
+    this.executionsDrawer = page.getByTestId('flow-executions-drawer');
+    this.jsonModal = page.getByTestId('flow-json-modal');
+    this.propertiesDrawer = page.getByTestId('flow-properties-drawer');
+  }
+
+  projectFlowsPath(workspace: SeededWorkspace) {
+    return `/orgs/${workspace.org.slug}/projects/${workspace.project.slug}/flows`;
+  }
+
+  flowEditPath(workspace: SeededWorkspace, flowId: string) {
+    return `${this.projectFlowsPath(workspace)}/${flowId}/edit`;
+  }
+
+  async openFlowsIndex(workspace: SeededWorkspace) {
+    await this.page.goto(this.projectFlowsPath(workspace));
+    await expect(
+      this.page.getByRole('heading', { name: 'Flows', exact: true }),
+    ).toBeVisible();
+  }
+
+  async openFlow(workspace: SeededWorkspace, flow: SeededFlow) {
+    await this.page.goto(this.flowEditPath(workspace, flow.id));
+    await this.waitForEditor();
+  }
+
+  async createBlankFlow(workspace: SeededWorkspace, name: string) {
+    await this.openFlowsIndex(workspace);
+    await this.page.getByTestId('flow-index-create').click();
+    await this.page.locator('button[phx-value-mode="blank"]').first().click();
+    await this.page.locator('input[name="name"]').fill(name);
+    await this.page.getByTestId('flow-create-submit').click();
+    await expect(this.page).toHaveURL(/\/flows\/[^/]+\/edit$/);
+    await this.waitForEditor();
+    await expect(this.page.getByRole('heading', { name })).toBeVisible();
+  }
+
+  async waitForEditor() {
+    await expect(this.root).toBeVisible();
+    await expect(this.canvas).toBeVisible();
+    await expect(this.palette).toBeVisible();
+  }
+
+  async expectPaletteNodeTypes(nodeTypes: readonly string[]) {
+    for (const nodeType of nodeTypes) {
+      await expect(
+        this.palette.getByTestId(`flow-palette-node-${nodeType}`),
+      ).toBeVisible();
+    }
+  }
+
+  async expectCanvasNodeLabels(labels: readonly string[]) {
+    for (const label of labels) {
+      await expect(
+        this.canvas
+          .locator('[data-testid="flow-canvas-node"]')
+          .filter({ hasText: label }),
+      ).toBeVisible();
+    }
+  }
+
+  async addNodeFromPalette(nodeType: string, position: { x: number; y: number }) {
+    const existingCount = await this.canvas
+      .locator(`[data-testid="flow-canvas-node"][data-node-type="${nodeType}"]`)
+      .count();
+
+    await this.palette
+      .getByTestId(`flow-palette-node-${nodeType}`)
+      .dragTo(this.canvas, { targetPosition: position });
+
+    await expect(
+      this.canvas.locator(
+        `[data-testid="flow-canvas-node"][data-node-type="${nodeType}"]`,
+      ),
+    ).toHaveCount(existingCount + 1);
+  }
+
+  async connectNodes(
+    sourceType: string,
+    targetType: string,
+    sourceLabel?: string,
+    targetLabel?: string,
+  ) {
+    const source = await this.drawflowNode(sourceType, sourceLabel).last();
+    const target = await this.drawflowNode(targetType, targetLabel).last();
+    const output = source.locator('.outputs .output.output_1').first();
+    const input = target.locator('.inputs .input.input_1').first();
+
+    await expect(output).toBeVisible();
+    await expect(input).toBeVisible();
+
+    const outputBox = await output.boundingBox();
+    const inputBox = await input.boundingBox();
+    if (!outputBox || !inputBox) {
+      throw new Error(`Could not locate ports for ${sourceType} -> ${targetType}.`);
+    }
+
+    const start = {
+      x: outputBox.x + outputBox.width / 2,
+      y: outputBox.y + outputBox.height / 2,
+    };
+    const end = {
+      x: inputBox.x + inputBox.width / 2,
+      y: inputBox.y + inputBox.height / 2,
+    };
+
+    await this.page.mouse.move(start.x, start.y);
+    await this.page.mouse.down();
+    await this.page.mouse.move(end.x, end.y, { steps: 12 });
+    await this.page.mouse.up();
+    await this.page.waitForTimeout(250);
+  }
+
+  async selectCanvasNode(nodeType: string, label?: string) {
+    const node = this.canvasNode(nodeType, label).first();
+    await expect(node).toBeVisible();
+    await node.click();
+    await expect(this.propertiesDrawer).toBeVisible();
+    await expect(this.propertiesDrawer).toHaveAttribute('data-node-type', nodeType);
+  }
+
+  async setTextProperty(field: string, value: string) {
+    const control = this.propertiesDrawer.getByTestId(`flow-prop-${field}`);
+    await expect(control).toBeVisible();
+    await control.click();
+    await control.fill(value);
+    await this.propertiesDrawer.click({ position: { x: 12, y: 12 } });
+    await this.page.waitForTimeout(300);
+  }
+
+  async setSelectProperty(field: string, value: string) {
+    const control = this.propertiesDrawer.getByTestId(`flow-prop-${field}`);
+    await expect(control).toBeVisible();
+    await control.selectOption(value);
+    await control.evaluate((element, nextValue) => {
+      const select = element as HTMLSelectElement;
+      select.value = nextValue;
+      select.dispatchEvent(new Event('input', { bubbles: true }));
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }, value);
+    await this.propertiesDrawer.click({ position: { x: 12, y: 12 } });
+    await this.page.waitForTimeout(250);
+  }
+
+  async setCodeProperty(field: string, value: string) {
+    const editor = this.propertiesDrawer.locator(
+      `[id^="code-editor-"][id$="-${field}"] .cm-content[contenteditable="true"]`,
+    );
+    await expect(editor).toBeVisible();
+    await editor.click();
+    await this.page.keyboard.press('ControlOrMeta+A');
+    await this.page.keyboard.press('Backspace');
+    await this.page.keyboard.insertText(value);
+    await expect(editor).toContainText(value.split('\n')[0]);
+    await this.propertiesDrawer.click({ position: { x: 12, y: 12 } });
+    await this.page.waitForTimeout(400);
+  }
+
+  async selectPropertiesTab(label: string) {
+    await this.propertiesDrawer.getByRole('button', { name: label }).click();
+    await this.page.waitForTimeout(150);
+  }
+
+  async openJsonPreview() {
+    await this.page.getByTestId('flow-action-json').click();
+    await expect(this.jsonModal).toBeVisible();
+  }
+
+  async jsonPreviewValue() {
+    const value = await this.page
+      .locator('#code-editor-json-preview')
+      .getAttribute('data-value');
+
+    if (!value) throw new Error('JSON preview did not expose a data-value.');
+    return value;
+  }
+
+  async closeJsonPreview() {
+    await this.page.getByTestId('flow-json-close').click();
+    await expect(this.jsonModal).toBeHidden();
+  }
+
+  async saveDefinition() {
+    await this.page.getByTestId('flow-action-save').click();
+    await expect(this.page.getByText('Saved', { exact: true })).toBeVisible();
+  }
+
+  async runFromDrawer(input: Record<string, unknown>) {
+    await this.dismissFlashes();
+    await this.page.getByTestId('flow-action-run').click();
+    await expect(this.runDrawer).toBeVisible();
+    await this.replaceRunInput(input);
+    await this.page.getByTestId('flow-run-execute').click();
+    await expect(this.executionsDrawer).toBeVisible({ timeout: 30_000 });
+    await expect(this.page).toHaveURL(/\/flows\/[^/]+\/edit\?execution=/);
+  }
+
+  async replaceRunInput(input: Record<string, unknown> | string) {
+    const value = typeof input === 'string' ? input : JSON.stringify(input, null, 2);
+    const editor = this.page.locator(
+      '#run-drawer-input .cm-content[contenteditable="true"]',
+    );
+    await editor.click();
+    await this.page.keyboard.press('ControlOrMeta+A');
+    await this.page.keyboard.press('Backspace');
+    await this.page.keyboard.insertText(value);
+    await expect(editor).toContainText(value.split('\n')[0]);
+    await this.page.locator('body').click({ position: { x: 5, y: 5 } });
+    await this.page.waitForTimeout(250);
+  }
+
+  async openHistory() {
+    await this.page.getByTestId('flow-action-history').click();
+    await expect(this.executionsDrawer).toBeVisible();
+  }
+
+  async selectFirstExecution() {
+    const firstRow = this.executionsDrawer.getByTestId('flow-execution-row').first();
+    await expect(firstRow).toBeVisible();
+    await firstRow.click();
+    await expect(this.executionsDrawer).toContainText('Execution');
+  }
+
+  async expectExecutionStatus(status: string) {
+    await expect(
+      this.executionsDrawer.getByTestId('flow-execution-status'),
+    ).toContainText(status);
+  }
+
+  async expectTimelineNodes(labels: readonly string[]) {
+    for (const label of labels) {
+      await expect(
+        this.executionsDrawer
+          .getByTestId('flow-execution-node-row')
+          .filter({ hasText: label }),
+      ).toBeVisible();
+    }
+  }
+
+  private canvasNode(nodeType: string, label?: string) {
+    let locator = this.canvas.locator(
+      `[data-testid="flow-canvas-node"][data-node-type="${nodeType}"]`,
+    );
+    if (label) locator = locator.filter({ hasText: label });
+    return locator;
+  }
+
+  private drawflowNode(nodeType: string, label?: string) {
+    let locator = this.canvas.locator(`.drawflow-node.${nodeType}`);
+    if (label) locator = locator.filter({ hasText: label });
+    return locator;
+  }
+
+  private async dismissFlashes() {
+    const flashes = this.page.locator('#flash-group [role="alert"]');
+    const count = await flashes.count();
+    for (let index = 0; index < count; index += 1) {
+      const flash = flashes.nth(index);
+      if (await flash.isVisible()) await flash.click();
+    }
+  }
+}

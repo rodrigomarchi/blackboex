@@ -66,13 +66,23 @@ Facade: `Blackboex.Flows` (`flows.ex`). All web/worker code calls through this f
 |--------|----|-------------|
 | `Samples.FlowTemplates.HelloWorld` | `hello_world` | Contact Router — 3-branch flow (email/phone/error) |
 | `Samples.FlowTemplates.Notification` | `notification` | Simple sub-flow: start → format → end |
-| `Samples.FlowTemplates.AllNodesDemo` | `all_nodes_demo` | All 9 node types in a 10-node, 2-branch flow |
+| `Samples.FlowTemplates.AllNodesDemo` | `all_nodes_demo` | Matrix-style sample covering the original 9 executor node types |
 
 Registry: `Flows.Templates` — `list/0`, `get/1`, `list_by_category/0`
 
 `Flows.Templates` is a compatibility facade over `Blackboex.Samples.Manifest`.
 Add or update Flow sample payloads in `Blackboex.Samples.FlowTemplates.*` and register them through `Blackboex.Samples.Flow`.
 Managed sample workspace Flows store `sample_uuid` and `sample_manifest_version`; manual template-created Flows do not.
+
+## Browser E2E Coverage
+
+Playwright specs under `e2e/tests/flows/` are tagged `@feature:flows` and cover
+the editor as a user-facing feature: template creation, blank-flow creation from
+scratch, palette and JSON preview, UI execution, webhook execution, halted
+webhook waits, failed executions, invalid run input, and persisted edits for
+all 11 supported editor node types (`start`, `elixir_code`, `condition`, `end`,
+`http_request`, `delay`, `sub_flow`, `for_each`, `webhook_wait`, `fail`,
+`debug`).
 
 ## Fixtures
 

@@ -4,13 +4,13 @@
   "private": true,
   "description": "Local Playwright regression suite for Blackboex UI flows.",
   "scripts": {
-    "test": "playwright test",
+    "test": "node scripts/run-all.mjs",
     "test:feature": "node scripts/run-feature.mjs",
     "test:feature:headed": "node scripts/run-feature.mjs --headed",
     "test:feature:ui": "node scripts/run-feature.mjs --ui",
     "test:ui": "playwright test --ui",
     "test:debug": "playwright test --debug",
-    "test:headed": "playwright test --headed",
+    "test:headed": "node scripts/run-all.mjs --headed",
     "install:browsers": "playwright install chromium"
   },
   "devDependencies": {

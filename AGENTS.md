@@ -98,6 +98,7 @@ infra/                — Docker, deployment
 ```bash
 make setup        # First-time: docker + deps + db
 make server       # Dev server at localhost:4000
+make ci           # Default validation: compile + JS checks + format + credo + tests + dialyzer
 make test         # Full test suite
 make lint         # format + credo --strict + dialyzer
 make precommit    # compile + format + test
@@ -119,7 +120,7 @@ make e2e.browser.headless  # Browser E2E (Playwright) on MIX_ENV=e2e
 7. **Oban for background jobs** — never spawn unsupervised processes for business logic
 8. **TDD mandatory** — write tests FIRST, see them fail, then implement. No exceptions.
 9. **JavaScript hooks/libs MUST be tested** — hooks in `assets/test/hooks/**`, libs in `assets/test/lib/**`
-10. **Always run `make test` + `make lint` after changes** — fix ALL issues including pre-existing ones
+10. **Always run `make ci` after changes** — it runs the standard validation pipeline with parallel stages; also run targeted `make e2e.browser*` commands when browser E2E coverage is relevant
 11. **Keep AGENTS.md in sync** — update when adding/changing modules, functions, components, or patterns
 
 ## Inter-Context Dependencies

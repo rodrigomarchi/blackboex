@@ -117,6 +117,7 @@ defmodule BlackboexWeb.FlowLive.Components.CreateFlowModal do
             type="submit"
             variant="primary"
             disabled={@create_mode == :template && is_nil(@selected_template)}
+            data-testid="flow-create-submit"
           >
             <.icon name="hero-arrow-right" class="mr-2 size-4" /> Create & Edit
           </.button>

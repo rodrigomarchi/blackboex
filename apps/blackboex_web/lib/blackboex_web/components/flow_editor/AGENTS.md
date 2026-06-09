@@ -12,7 +12,8 @@ All use `use BlackboexWeb, :html`. Events bubble to the parent `FlowLive.Edit` L
 | `properties_drawer.ex` | `properties_drawer/1` | Side panel shell for node configuration (imports NodeProperties) | ~75 |
 | `node_properties.ex` | `node_properties/1` | 12 pattern-matched clauses rendering type-specific property forms. Also defines `prop_field/1`, `prop_select/1`, `properties_tabs/1` | ~1060 |
 | `json_preview_modal.ex` | `json_preview_modal/1` | Modal with CodeEditor hook showing formatted JSON definition | ~75 |
-| `run_modal.ex` | `run_modal/1` | Modal for test-running a flow with JSON input and viewing results | ~100 |
+| `run_drawer.ex` | `run_drawer/1` | Drawer for test-running a flow with JSON input | ~100 |
+| `executions_drawer.ex` | `executions_drawer/1` | Drawer for execution history, selected execution details, node timeline, and execution errors | ~250 |
 
 ## Size Exception
 
@@ -23,3 +24,5 @@ All use `use BlackboexWeb, :html`. Events bubble to the parent `FlowLive.Edit` L
 - **No socket access** — these are pure function components. Events use `phx-click`, `phx-blur`, `phx-change` which bubble to the parent LiveView.
 - **No business logic** — rendering only. Schema manipulation, field parsing, and state variable extraction live in `FlowLive.EditHelpers`.
 - **Hooks** — `phx-hook="CodeEditor"` and `phx-hook="DrawflowEditor"` bind to the LiveView process, not the component module. They work correctly in function components.
+- **E2E selectors** — editor shells, action buttons, drawers, palette items, property fields, execution rows, and generated canvas nodes expose stable `data-testid` attributes for Playwright. Preserve these selectors when changing markup.
+- **Property selects** — `prop_select/1` wraps the select in a small `phx-change` form with a real `name`; do not replace it with a bare select event, because conditional fields such as HTTP bearer token depend on the LiveView state update.

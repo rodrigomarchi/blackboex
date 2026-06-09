@@ -162,10 +162,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
       case FlowExecutions.get_execution_for_org(org.id, exec_id) do
         nil ->
-          {:noreply,
-           push_patch(socket,
-             to: ~p"/flows/#{socket.assigns.flow.id}/edit"
-           )}
+          {:noreply, push_patch(socket, to: flow_edit_path(socket))}
 
         execution ->
           sorted = (execution.node_executions || []) |> Enum.sort_by(& &1.inserted_at)
@@ -424,19 +421,18 @@ defmodule BlackboexWeb.FlowLive.Edit do
   end
 
   @impl true
-  def handle_event("update_node_data", %{"field" => field, "value" => value}, socket) do
-    case socket.assigns.selected_node do
-      nil ->
-        {:noreply, socket}
+  def handle_event("update_node_data", params, socket) do
+    with {field, value} <- extract_node_data_update(params),
+         %{selected_node: node} when not is_nil(node) <- socket.assigns do
+      updated_data = EditHelpers.apply_field_update(node.data, field, value)
+      updated_node = %{node | data: updated_data}
 
-      node ->
-        updated_data = EditHelpers.apply_field_update(node.data, field, value)
-        updated_node = %{node | data: updated_data}
-
-        {:noreply,
-         socket
-         |> assign(selected_node: updated_node)
-         |> push_event("set_node_data", %{id: node.id, data: updated_data})}
+      {:noreply,
+       socket
+       |> assign(selected_node: updated_node)
+       |> push_event("set_node_data", %{id: node.id, data: updated_data})}
+    else
+      _ -> {:noreply, socket}
     end
   end
 
@@ -733,23 +729,17 @@ defmodule BlackboexWeb.FlowLive.Edit do
     {:noreply,
      socket
      |> assign(show_executions_drawer: false, executions_drawer_expanded: false)
-     |> push_patch(to: ~p"/flows/#{socket.assigns.flow.id}/edit")}
+     |> push_patch(to: flow_edit_path(socket))}
   end
 
   @impl true
   def handle_event("select_execution", %{"id" => id}, socket) do
-    {:noreply,
-     push_patch(socket,
-       to: ~p"/flows/#{socket.assigns.flow.id}/edit?execution=#{id}"
-     )}
+    {:noreply, push_patch(socket, to: flow_edit_path(socket, id))}
   end
 
   @impl true
   def handle_event("deselect_execution", _params, socket) do
-    {:noreply,
-     push_patch(socket,
-       to: ~p"/flows/#{socket.assigns.flow.id}/edit"
-     )}
+    {:noreply, push_patch(socket, to: flow_edit_path(socket))}
   end
 
   @impl true
@@ -762,6 +752,30 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   # ── Private helpers ─────────────────────────────────────────────────────
 
+  defp extract_node_data_update(%{"field" => field} = params) when is_binary(field) do
+    {:ok, {field, Map.get(params, "value") || Map.get(params, field)}}
+    |> case do
+      {:ok, {_field, nil}} -> :error
+      {:ok, pair} -> pair
+    end
+  end
+
+  defp extract_node_data_update(%{"_target" => [field]} = params) when is_binary(field) do
+    case Map.fetch(params, field) do
+      {:ok, value} -> {field, value}
+      :error -> :error
+    end
+  end
+
+  defp extract_node_data_update(params) when is_map(params) do
+    params
+    |> Enum.reject(fn {key, _value} -> String.starts_with?(key, "_") end)
+    |> case do
+      [{field, value} | _] when is_binary(field) -> {field, value}
+      _ -> :error
+    end
+  end
+
   defp node_execution_to_map(ne) do
     %{
       id: ne.node_id,
@@ -771,6 +785,23 @@ defmodule BlackboexWeb.FlowLive.Edit do
       output: ne.output,
       error: ne.error
     }
+  end
+
+  defp flow_edit_path(socket, execution_id \\ nil) do
+    base =
+      case socket.assigns.current_scope do
+        %{organization: %{slug: org_slug}, project: %{slug: project_slug}}
+        when is_binary(org_slug) and is_binary(project_slug) ->
+          "/orgs/#{org_slug}/projects/#{project_slug}/flows/#{socket.assigns.flow.id}/edit"
+
+        _ ->
+          "/flows/#{socket.assigns.flow.id}/edit"
+      end
+
+    case execution_id do
+      nil -> base
+      id -> base <> "?execution=" <> URI.encode_www_form(to_string(id))
+    end
   end
 
   # Normalizes status for nodes that were branch-skipped but persisted as
@@ -1009,7 +1040,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
         {:noreply,
          socket
          |> assign(running: false, run_task_ref: nil, show_run_drawer: false)
-         |> push_patch(to: ~p"/flows/#{socket.assigns.flow.id}/edit?execution=#{execution_id}")}
+         |> push_patch(to: flow_edit_path(socket, execution_id))}
 
       {:error, %{error: error_msg}} ->
         {:noreply, assign(socket, running: false, run_error: error_msg, run_task_ref: nil)}
@@ -1156,7 +1187,10 @@ defmodule BlackboexWeb.FlowLive.Edit do
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="flex h-screen flex-col overflow-hidden bg-background text-foreground">
+    <div
+      class="flex h-screen flex-col overflow-hidden bg-background text-foreground"
+      data-testid="flow-editor"
+    >
       <.flow_header
         flow={@flow}
         saving={@saving}
@@ -1174,6 +1208,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
             id="drawflow-canvas"
             phx-hook="DrawflowEditor"
             phx-update="ignore"
+            data-testid="flow-canvas"
             data-definition={Jason.encode!(@flow.definition)}
             class="parent-drawflow h-full w-full relative"
           >

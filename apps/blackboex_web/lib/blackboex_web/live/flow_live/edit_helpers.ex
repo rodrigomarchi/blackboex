@@ -161,7 +161,39 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
 
   @spec coerce_field_value(String.t(), any()) :: any()
   def coerce_field_value("include_state", value), do: value == "true"
+  def coerce_field_value("branch_labels", value), do: parse_branch_labels(value)
+
+  def coerce_field_value("expected_status", value) do
+    value
+    |> to_string()
+    |> String.split(",")
+    |> Enum.map(&String.trim/1)
+    |> Enum.reject(&(&1 == ""))
+    |> Enum.map(&String.to_integer/1)
+  rescue
+    _ -> []
+  end
+
+  def coerce_field_value(field, value)
+      when field in ~w(timeout_ms timeout duration_ms max_duration_ms max_retries batch_size) do
+    case Integer.parse(to_string(value)) do
+      {int, ""} -> int
+      _ -> value
+    end
+  end
+
   def coerce_field_value(_field, value), do: value
+
+  defp parse_branch_labels(value) when is_binary(value) do
+    value
+    |> String.split("\n")
+    |> Enum.map(&String.trim/1)
+    |> Enum.reject(&(&1 == ""))
+    |> Enum.with_index()
+    |> Map.new(fn {label, index} -> {to_string(index), label} end)
+  end
+
+  defp parse_branch_labels(value), do: value
 
   # ── Schema path helpers ────────────────────────────────────────────────
 

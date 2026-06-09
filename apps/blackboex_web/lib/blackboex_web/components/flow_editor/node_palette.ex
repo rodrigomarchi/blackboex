@@ -9,10 +9,14 @@ defmodule BlackboexWeb.Components.FlowEditor.NodePalette do
 
   def node_palette(assigns) do
     ~H"""
-    <aside class="flex w-14 shrink-0 flex-col items-center border-r bg-card py-2 gap-1 overflow-y-auto">
+    <aside
+      class="flex w-14 shrink-0 flex-col items-center border-r bg-card py-2 gap-1 overflow-y-auto"
+      data-testid="flow-node-palette"
+    >
       <div
         :for={node <- @node_types}
         draggable="true"
+        data-testid={"flow-palette-node-#{node.type}"}
         data-node-type={node.type}
         data-node-label={node.label}
         data-node-inputs={node.inputs}

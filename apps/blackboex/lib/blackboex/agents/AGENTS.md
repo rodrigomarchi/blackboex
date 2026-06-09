@@ -1,7 +1,7 @@
 # AGENTS.md — Agents (unified runtime)
 
-The single generic agent runtime that replaces the five per-family runtimes
-(`agent/`, `flow_agent/`, `page_agent/`, `playground_agent/`, `project_agent/`
+The single generic agent runtime for the artifact agents
+(`agent/`, `flow_agent/`, `page_agent/`, `playground_agent/`
 session+kickoff+chain+stream). Built by the disruptive unification (see
 `docs/plans/agent-unification-progress.md`). Persists exclusively through
 `Blackboex.AgentConversations` (the unified `agent_*` tables).
@@ -12,7 +12,7 @@ session+kickoff+chain+stream). Built by the disruptive unification (see
 |--------|------|
 | `Agents.Adapter` | Behaviour. The ONLY per-family seam. |
 | `Agents.Engine` | Public entry every family facade delegates to: validate → authorize → enqueue. |
-| `Agents.KickoffWorker` | Single Oban worker (queue `:agents`, `unique [subject_id] 30s`): get-or-create conversation, create run (honors caller `run_id`), seq-0 `user_message`, `:agent_run_started`, start Session. |
+| `Agents.KickoffWorker` | Single Oban worker (queue `:agents`, `unique [subject_id, run_type] 30s`): get-or-create conversation, create run, seq-0 `user_message`, `:agent_run_started`, start Session. |
 | `Agents.Session` | Generic GenServer (timeout/kill_task/async_nolink), keyed by `run_id` under `Agents.SessionRegistry`/`Agents.SessionSupervisor`. Timeout = `adapter.timeout_ms()`. |
 | `Agents.ChainRunner` | Runs `adapter.run_pipeline`, then `adapter.apply_result`; persists completion/failure + stats; broadcasts terminals. |
 | `Agents.StreamManager` | Generic token buffering → `:agent_delta`; fence parsing delegated to `adapter.parse_stream_chunk/2`. |
@@ -30,12 +30,12 @@ Engine.start(adapter, subject, scope, msg, mode: :plan)
         ├─ run_chain: run_type == :plan ? adapter.plan_pipeline : adapter.run_pipeline
         └─ handle_chain_success: run_type == :plan ?
              persist_plan (generic Plans.create_draft_plan, subject = run's subject;
-               steps → kind: :step tasks; :plan_drafted event; output %{kind: "plan",
+               steps → ordered PlanTasks; :plan_drafted event; output %{kind: "plan",
                plan_id}; broadcast result %{kind: :plan, plan_id, title, markdown, steps})
              : apply_result (artifact mutation, as before)
 
 Engine.approve_and_execute(plan, scope, user)   # leaf only
-  └─→ Plans.approve_leaf_plan + Engine.start(adapter, subject, scope, msg,
+  └─→ Plans.approve_plan + Engine.start(adapter, subject, scope, msg,
         approved_plan_id: plan.id, run_type: <stashed>)  → input["approved_plan_id"]
 ```
 
@@ -49,9 +49,6 @@ Engine.approve_and_execute(plan, scope, user)   # leaf only
 
 - A `:plan` run **never** touches the artifact; it only persists a polymorphic
   draft `Plan` (subject = the artifact). See `plans/AGENTS.md`.
-- `:project` keeps its own multi-artifact orchestrator
-  (`ProjectAgent.approve_and_run` → `PlanRunnerWorker` fan-out); `approve_and_execute`
-  is leaf-only (`@leaf_adapters` map in the Engine).
 - Leaf adapters do not stream during planning (the family `parse_stream_chunk`
   fence parsers are code/definition-specific); the plan arrives on the terminal
   `:agent_run_completed` with `result.markdown`.

@@ -13,9 +13,8 @@ test.describe('@feature:guards Route guards and setup boundaries', () => {
     await page.goto(protectedPath);
     await expect(page).toHaveURL(/\/users\/log-in/);
 
-    const setupResponse = await page.goto('/setup');
-    expect(setupResponse?.status()).toBe(404);
-    await expect(page).toHaveURL('/setup');
+    const setupResponse = await page.request.get('/setup');
+    expect(setupResponse.status()).toBe(404);
 
     const publicResponse = await page.goto('/p/not-real-org/not-real-api');
     expect(publicResponse?.status()).toBe(404);

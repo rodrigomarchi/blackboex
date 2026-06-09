@@ -32,8 +32,6 @@ config :phoenix_live_view,
 config :phoenix,
   sort_verified_routes_query_params: true
 
-config :blackboex, :features, project_agent: true
-
 config :blackboex, Blackboex.Projects.Samples, materialize_by_default: false
 
 config :blackboex_web, BlackboexWeb.PromEx,

@@ -1,28 +1,25 @@
 defmodule Blackboex.Plans.Plan do
   @moduledoc """
-  A typed plan produced by an agent before it implements. The plan is emitted as
-  structured data, rendered to markdown for the user to review/edit, and
-  re-validated on approval before any work runs.
+  A reviewable plan produced by an individual artifact agent before it
+  implements.
 
-  Plans are **polymorphic over subject** (mirroring `AgentConversation`):
+  Plans are polymorphic over artifact subject:
 
-    * `subject_type: :project` — the multi-artifact orchestrator plan. Tasks are
-      `kind: "artifact"` rows, each dispatched to a per-artifact agent.
-    * `subject_type: :api | :flow | :page | :playground` — a single-artifact plan.
-      Tasks are `kind: "step"` rows (intra-artifact changes); on approval the plan
-      drives ONE execute run of that artifact's own pipeline. Leaf plans never
-      fan out and never end `:partial`.
+    * `:api`
+    * `:flow`
+    * `:page`
+    * `:playground`
 
   `subject_id` is a STORED generated column
-  (`COALESCE(api_id, flow_id, page_id, playground_id, project_id)`) — never cast.
+  (`COALESCE(api_id, flow_id, page_id, playground_id)`) and is never cast.
 
   Lifecycle:
 
-      draft → approved → running → done | partial | failed
+      draft -> approved -> running -> done | failed
 
-  `:draft` plans are mutable. After `:approved` the plan is immutable. The DB
-  enforces "at most one active plan per subject" via a partial unique index on
-  `(subject_type, subject_id) WHERE status IN ('approved','running')`.
+  The DB enforces at most one active plan per artifact subject via a partial
+  unique index on `(subject_type, subject_id) WHERE status IN
+  ('approved','running')`.
   """
 
   use Ecto.Schema
@@ -30,8 +27,8 @@ defmodule Blackboex.Plans.Plan do
 
   @type t :: %__MODULE__{}
 
-  @valid_statuses ~w(draft approved running done partial failed)
-  @subject_types [:api, :flow, :page, :playground, :project]
+  @valid_statuses ~w(draft approved running done failed)
+  @subject_types [:api, :flow, :page, :playground]
 
   @max_title_chars 200
   @max_user_message_chars 10_000
@@ -48,7 +45,6 @@ defmodule Blackboex.Plans.Plan do
     field :title, :string
     field :user_message, :string
     field :markdown_body, :string
-    field :model_tier_caps, :map, default: %{}
     field :approved_at, :utc_datetime_usec
     field :failure_reason, :string
 
@@ -58,7 +54,6 @@ defmodule Blackboex.Plans.Plan do
     belongs_to :page, Blackboex.Pages.Page
     belongs_to :playground, Blackboex.Playgrounds.Playground
     belongs_to :run, Blackboex.AgentConversations.AgentRun
-    belongs_to :parent_plan, Blackboex.Plans.Plan
 
     belongs_to :approved_by_user, Blackboex.Accounts.User,
       foreign_key: :approved_by_user_id,
@@ -87,12 +82,10 @@ defmodule Blackboex.Plans.Plan do
       :page_id,
       :playground_id,
       :run_id,
-      :parent_plan_id,
       :status,
       :title,
       :user_message,
       :markdown_body,
-      :model_tier_caps,
       :approved_by_user_id,
       :approved_at,
       :failure_reason
@@ -119,16 +112,11 @@ defmodule Blackboex.Plans.Plan do
     |> foreign_key_constraint(:page_id)
     |> foreign_key_constraint(:playground_id)
     |> foreign_key_constraint(:run_id)
-    |> foreign_key_constraint(:parent_plan_id)
     |> foreign_key_constraint(:approved_by_user_id)
   end
 
-  # Exactly one subject FK consistent with subject_type. For `:project`, no
-  # artifact FK is set (project_id is the subject). For a leaf type, its matching
-  # artifact FK is required and the others must be absent.
   defp validate_subject(changeset) do
     case get_field(changeset, :subject_type) do
-      :project -> require_artifact_fks_absent(changeset, Map.values(@subject_fk))
       type when is_map_key(@subject_fk, type) -> require_one_artifact_fk(changeset, type)
       _ -> changeset
     end

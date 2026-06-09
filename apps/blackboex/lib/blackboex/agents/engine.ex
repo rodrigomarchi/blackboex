@@ -15,7 +15,6 @@ defmodule Blackboex.Agents.Engine do
 
   `approve_and_execute/4` is the leaf-subject approval entry: it approves a draft
   `Plan` and enqueues the execute run that consumes it (`input["approved_plan_id"]`).
-  The `:project` subject keeps its own orchestrator (`ProjectAgent.approve_and_run`).
   """
 
   alias Blackboex.AgentConversations
@@ -79,8 +78,7 @@ defmodule Blackboex.Agents.Engine do
 
   # Atomic: approve + enqueue in one transaction. If the enqueue conflicts
   # (`:agent_busy`) the approval rolls back, so a plan is never stranded
-  # `:approved` holding the per-subject active slot with no run (mirrors
-  # ProjectAgent.approve_and_run).
+  # `:approved` holding the per-subject active slot with no run.
   defp run_approval_txn(adapter, subject, scope, plan, user, opts) do
     Repo.transaction(fn ->
       case approve_and_enqueue(adapter, subject, scope, plan, user, opts) do
@@ -92,7 +90,7 @@ defmodule Blackboex.Agents.Engine do
   end
 
   defp approve_and_enqueue(adapter, subject, scope, plan, user, opts) do
-    with {:ok, approved} <- Plans.approve_leaf_plan(plan, user, approval_attrs(plan, opts)),
+    with {:ok, approved} <- Plans.approve_plan(plan, user, approval_attrs(plan, opts)),
          {:ok, job} <-
            start(adapter, subject, scope, approved.user_message,
              approved_plan_id: approved.id,
@@ -159,8 +157,7 @@ defmodule Blackboex.Agents.Engine do
       "user_id" => user_id,
       "run_type" => to_string(run_type),
       "trigger_message" => message,
-      "input" => input,
-      "run_id" => opts[:run_id]
+      "input" => input
     }
 
     args

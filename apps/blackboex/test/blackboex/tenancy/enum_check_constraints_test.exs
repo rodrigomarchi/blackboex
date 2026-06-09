@@ -83,29 +83,6 @@ defmodule Blackboex.Tenancy.EnumCheckConstraintsTest do
     end
   end
 
-  describe "plan_tasks enum CHECK constraints" do
-    test "rejects an invalid status" do
-      task = plan_task_fixture()
-
-      assert %Ecto.ConstraintError{type: :check, constraint: "plan_tasks_status_check"} =
-               capture_constraint(fn -> Repo.update(change(task, status: "garbage")) end)
-    end
-
-    test "rejects an invalid artifact_type" do
-      task = plan_task_fixture()
-
-      assert %Ecto.ConstraintError{type: :check, constraint: "plan_tasks_artifact_type_check"} =
-               capture_constraint(fn -> Repo.update(change(task, artifact_type: "garbage")) end)
-    end
-
-    test "rejects an invalid action" do
-      task = plan_task_fixture()
-
-      assert %Ecto.ConstraintError{type: :check, constraint: "plan_tasks_action_check"} =
-               capture_constraint(fn -> Repo.update(change(task, action: "garbage")) end)
-    end
-  end
-
   # Repo.update/1 on a `change/2` changeset has no declared constraint mapping, so
   # a CHECK violation propagates as a raised Postgrex.Error rather than an
   # {:error, changeset}. Capture and return it for assertion.

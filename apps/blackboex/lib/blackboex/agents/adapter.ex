@@ -25,7 +25,7 @@ defmodule Blackboex.Agents.Adapter do
   @type stream_message :: %{kind: atom(), delta: String.t()}
 
   # A reviewable plan an adapter produces for a `:plan` run. `markdown` is the
-  # editable body shown to the user; `steps` become `kind: :step` PlanTasks.
+  # editable body shown to the user; `steps` become ordered PlanTasks.
   @type plan_step :: %{
           required(:title) => String.t(),
           optional(:acceptance_criteria) => [String.t()]
@@ -38,7 +38,7 @@ defmodule Blackboex.Agents.Adapter do
           optional(any()) => any()
         }
 
-  @callback subject_type() :: :api | :flow | :page | :playground | :project
+  @callback subject_type() :: :api | :flow | :page | :playground
   @callback timeout_ms() :: pos_integer()
   @callback authorize(action :: atom(), scope(), subject()) :: :ok | {:error, term()}
   @callback load_subject(run()) :: subject() | nil

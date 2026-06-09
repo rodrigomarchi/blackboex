@@ -60,6 +60,7 @@ export function createTiptapEditorHook({
         }),
         onUpdate: buildOnUpdate({ hook: this, eventName, fieldName }),
       });
+      this.el.__blackboexTiptapEditor = this.editor;
 
       wireBubbleMenuButtons(bubbleMenuEl, this.editor);
     },
@@ -88,6 +89,7 @@ export function createTiptapEditorHook({
         this.editor.destroy();
         this.editor = null;
       }
+      delete this.el.__blackboexTiptapEditor;
     },
   };
 }

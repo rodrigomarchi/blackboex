@@ -1,6 +1,6 @@
 defmodule Blackboex.AgentConversations.AgentRun do
   @moduledoc """
-  Unified agent run across all five families, replacing the per-agent `*_runs`
+  Unified agent run across artifact families, replacing the per-agent `*_runs`
   tables. `subject_type`/`subject_id` are denormalized from the conversation so
   runs can be listed by subject without a join. Variant per-agent payload lives
   in the `input`/`output` JSONB maps (e.g. `definition_before`/`final_code`).
@@ -13,7 +13,7 @@ defmodule Blackboex.AgentConversations.AgentRun do
 
   @type t :: %__MODULE__{}
 
-  @subject_types ~w(api flow page playground project)a
+  @subject_types ~w(api flow page playground)a
   @run_types ~w(generation edit test_only doc_only generate plan execute)a
   @statuses ~w(pending running completed failed cancelled partial)a
 

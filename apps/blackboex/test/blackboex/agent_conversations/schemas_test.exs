@@ -61,8 +61,8 @@ defmodule Blackboex.AgentConversations.SchemasTest do
       refute Map.has_key?(cs.changes, :subject_id)
     end
 
-    test "exposes the full subject_type and status enums" do
-      assert AgentConversation.subject_types() == [:api, :flow, :page, :playground, :project]
+    test "exposes the artifact subject_type and status enums" do
+      assert AgentConversation.subject_types() == [:api, :flow, :page, :playground]
       assert AgentConversation.statuses() == [:active, :archived]
     end
   end
@@ -100,6 +100,12 @@ defmodule Blackboex.AgentConversations.SchemasTest do
       cs = AgentRun.changeset(%AgentRun{}, run_attrs(%{run_type: "bogus"}))
       refute cs.valid?
       assert errors_on(cs)[:run_type]
+    end
+
+    test "rejects project as a subject_type" do
+      cs = AgentRun.changeset(%AgentRun{}, run_attrs(%{subject_type: "project"}))
+      refute cs.valid?
+      assert errors_on(cs)[:subject_type]
     end
 
     test "accepts every run_type in the superset" do

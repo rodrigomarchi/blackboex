@@ -7,10 +7,6 @@ defmodule Blackboex.Agents.PlanGenerator do
   ordered `steps`). It NEVER writes the artifact — the generic `ChainRunner`
   persists the result as a polymorphic draft `Plan`.
 
-  This is the leaf-subject analogue of `Blackboex.ProjectAgent.Planner` (which
-  plans across multiple artifacts); both share the typed-emission +
-  `LLM.Operation` discipline.
-
   ## Test seam
 
   `:agent_plan_client` (a 2-arity `fun(run, messages)` returning

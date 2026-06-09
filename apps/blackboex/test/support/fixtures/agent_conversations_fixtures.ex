@@ -18,24 +18,22 @@ defmodule Blackboex.AgentConversationsFixtures do
   @doc """
   Creates an `AgentConversation`. Defaults to an api subject.
 
-  Options: `:api`/`:flow`/`:page`/`:playground`/`:project` (the subject entity),
-  `:subject_type`, `:user`, `:org`, plus any field overrides. Pass
-  `subject_type: :project` (with an optional `:project`) to build a
-  project-subject conversation.
+  Options: `:api`/`:flow`/`:page`/`:playground` (the subject entity),
+  `:subject_type`, `:user`, `:org`, plus any field overrides.
   """
   @spec agent_conversation_fixture(map()) :: AgentConversation.t()
-  def agent_conversation_fixture(%{subject_type: :project} = attrs) do
-    project =
-      attrs[:project] ||
-        Blackboex.ProjectsFixtures.project_fixture(Map.take(attrs, [:user, :org]))
+  def agent_conversation_fixture(attrs) do
+    {subject_type, subject} = resolve_subject(attrs)
 
-    default = %{
-      subject_type: :project,
-      organization_id: project.organization_id,
-      project_id: project.id
-    }
+    default =
+      %{
+        subject_type: subject_type,
+        organization_id: subject.organization_id,
+        project_id: subject.project_id
+      }
+      |> put_subject_fk(subject_type, subject.id)
 
-    extra = Map.drop(attrs, [:user, :org, :project])
+    extra = Map.drop(attrs, [:user, :org, :project, :api, :flow, :page, :playground])
 
     {:ok, conversation} =
       %AgentConversation{}
@@ -45,26 +43,41 @@ defmodule Blackboex.AgentConversationsFixtures do
     conversation
   end
 
-  def agent_conversation_fixture(attrs) do
+  defp resolve_subject(%{subject_type: :flow} = attrs) do
+    flow =
+      attrs[:flow] ||
+        Blackboex.FlowsFixtures.flow_fixture(Map.take(attrs, [:user, :org, :project]))
+
+    {:flow, flow}
+  end
+
+  defp resolve_subject(%{subject_type: :page} = attrs) do
+    page =
+      attrs[:page] ||
+        Blackboex.PagesFixtures.page_fixture(Map.take(attrs, [:user, :org, :project]))
+
+    {:page, page}
+  end
+
+  defp resolve_subject(%{subject_type: :playground} = attrs) do
+    playground =
+      attrs[:playground] ||
+        Blackboex.PlaygroundsFixtures.playground_fixture(Map.take(attrs, [:user, :org, :project]))
+
+    {:playground, playground}
+  end
+
+  defp resolve_subject(attrs) do
     api =
       attrs[:api] || Blackboex.ApisFixtures.api_fixture(Map.take(attrs, [:user, :org, :project]))
 
-    default = %{
-      subject_type: :api,
-      organization_id: api.organization_id,
-      project_id: api.project_id,
-      api_id: api.id
-    }
-
-    extra = Map.drop(attrs, [:user, :org, :project, :api])
-
-    {:ok, conversation} =
-      %AgentConversation{}
-      |> AgentConversation.changeset(Map.merge(default, extra))
-      |> Repo.insert()
-
-    conversation
+    {:api, api}
   end
+
+  defp put_subject_fk(attrs, :api, id), do: Map.put(attrs, :api_id, id)
+  defp put_subject_fk(attrs, :flow, id), do: Map.put(attrs, :flow_id, id)
+  defp put_subject_fk(attrs, :page, id), do: Map.put(attrs, :page_id, id)
+  defp put_subject_fk(attrs, :playground, id), do: Map.put(attrs, :playground_id, id)
 
   @doc """
   Creates an `AgentRun`. Auto-wires a conversation and a user when not given.
@@ -73,7 +86,9 @@ defmodule Blackboex.AgentConversationsFixtures do
   def agent_run_fixture(attrs \\ %{}) do
     conversation =
       attrs[:conversation] ||
-        agent_conversation_fixture(Map.take(attrs, [:subject_type, :user, :org, :project, :api]))
+        agent_conversation_fixture(
+          Map.take(attrs, [:subject_type, :user, :org, :project, :api, :flow, :page, :playground])
+        )
 
     user = attrs[:user] || Blackboex.AccountsFixtures.user_fixture()
 
@@ -88,7 +103,8 @@ defmodule Blackboex.AgentConversationsFixtures do
       status: :pending
     }
 
-    extra = Map.drop(attrs, [:conversation, :user, :org, :project, :api])
+    extra =
+      Map.drop(attrs, [:conversation, :user, :org, :project, :api, :flow, :page, :playground])
 
     {:ok, run} =
       %AgentRun{}
@@ -105,9 +121,23 @@ defmodule Blackboex.AgentConversationsFixtures do
   def agent_event_fixture(attrs \\ %{}) do
     run =
       attrs[:run] ||
-        agent_run_fixture(Map.take(attrs, [:conversation, :user, :org, :project, :api]))
+        agent_run_fixture(
+          Map.take(attrs, [:conversation, :user, :org, :project, :api, :flow, :page, :playground])
+        )
 
-    extra = Map.drop(attrs, [:run, :conversation, :user, :org, :project, :api])
+    extra =
+      Map.drop(attrs, [
+        :run,
+        :conversation,
+        :user,
+        :org,
+        :project,
+        :api,
+        :flow,
+        :page,
+        :playground
+      ])
+
     sequence = Map.get(extra, :sequence, AgentConversations.next_sequence(run.id))
 
     default = %{

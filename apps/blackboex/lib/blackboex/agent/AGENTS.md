@@ -118,8 +118,8 @@ Schema extraction + `Api` update after a successful generation submission. Calle
 
 - Max iterations, max cost (cents), max time (wall-clock); loop detection.
 - Violation → run marked `:partial`; failure → `:failed` with `error_message`.
-- Liveness: long steps call `AgentConversations.touch_run/1`; the project-level
-  `ProjectAgent.RecoveryWorker` fails runs stale >120s across all families.
+- Liveness: long steps call `AgentConversations.touch_run/1`; stale-run handling
+  is owned by the unified agent conversation/runtime layer.
 
 ## Tests
 

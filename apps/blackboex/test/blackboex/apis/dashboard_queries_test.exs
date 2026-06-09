@@ -36,10 +36,13 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
     test "conversation stats count only api-subject conversations", %{
       org: org,
       api: api,
+      user: user,
       project: project
     } do
+      flow = flow_fixture(%{user: user, org: org, project: project})
+
       _api_conv = agent_conversation_fixture(%{api: api})
-      _project_conv = agent_conversation_fixture(%{subject_type: :project, project: project})
+      _flow_conv = agent_conversation_fixture(%{subject_type: :flow, flow: flow})
 
       metrics = DashboardQueries.get_llm_metrics(org.id)
 
@@ -52,14 +55,16 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
       user: user,
       project: project
     } do
+      flow = flow_fixture(%{user: user, org: org, project: project})
+
       _api_run = agent_run_fixture(%{api: api, user: user, status: :completed})
 
-      _project_run =
+      _flow_run =
         agent_run_fixture(%{
-          subject_type: :project,
-          project: project,
+          subject_type: :flow,
+          flow: flow,
           user: user,
-          run_type: :plan,
+          run_type: :generate,
           status: :completed
         })
 

@@ -44,6 +44,10 @@ test.describe('@feature:navigation Dashboard and global navigation', () => {
     await expect(
       page.getByRole('heading', { name: 'Project Settings' }),
     ).toBeVisible();
+    await expect(
+      desktopSidebar(page).getByRole('link', { name: 'Agent', exact: true }),
+    ).toHaveCount(0);
+    await expect(desktopSidebar(page).locator('a[href$="/agent"]')).toHaveCount(0);
 
     await openSidebarGroup(page, workspace, 'Pages');
     await page.getByRole('link', { name: 'Navigation Page' }).click();

@@ -1,7 +1,8 @@
 defmodule Blackboex.Plans.PlanQueries do
   @moduledoc """
-  Composable query builders for `Plan` and `PlanTask`. Pure query
-  construction — no `Repo.*` calls and no side effects.
+  Composable query builders for artifact plans and their review steps.
+
+  Pure query construction only: no `Repo.*` calls and no side effects.
   """
 
   import Ecto.Query, warn: false
@@ -23,11 +24,7 @@ defmodule Blackboex.Plans.PlanQueries do
         limit: ^limit
       )
 
-    case Keyword.get(opts, :status) do
-      nil -> base
-      status when is_binary(status) -> from(p in base, where: p.status == ^status)
-      statuses when is_list(statuses) -> from(p in base, where: p.status in ^statuses)
-    end
+    apply_status_filter(base, opts)
   end
 
   @spec active_for_subject(atom(), Ecto.UUID.t()) :: Ecto.Query.t()
@@ -53,11 +50,7 @@ defmodule Blackboex.Plans.PlanQueries do
         limit: ^limit
       )
 
-    case Keyword.get(opts, :status) do
-      nil -> base
-      status when is_binary(status) -> from([p, _r] in base, where: p.status == ^status)
-      statuses when is_list(statuses) -> from([p, _r] in base, where: p.status in ^statuses)
-    end
+    apply_status_filter(base, opts)
   end
 
   @spec active_for_conversation(Ecto.UUID.t()) :: Ecto.Query.t()
@@ -78,24 +71,11 @@ defmodule Blackboex.Plans.PlanQueries do
     )
   end
 
-  @spec done_tasks_for_plan(Ecto.UUID.t()) :: Ecto.Query.t()
-  def done_tasks_for_plan(plan_id) do
-    from(t in PlanTask,
-      where: t.plan_id == ^plan_id and t.status == "done",
-      order_by: [asc: t.order]
-    )
-  end
-
-  @spec task_by_child_run_id(Ecto.UUID.t()) :: Ecto.Query.t()
-  def task_by_child_run_id(child_run_id) do
-    from(t in PlanTask, where: t.child_run_id == ^child_run_id, limit: 1)
-  end
-
-  @spec running_tasks_with_child_run_id() :: Ecto.Query.t()
-  def running_tasks_with_child_run_id do
-    from(t in PlanTask,
-      where: t.status == "running" and not is_nil(t.child_run_id),
-      preload: [:plan]
-    )
+  defp apply_status_filter(query, opts) do
+    case Keyword.get(opts, :status) do
+      nil -> query
+      status when is_binary(status) -> from(p in query, where: p.status == ^status)
+      statuses when is_list(statuses) -> from(p in query, where: p.status in ^statuses)
+    end
   end
 end

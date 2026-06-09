@@ -139,6 +139,8 @@ Weak assertions to avoid:
 - [x] `@feature:navigation`
   - [x] Sidebar creates pages, playgrounds, and flows.
   - [x] Created artifacts are reachable from sidebar navigation after reload.
+  - [x] Project-level Agent navigation is absent because the project agent was
+        removed.
   - [x] Browser back/forward retains expected editor state.
   - [x] Project settings tabs navigate to Env Vars, LLM Integrations, and
         Members.
@@ -155,5 +157,6 @@ Weak assertions to avoid:
 
 - [ ] API generation, editing, publishing, `/api/*` invocation, API analytics.
 - [ ] API key lifecycle and request validation.
-- [ ] Agent/chat panels for APIs, Pages, Playgrounds, Flows, or Projects.
+- [ ] Agent/chat panels for APIs, Pages, Playgrounds, or Flows. Project-level
+      agent was removed.
 - [ ] Backpex/Admin.

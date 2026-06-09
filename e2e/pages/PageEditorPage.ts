@@ -1,6 +1,32 @@
 import { expect, Locator, Page } from '@playwright/test';
 import { SeededProject, SeededWorkspace } from '../helpers/workspace';
 
+type TiptapTextNode = {
+  isText: boolean;
+  text?: string;
+};
+
+type TiptapSelectionChain = {
+  focus: () => TiptapSelectionChain;
+  setTextSelection: (selection: { from: number; to: number }) => TiptapSelectionChain;
+  run: () => boolean;
+};
+
+type TiptapSelectionEditor = {
+  state: {
+    doc: {
+      descendants: (
+        callback: (node: TiptapTextNode, pos: number) => boolean | void,
+      ) => void;
+    };
+  };
+  chain: () => TiptapSelectionChain;
+};
+
+type TiptapEditorRoot = HTMLElement & {
+  __blackboexTiptapEditor?: TiptapSelectionEditor;
+};
+
 export class PageEditorPage {
   readonly page: Page;
   readonly titleInput: Locator;
@@ -107,7 +133,32 @@ export class PageEditorPage {
   }
 
   async selectText(text: string) {
-    await this.editor.getByText(text, { exact: true }).selectText();
+    await this.tiptapRoot.evaluate((root, target) => {
+      const editor = (root as TiptapEditorRoot).__blackboexTiptapEditor;
+      if (!editor) {
+        throw new Error('Tiptap editor instance is not exposed on the hook root');
+      }
+
+      let selection: { from: number; to: number } | null = null;
+      editor.state.doc.descendants((node, pos) => {
+        if (!node.isText || typeof node.text !== 'string') return;
+
+        const offset = node.text.indexOf(target);
+        if (offset === -1) return;
+
+        selection = {
+          from: pos + offset,
+          to: pos + offset + target.length,
+        };
+        return false;
+      });
+
+      if (!selection) {
+        throw new Error(`Could not find text "${target}" in the Tiptap document`);
+      }
+
+      editor.chain().focus().setTextSelection(selection).run();
+    }, text);
     await expect(this.page.locator('.tiptap-bubble-menu')).toBeVisible();
   }
 

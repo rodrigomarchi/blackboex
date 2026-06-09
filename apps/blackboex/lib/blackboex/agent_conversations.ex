@@ -1,8 +1,7 @@
 defmodule Blackboex.AgentConversations do
   @moduledoc """
-  Unified context for AI agent conversations across all five families
-  (api/flow/page/playground/project). The single replacement for
-  `Blackboex.Conversations`, `Blackboex.ProjectConversations`,
+  Unified context for AI agent conversations across artifact families
+  (api/flow/page/playground). The single replacement for `Blackboex.Conversations`,
   `Blackboex.PageConversations`, `Blackboex.FlowConversations`, and
   `Blackboex.PlaygroundConversations`.
 
@@ -10,17 +9,16 @@ defmodule Blackboex.AgentConversations do
   archived). Runs are individual agent executions; events are append-only, ordered
   by `sequence` within a run. Everything is addressed by a `subject`:
 
-      %{type: :api | :flow | :page | :playground | :project,
+      %{type: :api | :flow | :page | :playground,
         id: Ecto.UUID.t(), organization_id: Ecto.UUID.t(), project_id: Ecto.UUID.t()}
-
-  For `:project` subjects, `id` is the project id (the generated `subject_id`
-  resolves to `project_id`).
   """
 
   alias Blackboex.AgentConversations.AgentConversation
   alias Blackboex.AgentConversations.AgentConversationQueries, as: Q
   alias Blackboex.AgentConversations.AgentEvent
   alias Blackboex.AgentConversations.AgentRun
+  alias Blackboex.Plans
+  alias Blackboex.Plans.Plan
   alias Blackboex.Repo
 
   @type subject :: %{
@@ -117,18 +115,14 @@ defmodule Blackboex.AgentConversations do
       :flow -> Map.put(base, :flow_id, id)
       :page -> Map.put(base, :page_id, id)
       :playground -> Map.put(base, :playground_id, id)
-      :project -> base
     end
   end
 
   # ── Runs ───────────────────────────────────────────────────────
 
-  @spec create_run(map(), Ecto.UUID.t() | nil) ::
-          {:ok, AgentRun.t()} | {:error, Ecto.Changeset.t()}
-  def create_run(attrs, pre_id \\ nil) do
-    base = if pre_id, do: %AgentRun{id: pre_id}, else: %AgentRun{}
-
-    base
+  @spec create_run(map()) :: {:ok, AgentRun.t()} | {:error, Ecto.Changeset.t()}
+  def create_run(attrs) do
+    %AgentRun{}
     |> AgentRun.changeset(attrs)
     |> Repo.insert()
   end
@@ -141,7 +135,10 @@ defmodule Blackboex.AgentConversations do
 
   @spec mark_run_running(AgentRun.t()) :: {:ok, AgentRun.t()} | {:error, Ecto.Changeset.t()}
   def mark_run_running(run) do
-    run |> AgentRun.start_changeset() |> Repo.update()
+    with {:ok, updated} <- run |> AgentRun.start_changeset() |> Repo.update() do
+      _ = maybe_transition_approved_plan(updated, :running)
+      {:ok, updated}
+    end
   end
 
   @spec complete_run(AgentRun.t(), map()) :: {:ok, AgentRun.t()} | {:error, Ecto.Changeset.t()}
@@ -154,7 +151,10 @@ defmodule Blackboex.AgentConversations do
       |> Map.put_new(:status, :completed)
       |> Map.merge(%{completed_at: now, duration_ms: duration})
 
-    run |> AgentRun.completion_changeset(merged) |> Repo.update()
+    with {:ok, completed} <- run |> AgentRun.completion_changeset(merged) |> Repo.update() do
+      _ = maybe_transition_approved_plan(completed, :done)
+      {:ok, completed}
+    end
   end
 
   @spec fail_run(AgentRun.t(), String.t()) :: {:ok, AgentRun.t()} | {:error, Ecto.Changeset.t()}
@@ -162,14 +162,18 @@ defmodule Blackboex.AgentConversations do
     now = DateTime.utc_now()
     duration = DateTime.diff(now, run.started_at || now, :millisecond)
 
-    run
-    |> AgentRun.completion_changeset(%{
-      status: :failed,
-      error_message: reason,
-      completed_at: now,
-      duration_ms: duration
-    })
-    |> Repo.update()
+    with {:ok, failed} <-
+           run
+           |> AgentRun.completion_changeset(%{
+             status: :failed,
+             error_message: reason,
+             completed_at: now,
+             duration_ms: duration
+           })
+           |> Repo.update() do
+      _ = maybe_transition_approved_plan(failed, {:failed, reason})
+      {:ok, failed}
+    end
   end
 
   @spec cancel_run(AgentRun.t()) ::
@@ -214,8 +218,33 @@ defmodule Blackboex.AgentConversations do
     })
     |> unwrap_insert!()
 
+    _ = maybe_transition_approved_plan(canceled, {:failed, "Canceled by user"})
+
     canceled
   end
+
+  defp maybe_transition_approved_plan(
+         %AgentRun{input: %{"approved_plan_id" => plan_id}},
+         transition
+       )
+       when is_binary(plan_id) do
+    case Repo.get(Plan, plan_id) do
+      nil ->
+        :ok
+
+      %Plan{} = plan ->
+        case apply_plan_transition(plan, transition) do
+          {:ok, _plan} -> :ok
+          {:error, _reason} -> :ok
+        end
+    end
+  end
+
+  defp maybe_transition_approved_plan(_run, _transition), do: :ok
+
+  defp apply_plan_transition(plan, :running), do: Plans.mark_plan_running(plan)
+  defp apply_plan_transition(plan, :done), do: Plans.mark_plan_done(plan)
+  defp apply_plan_transition(plan, {:failed, reason}), do: Plans.mark_plan_failed(plan, reason)
 
   @spec update_run_metrics(AgentRun.t(), map()) ::
           {:ok, AgentRun.t()} | {:error, Ecto.Changeset.t()}

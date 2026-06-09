@@ -88,14 +88,14 @@ SecurityConfig.prohibited_modules() :: [String.t()]
 
 ## Prompt cache discipline (Δ2 — M4)
 
-All Project Agent LLM calls MUST construct `cache_control:` segments via
+All Anthropic prompt-cache segments MUST be constructed via
 `Blackboex.LLM.PromptCache.stable_segment/2`. The custom Credo check
 `Credo.Check.Custom.AnthropicCacheTtl` (registered in `.credo.exs` and
 located at `apps/blackboex/lib/blackboex/credo_checks/anthropic_cache_ttl.ex`)
 enforces two rules at every `make lint`:
 
 1. **Outside the sanctioned scope** (anything not in
-   `lib/blackboex/llm/prompt_cache.ex` or `lib/blackboex/project_agent/`):
+   `lib/blackboex/llm/prompt_cache.ex`):
    any literal `cache_control:` key in a map or keyword list is an issue.
 2. **Inside the sanctioned scope**: every `cache_control:` map literal
    must include `ttl:` whose value is a literal binary string

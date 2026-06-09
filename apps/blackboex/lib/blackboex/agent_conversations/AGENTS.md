@@ -1,26 +1,21 @@
 # AGENTS.md — AgentConversations Context
 
-The unified conversation model replacing the 15 per-agent tables
-(`conversations`/`runs`/`events` + the `project_`/`page_`/`flow_`/`playground_`
+The unified conversation model replacing the per-agent tables
+(`conversations`/`runs`/`events` + the `page_`/`flow_`/`playground_`
 variants). Built by the agent-unification plan (`docs/plans/agent-and-data-model-unification.md`).
 
-> Status: COMPLETE. All five families (api/flow/page/playground/project)
-> persist here; every per-family `*Conversations` context and its tables have
-> been deleted/dropped. The api/flow/page/playground families also run on the
-> unified `Blackboex.Agents` runtime; the project (meta-orchestrator) family is
-> a conversation-model-only consumer (synchronous planner, no Session) — it
-> keeps its own `:project_orchestration` Oban workers + `project_plan:` topics.
+> Status: COMPLETE. The api/flow/page/playground families persist here and run
+> on the unified `Blackboex.Agents` runtime. The project-level agent was removed.
 
 ## Public API (facade)
 
 Everything is addressed by a `subject` —
-`%{type: :api|:flow|:page|:playground|:project, id, organization_id, project_id}`
-(for `:project`, `id` == `project_id`).
+`%{type: :api|:flow|:page|:playground, id, organization_id, project_id}`.
 
 - Conversations: `get_or_create_active_conversation/1` (TOCTOU-safe),
   `start_new_conversation/1`, `archive_active_conversation/1`, `get_conversation/1`,
   `get_active_conversation/1`, `increment_conversation_stats/2`.
-- Runs: `create_run/2` (optional pre-generated id), `get_run/1`, `get_run!/1`,
+- Runs: `create_run/1`, `get_run/1`, `get_run!/1`,
   `mark_run_running/1`, `complete_run/2`, `fail_run/2`, `cancel_run/1` (FOR UPDATE
   lock; terminal-state safe; appends a `:canceled` event), `update_run_metrics/2`,
   `touch_run/1` (liveness), `list_stale_runs/1`, `list_runs/2`.
@@ -49,10 +44,11 @@ is `type: :id` (bigint).
 
 ## Polymorphism with integrity
 
-`agent_conversations` has one typed nullable FK per subject (`api_id`/`flow_id`/
-`page_id`/`playground_id`, all `ON DELETE CASCADE`) + the project (`project_id`).
+`agent_conversations` has one typed nullable FK per artifact subject
+(`api_id`/`flow_id`/`page_id`/`playground_id`, all `ON DELETE CASCADE`) + the
+owning project (`project_id`).
 `subject_id` is a **STORED generated column** =
-`COALESCE(api_id, flow_id, page_id, playground_id, project_id)`, exposed as
+`COALESCE(api_id, flow_id, page_id, playground_id)`, exposed as
 `field :subject_id, Ecto.UUID, read_after_writes: true` — never cast. The
 `agent_conversations_subject_match` CHECK guarantees exactly one subject coherent
 with `subject_type`.
@@ -61,11 +57,11 @@ with `subject_type`.
 
 | Field | Values | DB CHECK |
 |-------|--------|----------|
-| `subject_type` | api, flow, page, playground, project | (covered by subject_match) |
+| `subject_type` | api, flow, page, playground | `agent_runs_subject_type_check` on runs; conversations covered by `agent_conversations_subject_match` |
 | conversation `status` | active, archived | `agent_conversations_status_chk` |
 | run `status` | pending, running, completed, failed, cancelled, partial | `agent_runs_status_chk` |
 | run `run_type` | generation, edit, test_only, doc_only, generate, plan, execute | `agent_runs_run_type_check` |
-| event `event_type` | superset of all 5 families (user_message, system_message, assistant_message, tool_call, tool_result, code_snapshot, guardrail_trigger, error, status_change, plan_drafted, plan_approved, task_dispatched, task_completed, task_failed, completed, failed, canceled, content_delta, definition_delta, code_delta) | `agent_events_event_type_check` |
+| event `event_type` | cross-family artifact-agent superset (user_message, system_message, assistant_message, tool_call, tool_result, code_snapshot, guardrail_trigger, error, status_change, plan_drafted, completed, failed, canceled, content_delta, definition_delta, code_delta, etc.) | `agent_events_event_type_check` |
 | event `role` (nullable) | user, assistant, system, tool | `agent_events_role_check` |
 
 Run `status` standardizes on `cancelled` (double-L, the API spelling); the old

@@ -84,7 +84,7 @@ defmodule Blackboex.AgentConversationsTest do
     end
   end
 
-  describe "create_run/2" do
+  describe "create_run/1" do
     setup %{subject: subject} do
       {:ok, conv} = AgentConversations.get_or_create_active_conversation(subject)
       %{conv: conv}
@@ -94,12 +94,6 @@ defmodule Blackboex.AgentConversationsTest do
       assert {:ok, run} = AgentConversations.create_run(run_attrs(conv, user))
       assert run.status == :pending
       assert run.run_type == :generation
-    end
-
-    test "honors a pre-generated id", %{conv: conv, user: user} do
-      pre = Ecto.UUID.generate()
-      assert {:ok, run} = AgentConversations.create_run(run_attrs(conv, user), pre)
-      assert run.id == pre
     end
 
     test "rejects an invalid run_type", %{conv: conv, user: user} do
@@ -137,6 +131,30 @@ defmodule Blackboex.AgentConversationsTest do
       assert done.status == :completed
       assert done.run_summary == "done"
       assert is_integer(done.duration_ms)
+    end
+
+    test "execute run lifecycle advances the approved artifact plan", %{
+      api: api,
+      conv: conv,
+      user: user
+    } do
+      project = Repo.get!(Blackboex.Projects.Project, api.project_id)
+      plan = approved_plan_fixture(%{user: user, project: project, api: api})
+
+      {:ok, run} =
+        AgentConversations.create_run(
+          run_attrs(conv, user, %{
+            run_type: :execute,
+            input: %{"approved_plan_id" => plan.id}
+          })
+        )
+
+      assert {:ok, running} = AgentConversations.mark_run_running(run)
+      assert Blackboex.Plans.get_plan!(plan.id).status == "running"
+
+      assert {:ok, completed} = AgentConversations.complete_run(running, %{})
+      assert completed.status == :completed
+      assert Blackboex.Plans.get_plan!(plan.id).status == "done"
     end
 
     test "fail_run sets failed status + error", %{run: run} do

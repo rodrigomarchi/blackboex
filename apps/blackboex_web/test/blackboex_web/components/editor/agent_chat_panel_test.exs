@@ -8,7 +8,6 @@ defmodule BlackboexWeb.Components.Editor.AgentChatPanelTest do
   alias BlackboexWeb.Components.Editor.AgentChat
   alias BlackboexWeb.Components.Editor.Chat.Panel
   alias BlackboexWeb.Components.Editor.ChatPanel
-  alias BlackboexWeb.Components.Editor.ProjectAgentChatPanel
 
   describe "canonical shell" do
     test "renders the shared shell, empty state, timeline hook, llm banner, and composer" do
@@ -64,7 +63,7 @@ defmodule BlackboexWeb.Components.Editor.AgentChatPanelTest do
   end
 
   describe "chat adapters" do
-    test "API, Page, Playground, Flow, and Project chats all use the canonical shell marker" do
+    test "API, Page, Playground, and Flow chats all use the canonical shell marker" do
       assert render_component(ChatPanel, api_assigns()) =~ ~s(data-component="agent-chat-panel")
 
       assert rendered_to_string(AgentChat.agent_chat(Map.put(simple_assigns(), :variant, :page))) =~
@@ -76,9 +75,6 @@ defmodule BlackboexWeb.Components.Editor.AgentChatPanelTest do
                ~s(data-component="agent-chat-panel")
 
       assert rendered_to_string(AgentChat.agent_chat(Map.put(simple_assigns(), :variant, :flow))) =~
-               ~s(data-component="agent-chat-panel")
-
-      assert rendered_to_string(ProjectAgentChatPanel.project_agent_chat_panel(project_assigns())) =~
                ~s(data-component="agent-chat-panel")
     end
 
@@ -112,14 +108,6 @@ defmodule BlackboexWeb.Components.Editor.AgentChatPanelTest do
       assert html =~ ~s(phx-click="cancel_chat")
       assert html =~ ~s(name="message")
     end
-
-    test "Project Agent user and assistant messages reuse the canonical timeline message style" do
-      html = rendered_to_string(ProjectAgentChatPanel.project_agent_chat_panel(project_assigns()))
-
-      assert html =~ "You"
-      assert html =~ "Agent"
-      refute html =~ "rounded-2xl"
-    end
   end
 
   defp api_assigns do
@@ -149,18 +137,4 @@ defmodule BlackboexWeb.Components.Editor.AgentChatPanelTest do
   end
 
   defp empty_assigns, do: Map.put(simple_assigns(), :messages, [])
-
-  defp project_assigns do
-    %{
-      events: [
-        %{id: "u1", kind: :user_message, content: "build a dashboard"},
-        %{id: "a1", kind: :assistant_message, content: "I will draft a plan."}
-      ],
-      plan: nil,
-      input: "",
-      loading: false,
-      llm_configured?: true,
-      configure_url: "/settings/llm"
-    }
-  end
 end

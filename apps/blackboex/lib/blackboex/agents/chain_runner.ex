@@ -78,7 +78,7 @@ defmodule Blackboex.Agents.ChainRunner do
     }
 
     # create_draft_plan ignores the user arg (draft has no approver yet); the run
-    # is linked separately, mirroring ProjectAgent.KickoffWorker.
+    # is linked separately after the plan is persisted.
     with {:ok, plan} <- Plans.create_draft_plan(subject, nil, plan_attrs),
          {:ok, plan} <- Plans.attach_run(plan, run.id) do
       in_tokens = int(result[:input_tokens])
@@ -143,7 +143,7 @@ defmodule Blackboex.Agents.ChainRunner do
   # exposes loosely) to `Ecto.UUID.t()` (`<<_::288>>`), the precise type
   # `Plans.create_draft_plan/3` requires.
   defp plan_subject(%AgentRun{subject_type: type} = run)
-       when type in [:api, :flow, :page, :playground, :project] do
+       when type in [:api, :flow, :page, :playground] do
     %{
       type: type,
       id: Ecto.UUID.cast!(run.subject_id),
@@ -157,11 +157,9 @@ defmodule Blackboex.Agents.ChainRunner do
     |> Enum.with_index()
     |> Enum.map(fn {step, idx} ->
       %{
-        kind: "step",
         order: idx,
         title: step[:title] || step["title"],
-        acceptance_criteria: step[:acceptance_criteria] || step["acceptance_criteria"] || [],
-        status: "pending"
+        acceptance_criteria: step[:acceptance_criteria] || step["acceptance_criteria"] || []
       }
     end)
   end

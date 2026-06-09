@@ -50,6 +50,7 @@ describe("TiptapEditor hook", () => {
       placeholder: "Write",
     });
     expect(hook.editor.options.extensions).toEqual(["extension"]);
+    expect(hook.el.__blackboexTiptapEditor).toBe(hook.editor);
 
     hook.el.dataset.value = "new";
     hook.updated();
@@ -59,5 +60,6 @@ describe("TiptapEditor hook", () => {
     hook.destroyed();
     expect(destroy).toHaveBeenCalledOnce();
     expect(hook.editor).toBeNull();
+    expect(hook.el.__blackboexTiptapEditor).toBeUndefined();
   });
 });

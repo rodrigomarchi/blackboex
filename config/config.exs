@@ -100,15 +100,13 @@ config :blackboex, Oban,
   queues: [
     analytics: 5,
     flows: 5,
-    agents: 10,
-    project_orchestration: 5
+    agents: 10
   ],
   plugins: [
     Oban.Plugins.Pruner,
     {Oban.Plugins.Cron,
      crontab: [
-       {"0 * * * *", Blackboex.Apis.MetricRollupWorker},
-       {"* * * * *", Blackboex.ProjectAgent.RecoveryWorker}
+       {"0 * * * *", Blackboex.Apis.MetricRollupWorker}
      ]}
   ]
 

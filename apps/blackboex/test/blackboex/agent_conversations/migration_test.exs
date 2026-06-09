@@ -4,7 +4,7 @@ defmodule Blackboex.AgentConversations.MigrationTest do
   via raw SQL (the Ecto schemas land in a later slice). Locks the risky parts of
   the §2.1 migration before anything depends on them:
 
-    * the STORED generated `subject_id` (COALESCE of the subject FKs / project_id),
+    * the STORED generated `subject_id` (COALESCE of the subject FKs),
     * the `subject_match` CHECK (exactly one subject, coherent with subject_type),
     * the "one active conversation per subject" partial unique index,
     * the `(run_id, sequence)` unique index on agent_events.
@@ -28,15 +28,6 @@ defmodule Blackboex.AgentConversations.MigrationTest do
 
       assert load(subject_id) == api.id
     end
-
-    test "is generated as the project_id for a project conversation", %{user: user, org: org} do
-      project = project_fixture(%{user: user, org: org})
-
-      assert {:ok, %{rows: [[_id, subject_id, "active"]]}} =
-               insert_conversation(org.id, project.id, "project", nil)
-
-      assert load(subject_id) == project.id
-    end
   end
 
   describe "agent_conversations subject_match CHECK" do
@@ -48,12 +39,12 @@ defmodule Blackboex.AgentConversations.MigrationTest do
                insert_conversation(org.id, project.id, "api", nil)
     end
 
-    test "rejects a project conversation that also sets a subject FK", %{user: user, org: org} do
-      api = api_fixture(%{user: user, org: org})
+    test "rejects a project conversation", %{user: user, org: org} do
+      project = project_fixture(%{user: user, org: org})
 
       assert {:error,
               %Postgrex.Error{postgres: %{constraint: "agent_conversations_subject_match"}}} =
-               insert_conversation(org.id, api.project_id, "project", {"api_id", api.id})
+               insert_conversation(org.id, project.id, "project", nil)
     end
   end
 
@@ -120,6 +111,24 @@ defmodule Blackboex.AgentConversations.MigrationTest do
                )
     end
 
+    test "agent_runs rejects project subject_type", %{user: user, org: org} do
+      api = api_fixture(%{user: user, org: org})
+
+      {:ok, %{rows: [[conv_id, subject_id, _]]}} =
+        insert_conversation(org.id, api.project_id, "api", {"api_id", api.id})
+
+      assert {:error, %Postgrex.Error{postgres: %{constraint: "agent_runs_subject_type_check"}}} =
+               insert_run(
+                 conv_id,
+                 dump(org.id),
+                 dump(api.project_id),
+                 subject_id,
+                 user.id,
+                 "generation",
+                 "project"
+               )
+    end
+
     test "agent_events rejects an invalid event_type", %{user: user, org: org} do
       {conv_id, run_id} = conversation_and_run(user, org)
 
@@ -179,13 +188,14 @@ defmodule Blackboex.AgentConversations.MigrationTest do
          project_bin,
          subject_id_bin,
          user_id,
-         run_type \\ "generation"
+         run_type \\ "generation",
+         subject_type \\ "api"
        ) do
     sql = """
     INSERT INTO agent_runs
       (id, conversation_id, subject_type, subject_id, organization_id, project_id, user_id,
        run_type, inserted_at, updated_at)
-    VALUES ($1, $2, 'api', $3, $4, $5, $6, $7, now(), now())
+    VALUES ($1, $2, $8, $3, $4, $5, $6, $7, now(), now())
     RETURNING id
     """
 
@@ -196,7 +206,8 @@ defmodule Blackboex.AgentConversations.MigrationTest do
       org_bin,
       project_bin,
       user_id,
-      run_type
+      run_type,
+      subject_type
     ])
   end
 

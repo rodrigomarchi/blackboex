@@ -177,57 +177,21 @@ defmodule BlackboexWeb.Components.SidebarTreeComponentTest do
       refute html =~ "hero-document-text-2xs"
     end
 
-    test "renders Agent link in expanded project when feature flag is on", %{
+    test "does not render a project-level Agent link", %{
       scope: scope,
       project: project
     } do
-      previous = Application.get_env(:blackboex, :features, [])
+      html =
+        render_component(SidebarTreeComponent,
+          id: "tree-agent-removed",
+          current_scope: scope,
+          current_path: "/",
+          collapsed: false,
+          expanded: ["project:#{project.id}"],
+          tree_children: %{}
+        )
 
-      try do
-        Application.put_env(:blackboex, :features, project_agent: true)
-
-        html =
-          render_component(SidebarTreeComponent,
-            id: "tree-agent-on",
-            current_scope: scope,
-            current_path: "/",
-            collapsed: false,
-            expanded: ["project:#{project.id}"],
-            tree_children: %{}
-          )
-
-        assert html =~ "Agent"
-
-        assert html =~
-                 "/orgs/#{scope.organization.slug}/projects/#{project.slug}/agent"
-      after
-        Application.put_env(:blackboex, :features, previous)
-      end
-    end
-
-    test "hides Agent link in expanded project when feature flag is off", %{
-      scope: scope,
-      project: project
-    } do
-      previous = Application.get_env(:blackboex, :features, [])
-
-      try do
-        Application.put_env(:blackboex, :features, project_agent: false)
-
-        html =
-          render_component(SidebarTreeComponent,
-            id: "tree-agent-off",
-            current_scope: scope,
-            current_path: "/",
-            collapsed: false,
-            expanded: ["project:#{project.id}"],
-            tree_children: %{}
-          )
-
-        refute html =~ ~s(href="/orgs/#{scope.organization.slug}/projects/#{project.slug}/agent")
-      after
-        Application.put_env(:blackboex, :features, previous)
-      end
+      refute html =~ ~s(href="/orgs/#{scope.organization.slug}/projects/#{project.slug}/agent")
     end
 
     test "leaf node link contains org_slug and project_slug for api", %{

@@ -29,13 +29,10 @@ defmodule BlackboexWeb.Components.Editor.AgentChat do
   ## Bespoke families
 
   The API chat (`ChatPanel`, a stateful `LiveComponent` with grouped tool
-  steps, pending-edit review, quick actions, and a run summary) and the
-  Project Agent chat (`ProjectAgentChatPanel`, rich `plan_drafted` /
-  `task_*` entry rendering plus `entry_from_event/1`) are intentionally NOT
-  routed through this component — their timelines are family-specific
-  surfaces, not the shared streaming-message timeline. They already compose
-  the shared shell (`Chat.Panel.agent_chat_panel/1`) directly, so the visual
-  grammar stays in sync.
+  steps, pending-edit review, quick actions, and a run summary) is intentionally
+  NOT routed through this component — its timeline is a family-specific surface,
+  not the shared streaming-message timeline. It composes the shared shell
+  (`Chat.Panel.agent_chat_panel/1`) directly, so the visual grammar stays in sync.
   """
 
   use BlackboexWeb, :html

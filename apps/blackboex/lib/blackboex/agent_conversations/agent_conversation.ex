@@ -1,13 +1,13 @@
 defmodule Blackboex.AgentConversations.AgentConversation do
   @moduledoc """
-  Unified conversation across all five agent families (api/flow/page/playground/
-  project), replacing the per-agent `*_conversations` tables.
+  Unified conversation across artifact agent families (api/flow/page/playground),
+  replacing the per-agent `*_conversations` tables.
 
   Polymorphism with referential integrity: one typed, nullable FK per subject
-  plus a STORED generated `subject_id` (COALESCE of the subject FKs / project_id)
-  for uniform addressing. `subject_id` is DB-generated — it is never cast; it is
-  read back via `read_after_writes: true`. The `agent_conversations_subject_match`
-  CHECK guarantees exactly one subject coherent with `subject_type`.
+  plus a STORED generated `subject_id` (COALESCE of the subject FKs) for uniform
+  addressing. `subject_id` is DB-generated — it is never cast; it is read back via
+  `read_after_writes: true`. The `agent_conversations_subject_match` CHECK
+  guarantees exactly one subject coherent with `subject_type`.
 
   See `Blackboex.AgentConversations` (facade, later slice) for the public API.
   """
@@ -17,7 +17,7 @@ defmodule Blackboex.AgentConversations.AgentConversation do
 
   @type t :: %__MODULE__{}
 
-  @subject_types ~w(api flow page playground project)a
+  @subject_types ~w(api flow page playground)a
   @statuses ~w(active archived)a
 
   @primary_key {:id, :binary_id, autogenerate: true}

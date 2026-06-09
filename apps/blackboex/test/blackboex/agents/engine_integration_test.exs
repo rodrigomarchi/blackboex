@@ -200,7 +200,9 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
     assert plan.subject_id == pg.id
     assert plan.status == "draft"
     assert plan.run_id == run_id
-    assert [%{kind: "step", title: "step one"}] = Plans.list_tasks(plan)
+
+    assert [%{title: "step one", acceptance_criteria: ["does the thing"]}] =
+             Plans.list_tasks(plan)
 
     types = run_id |> AgentConversations.list_events() |> Enum.map(& &1.event_type)
     assert :plan_drafted in types

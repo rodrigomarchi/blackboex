@@ -54,7 +54,7 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
 
   import BlackboexWeb.Components.Modal
 
-  alias Blackboex.{Accounts, Apis, Features, Flows, Pages, Playgrounds, Projects}
+  alias Blackboex.{Accounts, Apis, Flows, Pages, Playgrounds, Projects}
   alias Blackboex.Policy
 
   # Whitelist map: resource type string → LetMe policy action atom.
@@ -427,14 +427,6 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
             icon="hero-cog-6-tooth-micro"
             label="Settings"
             url={project_action_url(@current_scope, @project, "settings")}
-            current_path={@current_path}
-          />
-        </li>
-        <li :if={Features.project_agent_enabled?(@project)}>
-          <.project_action_link
-            icon="hero-sparkles-micro"
-            label="Agent"
-            url={project_action_url(@current_scope, @project, "agent")}
             current_path={@current_path}
           />
         </li>

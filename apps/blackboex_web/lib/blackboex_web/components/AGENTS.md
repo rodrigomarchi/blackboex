@@ -81,8 +81,6 @@ Violation of this rule creates inconsistent UI, breaks dark mode, bypasses seman
 | Unified agent chat shell + timeline | `<.agent_chat_panel>` / `<.basic_timeline>` | `editor/chat/panel.ex` |
 | Leaf plan review card + "Plan first" toggle | `<.plan_review_card>` / `<.plan_first_toggle>` | `editor/plan_review_card.ex` |
 | Unified nav tree | `<SidebarTreeComponent>` (live_component) | `sidebar_tree_component.ex` |
-| Plan markdown editor (Project Agent) | `<.live_component module={BlackboexWeb.ProjectAgentLive.PlanEditorComponent}>` | `live/project_agent_live/plan_editor_component.ex` |
-| Plan task row (Project Agent) | `<.live_component module={BlackboexWeb.ProjectAgentLive.TaskRowComponent}>` | `live/project_agent_live/task_row_component.ex` |
 
 ### CSS Utilities (defined in `assets/css/app.css`)
 
@@ -113,7 +111,7 @@ All from `BlackboexWeb.Components.*`.
 `Toolbar` → `<.editor_toolbar>`, `CommandPalette` → `<.command_palette>`, `ValidationDashboard` → `<.validation_dashboard>`, `StatusBar` → `<.status_bar>`, `RightPanel` → `<.right_panel>`, `BottomPanel` → `<.bottom_panel>`, `CodeViewer` → `<.code_viewer>`, `CodeLabel` → `<.code_label>`, `PageHeader` → `<.editor_page_header>`, `PlaygroundTree` → `<.playground_tree>`, `SaveIndicator` → `<.save_indicator>`, `AgentChat` → `<.agent_chat variant={:flow \| :page \| :playground}>`
 
 **Agent chat UI rule**:
-All user-facing AI chat surfaces (API, Page, Playground, Flow, Project Agent) MUST compose `BlackboexWeb.Components.Editor.Chat.Panel` (`<.agent_chat_panel>`, `<.basic_timeline>`, and common timeline steps). Agent-specific chat modules are adapters only: they may map domain events and preserve LiveView event contracts, but they must not duplicate shell, composer, empty state, message bubble, streaming, or thinking markup.
+All user-facing AI chat surfaces (API, Page, Playground, Flow) MUST compose `BlackboexWeb.Components.Editor.Chat.Panel` (`<.agent_chat_panel>`, `<.basic_timeline>`, and common timeline steps). Agent-specific chat modules are adapters only: they may map domain events and preserve LiveView event contracts, but they must not duplicate shell, composer, empty state, message bubble, streaming, or thinking markup.
 Durable cancel controls also belong in this shared shell: adapters pass `show_cancel?`/`cancel_event` only when a backend `current_run_id` exists. API chat uses `"cancel_pipeline"`; Page, Flow, and Playground chats use `"cancel_chat"`.
 
 **Editor LiveComponents** (use `<.live_component module={...}>`):
@@ -1419,7 +1417,7 @@ Module: `BlackboexWeb.Components.Editor.AgentChat`
 
 Single parameterized AI chat panel for the streaming-message agent families — **Flow**, **Page**, and **Playground**. Picks the title/icon/timeline id/placeholder/empty-state copy from `variant`, then composes the shared `<.agent_chat_panel>` shell + `<.basic_timeline>` (message bubbles, streaming block, thinking indicator, submit form, optional `LlmNotConfiguredBanner`). Replaces the former `flow_chat_panel` / `page_chat_panel` / `playground_chat_panel` wrappers.
 
-The API chat (`ChatPanel` LiveComponent) and Project Agent chat (`ProjectAgentChatPanel`) are NOT routed through this component — their timelines are family-specific surfaces (grouped tool steps + pending-edit review; rich `plan_drafted` / `task_*` entries). They compose `<.agent_chat_panel>` directly.
+The API chat (`ChatPanel` LiveComponent) is NOT routed through this component — its timeline is a family-specific surface with grouped tool steps, pending-edit review, quick actions, and a run summary. It composes `<.agent_chat_panel>` directly.
 
 | Attr | Type | Default | Description |
 |------|------|---------|-------------|
@@ -1621,5 +1619,5 @@ One-time API key display banner with copy-friendly code block and dismiss button
   - **Children loading:** uses `Apis.list_for_project/1`, `Flows.list_for_project/1`, `Pages.list_page_tree/1`, `Playgrounds.list_for_project/1`; Pages render recursively inside this single sidebar tree.
   - **Persistence:** expanded state written asynchronously via `Task.Supervisor.start_child(Blackboex.TaskSupervisor, ...)`
   - **Wired in:** `app_sidebar.ex` — the WORK group always renders this component (the app sidebar is always fully expanded; there is no collapse mode). The component `id` is derived as `"#{sidebar_id}-tree"` to avoid duplicate-ID errors.
-  - **Project-scoped actions (M6):** when a project is expanded, the subtree includes a "Settings" link and — when `Blackboex.Features.project_agent_enabled?/1` returns true for that project — an "Agent" link pointing to `/orgs/:org_slug/projects/:project_slug/agent`. The Agent entry is hidden silently when the flag is off so navigation never exposes a non-functional surface.
+  - **Project-scoped actions:** when a project is expanded, the subtree includes a "Settings" link plus the artifact groups. There is no project-level Agent entry.
   - **Project creation entry point:** below the project list (or below the "No projects yet." empty-state message) the tree renders a `New project` link to `/orgs/:org_slug/projects/new` with `data-testid="sidebar-new-project"`. The link is computed by `new_project_url/1` and is the canonical UI surface for project creation — there is intentionally no separate "+ Project" button in the sidebar header or org switcher dropdown.

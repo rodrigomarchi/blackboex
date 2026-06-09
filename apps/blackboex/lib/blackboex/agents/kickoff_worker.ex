@@ -4,9 +4,8 @@ defmodule Blackboex.Agents.KickoffWorker do
   kickoff workers).
 
   In order: resolve the adapter, get-or-create the active conversation, create the
-  run (honoring a caller-supplied `run_id` for the Project meta-orchestrator),
-  persist the initial `user_message` event, broadcast `:agent_run_started`, then
-  start the `Agents.Session`.
+  run, persist the initial `user_message` event, broadcast `:agent_run_started`,
+  then start the `Agents.Session`.
 
   `unique: [keys: [:subject_id, :run_type], period: 30]` dedups duplicate
   concurrent runs of the SAME run_type on a subject, while still allowing
@@ -38,7 +37,6 @@ defmodule Blackboex.Agents.KickoffWorker do
     } = args
 
     input = Map.get(args, "input", %{})
-    pre_run_id = Map.get(args, "run_id")
 
     with {:ok, adapter} <- resolve_adapter(adapter_str) do
       subject = %{
@@ -53,8 +51,7 @@ defmodule Blackboex.Agents.KickoffWorker do
         user_id: user_id,
         run_type: run_type,
         trigger_message: trigger_message,
-        input: input,
-        pre_run_id: pre_run_id
+        input: input
       })
     end
   end
@@ -83,21 +80,18 @@ defmodule Blackboex.Agents.KickoffWorker do
   end
 
   defp create_run(conversation, subject, params) do
-    AgentConversations.create_run(
-      %{
-        conversation_id: conversation.id,
-        subject_type: subject.type,
-        subject_id: subject.id,
-        organization_id: subject.organization_id,
-        project_id: subject.project_id,
-        user_id: params.user_id,
-        run_type: params.run_type,
-        status: :pending,
-        trigger_message: params.trigger_message,
-        input: params.input
-      },
-      params.pre_run_id
-    )
+    AgentConversations.create_run(%{
+      conversation_id: conversation.id,
+      subject_type: subject.type,
+      subject_id: subject.id,
+      organization_id: subject.organization_id,
+      project_id: subject.project_id,
+      user_id: params.user_id,
+      run_type: params.run_type,
+      status: :pending,
+      trigger_message: params.trigger_message,
+      input: params.input
+    })
   end
 
   defp start_session(adapter, run) do

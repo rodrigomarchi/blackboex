@@ -1,5 +1,7 @@
 .PHONY: help setup deps server stress-server iex routes app.tree \
        e2e e2e.stress e2e.full-stress \
+       e2e.browser e2e.browser.headless e2e.browser.ui e2e.browser.install \
+       e2e.browser.db.setup e2e.browser.db.reset \
        test test.unit test.integration test.liveview test.all test.cover test.cover.all \
        test.domain test.web test.failed test.file test.line test.seed test.js test.js.watch \
        lint lint.js lint.js.fix lint.styles lint.bundle audit.styles format format.check credo dialyzer precommit compile \
@@ -144,6 +146,35 @@ e2e.stress: ## Run normal + per-flow stress (requires make stress-server)
 
 e2e.full-stress: ## Run all flows in parallel max stress (requires make stress-server)
 	ulimit -n 65536 && DISABLE_CODE_RELOAD=true DB_POOL_SIZE=200 mix run apps/blackboex/priv/scripts/e2e_flows.exs -- --full-stress --requests 200 --concurrency 50
+
+# ── Browser E2E (Playwright) ──────────────────────────────────────────
+e2e.browser: e2e.browser.db.reset ## Run Playwright with VISIBLE browser + slow-mo
+	MIX_ENV=e2e mix esbuild blackboex_web
+	MIX_ENV=e2e mix tailwind blackboex_web
+	cd e2e && SLOW_MO=$${SLOW_MO:-300} npm run test:headed
+
+e2e.browser.headless: e2e.browser.db.reset ## Run Playwright headless
+	MIX_ENV=e2e mix esbuild blackboex_web
+	MIX_ENV=e2e mix tailwind blackboex_web
+	cd e2e && npm test
+
+e2e.browser.ui: e2e.browser.db.reset ## Run Playwright in interactive UI mode
+	MIX_ENV=e2e mix esbuild blackboex_web
+	MIX_ENV=e2e mix tailwind blackboex_web
+	cd e2e && npm run test:ui
+
+e2e.browser.install: ## First-time: install Playwright deps + Chromium
+	cd e2e && npm install
+	cd e2e && npm run install:browsers
+
+e2e.browser.db.setup: ## First-time: create + migrate the blackboex_e2e database
+	MIX_ENV=e2e mix ecto.create
+	MIX_ENV=e2e mix ecto.migrate
+
+e2e.browser.db.reset: ## Reset the dedicated blackboex_e2e database
+	MIX_ENV=e2e mix ecto.drop --quiet --force --force-drop
+	MIX_ENV=e2e mix ecto.create --quiet
+	MIX_ENV=e2e mix ecto.migrate --quiet
 
 # ── Static Analysis ───────────────────────────────────────────────────
 lint: format.check credo dialyzer lint.js lint.styles lint.bundle ## Run all static analysis checks

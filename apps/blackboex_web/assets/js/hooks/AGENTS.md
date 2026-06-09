@@ -161,7 +161,7 @@ Hooks in this project are split by responsibility:
 
 **Registered in:** `assets/js/app.js`
 
-**Logic libs:** `lib/tiptap/lowlight_languages.js`, `lib/tiptap/bubble_menu.js`, `lib/tiptap/editor_options.js`, `lib/tiptap/markdown_sync.js`, `lib/tiptap/slash_commands.js`, `lib/tiptap/code_block_lang.js`
+**Logic libs:** `lib/tiptap/lowlight_languages.js`, `lib/tiptap/bubble_menu.js`, `lib/tiptap/editor_options.js`, `lib/tiptap/markdown_sync.js`, `lib/tiptap/rich_markdown.js`, `lib/tiptap/slash_commands.js`, `lib/tiptap/code_block_lang.js`
 
 **Tests:** `test/lib/tiptap/**`
 

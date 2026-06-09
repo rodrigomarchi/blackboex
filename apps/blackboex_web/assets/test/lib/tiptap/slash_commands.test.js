@@ -64,4 +64,39 @@ describe("slash commands", () => {
     ).toBe(true);
     expect(document.querySelector(".slash-command-menu")).toBeNull();
   });
+
+  it("inserts Mermaid as a structured code block", () => {
+    const inserted = [];
+    const chain = {
+      focus: () => chain,
+      deleteRange: () => chain,
+      insertContent: (content) => {
+        inserted.push(content);
+        return chain;
+      },
+      run: () => true,
+    };
+    const mermaid = COMMANDS.find(
+      (command) => command.title === "Mermaid Diagram",
+    );
+
+    expect(
+      mermaid.command({
+        editor: { chain: () => chain },
+        range: { from: 1, to: 2 },
+      }),
+    ).toBe(true);
+    expect(inserted).toEqual([
+      {
+        type: "codeBlock",
+        attrs: { language: "mermaid" },
+        content: [
+          {
+            type: "text",
+            text: "graph TD\n  A[Start] --> B{Decision}\n  B -- Yes --> C[Done]\n  B -- No --> A",
+          },
+        ],
+      },
+    ]);
+  });
 });

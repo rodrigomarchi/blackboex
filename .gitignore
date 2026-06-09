@@ -21,6 +21,9 @@ erl_crash.dump
 
 # Temporary files, for example, from tests.
 /tmp/
+/e2e/node_modules/
+/e2e/test-results/
+/e2e/playwright-report/
 
 # Dialyzer PLT files
 /priv/plts/*.plt

@@ -105,6 +105,7 @@ make test.domain  # Domain app only
 make test.web     # Web app only
 make test.js      # JavaScript tests (Vitest/jsdom)
 make lint.js      # JavaScript ESLint + format check
+make e2e.browser.headless  # Browser E2E (Playwright) on MIX_ENV=e2e
 ```
 
 ## Critical Rules
@@ -190,6 +191,7 @@ setup :create_user_and_org
 - **Test DB reset:** `mix test` / `make test` drops, recreates, and migrates `blackboex_test` before running tests. Keep this behavior so PostgreSQL bloat from rolled-back sandbox inserts does not accumulate across runs.
 - **Index coverage:** `Blackboex.Repo.IndexCoverageTest` verifies every foreign key has a leading supporting index. Add indexes with new foreign keys.
 - **Slow E2E:** expensive matrix-style E2E tests use `@moduletag :slow` and are excluded from default `mix test`. Run them with `mix test --include slow` or `make test.all`.
+- **Browser E2E:** Playwright specs live in top-level `e2e/`, run under `MIX_ENV=e2e` on port 4003 against `blackboex_e2e`. Use `make e2e.browser.install` once, then `make e2e.browser.headless` for regression runs. The existing `make e2e` target remains the Elixir flow E2E script.
 - **Oban:** Manual mode — use `Oban.Testing.assert_enqueued/2`
 - **Tags:** `@moduletag :unit`, `:integration`, `:liveview`, `@tag :capture_log`
 - **New schema = new fixture:** when adding a schema that will be inserted in tests, create the fixture BEFORE writing tests

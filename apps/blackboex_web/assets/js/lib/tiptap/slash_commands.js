@@ -137,10 +137,16 @@ export const COMMANDS = [
         .chain()
         .focus()
         .deleteRange(range)
-        .setCodeBlock({ language: "mermaid" })
-        .insertContent(
-          "graph TD\n  A[Start] --> B{Decision}\n  B -- Yes --> C[Done]\n  B -- No --> A",
-        )
+        .insertContent({
+          type: "codeBlock",
+          attrs: { language: "mermaid" },
+          content: [
+            {
+              type: "text",
+              text: "graph TD\n  A[Start] --> B{Decision}\n  B -- Yes --> C[Done]\n  B -- No --> A",
+            },
+          ],
+        })
         .run(),
   },
 

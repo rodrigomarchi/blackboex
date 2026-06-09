@@ -35,6 +35,11 @@ import { CodeBlockWithLang } from "../code_block_lang";
 import { promptForLink } from "./bubble_menu";
 import { buildLowlight } from "./lowlight_languages";
 import { markdownPayload } from "./markdown_sync";
+import {
+  RichMarkdownClipboard,
+  RichMarkdownHeading,
+  RichMarkdownParagraph,
+} from "./rich_markdown";
 
 const lowlight = buildLowlight();
 
@@ -57,10 +62,20 @@ export function shouldShowBubbleMenu({ editor, state }) {
  */
 export function buildTiptapExtensions({ bubbleMenuEl, placeholder }) {
   return [
-    StarterKit.configure({ codeBlock: false }),
+    StarterKit.configure({
+      codeBlock: false,
+      heading: false,
+      paragraph: false,
+    }),
     Markdown.configure({
       html: true,
       tightLists: true,
+      transformPastedText: false,
+      transformCopiedText: false,
+    }),
+    RichMarkdownParagraph,
+    RichMarkdownHeading,
+    RichMarkdownClipboard.configure({
       transformPastedText: true,
       transformCopiedText: true,
     }),

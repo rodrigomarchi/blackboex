@@ -1,0 +1,161 @@
+import { expect, Locator, Page } from '@playwright/test';
+import { SeededWorkspace } from '../helpers/workspace';
+
+export class PageEditorPage {
+  readonly page: Page;
+  readonly titleInput: Locator;
+  readonly tiptapRoot: Locator;
+  readonly editor: Locator;
+  readonly sidebarTree: Locator;
+  readonly saveIndicator: Locator;
+
+  constructor(page: Page) {
+    this.page = page;
+    this.titleInput = page.getByPlaceholder('Untitled');
+    this.tiptapRoot = page.locator('#page-tiptap-editor');
+    this.editor = page.locator('#page-tiptap-editor [contenteditable="true"]');
+    this.sidebarTree = page.getByTestId('sidebar-tree');
+    this.saveIndicator = page.getByText('Saved', { exact: true });
+  }
+
+  projectPagesPath(workspace: SeededWorkspace) {
+    return `/orgs/${workspace.org.slug}/projects/${workspace.project.slug}/pages`;
+  }
+
+  pageEditPath(workspace: SeededWorkspace, slug: string) {
+    return `${this.projectPagesPath(workspace)}/${slug}/edit`;
+  }
+
+  async openProjectPages(workspace: SeededWorkspace) {
+    await this.page.goto(this.projectPagesPath(workspace));
+    await expect(this.page).toHaveURL(/\/pages\/[^/]+\/edit$/);
+    await this.waitForEditor();
+  }
+
+  async openPage(workspace: SeededWorkspace, slug: string) {
+    await this.page.goto(this.pageEditPath(workspace, slug));
+    await this.waitForEditor();
+  }
+
+  async waitForEditor() {
+    await expect(this.tiptapRoot).toBeVisible();
+    await expect(this.editor).toBeVisible();
+  }
+
+  async renameTitle(title: string) {
+    await this.titleInput.fill(title);
+    await this.titleInput.press('Enter');
+    await expect(this.page.getByText('Title saved')).toBeVisible();
+  }
+
+  async replaceContent(content: string) {
+    await this.editor.click();
+    await this.page.keyboard.press('ControlOrMeta+A');
+    await this.page.keyboard.type(content);
+    await expect(this.editor).toContainText(content);
+
+    await this.saveContentNow();
+  }
+
+  async pasteMarkdownContent(markdown: string, expectedText: string) {
+    await this.editor.click();
+    await this.page.keyboard.press('ControlOrMeta+A');
+    await this.page.keyboard.press('Backspace');
+    await this.editor.evaluate(
+      (element, value) => {
+        const data = new DataTransfer();
+        data.setData('text/plain', value);
+        element.dispatchEvent(
+          new ClipboardEvent('paste', {
+            bubbles: true,
+            cancelable: true,
+            clipboardData: data,
+          }),
+        );
+      },
+      markdown,
+    );
+    await expect(this.editor).toContainText(expectedText);
+
+    await this.saveContentNow();
+  }
+
+  async saveContentNow() {
+    await this.page.keyboard.press('ControlOrMeta+S');
+    await this.page
+      .getByText('Saving...', { exact: true })
+      .waitFor({ state: 'visible', timeout: 1000 })
+      .catch(() => {});
+    await expect(this.saveIndicator).toBeVisible({ timeout: 5000 });
+  }
+
+  async selectText(text: string) {
+    await this.editor.getByText(text, { exact: true }).selectText();
+    await expect(this.page.locator('.tiptap-bubble-menu')).toBeVisible();
+  }
+
+  async clickBubbleAction(action: string) {
+    await this.page
+      .locator(`.tiptap-bubble-menu button[data-action="${action}"]`)
+      .click();
+  }
+
+  async applyBubbleAction(text: string, action: string) {
+    await this.selectText(text);
+    await this.clickBubbleAction(action);
+  }
+
+  async openSlashMenu() {
+    await this.editor.click();
+    await this.page.keyboard.type('/');
+    await expect(this.page.locator('.slash-command-menu')).toBeVisible();
+  }
+
+  async runSlashCommand(query: string, title: string) {
+    await this.editor.click();
+    await this.page.keyboard.type(`/${query}`);
+    const item = this.page
+      .locator('.slash-command-menu .slash-item')
+      .filter({ hasText: title })
+      .first();
+
+    await expect(item).toBeVisible();
+    await item.dispatchEvent('mousedown');
+  }
+
+  async toggleStatusTo(status: 'draft' | 'published') {
+    const opposite = status === 'published' ? 'draft' : 'published';
+
+    if (await this.page.getByText(status, { exact: true }).isVisible()) {
+      return;
+    }
+
+    await this.page.getByText(opposite, { exact: true }).click();
+    await expect(this.page.getByText(status, { exact: true })).toBeVisible();
+  }
+
+  async expandProjectAndPages(projectName: string) {
+    await expect(this.sidebarTree).toBeVisible();
+    const pagesGroup = this.sidebarTree
+      .locator('button[data-group-label="Pages"]')
+      .first();
+
+    if (!(await pagesGroup.isVisible())) {
+      await this.sidebarTree.getByRole('button', { name: projectName }).click();
+      await expect(pagesGroup).toBeVisible();
+    }
+
+    if ((await pagesGroup.getAttribute('phx-click')) === 'expand_node') {
+      await pagesGroup.click();
+    }
+  }
+
+  async openCreateRootPageModal() {
+    const pagesGroup = this.sidebarTree
+      .locator('button[data-group-label="Pages"]')
+      .first();
+
+    await pagesGroup.hover();
+    await this.sidebarTree.locator('button[aria-label="Create Pages"]').click();
+  }
+}

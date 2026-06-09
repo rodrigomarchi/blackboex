@@ -1,5 +1,5 @@
 import { expect, Locator, Page } from '@playwright/test';
-import { SeededWorkspace } from '../helpers/workspace';
+import { SeededProject, SeededWorkspace } from '../helpers/workspace';
 
 export class PlaygroundEditorPage {
   readonly page: Page;
@@ -18,27 +18,46 @@ export class PlaygroundEditorPage {
     this.historySidebar = page.locator('#history-sidebar');
   }
 
-  projectPlaygroundsPath(workspace: SeededWorkspace) {
-    return `/orgs/${workspace.org.slug}/projects/${workspace.project.slug}/playgrounds`;
+  projectPlaygroundsPath(workspace: SeededWorkspace, project = workspace.project) {
+    return `/orgs/${workspace.org.slug}/projects/${project.slug}/playgrounds`;
   }
 
-  playgroundEditPath(workspace: SeededWorkspace, slug: string) {
-    return `${this.projectPlaygroundsPath(workspace)}/${slug}/edit`;
+  playgroundEditPath(
+    workspace: SeededWorkspace,
+    slug: string,
+    project: SeededProject = workspace.project,
+  ) {
+    return `${this.projectPlaygroundsPath(workspace, project)}/${slug}/edit`;
   }
 
   pageTitle(title: string) {
     return this.page.getByRole('heading', { name: title });
   }
 
-  async openProjectPlaygrounds(workspace: SeededWorkspace) {
-    await this.page.goto(this.projectPlaygroundsPath(workspace));
+  async openProjectPlaygrounds(
+    workspace: SeededWorkspace,
+    project: SeededProject = workspace.project,
+  ) {
+    await this.page.goto(this.projectPlaygroundsPath(workspace, project));
     await expect(this.page).toHaveURL(/\/playgrounds\/[^/]+\/edit$/);
     await this.waitForEditor();
   }
 
-  async openPlayground(workspace: SeededWorkspace, slug: string) {
-    await this.page.goto(this.playgroundEditPath(workspace, slug));
+  async openPlayground(
+    workspace: SeededWorkspace,
+    slug: string,
+    project: SeededProject = workspace.project,
+  ) {
+    await this.page.goto(this.playgroundEditPath(workspace, slug, project));
     await this.waitForEditor();
+  }
+
+  currentPlaygroundSlug() {
+    const match = this.page.url().match(/\/playgrounds\/([^/?#]+)\/edit/);
+    if (!match) {
+      throw new Error(`Could not find playground slug in ${this.page.url()}`);
+    }
+    return match[1];
   }
 
   async waitForEditor() {

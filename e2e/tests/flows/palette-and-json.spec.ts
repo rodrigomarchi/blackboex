@@ -1,10 +1,6 @@
 import { test, expect } from '@playwright/test';
-import {
-  allNodeMatrixDefinition,
-  flowNodeLabels,
-  flowNodeTypes,
-  notificationFlowDefinition,
-} from '../../helpers/flowDefinitions';
+import { flowNodeTypes } from '../../helpers/flowDefinitions';
+import { addDebugAndFailNodes } from '../../helpers/flowUiBuilders';
 import { seedWorkspace } from '../../helpers/workspace';
 import { FlowEditorPage } from '../../pages/FlowEditorPage';
 import { LoginPage } from '../../pages/LoginPage';
@@ -13,35 +9,18 @@ test.describe('@feature:flows Flows', () => {
   test('shows every node type in the palette, canvas, JSON preview, and save flow', async ({
     page,
   }) => {
-    const workspace = seedWorkspace({
-      flows: [
-        {
-          key: 'notification',
-          name: 'Notification Worker',
-          definition: notificationFlowDefinition(),
-          activate: true,
-        },
-        {
-          key: 'matrix',
-          name: 'All Node Matrix',
-          definition: allNodeMatrixDefinition(),
-          activate: true,
-        },
-      ],
-    });
-    const flow = workspace.flows.find(({ name }) => name === 'All Node Matrix');
-    if (!flow) throw new Error('Expected seeded All Node Matrix flow.');
-
+    const workspace = seedWorkspace();
     await new LoginPage(page).loginWithPassword(
       workspace.email,
       workspace.password,
     );
 
     const editor = new FlowEditorPage(page);
-    await editor.openFlow(workspace, flow);
+    await editor.createTemplateFlow(workspace, 'All Nodes Demo', 'All Node Matrix');
+    await addDebugAndFailNodes(editor);
 
     await editor.expectPaletteNodeTypes(flowNodeTypes);
-    await editor.expectCanvasNodeLabels(flowNodeLabels);
+    await editor.expectCanvasNodeTypes(flowNodeTypes);
 
     await editor.openJsonPreview();
     const jsonPreview = await editor.jsonPreviewValue();

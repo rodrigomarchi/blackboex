@@ -483,13 +483,14 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
 
       <div>
         <.field_label icon="hero-squares-2x2" icon_color="text-accent-purple">Sub-Flow</.field_label>
-        <.inline_select
-          name="flow_id"
-          value={@data["flow_id"]}
-          options={[{"Select a flow...", ""} | Enum.map(@org_flows, &{&1.name, &1.id})]}
-          data-testid="flow-prop-flow_id"
-          phx-change="select_sub_flow"
-        />
+        <form phx-change="select_sub_flow">
+          <.inline_select
+            name="flow_id"
+            value={@data["flow_id"]}
+            options={[{"Select a flow...", ""} | Enum.map(@org_flows, &{&1.name, &1.id})]}
+            data-testid="flow-prop-flow_id"
+          />
+        </form>
       </div>
 
       <%= if @data["flow_id"] && @data["flow_id"] != "" do %>

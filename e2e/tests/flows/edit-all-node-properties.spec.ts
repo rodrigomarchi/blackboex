@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 import {
-  allNodeMatrixDefinition,
-  notificationFlowDefinition,
-} from '../../helpers/flowDefinitions';
+  addDebugAndFailNodes,
+  createNotificationSubFlow,
+} from '../../helpers/flowUiBuilders';
 import { seedWorkspace } from '../../helpers/workspace';
 import { FlowEditorPage } from '../../pages/FlowEditorPage';
 import { LoginPage } from '../../pages/LoginPage';
@@ -13,34 +13,16 @@ test.describe('@feature:flows Flows', () => {
   test('edits properties for every supported node type and persists the definition', async ({
     page,
   }) => {
-    const workspace = seedWorkspace({
-      flows: [
-        {
-          key: 'notification',
-          name: 'Notification Worker',
-          definition: notificationFlowDefinition(),
-          activate: true,
-        },
-        {
-          key: 'matrix',
-          name: 'All Node Matrix',
-          definition: allNodeMatrixDefinition(),
-        },
-      ],
-    });
-    const flow = workspace.flows.find(({ name }) => name === 'All Node Matrix');
-    const notification = workspace.flows.find(
-      ({ name }) => name === 'Notification Worker',
-    );
-    if (!flow || !notification) throw new Error('Expected seeded flows.');
-
+    const workspace = seedWorkspace();
     await new LoginPage(page).loginWithPassword(
       workspace.email,
       workspace.password,
     );
 
     const editor = new FlowEditorPage(page);
-    await editor.openFlow(workspace, flow);
+    const notification = await createNotificationSubFlow(editor, workspace);
+    await editor.createTemplateFlow(workspace, 'All Nodes Demo', 'All Node Matrix');
+    await addDebugAndFailNodes(editor);
 
     await editor.selectCanvasNode('start');
     await editor.setTextProperty('name', 'Edited Start');
@@ -131,7 +113,7 @@ test.describe('@feature:flows Flows', () => {
     await editor.setCodeProperty('message', '"Edited failure for #{input["name"]}"');
     await editor.setSelectProperty('include_state', 'true');
 
-    await editor.selectCanvasNode('end', 'End Success');
+    await editor.selectCanvasNode('end', 'End (Approved)');
     await editor.setTextProperty('name', 'Edited End');
     await editor.setSelectProperty('output_mode', 'accumulate');
 

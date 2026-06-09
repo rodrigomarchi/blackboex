@@ -44,18 +44,21 @@ defmodule BlackboexWeb.FlowLive.Edit do
     scope = socket.assigns.current_scope
     org = scope.organization
 
-    case org && Flows.get_flow(org.id, id) do
+    case get_flow_for_scope(scope, id) do
       nil ->
         {:ok,
          socket
          |> put_flash(:error, "Flow not found.")
-         |> push_navigate(to: ~p"/flows")}
+         |> push_navigate(to: flow_index_path(scope))}
 
       flow ->
         org_flows =
           org.id
           |> Flows.list_flows()
-          |> Enum.filter(&(&1.id != flow.id && &1.status in ~w(draft active)))
+          |> Enum.filter(
+            &(&1.project_id == flow.project_id && &1.id != flow.id &&
+                &1.status in ~w(draft active))
+          )
           |> Enum.map(&%{id: &1.id, name: &1.name})
 
         chat_messages = load_chat_history(flow.id)
@@ -106,6 +109,24 @@ defmodule BlackboexWeb.FlowLive.Edit do
          )}
     end
   end
+
+  defp get_flow_for_scope(%{organization: nil}, _id), do: nil
+
+  defp get_flow_for_scope(%{organization: org, project: project}, id) do
+    case Flows.get_flow(org.id, id) do
+      nil -> nil
+      flow when is_nil(project) -> flow
+      flow when flow.project_id == project.id -> flow
+      _flow -> nil
+    end
+  end
+
+  defp flow_index_path(%{organization: %{slug: org_slug}, project: %{slug: project_slug}})
+       when is_binary(org_slug) and is_binary(project_slug) do
+    "/orgs/#{org_slug}/projects/#{project_slug}/flows"
+  end
+
+  defp flow_index_path(_scope), do: ~p"/flows"
 
   @spec resolve_llm_context(map(), Ecto.UUID.t() | nil) :: {boolean(), String.t() | nil}
   defp resolve_llm_context(_org, nil), do: {false, nil}
@@ -235,6 +256,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
     flow = socket.assigns.flow
     scope = socket.assigns.current_scope
     org = scope.organization
+    definition = merge_selected_node_data(definition, socket.assigns.selected_node)
 
     with :ok <- BlackboexFlow.validate(definition),
          :ok <- Policy.authorize_and_track(:flow_update, scope, org) do
@@ -589,6 +611,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   @impl true
   def handle_event("show_json_preview", %{"definition" => definition}, socket) do
+    definition = merge_selected_node_data(definition, socket.assigns.selected_node)
     formatted = Jason.encode!(definition, pretty: true)
     {:noreply, assign(socket, show_json_modal: true, json_preview: formatted)}
   end
@@ -818,6 +841,30 @@ defmodule BlackboexWeb.FlowLive.Edit do
     |> Map.get("nodes", [])
     |> Map.new(fn n -> {n["id"], get_in(n, ["data", "name"]) || n["id"]} end)
   end
+
+  defp merge_selected_node_data(definition, nil), do: definition
+
+  defp merge_selected_node_data(%{"nodes" => nodes} = definition, %{id: selected_id, data: data})
+       when is_list(nodes) and is_map(data) do
+    selected_id = to_string(selected_id)
+
+    nodes =
+      Enum.map(nodes, fn
+        %{"id" => id} = node ->
+          if to_string(id) == selected_id do
+            Map.update(node, "data", data, &Map.merge(&1 || %{}, data))
+          else
+            node
+          end
+
+        node ->
+          node
+      end)
+
+    Map.put(definition, "nodes", nodes)
+  end
+
+  defp merge_selected_node_data(definition, _selected_node), do: definition
 
   defp extract_payload_schema("", _socket), do: []
   defp extract_payload_schema(nil, _socket), do: []

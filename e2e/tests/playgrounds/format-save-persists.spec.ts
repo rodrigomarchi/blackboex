@@ -5,22 +5,14 @@ import { PlaygroundEditorPage } from '../../pages/PlaygroundEditorPage';
 
 test.describe('@feature:playgrounds Playgrounds', () => {
   test('formatting and manual save persist CodeMirror edits', async ({ page }) => {
-    const workspace = seedWorkspace({
-      playgrounds: [
-        {
-          name: 'Formatting Scratch',
-          code: 'Enum.map([1,2,3],&(&1*2))',
-        },
-      ],
-    });
-    const playground = workspace.playgrounds[0];
+    const workspace = seedWorkspace();
     await new LoginPage(page).loginWithPassword(
       workspace.email,
       workspace.password,
     );
 
     const editor = new PlaygroundEditorPage(page);
-    await editor.openPlayground(workspace, playground.slug);
+    await editor.openProjectPlaygrounds(workspace);
 
     await editor.replaceCode('Enum.map([1,2,3],&(&1*2))');
     await editor.formatCode();

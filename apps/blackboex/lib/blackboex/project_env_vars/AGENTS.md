@@ -26,7 +26,9 @@ previous `FlowSecrets` context (which was organization-scoped, flow-only).
 | `project_id` | UUID | |
 
 **Unique indexes**:
-- `(project_id, kind, name)` — env vars unique by name within project+kind
+- `(project_id, kind, name)` — env vars unique by name within project+kind.
+  The schema reports this constraint on `:name` so duplicate-name errors appear
+  in the UI field instead of on hidden project/kind fields.
 - `(project_id)` partial where `kind = 'llm_anthropic'` — one LLM key per project
 
 ## Facade — `Blackboex.ProjectEnvVars`

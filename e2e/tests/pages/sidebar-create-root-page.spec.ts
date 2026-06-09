@@ -7,16 +7,14 @@ test.describe('@feature:pages Pages', () => {
   test('sidebar creates a new root page and navigates to its editor', async ({
     page,
   }) => {
-    const workspace = seedWorkspace({
-      pages: [{ title: 'Existing Page', content: 'Existing body' }],
-    });
+    const workspace = seedWorkspace();
     await new LoginPage(page).loginWithPassword(
       workspace.email,
       workspace.password,
     );
 
     const editor = new PageEditorPage(page);
-    await editor.openPage(workspace, workspace.pages[0].slug);
+    await editor.openProjectPages(workspace);
     await editor.expandProjectAndPages(workspace.project.name);
 
     await editor.openCreateRootPageModal();

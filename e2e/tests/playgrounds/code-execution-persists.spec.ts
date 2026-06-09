@@ -7,22 +7,14 @@ test.describe('@feature:playgrounds Playgrounds', () => {
   test('code execution saves output, history, and latest code after reload', async ({
     page,
   }) => {
-    const workspace = seedWorkspace({
-      playgrounds: [
-        {
-          name: 'Elixir Scratch',
-          code: 'IO.puts("seed code")',
-        },
-      ],
-    });
-    const playground = workspace.playgrounds[0];
+    const workspace = seedWorkspace();
     await new LoginPage(page).loginWithPassword(
       workspace.email,
       workspace.password,
     );
 
     const editor = new PlaygroundEditorPage(page);
-    await editor.openPlayground(workspace, playground.slug);
+    await editor.openProjectPlaygrounds(workspace);
 
     await editor.replaceCode(
       'IO.puts("hello from playground e2e")\nEnum.sum([1, 2, 3])',

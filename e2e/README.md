@@ -20,7 +20,11 @@ polluting dev or test data.
 
 Full headed/headless runs execute `@feature:onboarding` first, then run the
 remaining features. This keeps the first-run setup scenario independent from
-workspace-seeding features such as pages, playgrounds, and flows.
+workspace-bootstrapped features.
+
+Coverage planning and progress are tracked in
+[`COVERAGE_CHECKLIST.md`](./COVERAGE_CHECKLIST.md). Update it before and after
+adding a new browser E2E feature.
 
 ## Running By Feature
 
@@ -37,8 +41,14 @@ make e2e.browser.feature.reset FEATURE=onboarding
 ```
 
 The non-reset feature targets are intended for fast iteration on isolated specs
-that seed their own workspace. Use a reset target for state-sensitive features
-such as onboarding.
+that bootstrap their own workspace. That bootstrap may only create the
+setup-completed flag, user, organization, and default project. Feature data
+such as pages, playgrounds, flows, env vars, integrations, invitations, and
+projects must be created through the browser UI inside the spec. Use a reset
+target for state-sensitive features such as onboarding.
+
+Feature targets use the same Phoenix server port (`4003`), so run them
+sequentially rather than in parallel.
 
 From inside `e2e/`, the same runner is available through npm:
 

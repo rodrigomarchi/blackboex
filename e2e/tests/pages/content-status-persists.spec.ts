@@ -7,17 +7,14 @@ test.describe('@feature:pages Pages', () => {
   test('title, markdown content, and status persist after reload', async ({
     page,
   }) => {
-    const workspace = seedWorkspace({
-      pages: [{ title: 'Release Notes', content: 'Original body' }],
-    });
-    const seededPage = workspace.pages[0];
+    const workspace = seedWorkspace();
     await new LoginPage(page).loginWithPassword(
       workspace.email,
       workspace.password,
     );
 
     const editor = new PageEditorPage(page);
-    await editor.openPage(workspace, seededPage.slug);
+    await editor.openProjectPages(workspace);
 
     await editor.renameTitle('Updated Release Notes');
     await editor.replaceContent('Browser saved content');

@@ -8,16 +8,14 @@ test.describe('@feature:pages Pages Tiptap editor', () => {
   test('pastes, saves, reloads, and renders the supported block matrix', async ({
     page,
   }) => {
-    const workspace = seedWorkspace({
-      pages: [{ title: 'Tiptap Matrix', content: 'Initial body' }],
-    });
+    const workspace = seedWorkspace();
     await new LoginPage(page).loginWithPassword(
       workspace.email,
       workspace.password,
     );
 
     const editor = new PageEditorPage(page);
-    await editor.openPage(workspace, workspace.pages[0].slug);
+    await editor.openProjectPages(workspace);
     await editor.pasteMarkdownContent(richMarkdown, 'Heading One');
 
     await page.reload();

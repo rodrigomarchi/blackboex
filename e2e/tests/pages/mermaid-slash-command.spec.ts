@@ -7,16 +7,14 @@ test.describe('@feature:pages Pages Tiptap editor', () => {
   test('slash command inserts, saves, and reloads a Mermaid diagram', async ({
     page,
   }) => {
-    const workspace = seedWorkspace({
-      pages: [{ title: 'Mermaid Page', content: '' }],
-    });
+    const workspace = seedWorkspace();
     await new LoginPage(page).loginWithPassword(
       workspace.email,
       workspace.password,
     );
 
     const editor = new PageEditorPage(page);
-    await editor.openPage(workspace, workspace.pages[0].slug);
+    await editor.openProjectPages(workspace);
     await editor.runSlashCommand('mermaid', 'Mermaid Diagram');
 
     const mermaidBlock = editor.tiptapRoot

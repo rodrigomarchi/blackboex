@@ -7,16 +7,14 @@ test.describe('@feature:pages Pages Tiptap editor', () => {
   test('bubble menu applies inline marks, links, and paragraph alignment', async ({
     page,
   }) => {
-    const workspace = seedWorkspace({
-      pages: [{ title: 'Bubble Formatting', content: 'Initial body' }],
-    });
+    const workspace = seedWorkspace();
     await new LoginPage(page).loginWithPassword(
       workspace.email,
       workspace.password,
     );
 
     const editor = new PageEditorPage(page);
-    await editor.openPage(workspace, workspace.pages[0].slug);
+    await editor.openProjectPages(workspace);
     await editor.pasteMarkdownContent(
       [
         'Bold target',

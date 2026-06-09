@@ -53,7 +53,7 @@ defmodule Blackboex.ProjectEnvVars.ProjectEnvVar do
     |> validate_value_length(attrs)
     |> put_plaintext_value(attrs)
     |> validate_required([:encrypted_value])
-    |> unique_constraint([:project_id, :kind, :name])
+    |> unique_constraint(:name, name: :project_env_vars_project_id_kind_name_index)
     |> unique_constraint(:project_id,
       name: :project_env_vars_unique_llm_per_project_idx,
       message: "already has an LLM key configured"

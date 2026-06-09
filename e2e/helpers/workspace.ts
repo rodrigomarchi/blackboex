@@ -1,44 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { basename, resolve } from 'node:path';
 
-export type SeedPageInput = {
-  title: string;
-  content?: string;
-  children?: SeedPageInput[];
-};
-
-export type SeedPlaygroundInput = {
-  name: string;
-  description?: string;
-  code?: string;
-};
-
-export type SeedFlowInput = {
-  key?: string;
-  name: string;
-  description?: string;
-  template?: string;
-  definition?: Record<string, unknown>;
-  activate?: boolean;
-};
-
-export type SeededPage = {
-  id: string;
-  title: string;
-  slug: string;
-  content: string;
-  children: SeededPage[];
-};
-
-export type SeededPlayground = {
-  id: string;
-  name: string;
-  slug: string;
-  description: string | null;
-  code: string;
-  lastOutput: string | null;
-};
-
 export type SeededFlow = {
   id: string;
   name: string;
@@ -48,14 +10,23 @@ export type SeededFlow = {
   webhookPath: string;
 };
 
+export type SeededProject = {
+  key: string | null;
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  pages: [];
+  playgrounds: [];
+  flows: SeededFlow[];
+  envVars: [];
+};
+
 export type SeededWorkspace = {
   email: string;
   password: string;
   org: { id: string; name: string; slug: string };
-  project: { id: string; name: string; slug: string };
-  pages: SeededPage[];
-  playgrounds: SeededPlayground[];
-  flows: SeededFlow[];
+  project: SeededProject;
 };
 
 const repoRoot =
@@ -63,15 +34,7 @@ const repoRoot =
     ? resolve(process.cwd(), '..')
     : process.cwd();
 
-export function seedWorkspace({
-  pages = [],
-  playgrounds = [],
-  flows = [],
-}: {
-  pages?: SeedPageInput[];
-  playgrounds?: SeedPlaygroundInput[];
-  flows?: SeedFlowInput[];
-} = {}): SeededWorkspace {
+export function seedWorkspace(): SeededWorkspace {
   const runId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const password = 'test-password-123';
 
@@ -89,9 +52,6 @@ export function seedWorkspace({
         E2E_USER_PASSWORD: password,
         E2E_ORG_NAME: `Pages Org ${runId}`,
         E2E_PROJECT_NAME: `Pages Project ${runId}`,
-        E2E_PAGES: JSON.stringify(pages),
-        E2E_PLAYGROUNDS: JSON.stringify(playgrounds),
-        E2E_FLOWS: JSON.stringify(flows),
       },
     },
   );

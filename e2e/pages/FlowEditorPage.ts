@@ -1,5 +1,5 @@
 import { expect, Locator, Page } from '@playwright/test';
-import { SeededFlow, SeededWorkspace } from '../helpers/workspace';
+import { SeededFlow, SeededProject, SeededWorkspace } from '../helpers/workspace';
 
 export class FlowEditorPage {
   readonly page: Page;
@@ -22,28 +22,43 @@ export class FlowEditorPage {
     this.propertiesDrawer = page.getByTestId('flow-properties-drawer');
   }
 
-  projectFlowsPath(workspace: SeededWorkspace) {
-    return `/orgs/${workspace.org.slug}/projects/${workspace.project.slug}/flows`;
+  projectFlowsPath(workspace: SeededWorkspace, project = workspace.project) {
+    return `/orgs/${workspace.org.slug}/projects/${project.slug}/flows`;
   }
 
-  flowEditPath(workspace: SeededWorkspace, flowId: string) {
-    return `${this.projectFlowsPath(workspace)}/${flowId}/edit`;
+  flowEditPath(
+    workspace: SeededWorkspace,
+    flowId: string,
+    project: SeededProject = workspace.project,
+  ) {
+    return `${this.projectFlowsPath(workspace, project)}/${flowId}/edit`;
   }
 
-  async openFlowsIndex(workspace: SeededWorkspace) {
-    await this.page.goto(this.projectFlowsPath(workspace));
+  async openFlowsIndex(
+    workspace: SeededWorkspace,
+    project: SeededProject = workspace.project,
+  ) {
+    await this.page.goto(this.projectFlowsPath(workspace, project));
     await expect(
       this.page.getByRole('heading', { name: 'Flows', exact: true }),
     ).toBeVisible();
   }
 
-  async openFlow(workspace: SeededWorkspace, flow: SeededFlow) {
-    await this.page.goto(this.flowEditPath(workspace, flow.id));
+  async openFlow(
+    workspace: SeededWorkspace,
+    flow: SeededFlow,
+    project: SeededProject = workspace.project,
+  ) {
+    await this.page.goto(this.flowEditPath(workspace, flow.id, project));
     await this.waitForEditor();
   }
 
-  async createBlankFlow(workspace: SeededWorkspace, name: string) {
-    await this.openFlowsIndex(workspace);
+  async createBlankFlow(
+    workspace: SeededWorkspace,
+    name: string,
+    project: SeededProject = workspace.project,
+  ) {
+    await this.openFlowsIndex(workspace, project);
     await this.page.getByTestId('flow-index-create').click();
     await this.page.locator('button[phx-value-mode="blank"]').first().click();
     await this.page.locator('input[name="name"]').fill(name);
@@ -51,6 +66,63 @@ export class FlowEditorPage {
     await expect(this.page).toHaveURL(/\/flows\/[^/]+\/edit$/);
     await this.waitForEditor();
     await expect(this.page.getByRole('heading', { name })).toBeVisible();
+
+    return {
+      id: this.currentFlowId(),
+      name,
+      slug: '',
+      description: null,
+      status: 'draft',
+      webhookPath: await this.webhookPath(),
+    } satisfies SeededFlow;
+  }
+
+  async createTemplateFlow(
+    workspace: SeededWorkspace,
+    templateName: string,
+    name: string,
+    project: SeededProject = workspace.project,
+    categoryName?: string,
+  ) {
+    await this.openFlowsIndex(workspace, project);
+    await this.page.getByTestId('flow-index-create').click();
+    if (categoryName) {
+      await this.page.getByRole('button', { name: categoryName }).click();
+    }
+    await this.page.getByText(templateName, { exact: true }).click();
+    await this.page.locator('input[name="name"]').fill(name);
+    await this.page.getByTestId('flow-create-submit').click();
+    await expect(this.page).toHaveURL(/\/flows\/[^/]+\/edit$/);
+    await this.waitForEditor();
+    await expect(this.page.getByRole('heading', { name })).toBeVisible();
+
+    return {
+      id: this.currentFlowId(),
+      name,
+      slug: '',
+      description: null,
+      status: 'draft',
+      webhookPath: await this.webhookPath(),
+    } satisfies SeededFlow;
+  }
+
+  currentFlowId() {
+    const match = this.page.url().match(/\/flows\/([^/?#]+)\/edit/);
+    if (!match) throw new Error(`Could not find flow id in ${this.page.url()}`);
+    return match[1];
+  }
+
+  async webhookPath() {
+    const webhook = this.page.getByTestId('flow-webhook-url');
+    await expect(webhook).toBeVisible();
+    return (await webhook.innerText()).trim();
+  }
+
+  async activateFlow() {
+    await this.page.getByTestId('flow-action-activate').click();
+    await expect(
+      this.page.getByText('Flow activated. Webhook is now live.'),
+    ).toBeVisible();
   }
 
   async waitForEditor() {
@@ -73,6 +145,16 @@ export class FlowEditorPage {
         this.canvas
           .locator('[data-testid="flow-canvas-node"]')
           .filter({ hasText: label }),
+      ).toBeVisible();
+    }
+  }
+
+  async expectCanvasNodeTypes(nodeTypes: readonly string[]) {
+    for (const nodeType of nodeTypes) {
+      await expect(
+        this.canvas.locator(
+          `[data-testid="flow-canvas-node"][data-node-type="${nodeType}"]`,
+        ).first(),
       ).toBeVisible();
     }
   }

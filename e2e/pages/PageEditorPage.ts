@@ -1,5 +1,5 @@
 import { expect, Locator, Page } from '@playwright/test';
-import { SeededWorkspace } from '../helpers/workspace';
+import { SeededProject, SeededWorkspace } from '../helpers/workspace';
 
 export class PageEditorPage {
   readonly page: Page;
@@ -18,23 +18,40 @@ export class PageEditorPage {
     this.saveIndicator = page.getByText('Saved', { exact: true });
   }
 
-  projectPagesPath(workspace: SeededWorkspace) {
-    return `/orgs/${workspace.org.slug}/projects/${workspace.project.slug}/pages`;
+  projectPagesPath(workspace: SeededWorkspace, project = workspace.project) {
+    return `/orgs/${workspace.org.slug}/projects/${project.slug}/pages`;
   }
 
-  pageEditPath(workspace: SeededWorkspace, slug: string) {
-    return `${this.projectPagesPath(workspace)}/${slug}/edit`;
+  pageEditPath(
+    workspace: SeededWorkspace,
+    slug: string,
+    project: SeededProject = workspace.project,
+  ) {
+    return `${this.projectPagesPath(workspace, project)}/${slug}/edit`;
   }
 
-  async openProjectPages(workspace: SeededWorkspace) {
-    await this.page.goto(this.projectPagesPath(workspace));
+  async openProjectPages(
+    workspace: SeededWorkspace,
+    project: SeededProject = workspace.project,
+  ) {
+    await this.page.goto(this.projectPagesPath(workspace, project));
     await expect(this.page).toHaveURL(/\/pages\/[^/]+\/edit$/);
     await this.waitForEditor();
   }
 
-  async openPage(workspace: SeededWorkspace, slug: string) {
-    await this.page.goto(this.pageEditPath(workspace, slug));
+  async openPage(
+    workspace: SeededWorkspace,
+    slug: string,
+    project: SeededProject = workspace.project,
+  ) {
+    await this.page.goto(this.pageEditPath(workspace, slug, project));
     await this.waitForEditor();
+  }
+
+  currentPageSlug() {
+    const match = this.page.url().match(/\/pages\/([^/?#]+)\/edit/);
+    if (!match) throw new Error(`Could not find page slug in ${this.page.url()}`);
+    return match[1];
   }
 
   async waitForEditor() {

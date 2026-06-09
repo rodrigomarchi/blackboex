@@ -18,7 +18,8 @@ defmodule BlackboexWeb.ProjectLive.New do
 
     case Blackboex.Projects.create_project(org, user, %{name: name}) do
       {:ok, %{project: project}} ->
-        {:noreply, push_navigate(socket, to: "/orgs/#{org.slug}/projects/#{project.slug}")}
+        {:noreply,
+         redirect(socket, to: "/orgs/#{org.slug}/projects/#{project.slug}/settings/general")}
 
       {:error, _op, %Ecto.Changeset{} = cs, _changes} ->
         errors = Ecto.Changeset.traverse_errors(cs, fn {msg, _} -> msg end)

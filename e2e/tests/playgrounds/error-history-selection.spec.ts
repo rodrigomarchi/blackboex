@@ -7,17 +7,14 @@ test.describe('@feature:playgrounds Playgrounds', () => {
   test('error runs are visible and history can select an earlier successful run', async ({
     page,
   }) => {
-    const workspace = seedWorkspace({
-      playgrounds: [{ name: 'History Scratch', code: '1 + 1' }],
-    });
-    const playground = workspace.playgrounds[0];
+    const workspace = seedWorkspace();
     await new LoginPage(page).loginWithPassword(
       workspace.email,
       workspace.password,
     );
 
     const editor = new PlaygroundEditorPage(page);
-    await editor.openPlayground(workspace, playground.slug);
+    await editor.openProjectPlaygrounds(workspace);
 
     await editor.replaceCode('IO.puts("stable result")\n2 + 2');
     await editor.runCode();

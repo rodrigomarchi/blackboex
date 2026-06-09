@@ -17,14 +17,8 @@ defmodule BlackboexWeb.FlowLive.Index do
 
   @impl true
   def mount(_params, _session, socket) do
-    org = socket.assigns.current_scope.organization
-
-    flows =
-      if org do
-        Flows.list_flows(org.id)
-      else
-        []
-      end
+    scope = socket.assigns.current_scope
+    flows = list_scoped_flows(scope, "")
 
     {:ok,
      assign(socket,
@@ -71,14 +65,7 @@ defmodule BlackboexWeb.FlowLive.Index do
   @impl true
   def handle_event("search", %{"search" => query}, socket) do
     query = String.slice(query, 0, 200)
-    org = socket.assigns.current_scope.organization
-
-    flows =
-      if org do
-        Flows.list_flows(org.id, search: query)
-      else
-        []
-      end
+    flows = list_scoped_flows(socket.assigns.current_scope, query)
 
     {:noreply, assign(socket, flows: flows, search: query)}
   end
@@ -91,10 +78,10 @@ defmodule BlackboexWeb.FlowLive.Index do
     org = scope.organization
 
     with :ok <- Policy.authorize_and_track(:flow_delete, scope, org),
-         flow when not is_nil(flow) <- org && Flows.get_flow(org.id, id) do
+         flow when not is_nil(flow) <- get_scoped_flow(scope, id) do
       case Flows.delete_flow(flow) do
         {:ok, _flow} ->
-          flows = Flows.list_flows(org.id, search: socket.assigns.search)
+          flows = list_scoped_flows(scope, socket.assigns.search)
           {:noreply, socket |> assign(flows: flows) |> put_flash(:info, "Flow deleted.")}
 
         {:error, _changeset} ->
@@ -103,7 +90,6 @@ defmodule BlackboexWeb.FlowLive.Index do
     else
       {:error, _reason} -> {:noreply, put_flash(socket, :error, "Not authorized.")}
       nil -> {:noreply, put_flash(socket, :error, "Flow not found.")}
-      false -> {:noreply, put_flash(socket, :error, "Flow not found.")}
     end
   end
 
@@ -170,7 +156,7 @@ defmodule BlackboexWeb.FlowLive.Index do
     user = scope.user
 
     with :ok <- Policy.authorize_and_track(:flow_create, scope, org) do
-      project = Blackboex.Projects.get_default_project(org.id)
+      project = scope.project || Blackboex.Projects.get_default_project(org.id)
 
       attrs = %{
         name: name,
@@ -328,4 +314,49 @@ defmodule BlackboexWeb.FlowLive.Index do
         "/flows/#{flow.id}/edit"
     end
   end
+
+  defp list_scoped_flows(%{project: %{id: project_id}}, search) when is_binary(project_id) do
+    project_id
+    |> Flows.list_flows_for_project()
+    |> filter_flows(search)
+  end
+
+  defp list_scoped_flows(%{organization: %{id: org_id}}, search) when is_binary(org_id) do
+    Flows.list_flows(org_id, search: search)
+  end
+
+  defp list_scoped_flows(_scope, _search), do: []
+
+  defp filter_flows(flows, ""), do: flows
+  defp filter_flows(flows, nil), do: flows
+
+  defp filter_flows(flows, search) do
+    term = String.downcase(search)
+    Enum.filter(flows, &flow_matches?(&1, term))
+  end
+
+  defp flow_matches?(flow, term) do
+    [flow.name, flow.description]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.any?(fn value ->
+      value
+      |> to_string()
+      |> String.downcase()
+      |> String.contains?(term)
+    end)
+  end
+
+  defp get_scoped_flow(%{project: %{id: project_id}, organization: %{id: org_id}}, id)
+       when is_binary(project_id) and is_binary(org_id) do
+    case Flows.get_flow(org_id, id) do
+      %{project_id: ^project_id} = flow -> flow
+      _ -> nil
+    end
+  end
+
+  defp get_scoped_flow(%{organization: %{id: org_id}}, id) when is_binary(org_id) do
+    Flows.get_flow(org_id, id)
+  end
+
+  defp get_scoped_flow(_scope, _id), do: nil
 end

@@ -16,6 +16,16 @@ defmodule Blackboex.Organizations.OrganizationTest do
       assert Ecto.Changeset.get_change(changeset, :slug) == "my-cool-org"
     end
 
+    test "does not change slug for an existing organization" do
+      org = %Organization{name: "Original Org", slug: "original-org"}
+
+      changeset = Organization.changeset(org, %{name: "Renamed Org", slug: "renamed-org"})
+
+      assert changeset.valid?
+      assert Ecto.Changeset.get_change(changeset, :name) == "Renamed Org"
+      refute Ecto.Changeset.get_change(changeset, :slug)
+    end
+
     test "requires name" do
       changeset = Organization.changeset(%Organization{}, %{})
       refute changeset.valid?

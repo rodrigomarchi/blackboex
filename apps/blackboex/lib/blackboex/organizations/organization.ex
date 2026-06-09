@@ -48,6 +48,11 @@ defmodule Blackboex.Organizations.Organization do
     |> validate_required([:name])
   end
 
+  defp maybe_generate_slug(%Ecto.Changeset{data: %__MODULE__{slug: slug}} = changeset)
+       when is_binary(slug) and slug != "" do
+    delete_change(changeset, :slug)
+  end
+
   defp maybe_generate_slug(changeset) do
     case get_change(changeset, :slug) do
       nil ->

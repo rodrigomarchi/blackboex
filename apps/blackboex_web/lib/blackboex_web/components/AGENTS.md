@@ -189,7 +189,7 @@ Slot: `:inner_block` (required)
 
 Module: `BlackboexWeb.Components.FormField`
 
-Form-integrated input with label, errors, and Phoenix.HTML.FormField support. Always use this (not the raw `Input`) when working with Phoenix forms.
+Form-integrated input with label, errors, and Phoenix.HTML.FormField support. Always use this (not the raw `Input`) when working with Phoenix forms. Field errors are shown when the input has been used or when the form source has a non-nil action, so submit-time and database constraint errors are visible.
 
 | Attr | Type | Default | Description |
 |------|------|---------|-------------|

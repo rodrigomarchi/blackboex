@@ -1,6 +1,9 @@
 .PHONY: help setup deps server stress-server iex routes app.tree \
        e2e e2e.stress e2e.full-stress \
-       e2e.browser e2e.browser.headless e2e.browser.ui e2e.browser.install \
+       e2e.browser e2e.browser.headless e2e.browser.ui \
+       e2e.browser.feature e2e.browser.feature.headed \
+       e2e.browser.feature.reset e2e.browser.feature.reset.headed \
+       e2e.browser.install \
        e2e.browser.db.setup e2e.browser.db.reset \
        test test.unit test.integration test.liveview test.all test.cover test.cover.all \
        test.domain test.web test.failed test.file test.line test.seed test.js test.js.watch \
@@ -162,6 +165,36 @@ e2e.browser.ui: e2e.browser.db.reset ## Run Playwright in interactive UI mode
 	MIX_ENV=e2e mix esbuild blackboex_web
 	MIX_ENV=e2e mix tailwind blackboex_web
 	cd e2e && npm run test:ui
+
+e2e.browser.feature: ## Run one Playwright feature headless without DB reset (FEATURE=pages)
+	@test -n "$(FEATURE)" || (cd e2e && npm run test:feature -- --list; echo "Usage: make e2e.browser.feature FEATURE=pages"; exit 1)
+	MIX_ENV=e2e mix esbuild blackboex_web
+	MIX_ENV=e2e mix tailwind blackboex_web
+	cd e2e && npm run test:feature -- $(FEATURE)
+
+e2e.browser.feature.headed: ## Run one Playwright feature headed without DB reset (FEATURE=playgrounds)
+	@test -n "$(FEATURE)" || (cd e2e && npm run test:feature -- --list; echo "Usage: make e2e.browser.feature.headed FEATURE=playgrounds"; exit 1)
+	MIX_ENV=e2e mix esbuild blackboex_web
+	MIX_ENV=e2e mix tailwind blackboex_web
+	cd e2e && SLOW_MO=$${SLOW_MO:-300} npm run test:feature:headed -- $(FEATURE)
+
+e2e.browser.feature.reset: ## Reset DB, then run one Playwright feature headless (FEATURE=onboarding)
+	@test -n "$(FEATURE)" || (cd e2e && npm run test:feature -- --list; echo "Usage: make e2e.browser.feature.reset FEATURE=onboarding"; exit 1)
+	MIX_ENV=e2e mix ecto.drop --quiet --force --force-drop
+	MIX_ENV=e2e mix ecto.create --quiet
+	MIX_ENV=e2e mix ecto.migrate --quiet
+	MIX_ENV=e2e mix esbuild blackboex_web
+	MIX_ENV=e2e mix tailwind blackboex_web
+	cd e2e && npm run test:feature -- $(FEATURE)
+
+e2e.browser.feature.reset.headed: ## Reset DB, then run one Playwright feature headed (FEATURE=onboarding)
+	@test -n "$(FEATURE)" || (cd e2e && npm run test:feature -- --list; echo "Usage: make e2e.browser.feature.reset.headed FEATURE=onboarding"; exit 1)
+	MIX_ENV=e2e mix ecto.drop --quiet --force --force-drop
+	MIX_ENV=e2e mix ecto.create --quiet
+	MIX_ENV=e2e mix ecto.migrate --quiet
+	MIX_ENV=e2e mix esbuild blackboex_web
+	MIX_ENV=e2e mix tailwind blackboex_web
+	cd e2e && SLOW_MO=$${SLOW_MO:-300} npm run test:feature:headed -- $(FEATURE)
 
 e2e.browser.install: ## First-time: install Playwright deps + Chromium
 	cd e2e && npm install

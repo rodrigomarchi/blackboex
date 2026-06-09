@@ -18,6 +18,54 @@ The headed/headless/UI targets reset the dedicated `blackboex_e2e` database
 before running. That keeps the first-run onboarding wizard reachable and avoids
 polluting dev or test data.
 
+## Running By Feature
+
+Feature runs use `@feature:<name>` tags in spec titles. Specs are grouped by
+feature directory and keep one user-facing scenario per file. This lets a
+feature grow across multiple spec files while keeping one stable command.
+
+```bash
+make e2e.browser.feature FEATURE=pages
+make e2e.browser.feature FEATURE=playgrounds
+make e2e.browser.feature.headed FEATURE=playgrounds
+make e2e.browser.feature.reset FEATURE=onboarding
+```
+
+The non-reset feature targets are intended for fast iteration on isolated specs
+that seed their own workspace. Use a reset target for state-sensitive features
+such as onboarding.
+
+From inside `e2e/`, the same runner is available through npm:
+
+```bash
+npm run test:feature -- --list
+npm run test:feature -- pages
+npm run test:feature:headed -- playgrounds
+```
+
+Every new browser E2E spec must live under `tests/<feature>/`, contain one
+`test(...)`, and put its feature tag in the top-level `test.describe`, for
+example:
+
+```ts
+test.describe('@feature:playgrounds Playgrounds history', () => {
+  // tests...
+});
+```
+
+Recommended layout:
+
+```text
+tests/
+  onboarding/
+    first-run.spec.ts
+  pages/
+    open-first-page.spec.ts
+    tiptap-block-matrix.spec.ts
+  playgrounds/
+    code-execution-persists.spec.ts
+```
+
 ## Architecture
 
 - Lives at the top level under `e2e/`, isolated from

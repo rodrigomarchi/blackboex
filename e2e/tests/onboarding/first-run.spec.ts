@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { SetupPage } from '../pages/SetupPage';
+import { SetupPage } from '../../pages/SetupPage';
 
-test.describe('First-run onboarding', () => {
+test.describe('@feature:onboarding First-run onboarding', () => {
   test('creates the platform admin, organization, and initial project', async ({
     page,
   }) => {

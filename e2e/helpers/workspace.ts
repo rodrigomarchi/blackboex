@@ -7,6 +7,12 @@ export type SeedPageInput = {
   children?: SeedPageInput[];
 };
 
+export type SeedPlaygroundInput = {
+  name: string;
+  description?: string;
+  code?: string;
+};
+
 export type SeededPage = {
   id: string;
   title: string;
@@ -15,12 +21,22 @@ export type SeededPage = {
   children: SeededPage[];
 };
 
+export type SeededPlayground = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  code: string;
+  lastOutput: string | null;
+};
+
 export type SeededWorkspace = {
   email: string;
   password: string;
   org: { id: string; name: string; slug: string };
   project: { id: string; name: string; slug: string };
   pages: SeededPage[];
+  playgrounds: SeededPlayground[];
 };
 
 const repoRoot =
@@ -30,8 +46,10 @@ const repoRoot =
 
 export function seedWorkspace({
   pages = [],
+  playgrounds = [],
 }: {
   pages?: SeedPageInput[];
+  playgrounds?: SeedPlaygroundInput[];
 } = {}): SeededWorkspace {
   const runId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const password = 'test-password-123';
@@ -51,6 +69,7 @@ export function seedWorkspace({
         E2E_ORG_NAME: `Pages Org ${runId}`,
         E2E_PROJECT_NAME: `Pages Project ${runId}`,
         E2E_PAGES: JSON.stringify(pages),
+        E2E_PLAYGROUNDS: JSON.stringify(playgrounds),
       },
     },
   );

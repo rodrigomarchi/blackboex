@@ -11,6 +11,7 @@ defmodule Blackboex.Agents.Adapters.Playground do
 
   @behaviour Blackboex.Agents.Adapter
 
+  alias Blackboex.Agents.PlanGenerator
   alias Blackboex.PlaygroundAgent.CodePipeline
   alias Blackboex.Playgrounds
   alias Blackboex.Playgrounds.Playground
@@ -69,6 +70,18 @@ defmodule Blackboex.Agents.Adapters.Playground do
           {:error, _reason} = error -> error
         end
     end
+  end
+
+  @impl true
+  def supports_planning?, do: true
+
+  @impl true
+  def plan_pipeline(run, _token_sink, _opts) do
+    PlanGenerator.generate(run, %{
+      subject_label: "code playground (single-file snippet)",
+      current_content: run.input["code_before"] || "",
+      user_request: run.trigger_message
+    })
   end
 
   # ── Streaming fence parser (relocated from the old StreamManager) ──────

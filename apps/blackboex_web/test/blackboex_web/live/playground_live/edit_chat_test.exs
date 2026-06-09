@@ -159,6 +159,111 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
     end
   end
 
+  describe "plan-first mode" do
+    defp open_chat(view) do
+      view
+      |> element(~s(button[phx-click="switch_bottom_tab"][phx-value-tab="chat"]))
+      |> render_click()
+    end
+
+    test "toggling plan-first flips the composer toggle",
+         %{conn: conn, org: org, project: project, playground: playground} do
+      {:ok, view, _} = live(conn, edit_path(org, project, playground))
+      assert open_chat(view) =~ "Plan first: off"
+
+      html = view |> element(~s(button[phx-click="toggle_plan_first"])) |> render_click()
+      assert html =~ "Plan first: on"
+    end
+
+    test "a plan-first send enqueues a :plan run",
+         %{conn: conn, org: org, project: project, playground: playground} do
+      {:ok, view, _} = live(conn, edit_path(org, project, playground))
+      open_chat(view)
+      view |> element(~s(button[phx-click="toggle_plan_first"])) |> render_click()
+
+      view |> form("form[phx-submit='send_chat']", %{message: "plan this"}) |> render_submit()
+
+      assert_enqueued(
+        worker: KickoffWorker,
+        args: %{"subject_id" => playground.id, "run_type" => "plan"}
+      )
+    end
+
+    test "a drafted plan renders the review card and approving enqueues the execute run",
+         %{conn: conn, org: org, project: project, playground: playground} do
+      plan =
+        plan_fixture(%{
+          subject: %{type: :playground, id: playground.id, project_id: playground.project_id},
+          title: "Refactor with pipes"
+        })
+
+      {:ok, view, _} = live(conn, edit_path(org, project, playground))
+      open_chat(view)
+
+      run_id = Ecto.UUID.generate()
+      send(view.pid, {:agent_run_started, %{run_id: run_id, run_type: :plan}})
+
+      send(
+        view.pid,
+        {:agent_run_completed,
+         %{
+           run_id: run_id,
+           result: %{
+             kind: :plan,
+             plan_id: plan.id,
+             title: "Refactor with pipes",
+             markdown: "# Refactor with pipes",
+             steps: [%{title: "Pipe the chain", acceptance_criteria: ["uses |>"]}]
+           }
+         }}
+      )
+
+      html = render(view)
+      assert html =~ ~s(data-role="plan-review-card")
+      assert html =~ "Refactor with pipes"
+      assert html =~ "Pipe the chain"
+
+      html = view |> element(~s(button[phx-click="approve_plan"])) |> render_click()
+      refute html =~ ~s(data-role="plan-review-card")
+
+      assert Blackboex.Plans.get_plan!(plan.id).status == "approved"
+      assert_enqueued(worker: KickoffWorker, args: %{"subject_id" => playground.id})
+    end
+
+    test "discarding a drafted plan clears the card and deletes the draft row",
+         %{conn: conn, org: org, project: project, playground: playground} do
+      plan =
+        plan_fixture(%{
+          subject: %{type: :playground, id: playground.id, project_id: playground.project_id},
+          title: "Throwaway"
+        })
+
+      {:ok, view, _} = live(conn, edit_path(org, project, playground))
+      open_chat(view)
+
+      run_id = Ecto.UUID.generate()
+      send(view.pid, {:agent_run_started, %{run_id: run_id, run_type: :plan}})
+
+      send(
+        view.pid,
+        {:agent_run_completed,
+         %{
+           run_id: run_id,
+           result: %{kind: :plan, plan_id: plan.id, title: "Throwaway", steps: []}
+         }}
+      )
+
+      assert render(view) =~ ~s(data-role="plan-review-card")
+
+      html = view |> element(~s(button[phx-click="discard_plan"])) |> render_click()
+      refute html =~ ~s(data-role="plan-review-card")
+      assert html =~ "Plan first: off"
+
+      # The discarded draft is removed — no orphaned rows accumulate.
+      assert_raise Ecto.NoResultsError, fn -> Blackboex.Plans.get_plan!(plan.id) end
+    end
+  end
+
   describe "agent PubSub events" do
     test "agent_run_started → subscribes to run topic and shows thinking state",
          %{conn: conn, org: org, project: project, playground: playground} do

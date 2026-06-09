@@ -43,6 +43,9 @@ defmodule BlackboexWeb.Components.Editor.AgentChat do
   import BlackboexWeb.Components.Editor.Chat.Panel,
     only: [agent_chat_panel: 1, basic_timeline: 1]
 
+  import BlackboexWeb.Components.Editor.PlanReviewCard,
+    only: [plan_review_card: 1, plan_first_toggle: 1]
+
   @type message :: %{
           required(:role) => String.t(),
           required(:content) => String.t(),
@@ -95,12 +98,23 @@ defmodule BlackboexWeb.Components.Editor.AgentChat do
   attr :llm_configured?, :boolean, default: true
   attr :configure_url, :string, default: nil
 
+  attr :plan, :any,
+    default: nil,
+    doc:
+      "Pending leaf plan to review (`%{title, status, steps}`), or nil. Renders the approve card."
+
+  attr :plan_first, :boolean,
+    default: false,
+    doc: "Whether the next message drafts a plan first. Toggle is shown when no plan is pending."
+
   @spec agent_chat(map()) :: Phoenix.LiveView.Rendered.t()
   def agent_chat(assigns) do
     config = Map.fetch!(@variants, assigns.variant)
 
     assigns =
       assigns
+      |> Map.put_new(:plan, nil)
+      |> Map.put_new(:plan_first, false)
       |> Map.put(:config, config)
       |> Map.put(
         :timeline_empty,
@@ -126,6 +140,17 @@ defmodule BlackboexWeb.Components.Editor.AgentChat do
       show_cancel?={@loading and @cancelable}
       cancel_event="cancel_chat"
     >
+      <:composer_before>
+        <.plan_review_card
+          :if={@plan}
+          title={@plan.title}
+          status={@plan.status}
+          steps={@plan.steps}
+          disabled={@loading}
+        />
+        <.plan_first_toggle :if={is_nil(@plan)} active={@plan_first} disabled={@loading} />
+      </:composer_before>
+
       <:timeline>
         <.basic_timeline
           messages={@messages}

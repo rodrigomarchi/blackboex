@@ -30,7 +30,7 @@ defmodule Blackboex.Plans.StartContinuationTest do
 
       assert {:ok, _child} = Plans.start_continuation(parent, user)
       # parent stays :partial; new is :draft → both excluded from active idx
-      assert nil == Plans.get_active_plan(project.id)
+      assert nil == Plans.get_active_plan(%{type: :project, id: project.id})
     end
   end
 

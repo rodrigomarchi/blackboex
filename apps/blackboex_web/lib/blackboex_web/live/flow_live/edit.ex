@@ -10,6 +10,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   require Logger
 
   alias Blackboex.AgentConversations
+  alias Blackboex.Agents.Engine
   alias Blackboex.Agents.Topics
   alias Blackboex.FlowAgent
   alias Blackboex.FlowExecutions
@@ -17,6 +18,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   alias Blackboex.FlowExecutor.BlackboexFlow
   alias Blackboex.Flows
   alias Blackboex.Flows.SampleInput
+  alias Blackboex.Plans
   alias Blackboex.Policy
   alias Blackboex.ProjectEnvVars
   alias Blackboex.Projects
@@ -97,6 +99,8 @@ defmodule BlackboexWeb.FlowLive.Edit do
            current_stream: nil,
            current_stream_mode: nil,
            chat_timeout_ref: nil,
+           plan_first: false,
+           pending_plan: nil,
            llm_configured?: llm_configured?,
            configure_url: configure_url
          )}
@@ -294,6 +298,41 @@ defmodule BlackboexWeb.FlowLive.Edit do
       socket.assigns.chat_loading -> {:noreply, socket}
       true -> dispatch_send_chat(socket, message)
     end
+  end
+
+  @impl true
+  def handle_event("toggle_plan_first", _params, socket) do
+    {:noreply, assign(socket, plan_first: not socket.assigns.plan_first)}
+  end
+
+  @impl true
+  def handle_event("approve_plan", _params, socket) do
+    case socket.assigns.pending_plan do
+      %{id: plan_id} ->
+        scope = socket.assigns.current_scope
+
+        case Engine.approve_and_execute(Plans.get_plan!(plan_id), scope, scope.user) do
+          {:ok, _approved, _job} ->
+            {:noreply, assign(socket, pending_plan: nil, plan_first: false, chat_loading: true)}
+
+          {:error, reason} ->
+            Logger.warning("Flow approve_and_execute failed: #{inspect(reason)}")
+            {:noreply, put_flash(socket, :error, "Could not start the build. Try again.")}
+        end
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
+  @impl true
+  def handle_event("discard_plan", _params, socket) do
+    case socket.assigns.pending_plan do
+      %{id: plan_id} -> Plans.discard_plan(plan_id)
+      _ -> :ok
+    end
+
+    {:noreply, assign(socket, pending_plan: nil)}
   end
 
   @impl true
@@ -846,6 +885,32 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   @impl true
   def handle_info(
+        {:agent_run_completed, %{run_id: run_id, result: %{kind: :plan} = result}},
+        socket
+      ) do
+    if chat_run_match?(socket, run_id) do
+      cancel_timer(socket.assigns[:chat_timeout_ref])
+
+      {:noreply,
+       assign(socket,
+         chat_loading: false,
+         current_stream: nil,
+         current_run_id: nil,
+         chat_timeout_ref: nil,
+         pending_plan: %{
+           id: result.plan_id,
+           title: result.title,
+           status: "draft",
+           steps: result.steps
+         }
+       )}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  @impl true
+  def handle_info(
         {:agent_run_completed, %{run_id: run_id, result: %{kind: :explain, answer: answer}}},
         socket
       ) do
@@ -982,7 +1047,9 @@ defmodule BlackboexWeb.FlowLive.Edit do
   # ── Chat helpers ─────────────────────────────────────────────────────────
 
   defp dispatch_send_chat(socket, message) do
-    case FlowAgent.start(socket.assigns.flow, socket.assigns.current_scope, message) do
+    opts = if socket.assigns.plan_first, do: [mode: :plan], else: []
+
+    case FlowAgent.start(socket.assigns.flow, socket.assigns.current_scope, message, opts) do
       {:ok, _job} ->
         user_msg = %{role: "user", content: message, run_id: nil}
         timer = Process.send_after(self(), :chat_timeout, @chat_timeout_ms)
@@ -1151,6 +1218,8 @@ defmodule BlackboexWeb.FlowLive.Edit do
           current_stream={@current_stream}
           current_stream_mode={@current_stream_mode}
           cancelable={not is_nil(@current_run_id)}
+          plan={@pending_plan}
+          plan_first={@plan_first}
           llm_configured?={@llm_configured?}
           configure_url={@configure_url}
         />

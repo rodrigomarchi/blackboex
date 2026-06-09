@@ -30,6 +30,7 @@ Persistence is `Blackboex.AgentConversations` (`agent_conversations`/`agent_runs
 ```elixir
 Agent.start_generation(Api.t(), scope, trigger_message) :: {:ok, api_id} | {:error, term()}
 Agent.start_edit(Api.t(), scope, instruction) :: {:ok, api_id} | {:error, term()}
+Agent.start_plan(Api.t(), scope, message, :generation | :edit) :: {:ok, api_id} | {:error, term()}
 ```
 
 Thin delegation to `Agents.Engine.start/5` with `run_type:` (generate-vs-edit is an
@@ -38,6 +39,16 @@ enqueue the facade flips `Api.generation_status` to `"generating"` so the editor
 reflects in-flight work immediately. Message validation (`:invalid_message`,
 `:empty_message`, `:message_too_long`), authorization, and `:agent_busy` dedup live
 in the Engine + `Adapters.Api.authorize/3` + the worker's unique constraint.
+
+**Plan-first (`start_plan/4`):** opt-in "plan before implement" — `Engine.start`
+with `mode: :plan` drafts a reviewable `Plan` (subject `:api`) via the adapter's
+`plan_pipeline/3` + `Agents.PlanGenerator`, WITHOUT touching the API.
+`run_type` (`:edit`/`:generation`) is stashed in the plan run's `input` so
+`Engine.approve_and_execute/4` runs the right kind on approval (the API's
+generate-vs-edit is explicit, unlike flow/page/playground which derive it). No
+`generation_status` flip while planning. UI: the editor `ChatPanel` renders the
+shared `<.plan_review_card>` + `<.plan_first_toggle>` (see
+`agents/AGENTS.md` → "Planning mode").
 
 ## Unified Adapter (`Blackboex.Agents.Adapters.Api`)
 

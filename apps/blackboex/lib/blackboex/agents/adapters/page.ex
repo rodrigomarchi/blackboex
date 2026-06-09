@@ -16,6 +16,7 @@ defmodule Blackboex.Agents.Adapters.Page do
 
   @behaviour Blackboex.Agents.Adapter
 
+  alias Blackboex.Agents.PlanGenerator
   alias Blackboex.PageAgent.ContentPipeline
   alias Blackboex.Pages
   alias Blackboex.Pages.Page
@@ -72,6 +73,24 @@ defmodule Blackboex.Agents.Adapters.Page do
       %Page{} = page ->
         Pages.record_ai_edit(page, content, %{organization: %{id: run.organization_id}})
     end
+  end
+
+  @impl true
+  def supports_planning?, do: true
+
+  @impl true
+  def plan_pipeline(run, _token_sink, _opts) do
+    content =
+      case load_subject(run) do
+        %Page{content: c} -> c || ""
+        nil -> ""
+      end
+
+    PlanGenerator.generate(run, %{
+      subject_label: "markdown documentation page",
+      current_content: content,
+      user_request: run.trigger_message
+    })
   end
 
   # ── Streaming fence parser (relocated from the old StreamManager) ──────

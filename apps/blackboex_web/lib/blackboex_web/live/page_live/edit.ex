@@ -13,9 +13,11 @@ defmodule BlackboexWeb.PageLive.Edit do
   import BlackboexWeb.Components.Shared.TiptapEditorField
 
   alias Blackboex.AgentConversations
+  alias Blackboex.Agents.Engine
   alias Blackboex.Agents.Topics
   alias Blackboex.PageAgent
   alias Blackboex.Pages
+  alias Blackboex.Plans
   alias Blackboex.ProjectEnvVars
 
   @max_chat_messages 200
@@ -53,6 +55,8 @@ defmodule BlackboexWeb.PageLive.Edit do
            chat_slow_timer: nil,
            current_run_id: nil,
            current_stream: nil,
+           plan_first: false,
+           pending_plan: nil,
            llm_configured?: llm_configured?(project.id),
            configure_url: ~p"/orgs/#{org.slug}/projects/#{project.slug}/integrations"
          )}
@@ -144,6 +148,8 @@ defmodule BlackboexWeb.PageLive.Edit do
             loading={@chat_loading}
             current_stream={@current_stream}
             cancelable={not is_nil(@current_run_id)}
+            plan={@pending_plan}
+            plan_first={@plan_first}
             llm_configured?={@llm_configured?}
             configure_url={@configure_url}
           />
@@ -234,6 +240,41 @@ defmodule BlackboexWeb.PageLive.Edit do
   end
 
   @impl true
+  def handle_event("toggle_plan_first", _params, socket) do
+    {:noreply, assign(socket, plan_first: not socket.assigns.plan_first)}
+  end
+
+  @impl true
+  def handle_event("approve_plan", _params, socket) do
+    case socket.assigns.pending_plan do
+      %{id: plan_id} ->
+        scope = socket.assigns.current_scope
+
+        case Engine.approve_and_execute(Plans.get_plan!(plan_id), scope, scope.user) do
+          {:ok, _approved, _job} ->
+            {:noreply, assign(socket, pending_plan: nil, plan_first: false, chat_loading: true)}
+
+          {:error, reason} ->
+            Logger.warning("Page approve_and_execute failed: #{inspect(reason)}")
+            {:noreply, put_flash(socket, :error, "Could not start the build. Try again.")}
+        end
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
+  @impl true
+  def handle_event("discard_plan", _params, socket) do
+    case socket.assigns.pending_plan do
+      %{id: plan_id} -> Plans.discard_plan(plan_id)
+      _ -> :ok
+    end
+
+    {:noreply, assign(socket, pending_plan: nil)}
+  end
+
+  @impl true
   def handle_event("new_chat", _params, socket) do
     if socket.assigns.chat_loading do
       {:noreply,
@@ -310,6 +351,32 @@ defmodule BlackboexWeb.PageLive.Edit do
 
   @impl true
   def handle_info({:agent_delta, _payload}, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_info(
+        {:agent_run_completed, %{run_id: run_id, result: %{kind: :plan} = result}},
+        socket
+      ) do
+    if socket.assigns.current_run_id == run_id do
+      cancel_chat_slow_timer(socket)
+
+      {:noreply,
+       assign(socket,
+         chat_loading: false,
+         chat_slow_timer: nil,
+         current_run_id: nil,
+         current_stream: nil,
+         pending_plan: %{
+           id: result.plan_id,
+           title: result.title,
+           status: "draft",
+           steps: result.steps
+         }
+       )}
+    else
+      {:noreply, socket}
+    end
+  end
 
   @impl true
   def handle_info(
@@ -445,7 +512,9 @@ defmodule BlackboexWeb.PageLive.Edit do
   end
 
   defp dispatch_send_chat(socket, message) do
-    case PageAgent.start(socket.assigns.page, socket.assigns.current_scope, message) do
+    opts = if socket.assigns.plan_first, do: [mode: :plan], else: []
+
+    case PageAgent.start(socket.assigns.page, socket.assigns.current_scope, message, opts) do
       {:ok, _job} -> apply_send_chat_success(socket, message)
       {:error, reason} -> apply_send_chat_error(socket, reason)
     end

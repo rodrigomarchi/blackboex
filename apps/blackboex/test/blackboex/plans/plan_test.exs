@@ -13,6 +13,7 @@ defmodule Blackboex.Plans.PlanTest do
 
   defp valid_attrs(%{project: project}) do
     %{
+      subject_type: :project,
       project_id: project.id,
       status: "draft",
       title: "Test Plan",
@@ -80,7 +81,7 @@ defmodule Blackboex.Plans.PlanTest do
                |> Repo.insert()
 
       refute changeset.valid?
-      assert %{project_id: [_]} = errors_on(changeset)
+      assert %{subject_id: [_]} = errors_on(changeset)
     end
 
     test "rejects a :running plan when an :approved one already exists", ctx do
@@ -97,7 +98,7 @@ defmodule Blackboex.Plans.PlanTest do
                |> Repo.insert()
 
       refute changeset.valid?
-      assert %{project_id: [_]} = errors_on(changeset)
+      assert %{subject_id: [_]} = errors_on(changeset)
     end
 
     test "allows multiple :draft plans for the same project", ctx do

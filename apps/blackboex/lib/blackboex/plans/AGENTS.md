@@ -1,11 +1,23 @@
 # Plans Context
 
-Project-level multi-step plans produced by the Project Agent. Plans are
-typed (`Plan` + `PlanTask` Ecto schemas), rendered to markdown for the
-draft editor, and re-validated against their schemas on approval before
-any work runs. After `:approved`, plans are immutable — re-plan creates
-a new `Plan` with `parent_plan_id` pointing at its predecessor (gate D2,
-fresh approval required).
+Typed, reviewable plans an agent produces **before** it implements. Plans are
+typed (`Plan` + `PlanTask` Ecto schemas), rendered to markdown for the draft
+editor, and re-validated on approval before any work runs. After `:approved`,
+plans are immutable — re-plan creates a new `Plan` with `parent_plan_id` pointing
+at its predecessor (gate D2, fresh approval required).
+
+**Polymorphic over subject** (mirrors `AgentConversation`):
+
+| `subject_type` | Tasks | On approval |
+|---|---|---|
+| `:project` | `kind: "artifact"` (one per artifact) | `PlanRunnerWorker` fans out one child run per task |
+| `:api`/`:flow`/`:page`/`:playground` | `kind: "step"` (intra-artifact changes) | ONE execute run of that artifact's pipeline; no fan-out, never `:partial` |
+
+`subject_id` is a STORED generated column
+(`COALESCE(api_id, flow_id, page_id, playground_id, project_id)`) — never cast.
+`project_id` is always set (tenant anchor). The `plans_subject_match` CHECK
+guarantees exactly one artifact FK coherent with `subject_type` (project plans
+set none). "One active plan" is enforced **per subject**, not per project.
 
 ## Modules
 
@@ -13,11 +25,11 @@ fresh approval required).
 |--------|------|
 | `Blackboex.Plans` | Public facade. `defdelegate` to `Plans.Plans`. External callers (web, workers) use ONLY this. |
 | `Blackboex.Plans.Plans` | Sub-context. State machine, transitions, concurrent-approve race translation, `start_continuation/2`, plan/task creation. |
-| `Blackboex.Plans.PlanQueries` | Pure `Ecto.Query` builders (`for_project/2`, `active_for_project/1`, `tasks_for_plan/1`, `done_tasks_for_plan/1`, `task_by_child_run_id/1`). NO `Repo.*` calls inside. |
+| `Blackboex.Plans.PlanQueries` | Pure `Ecto.Query` builders (`for_project/2`, `active_for_subject/2`, `for_conversation/2`, `active_for_conversation/1`, `tasks_for_plan/1`, `done_tasks_for_plan/1`, `task_by_child_run_id/1`). NO `Repo.*` calls inside. |
 | `Blackboex.Plans.MarkdownRenderer` | `render/1 :: Plan.t() -> String.t()`. Pure. Renders header (title, project id, optional prior failure) plus a numbered `## N. {title}` block per task with `- artifact_type:`, `- action:`, `- target_artifact_id:`, `- params:`, `- acceptance_criteria:` bullets. |
 | `Blackboex.Plans.MarkdownParser` | `parse_and_validate/2 :: (String.t(), Plan.t()) -> {:ok, %{title, tasks}} \| {:error, [violation()]}`. Re-parses (possibly user-edited) markdown and validates that edits respect plan invariants. |
-| `Blackboex.Plans.Plan` | Schema. Statuses: `"draft" \| "approved" \| "running" \| "done" \| "partial" \| "failed"`. UNIQUE-partial index `plans_one_active_per_project_idx` enforces one active plan per project. |
-| `Blackboex.Plans.PlanTask` | Schema. Statuses: `"pending" \| "running" \| "done" \| "failed" \| "skipped"`. `:skipped` is creation-time-only (validated in changeset). |
+| `Blackboex.Plans.Plan` | Schema. Polymorphic subject (`subject_type` + typed FKs + generated `subject_id`). Statuses: `"draft" \| "approved" \| "running" \| "done" \| "partial" \| "failed"`. UNIQUE-partial index `plans_one_active_per_subject_idx` enforces one active plan **per subject**. |
+| `Blackboex.Plans.PlanTask` | Schema. `kind ∈ {"artifact","step"}` (`artifact` requires `artifact_type`+`action`; `step` carries neither — DB `plan_tasks_kind_fields_check`). Statuses: `"pending" \| "running" \| "done" \| "failed" \| "skipped"`. `:skipped` is creation-time-only (validated in changeset). |
 
 ## Public API (every function `@spec`-annotated)
 
@@ -29,15 +41,20 @@ fresh approval required).
                   | :invalid_markdown_edit | {:invalid_markdown_edit, [violation]}
                   | Ecto.Changeset.t()
 
+# subject() :: %{type: :api|:flow|:page|:playground|:project, id: UUID, project_id: UUID}
 @spec list_plans_for_project(Ecto.UUID.t(), keyword()) :: [Plan.t()]
 @spec get_plan!(Ecto.UUID.t()) :: Plan.t()
-@spec get_active_plan(Ecto.UUID.t()) :: Plan.t() | nil
+@spec get_active_plan(subject()) :: Plan.t() | nil   # subject = %{type:, id:}
 @spec list_tasks(Plan.t()) :: [PlanTask.t()]
 @spec get_task!(Ecto.UUID.t()) :: PlanTask.t()
 
-@spec create_draft_plan(Project.t(), User.t(), %{user_message, tasks, title, markdown_body}) ::
+@spec create_draft_plan(subject(), User.t() | nil, %{user_message, tasks, title, markdown_body}) ::
         {:ok, Plan.t()} | {:error, plan_error()}
-@spec approve_plan(Plan.t(), User.t(), %{markdown_body}) ::
+@spec attach_run(Plan.t(), UUID) :: {:ok, Plan.t()} | {:error, Changeset.t()}  # link draft → run
+@spec discard_plan(UUID) :: :ok                                                 # delete a discarded draft
+@spec approve_plan(Plan.t(), User.t(), %{markdown_body}) ::      # project plans (markdown re-validated)
+        {:ok, Plan.t()} | {:error, plan_error()}
+@spec approve_leaf_plan(Plan.t(), map(), %{markdown_body}) ::    # leaf plans (no task-structure re-validation)
         {:ok, Plan.t()} | {:error, plan_error()}
 @spec mark_plan_running(Plan.t()) :: {:ok, Plan.t()} | {:error, plan_error()}
 @spec mark_plan_done(Plan.t())    :: {:ok, Plan.t()} | {:error, plan_error()}
@@ -105,9 +122,9 @@ conversation/run from scratch and `Plans` stays independent of `Planner`
 
 ## Concurrency invariant
 
-Partial UNIQUE index `plans_one_active_per_project_idx ON plans (project_id) WHERE status IN ('approved','running')` enforces "at most one active plan per project". `Plans.approve_plan/3` reloads and locks the Plan row before checking state, so stale `:draft` structs cannot re-approve terminal rows. It translates the active-plan constraint violation into `{:error, :concurrent_active_plan}` for the loser. Two layers of translation:
+Partial UNIQUE index `plans_one_active_per_subject_idx ON plans (subject_type, subject_id) WHERE status IN ('approved','running')` enforces "at most one active plan per **subject**" — a project plan and an api plan for the same project do NOT block each other. `Plans.approve_plan/3` reloads and locks the Plan row before checking state, so stale `:draft` structs cannot re-approve terminal rows. It translates the active-plan constraint violation into `{:error, :concurrent_active_plan}` for the loser. Two layers of translation:
 
-1. **Update path (common case).** Ecto's `unique_constraint(:project_id, ...)` on `Plan.status_changeset/2` turns the violation into a changeset error with `[constraint: :unique, constraint_name: "plans_one_active_per_project_idx"]`. The facade detects this and returns the structured tuple.
+1. **Update path (common case).** Ecto's `unique_constraint(:subject_id, ...)` on `Plan.status_changeset/2` turns the violation into a changeset error with `[constraint: :unique, constraint_name: "plans_one_active_per_subject_idx"]`. The facade detects this and returns the structured tuple.
 2. **Insert path (defensive).** A `try/rescue Ecto.ConstraintError` wraps the entire approval transaction so that a violation thrown from a path Ecto did not declare a unique_constraint for still maps to `{:error, :concurrent_active_plan}`.
 
 `:draft` plans are excluded from the active filter, so re-plan via `start_continuation/2` never collides with the parent's slot.
@@ -173,16 +190,16 @@ The spike test runs as part of `make test` (no `:slow` tag; `@moduletag :integra
 
 | Table | Key columns |
 |-------|-------------|
-| `plans` | partial UNIQUE `(project_id) WHERE status IN ('approved','running')` (`plans_one_active_per_project_idx`); indexes on `(project_id, status)`, `(run_id)`, `(parent_plan_id)`, `(approved_by_user_id)`. FKs: `project_id` cascade, `run_id` nilify, `parent_plan_id` nilify, `approved_by_user_id` nilify. |
-| `plan_tasks` | unique `(plan_id, order)`; indexes on `(plan_id, status)`, `(child_run_id)`. FK: `plan_id` cascade. |
+| `plans` | partial UNIQUE `(subject_type, subject_id) WHERE status IN ('approved','running')` (`plans_one_active_per_subject_idx`); generated `subject_id`; `plans_subject_match` CHECK; indexes on `(subject_type, subject_id, status)`, `(project_id)`, `(run_id)`, `(parent_plan_id)`, `(approved_by_user_id)`, and each artifact FK. FKs: `project_id`/`api_id`/`flow_id`/`page_id`/`playground_id` cascade, `run_id` nilify, `parent_plan_id` nilify, `approved_by_user_id` nilify. |
+| `plan_tasks` | unique `(plan_id, order)`; indexes on `(plan_id, status)`, `(child_run_id)`. FK: `plan_id` cascade. `plan_tasks_kind_fields_check` ties `kind` to artifact_type/action presence. |
 
-Enum CHECK constraints (DB backstop for `validate_inclusion/3`, mirror the `@valid_*` lists): `plans_status_check`; `plan_tasks_status_check`, `plan_tasks_artifact_type_check`, `plan_tasks_action_check`. A raw write with an out-of-range value raises `Ecto.ConstraintError` (`type: :check`). Locked by `Blackboex.Tenancy.EnumCheckConstraintsTest`.
+Enum CHECK constraints (DB backstop for `validate_inclusion/3`, mirror the `@valid_*` lists): `plans_status_check`, `plans_subject_type_check`, `plans_subject_match`; `plan_tasks_status_check`, `plan_tasks_kind_check`, `plan_tasks_kind_fields_check`, and the now-nullable `plan_tasks_artifact_type_check`/`plan_tasks_action_check` (`IS NULL OR IN (...)`). A raw write with an out-of-range value raises `Ecto.ConstraintError` (`type: :check`). Locked by `Blackboex.Tenancy.EnumCheckConstraintsTest` and `Blackboex.Plans.PolymorphicSubjectTest`.
 
 ## Fixtures
 
 `Blackboex.PlansFixtures` is auto-imported via `DataCase` and `ConnCase`:
-- `plan_fixture(attrs)` — default `status: "draft"`. Pass `:project` (auto-created if not).
-- `plan_task_fixture(attrs)` — default `artifact_type: "api"`, `action: "create"`, `status: "pending"`, auto-incremented `order` per plan.
+- `plan_fixture(attrs)` — default `status: "draft"`, `:project` subject (auto-created if not). Pass `:subject` (`%{type:, id:, project_id:}`) for a leaf-subject plan.
+- `plan_task_fixture(attrs)` — default `kind: "artifact"` (`artifact_type: "api"`, `action: "create"`); pass `kind: "step"` for a leaf step task (no artifact_type/action). `status: "pending"`, auto-incremented `order` per plan.
 - `approved_plan_fixture(attrs)` — Plan in `:approved` state with one task.
 - `partial_plan_fixture(attrs)` — Plan in `:partial` state with one `:done` task at `order: 0` and one `:failed` task at `order: 1`. Canonical "needs continuation" shape.
 - Named setups: `:create_plan`, `:create_plan_task`, `:create_partial_plan`.

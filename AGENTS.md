@@ -57,6 +57,8 @@ infra/                — Docker, deployment
 - `apps/blackboex/lib/blackboex/apis/AGENTS.md` — Core entity, sub-contexts, lifecycle, edit proposals, Registry
 - `apps/blackboex/lib/blackboex/flows/AGENTS.md` — Visual workflow flows, Drawflow editor, CRUD
 - `apps/blackboex/lib/blackboex/agent/AGENTS.md` — AI agent facade, Pipeline.*, Session.*
+- `apps/blackboex/lib/blackboex/agents/AGENTS.md` — Unified agent runtime (Engine/Session/ChainRunner/adapters) + optional planning mode (PlanGenerator)
+- `apps/blackboex/lib/blackboex/plans/AGENTS.md` — Polymorphic plans (Plan/PlanTask), draft→approve→run; leaf + project subjects
 - `apps/blackboex/lib/blackboex/code_gen/AGENTS.md` — Compiler, sandbox, DiffEngine
 - `apps/blackboex/lib/blackboex/conversations/AGENTS.md` — Event-sourced runs/events, ConversationQueries
 - `apps/blackboex/lib/blackboex/docs/AGENTS.md` — Docs facade, DocGenerator, OpenAPI

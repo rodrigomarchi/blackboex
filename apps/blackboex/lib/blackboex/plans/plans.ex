@@ -18,7 +18,17 @@ defmodule Blackboex.Plans.Plans do
   alias Blackboex.Repo
 
   @terminal_statuses ~w(done partial failed)
-  @uniq_active_idx "plans_one_active_per_project_idx"
+  @uniq_active_idx "plans_one_active_per_subject_idx"
+
+  @typedoc """
+  A plan subject: the artifact (or project) the plan is for. `id` is the
+  artifact id (== `project_id` for `:project` plans).
+  """
+  @type subject :: %{
+          required(:type) => :api | :flow | :page | :playground | :project,
+          required(:id) => Ecto.UUID.t(),
+          required(:project_id) => Ecto.UUID.t()
+        }
 
   @type violation :: MarkdownParser.violation()
   @type plan_error ::
@@ -42,10 +52,10 @@ defmodule Blackboex.Plans.Plans do
   @spec get_plan!(Ecto.UUID.t()) :: Plan.t()
   def get_plan!(id), do: Repo.get!(Plan, id)
 
-  @spec get_active_plan(Ecto.UUID.t()) :: Plan.t() | nil
-  def get_active_plan(project_id) do
-    project_id
-    |> PlanQueries.active_for_project()
+  @spec get_active_plan(subject()) :: Plan.t() | nil
+  def get_active_plan(%{type: type, id: id}) do
+    type
+    |> PlanQueries.active_for_subject(id)
     |> Repo.one()
   end
 
@@ -82,8 +92,8 @@ defmodule Blackboex.Plans.Plans do
   # ── Plan creation ─────────────────────────────────────────────
 
   @spec create_draft_plan(
-          Blackboex.Projects.Project.t(),
-          Blackboex.Accounts.User.t(),
+          subject(),
+          Blackboex.Accounts.User.t() | nil,
           %{
             user_message: String.t(),
             tasks: [map()],
@@ -91,17 +101,25 @@ defmodule Blackboex.Plans.Plans do
             markdown_body: String.t()
           }
         ) :: {:ok, Plan.t()} | {:error, plan_error()}
-  def create_draft_plan(project, _user, %{tasks: tasks} = attrs) when is_list(tasks) do
-    plan_attrs = %{
-      project_id: project.id,
-      status: "draft",
-      title: Map.fetch!(attrs, :title),
-      user_message: Map.fetch!(attrs, :user_message),
-      markdown_body: Map.fetch!(attrs, :markdown_body),
-      run_id: Map.get(attrs, :run_id),
-      parent_plan_id: Map.get(attrs, :parent_plan_id),
-      model_tier_caps: Map.get(attrs, :model_tier_caps, %{})
-    }
+  def create_draft_plan(
+        %{type: type, id: id, project_id: project_id},
+        _user,
+        %{tasks: tasks} = attrs
+      )
+      when is_list(tasks) do
+    plan_attrs =
+      %{
+        subject_type: type,
+        project_id: project_id,
+        status: "draft",
+        title: Map.fetch!(attrs, :title),
+        user_message: Map.fetch!(attrs, :user_message),
+        markdown_body: Map.fetch!(attrs, :markdown_body),
+        run_id: Map.get(attrs, :run_id),
+        parent_plan_id: Map.get(attrs, :parent_plan_id),
+        model_tier_caps: Map.get(attrs, :model_tier_caps, %{})
+      }
+      |> put_subject_fk(type, id)
 
     Repo.transaction(fn ->
       with {:ok, plan} <- insert_plan(plan_attrs),
@@ -112,6 +130,14 @@ defmodule Blackboex.Plans.Plans do
       end
     end)
   end
+
+  # Maps a subject type + id to the matching artifact FK column. `:project` plans
+  # carry no artifact FK (project_id is the subject).
+  defp put_subject_fk(attrs, :project, _id), do: attrs
+  defp put_subject_fk(attrs, :api, id), do: Map.put(attrs, :api_id, id)
+  defp put_subject_fk(attrs, :flow, id), do: Map.put(attrs, :flow_id, id)
+  defp put_subject_fk(attrs, :page, id), do: Map.put(attrs, :page_id, id)
+  defp put_subject_fk(attrs, :playground, id), do: Map.put(attrs, :playground_id, id)
 
   defp insert_plan(attrs) do
     %Plan{}
@@ -137,6 +163,34 @@ defmodule Blackboex.Plans.Plans do
         {:error, cs} -> {:halt, {:error, cs}}
       end
     end)
+  end
+
+  @doc """
+  Links a draft plan to its anchoring `AgentRun` (set after creation, mirroring
+  `ProjectAgent.KickoffWorker`). Keeps `create_draft_plan/3` run-agnostic.
+  """
+  @spec attach_run(Plan.t(), Ecto.UUID.t()) :: {:ok, Plan.t()} | {:error, Ecto.Changeset.t()}
+  def attach_run(%Plan{} = plan, run_id) when is_binary(run_id) do
+    plan
+    |> Plan.status_changeset(%{status: plan.status, run_id: run_id})
+    |> Repo.update()
+  end
+
+  @doc """
+  Best-effort delete of a **draft** plan by id (the user discarded the proposal).
+  Cascades to its tasks. A non-draft or missing plan is a no-op — never raises,
+  so callers don't accumulate orphaned draft rows.
+  """
+  @spec discard_plan(Ecto.UUID.t()) :: :ok
+  def discard_plan(plan_id) when is_binary(plan_id) do
+    case Repo.get(Plan, plan_id) do
+      %Plan{status: "draft"} = plan ->
+        _ = Repo.delete(plan)
+        :ok
+
+      _ ->
+        :ok
+    end
   end
 
   # ── Approval ──────────────────────────────────────────────────
@@ -191,7 +245,7 @@ defmodule Blackboex.Plans.Plans do
   end
 
   # When the partial-unique index trips, Ecto's `unique_constraint/3` turns
-  # the violation into a changeset error keyed on `:project_id`. Translate
+  # the violation into a changeset error keyed on `:subject_id`. Translate
   # that to the structured `{:error, :concurrent_active_plan}` tuple.
   defp translate_active_constraint({:ok, _} = ok), do: ok
 
@@ -207,7 +261,7 @@ defmodule Blackboex.Plans.Plans do
 
   defp active_constraint_error?(errors) do
     Enum.any?(errors, fn
-      {:project_id, {_msg, opts}} ->
+      {:subject_id, {_msg, opts}} ->
         Keyword.get(opts, :constraint) == :unique and
           Keyword.get(opts, :constraint_name) == @uniq_active_idx
 
@@ -261,6 +315,50 @@ defmodule Blackboex.Plans.Plans do
   def approve_plan_with_race_guard(plan, user, attrs) do
     wrap_constraint_call(fn -> approve_plan(plan, user, attrs) end)
   end
+
+  @doc """
+  Approves a **leaf-subject** draft plan (api/flow/page/playground).
+
+  Unlike `approve_plan/3` there is no markdown task-structure re-validation: a
+  leaf plan's body is freeform guidance, not a typed task contract. The
+  (possibly user-edited) `markdown_body` is persisted as-is and the plan
+  transitions `:draft → :approved` under a `FOR UPDATE` lock, with the
+  per-subject active-plan race mapped to `{:error, :concurrent_active_plan}`.
+  """
+  @spec approve_leaf_plan(Plan.t(), map(), %{markdown_body: String.t()}) ::
+          {:ok, Plan.t()} | {:error, plan_error()}
+  def approve_leaf_plan(%Plan{} = plan, user, %{markdown_body: markdown})
+      when is_binary(markdown) do
+    wrap_constraint_call(fn ->
+      Repo.transaction(fn ->
+        plan.id |> lock_plan() |> approve_leaf_locked(user, markdown)
+      end)
+      |> translate_active_constraint()
+    end)
+  end
+
+  defp approve_leaf_locked(nil, _user, _markdown), do: Repo.rollback(:plan_not_found)
+
+  defp approve_leaf_locked(%Plan{status: "draft"} = plan, user, markdown) do
+    cs =
+      plan
+      |> Plan.status_changeset(%{
+        status: "approved",
+        approved_by_user_id: user_id(user),
+        approved_at: DateTime.utc_now()
+      })
+      |> Ecto.Changeset.put_change(:markdown_body, markdown)
+
+    case Repo.update(cs) do
+      {:ok, approved} -> approved
+      {:error, cs} -> Repo.rollback(cs)
+    end
+  end
+
+  defp approve_leaf_locked(%Plan{}, _user, _markdown), do: Repo.rollback(:already_terminal)
+
+  defp user_id(%{id: id}), do: id
+  defp user_id(_), do: nil
 
   # ── Plan transitions (state machine) ───────────────────────────
 
@@ -376,6 +474,7 @@ defmodule Blackboex.Plans.Plans do
 
   defp continuation_attrs(parent) do
     %{
+      subject_type: parent.subject_type,
       project_id: parent.project_id,
       status: "draft",
       title: parent.title,
@@ -384,6 +483,7 @@ defmodule Blackboex.Plans.Plans do
       parent_plan_id: parent.id,
       model_tier_caps: parent.model_tier_caps
     }
+    |> put_subject_fk(parent.subject_type, parent.subject_id)
   end
 
   defp copy_done_tasks(child_id, done_tasks) do
@@ -396,6 +496,7 @@ defmodule Blackboex.Plans.Plans do
     attrs = %{
       plan_id: child_id,
       order: idx,
+      kind: t.kind,
       artifact_type: t.artifact_type,
       action: t.action,
       target_artifact_id: t.target_artifact_id,

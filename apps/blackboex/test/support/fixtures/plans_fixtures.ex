@@ -11,10 +11,13 @@ defmodule Blackboex.PlansFixtures do
   alias Blackboex.Repo
 
   @doc """
-  Creates a `Plan` for the given (or auto-created) project.
+  Creates a `Plan` for the given (or auto-created) subject.
 
   Options:
-    * `:project` — the Project (auto-created if absent)
+    * `:subject` — a `%{type:, id:, project_id:}` map identifying the plan
+      subject. Defaults to the `:project` subject (a project plan).
+    * `:project` — the Project (auto-created if absent); also the subject for
+      the default `:project` plan.
     * `:user`, `:org` — forwarded to project auto-creation
     * `:status` — default `"draft"`
     * `:title`, `:user_message`, `:markdown_body`, `:run_id`,
@@ -27,23 +30,28 @@ defmodule Blackboex.PlansFixtures do
       attrs[:project] ||
         Blackboex.ProjectsFixtures.project_fixture(Map.take(attrs, [:user, :org]))
 
-    known_keys = [:project, :user, :org]
+    subject = resolve_subject(attrs, project)
+
+    known_keys = [:project, :user, :org, :subject]
     extra = Map.drop(attrs, known_keys)
 
-    base = %{
-      project_id: project.id,
-      status: "draft",
-      title: "Test Plan",
-      user_message: "build a CRUD for blog posts",
-      markdown_body: "# Test Plan\n\n- [ ] Step 1\n",
-      model_tier_caps: %{}
-    }
+    base =
+      %{
+        subject_type: subject.type,
+        project_id: subject.project_id,
+        status: "draft",
+        title: "Test Plan",
+        user_message: "build a CRUD for blog posts",
+        markdown_body: "# Test Plan\n\n- [ ] Step 1\n",
+        model_tier_caps: %{}
+      }
+      |> put_subject_fk(subject)
 
-    # Match production: every Plan is linked to a project-subject `AgentRun`
-    # on a project-subject `AgentConversation`. Fixtures auto-wire one when
-    # `:run_id` isn't explicitly provided so the LV's conversation-scoped
-    # lookups find the plan.
-    final_attrs = Map.merge(base, extra) |> ensure_run_id(project, attrs)
+    # Match production: every Plan is linked to a subject `AgentRun` on the
+    # subject's active `AgentConversation`. Fixtures auto-wire one when
+    # `:run_id` isn't explicitly provided so conversation-scoped lookups find
+    # the plan.
+    final_attrs = Map.merge(base, extra) |> ensure_run_id(subject, attrs)
 
     {:ok, plan} =
       %Plan{}
@@ -53,30 +61,45 @@ defmodule Blackboex.PlansFixtures do
     plan
   end
 
-  @spec ensure_run_id(map(), Blackboex.Projects.Project.t(), map()) :: map()
-  defp ensure_run_id(%{run_id: id} = attrs, _project, _input) when is_binary(id), do: attrs
+  @spec resolve_subject(map(), Blackboex.Projects.Project.t()) :: map()
+  defp resolve_subject(%{subject: %{type: _, id: _, project_id: _} = subject}, _project),
+    do: subject
 
-  defp ensure_run_id(attrs, project, input) do
+  defp resolve_subject(_attrs, project),
+    do: %{type: :project, id: project.id, project_id: project.id}
+
+  defp put_subject_fk(attrs, %{type: :project}), do: attrs
+  defp put_subject_fk(attrs, %{type: :api, id: id}), do: Map.put(attrs, :api_id, id)
+  defp put_subject_fk(attrs, %{type: :flow, id: id}), do: Map.put(attrs, :flow_id, id)
+  defp put_subject_fk(attrs, %{type: :page, id: id}), do: Map.put(attrs, :page_id, id)
+  defp put_subject_fk(attrs, %{type: :playground, id: id}), do: Map.put(attrs, :playground_id, id)
+
+  @spec ensure_run_id(map(), map(), map()) :: map()
+  defp ensure_run_id(%{run_id: id} = attrs, _subject, _input) when is_binary(id), do: attrs
+
+  defp ensure_run_id(attrs, subject, input) do
     user_id =
       case input[:user] do
         %{id: id} -> id
         _ -> AccountsFixtures.user_fixture().id
       end
 
+    project = input[:project] || %{organization_id: org_id_for(subject)}
+
     {:ok, conv} =
       AgentConversations.get_or_create_active_conversation(%{
-        type: :project,
-        id: project.id,
+        type: subject.type,
+        id: subject.id,
         organization_id: project.organization_id,
-        project_id: project.id
+        project_id: subject.project_id
       })
 
     {:ok, run} =
       AgentConversations.create_run(%{
         conversation_id: conv.id,
-        subject_type: :project,
-        subject_id: project.id,
-        project_id: project.id,
+        subject_type: subject.type,
+        subject_id: subject.id,
+        project_id: subject.project_id,
         organization_id: project.organization_id,
         user_id: user_id,
         run_type: :plan,
@@ -85,6 +108,10 @@ defmodule Blackboex.PlansFixtures do
       })
 
     Map.put(attrs, :run_id, run.id)
+  end
+
+  defp org_id_for(%{project_id: project_id}) do
+    Blackboex.Repo.get!(Blackboex.Projects.Project, project_id).organization_id
   end
 
   @doc """
@@ -100,17 +127,9 @@ defmodule Blackboex.PlansFixtures do
     extra = Map.drop(attrs, known_keys)
 
     order = Map.get(extra, :order, next_order(plan.id))
+    kind = Map.get(extra, :kind, "artifact")
 
-    base = %{
-      plan_id: plan.id,
-      order: order,
-      artifact_type: "api",
-      action: "create",
-      title: "Create posts API",
-      params: %{},
-      acceptance_criteria: [],
-      status: "pending"
-    }
+    base = task_base(kind, plan.id, order)
 
     final_attrs =
       base
@@ -123,6 +142,34 @@ defmodule Blackboex.PlansFixtures do
       |> Repo.insert()
 
     task
+  end
+
+  # `artifact` tasks (project plans) carry artifact_type/action; `step` tasks
+  # (leaf plans) carry neither.
+  defp task_base("step", plan_id, order) do
+    %{
+      plan_id: plan_id,
+      order: order,
+      kind: "step",
+      title: "Add input validation",
+      params: %{},
+      acceptance_criteria: [],
+      status: "pending"
+    }
+  end
+
+  defp task_base(_artifact, plan_id, order) do
+    %{
+      plan_id: plan_id,
+      order: order,
+      kind: "artifact",
+      artifact_type: "api",
+      action: "create",
+      title: "Create posts API",
+      params: %{},
+      acceptance_criteria: [],
+      status: "pending"
+    }
   end
 
   @doc """

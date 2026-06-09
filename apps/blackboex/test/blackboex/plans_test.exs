@@ -15,13 +15,13 @@ defmodule Blackboex.PlansTest do
       assert approved.id in ids
 
       assert %{} = Plans.get_plan!(approved.id)
-      assert %{id: id} = Plans.get_active_plan(project.id)
+      assert %{id: id} = Plans.get_active_plan(%{type: :project, id: project.id})
       assert id == approved.id
     end
 
     test "get_active_plan/1 returns nil when none", %{project: project} do
       _draft = plan_fixture(%{project: project})
-      assert Plans.get_active_plan(project.id) == nil
+      assert Plans.get_active_plan(%{type: :project, id: project.id}) == nil
     end
   end
 
@@ -37,7 +37,13 @@ defmodule Blackboex.PlansTest do
         ]
       }
 
-      assert {:ok, plan} = Plans.create_draft_plan(project, user, attrs)
+      assert {:ok, plan} =
+               Plans.create_draft_plan(
+                 %{type: :project, id: project.id, project_id: project.id},
+                 user,
+                 attrs
+               )
+
       assert plan.status == "draft"
       assert length(plan.tasks) == 2
       assert Enum.map(plan.tasks, & &1.order) == [0, 1]
@@ -47,7 +53,11 @@ defmodule Blackboex.PlansTest do
   describe "approve_plan/3" do
     test "transitions :draft → :approved with valid markdown", %{user: user, project: project} do
       _t = plan_task_fixture(%{plan: plan_fixture(%{project: project}), order: 0})
-      plan = Plans.get_active_plan(project.id) || plan_fixture(%{project: project})
+
+      plan =
+        Plans.get_active_plan(%{type: :project, id: project.id}) ||
+          plan_fixture(%{project: project})
+
       _t2 = plan_task_fixture(%{plan: plan, order: 0, title: "T"})
 
       plan = Plans.get_plan!(plan.id) |> Repo.preload(:tasks)

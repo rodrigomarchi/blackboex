@@ -64,12 +64,16 @@ defmodule Blackboex.ProjectAgent.KickoffWorker do
              plan: organization.plan
            }),
          {:ok, plan} <-
-           Plans.create_draft_plan(project, user, %{
-             user_message: user_message,
-             tasks: task_attrs,
-             title: plan_attrs.title,
-             markdown_body: plan_attrs.markdown_body
-           }),
+           Plans.create_draft_plan(
+             %{type: :project, id: project.id, project_id: project.id},
+             user,
+             %{
+               user_message: user_message,
+               tasks: task_attrs,
+               title: plan_attrs.title,
+               markdown_body: plan_attrs.markdown_body
+             }
+           ),
          {:ok, plan_with_run} <- link_plan_to_run(plan, run),
          {:ok, _drafted_event} <-
            AgentConversations.append_event(run, %{

@@ -58,3 +58,14 @@ topic on `:agent_run_started`.
 - `Blackboex.PlaygroundAgentIntegrationTest` (`@moduletag :integration`) — e2e via
   the unified runtime (start → drain → code applied + run completed + broadcast),
   plus `Agents.ChainRunner` + adapter failure/cancellation paths and Session timeout.
+
+## Planning (plan-first, opt-in)
+
+`Adapters.Playground` implements the optional `supports_planning?/0` +
+`plan_pipeline/3` seam: a `:plan` run drafts a reviewable single-artifact `Plan`
+(subject `:playground`) via `Blackboex.Agents.PlanGenerator` (passing the current
+`code` as context) WITHOUT editing the playground. `PlaygroundAgent.start/4`
+forwards `mode: :plan`; the editor renders the shared `<.plan_review_card>`/
+`<.plan_first_toggle>`. On approval `Engine.approve_and_execute/4` runs the normal
+generate/edit. See `agents/AGENTS.md` → "Planning mode". LiveView coverage in
+`PlaygroundLive.EditChatTest` ("plan-first mode").

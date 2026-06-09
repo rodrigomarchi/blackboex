@@ -79,3 +79,13 @@ The `BlackboexWeb.PageLive.Edit` LiveView updates its `page` assign on the
   (start/3 dispatch, happy path, no-block failure, cancellation, apply failure).
 - `BlackboexWeb.PageLive.EditChatTest` — LiveView-level chat behavior.
 - `PageAgent.{ContentParser,ContentPipeline,Prompts}Test` — reused pipeline units.
+
+## Planning (plan-first, opt-in)
+
+`Adapters.Page` implements the optional `supports_planning?/0` + `plan_pipeline/3`
+seam: a `:plan` run drafts a reviewable single-artifact `Plan` (subject `:page`)
+via `Blackboex.Agents.PlanGenerator` (passing the page's current `content` as
+context) WITHOUT editing the page. `PageAgent.start/4` forwards `mode: :plan`; the
+editor renders the shared `<.plan_review_card>`/`<.plan_first_toggle>`. On approval
+`Engine.approve_and_execute/4` runs the normal edit. See `agents/AGENTS.md` →
+"Planning mode". LiveView coverage in `PageLive.EditChatTest` ("plan-first mode").

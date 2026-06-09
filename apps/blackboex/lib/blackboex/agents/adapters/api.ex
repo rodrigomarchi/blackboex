@@ -36,6 +36,7 @@ defmodule Blackboex.Agents.Adapters.Api do
   alias Blackboex.Agent.Session.SchemaRegistration
   alias Blackboex.AgentConversations.AgentRun
   alias Blackboex.Agents.Adapters.Api.PipelineBridge
+  alias Blackboex.Agents.PlanGenerator
   alias Blackboex.Apis
   alias Blackboex.Apis.Api
 
@@ -203,6 +204,30 @@ defmodule Blackboex.Agents.Adapters.Api do
         Logger.warning("Failed to create edit proposal for run #{run.id}: #{inspect(reason)}")
         {:error, reason}
     end
+  end
+
+  @impl true
+  def supports_planning?, do: true
+
+  @impl true
+  def plan_pipeline(%AgentRun{} = run, _token_sink, _opts) do
+    content =
+      case load_subject(run) do
+        %Api{} = api -> current_source(api)
+        nil -> ""
+      end
+
+    PlanGenerator.generate(run, %{
+      subject_label: "HTTP API handler (Elixir, multi-file)",
+      current_content: content,
+      user_request: run.trigger_message
+    })
+  end
+
+  defp current_source(%Api{id: api_id}) do
+    api_id
+    |> Apis.get_source_for_compilation()
+    |> Enum.map_join("\n\n", fn file -> "# #{file.path}\n#{file.content}" end)
   end
 
   @impl true

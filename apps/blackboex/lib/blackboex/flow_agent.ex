@@ -14,7 +14,7 @@ defmodule Blackboex.FlowAgent do
 
   @type scope :: %{optional(:organization) => map(), optional(:user) => map()}
 
-  @spec start(Flow.t(), scope(), term()) ::
+  @spec start(Flow.t(), scope(), term(), keyword()) ::
           {:ok, Oban.Job.t()}
           | {:error,
              :invalid_message
@@ -24,8 +24,9 @@ defmodule Blackboex.FlowAgent do
              | :agent_busy
              | :definition_too_large
              | :definition_invalid
+             | :planning_unsupported
              | term()}
-  def start(%Flow{} = flow, scope, message) do
-    Engine.start(FlowAdapter, flow, scope, message)
+  def start(%Flow{} = flow, scope, message, opts \\ []) do
+    Engine.start(FlowAdapter, flow, scope, message, opts)
   end
 end

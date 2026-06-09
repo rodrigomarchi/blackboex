@@ -13,6 +13,7 @@ defmodule Blackboex.Agents.ChainRunner do
   alias Blackboex.Agents.Session
   alias Blackboex.Agents.StreamManager
   alias Blackboex.Agents.Topics
+  alias Blackboex.Plans
 
   @llm_user_error "LLM request failed. Please try again."
 
@@ -27,7 +28,12 @@ defmodule Blackboex.Agents.ChainRunner do
       |> AgentConversations.thread_history(limit: 10)
       |> drop_current_user_message(run.trigger_message)
 
-    state.adapter.run_pipeline(run, token_sink, history: history)
+    # A `:plan` run produces a reviewable plan (never touches the artifact); every
+    # other run_type implements via the family pipeline.
+    case run.run_type do
+      :plan -> state.adapter.plan_pipeline(run, token_sink, history: history)
+      _ -> state.adapter.run_pipeline(run, token_sink, history: history)
+    end
   end
 
   # The KickoffWorker already persisted the current user_message; strip it from
@@ -45,13 +51,122 @@ defmodule Blackboex.Agents.ChainRunner do
   def handle_chain_success(%Session{} = state, result) do
     run = AgentConversations.get_run!(state.run_id)
 
-    if cancelled_run?(run) do
-      Logger.info("Skipping agent success for cancelled run #{state.run_id}")
-      :ok
-    else
-      apply_and_persist(state, run, result)
+    cond do
+      cancelled_run?(run) ->
+        Logger.info("Skipping agent success for cancelled run #{state.run_id}")
+        :ok
+
+      run.run_type == :plan ->
+        persist_plan(state, run, result)
+
+      true ->
+        apply_and_persist(state, run, result)
     end
   end
+
+  # A `:plan` run persists its product as a polymorphic draft `Plan` (subject =
+  # this run's subject) rather than mutating the artifact. The adapter only
+  # produced the plan content; persistence is generic.
+  defp persist_plan(state, run, result) do
+    subject = plan_subject(run)
+
+    plan_attrs = %{
+      title: to_string(result[:title] || "Plan"),
+      user_message: to_string(run.trigger_message || ""),
+      markdown_body: to_string(result[:markdown] || ""),
+      tasks: steps_to_tasks(result[:steps])
+    }
+
+    # create_draft_plan ignores the user arg (draft has no approver yet); the run
+    # is linked separately, mirroring ProjectAgent.KickoffWorker.
+    with {:ok, plan} <- Plans.create_draft_plan(subject, nil, plan_attrs),
+         {:ok, plan} <- Plans.attach_run(plan, run.id) do
+      in_tokens = int(result[:input_tokens])
+      out_tokens = int(result[:output_tokens])
+      cents = int(result[:cost_cents])
+
+      _ =
+        AgentConversations.append_event(run, %{
+          event_type: :plan_drafted,
+          role: :assistant,
+          content: result[:summary],
+          input_tokens: in_tokens,
+          output_tokens: out_tokens,
+          cost_cents: cents,
+          metadata: %{"plan_id" => plan.id}
+        })
+
+      {:ok, _completed} =
+        AgentConversations.complete_run(run, %{
+          status: :completed,
+          output: %{"kind" => "plan", "plan_id" => plan.id},
+          run_summary: result[:summary],
+          input_tokens: in_tokens,
+          output_tokens: out_tokens,
+          cost_cents: cents
+        })
+
+      AgentConversations.increment_conversation_stats(
+        AgentConversations.get_conversation(run.conversation_id),
+        total_runs: 1,
+        total_events: 2,
+        total_input_tokens: in_tokens,
+        total_output_tokens: out_tokens,
+        total_cost_cents: cents
+      )
+
+      Topics.broadcast_run(
+        run.id,
+        {:agent_run_completed,
+         %{
+           run_id: run.id,
+           result: %{
+             kind: :plan,
+             plan_id: plan.id,
+             title: result[:title],
+             markdown: result[:markdown],
+             steps: result[:steps] || []
+           }
+         }}
+      )
+
+      :ok
+    else
+      {:error, reason} ->
+        Logger.warning("Failed to persist plan for run #{run.id}: #{inspect(reason)}")
+        handle_chain_failure(state, "Failed to save the plan.")
+    end
+  end
+
+  # The guard narrows `subject_type` (a nilable Ecto.Enum field) to the non-nil
+  # atom union; `Ecto.UUID.cast!/1` re-types the UUID fields (which the schema
+  # exposes loosely) to `Ecto.UUID.t()` (`<<_::288>>`), the precise type
+  # `Plans.create_draft_plan/3` requires.
+  defp plan_subject(%AgentRun{subject_type: type} = run)
+       when type in [:api, :flow, :page, :playground, :project] do
+    %{
+      type: type,
+      id: Ecto.UUID.cast!(run.subject_id),
+      project_id: Ecto.UUID.cast!(run.project_id)
+    }
+  end
+
+  @spec steps_to_tasks(term()) :: [map()]
+  defp steps_to_tasks(steps) when is_list(steps) do
+    steps
+    |> Enum.with_index()
+    |> Enum.map(fn {step, idx} ->
+      %{
+        kind: "step",
+        order: idx,
+        title: step[:title] || step["title"],
+        acceptance_criteria: step[:acceptance_criteria] || step["acceptance_criteria"] || [],
+        status: "pending"
+      }
+    end)
+  end
+
+  defp steps_to_tasks(_steps), do: []
 
   defp apply_and_persist(state, run, result) do
     case state.adapter.apply_result(run, result) do

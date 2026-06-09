@@ -35,6 +35,9 @@ defmodule BlackboexWeb.Components.Editor.ChatPanel do
 
   import BlackboexWeb.Components.Editor.ValidationDashboard, only: [validation_badge: 1]
 
+  import BlackboexWeb.Components.Editor.PlanReviewCard,
+    only: [plan_review_card: 1, plan_first_toggle: 1]
+
   @impl true
   def render(assigns) do
     grouped_events = group_events(assigns.events)
@@ -43,6 +46,8 @@ defmodule BlackboexWeb.Components.Editor.ChatPanel do
       assigns
       |> assign(:grouped_events, grouped_events)
       |> assign(:cancelable, Map.get(assigns, :cancelable, false))
+      |> assign(:plan, Map.get(assigns, :plan))
+      |> assign(:plan_first, Map.get(assigns, :plan_first, false))
       |> assign(
         :timeline_empty,
         grouped_events == [] and assigns.pending_edit == nil and assigns.streaming_tokens == "" and
@@ -110,6 +115,14 @@ defmodule BlackboexWeb.Components.Editor.ChatPanel do
         </:timeline>
 
         <:composer_before>
+          <.plan_review_card
+            :if={@plan}
+            title={@plan.title}
+            status={@plan.status}
+            steps={@plan.steps}
+            disabled={@loading}
+          />
+          <.plan_first_toggle :if={is_nil(@plan)} active={@plan_first} disabled={@loading} />
           <div class="flex flex-wrap gap-1">
             <%= for action <- quick_actions(@template_type) do %>
               <.button

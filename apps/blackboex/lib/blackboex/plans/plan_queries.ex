@@ -30,10 +30,12 @@ defmodule Blackboex.Plans.PlanQueries do
     end
   end
 
-  @spec active_for_project(Ecto.UUID.t()) :: Ecto.Query.t()
-  def active_for_project(project_id) do
+  @spec active_for_subject(atom(), Ecto.UUID.t()) :: Ecto.Query.t()
+  def active_for_subject(subject_type, subject_id) do
     from(p in Plan,
-      where: p.project_id == ^project_id and p.status in ^@active_statuses,
+      where:
+        p.subject_type == ^subject_type and p.subject_id == ^subject_id and
+          p.status in ^@active_statuses,
       limit: 1
     )
   end

@@ -39,18 +39,18 @@ defmodule Blackboex.Plans.PlanQueriesTest do
     end
   end
 
-  describe "active_for_project/1" do
+  describe "active_for_subject/2" do
     test "returns only :approved or :running plans", %{project: project} do
       _draft = plan_fixture(%{project: project})
       approved = approved_plan_fixture(%{project: project})
 
-      assert [%{id: id}] = Repo.all(PlanQueries.active_for_project(project.id))
+      assert [%{id: id}] = Repo.all(PlanQueries.active_for_subject(:project, project.id))
       assert id == approved.id
     end
 
     test "returns empty when no active plan", %{project: project} do
       _draft = plan_fixture(%{project: project})
-      assert Repo.all(PlanQueries.active_for_project(project.id)) == []
+      assert Repo.all(PlanQueries.active_for_subject(:project, project.id)) == []
     end
   end
 

@@ -18,6 +18,8 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowChatDrawer do
   attr :current_stream, :string, default: nil
   attr :current_stream_mode, :atom, default: nil
   attr :cancelable, :boolean, default: false
+  attr :plan, :any, default: nil
+  attr :plan_first, :boolean, default: false
   attr :llm_configured?, :boolean, default: true
   attr :configure_url, :string, default: nil
 
@@ -37,6 +39,8 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowChatDrawer do
         current_stream={@current_stream}
         current_stream_mode={@current_stream_mode}
         cancelable={@cancelable}
+        plan={@plan}
+        plan_first={@plan_first}
         llm_configured?={@llm_configured?}
         configure_url={@configure_url}
       />

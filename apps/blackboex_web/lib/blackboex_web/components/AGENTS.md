@@ -79,6 +79,7 @@ Violation of this rule creates inconsistent UI, breaks dark mode, bypasses seman
 | Auto-save state indicator | `<.save_indicator>` | `editor/save_indicator.ex` |
 | Unified AI chat (Flow/Page/Playground) | `<.agent_chat variant={...}>` | `editor/agent_chat.ex` |
 | Unified agent chat shell + timeline | `<.agent_chat_panel>` / `<.basic_timeline>` | `editor/chat/panel.ex` |
+| Leaf plan review card + "Plan first" toggle | `<.plan_review_card>` / `<.plan_first_toggle>` | `editor/plan_review_card.ex` |
 | Unified nav tree | `<SidebarTreeComponent>` (live_component) | `sidebar_tree_component.ex` |
 | Plan markdown editor (Project Agent) | `<.live_component module={BlackboexWeb.ProjectAgentLive.PlanEditorComponent}>` | `live/project_agent_live/plan_editor_component.ex` |
 | Plan task row (Project Agent) | `<.live_component module={BlackboexWeb.ProjectAgentLive.TaskRowComponent}>` | `live/project_agent_live/task_row_component.ex` |

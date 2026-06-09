@@ -16,7 +16,45 @@ session+kickoff+chain+stream). Built by the disruptive unification (see
 | `Agents.Session` | Generic GenServer (timeout/kill_task/async_nolink), keyed by `run_id` under `Agents.SessionRegistry`/`Agents.SessionSupervisor`. Timeout = `adapter.timeout_ms()`. |
 | `Agents.ChainRunner` | Runs `adapter.run_pipeline`, then `adapter.apply_result`; persists completion/failure + stats; broadcasts terminals. |
 | `Agents.StreamManager` | Generic token buffering → `:agent_delta`; fence parsing delegated to `adapter.parse_stream_chunk/2`. |
+| `Agents.PlanGenerator` | Shared single-artifact planner. Typed emission (`LLM.generate_object`, title + steps) → `plan_result` (title + editable markdown + steps). Used by every leaf adapter's `plan_pipeline/3`. Test seam `:agent_plan_client`. |
 | `Agents.Topics` | Unified PubSub vocabulary. |
+
+## Planning mode (plan → approve → execute)
+
+Every leaf family can optionally **plan before implementing** (opt-in via
+`Engine.start(..., mode: :plan)`; default `:direct` = today's behavior).
+
+```
+Engine.start(adapter, subject, scope, msg, mode: :plan)
+  └─→ run_type :plan → KickoffWorker → Session → ChainRunner
+        ├─ run_chain: run_type == :plan ? adapter.plan_pipeline : adapter.run_pipeline
+        └─ handle_chain_success: run_type == :plan ?
+             persist_plan (generic Plans.create_draft_plan, subject = run's subject;
+               steps → kind: :step tasks; :plan_drafted event; output %{kind: "plan",
+               plan_id}; broadcast result %{kind: :plan, plan_id, title, markdown, steps})
+             : apply_result (artifact mutation, as before)
+
+Engine.approve_and_execute(plan, scope, user)   # leaf only
+  └─→ Plans.approve_leaf_plan + Engine.start(adapter, subject, scope, msg,
+        approved_plan_id: plan.id, run_type: <stashed>)  → input["approved_plan_id"]
+```
+
+- `mode: :plan` stashes the execute `run_type` in the plan run's
+  `input["requested_run_type"]`; `approve_and_execute` reads it back. Needed for
+  the API family (explicit generate-vs-edit); flow/page/playground ignore it and
+  re-derive from subject state.
+- `approve_and_execute` resolves the live subject by re-loading the plan's
+  anchoring run (`plan.run_id`) — it carries the full org/project/subject scope
+  the API adapter's `load_subject/1` needs.
+
+- A `:plan` run **never** touches the artifact; it only persists a polymorphic
+  draft `Plan` (subject = the artifact). See `plans/AGENTS.md`.
+- `:project` keeps its own multi-artifact orchestrator
+  (`ProjectAgent.approve_and_run` → `PlanRunnerWorker` fan-out); `approve_and_execute`
+  is leaf-only (`@leaf_adapters` map in the Engine).
+- Leaf adapters do not stream during planning (the family `parse_stream_chunk`
+  fence parsers are code/definition-specific); the plan arrives on the terminal
+  `:agent_run_completed` with `result.markdown`.
 
 ## Adapter behaviour (`Agents.Adapter`)
 
@@ -24,7 +62,10 @@ Required: `subject_type/0`, `timeout_ms/0`, `authorize/3`, `load_subject/1`,
 `build_run_args/3` (run_type + variant `input`), `run_pipeline/3` (reuses the
 existing per-family pipeline; gets a `token_sink`), `apply_result/2` (persists the
 artifact). Optional: `initial_stream_state/0`, `parse_stream_chunk/2`,
-`flush_stream/1` (stateful fence parsing).
+`flush_stream/1` (stateful fence parsing), `on_failure/2` (terminal-failure side
+effect), `supports_planning?/0` + `plan_pipeline/3` (the planning seam — see
+"Planning mode" below; all four leaf adapters implement them via
+`Agents.PlanGenerator`).
 
 Concrete adapters live in `agents/adapters/` (one per family, migrated incrementally).
 

@@ -65,6 +65,85 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
     {conv, run}
   end
 
+  describe "plan-first mode" do
+    test "toggle flips and a plan-first send enqueues a :plan run", ctx do
+      {:ok, view, _} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
+      assert render(view) =~ "Plan first: off"
+      assert render_click(view, "toggle_plan_first") =~ "Plan first: on"
+
+      view
+      |> form("form[phx-submit='send_chat']", %{message: "plan a rewrite"})
+      |> render_submit()
+
+      assert_enqueued(
+        worker: KickoffWorker,
+        args: %{"subject_id" => ctx.page.id, "run_type" => "plan"}
+      )
+    end
+
+    test "a drafted plan renders the card; approve enqueues the execute run + approves the plan",
+         ctx do
+      plan =
+        plan_fixture(%{
+          subject: %{type: :page, id: ctx.page.id, project_id: ctx.page.project_id},
+          title: "Rewrite intro"
+        })
+
+      {:ok, view, _} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
+      run_id = Ecto.UUID.generate()
+      send(view.pid, {:agent_run_started, %{run_id: run_id, run_type: :plan}})
+
+      send(
+        view.pid,
+        {:agent_run_completed,
+         %{
+           run_id: run_id,
+           result: %{
+             kind: :plan,
+             plan_id: plan.id,
+             title: "Rewrite intro",
+             markdown: "# Rewrite intro",
+             steps: [%{title: "Tighten the intro", acceptance_criteria: ["≤ 3 sentences"]}]
+           }
+         }}
+      )
+
+      html = render(view)
+      assert html =~ ~s(data-role="plan-review-card")
+      assert html =~ "Rewrite intro"
+      assert html =~ "Tighten the intro"
+
+      refute render_click(view, "approve_plan") =~ ~s(data-role="plan-review-card")
+      assert Blackboex.Plans.get_plan!(plan.id).status == "approved"
+      assert_enqueued(worker: KickoffWorker, args: %{"subject_id" => ctx.page.id})
+    end
+
+    test "discard deletes the draft and clears the card", ctx do
+      plan =
+        plan_fixture(%{
+          subject: %{type: :page, id: ctx.page.id, project_id: ctx.page.project_id},
+          title: "Throwaway"
+        })
+
+      {:ok, view, _} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
+      run_id = Ecto.UUID.generate()
+      send(view.pid, {:agent_run_started, %{run_id: run_id, run_type: :plan}})
+
+      send(
+        view.pid,
+        {:agent_run_completed,
+         %{
+           run_id: run_id,
+           result: %{kind: :plan, plan_id: plan.id, title: "Throwaway", steps: []}
+         }}
+      )
+
+      assert render(view) =~ ~s(data-role="plan-review-card")
+      refute render_click(view, "discard_plan") =~ ~s(data-role="plan-review-card")
+      assert_raise Ecto.NoResultsError, fn -> Blackboex.Plans.get_plan!(plan.id) end
+    end
+  end
+
   describe "mount" do
     test "initializes chat assigns with empty defaults", ctx do
       {:ok, view, html} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))

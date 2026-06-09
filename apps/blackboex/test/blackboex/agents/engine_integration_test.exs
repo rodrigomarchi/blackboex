@@ -18,8 +18,10 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
 
   alias Blackboex.AgentConversations
   alias Blackboex.Agents.Engine
+  alias Blackboex.Agents.KickoffWorker
   alias Blackboex.Agents.Topics
   alias Blackboex.LLM.CircuitBreaker
+  alias Blackboex.Plans
 
   defmodule StubAdapter do
     @moduledoc false
@@ -67,6 +69,34 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
 
     @impl true
     def apply_result(_run, _result), do: {:ok, :applied}
+
+    @impl true
+    def supports_planning?, do: true
+
+    @impl true
+    def plan_pipeline(run, token_sink, _opts) do
+      token_sink.("planning ")
+      token_sink.("the work")
+
+      send(test_pid(), {:plan_pipeline_reached, run.id, self()})
+
+      receive do
+        :release -> :ok
+      after
+        5_000 -> :ok
+      end
+
+      {:ok,
+       %{
+         title: "Stub Plan",
+         markdown: "# Stub Plan\n\n- [ ] step one\n",
+         summary: "drafted",
+         steps: [%{title: "step one", acceptance_criteria: ["does the thing"]}],
+         input_tokens: 4,
+         output_tokens: 5,
+         cost_cents: 6
+       }}
+    end
 
     defp test_pid, do: Application.fetch_env!(:blackboex, :agents_test_pid)
   end
@@ -143,6 +173,87 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
     refute_received {:pipeline_reached, ^run_id, _}
 
     assert AgentConversations.get_run!(run_id).status == :failed
+  end
+
+  test "plan mode drafts a reviewable plan without touching the artifact",
+       %{playground: pg, scope: scope} do
+    Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.subject_topic(:playground, pg.id))
+
+    assert {:ok, _job} = Engine.start(StubAdapter, pg, scope, "plan the work", mode: :plan)
+    assert %{success: 1} = Oban.drain_queue(queue: :agents)
+
+    assert_receive {:agent_run_started, %{run_id: run_id, run_type: :plan}}, 2_000
+
+    assert_receive {:plan_pipeline_reached, ^run_id, task_pid}, 2_000
+    Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run_id))
+    send(task_pid, :release)
+
+    assert_receive {:agent_run_completed,
+                    %{run_id: ^run_id, result: %{kind: :plan, plan_id: plan_id}}},
+                   5_000
+
+    # The execute run_type is stashed for approval to read back.
+    assert AgentConversations.get_run!(run_id).input["requested_run_type"] == "generate"
+
+    plan = Plans.get_plan!(plan_id)
+    assert plan.subject_type == :playground
+    assert plan.subject_id == pg.id
+    assert plan.status == "draft"
+    assert plan.run_id == run_id
+    assert [%{kind: "step", title: "step one"}] = Plans.list_tasks(plan)
+
+    types = run_id |> AgentConversations.list_events() |> Enum.map(& &1.event_type)
+    assert :plan_drafted in types
+
+    # The artifact is untouched by a plan run.
+    assert Blackboex.Playgrounds.get_playground(pg.project_id, pg.id).code == pg.code
+  end
+
+  test "plan mode is rejected for an adapter that does not support planning",
+       %{playground: pg, scope: scope} do
+    defmodule NoPlanAdapter do
+      @moduledoc false
+      @behaviour Blackboex.Agents.Adapter
+      alias Blackboex.Playgrounds
+
+      def subject_type, do: :playground
+      def timeout_ms, do: 1_000
+      def authorize(:start, _scope, _subject), do: :ok
+      def load_subject(run), do: Playgrounds.get_playground(run.project_id, run.subject_id)
+      def build_run_args(_s, _m, _o), do: %{run_type: :generate, input: %{}}
+      def run_pipeline(_run, _sink, _opts), do: {:ok, %{summary: "x"}}
+      def apply_result(_run, _result), do: {:ok, :applied}
+    end
+
+    assert {:error, :planning_unsupported} =
+             Engine.start(NoPlanAdapter, pg, scope, "plan it", mode: :plan)
+  end
+
+  test "approve_and_execute approves a leaf plan and enqueues the execute run carrying it",
+       %{playground: pg, scope: scope, user: user} do
+    plan = plan_fixture(%{subject: %{type: :playground, id: pg.id, project_id: pg.project_id}})
+
+    assert {:ok, approved, _job} = Engine.approve_and_execute(plan, scope, user)
+    assert approved.status == "approved"
+
+    assert [job] = all_enqueued(worker: KickoffWorker)
+    assert job.args["run_type"] in ["generate", "edit"]
+    assert job.args["input"]["approved_plan_id"] == plan.id
+    assert job.args["subject_id"] == pg.id
+  end
+
+  test "approve_and_execute is atomic — a conflicting enqueue rolls back the approval",
+       %{playground: pg, scope: scope, user: user} do
+    # A run is already in flight for this subject (unique [subject_id, run_type]).
+    assert {:ok, _job} = Blackboex.PlaygroundAgent.start(pg, scope, "first")
+
+    plan = plan_fixture(%{subject: %{type: :playground, id: pg.id, project_id: pg.project_id}})
+
+    assert {:error, :agent_busy} = Engine.approve_and_execute(plan, scope, user)
+
+    # The plan must NOT be stranded :approved holding the active slot — it stays a
+    # discardable draft so the user can retry.
+    assert Plans.get_plan!(plan.id).status == "draft"
   end
 
   test "rejects an unauthorized scope", %{playground: pg} do

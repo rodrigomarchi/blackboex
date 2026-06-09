@@ -28,6 +28,7 @@ defmodule Blackboex.Agents.Adapters.Flow do
 
   @behaviour Blackboex.Agents.Adapter
 
+  alias Blackboex.Agents.PlanGenerator
   alias Blackboex.FlowAgent.DefinitionPipeline
   alias Blackboex.Flows
   alias Blackboex.Flows.Flow
@@ -103,6 +104,33 @@ defmodule Blackboex.Agents.Adapters.Flow do
 
       %Flow{} = flow ->
         Flows.record_ai_edit(flow, definition, %{organization: %{id: run.organization_id}})
+    end
+  end
+
+  @impl true
+  def supports_planning?, do: true
+
+  @impl true
+  def plan_pipeline(run, _token_sink, _opts) do
+    content =
+      case load_subject(run) do
+        %Flow{definition: definition} -> encode_definition(definition)
+        nil -> ""
+      end
+
+    PlanGenerator.generate(run, %{
+      subject_label: "automation flow (JSON node/edge definition)",
+      current_content: content,
+      user_request: run.trigger_message
+    })
+  end
+
+  defp encode_definition(nil), do: ""
+
+  defp encode_definition(definition) when is_map(definition) do
+    case Jason.encode(definition, pretty: true) do
+      {:ok, json} -> json
+      {:error, _} -> ""
     end
   end
 

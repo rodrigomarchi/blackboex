@@ -60,6 +60,97 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
     {conv, run}
   end
 
+  describe "plan-first mode" do
+    defp open_flow_chat(conn, flow) do
+      {:ok, view, _} = live(conn, ~p"/flows/#{flow.id}/edit")
+      view |> element("button", "Agent") |> render_click()
+      view
+    end
+
+    test "toggle flips and a plan-first send enqueues a :plan run", %{conn: conn, user: user} do
+      %{flow: flow} = do_setup_flow(user)
+      view = open_flow_chat(conn, flow)
+
+      assert render(view) =~ "Plan first: off"
+      assert render_click(view, "toggle_plan_first") =~ "Plan first: on"
+
+      view
+      |> form("form[phx-submit='send_chat']", %{message: "plan an http step"})
+      |> render_submit()
+
+      assert_enqueued(
+        worker: KickoffWorker,
+        args: %{"subject_id" => flow.id, "run_type" => "plan"}
+      )
+    end
+
+    test "a drafted plan renders the card; approve enqueues the execute run + approves the plan",
+         %{conn: conn, user: user} do
+      %{flow: flow} = do_setup_flow(user)
+
+      plan =
+        plan_fixture(%{
+          subject: %{type: :flow, id: flow.id, project_id: flow.project_id},
+          title: "Add HTTP step"
+        })
+
+      view = open_flow_chat(conn, flow)
+      run_id = Ecto.UUID.generate()
+      send(view.pid, {:agent_run_started, %{run_id: run_id, run_type: :plan}})
+
+      send(
+        view.pid,
+        {:agent_run_completed,
+         %{
+           run_id: run_id,
+           result: %{
+             kind: :plan,
+             plan_id: plan.id,
+             title: "Add HTTP step",
+             markdown: "# Add HTTP step",
+             steps: [%{title: "Insert http_request node", acceptance_criteria: ["calls the URL"]}]
+           }
+         }}
+      )
+
+      html = render(view)
+      assert html =~ ~s(data-role="plan-review-card")
+      assert html =~ "Add HTTP step"
+      assert html =~ "Insert http_request node"
+
+      refute render_click(view, "approve_plan") =~ ~s(data-role="plan-review-card")
+      assert Blackboex.Plans.get_plan!(plan.id).status == "approved"
+      assert_enqueued(worker: KickoffWorker, args: %{"subject_id" => flow.id})
+    end
+
+    test "discard deletes the draft and clears the card", %{conn: conn, user: user} do
+      %{flow: flow} = do_setup_flow(user)
+
+      plan =
+        plan_fixture(%{
+          subject: %{type: :flow, id: flow.id, project_id: flow.project_id},
+          title: "Throwaway"
+        })
+
+      view = open_flow_chat(conn, flow)
+      run_id = Ecto.UUID.generate()
+      send(view.pid, {:agent_run_started, %{run_id: run_id, run_type: :plan}})
+
+      send(
+        view.pid,
+        {:agent_run_completed,
+         %{
+           run_id: run_id,
+           result: %{kind: :plan, plan_id: plan.id, title: "Throwaway", steps: []}
+         }}
+      )
+
+      assert render(view) =~ ~s(data-role="plan-review-card")
+      refute render_click(view, "discard_plan") =~ ~s(data-role="plan-review-card")
+      assert_raise Ecto.NoResultsError, fn -> Blackboex.Plans.get_plan!(plan.id) end
+    end
+  end
+
   describe "mount" do
     test "chat is closed by default", %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)

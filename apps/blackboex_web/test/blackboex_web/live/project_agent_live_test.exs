@@ -98,7 +98,12 @@ defmodule BlackboexWeb.ProjectAgentLiveTest do
         ]
       }
 
-      {:ok, plan} = Plans.create_draft_plan(project, user, attrs)
+      {:ok, plan} =
+        Plans.create_draft_plan(
+          %{type: :project, id: project.id, project_id: project.id},
+          user,
+          attrs
+        )
 
       # Persist a `plan_drafted` event so the chat timeline picks it up
       # the same way the production `KickoffWorker` would.
@@ -134,7 +139,13 @@ defmodule BlackboexWeb.ProjectAgentLiveTest do
         ]
       }
 
-      {:ok, plan} = Plans.create_draft_plan(project, user, attrs)
+      {:ok, plan} =
+        Plans.create_draft_plan(
+          %{type: :project, id: project.id, project_id: project.id},
+          user,
+          attrs
+        )
+
       run = persist_plan_drafted_event(plan, user)
 
       Phoenix.PubSub.broadcast(
@@ -184,7 +195,13 @@ defmodule BlackboexWeb.ProjectAgentLiveTest do
         ]
       }
 
-      {:ok, draft} = Plans.create_draft_plan(project, user, attrs)
+      {:ok, draft} =
+        Plans.create_draft_plan(
+          %{type: :project, id: project.id, project_id: project.id},
+          user,
+          attrs
+        )
+
       _ = persist_plan_drafted_event(draft, user)
 
       Phoenix.PubSub.broadcast(

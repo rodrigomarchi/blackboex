@@ -13,7 +13,7 @@ defmodule Blackboex.PlaygroundAgent do
 
   @type scope :: %{optional(:organization) => map(), optional(:user) => map()}
 
-  @spec start(Playground.t(), scope(), term()) ::
+  @spec start(Playground.t(), scope(), term(), keyword()) ::
           {:ok, Oban.Job.t()}
           | {:error,
              :invalid_message
@@ -21,8 +21,9 @@ defmodule Blackboex.PlaygroundAgent do
              | :message_too_long
              | :unauthorized
              | :agent_busy
+             | :planning_unsupported
              | term()}
-  def start(%Playground{} = playground, scope, message) do
-    Engine.start(PlaygroundAdapter, playground, scope, message)
+  def start(%Playground{} = playground, scope, message, opts \\ []) do
+    Engine.start(PlaygroundAdapter, playground, scope, message, opts)
   end
 end

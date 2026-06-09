@@ -1,10 +1,13 @@
 defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
   use BlackboexWeb.ConnCase, async: false
+  use Oban.Testing, repo: Blackboex.Repo
 
   @moduletag :liveview
 
   alias Blackboex.AgentConversations
+  alias Blackboex.Agents.KickoffWorker
   alias Blackboex.Apis
+  alias Blackboex.Plans
 
   setup [:register_and_log_in_user, :create_org_and_api]
 
@@ -191,6 +194,94 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
       refute html =~ "/src/stale_manifest.ex"
       refute html =~ "/src/stale_stream.ex"
       refute html =~ "/src/stale_done.ex"
+    end
+  end
+
+  describe "plan-first mode" do
+    defp chat_path(org, api), do: ~p"/apis/#{api.id}/edit/chat?org=#{org.id}"
+
+    test "toggling plan-first flips the composer toggle", %{conn: conn, org: org, api: api} do
+      {:ok, lv, html} = live(conn, chat_path(org, api))
+      assert html =~ "Plan first: off"
+      assert render_click(lv, "toggle_plan_first") =~ "Plan first: on"
+    end
+
+    test "a plan-first send enqueues a :plan run", %{conn: conn, org: org, api: api} do
+      {:ok, lv, _} = live(conn, chat_path(org, api))
+      render_click(lv, "toggle_plan_first")
+
+      lv
+      |> form("form[phx-submit='send_chat']", %{chat_input: "plan an edit"})
+      |> render_submit()
+
+      assert_enqueued(
+        worker: KickoffWorker,
+        args: %{"subject_id" => api.id, "run_type" => "plan"}
+      )
+    end
+
+    test "a drafted plan renders the review card and approving enqueues the execute run",
+         %{conn: conn, org: org, api: api, user: user} do
+      plan =
+        plan_fixture(%{
+          subject: %{type: :api, id: api.id, project_id: api.project_id},
+          title: "Add validation"
+        })
+
+      {:ok, lv, _} = live(conn, chat_path(org, api))
+      run = start_agent_run(lv, api, user)
+
+      send(
+        lv.pid,
+        {:agent_run_completed,
+         %{
+           run_id: run.id,
+           result: %{
+             kind: :plan,
+             plan_id: plan.id,
+             title: "Add validation",
+             markdown: "# Add validation",
+             steps: [%{title: "Validate body", acceptance_criteria: ["rejects blanks"]}]
+           }
+         }}
+      )
+
+      html = render(lv)
+      assert html =~ ~s(data-role="plan-review-card")
+      assert html =~ "Add validation"
+      assert html =~ "Validate body"
+
+      html = render_click(lv, "approve_plan")
+      refute html =~ ~s(data-role="plan-review-card")
+
+      assert Plans.get_plan!(plan.id).status == "approved"
+      assert_enqueued(worker: KickoffWorker, args: %{"subject_id" => api.id})
+    end
+
+    test "discarding a drafted plan clears the card and deletes the draft row",
+         %{conn: conn, org: org, api: api, user: user} do
+      plan =
+        plan_fixture(%{
+          subject: %{type: :api, id: api.id, project_id: api.project_id},
+          title: "Throwaway"
+        })
+
+      {:ok, lv, _} = live(conn, chat_path(org, api))
+      run = start_agent_run(lv, api, user)
+
+      send(
+        lv.pid,
+        {:agent_run_completed,
+         %{
+           run_id: run.id,
+           result: %{kind: :plan, plan_id: plan.id, title: "Throwaway", steps: []}
+         }}
+      )
+
+      assert render(lv) =~ ~s(data-role="plan-review-card")
+
+      refute render_click(lv, "discard_plan") =~ ~s(data-role="plan-review-card")
+      assert_raise Ecto.NoResultsError, fn -> Plans.get_plan!(plan.id) end
     end
   end
 

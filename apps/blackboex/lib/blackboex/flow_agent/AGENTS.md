@@ -69,3 +69,14 @@ when it receives `:agent_run_started`.
 - `Blackboex.FlowAgentIntegrationTest` (`@moduletag :integration`) — end-to-end on the unified runtime (start/3, edit happy path, explain answer-only path, failure, cancellation) with a `Mox`-stubbed `Blackboex.LLM.ClientMock`.
 - `BlackboexWeb.FlowLive.ChatTest` — LiveView-level chat behavior.
 - `FlowAgent.{AutoLayout,DefinitionParser,DefinitionPipeline,Prompts}Test` — reused pipeline units.
+
+## Planning (plan-first, opt-in)
+
+`Adapters.Flow` implements the optional `supports_planning?/0` + `plan_pipeline/3`
+seam: a `:plan` run drafts a reviewable single-artifact `Plan` (subject `:flow`)
+via `Blackboex.Agents.PlanGenerator` (it passes the `Jason`-encoded definition as
+context) WITHOUT editing the flow. `FlowAgent.start/4` forwards `mode: :plan`; the
+editor drawer renders the shared `<.plan_review_card>`/`<.plan_first_toggle>`. On
+approval `Engine.approve_and_execute/4` runs the normal edit. See
+`agents/AGENTS.md` → "Planning mode". LiveView coverage in `FlowLive.ChatTest`
+("plan-first mode").

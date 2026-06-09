@@ -38,6 +38,21 @@ defmodule Blackboex.Agent do
     start(api, scope, instruction, :edit)
   end
 
+  @doc """
+  Drafts a reviewable plan for an API change before implementing. `run_type`
+  picks what the approval will run (`:edit` for an existing API, `:generation`
+  for a fresh one). Returns `{:ok, api_id}`; does NOT flip `generation_status`
+  (no code is written until the plan is approved).
+  """
+  @spec start_plan(Api.t(), scope(), term(), :generation | :edit) ::
+          {:ok, String.t()} | {:error, error() | :planning_unsupported}
+  def start_plan(%Api{} = api, scope, message, run_type \\ :edit) do
+    case Engine.start(ApiAdapter, api, scope, message, mode: :plan, run_type: run_type) do
+      {:ok, _job} -> {:ok, api.id}
+      {:error, _reason} = error -> error
+    end
+  end
+
   defp start(api, scope, message, run_type) do
     case Engine.start(ApiAdapter, api, scope, message, run_type: run_type) do
       {:ok, _job} ->

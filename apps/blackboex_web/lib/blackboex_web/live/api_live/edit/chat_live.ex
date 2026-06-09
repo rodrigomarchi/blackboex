@@ -11,9 +11,11 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   require Logger
 
   alias Blackboex.AgentConversations
+  alias Blackboex.Agents.Engine
   alias Blackboex.Agents.Topics
   alias Blackboex.Apis
   alias Blackboex.CodeGen.DiffEngine
+  alias Blackboex.Plans
   alias Blackboex.ProjectEnvVars
   alias Blackboex.Projects
   alias BlackboexWeb.ApiLive.Edit.ChatLiveHelpers, as: H
@@ -46,6 +48,8 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
             chat_input: "",
             chat_loading: active_run_id != nil,
             pending_edit: pending_edit,
+            plan_first: false,
+            pending_plan: nil,
             streaming_tokens: "",
             pipeline_status: nil,
             pre_edit_code: nil,
@@ -110,6 +114,8 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
             run={@current_run}
             pipeline_status={@pipeline_status}
             cancelable={not is_nil(@current_run_id)}
+            plan={@pending_plan}
+            plan_first={@plan_first}
           />
         </div>
       </div>
@@ -223,6 +229,38 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
 
   def handle_event("quick_action", %{"text" => text}, socket) do
     {:noreply, assign(socket, chat_input: text)}
+  end
+
+  def handle_event("toggle_plan_first", _params, socket) do
+    {:noreply, assign(socket, plan_first: not socket.assigns.plan_first)}
+  end
+
+  def handle_event("approve_plan", _params, socket) do
+    case socket.assigns.pending_plan do
+      %{id: plan_id} ->
+        scope = Map.put(socket.assigns.current_scope, :organization, socket.assigns.org)
+
+        case Engine.approve_and_execute(Plans.get_plan!(plan_id), scope, scope.user) do
+          {:ok, _approved, _job} ->
+            {:noreply, assign(socket, pending_plan: nil, plan_first: false, chat_loading: true)}
+
+          {:error, reason} ->
+            Logger.warning("API approve_and_execute failed: #{inspect(reason)}")
+            {:noreply, put_flash(socket, :error, "Could not start the build. Try again.")}
+        end
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_event("discard_plan", _params, socket) do
+    case socket.assigns.pending_plan do
+      %{id: plan_id} -> Plans.discard_plan(plan_id)
+      _ -> :ok
+    end
+
+    {:noreply, assign(socket, pending_plan: nil)}
   end
 
   def handle_event("clear_conversation", _params, socket) do
@@ -456,6 +494,26 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     {:noreply, socket}
   end
 
+  defp handle_agent_completed(socket, run_id, %{kind: :plan} = result) do
+    Phoenix.PubSub.unsubscribe(Blackboex.PubSub, Topics.run_topic(run_id))
+
+    pending_plan = %{
+      id: result.plan_id,
+      title: result.title,
+      status: "draft",
+      steps: result.steps
+    }
+
+    {:noreply,
+     assign(socket,
+       chat_loading: false,
+       current_run_id: nil,
+       streaming_tokens: "",
+       pipeline_status: nil,
+       pending_plan: pending_plan
+     )}
+  end
+
   defp handle_agent_completed(socket, run_id, result) do
     code = Map.get(result, :code)
     test_code = Map.get(result, :test_code)
@@ -629,7 +687,14 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     scope = socket.assigns.current_scope
     agent_scope = Map.put(scope, :organization, socket.assigns.org)
 
-    case Blackboex.Agent.start_edit(api, agent_scope, message) do
+    start_result =
+      if socket.assigns.plan_first do
+        Blackboex.Agent.start_plan(api, agent_scope, message, :edit)
+      else
+        Blackboex.Agent.start_edit(api, agent_scope, message)
+      end
+
+    case start_result do
       {:ok, _api_id} ->
         user_msg = %{"role" => "user", "content" => message}
 

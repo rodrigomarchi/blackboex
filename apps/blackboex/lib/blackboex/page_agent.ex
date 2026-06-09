@@ -13,7 +13,7 @@ defmodule Blackboex.PageAgent do
 
   @type scope :: %{optional(:organization) => map(), optional(:user) => map()}
 
-  @spec start(Page.t(), scope(), term()) ::
+  @spec start(Page.t(), scope(), term(), keyword()) ::
           {:ok, Oban.Job.t()}
           | {:error,
              :invalid_message
@@ -21,8 +21,9 @@ defmodule Blackboex.PageAgent do
              | :message_too_long
              | :unauthorized
              | :agent_busy
+             | :planning_unsupported
              | term()}
-  def start(%Page{} = page, scope, message) do
-    Engine.start(PageAdapter, page, scope, message)
+  def start(%Page{} = page, scope, message, opts \\ []) do
+    Engine.start(PageAdapter, page, scope, message, opts)
   end
 end

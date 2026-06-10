@@ -114,7 +114,6 @@ defmodule BlackboexWeb.Components.Editor.AgentChatPanelTest do
     %{
       id: "chat-panel",
       events: [%{type: :message, role: "user", content: "build API", timestamp: nil}],
-      pending_edit: nil,
       streaming_tokens: "",
       loading: false,
       run: nil,

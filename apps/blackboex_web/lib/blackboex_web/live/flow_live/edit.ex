@@ -12,6 +12,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   alias Blackboex.AgentConversations
   alias Blackboex.Agents.Engine
   alias Blackboex.Agents.Topics
+  alias Blackboex.ArtifactProposals
   alias Blackboex.FlowAgent
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutor
@@ -25,6 +26,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   alias BlackboexWeb.FlowLive.EditHelpers
   alias BlackboexWeb.FlowLive.ExecutionGraphMerger
 
+  import BlackboexWeb.Components.Editor.ArtifactReviewBar
   import BlackboexWeb.Components.FlowEditor.CanvasToolbar
   import BlackboexWeb.Components.FlowEditor.ExecutionsDrawer
   import BlackboexWeb.Components.FlowEditor.FlowChatDrawer
@@ -52,6 +54,9 @@ defmodule BlackboexWeb.FlowLive.Edit do
          |> push_navigate(to: flow_index_path(scope))}
 
       flow ->
+        pending_proposal = load_pending_proposal(flow)
+        flow = flow_with_pending_payload(flow, pending_proposal)
+
         org_flows =
           org.id
           |> Flows.list_flows()
@@ -102,6 +107,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
            current_stream: nil,
            current_stream_mode: nil,
            chat_timeout_ref: nil,
+           pending_proposal: pending_proposal,
            plan_first: false,
            pending_plan: nil,
            llm_configured?: llm_configured?,
@@ -253,35 +259,12 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   @impl true
   def handle_event("save_definition", %{"definition" => definition}, socket) do
-    flow = socket.assigns.flow
-    scope = socket.assigns.current_scope
-    org = scope.organization
     definition = merge_selected_node_data(definition, socket.assigns.selected_node)
 
-    with :ok <- BlackboexFlow.validate(definition),
-         :ok <- Policy.authorize_and_track(:flow_update, scope, org) do
-      case Flows.update_definition(flow, definition) do
-        {:ok, updated_flow} ->
-          {:noreply,
-           socket
-           |> assign(flow: updated_flow, saving: false, saved: true)
-           |> push_event("definition_saved", %{})}
-
-        {:error, _changeset} ->
-          {:noreply,
-           socket
-           |> assign(saving: false)
-           |> put_flash(:error, "Could not save flow.")}
-      end
+    if socket.assigns.pending_proposal do
+      update_pending_flow_proposal(socket, definition)
     else
-      {:error, reason} when is_binary(reason) ->
-        {:noreply,
-         socket
-         |> assign(saving: false)
-         |> put_flash(:error, "Invalid flow: #{reason}")}
-
-      {:error, _} ->
-        {:noreply, put_flash(socket, :error, "Not authorized.")}
+      persist_flow_definition(socket, definition)
     end
   end
 
@@ -313,9 +296,18 @@ defmodule BlackboexWeb.FlowLive.Edit do
       |> String.trim()
 
     cond do
-      message == "" -> {:noreply, socket}
-      socket.assigns.chat_loading -> {:noreply, socket}
-      true -> dispatch_send_chat(socket, message)
+      message == "" ->
+        {:noreply, socket}
+
+      socket.assigns.chat_loading ->
+        {:noreply, socket}
+
+      socket.assigns.pending_proposal ->
+        {:noreply,
+         put_flash(socket, :error, "Review the current proposal before sending another request.")}
+
+      true ->
+        dispatch_send_chat(socket, message)
     end
   end
 
@@ -352,6 +344,59 @@ defmodule BlackboexWeb.FlowLive.Edit do
     end
 
     {:noreply, assign(socket, pending_plan: nil)}
+  end
+
+  @impl true
+  def handle_event("accept_proposal", _params, socket) do
+    case socket.assigns.pending_proposal do
+      %{proposal_id: proposal_id} ->
+        scope = socket.assigns.current_scope
+
+        case ArtifactProposals.accept_proposal(scope.organization.id, proposal_id, %{
+               user_id: scope.user.id
+             }) do
+          {:ok, %{flow: flow}} ->
+            {:noreply,
+             socket
+             |> assign(flow: flow, pending_proposal: nil)
+             |> push_event("flow_chat:reload_definition", %{definition: flow.definition})
+             |> put_flash(:info, "Proposal applied.")}
+
+          {:error, _reason} ->
+            {:noreply, put_flash(socket, :error, "Could not apply proposal.")}
+        end
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
+  @impl true
+  def handle_event("reject_proposal", _params, socket) do
+    case socket.assigns.pending_proposal do
+      %{proposal_id: proposal_id} ->
+        scope = socket.assigns.current_scope
+
+        case ArtifactProposals.reject_proposal(scope.organization.id, proposal_id, %{
+               user_id: scope.user.id
+             }) do
+          {:ok, _proposal} ->
+            flow =
+              Flows.get_flow(scope.organization.id, socket.assigns.flow.id) || socket.assigns.flow
+
+            {:noreply,
+             socket
+             |> assign(flow: flow, pending_proposal: nil)
+             |> push_event("flow_chat:reload_definition", %{definition: flow.definition})
+             |> put_flash(:info, "Proposal rejected.")}
+
+          {:error, _reason} ->
+            {:noreply, put_flash(socket, :error, "Could not reject proposal.")}
+        end
+
+      _ ->
+        {:noreply, socket}
+    end
   end
 
   @impl true
@@ -775,6 +820,74 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   # ── Private helpers ─────────────────────────────────────────────────────
 
+  defp persist_flow_definition(socket, definition) do
+    flow = socket.assigns.flow
+    scope = socket.assigns.current_scope
+    org = scope.organization
+
+    with :ok <- BlackboexFlow.validate(definition),
+         :ok <- Policy.authorize_and_track(:flow_update, scope, org) do
+      case Flows.update_definition(flow, definition) do
+        {:ok, updated_flow} ->
+          {:noreply,
+           socket
+           |> assign(flow: updated_flow, saving: false, saved: true)
+           |> push_event("definition_saved", %{})}
+
+        {:error, _changeset} ->
+          {:noreply,
+           socket
+           |> assign(saving: false)
+           |> put_flash(:error, "Could not save flow.")}
+      end
+    else
+      {:error, reason} when is_binary(reason) ->
+        {:noreply,
+         socket
+         |> assign(saving: false)
+         |> put_flash(:error, "Invalid flow: #{reason}")}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "Not authorized.")}
+    end
+  end
+
+  defp update_pending_flow_proposal(socket, definition) do
+    scope = socket.assigns.current_scope
+    proposal_id = socket.assigns.pending_proposal.proposal_id
+
+    with :ok <- BlackboexFlow.validate(definition),
+         {:ok, proposal} <-
+           ArtifactProposals.update_proposal_payload(
+             scope.organization.id,
+             proposal_id,
+             %{"definition" => definition},
+             %{user_id: scope.user.id}
+           ) do
+      {:noreply,
+       socket
+       |> assign(
+         flow: %{socket.assigns.flow | definition: definition},
+         saving: false,
+         saved: true,
+         pending_proposal: proposal_to_review(proposal)
+       )
+       |> push_event("definition_saved", %{})}
+    else
+      {:error, reason} when is_binary(reason) ->
+        {:noreply,
+         socket
+         |> assign(saving: false)
+         |> put_flash(:error, "Invalid flow: #{reason}")}
+
+      {:error, _reason} ->
+        {:noreply,
+         socket
+         |> assign(saving: false)
+         |> put_flash(:error, "Could not save proposal.")}
+    end
+  end
+
   defp extract_node_data_update(%{"field" => field} = params) when is_binary(field) do
     {:ok, {field, Map.get(params, "value") || Map.get(params, field)}}
     |> case do
@@ -1012,12 +1125,16 @@ defmodule BlackboexWeb.FlowLive.Edit do
   @impl true
   def handle_info(
         {:agent_run_completed,
-         %{run_id: run_id, result: %{kind: :edit, definition: definition, summary: summary}}},
+         %{
+           run_id: run_id,
+           result: %{kind: :edit, definition: definition, summary: summary} = result
+         }},
         socket
       )
       when is_map(definition) do
     if chat_run_match?(socket, run_id) do
       flow = %{socket.assigns.flow | definition: definition}
+      pending_proposal = completed_proposal(socket, result)
       assistant_msg = %{role: "assistant", content: summary, run_id: run_id}
       cancel_timer(socket.assigns[:chat_timeout_ref])
 
@@ -1029,6 +1146,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
          current_stream: nil,
          current_run_id: nil,
          chat_timeout_ref: nil,
+         pending_proposal: pending_proposal,
          chat_messages: cap_messages(socket.assigns.chat_messages ++ [assistant_msg])
        )
        |> push_event("flow_chat:reload_definition", %{definition: definition})}
@@ -1176,6 +1294,44 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   defp cap_messages(messages), do: messages
 
+  defp load_pending_proposal(flow) do
+    flow
+    |> ArtifactProposals.list_pending_proposals()
+    |> List.first()
+    |> proposal_to_review()
+  end
+
+  defp completed_proposal(socket, %{proposal_id: proposal_id}) when is_binary(proposal_id) do
+    scope = socket.assigns.current_scope
+
+    case ArtifactProposals.get_proposal(scope.organization.id, proposal_id) do
+      nil -> nil
+      proposal -> proposal_to_review(proposal)
+    end
+  end
+
+  defp completed_proposal(_socket, _result), do: nil
+
+  defp flow_with_pending_payload(flow, nil), do: flow
+
+  defp flow_with_pending_payload(flow, proposal) do
+    definition =
+      get_in(proposal, [:payload, "definition"]) || get_in(proposal, ["payload", "definition"])
+
+    if is_map(definition), do: %{flow | definition: definition}, else: flow
+  end
+
+  defp proposal_to_review(nil), do: nil
+
+  defp proposal_to_review(proposal) do
+    %{
+      proposal_id: proposal.id,
+      summary: proposal.summary,
+      payload: proposal.payload || %{},
+      status: proposal.status
+    }
+  end
+
   defp cancel_timer(nil), do: :ok
   defp cancel_timer(ref), do: Process.cancel_timer(ref)
 
@@ -1250,16 +1406,20 @@ defmodule BlackboexWeb.FlowLive.Edit do
         <.node_palette node_types={@node_types} />
 
         <%!-- Drawflow canvas --%>
-        <div class="flex-1 relative">
-          <div
-            id="drawflow-canvas"
-            phx-hook="DrawflowEditor"
-            phx-update="ignore"
-            data-testid="flow-canvas"
-            data-definition={Jason.encode!(@flow.definition)}
-            class="parent-drawflow h-full w-full relative"
-          >
-            <.canvas_toolbar />
+        <div class="flex min-w-0 flex-1 flex-col">
+          <.artifact_review_bar proposal={@pending_proposal} label="Flow proposal ready" />
+
+          <div class="relative min-h-0 flex-1">
+            <div
+              id="drawflow-canvas"
+              phx-hook="DrawflowEditor"
+              phx-update="ignore"
+              data-testid="flow-canvas"
+              data-definition={Jason.encode!(@flow.definition)}
+              class="parent-drawflow h-full w-full relative"
+            >
+              <.canvas_toolbar />
+            </div>
           </div>
         </div>
 

@@ -22,7 +22,11 @@ defmodule Blackboex.Agent.Pipeline.Generation do
   alias Blackboex.Testing.TestPrompts
 
   @type broadcast_fn :: (term() -> :ok)
-  @type file_entry :: %{path: String.t(), content: String.t(), file_type: String.t()}
+  @type file_entry :: %{
+          required(:path) => String.t(),
+          required(:content) => String.t(),
+          optional(:file_type) => String.t()
+        }
   @type llm_ctx :: Budget.llm_ctx()
   @llm_user_error "LLM request failed. Please try again."
   @max_prompt_content_chars 30_000
@@ -433,8 +437,7 @@ defmodule Blackboex.Agent.Pipeline.Generation do
     broadcast.({:step_started, %{step: :generating_tests}})
     Budget.touch_run(run_id)
 
-    # Generate tests using existing TestGenerator with concatenated source
-    handler_code = get_handler_content(source_files)
+    source_code = Enum.map_join(source_files, "\n\n", & &1.content)
     tc = Process.get(:token_callback)
 
     gen_opts =
@@ -443,7 +446,7 @@ defmodule Blackboex.Agent.Pipeline.Generation do
         if(tc, do: [token_callback: tc], else: [])
 
     case TestGenerator.generate_tests_for_code(
-           handler_code,
+           source_code,
            api.template_type || "computation",
            gen_opts
          ) do
@@ -544,10 +547,35 @@ defmodule Blackboex.Agent.Pipeline.Generation do
         end
 
       {:error, :search_not_found, _} ->
-        Logger.warning("Search/replace failed for #{file.path}, keeping original")
-        file
+        case full_file_replacement(file, blocks) do
+          {:ok, patched} ->
+            Logger.warning(
+              "Search/replace failed for #{file.path}, applied full-file replacement"
+            )
+
+            patched
+
+          :error ->
+            Logger.warning("Search/replace failed for #{file.path}, keeping original")
+            file
+        end
     end
   end
+
+  @spec full_file_replacement(file_entry(), [map()]) :: {:ok, file_entry()} | :error
+  defp full_file_replacement(file, [%{replace: replacement}]) do
+    replacement = String.trim(replacement)
+
+    with false <- replacement == "",
+         {:ok, _ast} <- Code.string_to_quoted(replacement),
+         false <- CodeParser.code_looks_corrupted?(file.content, replacement) do
+      {:ok, %{file | content: replacement}}
+    else
+      _ -> :error
+    end
+  end
+
+  defp full_file_replacement(_file, _blocks), do: :error
 
   @spec parse_path_annotated_blocks(String.t()) :: %{String.t() => [map()]}
   defp parse_path_annotated_blocks(response) do

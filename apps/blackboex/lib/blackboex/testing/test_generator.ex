@@ -10,9 +10,10 @@ defmodule Blackboex.Testing.TestGenerator do
   alias Blackboex.Apis.Api
   alias Blackboex.Docs.OpenApiGenerator
   alias Blackboex.LLM
-  alias Blackboex.Testing.TestPrompts
+  alias Blackboex.Testing.{TestPrompts, TestRunner}
 
   @max_retries 3
+  @validation_timeout 5_000
 
   @doc "Generate tests for raw source code with a template type string."
   @spec generate_tests_for_code(String.t(), String.t(), keyword()) ::
@@ -49,7 +50,7 @@ defmodule Blackboex.Testing.TestGenerator do
 
     with {:ok, response, usage} <- call_llm_and_normalize(prompt, opts, operation_opts),
          {:ok, code} <- TestPrompts.parse_response(response) do
-      validate_with_retry(code, system, opts, operation_opts, 0, usage)
+      validate_with_retry(code, source_code, system, opts, operation_opts, 0, usage)
     end
   end
 
@@ -60,20 +61,18 @@ defmodule Blackboex.Testing.TestGenerator do
     end
   end
 
-  defp validate_with_retry(_code, _system, _opts, _operation_opts, attempt, _usage)
+  defp validate_with_retry(_code, _source_code, _system, _opts, _operation_opts, attempt, _usage)
        when attempt >= @max_retries do
     Logger.debug("Test generation failed after #{@max_retries} retry attempts")
     {:error, :compile_error}
   end
 
-  defp validate_with_retry(code, system, opts, operation_opts, attempt, usage) do
-    case Code.string_to_quoted(code) do
-      {:ok, _ast} ->
+  defp validate_with_retry(code, source_code, system, opts, operation_opts, attempt, usage) do
+    case validate_generated_test_code(code, source_code) do
+      :ok ->
         {:ok, %{code: code, usage: usage}}
 
-      {:error, {_meta, message, token}} ->
-        error_msg = "#{message}#{token}"
-
+      {:error, error_msg} ->
         Logger.info(
           "Test code compile error (attempt #{attempt + 1}/#{@max_retries}): #{error_msg}"
         )
@@ -97,10 +96,126 @@ defmodule Blackboex.Testing.TestGenerator do
   defp handle_retry_response(response, system, opts, operation_opts, attempt, usage) do
     case TestPrompts.parse_response(response) do
       {:ok, fixed_code} ->
-        validate_with_retry(fixed_code, system, opts, operation_opts, attempt + 1, usage)
+        source_code = Keyword.get(opts, :source_code)
+
+        validate_with_retry(
+          fixed_code,
+          source_code,
+          system,
+          opts,
+          operation_opts,
+          attempt + 1,
+          usage
+        )
 
       {:error, :no_code_found} ->
         {:error, :compile_error}
+    end
+  end
+
+  defp validate_generated_test_code(code, source_code) do
+    with {:ok, test_ast} <- validate_syntax(code),
+         :ok <- validate_handler_call_boundaries(test_ast, source_code),
+         :ok <- validate_runner_compilation(code, source_code) do
+      :ok
+    end
+  end
+
+  defp validate_syntax(code) do
+    case Code.string_to_quoted(code) do
+      {:ok, ast} -> {:ok, ast}
+      {:error, {_meta, message, token}} -> {:error, "#{message}#{token}"}
+    end
+  end
+
+  defp validate_handler_call_boundaries(_test_ast, source_code)
+       when source_code in [nil, ""],
+       do: :ok
+
+  defp validate_handler_call_boundaries(test_ast, source_code) do
+    %{public: public_functions, private: private_functions} = handler_function_index(source_code)
+    local_calls = local_function_calls(test_ast)
+
+    public_errors =
+      public_functions
+      |> Enum.filter(&MapSet.member?(local_calls, &1))
+      |> Enum.map(fn {name, arity} ->
+        "Call Handler.#{name}/#{arity} as Handler.#{name}(...), not #{name}(...)."
+      end)
+
+    private_errors =
+      private_functions
+      |> Enum.filter(&MapSet.member?(local_calls, &1))
+      |> Enum.map(fn {name, arity} ->
+        "Do not call private handler helper #{name}/#{arity}; test it through public Handler functions."
+      end)
+
+    case public_errors ++ private_errors do
+      [] -> :ok
+      errors -> {:error, Enum.join(errors, "\n")}
+    end
+  end
+
+  defp handler_function_index(source_code) do
+    case Code.string_to_quoted(source_code) do
+      {:ok, ast} ->
+        {_ast, index} =
+          Macro.prewalk(ast, %{public: MapSet.new(), private: MapSet.new()}, fn
+            {:def, _meta, [signature | _]} = node, acc ->
+              {node, put_handler_function(acc, :public, signature)}
+
+            {:defp, _meta, [signature | _]} = node, acc ->
+              {node, put_handler_function(acc, :private, signature)}
+
+            node, acc ->
+              {node, acc}
+          end)
+
+        index
+
+      {:error, _reason} ->
+        %{public: MapSet.new(), private: MapSet.new()}
+    end
+  end
+
+  defp put_handler_function(acc, visibility, signature) do
+    case function_signature(signature) do
+      {name, arity} -> Map.update!(acc, visibility, &MapSet.put(&1, {name, arity}))
+      nil -> acc
+    end
+  end
+
+  defp function_signature({:when, _meta, [signature | _guards]}),
+    do: function_signature(signature)
+
+  defp function_signature({name, _meta, args}) when is_atom(name) and is_list(args),
+    do: {name, length(args)}
+
+  defp function_signature(_signature), do: nil
+
+  defp local_function_calls(ast) do
+    {_ast, calls} =
+      Macro.prewalk(ast, MapSet.new(), fn
+        {name, _meta, args} = node, acc when is_atom(name) and is_list(args) ->
+          {node, MapSet.put(acc, {name, length(args)})}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    calls
+  end
+
+  defp validate_runner_compilation(_code, source_code)
+       when source_code in [nil, ""],
+       do: :ok
+
+  defp validate_runner_compilation(code, source_code) do
+    case TestRunner.run(code, handler_code: source_code, timeout: @validation_timeout) do
+      {:ok, _results} -> :ok
+      {:error, :compile_error, message} -> {:error, message}
+      {:error, :timeout} -> {:error, "Generated tests timed out during validation"}
+      {:error, :memory_exceeded} -> {:error, "Generated tests exceeded memory during validation"}
     end
   end
 

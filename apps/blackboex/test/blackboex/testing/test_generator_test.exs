@@ -287,30 +287,6 @@ defmodule Blackboex.Testing.TestGeneratorTest do
   end
 
   describe "generate_tests_for_code/3 - template types" do
-    test "computation template includes Handler.handle in prompt context", ctx do
-      test_pid = self()
-      source = "def handle(p), do: %{result: p}"
-
-      Blackboex.LLM.ClientMock
-      |> expect(:generate_text, fn prompt, _opts ->
-        send(test_pid, {:prompt, prompt})
-
-        {:ok,
-         %{
-           content:
-             "```elixir\ndefmodule HandlerTest do\n  use ExUnit.Case\n  test \"ok\" do\n    assert true\n  end\nend\n```",
-           usage: %{}
-         }}
-      end)
-
-      assert {:ok, _} =
-               TestGenerator.generate_tests_for_code(source, "computation", generator_opts(ctx))
-
-      assert_received {:prompt, prompt}
-      assert String.contains?(prompt, "computation")
-      assert String.contains?(prompt, "Handler.handle")
-    end
-
     test "crud template type generates tests successfully", ctx do
       source = ~S"""
       def handle_list(_), do: []
@@ -350,52 +326,6 @@ defmodule Blackboex.Testing.TestGeneratorTest do
                TestGenerator.generate_tests_for_code(source, "webhook", generator_opts(ctx))
 
       assert String.contains?(code, "defmodule WebhookTest")
-    end
-
-    test "crud template prompt mentions crud-specific functions", ctx do
-      test_pid = self()
-      source = "def handle_list(_), do: []"
-
-      Blackboex.LLM.ClientMock
-      |> expect(:generate_text, fn prompt, _opts ->
-        send(test_pid, {:prompt, prompt})
-
-        {:ok,
-         %{
-           content:
-             "```elixir\ndefmodule CrudTest do\n  use ExUnit.Case\n  test \"ok\" do\n    assert true\n  end\nend\n```",
-           usage: %{}
-         }}
-      end)
-
-      assert {:ok, _} =
-               TestGenerator.generate_tests_for_code(source, "crud", generator_opts(ctx))
-
-      assert_received {:prompt, prompt}
-      assert String.contains?(prompt, "handle_list")
-    end
-
-    test "webhook template prompt mentions handle_webhook", ctx do
-      test_pid = self()
-      source = "def handle_webhook(p), do: {:ok, p}"
-
-      Blackboex.LLM.ClientMock
-      |> expect(:generate_text, fn prompt, _opts ->
-        send(test_pid, {:prompt, prompt})
-
-        {:ok,
-         %{
-           content:
-             "```elixir\ndefmodule WebhookTest do\n  use ExUnit.Case\n  test \"ok\" do\n    assert true\n  end\nend\n```",
-           usage: %{}
-         }}
-      end)
-
-      assert {:ok, _} =
-               TestGenerator.generate_tests_for_code(source, "webhook", generator_opts(ctx))
-
-      assert_received {:prompt, prompt}
-      assert String.contains?(prompt, "handle_webhook")
     end
   end
 

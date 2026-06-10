@@ -15,6 +15,12 @@ defmodule Blackboex.Testing.TestRunner do
   @max_heap_cap 50_000_000
   @max_error_length 500
 
+  @type file_entry :: %{
+          required(:path) => String.t(),
+          required(:content) => String.t(),
+          optional(:file_type) => String.t()
+        }
+
   @type test_result :: %{
           name: String.t(),
           status: String.t(),
@@ -23,8 +29,8 @@ defmodule Blackboex.Testing.TestRunner do
         }
 
   @spec run_files(
-          [%{path: String.t(), content: String.t()}],
-          [%{path: String.t(), content: String.t()}],
+          [file_entry()],
+          [file_entry()],
           keyword()
         ) ::
           {:ok, [test_result()]}
@@ -129,8 +135,12 @@ defmodule Blackboex.Testing.TestRunner do
   defp compile_handler_module(nil, _unique_id), do: []
 
   defp compile_handler_module(handler_code, unique_id) do
+    alias_block = nested_helper_aliases(handler_code)
+
     module_code = """
     defmodule Handler_#{unique_id} do
+      #{alias_block}
+
       #{handler_code}
     end
     """
@@ -141,6 +151,19 @@ defmodule Blackboex.Testing.TestRunner do
     e ->
       Logger.warning("Failed to compile Handler module: #{Exception.message(e)}")
       []
+  end
+
+  defp nested_helper_aliases(handler_code) do
+    handler_code
+    |> nested_module_names()
+    |> Enum.map_join("\n", &"alias __MODULE__.#{&1}")
+  end
+
+  defp nested_module_names(handler_code) do
+    ~r/\bdefmodule\s+([A-Z]\w*(?:\.[A-Z]\w*)*)\b/
+    |> Regex.scan(handler_code)
+    |> Enum.map(fn [_full, name] -> name end)
+    |> Enum.uniq()
   end
 
   defp with_ignore_module_conflict(fun) do

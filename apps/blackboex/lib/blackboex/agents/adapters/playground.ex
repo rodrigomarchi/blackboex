@@ -12,6 +12,7 @@ defmodule Blackboex.Agents.Adapters.Playground do
   @behaviour Blackboex.Agents.Adapter
 
   alias Blackboex.Agents.PlanGenerator
+  alias Blackboex.ArtifactProposals
   alias Blackboex.PlaygroundAgent.CodePipeline
   alias Blackboex.Playgrounds
   alias Blackboex.Playgrounds.Playground
@@ -55,20 +56,29 @@ defmodule Blackboex.Agents.Adapters.Playground do
   @impl true
   def apply_result(run, %{code: code}) do
     case load_subject(run) do
-      nil ->
-        {:error, :playground_not_found}
+      nil -> {:error, :playground_not_found}
+      %Playground{} = playground -> upsert_proposal_for_run(playground, run, code)
+    end
+  end
 
-      %Playground{} = playground ->
-        # `record_ai_edit/3` returns `%{playground:, snapshot:}` Ecto structs. The
-        # generic ChainRunner only merges a *plain map* of extra output fields into
-        # the run output (which is JSON-encoded), so returning the raw struct map
-        # would break JSON encoding. Playground needs no extra output fields →
-        # collapse the applied subject to the persisted playground (a struct, which
-        # the ChainRunner ignores via `applied_extra/1`).
-        case Playgrounds.record_ai_edit(playground, code, run.input["code_before"] || "") do
-          {:ok, %{playground: updated}} -> {:ok, updated}
-          {:error, _reason} = error -> error
-        end
+  defp upsert_proposal_for_run(playground, run, code) do
+    case ArtifactProposals.get_proposal_by_run(playground.organization_id, run.id) do
+      nil -> create_proposal(playground, run, code)
+      proposal -> {:ok, %{proposal_id: proposal.id}}
+    end
+  end
+
+  defp create_proposal(playground, run, code) do
+    attrs = %{
+      run_id: run.id,
+      created_by_id: run.user_id,
+      summary: run.trigger_message,
+      payload: %{"code" => code, "code_before" => run.input["code_before"] || ""}
+    }
+
+    case ArtifactProposals.create_proposal(playground, attrs) do
+      {:ok, proposal} -> {:ok, %{proposal_id: proposal.id}}
+      {:error, reason} -> {:error, reason}
     end
   end
 

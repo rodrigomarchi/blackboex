@@ -3,6 +3,8 @@ defmodule BlackboexWeb.ApiLive.Edit.Helpers do
 
   use Phoenix.Component
 
+  @edit_tabs ~w(chat validation run metrics publish info)
+
   # ── Markdown ─────────────────────────────────────────────────────────
 
   @spec render_markdown(String.t() | nil) :: String.t()
@@ -121,9 +123,25 @@ defmodule BlackboexWeb.ApiLive.Edit.Helpers do
     end
   end
 
-  @spec edit_tab_path(Phoenix.LiveView.Socket.t(), String.t()) :: String.t()
-  def edit_tab_path(socket, tab) do
-    "/apis/#{socket.assigns.api.id}/edit/#{tab}"
+  @spec edit_tab_path(Phoenix.LiveView.Socket.t() | map(), String.t()) :: String.t()
+  def edit_tab_path(%Phoenix.LiveView.Socket{assigns: assigns}, tab),
+    do: edit_tab_path(assigns, tab)
+
+  def edit_tab_path(assigns, tab) when is_map(assigns) do
+    api = Map.fetch!(assigns, :api)
+
+    case project_route_parts(assigns, api) do
+      {:ok, org_slug, project_slug, api_slug} ->
+        "/orgs/#{org_slug}/projects/#{project_slug}/apis/#{api_slug}/edit/#{tab}"
+
+      :error ->
+        "/apis/#{field_value!(api, :id)}/edit/#{tab}"
+    end
+  end
+
+  @spec edit_tab_paths(Phoenix.LiveView.Socket.t() | map()) :: %{String.t() => String.t()}
+  def edit_tab_paths(socket_or_assigns) do
+    Map.new(@edit_tabs, fn tab -> {tab, edit_tab_path(socket_or_assigns, tab)} end)
   end
 
   # ── Organization Resolution ──────────────────────────────────────────
@@ -151,4 +169,36 @@ defmodule BlackboexWeb.ApiLive.Edit.Helpers do
   defp safe_to_atom(val) when is_atom(val), do: val
   defp safe_to_atom(val) when val in ["pass", "fail", "skipped"], do: String.to_existing_atom(val)
   defp safe_to_atom(_), do: :pass
+
+  defp project_route_parts(assigns, api) do
+    scope = Map.get(assigns, :current_scope)
+    org = Map.get(assigns, :org) || field_value(scope, :organization)
+    project = Map.get(assigns, :project) || field_value(scope, :project)
+
+    org_slug = field_value(org, :slug)
+    project_slug = field_value(project, :slug)
+    api_slug = field_value(api, :slug)
+
+    if non_empty_string?(org_slug) and non_empty_string?(project_slug) and
+         non_empty_string?(api_slug) do
+      {:ok, org_slug, project_slug, api_slug}
+    else
+      :error
+    end
+  end
+
+  defp field_value(nil, _field), do: nil
+
+  defp field_value(map, field) when is_map(map) do
+    Map.get(map, field) || Map.get(map, Atom.to_string(field))
+  end
+
+  defp field_value(_other, _field), do: nil
+
+  defp field_value!(map, field) do
+    field_value(map, field) ||
+      raise ArgumentError, "expected #{inspect(field)} in API editor assigns"
+  end
+
+  defp non_empty_string?(value), do: is_binary(value) and value != ""
 end

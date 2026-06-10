@@ -18,6 +18,7 @@ defmodule Blackboex.PlaygroundAgentIntegrationTest do
   alias Blackboex.Agents.ChainRunner
   alias Blackboex.Agents.Session
   alias Blackboex.Agents.Topics
+  alias Blackboex.ArtifactProposals
   alias Blackboex.LLM.Usage
   alias Blackboex.PlaygroundAgent
   alias Blackboex.Playgrounds
@@ -138,7 +139,10 @@ defmodule Blackboex.PlaygroundAgentIntegrationTest do
   describe "end-to-end happy path" do
     setup [:create_user_and_org]
 
-    test "start → drain → code applied + run completed + broadcast", %{user: user, org: org} do
+    test "start → drain → proposal accepted → code applied + run completed + broadcast", %{
+      user: user,
+      org: org
+    } do
       pg = playground_fixture(%{user: user, org: org})
       {:ok, pg} = Playgrounds.update_playground(pg, %{code: "x = 1\nx"})
       scope = %{user: user, organization: org}
@@ -176,8 +180,23 @@ defmodule Blackboex.PlaygroundAgentIntegrationTest do
       Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run_id))
       send(llm_pid, :release)
 
-      assert_receive {:agent_run_completed, %{run_id: ^run_id, result: %{code: code}}}, 5_000
+      assert_receive {:agent_run_completed,
+                      %{run_id: ^run_id, result: %{code: code, proposal_id: proposal_id}}},
+                     5_000
+
       assert code =~ "IO.puts(x + y)"
+
+      proposal = ArtifactProposals.get_proposal(org.id, proposal_id)
+      assert proposal.status == "pending"
+      assert proposal.payload["code"] =~ "IO.puts(x + y)"
+
+      unchanged_pg = Playgrounds.get_playground(pg.project_id, pg.id)
+      assert unchanged_pg.code == "x = 1\nx"
+
+      assert {:ok, %{playground: accepted_pg}} =
+               ArtifactProposals.accept_proposal(org.id, proposal.id, %{user_id: user.id})
+
+      assert accepted_pg.code =~ "IO.puts(x + y)"
 
       updated_pg = Playgrounds.get_playground(pg.project_id, pg.id)
       assert updated_pg.code =~ "IO.puts(x + y)"
@@ -256,7 +275,7 @@ defmodule Blackboex.PlaygroundAgentIntegrationTest do
 
       :ok =
         ChainRunner.handle_chain_success(session(run), %{
-          code: String.duplicate("x", 262_145),
+          code: String.duplicate("x", 1_048_577),
           summary: "too large",
           input_tokens: 1,
           output_tokens: 1,

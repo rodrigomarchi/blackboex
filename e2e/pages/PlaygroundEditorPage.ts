@@ -7,6 +7,8 @@ export class PlaygroundEditorPage {
   readonly codeContent: Locator;
   readonly outputPanel: Locator;
   readonly historySidebar: Locator;
+  readonly chatPanel: Locator;
+  readonly reviewBar: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -16,6 +18,10 @@ export class PlaygroundEditorPage {
     );
     this.outputPanel = page.locator('#output-pane');
     this.historySidebar = page.locator('#history-sidebar');
+    this.chatPanel = page
+      .locator('[data-component="agent-chat-panel"]')
+      .filter({ hasText: 'Playground Agent' });
+    this.reviewBar = page.locator('[data-role="artifact-review-bar"]');
   }
 
   projectPlaygroundsPath(workspace: SeededWorkspace, project = workspace.project) {
@@ -84,6 +90,34 @@ export class PlaygroundEditorPage {
 
   async runCode() {
     await this.page.getByRole('button', { name: /^Run$/ }).click();
+  }
+
+  async openOutputTab() {
+    await this.outputPanel.getByRole('button', { name: 'Output' }).click();
+  }
+
+  async openChatTab() {
+    await this.outputPanel.getByRole('button', { name: 'Chat' }).click();
+    await expect(this.chatPanel).toBeVisible();
+  }
+
+  async sendAgentMessage(message: string) {
+    await this.openChatTab();
+    await this.chatPanel.locator('input[name="message"]').fill(message);
+    await this.chatPanel.getByRole('button', { name: 'Send' }).click();
+  }
+
+  async waitForAgentProposal(timeout = 180_000) {
+    await expect(this.reviewBar).toBeVisible({ timeout });
+    await expect(this.reviewBar).toContainText('Playground proposal ready');
+  }
+
+  async acceptAgentProposal() {
+    await this.reviewBar.getByRole('button', { name: 'Accept' }).click();
+    await expect(this.page.getByText('Proposal applied.')).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(this.reviewBar).toHaveCount(0);
   }
 
   async saveCode() {

@@ -3,6 +3,9 @@
        e2e.browser e2e.browser.headless e2e.browser.ui \
        e2e.browser.feature e2e.browser.feature.headed \
        e2e.browser.feature.reset e2e.browser.feature.reset.headed \
+       e2e.browser.agent-apis e2e.browser.agent-apis.headed \
+       e2e.browser.agent-pages e2e.browser.agent-pages.headed \
+       e2e.browser.agent-playgrounds e2e.browser.agent-playgrounds.headed \
        e2e.browser.install \
        e2e.browser.db.setup e2e.browser.db.reset \
        test test.unit test.integration test.liveview test.all test.cover test.cover.all \
@@ -195,6 +198,30 @@ e2e.browser.feature.reset.headed: ## Reset DB, then run one Playwright feature h
 	MIX_ENV=e2e mix esbuild blackboex_web
 	MIX_ENV=e2e mix tailwind blackboex_web
 	cd e2e && SLOW_MO=$${SLOW_MO:-300} npm run test:feature:headed -- $(FEATURE)
+
+e2e.browser.agent-apis: ## Costly real API Agent E2E (requires E2E_ANTHROPIC_API_KEY)
+	@test -n "$$E2E_ANTHROPIC_API_KEY" || (echo "Set E2E_ANTHROPIC_API_KEY to run real-agent E2E."; exit 1)
+	E2E_RUN_REAL_AGENTS=1 $(MAKE) e2e.browser.feature.reset FEATURE=agent-apis
+
+e2e.browser.agent-apis.headed: ## Costly headed real API Agent E2E (requires E2E_ANTHROPIC_API_KEY)
+	@test -n "$$E2E_ANTHROPIC_API_KEY" || (echo "Set E2E_ANTHROPIC_API_KEY to run real-agent E2E."; exit 1)
+	E2E_RUN_REAL_AGENTS=1 $(MAKE) e2e.browser.feature.reset.headed FEATURE=agent-apis
+
+e2e.browser.agent-pages: ## Costly real Page Agent E2E (requires E2E_ANTHROPIC_API_KEY)
+	@test -n "$$E2E_ANTHROPIC_API_KEY" || (echo "Set E2E_ANTHROPIC_API_KEY to run real-agent E2E."; exit 1)
+	E2E_RUN_REAL_AGENTS=1 $(MAKE) e2e.browser.feature.reset FEATURE=agent-pages
+
+e2e.browser.agent-pages.headed: ## Costly headed real Page Agent E2E (requires E2E_ANTHROPIC_API_KEY)
+	@test -n "$$E2E_ANTHROPIC_API_KEY" || (echo "Set E2E_ANTHROPIC_API_KEY to run real-agent E2E."; exit 1)
+	E2E_RUN_REAL_AGENTS=1 $(MAKE) e2e.browser.feature.reset.headed FEATURE=agent-pages
+
+e2e.browser.agent-playgrounds: ## Costly real Playground Agent E2E (requires E2E_ANTHROPIC_API_KEY)
+	@test -n "$$E2E_ANTHROPIC_API_KEY" || (echo "Set E2E_ANTHROPIC_API_KEY to run real-agent E2E."; exit 1)
+	E2E_RUN_REAL_AGENTS=1 $(MAKE) e2e.browser.feature.reset FEATURE=agent-playgrounds
+
+e2e.browser.agent-playgrounds.headed: ## Costly headed real Playground Agent E2E (requires E2E_ANTHROPIC_API_KEY)
+	@test -n "$$E2E_ANTHROPIC_API_KEY" || (echo "Set E2E_ANTHROPIC_API_KEY to run real-agent E2E."; exit 1)
+	E2E_RUN_REAL_AGENTS=1 $(MAKE) e2e.browser.feature.reset.headed FEATURE=agent-playgrounds
 
 e2e.browser.install: ## First-time: install Playwright deps + Chromium
 	cd e2e && npm install

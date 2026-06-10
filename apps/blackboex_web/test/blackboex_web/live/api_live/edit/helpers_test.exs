@@ -303,6 +303,22 @@ defmodule BlackboexWeb.ApiLive.Edit.HelpersTest do
       assert Helpers.edit_tab_path(socket, "info") == "/apis/#{api_id}/edit/info"
       assert Helpers.edit_tab_path(socket, "chat") == "/apis/#{api_id}/edit/chat"
     end
+
+    test "builds project-scoped path when org, project, and api slugs are assigned" do
+      socket = %Phoenix.LiveView.Socket{
+        assigns: %{
+          api: %{id: Ecto.UUID.generate(), slug: "factorial-api"},
+          org: %{slug: "greateye"},
+          current_scope: %{
+            organization: %{slug: "greateye"},
+            project: %{slug: "main-project"}
+          }
+        }
+      }
+
+      assert Helpers.edit_tab_path(socket, "chat") ==
+               "/orgs/greateye/projects/main-project/apis/factorial-api/edit/chat"
+    end
   end
 
   # ── resolve_organization ──────────────────────────────────────────────

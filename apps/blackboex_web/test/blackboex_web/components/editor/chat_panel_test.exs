@@ -16,7 +16,6 @@ defmodule BlackboexWeb.Components.Editor.ChatPanelTest do
     %{
       id: "chat-panel",
       events: [],
-      pending_edit: nil,
       streaming_tokens: "",
       loading: false,
       run: nil,
@@ -320,108 +319,6 @@ defmodule BlackboexWeb.Components.Editor.ChatPanelTest do
       html = render_panel(%{run: run, loading: false, events: [user_message_event()]})
 
       assert html =~ "Edit"
-    end
-  end
-
-  # ── Pending edit ──────────────────────────────────────────────────────
-
-  describe "pending edit" do
-    test "renders pending edit when present" do
-      pending_edit = %{explanation: "Added multiply function", diff: nil, validation: nil}
-      html = render_panel(%{pending_edit: pending_edit, events: []})
-
-      assert html =~ "Proposed Change"
-      assert html =~ "Added multiply function"
-    end
-
-    test "renders Accept and Reject buttons when pending_edit exists" do
-      pending_edit = %{explanation: "Some change", diff: nil, validation: nil}
-      html = render_panel(%{pending_edit: pending_edit, events: []})
-
-      assert html =~ "Accept"
-      assert html =~ "Reject"
-    end
-
-    test "does not show pending edit area when nil" do
-      html = render_panel(%{pending_edit: nil})
-
-      refute html =~ "Proposed Change"
-      refute html =~ "Accept"
-    end
-
-    test "renders diff lines when diff is present" do
-      pending_edit = %{
-        explanation: "Changed multiply",
-        diff: [{:ins, ["+ new line"]}, {:del, ["- old line"]}, {:eq, ["same line"]}],
-        validation: nil
-      }
-
-      html = render_panel(%{pending_edit: pending_edit, events: []})
-
-      assert html =~ "new line"
-      assert html =~ "old line"
-    end
-
-    test "renders validation badges when validation present" do
-      pending_edit = %{
-        explanation: "Changed code",
-        diff: nil,
-        validation: %{
-          compilation: :pass,
-          format: :pass,
-          credo: :pass,
-          tests: :pass,
-          test_results: []
-        }
-      }
-
-      html = render_panel(%{pending_edit: pending_edit, events: []})
-
-      assert html =~ "Compile"
-      assert html =~ "Format"
-      assert html =~ "Credo"
-      assert html =~ "Tests"
-    end
-
-    test "renders 'Validation will run after you accept' when no validation" do
-      pending_edit = %{explanation: "No validation yet", diff: nil, validation: nil}
-      html = render_panel(%{pending_edit: pending_edit, events: []})
-
-      assert html =~ "Validation will run after you accept"
-    end
-
-    test "renders diff summary line when diff present" do
-      pending_edit = %{
-        explanation: "Changed code",
-        diff: [{:ins, ["new line"]}, {:del, ["old line"]}, {:eq, ["same"]}],
-        validation: nil
-      }
-
-      html = render_panel(%{pending_edit: pending_edit, events: []})
-      # The diff summary should be rendered (format_diff_summary is called)
-      assert is_binary(html)
-    end
-
-    test "renders test_summary from validation test_results" do
-      pending_edit = %{
-        explanation: "Test run",
-        diff: nil,
-        validation: %{
-          compilation: :pass,
-          format: :pass,
-          credo: :pass,
-          tests: :pass,
-          test_results: [
-            %{"status" => "passed"},
-            %{"status" => "passed"},
-            %{"status" => "failed"}
-          ]
-        }
-      }
-
-      html = render_panel(%{pending_edit: pending_edit, events: []})
-      # test_summary shows "2/3"
-      assert html =~ "2/3"
     end
   end
 

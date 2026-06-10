@@ -204,6 +204,36 @@ defmodule Blackboex.ApisTest do
   end
 
   # ---------------------------------------------------------------------------
+  # files
+  # ---------------------------------------------------------------------------
+
+  describe "files" do
+    test "upsert_files normalizes missing content on existing files", %{user: user, org: org} do
+      api = api_fixture(%{user: user, org: org})
+
+      assert {:ok, [file]} =
+               Apis.upsert_files(api, [
+                 %{path: "/src/handler.ex", content: "initial", file_type: "source"}
+               ])
+
+      assert {:ok, [updated]} =
+               Apis.upsert_files(
+                 api,
+                 [%{path: "/src/handler.ex", file_type: "source"}],
+                 %{source: "chat_edit", message: "2 removed"}
+               )
+
+      assert updated.content == ""
+
+      assert ["initial", ""] =
+               file.id
+               |> Apis.list_file_revisions()
+               |> Enum.sort_by(& &1.revision_number)
+               |> Enum.map(& &1.content)
+    end
+  end
+
+  # ---------------------------------------------------------------------------
   # delete_api/1
   # ---------------------------------------------------------------------------
 

@@ -7,7 +7,6 @@ Facade: `Blackboex.Apis` (`apis.ex`). All web/worker code calls through this fac
 | Module | Purpose | File |
 |--------|---------|------|
 | `Apis.Files` | File CRUD, upsert, snapshots | `apis/files.ex` |
-| `Apis.EditProposals` | Durable API AI edit review, accept, reject | `apis/edit_proposals.ex` |
 | `Apis.Versions` | Version creation, rollback, listing | `apis/versions.ex` |
 | `Apis.Lifecycle` | publish, unpublish, deploy | `apis/lifecycle.ex` |
 | `Apis.Templates` | `create_api_from_template/3`, template listing | `apis/templates.ex` |
@@ -20,7 +19,6 @@ Facade: `Blackboex.Apis` (`apis.ex`). All web/worker code calls through this fac
 |--------|-------|------|
 | `Apis.ApiQueries` | Api record lookups, list, search | `apis/api_queries.ex` |
 | `Apis.FileQueries` | File lookups by api/path/type | `apis/file_queries.ex` |
-| `Apis.ApiEditProposalQueries` | Edit proposal lookup/list queries | `apis/api_edit_proposal_queries.ex` |
 | `Apis.VersionQueries` | Version lookups, latest, rollback | `apis/version_queries.ex` |
 
 **Rule:** All `Ecto.Query` composition lives in `*Queries` modules. Sub-contexts call queries, not inline `from` expressions.
@@ -31,7 +29,6 @@ Facade: `Blackboex.Apis` (`apis.ex`). All web/worker code calls through this fac
 Lifecycle  ──→ ApiQueries, Apis.Registry, CodeGen.Compiler, Audit
 Versions   ──→ VersionQueries, FileQueries (snapshots)
 Files      ──→ FileQueries
-EditProposals ──→ ApiEditProposalQueries, Files, Versions
 Keys       ──→ Audit
 Analytics  ──→ ApiQueries, Apis.DashboardQueries
 Templates  ──→ ApiQueries, Files
@@ -55,7 +52,6 @@ draft ──→ compiled ──→ published ──→ compiled  (unpublish)
 | `ApiKey` | `api_keys` | SHA-256 hash only. Plain key returned once. |
 | `ApiVersion` | `api_versions` | Immutable. `file_snapshots` jsonb. |
 | `ApiFile` | `api_files` | Virtual filesystem per API |
-| `ApiEditProposal` | `api_edit_proposals` | Durable pending AI edit output. Accepting applies files and creates a `chat_edit` version; compiled/published APIs must compile and register the proposed runtime first. Rejecting leaves files unchanged. Accept/reject appends a run-scoped audit event when `run_id` is present. |
 | `ApiFileRevision` | `api_file_revisions` | Append-only revision history |
 | `InvocationLog` | `invocation_logs` | Append-only. No `updated_at`. |
 | `MetricRollup` | `api_metric_rollups` | Unique `(api_id, date, hour)` |
@@ -91,14 +87,6 @@ create_file(Api.t(), map()) :: {:ok, ApiFile.t()} | {:error, Ecto.Changeset.t()}
 update_file_content(ApiFile.t(), content, user_id) :: {:ok, ApiFile.t()} | {:error, ...}
 upsert_files(Api.t(), [map()], user_id) :: {:ok, [ApiFile.t()]} | {:error, ...}
 
-# Edit proposals (delegated to Apis.EditProposals)
-create_edit_proposal(Api.t(), map()) :: {:ok, ApiEditProposal.t()} | {:error, Ecto.Changeset.t()}
-get_edit_proposal(org_id, proposal_id) :: ApiEditProposal.t() | nil
-get_edit_proposal_by_run(org_id, run_id) :: ApiEditProposal.t() | nil
-list_pending_edit_proposals(Api.t()) :: [ApiEditProposal.t()]
-accept_edit_proposal(org_id, proposal_id, opts) :: {:ok, %{proposal, version, files}} | {:error, :compilation_failed | :runtime_registration_failed | ...}
-reject_edit_proposal(org_id, proposal_id, opts) :: {:ok, ApiEditProposal.t()} | {:error, ...}
-
 # Templates (delegated to Apis.Templates)
 create_api_from_template(template_type, org_id, user_id) :: {:ok, Api.t()} | {:error, ...}
 ```
@@ -129,8 +117,8 @@ Org-level aggregated queries. `get_org_summary/1`, `list_apis_with_stats/2`, `se
 5. Order on delete: `Registry.unregister/1` → `Compiler.unload/1` → DB delete.
 6. Plain API key returned once. Never log, store, or put in a changeset field.
 7. `InvocationLog` is append-only. Never `Repo.update` a log record.
-8. API edit proposal acceptance/rejection must leave a durable conversation event with proposal, user, organization, project, API, and version id when applicable.
-9. Accepting an edit proposal for a compiled or published API must compile the proposed source overlay before writing live files, keep published APIs published, and register the accepted runtime for both legacy and project-scoped API routes.
+8. API agent output review lives in `Blackboex.ArtifactProposals`; do not add API-specific proposal state back into this context.
+9. Accepting an API artifact proposal for a compiled or published API must compile the proposed source overlay before writing live files, keep published APIs published, and register the accepted runtime for both legacy and project-scoped API routes.
 10. `api.organization_id` must equal its project's `organization_id`. Enforced at the app level by `ensure_project_in_org/2` (used by `create_api`/`move_api`) and at the DB level by a composite FK `(project_id, organization_id) → projects(id, organization_id)` (`apis_project_id_fkey`, `match: :full`). `changeset/2` declares `foreign_key_constraint(:project_id)`, so a tenant-incoherent insert returns `{:error, changeset}` instead of raising. Never drop the composite FK back to a plain `project_id` reference. Locked by `Blackboex.Tenancy.CompositeTenantFkTest`.
 11. `status`/`method`/`template_type`/`visibility` are guarded by DB CHECK constraints (`apis_status_check`, `apis_method_check`, `apis_template_type_check`, `apis_visibility_check`) mirroring the `@valid_*` lists, in addition to the changeset's `validate_inclusion/3`. A raw write (admin/eval) with an out-of-range value raises `Ecto.ConstraintError` (`type: :check`). Keep the CHECK values in sync with `@valid_*` when adding enum values. Locked by `Blackboex.Tenancy.EnumCheckConstraintsTest`.
 

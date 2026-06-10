@@ -3,6 +3,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
 
   alias Blackboex.Agent.CodePipeline
   alias Blackboex.Agent.Pipeline.Budget
+  alias Blackboex.Agent.Pipeline.Generation
   alias Blackboex.Agents.Topics
   alias Blackboex.Apis
   alias Blackboex.LLM.CircuitBreaker
@@ -1318,7 +1319,12 @@ defmodule Blackboex.Agent.CodePipelineTest do
   describe "run_multi_file_edit" do
     setup [:create_api_with_run]
 
-    test "passes current files to LLM and applies edits", %{api: api, run: run} do
+    test "uses the planned multi-file rewrite flow even with existing files", %{
+      api: api,
+      run: run
+    } do
+      test_pid = self()
+
       current_files = [
         %{path: "/src/handler.ex", content: "def handle(p), do: p", file_type: "source"},
         %{path: "/src/helpers.ex", content: "def helper, do: :ok", file_type: "source"}
@@ -1333,22 +1339,12 @@ defmodule Blackboex.Agent.CodePipelineTest do
       ]
 
       Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts ->
-        # Return edit with path-annotated SEARCH/REPLACE
-        edit_response = """
-        <<<< /src/handler.ex
-        <<<<<<< SEARCH
-        def handle(p), do: p
-        =======
-        def handle(p), do: %{result: p}
-        >>>>>>> REPLACE
-        """
-
-        {:ok, [edit_response]}
-      end)
+      |> stub(:stream_text, fn _prompt, _opts -> {:error, "no streaming"} end)
       |> stub(:generate_text, fn _prompt, _opts ->
         {:error, "stop"}
       end)
+
+      broadcast = fn event -> send(test_pid, {:broadcast, event}) end
 
       result =
         CodePipeline.run_multi_file_edit(
@@ -1357,19 +1353,45 @@ defmodule Blackboex.Agent.CodePipelineTest do
           current_files,
           current_test_files,
           run_id: run.id,
-          broadcast_fn: fn _ -> :ok end
+          broadcast_fn: broadcast
         )
 
-      # Pipeline will likely error on compile/test, but the edit step should have run
-      case result do
-        {:ok, %{files: files}} ->
-          handler = Enum.find(files, &(&1.path == "/src/handler.ex"))
-          assert handler.content =~ "result"
+      assert {:error, _reason} = result
+      assert_received {:broadcast, {:step_started, %{step: :planning_files}}}
+      assert_received {:broadcast, {:step_completed, %{step: :planning_files, manifest: _}}}
+      refute_received {:broadcast, {:step_started, %{step: :generating_tests}}}
+    end
+  end
 
-        {:error, _} ->
-          # Expected — mock LLM can't fix compilation
-          :ok
+  describe "apply_path_annotated_edits/2" do
+    test "falls back to full-file replacement when search misses but replacement parses" do
+      files = [
+        %{
+          path: "/src/response_schema.ex",
+          content: ~s|defmodule Response do\n  @doc """unterminated\nend|,
+          file_type: "source"
+        }
+      ]
+
+      response = """
+      <<<< /src/response_schema.ex
+      <<<<<<< SEARCH
+      defmodule Missing do
+      =======
+      defmodule Response do
+        use Blackboex.Schema
+
+        embedded_schema do
+          field :result, :integer
+        end
       end
+      >>>>>>> REPLACE
+      """
+
+      assert [%{content: patched}] = Generation.apply_path_annotated_edits(files, response)
+      assert patched =~ "defmodule Response"
+      assert patched =~ "field :result"
+      refute patched =~ "unterminated"
     end
   end
 end

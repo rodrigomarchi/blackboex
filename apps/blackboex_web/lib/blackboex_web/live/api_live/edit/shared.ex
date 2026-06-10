@@ -10,6 +10,7 @@ defmodule BlackboexWeb.ApiLive.Edit.Shared do
   use Phoenix.VerifiedRoutes, endpoint: BlackboexWeb.Endpoint, router: BlackboexWeb.Router
 
   alias Blackboex.Apis
+  alias BlackboexWeb.ApiLive.Edit.Helpers
 
   @spec load_api(Phoenix.LiveView.Socket.t(), map()) ::
           {:ok, Phoenix.LiveView.Socket.t()} | {:error, Phoenix.LiveView.Socket.t()}
@@ -120,7 +121,7 @@ defmodule BlackboexWeb.ApiLive.Edit.Shared do
 
   @spec edit_tab_path(Phoenix.LiveView.Socket.t(), String.t()) :: String.t()
   def edit_tab_path(socket, tab) do
-    "/apis/#{socket.assigns.api.id}/edit/#{tab}"
+    Helpers.edit_tab_path(socket, tab)
   end
 
   defp command_to_path(socket, "toggle_chat"), do: edit_tab_path(socket, "chat")

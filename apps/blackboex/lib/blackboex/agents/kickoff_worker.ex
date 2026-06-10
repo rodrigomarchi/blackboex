@@ -9,7 +9,8 @@ defmodule Blackboex.Agents.KickoffWorker do
 
   `unique: [keys: [:subject_id, :run_type], period: 30]` dedups duplicate
   concurrent runs of the SAME run_type on a subject, while still allowing
-  distinct run_types to run concurrently (e.g. an API generation and an edit).
+  distinct run_types to run concurrently for families that expose separate run
+  variants.
   """
 
   use Oban.Worker,

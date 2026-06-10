@@ -34,6 +34,8 @@ export class PageEditorPage {
   readonly editor: Locator;
   readonly sidebarTree: Locator;
   readonly saveIndicator: Locator;
+  readonly chatPanel: Locator;
+  readonly reviewBar: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -42,6 +44,10 @@ export class PageEditorPage {
     this.editor = page.locator('#page-tiptap-editor [contenteditable="true"]');
     this.sidebarTree = page.getByTestId('sidebar-tree');
     this.saveIndicator = page.getByText('Saved', { exact: true });
+    this.chatPanel = page
+      .locator('[data-component="agent-chat-panel"]')
+      .filter({ hasText: 'Page Assistant' });
+    this.reviewBar = page.locator('[data-role="artifact-review-bar"]');
   }
 
   projectPagesPath(workspace: SeededWorkspace, project = workspace.project) {
@@ -130,6 +136,25 @@ export class PageEditorPage {
       .waitFor({ state: 'visible', timeout: 1000 })
       .catch(() => {});
     await expect(this.saveIndicator).toBeVisible({ timeout: 5000 });
+  }
+
+  async sendAgentMessage(message: string) {
+    await expect(this.chatPanel).toBeVisible();
+    await this.chatPanel.locator('input[name="message"]').fill(message);
+    await this.chatPanel.getByRole('button', { name: 'Send' }).click();
+  }
+
+  async waitForAgentProposal(timeout = 180_000) {
+    await expect(this.reviewBar).toBeVisible({ timeout });
+    await expect(this.reviewBar).toContainText('Page proposal ready');
+  }
+
+  async acceptAgentProposal() {
+    await this.reviewBar.getByRole('button', { name: 'Accept' }).click();
+    await expect(this.page.getByText('Proposal applied.')).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(this.reviewBar).toHaveCount(0);
   }
 
   async selectText(text: string) {

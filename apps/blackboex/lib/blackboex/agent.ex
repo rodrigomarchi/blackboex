@@ -3,12 +3,14 @@ defmodule Blackboex.Agent do
   Public entry point for the API AI agent (code generation + editing). Thin
   facade over the unified agent runtime: `start_generation/3` and `start_edit/3`
   delegate to `Blackboex.Agents.Engine.start/5` with the
-  `Blackboex.Agents.Adapters.Api` adapter (generate-vs-edit passed via
-  `run_type`), which authorizes, persists via `Blackboex.AgentConversations`, and
-  runs the existing multi-file `Agent.CodePipeline`.
+  `Blackboex.Agents.Adapters.Api` adapter. Product-wise there is one API agent
+  flow: change the API. The historical `start_generation/3` entry point is kept
+  as a compatibility alias, but it enqueues the same `:edit` run as
+  `start_edit/3`. The API pipeline reads the current files, plans the target
+  artifact, and produces a reviewable proposal.
 
   Preserves the historical contract: returns `{:ok, api_id}` (not the Oban job),
-  and flips `Api.generation_status` to `"generating"` on a successful generation
+  and flips `Api.generation_status` to `"generating"` on a successful agent
   enqueue so the API list/editor reflects in-flight work immediately.
   """
 
@@ -26,11 +28,12 @@ defmodule Blackboex.Agent do
           | :message_too_long
           | :unauthorized
           | :agent_busy
+          | :api_not_found
           | term()
 
   @spec start_generation(Api.t(), scope(), term()) :: {:ok, String.t()} | {:error, error()}
   def start_generation(%Api{} = api, scope, description) do
-    start(api, scope, description, :generation)
+    start(api, scope, description, :edit)
   end
 
   @spec start_edit(Api.t(), scope(), term()) :: {:ok, String.t()} | {:error, error()}
@@ -39,31 +42,48 @@ defmodule Blackboex.Agent do
   end
 
   @doc """
-  Drafts a reviewable plan for an API change before implementing. `run_type`
-  picks what the approval will run (`:edit` for an existing API, `:generation`
-  for a fresh one). Returns `{:ok, api_id}`; does NOT flip `generation_status`
-  (no code is written until the plan is approved).
+  Drafts a reviewable plan for an API change before implementing. API plans now
+  execute through the same `:edit` change flow regardless of whether the API is
+  blank or already has code. Returns `{:ok, api_id}`; does NOT flip
+  `generation_status` (no code is written until the plan is approved).
   """
   @spec start_plan(Api.t(), scope(), term(), :generation | :edit) ::
           {:ok, String.t()} | {:error, error() | :planning_unsupported}
-  def start_plan(%Api{} = api, scope, message, run_type \\ :edit) do
-    case Engine.start(ApiAdapter, api, scope, message, mode: :plan, run_type: run_type) do
+  def start_plan(%Api{} = api, scope, message, _run_type \\ :edit) do
+    case Engine.start(ApiAdapter, api, scope, message, mode: :plan, run_type: :edit) do
       {:ok, _job} -> {:ok, api.id}
       {:error, _reason} = error -> error
     end
   end
 
   defp start(api, scope, message, run_type) do
+    case Apis.get_api(api.organization_id, api.id) do
+      nil ->
+        {:error, :api_not_found}
+
+      %Api{} = api ->
+        do_start(api, scope, message, run_type)
+    end
+  end
+
+  defp do_start(api, scope, message, run_type) do
     case Engine.start(ApiAdapter, api, scope, message, run_type: run_type) do
       {:ok, _job} ->
-        if run_type == :generation do
-          Apis.update_api(api, %{generation_status: "generating"})
+        with :ok <- mark_agent_started(api) do
+          {:ok, api.id}
         end
-
-        {:ok, api.id}
 
       {:error, _reason} = error ->
         error
     end
+  end
+
+  defp mark_agent_started(api) do
+    case Apis.update_api(api, %{generation_status: "generating"}) do
+      {:ok, _api} -> :ok
+      {:error, reason} -> {:error, reason}
+    end
+  rescue
+    Ecto.StaleEntryError -> {:error, :api_not_found}
   end
 end

@@ -5,6 +5,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   """
   use BlackboexWeb, :live_view
 
+  import BlackboexWeb.Components.Editor.ArtifactReviewBar
   import BlackboexWeb.Components.Editor.AgentChat
   import BlackboexWeb.Components.Editor.ExecutionHistory
   import BlackboexWeb.Components.Editor.TerminalOutput
@@ -16,6 +17,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   alias Blackboex.AgentConversations
   alias Blackboex.Agents.Engine
   alias Blackboex.Agents.Topics
+  alias Blackboex.ArtifactProposals
   alias Blackboex.Plans
   alias Blackboex.PlaygroundAgent
   alias Blackboex.Playgrounds
@@ -37,6 +39,8 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
          |> push_navigate(to: project_path(socket.assigns.current_scope, "/playgrounds"))}
 
       playground ->
+        pending_proposal = load_pending_proposal(playground)
+        playground = playground_with_pending_payload(playground, pending_proposal)
         executions = Playgrounds.list_executions(playground.id)
         {selected, selected_id} = select_latest(executions)
         chat_messages = load_chat_messages(playground.id)
@@ -66,6 +70,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
            chat_slow_timer: nil,
            current_run_id: nil,
            current_stream: nil,
+           pending_proposal: pending_proposal,
            plan_first: false,
            pending_plan: nil,
            llm_configured?: llm_configured?(project.id),
@@ -93,24 +98,10 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
 
   @impl true
   def handle_event("run", _params, socket) do
-    code = socket.assigns[:current_code] || socket.assigns.playground.code
-    playground = socket.assigns.playground
-
-    case Playgrounds.create_execution(playground, code) do
-      {:ok, execution} ->
-        start_async_execution(playground, code, execution.id)
-        executions = [execution | socket.assigns.executions]
-
-        {:noreply,
-         assign(socket,
-           running: true,
-           executions: executions,
-           selected_execution_id: execution.id,
-           selected_execution: execution
-         )}
-
-      {:error, _changeset} ->
-        {:noreply, put_flash(socket, :error, "Failed to start execution")}
+    if socket.assigns.pending_proposal do
+      {:noreply, put_flash(socket, :error, "Review the proposal before running it.")}
+    else
+      run_saved_playground_code(socket)
     end
   end
 
@@ -118,15 +109,10 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   def handle_event("save_code", _params, socket) do
     code = socket.assigns[:current_code] || socket.assigns.playground.code
 
-    case Playgrounds.update_playground(socket.assigns.playground, %{code: code}) do
-      {:ok, playground} ->
-        {:noreply,
-         socket
-         |> assign(playground: playground)
-         |> put_flash(:info, "Saved")}
-
-      {:error, _} ->
-        {:noreply, put_flash(socket, :error, "Failed to save")}
+    if socket.assigns.pending_proposal do
+      update_pending_playground_proposal(socket, code)
+    else
+      save_playground_code(socket, code)
     end
   end
 
@@ -358,6 +344,10 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
       socket.assigns.chat_loading ->
         {:noreply, socket}
 
+      socket.assigns.pending_proposal ->
+        {:noreply,
+         put_flash(socket, :error, "Review the current proposal before sending another request.")}
+
       true ->
         current_code = socket.assigns[:current_code]
         playground = ensure_code_synced(playground, current_code)
@@ -408,6 +398,66 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
     {:noreply, assign(socket, pending_plan: nil)}
   end
 
+  def handle_event("accept_proposal", _params, socket) do
+    case socket.assigns.pending_proposal do
+      %{proposal_id: proposal_id} ->
+        scope = socket.assigns.current_scope
+
+        case ArtifactProposals.accept_proposal(scope.organization.id, proposal_id, %{
+               user_id: scope.user.id
+             }) do
+          {:ok, %{playground: playground}} ->
+            {:noreply,
+             socket
+             |> assign(
+               playground: playground,
+               pending_proposal: nil,
+               current_code: playground.code
+             )
+             |> push_event("playground_editor:set_value", %{code: playground.code || ""})
+             |> put_flash(:info, "Proposal applied.")}
+
+          {:error, _reason} ->
+            {:noreply, put_flash(socket, :error, "Could not apply proposal.")}
+        end
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_event("reject_proposal", _params, socket) do
+    case socket.assigns.pending_proposal do
+      %{proposal_id: proposal_id} ->
+        scope = socket.assigns.current_scope
+
+        case ArtifactProposals.reject_proposal(scope.organization.id, proposal_id, %{
+               user_id: scope.user.id
+             }) do
+          {:ok, _proposal} ->
+            playground =
+              Playgrounds.get_playground(scope.project.id, socket.assigns.playground.id) ||
+                socket.assigns.playground
+
+            {:noreply,
+             socket
+             |> assign(
+               playground: playground,
+               pending_proposal: nil,
+               current_code: playground.code
+             )
+             |> push_event("playground_editor:set_value", %{code: playground.code || ""})
+             |> put_flash(:info, "Proposal rejected.")}
+
+          {:error, _reason} ->
+            {:noreply, put_flash(socket, :error, "Could not reject proposal.")}
+        end
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
   defp apply_send_chat_success(socket, playground, message) do
     user_msg = %{role: "user", content: message}
     slow_timer = Process.send_after(self(), :chat_slow_warning, 30_000)
@@ -446,6 +496,67 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   defp apply_send_chat_error(socket, reason) do
     Logger.warning("PlaygroundAgent.start failed: #{inspect(reason)}")
     {:noreply, put_flash(socket, :error, "Failed to start agent. Try again.")}
+  end
+
+  defp run_saved_playground_code(socket) do
+    code = socket.assigns[:current_code] || socket.assigns.playground.code
+    playground = socket.assigns.playground
+
+    case Playgrounds.create_execution(playground, code) do
+      {:ok, execution} ->
+        start_async_execution(playground, code, execution.id)
+        executions = [execution | socket.assigns.executions]
+
+        {:noreply,
+         assign(socket,
+           running: true,
+           executions: executions,
+           selected_execution_id: execution.id,
+           selected_execution: execution
+         )}
+
+      {:error, _changeset} ->
+        {:noreply, put_flash(socket, :error, "Failed to start execution")}
+    end
+  end
+
+  defp save_playground_code(socket, code) do
+    case Playgrounds.update_playground(socket.assigns.playground, %{code: code}) do
+      {:ok, playground} ->
+        {:noreply,
+         socket
+         |> assign(playground: playground)
+         |> put_flash(:info, "Saved")}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "Failed to save")}
+    end
+  end
+
+  defp update_pending_playground_proposal(socket, code) do
+    proposal_id = socket.assigns.pending_proposal.proposal_id
+    scope = socket.assigns.current_scope
+    code_before = socket.assigns.pending_proposal.payload["code_before"] || ""
+
+    case ArtifactProposals.update_proposal_payload(
+           scope.organization.id,
+           proposal_id,
+           %{"code" => code, "code_before" => code_before},
+           %{user_id: scope.user.id}
+         ) do
+      {:ok, proposal} ->
+        {:noreply,
+         socket
+         |> assign(
+           playground: %{socket.assigns.playground | code: code},
+           pending_proposal: proposal_to_review(proposal),
+           current_code: code
+         )
+         |> put_flash(:info, "Draft saved.")}
+
+      {:error, _reason} ->
+        {:noreply, put_flash(socket, :error, "Could not save draft.")}
+    end
   end
 
   # ── Async Results ─────────────────────────────────────────
@@ -555,19 +666,26 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
 
   @impl true
   def handle_info(
-        {:agent_run_completed, %{run_id: run_id, result: %{code: code, summary: summary}}},
+        {:agent_run_completed,
+         %{run_id: run_id, result: %{code: code, summary: summary} = result}},
         socket
       ) do
     if socket.assigns.current_run_id == run_id do
       cancel_chat_slow_timer(socket)
       project = socket.assigns.current_scope.project
-      playground = Playgrounds.get_playground(project.id, socket.assigns.playground.id)
+
+      playground =
+        Playgrounds.get_playground(project.id, socket.assigns.playground.id) ||
+          socket.assigns.playground
+
       assistant_msg = %{role: "assistant", content: summary, run_id: run_id}
+      pending_proposal = completed_proposal(socket, result)
 
       {:noreply,
        socket
        |> assign(
-         playground: playground,
+         playground: %{playground | code: code},
+         pending_proposal: pending_proposal,
          chat_loading: false,
          chat_slow_timer: nil,
          current_run_id: nil,
@@ -669,6 +787,43 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
     do: [%{role: "system", content: "Agent failed: #{content}"}]
 
   defp event_to_message(_), do: []
+
+  defp load_pending_proposal(playground) do
+    playground
+    |> ArtifactProposals.list_pending_proposals()
+    |> List.first()
+    |> case do
+      nil -> nil
+      proposal -> proposal_to_review(proposal)
+    end
+  end
+
+  defp completed_proposal(socket, result) do
+    proposal_id = result[:proposal_id] || result["proposal_id"]
+
+    case proposal_id &&
+           ArtifactProposals.get_proposal(
+             socket.assigns.current_scope.organization.id,
+             proposal_id
+           ) do
+      %{status: "pending"} = proposal -> proposal_to_review(proposal)
+      _ -> nil
+    end
+  end
+
+  defp playground_with_pending_payload(playground, nil), do: playground
+
+  defp playground_with_pending_payload(playground, proposal) do
+    %{playground | code: proposal.payload["code"] || playground.code}
+  end
+
+  defp proposal_to_review(proposal) do
+    %{
+      proposal_id: proposal.id,
+      summary: proposal.summary,
+      payload: proposal.payload
+    }
+  end
 
   defp cancel_chat_slow_timer(socket) do
     case socket.assigns[:chat_slow_timer] do
@@ -780,7 +935,11 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
           <%!-- Editor + Output vertical stack --%>
           <div class="flex-1 flex flex-col min-w-0">
             <%!-- Code editor --%>
-            <div class="flex-1 min-h-0 border-b">
+            <div class="flex-1 min-h-0 border-b flex flex-col">
+              <.artifact_review_bar
+                proposal={@pending_proposal}
+                label="Playground proposal ready"
+              />
               <.playground_editor_field
                 id="playground-code-editor"
                 value={@playground.code || ""}

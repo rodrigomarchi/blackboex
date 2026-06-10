@@ -14,6 +14,7 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLive do
   import BlackboexWeb.Components.Label
 
   alias Blackboex.Apis
+  alias BlackboexWeb.ApiLive.Edit.Helpers, as: EditHelpers
   alias BlackboexWeb.ApiLive.Edit.Shared
 
   @command_palette_events ~w(toggle_command_palette toggle_chat close_panels command_palette_search
@@ -323,7 +324,8 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLive do
 
   @spec shared_shell_assigns(map()) :: map()
   defp shared_shell_assigns(assigns) do
-    Map.take(assigns, [
+    assigns
+    |> Map.take([
       :api,
       :versions,
       :selected_version,
@@ -334,5 +336,6 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLive do
       :command_palette_query,
       :command_palette_selected
     ])
+    |> Map.put(:tab_paths, EditHelpers.edit_tab_paths(assigns))
   end
 end

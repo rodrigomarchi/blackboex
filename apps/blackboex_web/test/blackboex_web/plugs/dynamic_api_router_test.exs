@@ -6,6 +6,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
   alias Blackboex.Apis
   alias Blackboex.Apis.Keys
   alias Blackboex.Apis.Registry
+  alias Blackboex.ArtifactProposals
   alias Blackboex.CodeGen.Compiler
 
   setup do
@@ -571,7 +572,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
     end
   end
 
-  describe "accepted API edit proposal runtime promotion" do
+  describe "accepted API artifact proposal runtime promotion" do
     test "updates the registered published API runtime for legacy and project routes", %{
       conn: conn,
       org: org,
@@ -598,7 +599,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
         })
 
       proposal =
-        api_edit_proposal_fixture(api, %{
+        api_artifact_proposal_fixture(api, %{
           user_id: user.id,
           summary: "Return version 2",
           files: [
@@ -609,7 +610,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       assert invoke_api(conn, "/api/#{org.slug}/#{api.slug}") == %{"version" => 1}
 
       assert {:ok, %{proposal: %{status: "accepted"}}} =
-               Apis.accept_edit_proposal(org.id, proposal.id, %{user_id: user.id})
+               ArtifactProposals.accept_proposal(org.id, proposal.id, %{user_id: user.id})
 
       assert Blackboex.Repo.reload!(api).status == "published"
       assert invoke_api(build_conn(), "/api/#{org.slug}/#{api.slug}") == %{"version" => 2}
@@ -649,7 +650,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
         })
 
       proposal =
-        api_edit_proposal_fixture(api, %{
+        api_artifact_proposal_fixture(api, %{
           user_id: user.id,
           summary: "Use blocked code",
           files: [
@@ -660,11 +661,11 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       assert invoke_api(conn, "/api/#{org.slug}/#{api.slug}") == %{"version" => 1}
 
       assert {:error, :compilation_failed} =
-               Apis.accept_edit_proposal(org.id, proposal.id, %{user_id: user.id})
+               ArtifactProposals.accept_proposal(org.id, proposal.id, %{user_id: user.id})
 
       assert Apis.get_file(api.id, "/src/handler.ex").content == old_source
       assert Apis.list_versions(api.id) == []
-      assert Apis.get_edit_proposal(org.id, proposal.id).status == "pending"
+      assert ArtifactProposals.get_proposal(org.id, proposal.id).status == "pending"
       assert Blackboex.Repo.reload!(api).status == "published"
       assert invoke_api(build_conn(), "/api/#{org.slug}/#{api.slug}") == %{"version" => 1}
     end

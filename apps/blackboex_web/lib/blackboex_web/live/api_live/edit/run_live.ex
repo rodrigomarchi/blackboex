@@ -13,6 +13,7 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLive do
   alias Blackboex.Testing.RequestExecutor
   alias Blackboex.Testing.SampleData
   alias Blackboex.Testing.SnippetGenerator
+  alias BlackboexWeb.ApiLive.Edit.Helpers, as: EditHelpers
   alias BlackboexWeb.ApiLive.Edit.Shared
 
   @valid_methods ~w(GET POST PUT PATCH DELETE)
@@ -158,14 +159,14 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLive do
 
   @impl true
   def handle_event("update_test_body", %{"test_body_json" => body}, socket) do
-    body_error =
-      case Jason.decode(body) do
-        {:ok, _} -> nil
-        {:error, _} -> "Invalid JSON"
-      end
-
-    {:noreply, assign(socket, test_body_json: body, test_body_error: body_error)}
+    update_test_body(socket, body)
   end
+
+  def handle_event("update_test_body", %{"field" => "test_body_json", "value" => body}, socket) do
+    update_test_body(socket, body)
+  end
+
+  def handle_event("update_test_body", _params, socket), do: {:noreply, socket}
 
   @impl true
   def handle_event("update_test_api_key", %{"test_api_key" => key}, socket) do
@@ -340,6 +341,16 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLive do
     {:noreply, assign(socket, test_history: [])}
   end
 
+  defp update_test_body(socket, body) do
+    body_error =
+      case Jason.decode(body) do
+        {:ok, _} -> nil
+        {:error, _} -> "Invalid JSON"
+      end
+
+    {:noreply, assign(socket, test_body_json: body, test_body_error: body_error)}
+  end
+
   # ── handle_info: test results ─────────────────────────────────────────
 
   @impl true
@@ -446,7 +457,8 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLive do
   end
 
   defp shared_shell_assigns(assigns) do
-    Map.take(assigns, [
+    assigns
+    |> Map.take([
       :api,
       :versions,
       :selected_version,
@@ -457,5 +469,6 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLive do
       :command_palette_query,
       :command_palette_selected
     ])
+    |> Map.put(:tab_paths, EditHelpers.edit_tab_paths(assigns))
   end
 end

@@ -42,7 +42,7 @@ defmodule Blackboex.Apis.Api do
     belongs_to :user, Blackboex.Accounts.User, type: :id
 
     has_many :files, Blackboex.Apis.ApiFile
-    has_many :edit_proposals, Blackboex.Apis.ApiEditProposal
+    has_many :artifact_proposals, Blackboex.ArtifactProposals.ArtifactProposal
     has_one :conversation, Blackboex.AgentConversations.AgentConversation, foreign_key: :api_id
 
     timestamps()

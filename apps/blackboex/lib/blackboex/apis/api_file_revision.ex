@@ -31,15 +31,19 @@ defmodule Blackboex.Apis.ApiFileRevision do
   @spec changeset(t(), map()) :: Ecto.Changeset.t()
   def changeset(revision, attrs) do
     revision
-    |> cast(attrs, [
-      :api_file_id,
-      :content,
-      :diff,
-      :message,
-      :source,
-      :revision_number,
-      :created_by_id
-    ])
+    |> cast(
+      attrs,
+      [
+        :api_file_id,
+        :content,
+        :diff,
+        :message,
+        :source,
+        :revision_number,
+        :created_by_id
+      ],
+      empty_values: []
+    )
     |> validate_required([:api_file_id, :source, :revision_number])
     |> validate_inclusion(:source, @valid_sources)
     |> validate_length(:message, max: 500)

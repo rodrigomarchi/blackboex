@@ -6,11 +6,11 @@ open.
 
 ## Scope Rules
 
-- Do not cover agent/chat features yet.
-- Do not cover generated API workflows yet. APIs are considered a 100% agent
-  owned area for now.
-- Do not cover API key lifecycle yet because it depends on generated API
-  workflows for the meaningful "key works on request" assertion.
+- Real agent/chat features are covered only by explicit `@feature:agent-*`
+  specs guarded by `E2E_RUN_REAL_AGENTS=1` and `E2E_ANTHROPIC_API_KEY`.
+- Generated API workflows are covered only through costly real-agent specs.
+- Do not cover API key lifecycle yet; the generated API request path is covered
+  by the API Agent spec, while key creation/rotation remains separate.
 - Do not cover Backpex/Admin yet.
 - The E2E seed may only bootstrap setup/workspace state: setup-completed flag,
   user, organization, and default project. Pages, playgrounds, flows, env vars,
@@ -60,14 +60,36 @@ Weak assertions to avoid:
   - [x] Bubble menu applies inline formatting, links, and alignment.
   - [x] Tiptap block matrix exercises supported block types.
   - [x] Mermaid block inserts, saves, and reloads.
-  - [x] Agent editing is intentionally excluded.
+  - [x] Page Agent editing is covered separately by `@feature:agent-pages`.
+
+- [x] `@feature:agent-pages`
+  - [x] Configure a real Anthropic key through the Integrations UI.
+  - [x] Run the Page Agent against a real provider.
+  - [x] Verify the proposal appears in the primary editor shell, not only chat.
+  - [x] Accept the proposal and verify page content persists after reload.
 
 - [x] `@feature:playgrounds`
   - [x] Opening `/playgrounds` creates/loads the first playground.
   - [x] Code execution persists output and history.
   - [x] Error execution persists and can be selected from history.
   - [x] Formatting/save persists after reload.
-  - [x] Agent editing is intentionally excluded.
+  - [x] Playground Agent editing is covered separately by
+        `@feature:agent-playgrounds`.
+
+- [x] `@feature:agent-playgrounds`
+  - [x] Configure a real Anthropic key through the Integrations UI.
+  - [x] Run the Playground Agent against a real provider.
+  - [x] Verify the proposal appears in the primary editor shell, not only chat.
+  - [x] Accept the proposal and verify code persists after reload.
+  - [x] Execute the accepted code and verify real runtime output.
+
+- [x] `@feature:agent-apis`
+  - [x] Configure a real Anthropic key through the Integrations UI.
+  - [x] Create a blank API through the browser UI.
+  - [x] Run the API Agent against a real provider.
+  - [x] Verify the proposal appears in the primary editor shell, not only chat.
+  - [x] Accept the proposal and verify generated source persists after reload.
+  - [x] Invoke the generated endpoint from the Run tab and verify JSON output.
 
 - [x] `@feature:flows`
   - [x] Create a blank flow from scratch.
@@ -155,8 +177,7 @@ Weak assertions to avoid:
 
 ## Out Of Scope Until Explicitly Re-enabled
 
-- [ ] API generation, editing, publishing, `/api/*` invocation, API analytics.
+- [ ] API publishing, API analytics, and full API edit iteration after initial generation.
 - [ ] API key lifecycle and request validation.
-- [ ] Agent/chat panels for APIs, Pages, Playgrounds, or Flows. Project-level
-      agent was removed.
+- [ ] Agent/chat panels for Flows. Project-level agent was removed.
 - [ ] Backpex/Admin.

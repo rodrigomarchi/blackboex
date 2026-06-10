@@ -26,10 +26,14 @@ defmodule Blackboex.Agent.CodePipeline do
   alias Blackboex.Apis.Api
   alias Blackboex.LLM.Config
   alias Blackboex.LLM.Prompts
+  alias Blackboex.LLM.PromptSanitizer
   alias Blackboex.LLM.Templates
   alias Blackboex.Organizations
 
   @max_total_llm_calls 15
+  @max_change_instruction_chars 10_000
+  @max_current_file_chars 12_000
+  @max_current_path_chars 200
 
   @type broadcast_fn :: (term() -> :ok)
   @type pipeline_opts :: [
@@ -95,22 +99,43 @@ defmodule Blackboex.Agent.CodePipeline do
 
   @spec run_multi_file_generation(Api.t(), String.t(), pipeline_opts()) :: pipeline_result()
   def run_multi_file_generation(api, description, opts \\ []) do
+    run_multi_file_change(api, description, [], [], "generated", opts)
+  end
+
+  # ── Multi-File Edit ────────────────────────────────────────────
+
+  @spec run_multi_file_edit(Api.t(), String.t(), [file_entry()], [file_entry()], pipeline_opts()) ::
+          pipeline_result()
+  def run_multi_file_edit(api, instruction, current_files, current_test_files, opts \\ []) do
+    run_multi_file_change(api, instruction, current_files, current_test_files, "updated", opts)
+  end
+
+  defp run_multi_file_change(
+         api,
+         instruction,
+         current_files,
+         current_test_files,
+         summary_action,
+         opts
+       ) do
     broadcast = opts[:broadcast_fn] || fn _ -> :ok end
     run_id = opts[:run_id]
     Budget.reset_counters()
+    max_calls = opts[:max_llm_calls] || @max_total_llm_calls
+    Process.put(:pipeline_max_llm_calls, max_calls)
     Process.put(:pipeline_run_id, run_id)
     Process.put(:token_callback, opts[:token_callback])
-
     saved_callback = Process.get(:token_callback)
+    change_request = build_change_request(instruction, current_files, current_test_files)
 
     result =
       with {:ok, llm_ctx} <- resolve_llm_ctx(api, opts),
-           {:ok, manifest} <- step_plan_files(api, description, llm_ctx, broadcast, run_id),
+           {:ok, manifest} <- step_plan_files(api, change_request, llm_ctx, broadcast, run_id),
            :ok <- Budget.set_dynamic_budget(manifest, opts),
            {:ok, handler_code} <-
              Generation.step_generate_handler(
                api,
-               description,
+               change_request,
                manifest,
                llm_ctx,
                broadcast,
@@ -120,7 +145,7 @@ defmodule Blackboex.Agent.CodePipeline do
            {:ok, helper_files} <-
              Generation.step_generate_helpers(
                api,
-               description,
+               change_request,
                handler_code,
                manifest,
                llm_ctx,
@@ -129,7 +154,7 @@ defmodule Blackboex.Agent.CodePipeline do
              ),
            source_files <- Generation.build_source_files(handler_code, helper_files),
            :ok <- Budget.save_partial(:source_files, source_files),
-           # Disable streaming for validation/fix phases — fixes must not appear in editor
+           # Disable streaming for validation/fix phases — fixes must not appear in editor.
            :ok <- Budget.disable_streaming(),
            {:ok, source_files} <-
              Validation.step_validate_and_fix_files(
@@ -140,7 +165,7 @@ defmodule Blackboex.Agent.CodePipeline do
                run_id
              ),
            :ok <- Budget.save_partial(:source_files, source_files),
-           # Re-enable streaming for test generation
+           # Re-enable streaming for test generation.
            :ok <- Budget.restore_streaming(saved_callback),
            {:ok, test_files} <-
              Generation.step_generate_test_files(
@@ -150,7 +175,7 @@ defmodule Blackboex.Agent.CodePipeline do
                broadcast,
                run_id
              ),
-           # Disable streaming for test fix phase
+           # Disable streaming for the test fix phase.
            :ok <- Budget.disable_streaming(),
            {:ok, test_files} <-
              Validation.step_run_and_fix_test_files(
@@ -180,7 +205,7 @@ defmodule Blackboex.Agent.CodePipeline do
            files: source_files,
            test_files: test_files,
            documentation_md: doc_md,
-           summary: "Multi-file code generated and validated",
+           summary: "Multi-file API #{summary_action} and validated",
            usage: Budget.get_accumulated_usage()
          }}
       end
@@ -191,77 +216,50 @@ defmodule Blackboex.Agent.CodePipeline do
     end
   end
 
-  # ── Multi-File Edit ────────────────────────────────────────────
+  @spec build_change_request(String.t(), [file_entry()], [file_entry()]) :: String.t()
+  defp build_change_request(instruction, [], []) do
+    PromptSanitizer.sanitize(instruction, max_chars: @max_change_instruction_chars)
+  end
 
-  @spec run_multi_file_edit(Api.t(), String.t(), [file_entry()], [file_entry()], pipeline_opts()) ::
-          pipeline_result()
-  def run_multi_file_edit(api, instruction, current_files, current_test_files, opts \\ []) do
-    broadcast = opts[:broadcast_fn] || fn _ -> :ok end
-    run_id = opts[:run_id]
-    Budget.reset_counters()
-    max_calls = opts[:max_llm_calls] || @max_total_llm_calls
-    Process.put(:pipeline_max_llm_calls, max_calls)
-    Process.put(:pipeline_run_id, run_id)
-    Process.put(:token_callback, opts[:token_callback])
+  defp build_change_request(instruction, current_files, current_test_files) do
+    safe_instruction =
+      PromptSanitizer.sanitize(instruction, max_chars: @max_change_instruction_chars)
 
-    with {:ok, llm_ctx} <- resolve_llm_ctx(api, opts),
-         {:ok, edited_files} <-
-           Generation.step_edit_files(
-             api,
-             instruction,
-             current_files,
-             llm_ctx,
-             broadcast,
-             run_id
-           ),
-         {:ok, edited_files} <-
-           Validation.step_validate_and_fix_files(
-             api,
-             edited_files,
-             llm_ctx,
-             broadcast,
-             run_id
-           ),
-         handler_code <- Generation.get_handler_content(edited_files),
-         current_test_code <- Enum.map_join(current_test_files, "\n\n", & &1.content),
-         {:ok, test_code} <-
-           Generation.step_edit_tests(
-             api,
-             handler_code,
-             instruction,
-             current_test_code,
-             llm_ctx,
-             broadcast,
-             run_id
-           ),
-         {:ok, test_code} <-
-           Validation.step_run_and_fix_tests(
-             api,
-             handler_code,
-             test_code,
-             llm_ctx,
-             broadcast,
-             run_id
-           ),
-         {:ok, doc_md} <-
-           Generation.step_generate_docs(api, handler_code, llm_ctx, broadcast, run_id) do
-      broadcast.({:step_completed, %{step: :submitting}})
+    current_context = format_current_files(current_files ++ current_test_files)
 
-      test_files = [
-        %{path: "/test/handler_test.ex", content: test_code, file_type: "test"}
-      ]
+    """
+    ## User Request
+    #{safe_instruction}
 
-      {:ok,
-       %{
-         code: handler_code,
-         test_code: test_code,
-         files: edited_files,
-         test_files: test_files,
-         documentation_md: doc_md,
-         summary: "Multi-file code updated and validated",
-         usage: Budget.get_accumulated_usage()
-       }}
-    end
+    ## Current API Files
+    These files are context for the change. Rewrite scaffold, obsolete code, and tests
+    as needed to satisfy the user request. Do not preserve the existing structure unless
+    it is still the best implementation.
+
+    #{current_context}
+    """
+  end
+
+  @spec format_current_files([file_entry()]) :: String.t()
+  defp format_current_files(files) do
+    files
+    |> Enum.map(fn file ->
+      safe_path = PromptSanitizer.sanitize(file.path, max_chars: @max_current_path_chars)
+      file_type = PromptSanitizer.sanitize(file.file_type, max_chars: 40)
+
+      safe_content =
+        file.content
+        |> to_string()
+        |> PromptSanitizer.sanitize(max_chars: @max_current_file_chars)
+
+      """
+      ### #{safe_path} (#{file_type})
+      ```elixir
+      #{safe_content}
+      ```
+      """
+    end)
+    |> Enum.join("\n")
   end
 
   @spec run_edit(Api.t(), String.t(), String.t(), String.t(), pipeline_opts()) ::

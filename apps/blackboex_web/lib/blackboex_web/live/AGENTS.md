@@ -280,7 +280,7 @@ any will raise a `KeyError` at render time because none implement `update/2` wit
 
 | Component | Module | Required Assigns | Optional Assigns |
 |-----------|--------|-----------------|-----------------|
-| `ChatPanel` | `BlackboexWeb.Components.Editor.ChatPanel` | `events`, `input`, `loading`, `api_id`, `pending_edit`, `streaming_tokens`, `run`, `template_type` | `pipeline_status`, `cancelable` |
+| `ChatPanel` | `BlackboexWeb.Components.Editor.ChatPanel` | `events`, `input`, `loading`, `streaming_tokens`, `run`, `template_type` | `pipeline_status`, `cancelable`, `plan`, `plan_first` |
 | `RequestBuilder` | `BlackboexWeb.Components.Editor.RequestBuilder` | `method`, `url`, `params`, `headers`, `body_json`, `body_error`, `api_key`, `loading`, `active_tab` | — |
 | `ResponseViewer` | `BlackboexWeb.Components.Editor.ResponseViewer` | `response`, `loading`, `error`, `violations`, `response_tab` | — |
 
@@ -291,8 +291,6 @@ any will raise a `KeyError` at render time because none implement `update/2` wit
 | `events` | `list` | List of agent event maps from `@agent_events`; may be `[]` |
 | `input` | `string` | Current chat input field value |
 | `loading` | `boolean` | `true` while the pipeline is running (combine `@chat_loading` and `@generation_status` check) |
-| `api_id` | `string` | API UUID, used for routing events back to the parent |
-| `pending_edit` | `map \| nil` | Durable `ApiEditProposal` review adapter with `proposal_id`; `nil` when nothing is pending |
 | `streaming_tokens` | `string` | Pass `""` when not loading; pass `@streaming_tokens` when `@chat_loading` is `true` |
 | `run` | `map \| nil` | The current `Run` struct for displaying the run summary |
 | `template_type` | `string` | Used by `quick_actions/1` helper to populate suggestion pills |
@@ -436,11 +434,13 @@ def render(assigns) do
 end
 
 defp shared_shell_assigns(assigns) do
-  Map.take(assigns, [
+  assigns
+  |> Map.take([
     :api, :versions, :selected_version, :generation_status,
     :validation_report, :test_summary,
     :command_palette_open, :command_palette_query, :command_palette_selected
   ])
+  |> Map.put(:tab_paths, BlackboexWeb.ApiLive.Edit.Helpers.edit_tab_paths(assigns))
 end
 ```
 
@@ -455,7 +455,7 @@ end
 | `ApiLive.Show` | app | Redirect shim to `/apis/:id/edit`. Kept for backward compatibility. | — |
 | `ApiLive.New` | app | Redirect shim to `/apis`. Creation now happens via modal on Index. | — |
 | `ApiLive.Analytics` | app | Redirect shim to `/apis/:id/edit`. Kept for backward compatibility. | — |
-| `ApiLive.Edit.ChatLive` | editor | AI agent chat with 3-panel workspace layout (file tree left, file editor center, chat right): conversation history, streaming tokens, pipeline status, durable pending edit proposal review. Mount reloads pending `ApiEditProposal` rows; accept/reject delegate to `Blackboex.Apis.accept_edit_proposal/3` and `reject_edit_proposal/3`. Manifest and file streaming events add virtual in-memory file rows only, must include the active `run_id`, and must not create `ApiFile` rows before proposal acceptance. Cancel delegates to `Blackboex.AgentConversations.cancel_run/1` when a durable `current_run_id` exists; late run-scoped manifest/file events after cancel are ignored. Runs on the unified `Blackboex.Agents` runtime — PubSub via `Blackboex.Agents.Topics`: subject topic `agent:subject:api:#{id}` (carries `:agent_run_started`), run topic `agent:run:#{run_id}` (intermediate `:agent_streaming`/`:agent_action`/`:tool_result`/`:file_*`/`:manifest_ready` + terminal `:agent_run_completed` with a result map / `:agent_run_failed`). | `send_chat`, `accept_edit`, `reject_edit`, `quick_action`, `clear_conversation`, `cancel_pipeline` |
+| `ApiLive.Edit.ChatLive` | editor | AI agent chat with 3-panel workspace layout (file tree left, file editor center, chat right): conversation history, streaming tokens, pipeline status, and pending artifact proposal review in the primary editor shell via `ArtifactReviewBar`. Mount reloads pending `ArtifactProposal` rows through `Blackboex.ArtifactProposals`; accept/reject delegate to `accept_proposal/3` and `reject_proposal/3`. Manifest and file streaming events add virtual in-memory file rows only, must include the active `run_id`, and must not create `ApiFile` rows before proposal acceptance. Cancel delegates to `Blackboex.AgentConversations.cancel_run/1` when a durable `current_run_id` exists; late run-scoped manifest/file events after cancel are ignored. Runs on the unified `Blackboex.Agents` runtime — PubSub via `Blackboex.Agents.Topics`: subject topic `agent:subject:api:#{id}` (carries `:agent_run_started`), run topic `agent:run:#{run_id}` (intermediate `:agent_streaming`/`:agent_action`/`:tool_result`/`:file_*`/`:manifest_ready` + terminal `:agent_run_completed` with a result map / `:agent_run_failed`). | `send_chat`, `accept_proposal`, `reject_proposal`, `quick_action`, `clear_conversation`, `cancel_pipeline` |
 | `ApiLive.Edit.CodeLive` | editor | Read-only syntax-highlighted view of current API source code. | command palette only |
 | `ApiLive.Edit.TestsLive` | editor | Read-only syntax-highlighted view of generated test code. | command palette only |
 | `ApiLive.Edit.ValidationLive` | editor | `ValidationDashboard` component: compilation, format, credo, test pass/fail from `validation_report`. | command palette only |

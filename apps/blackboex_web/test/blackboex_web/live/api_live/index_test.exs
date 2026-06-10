@@ -303,6 +303,28 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
       {path, _flash} = assert_redirect(view)
       assert path =~ ~r"/apis/.+/edit"
     end
+
+    test "creates API in project scope and redirects to project editor route", %{
+      conn: conn,
+      user: user
+    } do
+      [org | _] = Blackboex.Organizations.list_user_organizations(user)
+      project = Blackboex.Projects.get_default_project(org.id)
+
+      {:ok, view, _html} = live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/apis")
+
+      render_click(view, "open_create_modal")
+      render_click(view, "switch_to_description")
+
+      view
+      |> form("form[phx-submit='create_api']", %{name: "Project Scoped API", description: ""})
+      |> render_submit()
+
+      {path, _flash} = assert_redirect(view)
+      assert path =~ "/orgs/#{org.slug}/projects/#{project.slug}/apis/"
+      assert path =~ "/edit/chat"
+      refute path =~ ~r"/apis/[0-9a-f-]{8}-[0-9a-f-]{4}-[0-9a-f-]{4}-[0-9a-f-]{4}-[0-9a-f-]{12}/"
+    end
   end
 
   describe "template selector in create modal" do
@@ -374,6 +396,28 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
       assert path =~ ~r"/apis/.+/edit"
     end
 
+    test "creating API from template in project scope redirects to project editor route", %{
+      conn: conn,
+      user: user
+    } do
+      [org | _] = Blackboex.Organizations.list_user_organizations(user)
+      project = Blackboex.Projects.get_default_project(org.id)
+
+      {:ok, view, _html} = live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/apis")
+      render_click(view, "open_create_modal")
+
+      render_click(view, "select_template", %{"id" => "shipping-quote"})
+
+      view
+      |> form("form[phx-submit='create_api']", %{name: "Project Shipping API", description: ""})
+      |> render_submit()
+
+      {path, _flash} = assert_redirect(view)
+      assert path =~ "/orgs/#{org.slug}/projects/#{project.slug}/apis/"
+      assert path =~ "/edit/chat"
+      refute path =~ ~r"/apis/[0-9a-f-]{8}-[0-9a-f-]{4}-[0-9a-f-]{4}-[0-9a-f-]{4}-[0-9a-f-]{12}/"
+    end
+
     test "API created from template has compiled status and template_id", %{
       conn: conn,
       user: user
@@ -388,10 +432,16 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
       |> render_submit()
 
       {path, _flash} = assert_redirect(view)
-      api_id = path |> String.split("/") |> Enum.at(-2)
 
       [org | _] = Blackboex.Organizations.list_user_organizations(user)
-      api = Blackboex.Apis.get_api(org.id, api_id)
+      project = Blackboex.Projects.get_default_project(org.id)
+      api_identifier = path |> String.split("/") |> Enum.at(-3)
+
+      api =
+        case Ecto.UUID.cast(api_identifier) do
+          {:ok, api_id} -> Blackboex.Apis.get_api(org.id, api_id)
+          :error -> Blackboex.Apis.get_api_by_slug(project.id, api_identifier)
+        end
 
       assert api.status == "compiled"
       assert api.template_id == "shipping-quote"

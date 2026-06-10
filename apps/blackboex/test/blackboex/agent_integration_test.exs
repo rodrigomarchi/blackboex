@@ -27,6 +27,7 @@ defmodule Blackboex.AgentIntegrationTest do
   alias Blackboex.Agents.Session
   alias Blackboex.Agents.Topics
   alias Blackboex.Apis
+  alias Blackboex.ArtifactProposals
   alias Blackboex.LLM.CircuitBreaker
 
   setup :set_mox_global
@@ -75,7 +76,7 @@ defmodule Blackboex.AgentIntegrationTest do
   describe "Agent.start_generation/3 and start_edit/3" do
     setup [:create_user_and_org]
 
-    test "generation enqueues the unified KickoffWorker with api subject args", %{
+    test "generation facade aliases to the unified edit flow", %{
       user: user,
       org: org
     } do
@@ -90,18 +91,19 @@ defmodule Blackboex.AgentIntegrationTest do
         args: %{
           "subject_type" => "api",
           "subject_id" => api.id,
-          "run_type" => "generation",
+          "run_type" => "edit",
           "trigger_message" => "build a calculator",
           "adapter" => "Elixir.Blackboex.Agents.Adapters.Api"
         }
       )
 
-      # generation flips the in-flight status immediately
+      # all API agent work flips the in-flight status immediately
       assert Apis.get_api(org.id, api.id).generation_status == "generating"
     end
 
     test "edit enqueues the unified KickoffWorker with run_type edit", %{user: user, org: org} do
       api = api_fixture(%{user: user, org: org})
+      default_files_fixture(api)
       scope = %{user: %{id: user.id}, organization: %{id: org.id}}
 
       assert {:ok, _api_id} = Agent.start_edit(api, scope, "add a multiply endpoint")
@@ -110,6 +112,24 @@ defmodule Blackboex.AgentIntegrationTest do
         worker: KickoffWorker,
         args: %{"subject_id" => api.id, "run_type" => "edit"}
       )
+    end
+
+    test "edit on a blank api still runs the unified edit flow", %{
+      user: user,
+      org: org
+    } do
+      api = api_fixture(%{user: user, org: org})
+      scope = %{user: %{id: user.id}, organization: %{id: org.id}}
+
+      assert Apis.get_source_for_compilation(api.id) == []
+      assert {:ok, _api_id} = Agent.start_edit(api, scope, "create a factorial API")
+
+      assert_enqueued(
+        worker: KickoffWorker,
+        args: %{"subject_id" => api.id, "run_type" => "edit"}
+      )
+
+      assert Apis.get_api(org.id, api.id).generation_status == "generating"
     end
 
     test "rejects an api outside the scope org", %{user: user, org: org} do
@@ -137,14 +157,13 @@ defmodule Blackboex.AgentIntegrationTest do
       assert {:error, :agent_busy} = Agent.start_generation(api, scope, "second")
     end
 
-    test "generation and edit can run concurrently on the same api", %{user: user, org: org} do
+    test "generation alias and edit share the same active slot", %{user: user, org: org} do
       api = api_fixture(%{user: user, org: org})
+      default_files_fixture(api)
       scope = %{user: %{id: user.id}, organization: %{id: org.id}}
 
-      # Dedup is scoped to [subject_id, run_type]: a generation does not block a
-      # concurrent edit of the same API (and vice-versa).
       assert {:ok, _} = Agent.start_generation(api, scope, "build it")
-      assert {:ok, _} = Agent.start_edit(api, scope, "also edit it")
+      assert {:error, :agent_busy} = Agent.start_edit(api, scope, "also edit it")
     end
   end
 
@@ -197,8 +216,39 @@ defmodule Blackboex.AgentIntegrationTest do
         })
 
       assert AgentConversations.get_run!(run.id).status == :cancelled
-      assert Apis.list_pending_edit_proposals(api) == []
+      assert ArtifactProposals.list_pending_proposals(api) == []
       refute_receive {:agent_run_completed, _}, 100
+    end
+
+    test "successful edit proposal carries validation metadata for review",
+         %{user: user, org: org} do
+      api = api_fixture(%{user: user, org: org})
+      {_conv, run} = running_run(api, user, %{run_type: :edit, trigger_message: "edit it"})
+
+      {:ok, api} =
+        Apis.update_api(api, %{
+          validation_report: %{"compilation" => "pass", "tests" => "pass"}
+        })
+
+      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run.id))
+
+      :ok =
+        ChainRunner.handle_chain_success(session(run), %{
+          summary: "edited",
+          code: "def handle(p), do: p",
+          files: [
+            %{path: "/src/handler.ex", content: "def handle(p), do: p", file_type: "source"}
+          ],
+          input_tokens: 1,
+          output_tokens: 1,
+          cost_cents: 0
+        })
+
+      proposal = ArtifactProposals.get_proposal_by_run(org.id, run.id)
+      assert proposal.validation_metadata["compilation"] == "pass"
+      assert proposal.validation_metadata["tests"] == "pass"
+      assert proposal.validation_metadata["run_status"] == "completed"
+      assert Apis.get_api(org.id, api.id).generation_status == "completed"
     end
   end
 end

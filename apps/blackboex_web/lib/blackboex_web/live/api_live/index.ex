@@ -12,6 +12,7 @@ defmodule BlackboexWeb.ApiLive.Index do
   alias Blackboex.Apis.DashboardQueries
   alias Blackboex.Apis.Templates
   alias Blackboex.Policy
+  alias BlackboexWeb.ApiLive.Edit.Helpers, as: EditHelpers
   alias BlackboexWeb.ApiLive.IndexHelpers
 
   @max_description_length 10_000
@@ -261,10 +262,7 @@ defmodule BlackboexWeb.ApiLive.Index do
       {:ok, api} ->
         maybe_enqueue_generation(api, description, Map.put(scope, :organization, org))
 
-        {:noreply,
-         push_navigate(socket,
-           to: ~p"/apis/#{api.id}/edit"
-         )}
+        {:noreply, push_navigate(socket, to: edit_path(socket, api))}
 
       {:error, changeset} ->
         {:noreply, assign(socket, create_error: IndexHelpers.format_changeset_errors(changeset))}
@@ -291,10 +289,7 @@ defmodule BlackboexWeb.ApiLive.Index do
 
     case Apis.create_api_from_template(attrs, template.id) do
       {:ok, api} ->
-        {:noreply,
-         push_navigate(socket,
-           to: ~p"/apis/#{api.id}/edit"
-         )}
+        {:noreply, push_navigate(socket, to: edit_path(socket, api))}
 
       {:error, :template_not_found} ->
         {:noreply, assign(socket, create_error: "Template not found.")}
@@ -308,6 +303,12 @@ defmodule BlackboexWeb.ApiLive.Index do
 
   defp maybe_enqueue_generation(api, description, scope) do
     Blackboex.Agent.start_generation(api, scope, description)
+  end
+
+  defp edit_path(socket, api) do
+    socket.assigns
+    |> Map.put(:api, api)
+    |> EditHelpers.edit_tab_path("chat")
   end
 
   # ── Render ───────────────────────────────────────────────────────────────

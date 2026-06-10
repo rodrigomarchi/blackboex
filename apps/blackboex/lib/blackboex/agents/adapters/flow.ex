@@ -29,6 +29,7 @@ defmodule Blackboex.Agents.Adapters.Flow do
   @behaviour Blackboex.Agents.Adapter
 
   alias Blackboex.Agents.PlanGenerator
+  alias Blackboex.ArtifactProposals
   alias Blackboex.FlowAgent.DefinitionPipeline
   alias Blackboex.Flows
   alias Blackboex.Flows.Flow
@@ -99,11 +100,29 @@ defmodule Blackboex.Agents.Adapters.Flow do
 
   def apply_result(run, %{kind: :edit, definition: definition}) do
     case load_subject(run) do
-      nil ->
-        {:error, :flow_not_found}
+      nil -> {:error, :flow_not_found}
+      %Flow{} = flow -> upsert_proposal_for_run(flow, run, definition)
+    end
+  end
 
-      %Flow{} = flow ->
-        Flows.record_ai_edit(flow, definition, %{organization: %{id: run.organization_id}})
+  defp upsert_proposal_for_run(flow, run, definition) do
+    case ArtifactProposals.get_proposal_by_run(flow.organization_id, run.id) do
+      nil -> create_proposal(flow, run, definition)
+      proposal -> {:ok, %{proposal_id: proposal.id}}
+    end
+  end
+
+  defp create_proposal(flow, run, definition) do
+    attrs = %{
+      run_id: run.id,
+      created_by_id: run.user_id,
+      summary: run.trigger_message,
+      payload: %{"definition" => definition}
+    }
+
+    case ArtifactProposals.create_proposal(flow, attrs) do
+      {:ok, proposal} -> {:ok, %{proposal_id: proposal.id}}
+      {:error, reason} -> {:error, reason}
     end
   end
 

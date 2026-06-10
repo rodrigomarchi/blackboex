@@ -4,6 +4,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   use BlackboexWeb, :live_view
 
   import BlackboexWeb.ApiLive.Edit.EditorShell
+  import BlackboexWeb.Components.Editor.ArtifactReviewBar
   import BlackboexWeb.Components.Editor.FileTree
   import BlackboexWeb.Components.Editor.FileEditor
   import BlackboexWeb.Components.Shared.LlmNotConfiguredBanner
@@ -14,11 +15,13 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   alias Blackboex.Agents.Engine
   alias Blackboex.Agents.Topics
   alias Blackboex.Apis
+  alias Blackboex.ArtifactProposals
   alias Blackboex.CodeGen.DiffEngine
   alias Blackboex.Plans
   alias Blackboex.ProjectEnvVars
   alias Blackboex.Projects
   alias BlackboexWeb.ApiLive.Edit.ChatLiveHelpers, as: H
+  alias BlackboexWeb.ApiLive.Edit.Helpers, as: EditHelpers
   alias BlackboexWeb.ApiLive.Edit.Shared
 
   @command_palette_events ~w(toggle_command_palette close_panels command_palette_search
@@ -39,7 +42,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
         files = Apis.list_files_with_virtual(api)
         source_content = files_content(files, "source")
         test_content = files_content(files, "test")
-        pending_edit = load_pending_edit(api, files)
+        pending_proposal = load_pending_proposal(api, files)
 
         {llm_configured?, configure_url} = resolve_llm_context(socket.assigns.org, api)
 
@@ -47,7 +50,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
           assign(socket,
             chat_input: "",
             chat_loading: active_run_id != nil,
-            pending_edit: pending_edit,
+            pending_proposal: pending_proposal,
             plan_first: false,
             pending_plan: nil,
             streaming_tokens: "",
@@ -66,6 +69,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
             llm_configured?: llm_configured?,
             configure_url: configure_url
           )
+          |> recompute_editor_content()
 
         {:ok, socket}
 
@@ -88,7 +92,8 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
           />
         </div>
         <%!-- Code Editor (center) --%>
-        <div class="flex-1 min-w-0">
+        <div class="flex-1 min-w-0 flex flex-col">
+          <.artifact_review_bar proposal={@pending_proposal} label="API proposal ready" />
           <.file_editor
             file={@selected_file}
             live_content={@editor_live_content}
@@ -108,7 +113,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
             input={@chat_input}
             loading={@chat_loading or @generation_status in ["pending", "generating", "validating"]}
             api_id={@api.id}
-            pending_edit={@pending_edit}
             template_type={@api.template_type}
             streaming_tokens={if(@chat_loading, do: @streaming_tokens, else: "")}
             run={@current_run}
@@ -194,35 +198,41 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   end
 
   def handle_event("send_chat", %{"chat_input" => message}, socket) do
-    if socket.assigns.chat_loading do
-      {:noreply, socket}
-    else
-      do_agent_chat(socket, message)
+    cond do
+      socket.assigns.chat_loading ->
+        {:noreply, socket}
+
+      socket.assigns.pending_proposal ->
+        {:noreply,
+         put_flash(socket, :error, "Review the current proposal before sending another request.")}
+
+      true ->
+        do_agent_chat(socket, message)
     end
   end
 
-  def handle_event("accept_edit", _params, socket) do
-    case socket.assigns.pending_edit do
+  def handle_event("accept_proposal", _params, socket) do
+    case socket.assigns.pending_proposal do
       nil ->
         {:noreply, socket}
 
       %{proposal_id: proposal_id} when is_binary(proposal_id) ->
-        do_accept_edit(socket, proposal_id)
+        do_accept_proposal(socket, proposal_id)
 
-      _pending_without_proposal ->
+      _pending_without_id ->
         {:noreply, put_flash(socket, :error, "No saved proposal to apply")}
     end
   end
 
-  def handle_event("reject_edit", _params, socket) do
-    case socket.assigns.pending_edit do
+  def handle_event("reject_proposal", _params, socket) do
+    case socket.assigns.pending_proposal do
       nil ->
         {:noreply, socket}
 
       %{proposal_id: proposal_id} when is_binary(proposal_id) ->
-        do_reject_edit(socket, proposal_id)
+        do_reject_proposal(socket, proposal_id)
 
-      _pending_without_proposal ->
+      _pending_without_id ->
         {:noreply, put_flash(socket, :error, "No saved proposal to reject")}
     end
   end
@@ -269,7 +279,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     else
       {:noreply,
        assign(socket,
-         pending_edit: nil,
+         pending_proposal: nil,
          agent_events: [],
          streaming_tokens: ""
        )}
@@ -462,7 +472,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
          current_run: failed_run,
          pipeline_status: nil,
          streaming_tokens: "",
-         generation_status: refreshed_api.generation_status
+         generation_status: terminal_generation_status(refreshed_api, "failed")
        )
        |> put_flash(:error, "Agent failed: #{reason}")}
     else
@@ -543,7 +553,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
         current_run: completed_run,
         streaming_tokens: "",
         pipeline_status: nil,
-        generation_status: refreshed_api.generation_status,
+        generation_status: terminal_generation_status(refreshed_api, "completed"),
         versions: Apis.list_versions(refreshed_api.id),
         validation_report: H.restore_validation_report(refreshed_api.validation_report),
         test_summary: H.derive_test_summary(refreshed_api.validation_report),
@@ -570,7 +580,8 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   end
 
   defp shared_shell_assigns(assigns) do
-    Map.take(assigns, [
+    assigns
+    |> Map.take([
       :api,
       :versions,
       :selected_version,
@@ -581,6 +592,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
       :command_palette_query,
       :command_palette_selected
     ])
+    |> Map.put(:tab_paths, EditHelpers.edit_tab_paths(assigns))
   end
 
   defp resolve_agent_state(api_id) do
@@ -618,11 +630,18 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     {conv, active_run && active_run.id}
   end
 
-  defp do_accept_edit(socket, proposal_id) do
+  defp terminal_generation_status(api, terminal_status) do
+    case api.generation_status do
+      status when status in ["pending", "generating", "validating"] -> terminal_status
+      status -> status
+    end
+  end
+
+  defp do_accept_proposal(socket, proposal_id) do
     org_id = socket.assigns.org.id
     user_id = socket.assigns.current_scope.user.id
 
-    case Apis.accept_edit_proposal(org_id, proposal_id, %{user_id: user_id}) do
+    case ArtifactProposals.accept_proposal(org_id, proposal_id, %{user_id: user_id}) do
       {:ok, _result} ->
         refreshed_api = Apis.get_api(org_id, socket.assigns.api.id) || socket.assigns.api
         files = Apis.list_files_with_virtual(refreshed_api)
@@ -634,7 +653,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
            api: refreshed_api,
            code: files_content(files, "source"),
            test_code: files_content(files, "test"),
-           pending_edit: nil,
+           pending_proposal: nil,
            chat_loading: false,
            pipeline_status: nil,
            current_run_id: nil,
@@ -646,12 +665,12 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
            validation_report: H.restore_validation_report(refreshed_api.validation_report),
            test_summary: H.derive_test_summary(refreshed_api.validation_report)
          )
-         |> put_flash(:info, "Change applied")}
+         |> put_flash(:info, "Proposal applied")}
 
       {:error, {:terminal_state, _status}} ->
         {:noreply,
          socket
-         |> assign(pending_edit: nil)
+         |> assign(pending_proposal: nil)
          |> put_flash(:error, "This proposal was already resolved")}
 
       {:error, _reason} ->
@@ -659,22 +678,22 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     end
   end
 
-  defp do_reject_edit(socket, proposal_id) do
+  defp do_reject_proposal(socket, proposal_id) do
     org_id = socket.assigns.org.id
     user_id = socket.assigns.current_scope.user.id
 
-    case Apis.reject_edit_proposal(org_id, proposal_id, %{user_id: user_id}) do
+    case ArtifactProposals.reject_proposal(org_id, proposal_id, %{user_id: user_id}) do
       {:ok, _proposal} ->
         {:noreply,
          socket
-         |> assign(pending_edit: nil)
+         |> assign(pending_proposal: nil)
          |> assign(editor_live_content: nil)
-         |> put_flash(:info, "Change rejected")}
+         |> put_flash(:info, "Proposal rejected")}
 
       {:error, {:terminal_state, _status}} ->
         {:noreply,
          socket
-         |> assign(pending_edit: nil)
+         |> assign(pending_proposal: nil)
          |> put_flash(:error, "This proposal was already resolved")}
 
       {:error, _reason} ->
@@ -734,7 +753,8 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
       proposal ->
         {:noreply,
          socket
-         |> assign(pending_edit: proposal_to_pending_edit(proposal, socket.assigns.files))
+         |> assign(pending_proposal: proposal_to_review(proposal, socket.assigns.files))
+         |> recompute_editor_content()
          |> put_flash(:info, summary || "Code ready for review")}
 
       socket.assigns.code != "" ->
@@ -750,13 +770,13 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     end
   end
 
-  defp load_pending_edit(api, files) do
+  defp load_pending_proposal(api, files) do
     api
-    |> Apis.list_pending_edit_proposals()
+    |> ArtifactProposals.list_pending_proposals()
     |> List.first()
     |> case do
       nil -> nil
-      proposal -> proposal_to_pending_edit(proposal, files)
+      proposal -> proposal_to_review(proposal, files)
     end
   end
 
@@ -769,21 +789,21 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   defp pending_proposal_by_id(_org_id, nil), do: nil
 
   defp pending_proposal_by_id(org_id, proposal_id) do
-    case Apis.get_edit_proposal(org_id, proposal_id) do
+    case ArtifactProposals.get_proposal(org_id, proposal_id) do
       %{status: "pending"} = proposal -> proposal
       _ -> nil
     end
   end
 
   defp pending_proposal_by_run(org_id, run_id) do
-    case Apis.get_edit_proposal_by_run(org_id, run_id) do
+    case ArtifactProposals.get_proposal_by_run(org_id, run_id) do
       %{status: "pending"} = proposal -> proposal
       _ -> nil
     end
   end
 
-  defp proposal_to_pending_edit(proposal, current_files) do
-    proposed_files = Enum.map(proposal.files, &normalize_proposed_file/1)
+  defp proposal_to_review(proposal, current_files) do
+    proposed_files = Enum.map(proposal.payload["files"] || [], &normalize_proposed_file/1)
     source_code = proposed_files |> Enum.filter(&(&1.file_type == "source")) |> files_content()
     test_code = proposed_files |> Enum.filter(&(&1.file_type == "test")) |> files_content()
     primary_source = Enum.find(proposed_files, &(&1.path == "/src/handler.ex"))
@@ -800,6 +820,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
         ),
       test_diff: [],
       files_changed: files_changed_from_proposal(current_files, proposed_files),
+      summary: proposal.summary || "Agent completed",
       explanation: proposal.summary || "Agent completed",
       instruction: proposal.summary,
       validation: H.restore_validation_report(proposal.validation_metadata)
@@ -926,6 +947,14 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     assign(socket, editor_live_content: content)
   end
 
+  defp resolve_editor_content(%{chat_loading: false, pending_proposal: proposal} = assigns)
+       when not is_nil(proposal) do
+    case proposed_file_content(proposal, assigns.selected_file) do
+      nil -> nil
+      content -> content
+    end
+  end
+
   defp resolve_editor_content(%{chat_loading: false}), do: nil
 
   defp resolve_editor_content(assigns) do
@@ -954,6 +983,19 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
 
   defp selected_file_content(assigns),
     do: (assigns.selected_file && assigns.selected_file.content) || ""
+
+  defp proposed_file_content(nil, _selected_file), do: nil
+  defp proposed_file_content(_proposal, nil), do: nil
+
+  defp proposed_file_content(proposal, selected_file) do
+    proposal
+    |> Map.get(:files_changed, [])
+    |> Enum.find(&(&1.path == selected_file.path))
+    |> case do
+      nil -> nil
+      file -> file.content
+    end
+  end
 
   defp auto_select_file_for_step(socket, status)
        when status in [:generating, :compiling, :formatting, :linting] do
@@ -1008,7 +1050,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   end
 
   defp edit_tab_path(socket, tab) do
-    "/apis/#{socket.assigns.api.id}/edit/#{tab}"
+    EditHelpers.edit_tab_path(socket, tab)
   end
 
   defp get_selected_content(socket) do

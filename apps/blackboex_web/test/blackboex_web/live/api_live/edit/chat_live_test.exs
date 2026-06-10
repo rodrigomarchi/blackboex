@@ -7,6 +7,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
   alias Blackboex.AgentConversations
   alias Blackboex.Agents.KickoffWorker
   alias Blackboex.Apis
+  alias Blackboex.ArtifactProposals
   alias Blackboex.Plans
 
   setup [:register_and_log_in_user, :create_org_and_api]
@@ -23,7 +24,26 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
     :ok
   end
 
-  describe "durable edit proposals" do
+  describe "project-scoped routing" do
+    test "agent_run_started keeps the project-scoped chat route", %{
+      conn: conn,
+      org: org,
+      project: project,
+      api: api,
+      user: user
+    } do
+      path = project_chat_path(org, project, api)
+      {:ok, lv, _html} = live(conn, path)
+
+      run = running_agent_run(api, user)
+      send(lv.pid, {:agent_run_started, %{run_id: run.id, run_type: :edit}})
+
+      assert_patch(lv, path)
+      assert is_binary(render(lv))
+    end
+  end
+
+  describe "durable artifact proposals" do
     test "reloads a pending proposal after an unaccepted completed run", %{
       conn: conn,
       org: org,
@@ -31,7 +51,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
       user: user
     } do
       _proposal =
-        api_edit_proposal_fixture(api, %{
+        api_artifact_proposal_fixture(api, %{
           user_id: user.id,
           summary: "Pending durable change",
           files: [
@@ -45,7 +65,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
 
       {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
 
-      assert html =~ "Proposed Change"
+      assert html =~ "API proposal ready"
       assert html =~ "Pending durable change"
       assert html =~ "Accept"
       assert html =~ "Reject"
@@ -61,7 +81,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
       user: user
     } do
       proposal =
-        api_edit_proposal_fixture(api, %{
+        api_artifact_proposal_fixture(api, %{
           user_id: user.id,
           summary: "Reject this change",
           files: [
@@ -75,9 +95,9 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
 
       {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
 
-      render_click(lv, "reject_edit")
+      render_click(lv, "reject_proposal")
 
-      assert Apis.get_edit_proposal(org.id, proposal.id).status == "rejected"
+      assert ArtifactProposals.get_proposal(org.id, proposal.id).status == "rejected"
 
       assert Apis.get_file(api.id, "/src/handler.ex").content ==
                "def handle(_), do: %{version: 1}"
@@ -87,7 +107,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
       html = render(lv)
       refute html =~ "Accept"
       refute html =~ "Reject"
-      assert html =~ "Change rejected"
+      assert html =~ "Proposal rejected"
     end
 
     test "accept applies the proposed files exactly once", %{
@@ -97,7 +117,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
       user: user
     } do
       _proposal =
-        api_edit_proposal_fixture(api, %{
+        api_artifact_proposal_fixture(api, %{
           user_id: user.id,
           summary: "Accept this change",
           files: [
@@ -112,8 +132,8 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
 
       {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
 
-      render_click(lv, "accept_edit")
-      render_click(lv, "accept_edit")
+      render_click(lv, "accept_proposal")
+      render_click(lv, "accept_proposal")
 
       assert Apis.get_file(api.id, "/src/handler.ex").content ==
                "def handle(_), do: %{version: 2}"
@@ -123,7 +143,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
       html = render(lv)
       refute html =~ "Accept"
       refute html =~ "Reject"
-      assert html =~ "Change applied"
+      assert html =~ "Proposal applied"
     end
   end
 
@@ -285,7 +305,19 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
     end
   end
 
+  defp project_chat_path(org, project, api) do
+    ~p"/orgs/#{org.slug}/projects/#{project.slug}/apis/#{api.slug}/edit/chat"
+  end
+
   defp start_agent_run(lv, api, user) do
+    run = running_agent_run(api, user)
+
+    send(lv.pid, {:agent_run_started, %{run_id: run.id, run_type: :edit}})
+    render(lv)
+    run
+  end
+
+  defp running_agent_run(api, user) do
     {:ok, conversation} =
       AgentConversations.get_or_create_active_conversation(%{
         type: :api,
@@ -307,9 +339,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
       })
 
     {:ok, run} = AgentConversations.mark_run_running(run)
-
-    send(lv.pid, {:agent_run_started, %{run_id: run.id, run_type: :edit}})
-    render(lv)
     run
   end
 end

@@ -17,6 +17,7 @@ defmodule Blackboex.Agents.Adapters.Page do
   @behaviour Blackboex.Agents.Adapter
 
   alias Blackboex.Agents.PlanGenerator
+  alias Blackboex.ArtifactProposals
   alias Blackboex.PageAgent.ContentPipeline
   alias Blackboex.Pages
   alias Blackboex.Pages.Page
@@ -67,11 +68,29 @@ defmodule Blackboex.Agents.Adapters.Page do
   @impl true
   def apply_result(run, %{content: content}) do
     case load_subject(run) do
-      nil ->
-        {:error, :page_not_found}
+      nil -> {:error, :page_not_found}
+      %Page{} = page -> upsert_proposal_for_run(page, run, content)
+    end
+  end
 
-      %Page{} = page ->
-        Pages.record_ai_edit(page, content, %{organization: %{id: run.organization_id}})
+  defp upsert_proposal_for_run(page, run, content) do
+    case ArtifactProposals.get_proposal_by_run(page.organization_id, run.id) do
+      nil -> create_proposal(page, run, content)
+      proposal -> {:ok, %{proposal_id: proposal.id}}
+    end
+  end
+
+  defp create_proposal(page, run, content) do
+    attrs = %{
+      run_id: run.id,
+      created_by_id: run.user_id,
+      summary: run.trigger_message,
+      payload: %{"content" => content}
+    }
+
+    case ArtifactProposals.create_proposal(page, attrs) do
+      {:ok, proposal} -> {:ok, %{proposal_id: proposal.id}}
+      {:error, reason} -> {:error, reason}
     end
   end
 
@@ -102,11 +121,15 @@ defmodule Blackboex.Agents.Adapters.Page do
   #   :inside_fence — emitting content as `kind: :content` until the close.
   #   :after_fence  — closing fence seen; further tokens (e.g. Summary:) ignored.
 
-  @open_fence ~r/(?:^|\n)(?:~~~|```)(?:markdown|md)?\s*\n/
-  @close_fence ~r/(?:^|\n)(?:~~~|```)(?:$|\n)/
+  @open_fence ~r/(?:^|\n)(~~~|```)(?:markdown|md)?\s*\n/
+  @close_fences %{
+    "~~~" => ~r/(?:^|\n)~~~(?:$|\n)/,
+    "```" => ~r/(?:^|\n)```(?:$|\n)/
+  }
 
   @impl true
-  def initial_stream_state, do: %{accum: "", mode: :before_fence, flush: "", emitted: 0}
+  def initial_stream_state,
+    do: %{accum: "", mode: :before_fence, flush: "", emitted: 0, fence: nil}
 
   @impl true
   def parse_stream_chunk(state, token) do
@@ -128,11 +151,18 @@ defmodule Blackboex.Agents.Adapters.Page do
 
   defp try_open_fence(state) do
     case Regex.run(@open_fence, state.accum, return: :index) do
-      [{start, len}] ->
+      [{start, len}, {fence_start, fence_len}] ->
         content_start = start + len
+        fence = binary_slice_safe(state.accum, fence_start, fence_len)
+
         # Re-enter inside-fence handling so a close fence arriving in the same
         # token transitions to :after_fence instead of leaking later tokens.
-        try_continue_or_close(%{state | mode: :inside_fence, emitted: content_start})
+        try_continue_or_close(%{
+          state
+          | mode: :inside_fence,
+            emitted: content_start,
+            fence: fence
+        })
 
       nil ->
         {[], state}
@@ -142,7 +172,7 @@ defmodule Blackboex.Agents.Adapters.Page do
   defp try_continue_or_close(state) do
     rest = binary_slice_safe(state.accum, state.emitted)
 
-    case find_close_fence(rest) do
+    case find_close_fence(rest, state.fence) do
       nil ->
         emit_pending(state)
 
@@ -153,8 +183,8 @@ defmodule Blackboex.Agents.Adapters.Page do
     end
   end
 
-  defp find_close_fence(rest) do
-    case Regex.run(@close_fence, rest, return: :index) do
+  defp find_close_fence(rest, fence) do
+    case Regex.run(Map.fetch!(@close_fences, fence), rest, return: :index) do
       [{pos, _len}] ->
         newline_offset = if binary_slice_safe(rest, pos, 1) == "\n", do: 1, else: 0
         {pos + newline_offset, 3}

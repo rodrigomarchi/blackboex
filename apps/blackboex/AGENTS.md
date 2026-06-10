@@ -12,7 +12,8 @@ Each context has its own AGENTS.md — **read it before generating code in that 
 | **Organizations** | `Blackboex.Organizations` | Organization, Membership, Invitation | `OrganizationQueries` |
 | **Settings** | `Blackboex.Settings` | InstanceSetting | — |
 | **Onboarding** | `Blackboex.Onboarding` | — | — |
-| **Apis** | `Blackboex.Apis` | Api, ApiKey, ApiVersion, ApiFile, ApiEditProposal | `ApiQueries`, `FileQueries`, `VersionQueries`, `ApiEditProposalQueries` |
+| **Apis** | `Blackboex.Apis` | Api, ApiKey, ApiVersion, ApiFile | `ApiQueries`, `FileQueries`, `VersionQueries` |
+| **ArtifactProposals** | `Blackboex.ArtifactProposals` | ArtifactProposal | `ArtifactProposalQueries` |
 | **Flows** | `Blackboex.Flows` | Flow | `FlowQueries` |
 | **FlowExecutions** | `Blackboex.FlowExecutions` | FlowExecution, NodeExecution | `FlowExecutionQueries` |
 | **ProjectEnvVars** | `Blackboex.ProjectEnvVars` | ProjectEnvVar | `ProjectEnvVarQueries` |
@@ -71,8 +72,12 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 - `publish/2`, `unpublish/1` — lifecycle transitions
 - `create_version/2`, `rollback_to_version/3`, `list_versions/1`
 - `list_files/1`, `create_file/2`, `update_file_content/3`, `upsert_files/3`
-- `create_edit_proposal/2`, `get_edit_proposal/2`, `accept_edit_proposal/3`, `reject_edit_proposal/3` — durable review/apply flow for API AI edit output
 - **Removed from Apis:** `start_agent_generation/3`, `start_agent_edit/3` → now in `Agent` facade
+
+### ArtifactProposals
+- `create_proposal/2`, `get_proposal/2`, `get_proposal_by_run/2`, `list_pending_proposals/1`
+- `update_proposal_payload/4` — edit the pending draft without changing the live artifact
+- `accept_proposal/3`, `reject_proposal/3` — single review/apply flow for api/flow/page/playground agent output
 
 ### Samples
 - `Blackboex.Samples.Manifest` is the single source of truth for platform samples/templates.
@@ -80,8 +85,8 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 - Managed sample records carry `sample_uuid`; sync updates by this stable identity.
 
 ### Agent
-- `Agent.start_generation/3` — `(Api.t(), scope, message)`, validates scope/message and enqueues AI code generation
-- `Agent.start_edit/3` — `(Api.t(), scope, instruction)`, validates scope/message and enqueues AI code editing
+- `Agent.start_generation/3` — compatibility alias for the API change flow; enqueues the same `:edit` run as `start_edit/3`
+- `Agent.start_edit/3` — `(Api.t(), scope, instruction)`, validates scope/message and enqueues the unified API change agent
 
 ### Conversations
 - `get_or_create_conversation/3` — race-safe lazy API conversation creation

@@ -54,7 +54,8 @@ infra/                — Docker, deployment
 
 - `apps/blackboex/AGENTS.md` — Domain contexts, public APIs, invariants
 - `apps/blackboex/lib/blackboex/accounts/AGENTS.md` — Auth, Scope, UserToken, UserQueries
-- `apps/blackboex/lib/blackboex/apis/AGENTS.md` — Core entity, sub-contexts, lifecycle, edit proposals, Registry
+- `apps/blackboex/lib/blackboex/apis/AGENTS.md` — Core API entity, files, versions, lifecycle, Registry
+- `apps/blackboex/lib/blackboex/artifact_proposals/AGENTS.md` — Unified draft→review→accept proposals for api/flow/page/playground outputs
 - `apps/blackboex/lib/blackboex/flows/AGENTS.md` — Visual workflow flows, Drawflow editor, CRUD
 - `apps/blackboex/lib/blackboex/agent/AGENTS.md` — AI agent facade, Pipeline.*, Session.*
 - `apps/blackboex/lib/blackboex/agents/AGENTS.md` — Unified agent runtime (Engine/Session/ChainRunner/adapters) + optional planning mode (PlanGenerator)
@@ -122,9 +123,9 @@ make e2e.browser.headless  # Browser E2E (Playwright) on MIX_ENV=e2e
 ## Inter-Context Dependencies
 
 ```
-Agent ──→ CodeGen, LLM, Conversations, Apis, Testing, Docs
+Agent ──→ CodeGen, LLM, Conversations, ArtifactProposals, Apis, Testing, Docs
 CodeGen ──→ LLM
-Apis ──→ CodeGen.Compiler, Audit, Conversations (edit proposal run validation)
+ArtifactProposals ──→ Apis, Flows, Pages, Playgrounds, CodeGen.Compiler, Conversations
 Accounts ──→ Organizations (creates personal org on registration)
 ```
 
@@ -135,6 +136,8 @@ A first-run setup wizard at `/setup` (`apps/blackboex_web/lib/blackboex_web/live
 ## Key Data Flows
 
 **1. Agent Generation:** Scoped user message → `Agent.start_generation/3` → Oban `KickoffWorker` → `Agent.Session` GenServer → `Agent.Pipeline.*` (2-4 LLM calls) → `Conversations` event persistence → PubSub broadcast → LiveView update
+
+**1b. Artifact Review:** Completed api/flow/page/playground agent output → `ArtifactProposals.create_proposal/2` → LiveView shows the draft in the primary editor/canvas shell → user edits the draft payload in place → `accept_proposal/3` applies to the owning context or `reject_proposal/3` leaves persisted artifact state unchanged
 
 **2. API Invocation:** HTTP `POST /api/*` → `DynamicApiRouter` → `ApiAuth` (key verification) → `RateLimiter` (4 layers) → Sandbox execution → JSON response
 

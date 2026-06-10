@@ -11,7 +11,7 @@ facade, the multi-file `CodePipeline` (+ `Pipeline.*`), `FixPrompts`, and
 
 ```
 Agent.start_generation/3 | start_edit/3            ← public facade (returns {:ok, api_id})
-  └─→ Agents.Engine.start(Adapters.Api, api, scope, msg, run_type: :generation|:edit)
+  └─→ Agents.Engine.start(Adapters.Api, api, scope, msg, run_type: :edit)
         └─→ Oban Agents.KickoffWorker (queue: :agents, unique: [keys: [:subject_id], period: 30])
               ├─→ AgentConversations.get_or_create_active_conversation(%{type: :api, ...})
               ├─→ AgentConversations.create_run + initial :user_message event
@@ -19,7 +19,7 @@ Agent.start_generation/3 | start_edit/3            ← public facade (returns {:
               └─→ Agents.Session → Agents.ChainRunner → Adapters.Api
                     ├─ run_pipeline/3  → CodePipeline (plan→generate→format→compile→lint→test→docs)
                     │                     wired through Adapters.Api.PipelineBridge (rich events)
-                    └─ apply_result/2  → upsert ApiFiles + ApiVersion (generation) OR ApiEditProposal (edit)
+                    └─ apply_result/2  → ArtifactProposal draft for user review
 ```
 
 Persistence is `Blackboex.AgentConversations` (`agent_conversations`/`agent_runs`/
@@ -33,20 +33,22 @@ Agent.start_edit(Api.t(), scope, instruction) :: {:ok, api_id} | {:error, term()
 Agent.start_plan(Api.t(), scope, message, :generation | :edit) :: {:ok, api_id} | {:error, term()}
 ```
 
-Thin delegation to `Agents.Engine.start/5` with `run_type:` (generate-vs-edit is an
-explicit caller choice, NOT derived from subject state). On a successful generation
-enqueue the facade flips `Api.generation_status` to `"generating"` so the editor
-reflects in-flight work immediately. Message validation (`:invalid_message`,
+Thin delegation to `Agents.Engine.start/5` with `run_type: :edit`.
+`start_generation/3` is a compatibility alias for the same API change flow.
+The adapter reads the current files (including scaffold placeholders), plans the
+target multi-file artifact, rewrites it as needed, validates it, and creates a
+reviewable `ArtifactProposal`. On a successful agent enqueue the facade flips
+`Api.generation_status` to `"generating"` so the editor reflects in-flight work
+immediately. Message validation (`:invalid_message`,
 `:empty_message`, `:message_too_long`), authorization, and `:agent_busy` dedup live
 in the Engine + `Adapters.Api.authorize/3` + the worker's unique constraint.
 
 **Plan-first (`start_plan/4`):** opt-in "plan before implement" — `Engine.start`
 with `mode: :plan` drafts a reviewable `Plan` (subject `:api`) via the adapter's
 `plan_pipeline/3` + `Agents.PlanGenerator`, WITHOUT touching the API.
-`run_type` (`:edit`/`:generation`) is stashed in the plan run's `input` so
-`Engine.approve_and_execute/4` runs the right kind on approval (the API's
-generate-vs-edit is explicit, unlike flow/page/playground which derive it). No
-`generation_status` flip while planning. UI: the editor `ChatPanel` renders the
+The approval run always executes through `:edit`; the optional `run_type`
+argument is retained only for compatibility. No `generation_status` flip while
+planning. UI: the editor `ChatPanel` renders the
 shared `<.plan_review_card>` + `<.plan_first_toggle>` (see
 `agents/AGENTS.md` → "Planning mode").
 
@@ -54,16 +56,18 @@ shared `<.plan_review_card>` + `<.plan_first_toggle>` (see
 
 The API-specific behaviour for the generic runtime (see `lib/blackboex/agents/`):
 
-- `subject_type/0` → `:api`; `authorize/3` (org match); `load_subject/1`; `build_run_args/3` (`run_type` from opts).
-- `run_pipeline/3` — runs the reused `CodePipeline` (generation or multi-file edit),
-  wiring `PipelineBridge.build_broadcast_fn/1` + `build_token_callback/1`. Flattens the
-  pipeline's nested `:usage` to top-level `:input_tokens`/`:output_tokens`/`:cost_cents`.
-- `apply_result/2` — multi-entity persistence. **Generation:** `Apis.upsert_files` +
-  `update_api` + (when complete) `Apis.create_version` + `SchemaRegistration`. **Edit:**
-  creates a pending `ApiEditProposal` (NOT applied — awaits user acceptance). Returns a
-  plain map (`status`/`code`/`test_code` + `api_version_id` or `proposal_id`) that the
-  generic `ChainRunner` merges into the run `output`, completion columns, and the
-  `:agent_run_completed` broadcast.
+- `subject_type/0` → `:api`; `authorize/3` (org match); `load_subject/1`; `build_run_args/3` (always `:edit`).
+- `run_pipeline/3` — runs the reused planned `CodePipeline` change flow,
+  wiring `PipelineBridge.build_broadcast_fn/1` + `build_token_callback/1`.
+  It loads current source/test files and passes them as context; blank APIs and
+  APIs with scaffold files use the same path.
+  Flattens the pipeline's nested `:usage` to top-level
+  `:input_tokens`/`:output_tokens`/`:cost_cents`.
+- `apply_result/2` — creates a pending `ArtifactProposal` for API agent
+  output. Files, versions, schema registration, and published runtime changes happen only
+  when the user accepts the proposal from the main editor shell. Returns a plain map
+  (`status`/`code`/`test_code` + `proposal_id`) that the generic `ChainRunner` merges
+  into the run `output`, completion columns, and the `:agent_run_completed` broadcast.
 - `on_failure/2` — flips `Api.generation_status` to `"failed"` + writes `generation_error`
   and `validation_report["overall"] = "fail"`.
 
@@ -73,7 +77,7 @@ Ports the old `Session.{StreamManager,EventTranslator}` onto the unified runtime
 Translates the pipeline's step/file event stream into (a) persisted `AgentEvent`s
 (`:tool_call`/`:tool_result`, using the tool_* columns) and (b) the rich PubSub tuples
 the editor LiveView consumes, on the unified **run topic**. Also incrementally writes
-`Api.validation_report` (generation only). It emits `:agent_action`/`:tool_result`
+`Api.validation_report` for the proposal being generated. It emits `:agent_action`/`:tool_result`
 (not `:step_*`), plus `:file_started`/`:file_completed`/`:manifest_ready`/`:agent_streaming`.
 
 ## Pipeline Sub-Modules (`Agent.Pipeline.*`) — reused unchanged
@@ -93,11 +97,11 @@ the editor LiveView consumes, on the unified **run topic**. Also incrementally w
 Pipeline failure broadcasts and run-facing errors must use stable generic messages for
 internal/provider failures. Keep raw technical detail in sanitized logs only.
 
-## `Session.SchemaRegistration` — reused unchanged
+## Runtime Registration
 
-Schema extraction + `Api` update after a successful generation submission. Called by
-`Adapters.Api.apply_result/2` (generation, completed only). It is the only surviving
-`Agent.Session.*` module; the rest were deleted with the old runtime.
+`Adapters.Api.apply_result/2` does not mutate live `ApiFile` rows. It creates an
+`ArtifactProposal`; file upsert, version creation, compilation status, and runtime
+registration happen inside `ArtifactProposals.accept_proposal/3`.
 
 ## Tools
 
@@ -145,12 +149,14 @@ Schema extraction + `Api` update after a successful generation submission. Calle
 
 ## Gotchas
 
-1. **generate-vs-edit is explicit** — the facade passes `run_type:`; never infer it from
-   whether the API already has code.
-2. **Edit proposal invariant** — edit completion creates a durable **pending**
-   `ApiEditProposal`; files, versions, schema registration, and published behaviour change
-   only on acceptance. Streaming events (`manifest_ready`/`file_started`/`file_completed`)
-   are UI-only, carry `run_id`, and must not write `ApiFile` rows.
+1. **One API change flow** — blank APIs, scaffolded APIs, and existing APIs all run
+   as `:edit`. The current files are context; the pipeline plans and rewrites the
+   target artifact instead of diff-editing placeholders.
+2. **Artifact proposal invariant** — API agent completion creates a durable
+   **pending** `ArtifactProposal`; files, versions, schema registration, and published
+   behaviour change only on acceptance. Streaming events (`manifest_ready`/
+   `file_started`/`file_completed`) are UI-only, carry `run_id`, and must not write
+   `ApiFile` rows.
 3. **Cancellation safety** — the generic `ChainRunner` skips `apply_result` for terminal
    (`:cancelled`) runs, so a late edit success cannot create a proposal post-cancel.
 4. **LLM wrapper required** — pipeline steps call through `Blackboex.LLM.Operation` so

@@ -139,43 +139,6 @@ defmodule Blackboex.Apis do
   defdelegate get_source_for_compilation(api_id), to: Blackboex.Apis.Files
   defdelegate get_tests_for_running(api_id), to: Blackboex.Apis.Files
 
-  # ── Edit Proposals ─────────────────────────────────────────
-
-  @spec create_edit_proposal(Api.t(), map()) ::
-          {:ok, Blackboex.Apis.ApiEditProposal.t()}
-          | {:error, Ecto.Changeset.t() | :run_not_found | :run_scope_mismatch}
-  defdelegate create_edit_proposal(api, attrs), to: Blackboex.Apis.EditProposals
-
-  @spec get_edit_proposal(Ecto.UUID.t(), Ecto.UUID.t()) ::
-          Blackboex.Apis.ApiEditProposal.t() | nil
-  defdelegate get_edit_proposal(organization_id, proposal_id), to: Blackboex.Apis.EditProposals
-
-  @spec get_edit_proposal_by_run(Ecto.UUID.t(), Ecto.UUID.t()) ::
-          Blackboex.Apis.ApiEditProposal.t() | nil
-  defdelegate get_edit_proposal_by_run(organization_id, run_id),
-    to: Blackboex.Apis.EditProposals
-
-  @spec list_pending_edit_proposals(Api.t()) :: [Blackboex.Apis.ApiEditProposal.t()]
-  defdelegate list_pending_edit_proposals(api), to: Blackboex.Apis.EditProposals
-
-  @spec accept_edit_proposal(Ecto.UUID.t(), Ecto.UUID.t(), map()) ::
-          {:ok, Blackboex.Apis.EditProposals.accept_result()}
-          | {:error,
-             :not_found
-             | :forbidden
-             | :compilation_failed
-             | :runtime_registration_failed
-             | {:terminal_state, String.t()}
-             | term()}
-  defdelegate accept_edit_proposal(organization_id, proposal_id, opts \\ %{}),
-    to: Blackboex.Apis.EditProposals
-
-  @spec reject_edit_proposal(Ecto.UUID.t(), Ecto.UUID.t(), map()) ::
-          {:ok, Blackboex.Apis.ApiEditProposal.t()}
-          | {:error, :not_found | :forbidden | {:terminal_state, String.t()} | term()}
-  defdelegate reject_edit_proposal(organization_id, proposal_id, opts \\ %{}),
-    to: Blackboex.Apis.EditProposals
-
   # ── Versions ────────────────────────────────────────────────
 
   defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions

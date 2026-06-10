@@ -8,6 +8,7 @@ defmodule BlackboexWeb.PageLive.Edit do
   require Logger
 
   import BlackboexWeb.Components.Badge
+  import BlackboexWeb.Components.Editor.ArtifactReviewBar
   import BlackboexWeb.Components.Editor.AgentChat
   import BlackboexWeb.Components.Editor.SaveIndicator
   import BlackboexWeb.Components.Shared.TiptapEditorField
@@ -15,6 +16,7 @@ defmodule BlackboexWeb.PageLive.Edit do
   alias Blackboex.AgentConversations
   alias Blackboex.Agents.Engine
   alias Blackboex.Agents.Topics
+  alias Blackboex.ArtifactProposals
   alias Blackboex.PageAgent
   alias Blackboex.Pages
   alias Blackboex.Plans
@@ -36,6 +38,8 @@ defmodule BlackboexWeb.PageLive.Edit do
          |> push_navigate(to: project_path(socket.assigns.current_scope, "/pages"))}
 
       page ->
+        pending_proposal = load_pending_proposal(page)
+        page = page_with_pending_payload(page, pending_proposal)
         chat_messages = load_chat_messages(page.id)
 
         if connected?(socket) do
@@ -55,6 +59,7 @@ defmodule BlackboexWeb.PageLive.Edit do
            chat_slow_timer: nil,
            current_run_id: nil,
            current_stream: nil,
+           pending_proposal: pending_proposal,
            plan_first: false,
            pending_plan: nil,
            llm_configured?: llm_configured?(project.id),
@@ -117,6 +122,7 @@ defmodule BlackboexWeb.PageLive.Edit do
         </div>
 
         <%!-- WYSIWYG editor --%>
+        <.artifact_review_bar proposal={@pending_proposal} label="Page proposal ready" />
         <div class="flex-1 px-8 py-2 overflow-y-auto">
           <.tiptap_editor_field
             id="page-tiptap-editor"
@@ -162,15 +168,10 @@ defmodule BlackboexWeb.PageLive.Edit do
 
   @impl true
   def handle_event("update_content", %{"value" => content}, socket) do
-    page = socket.assigns.page
-    socket = assign(socket, save_status: :saving)
-
-    case Pages.update_page(page, %{content: content}) do
-      {:ok, updated_page} ->
-        {:noreply, assign(socket, page: updated_page, save_status: :saved)}
-
-      {:error, _changeset} ->
-        {:noreply, assign(socket, save_status: :unsaved)}
+    if socket.assigns.pending_proposal do
+      update_pending_page_proposal(socket, content)
+    else
+      persist_page_content(socket, content)
     end
   end
 
@@ -232,9 +233,18 @@ defmodule BlackboexWeb.PageLive.Edit do
     message = String.trim(message)
 
     cond do
-      message == "" -> {:noreply, socket}
-      socket.assigns.chat_loading -> {:noreply, socket}
-      true -> dispatch_send_chat(socket, message)
+      message == "" ->
+        {:noreply, socket}
+
+      socket.assigns.chat_loading ->
+        {:noreply, socket}
+
+      socket.assigns.pending_proposal ->
+        {:noreply,
+         put_flash(socket, :error, "Review the current proposal before sending another request.")}
+
+      true ->
+        dispatch_send_chat(socket, message)
     end
   end
 
@@ -271,6 +281,56 @@ defmodule BlackboexWeb.PageLive.Edit do
     end
 
     {:noreply, assign(socket, pending_plan: nil)}
+  end
+
+  @impl true
+  def handle_event("accept_proposal", _params, socket) do
+    case socket.assigns.pending_proposal do
+      %{proposal_id: proposal_id} ->
+        scope = socket.assigns.current_scope
+
+        case ArtifactProposals.accept_proposal(scope.organization.id, proposal_id, %{
+               user_id: scope.user.id
+             }) do
+          {:ok, %{page: page}} ->
+            {:noreply,
+             socket
+             |> assign(page: page, form: to_form(Pages.change_page(page)), pending_proposal: nil)
+             |> put_flash(:info, "Proposal applied.")}
+
+          {:error, _reason} ->
+            {:noreply, put_flash(socket, :error, "Could not apply proposal.")}
+        end
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
+  @impl true
+  def handle_event("reject_proposal", _params, socket) do
+    case socket.assigns.pending_proposal do
+      %{proposal_id: proposal_id} ->
+        scope = socket.assigns.current_scope
+
+        case ArtifactProposals.reject_proposal(scope.organization.id, proposal_id, %{
+               user_id: scope.user.id
+             }) do
+          {:ok, _proposal} ->
+            page = Pages.get_page(scope.project.id, socket.assigns.page.id) || socket.assigns.page
+
+            {:noreply,
+             socket
+             |> assign(page: page, form: to_form(Pages.change_page(page)), pending_proposal: nil)
+             |> put_flash(:info, "Proposal rejected.")}
+
+          {:error, _reason} ->
+            {:noreply, put_flash(socket, :error, "Could not reject proposal.")}
+        end
+
+      _ ->
+        {:noreply, socket}
+    end
   end
 
   @impl true
@@ -379,7 +439,8 @@ defmodule BlackboexWeb.PageLive.Edit do
 
   @impl true
   def handle_info(
-        {:agent_run_completed, %{run_id: run_id, result: %{content: content, summary: summary}}},
+        {:agent_run_completed,
+         %{run_id: run_id, result: %{content: content, summary: summary} = result}},
         socket
       ) do
     if socket.assigns.current_run_id == run_id do
@@ -388,10 +449,12 @@ defmodule BlackboexWeb.PageLive.Edit do
       page = Pages.get_page(project.id, socket.assigns.page.id) || socket.assigns.page
       page = %{page | content: content}
       assistant_msg = %{role: "assistant", content: summary, run_id: run_id}
+      pending_proposal = completed_proposal(socket, result)
 
       {:noreply,
        assign(socket,
          page: page,
+         pending_proposal: pending_proposal,
          chat_loading: false,
          chat_slow_timer: nil,
          current_run_id: nil,
@@ -448,6 +511,43 @@ defmodule BlackboexWeb.PageLive.Edit do
 
   # ── Private ────────────────────────────────────────────────
 
+  defp persist_page_content(socket, content) do
+    page = socket.assigns.page
+    socket = assign(socket, save_status: :saving)
+
+    case Pages.update_page(page, %{content: content}) do
+      {:ok, updated_page} ->
+        {:noreply, assign(socket, page: updated_page, save_status: :saved)}
+
+      {:error, _changeset} ->
+        {:noreply, assign(socket, save_status: :unsaved)}
+    end
+  end
+
+  defp update_pending_page_proposal(socket, content) do
+    proposal_id = socket.assigns.pending_proposal.proposal_id
+    org_id = socket.assigns.current_scope.organization.id
+    user_id = socket.assigns.current_scope.user.id
+
+    case ArtifactProposals.update_proposal_payload(
+           org_id,
+           proposal_id,
+           %{"content" => content},
+           %{user_id: user_id}
+         ) do
+      {:ok, proposal} ->
+        {:noreply,
+         assign(socket,
+           page: %{socket.assigns.page | content: content},
+           pending_proposal: proposal_to_review(proposal),
+           save_status: :saved
+         )}
+
+      {:error, _reason} ->
+        {:noreply, assign(socket, save_status: :unsaved)}
+    end
+  end
+
   defp page_subject(page) do
     %{
       type: :page,
@@ -470,6 +570,42 @@ defmodule BlackboexWeb.PageLive.Edit do
     do: [%{role: "assistant", content: content || "", timestamp: ts}]
 
   defp event_to_message(_), do: []
+
+  defp load_pending_proposal(page) do
+    page
+    |> ArtifactProposals.list_pending_proposals()
+    |> List.first()
+    |> case do
+      nil -> nil
+      proposal -> proposal_to_review(proposal)
+    end
+  end
+
+  defp completed_proposal(socket, result) do
+    proposal_id = result[:proposal_id] || result["proposal_id"]
+
+    case proposal_id &&
+           ArtifactProposals.get_proposal(
+             socket.assigns.current_scope.organization.id,
+             proposal_id
+           ) do
+      %{status: "pending"} = proposal -> proposal_to_review(proposal)
+      _ -> nil
+    end
+  end
+
+  defp page_with_pending_payload(page, nil), do: page
+
+  defp page_with_pending_payload(page, proposal),
+    do: %{page | content: proposal.payload["content"]}
+
+  defp proposal_to_review(proposal) do
+    %{
+      proposal_id: proposal.id,
+      summary: proposal.summary,
+      payload: proposal.payload
+    }
+  end
 
   defp cancel_chat_slow_timer(%{assigns: %{chat_slow_timer: nil}}), do: :ok
   defp cancel_chat_slow_timer(%{assigns: %{chat_slow_timer: ref}}), do: Process.cancel_timer(ref)

@@ -66,10 +66,11 @@ defmodule Blackboex.Apis.Files do
     end)
   end
 
-  @spec update_file_content(ApiFile.t(), String.t(), map()) ::
+  @spec update_file_content(ApiFile.t(), String.t() | nil, map()) ::
           {:ok, ApiFile.t()} | {:error, Ecto.Changeset.t()}
   def update_file_content(%ApiFile{} = file, new_content, opts \\ %{}) do
-    old_content = file.content
+    old_content = file.content || ""
+    new_content = normalize_content(new_content)
 
     Repo.transaction(fn ->
       updated_file =
@@ -77,12 +78,12 @@ defmodule Blackboex.Apis.Files do
         |> Ecto.Changeset.change(content: new_content)
         |> Repo.update!()
 
-      diff = if old_content, do: DiffEngine.compute_diff(old_content, new_content), else: nil
+      diff = DiffEngine.compute_diff(old_content, new_content)
 
       create_revision(
         file,
         new_content,
-        diff && DiffEngine.format_diff_summary(diff),
+        DiffEngine.format_diff_summary(diff),
         opts[:source] || "manual_edit",
         opts[:message],
         opts[:created_by_id]
@@ -188,7 +189,7 @@ defmodule Blackboex.Apis.Files do
     %ApiFileRevision{}
     |> ApiFileRevision.changeset(%{
       api_file_id: file.id,
-      content: content,
+      content: normalize_content(content),
       diff: diff,
       source: source,
       message: message,
@@ -200,7 +201,7 @@ defmodule Blackboex.Apis.Files do
 
   defp upsert_single_file(api, file_map, opts) do
     path = file_map[:path] || file_map["path"]
-    content = file_map[:content] || file_map["content"]
+    content = normalize_content(file_map[:content] || file_map["content"])
     file_type = file_map[:file_type] || file_map["file_type"] || infer_file_type(path)
     source = opts[:source] || "generation"
 
@@ -228,4 +229,7 @@ defmodule Blackboex.Apis.Files do
         file
     end
   end
+
+  defp normalize_content(nil), do: ""
+  defp normalize_content(content) when is_binary(content), do: content
 end

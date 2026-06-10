@@ -4,7 +4,9 @@ defmodule Blackboex.ApisFixtures do
   """
 
   alias Blackboex.Apis
-  alias Blackboex.Apis.{ApiEditProposal, ApiKey, InvocationLog, MetricRollup}
+  alias Blackboex.Apis.{ApiKey, InvocationLog, MetricRollup}
+  alias Blackboex.ArtifactProposals
+  alias Blackboex.ArtifactProposals.ArtifactProposal
   alias Blackboex.Repo
 
   @doc """
@@ -98,55 +100,67 @@ defmodule Blackboex.ApisFixtures do
   end
 
   @doc """
-  Creates an API edit proposal for the given API.
+  Creates an artifact proposal for the given API.
 
   Provide `:run` or the fixture will create an edit run in the API's conversation.
   """
-  @spec api_edit_proposal_fixture(Blackboex.Apis.Api.t(), map()) :: ApiEditProposal.t()
-  def api_edit_proposal_fixture(api, attrs \\ %{}) do
-    user_id = attrs[:created_by_id] || attrs[:user_id] || api.user_id
-
-    conversation =
-      attrs[:conversation] ||
-        get_or_create_api_conversation(api)
-
-    run =
-      attrs[:run] ||
-        Blackboex.AgentConversationsFixtures.agent_run_fixture(%{
-          conversation: conversation,
-          subject_type: :api,
-          subject_id: api.id,
-          organization_id: api.organization_id,
-          project_id: api.project_id,
-          user_id: user_id,
-          run_type: :edit,
-          trigger_message: attrs[:summary] || "Edit API"
-        })
-
-    known_keys = [:conversation, :run, :user_id]
-    extra = Map.drop(attrs, known_keys)
+  @spec api_artifact_proposal_fixture(Blackboex.Apis.Api.t(), map()) :: ArtifactProposal.t()
+  def api_artifact_proposal_fixture(api, attrs \\ %{}) do
+    user_id = api_proposal_user_id(api, attrs)
+    run = api_proposal_run(api, attrs, user_id)
 
     {:ok, proposal} =
-      Apis.create_edit_proposal(
-        api,
-        Map.merge(
-          %{
-            run_id: run.id,
-            created_by_id: user_id,
-            summary: "Generated edit proposal",
-            files: [
-              %{
-                path: "/src/handler.ex",
-                content: "def handle(_), do: %{ok: true}",
-                file_type: "source"
-              }
-            ]
-          },
-          extra
-        )
-      )
+      ArtifactProposals.create_proposal(api, api_proposal_attrs(api, attrs, run, user_id))
 
     proposal
+  end
+
+  defp api_proposal_user_id(api, attrs) do
+    attrs[:created_by_id] || attrs[:user_id] || api.user_id
+  end
+
+  defp api_proposal_run(_api, %{run: run}, _user_id), do: run
+
+  defp api_proposal_run(api, attrs, user_id) do
+    conversation = attrs[:conversation] || get_or_create_api_conversation(api)
+
+    Blackboex.AgentConversationsFixtures.agent_run_fixture(%{
+      conversation: conversation,
+      subject_type: :api,
+      subject_id: api.id,
+      organization_id: api.organization_id,
+      project_id: api.project_id,
+      user_id: user_id,
+      run_type: :edit,
+      trigger_message: attrs[:summary] || "Edit API"
+    })
+  end
+
+  defp api_proposal_attrs(_api, attrs, run, user_id) do
+    extra = Map.drop(attrs, [:conversation, :run, :user_id, :files, :api_attrs])
+
+    Map.merge(
+      %{
+        run_id: run.id,
+        created_by_id: user_id,
+        summary: "Generated artifact proposal",
+        payload: %{
+          files: attrs[:files] || attrs["files"] || default_api_proposal_files(),
+          api_attrs: attrs[:api_attrs] || attrs["api_attrs"] || %{}
+        }
+      },
+      extra
+    )
+  end
+
+  defp default_api_proposal_files do
+    [
+      %{
+        path: "/src/handler.ex",
+        content: "def handle(_), do: %{ok: true}",
+        file_type: "source"
+      }
+    ]
   end
 
   defp get_or_create_api_conversation(api) do

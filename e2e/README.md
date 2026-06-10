@@ -40,6 +40,25 @@ make e2e.browser.feature.headed FEATURE=playgrounds
 make e2e.browser.feature.reset FEATURE=onboarding
 ```
 
+Costly real-agent E2E specs are opt-in and never run without an explicit provider
+key. Dedicated targets cover each real-agent feature:
+
+```bash
+E2E_ANTHROPIC_API_KEY=sk-ant-... make e2e.browser.agent-pages
+E2E_ANTHROPIC_API_KEY=sk-ant-... make e2e.browser.agent-pages.headed
+E2E_ANTHROPIC_API_KEY=sk-ant-... make e2e.browser.agent-playgrounds
+E2E_ANTHROPIC_API_KEY=sk-ant-... make e2e.browser.agent-playgrounds.headed
+E2E_ANTHROPIC_API_KEY=sk-ant-... make e2e.browser.agent-apis
+E2E_ANTHROPIC_API_KEY=sk-ant-... make e2e.browser.agent-apis.headed
+```
+
+These targets reset `blackboex_e2e`, configure the key through the LLM
+Integrations UI, make a real provider call, review the generated proposal in the
+editor shell, accept it, and verify persistence after reload. The Playground
+Agent target also executes the accepted code and verifies runtime output. The API
+Agent target invokes the accepted generated endpoint through the editor Run tab
+and verifies the JSON response.
+
 The non-reset feature targets are intended for fast iteration on isolated specs
 that bootstrap their own workspace. That bootstrap may only create the
 setup-completed flag, user, organization, and default project. Feature data

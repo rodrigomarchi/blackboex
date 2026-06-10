@@ -12,6 +12,7 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLive do
 
   alias Blackboex.Apis.Analytics
   alias Blackboex.Apis.MetricRollup
+  alias BlackboexWeb.ApiLive.Edit.Helpers, as: EditHelpers
   alias BlackboexWeb.ApiLive.Edit.Shared
 
   @metric_periods %{"24h" => 1, "7d" => 7, "30d" => 30}
@@ -286,7 +287,8 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLive do
   end
 
   defp shared_shell_assigns(assigns) do
-    Map.take(assigns, [
+    assigns
+    |> Map.take([
       :api,
       :versions,
       :selected_version,
@@ -297,5 +299,6 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLive do
       :command_palette_query,
       :command_palette_selected
     ])
+    |> Map.put(:tab_paths, EditHelpers.edit_tab_paths(assigns))
   end
 end

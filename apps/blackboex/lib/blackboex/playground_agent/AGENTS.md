@@ -11,7 +11,7 @@ a bespoke Playground runtime or conversation context.
 | Module | Role |
 |--------|------|
 | `Blackboex.PlaygroundAgent` | Thin facade — `start/3` delegates to `Blackboex.Agents.Engine.start(Blackboex.Agents.Adapters.Playground, …)`. |
-| `Blackboex.Agents.Adapters.Playground` | The family seam: `subject_type :playground`, 3-min timeout, org-ownership `authorize/3`, `load_subject/1` (`Playgrounds.get_playground/2`), `build_run_args/3` (generate/edit + `code_before` in `input`), `run_pipeline/3` (calls `CodePipeline`), `apply_result/2` (`Playgrounds.record_ai_edit/3`), and the ```elixir fence parser (`parse_stream_chunk/2`). |
+| `Blackboex.Agents.Adapters.Playground` | The family seam: `subject_type :playground`, 3-min timeout, org-ownership `authorize/3`, `load_subject/1` (`Playgrounds.get_playground/2`), `build_run_args/3` (generate/edit + `code_before` in `input`), `run_pipeline/3` (calls `CodePipeline`), `apply_result/2` (creates/links a pending `ArtifactProposal`), and the ```elixir fence parser (`parse_stream_chunk/2`). |
 | `PlaygroundAgent.CodePipeline` | Single guarded LLM call (`LLM.generate_text/2` / `stream_text/2`); streams via the `token_callback` (the `Agents.StreamManager` sink) and flushes via `Agents.StreamManager.flush_remaining/1`. Extracts code via `CodeParser`. Unchanged by the unification except the StreamManager alias. |
 | `PlaygroundAgent.CodeParser` | Extracts the first ```` ```elixir/```ex/``` ```` fence; picks up an optional `Summary:` line. |
 | `PlaygroundAgent.Prompts` | Dedicated `:generate`/`:edit` system prompts (sandbox allowlist, helpers, forbidden constructs, fence/cap sanitization). |
@@ -25,8 +25,10 @@ Topics) lives under `Blackboex.Agents` — see `agents/AGENTS.md`.
 `Agents.KickoffWorker` (get-or-create conversation, create run, seq-0
 `user_message`, `:agent_run_started`) → `Agents.Session` → `Agents.ChainRunner`
 → `Adapters.Playground.run_pipeline` (`CodePipeline`) →
-`Adapters.Playground.apply_result` (`Playgrounds.record_ai_edit/3`) →
-`AgentConversations.complete_run` + `:agent_run_completed`.
+`Adapters.Playground.apply_result` (pending `ArtifactProposal`) →
+`AgentConversations.complete_run` + `:agent_run_completed`. The LiveView shows
+the generated code in the editor shell with the shared `ArtifactReviewBar`;
+accepting the proposal persists it through `ArtifactProposals.accept_proposal/3`.
 
 ## PubSub (unified — `Blackboex.Agents.Topics`)
 
@@ -56,8 +58,9 @@ topic on `:agent_run_started`.
 - `Blackboex.PlaygroundAgent.{CodeParser,CodePipeline,Prompts}Test` — surviving units.
 - `Blackboex.Agents.Adapters.PlaygroundTest` — the fence stream parser.
 - `Blackboex.PlaygroundAgentIntegrationTest` (`@moduletag :integration`) — e2e via
-  the unified runtime (start → drain → code applied + run completed + broadcast),
-  plus `Agents.ChainRunner` + adapter failure/cancellation paths and Session timeout.
+  the unified runtime (start → drain → pending proposal + run completed +
+  broadcast), plus `Agents.ChainRunner` + adapter failure/cancellation paths and
+  Session timeout.
 
 ## Planning (plan-first, opt-in)
 

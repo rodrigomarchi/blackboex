@@ -104,8 +104,8 @@ defmodule Blackboex.Agents.Engine do
   defp unwrap_transaction({:error, reason}), do: {:error, reason}
 
   # The execute run_type the plan was drafted for, stashed in the plan run's input
-  # (see `maybe_stash_requested_run_type/3`). Used by the API family, whose
-  # generate-vs-edit is explicit rather than derived from subject state.
+  # (see `maybe_stash_requested_run_type/3`). Kept for adapters with meaningful
+  # run variants; the API adapter normalizes direct execution to :edit.
   defp requested_run_type(%Plan{run_id: run_id}) when is_binary(run_id) do
     case AgentConversations.get_run(run_id) do
       %AgentRun{input: %{"requested_run_type" => rt}} when is_binary(rt) -> safe_run_type(rt)
@@ -170,8 +170,8 @@ defmodule Blackboex.Agents.Engine do
   defp maybe_put_approved_plan(input, plan_id), do: Map.put(input, "approved_plan_id", plan_id)
 
   # When planning, remember the execute run_type the approval should run. Families
-  # that derive generate-vs-edit from subject state (flow/page/playground) ignore
-  # it; the API family — where it's an explicit caller choice — reads it back.
+  # that derive generate-vs-edit from subject state may ignore it; the API adapter
+  # currently normalizes execution to :edit.
   defp maybe_stash_requested_run_type(input, :plan, requested_type),
     do: Map.put(input, "requested_run_type", to_string(requested_type))
 

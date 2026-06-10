@@ -40,9 +40,9 @@ Engine.approve_and_execute(plan, scope, user)   # leaf only
 ```
 
 - `mode: :plan` stashes the execute `run_type` in the plan run's
-  `input["requested_run_type"]`; `approve_and_execute` reads it back. Needed for
-  the API family (explicit generate-vs-edit); flow/page/playground ignore it and
-  re-derive from subject state.
+  `input["requested_run_type"]`; `approve_and_execute` reads it back. The API
+  adapter normalizes execution to `:edit`; flow/page/playground may still
+  re-derive generate/edit from subject state.
 - `approve_and_execute` resolves the live subject by re-loading the plan's
   anchoring run (`plan.run_id`) — it carries the full org/project/subject scope
   the API adapter's `load_subject/1` needs.

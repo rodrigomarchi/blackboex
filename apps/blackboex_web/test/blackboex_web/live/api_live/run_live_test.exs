@@ -312,6 +312,18 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
       refute html =~ "Invalid JSON"
     end
 
+    test "accepts code editor hook field/value payload", %{conn: conn, org: org, api: api} do
+      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+
+      html =
+        render_click(lv, "update_test_body", %{
+          "field" => "test_body_json",
+          "value" => ~s({"n": 5})
+        })
+
+      refute html =~ "Invalid JSON"
+    end
+
     test "invalid JSON sets body error", %{conn: conn, org: org, api: api} do
       {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
 

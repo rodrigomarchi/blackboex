@@ -29,7 +29,7 @@ defmodule Blackboex.Apis.ApiFile do
   @spec changeset(t(), map()) :: Ecto.Changeset.t()
   def changeset(file, attrs) do
     file
-    |> cast(attrs, [:api_id, :path, :content, :file_type])
+    |> cast(attrs, [:api_id, :path, :content, :file_type], empty_values: [])
     |> validate_required([:api_id, :path, :file_type])
     |> validate_inclusion(:file_type, @valid_file_types)
     |> validate_format(:path, ~r{^/[a-zA-Z0-9_/.-]+\.(ex|md)$},

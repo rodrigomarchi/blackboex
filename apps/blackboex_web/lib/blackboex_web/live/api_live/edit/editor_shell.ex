@@ -16,6 +16,7 @@ defmodule BlackboexWeb.ApiLive.Edit.EditorShell do
   attr :selected_version, :map, default: nil
   attr :generation_status, :string, default: nil
   attr :validation_report, :map, default: nil
+  attr :tab_paths, :map, default: %{}
   attr :command_palette_open, :boolean, default: false
   attr :command_palette_query, :string, default: ""
   attr :command_palette_selected, :integer, default: 0
@@ -48,7 +49,7 @@ defmodule BlackboexWeb.ApiLive.Edit.EditorShell do
           <div class="flex items-center border-b px-2 shrink-0 bg-card">
             <.link
               :for={tab <- @tabs}
-              navigate={"/apis/#{@api.id}/edit/#{tab.id}"}
+              navigate={tab_path(@tab_paths, tab.id, @api)}
               class={[
                 "flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border-b-2 transition-colors",
                 if(tab.id == @active_tab,
@@ -110,4 +111,8 @@ defmodule BlackboexWeb.ApiLive.Edit.EditorShell do
   defp tab_icon_color("publish"), do: "text-accent-emerald"
   defp tab_icon_color("info"), do: "text-accent-blue"
   defp tab_icon_color(_), do: "text-muted-foreground"
+
+  defp tab_path(tab_paths, tab_id, api) when is_map(tab_paths) do
+    Map.get(tab_paths, tab_id) || "/apis/#{api.id}/edit/#{tab_id}"
+  end
 end

@@ -20,6 +20,7 @@ defmodule Blackboex.FlowAgentIntegrationTest do
   alias Blackboex.Agents.ChainRunner
   alias Blackboex.Agents.Session
   alias Blackboex.Agents.Topics
+  alias Blackboex.ArtifactProposals
   alias Blackboex.FlowAgent
   alias Blackboex.Flows
   alias Blackboex.LLM.CircuitBreaker
@@ -171,7 +172,7 @@ defmodule Blackboex.FlowAgentIntegrationTest do
   describe "end-to-end edit path" do
     setup [:create_user_and_org]
 
-    test "start → drain → definition applied + run completed + broadcast",
+    test "start → drain → proposal accepted → definition applied + run completed + broadcast",
          %{user: user, org: org} do
       flow = flow_fixture(%{user: user, org: org})
       scope = %{user: %{id: user.id}, organization: %{id: org.id}}
@@ -201,10 +202,25 @@ defmodule Blackboex.FlowAgentIntegrationTest do
       send(llm_pid, :release)
 
       assert_receive {:agent_run_completed,
-                      %{run_id: ^run_id, result: %{kind: :edit, definition: definition}}},
+                      %{
+                        run_id: ^run_id,
+                        result: %{kind: :edit, definition: definition, proposal_id: proposal_id}
+                      }},
                      5_000
 
       assert definition["version"] == "1.0"
+
+      proposal = ArtifactProposals.get_proposal(org.id, proposal_id)
+      assert proposal.status == "pending"
+      assert proposal.payload["definition"]["version"] == "1.0"
+
+      unchanged = Flows.get_flow(org.id, flow.id)
+      refute length(unchanged.definition["nodes"] || []) == 2
+
+      assert {:ok, %{flow: accepted_flow}} =
+               ArtifactProposals.accept_proposal(org.id, proposal.id, %{user_id: user.id})
+
+      assert length(accepted_flow.definition["nodes"]) == 2
 
       updated = Flows.get_flow(org.id, flow.id)
       assert length(updated.definition["nodes"]) == 2

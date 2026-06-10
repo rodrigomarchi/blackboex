@@ -18,6 +18,7 @@ defmodule Blackboex.PageAgentIntegrationTest do
   alias Blackboex.Agents.ChainRunner
   alias Blackboex.Agents.Session
   alias Blackboex.Agents.Topics
+  alias Blackboex.ArtifactProposals
   alias Blackboex.LLM.Usage
   alias Blackboex.PageAgent
   alias Blackboex.Pages
@@ -136,7 +137,10 @@ defmodule Blackboex.PageAgentIntegrationTest do
   describe "end-to-end happy path" do
     setup [:create_user_and_org]
 
-    test "start → drain → content applied + run completed + broadcast", %{user: user, org: org} do
+    test "start → drain → proposal accepted → content applied + run completed + broadcast", %{
+      user: user,
+      org: org
+    } do
       page = page_fixture(%{user: user, org: org, content: "# old"})
       scope = %{user: user, organization: org}
       test_pid = self()
@@ -173,10 +177,23 @@ defmodule Blackboex.PageAgentIntegrationTest do
       Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run_id))
       send(llm_pid, :release)
 
-      assert_receive {:agent_run_completed, %{run_id: ^run_id, result: %{content: content}}},
+      assert_receive {:agent_run_completed,
+                      %{run_id: ^run_id, result: %{content: content, proposal_id: proposal_id}}},
                      5_000
 
       assert content =~ "# AI Title"
+
+      proposal = ArtifactProposals.get_proposal(org.id, proposal_id)
+      assert proposal.status == "pending"
+      assert proposal.payload["content"] =~ "# AI Title"
+
+      unchanged = Pages.get_page(page.project_id, page.id)
+      assert unchanged.content == "# old"
+
+      assert {:ok, %{page: accepted_page}} =
+               ArtifactProposals.accept_proposal(org.id, proposal.id, %{user_id: user.id})
+
+      assert accepted_page.content =~ "# AI Title"
 
       updated = Pages.get_page(page.project_id, page.id)
       assert updated.content =~ "# AI Title"

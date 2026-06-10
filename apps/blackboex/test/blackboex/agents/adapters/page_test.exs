@@ -60,6 +60,25 @@ defmodule Blackboex.Agents.Adapters.PageTest do
     refute content =~ "trailing"
   end
 
+  test "keeps streaming nested backtick code blocks inside a tilde markdown fence" do
+    content =
+      emitted_content([
+        "~~~markdown\n",
+        "Use this snippet:\n",
+        "```elixir\n",
+        ~s/IO.puts("hi")\n/,
+        "```\n",
+        "More text after the code block.\n",
+        "~~~\n",
+        "Summary: done"
+      ])
+
+    assert content ==
+             "Use this snippet:\n```elixir\n" <>
+               ~s/IO.puts("hi")\n/ <>
+               "```\nMore text after the code block.\n"
+  end
+
   test "handles a backtick ```markdown fence" do
     assert emitted_content(["```markdown\n", "hello world\n", "```"]) == "hello world\n"
   end

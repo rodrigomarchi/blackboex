@@ -91,10 +91,9 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
       assert html =~ "Done"
       refute html =~ "Thinking..."
 
-      # Accept via the chat panel button (first match)
-      render_click(lv, "accept_edit")
+      render_click(lv, "accept_proposal")
       html = render(lv)
-      assert html =~ "Change applied"
+      assert html =~ "Proposal applied"
     end
 
     test "completion with test_code updates test_code assign",
@@ -108,8 +107,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
         test_code: "defmodule T do\n  test \"ok\", do: assert true\nend"
       )
 
-      render_click(lv, "accept_edit")
-      assert render(lv) =~ "Change applied"
+      render_click(lv, "accept_proposal")
+      assert render(lv) =~ "Proposal applied"
     end
   end
 
@@ -187,7 +186,7 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
       assert html =~ "Compile"
     end
 
-    test "reject edit clears pending_edit",
+    test "reject proposal clears pending proposal",
          %{conn: conn, org: org, api: api, user: user} do
       {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
       open_chat_and_send(lv, "Change")
@@ -197,7 +196,7 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
 
       assert render(lv) =~ "Accept"
 
-      render_click(lv, "reject_edit")
+      render_click(lv, "reject_proposal")
       html = render(lv)
       refute html =~ "Accept"
       refute html =~ "Reject"
@@ -289,12 +288,19 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
 
       # Complete a run first so messages exist
       run_id = start_agent_run(lv)
-      complete_agent_with_proposal(lv, api, user, run_id, "code()", "Agent finished")
+
+      complete_agent_with_proposal(
+        lv,
+        api,
+        user,
+        run_id,
+        "def handle(_), do: %{ok: true}",
+        "Agent finished"
+      )
 
       assert render(lv) =~ "xyzzy_unique_msg"
 
-      # Accept the edit to clear pending state, then clear conversation
-      render_click(lv, "accept_edit")
+      render_click(lv, "accept_proposal")
 
       # Now clear — should work since no run is active
       render_click(lv, "clear_conversation")
@@ -418,32 +424,39 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
     end
   end
 
-  # ── accept_edit edge cases ─────────────────────────────────────────────
+  # ── accept_proposal edge cases ─────────────────────────────────────────
 
-  describe "accept_edit" do
-    test "is a no-op when pending_edit is nil",
+  describe "accept_proposal" do
+    test "is a no-op when pending proposal is nil",
          %{conn: conn, org: org, api: api} do
       {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
 
-      # No pending edit — clicking accept should not crash or flash
-      render_click(lv, "accept_edit")
+      render_click(lv, "accept_proposal")
       html = render(lv)
-      refute html =~ "Change applied"
+      refute html =~ "Proposal applied"
     end
 
-    test "clears pending_edit and shows flash",
+    test "clears pending proposal and shows flash",
          %{conn: conn, org: org, api: api, user: user} do
       {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
       open_chat_and_send(lv, "Update")
 
       run_id = start_agent_run(lv)
-      complete_agent_with_proposal(lv, api, user, run_id, "updated_code()", "Updated")
+
+      complete_agent_with_proposal(
+        lv,
+        api,
+        user,
+        run_id,
+        "def handle(_), do: %{updated: true}",
+        "Updated"
+      )
 
       assert render(lv) =~ "Accept"
 
-      render_click(lv, "accept_edit")
+      render_click(lv, "accept_proposal")
       html = render(lv)
-      assert html =~ "Change applied"
+      assert html =~ "Proposal applied"
       refute html =~ "Accept"
       refute html =~ "Reject"
     end
@@ -629,7 +642,7 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
   # ── handle_agent_completed: no previous code path ─────────────────────
 
   describe "agent_run_completed with no previous source_code" do
-    test "auto-applies code without showing accept/reject when api has no prior code",
+    test "stops loading and shows the proposal when a blank api generation completes",
          %{conn: conn, user: user} do
       {:ok, %{organization: org}} =
         Blackboex.Organizations.create_organization(user, %{
@@ -652,22 +665,22 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
       open_chat_and_send(lv, "Generate")
       run_id = start_agent_run(lv)
 
-      send(lv.pid, {
-        :agent_run_completed,
-        %{
-          run_id: run_id,
-          result: %{
-            code: "def handle(p), do: p",
-            test_code: nil,
-            summary: "Code generated",
-            status: :completed
-          }
-        }
-      })
+      {:ok, api_no_code} =
+        Blackboex.Apis.update_api(api_no_code, %{generation_status: "completed"})
+
+      complete_agent_with_proposal(
+        lv,
+        api_no_code,
+        user,
+        run_id,
+        "def handle(p), do: p",
+        "Code generated"
+      )
 
       html = render(lv)
-      # No previous code → auto-apply, no accept/reject UI
       refute html =~ "Thinking..."
+      assert html =~ "API proposal ready"
+      assert html =~ "Accept"
     end
   end
 
@@ -956,7 +969,7 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
 
   defp complete_agent_with_proposal(lv, api, user, run_id, code, summary, opts \\ []) do
     proposal =
-      api_edit_proposal_fixture(api, %{
+      api_artifact_proposal_fixture(api, %{
         user_id: user.id,
         summary: summary,
         files: proposal_files(code, Keyword.get(opts, :test_code))

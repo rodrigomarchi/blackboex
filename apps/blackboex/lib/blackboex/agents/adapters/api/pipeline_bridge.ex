@@ -15,7 +15,8 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
       (`tool_call`/`tool_result` with the tool_* columns the schema already has)
       and (b) the same rich PubSub tuple (`:agent_action`/`:tool_result`/
       `:file_*`/`:manifest_ready`) the LiveView consumes — now on the unified run
-      topic. It also incrementally writes `Api.validation_report` (generation only).
+      topic. It also incrementally writes `Api.validation_report` for the proposal
+      being generated.
 
   Everything runs inside the chain Task; the process dictionary is task-local.
   """
@@ -176,9 +177,7 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
     end
   end
 
-  # ── Incremental validation report (generation only) ──────────────
-
-  defp persist_validation_result(%AgentRun{run_type: :edit}, _step, _success, _payload), do: :ok
+  # ── Incremental validation report ────────────────────────────────
 
   defp persist_validation_result(%AgentRun{} = run, step, success, payload) do
     case step_to_validation_attrs(step, success, payload) do

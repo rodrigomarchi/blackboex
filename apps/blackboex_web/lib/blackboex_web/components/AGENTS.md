@@ -1454,7 +1454,8 @@ Events consumed from parent: `"send_chat"` (form submit, `"message"` field), `"c
 
 | Component | Module | Required assigns |
 |-----------|--------|-----------------|
-| ChatPanel | `BlackboexWeb.Components.Editor.ChatPanel` | `events`, `pending_edit`, `streaming_tokens`, `loading`, `run`, `input`, `template_type` |
+| ChatPanel | `BlackboexWeb.Components.Editor.ChatPanel` | `events`, `streaming_tokens`, `loading`, `run`, `input`, `template_type` |
+| ArtifactReviewBar | `BlackboexWeb.Components.Editor.ArtifactReviewBar` | `proposal` |
 | RequestBuilder | `BlackboexWeb.Components.Editor.RequestBuilder` | `method`, `url`, `loading`, `active_tab`, `params`, `headers`, `body_json`, `body_error`, `api_key` |
 | ResponseViewer | `BlackboexWeb.Components.Editor.ResponseViewer` | `response`, `loading`, `error`, `violations`, `response_tab` |
 

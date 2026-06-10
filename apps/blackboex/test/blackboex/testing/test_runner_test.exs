@@ -121,4 +121,69 @@ defmodule Blackboex.Testing.TestRunnerTest do
       assert byte_size(result.error) <= 503
     end
   end
+
+  describe "run_files/3" do
+    test "aliases nested multi-file helper modules inside Handler" do
+      source_files = [
+        %{
+          path: "/src/handler.ex",
+          content: """
+          def handle(params) do
+            changeset = Request.changeset(params)
+
+            if changeset.valid? do
+              %{result: Helpers.double(params["x"])}
+            else
+              %{error: "invalid"}
+            end
+          end
+          """
+        },
+        %{
+          path: "/src/request_schema.ex",
+          content: """
+          defmodule Request do
+            use Blackboex.Schema
+
+            embedded_schema do
+              field :x, :integer
+            end
+
+            def changeset(params) do
+              %__MODULE__{}
+              |> cast(params, [:x])
+              |> validate_required([:x])
+            end
+          end
+          """
+        },
+        %{
+          path: "/src/helpers.ex",
+          content: """
+          defmodule Helpers do
+            def double(value), do: value * 2
+          end
+          """
+        }
+      ]
+
+      test_files = [
+        %{
+          path: "/test/handler_test.ex",
+          content: """
+          defmodule HandlerTest do
+            use ExUnit.Case, async: false
+
+            test "calls nested request and helper modules" do
+              assert Handler.handle(%{"x" => 5}) == %{result: 10}
+              assert Handler.Request.changeset(%{"x" => 5}).valid?
+            end
+          end
+          """
+        }
+      ]
+
+      assert {:ok, [%{status: "passed"}]} = TestRunner.run_files(test_files, source_files)
+    end
+  end
 end

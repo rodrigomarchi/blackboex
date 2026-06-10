@@ -21,7 +21,11 @@ defmodule Blackboex.Agent.Pipeline.Validation do
   @max_fix_attempts 3
 
   @type broadcast_fn :: (term() -> :ok)
-  @type file_entry :: %{path: String.t(), content: String.t(), file_type: String.t()}
+  @type file_entry :: %{
+          required(:path) => String.t(),
+          required(:content) => String.t(),
+          optional(:file_type) => String.t()
+        }
   @type llm_ctx :: Budget.llm_ctx()
 
   # ── Step 2-4: Validate and Fix ─────────────────────────────────
@@ -729,10 +733,86 @@ defmodule Blackboex.Agent.Pipeline.Validation do
           String.t() | nil
         ) :: {:ok, [file_entry()]} | {:error, String.t() | atom()}
   def step_run_and_fix_test_files(api, source_files, test_files, llm_ctx, broadcast, run_id) do
-    handler_code = Generation.get_handler_content(source_files)
     test_code = Enum.map_join(test_files, "\n\n", & &1.content)
+    source_code = Enum.map_join(source_files, "\n\n", & &1.content)
+    Process.put(:last_test_code, test_code)
 
-    case step_run_and_fix_tests(api, handler_code, test_code, llm_ctx, broadcast, run_id) do
+    broadcast.({:step_started, %{step: :running_tests}})
+    Budget.touch_run(run_id)
+
+    case TestRunner.run_files(test_files, source_files) do
+      {:ok, results} ->
+        failed = Enum.filter(results, &(&1.status != "passed"))
+
+        if failed == [] do
+          success_text = format_test_successes(results)
+          Budget.log_step("tests", :pass, "#{length(results)} tests passed")
+
+          broadcast.(
+            {:step_completed,
+             %{
+               step: :running_tests,
+               success: true,
+               content: success_text
+             }}
+          )
+
+          {:ok, test_files}
+        else
+          failure_text = format_test_failures(results)
+          Budget.log_step("tests", :fail, failure_text)
+
+          broadcast.(
+            {:step_completed, %{step: :running_tests, success: false, content: failure_text}}
+          )
+
+          maybe_fix_test_files(
+            api,
+            source_code,
+            test_code,
+            failure_text,
+            llm_ctx,
+            broadcast,
+            run_id
+          )
+        end
+
+      {:error, :compile_error, message} ->
+        Budget.log_step("tests", :fail, "Compile error: #{message}")
+
+        broadcast.(
+          {:step_completed,
+           %{step: :running_tests, success: false, content: "Compile error: #{message}"}}
+        )
+
+        maybe_fix_test_files(
+          api,
+          source_code,
+          test_code,
+          "Test compilation failed: #{message}",
+          llm_ctx,
+          broadcast,
+          run_id
+        )
+
+      {:error, :timeout} ->
+        broadcast.(
+          {:step_completed, %{step: :running_tests, success: false, content: "Tests timed out"}}
+        )
+
+        {:error, "Tests timed out"}
+
+      {:error, :memory_exceeded} ->
+        broadcast.(
+          {:step_completed, %{step: :running_tests, success: false, content: "Memory exceeded"}}
+        )
+
+        {:error, "Tests exceeded memory limit"}
+    end
+  end
+
+  defp maybe_fix_test_files(api, source_code, test_code, failure_text, llm_ctx, broadcast, run_id) do
+    case maybe_fix_tests(api, source_code, test_code, failure_text, llm_ctx, broadcast, run_id, 0) do
       {:ok, fixed_test_code} ->
         {:ok, [%{path: "/test/handler_test.ex", content: fixed_test_code, file_type: "test"}]}
 

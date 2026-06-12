@@ -84,7 +84,26 @@ if config_env() == :prod do
       You can generate one by calling: mix phx.gen.secret
       """
 
+  # The public host is used to build URLs and, critically, to validate the
+  # Origin header for WebSocket/LiveView connections. Without this, the
+  # endpoint falls back to the compile-time host from config/prod.exs
+  # ("example.com") and Phoenix rejects every real domain with
+  # "Could not check origin for Phoenix.Socket transport".
+  host = System.get_env("PHX_HOST") || "example.com"
+
+  # Allowed origins for socket connections. Controlled by the infra via
+  # CHECK_ORIGIN (comma-separated list) so prod/staging can each whitelist
+  # their own domains. Falls back to the single PHX_HOST origin.
+  check_origin =
+    case System.get_env("CHECK_ORIGIN") do
+      nil -> ["https://#{host}"]
+      "" -> ["https://#{host}"]
+      list -> list |> String.split(",", trim: true) |> Enum.map(&String.trim/1)
+    end
+
   config :blackboex_web, BlackboexWeb.Endpoint,
+    url: [host: host, port: 443, scheme: "https"],
+    check_origin: check_origin,
     http: [
       # Enable IPv6 and bind on all interfaces.
       # Set it to  {0, 0, 0, 0, 0, 0, 0, 1} for local network only access.

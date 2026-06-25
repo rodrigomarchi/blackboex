@@ -16,6 +16,7 @@ defmodule Blackboex.Agent.Pipeline.Generation do
   alias Blackboex.CodeGen.DiffEngine
   alias Blackboex.Docs.DocGenerator
   alias Blackboex.LLM.EditPrompts
+  alias Blackboex.LLM.PromptFragments
   alias Blackboex.LLM.Prompts
   alias Blackboex.LLM.PromptSanitizer
   alias Blackboex.Testing.TestGenerator
@@ -129,9 +130,12 @@ defmodule Blackboex.Agent.Pipeline.Generation do
       safe_current_tests =
         PromptSanitizer.sanitize(current_tests, max_chars: @max_prompt_content_chars)
 
-      system = TestPrompts.edit_system_prompt(safe_instruction)
+      system = TestPrompts.edit_system_prompt()
 
       prompt = """
+      ## Edit Instruction
+      #{PromptFragments.untrusted_data_wrapper(safe_instruction, "user edit instruction")}
+
       ## Current Handler Code
       ```elixir
       #{safe_code}
@@ -260,9 +264,12 @@ defmodule Blackboex.Agent.Pipeline.Generation do
     Budget.touch_run(run_id)
 
     template_type = Budget.template_atom(api.template_type)
-    system = Prompts.handler_system_prompt(template_type, description, manifest)
+    # Stable system prefix (role + template) + volatile user message (description
+    # + manifest) — keeps the prompt-cache prefix identical across requests.
+    system = Prompts.generation_system_prompt(template_type)
+    user = Prompts.handler_generation_prompt(description, manifest)
 
-    case Budget.guarded_llm_call(llm_ctx, "Generate the handler code as specified above.", system) do
+    case Budget.guarded_llm_call(llm_ctx, user, system) do
       {:ok, content} ->
         code = CodeParser.extract_code(content)
 
@@ -376,9 +383,10 @@ defmodule Blackboex.Agent.Pipeline.Generation do
       end)
       |> Enum.join("\n\n")
 
-    system = Prompts.helper_file_system_prompt(description, context, path, file_desc)
+    system = Prompts.helper_file_system_prompt()
+    user = Prompts.helper_file_user_message(description, context, path, file_desc)
 
-    case Budget.guarded_llm_call(llm_ctx, "Generate #{path} as described.", system) do
+    case Budget.guarded_llm_call(llm_ctx, user, system) do
       {:ok, content} ->
         code = CodeParser.extract_code(content)
         entry = %{path: path, content: code, file_type: "source"}

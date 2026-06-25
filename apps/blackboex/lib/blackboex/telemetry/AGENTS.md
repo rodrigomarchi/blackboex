@@ -25,7 +25,7 @@ All public emit functions delegate to `safe_execute/3`, which wraps `:telemetry.
 | Public function | Event name | Measurements | Metadata tags |
 |---|---|---|---|
 | `emit_api_request/1` | `[:blackboex, :api, :request]` | `duration` (ms) | `api_id`, `method`, `status` |
-| `emit_llm_call/1` | `[:blackboex, :llm, :call]` | `duration`, `input_tokens`, `output_tokens` | `provider`, `model` |
+| `emit_llm_call/1` | `[:blackboex, :llm, :call]` | `duration`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens` | `provider`, `model` |
 | `emit_codegen/1` | `[:blackboex, :codegen, :generate]` | `duration`, `description_length` | `template_type` |
 | `emit_compile/1` | `[:blackboex, :codegen, :compile]` | `duration` | `api_id`, `success` |
 | `emit_sandbox_execute/1` | `[:blackboex, :sandbox, :execute]` | `duration` | `api_id` |

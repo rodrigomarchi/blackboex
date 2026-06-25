@@ -31,7 +31,9 @@ defmodule Blackboex.Telemetry.Events do
       %{
         duration: metadata.duration_ms,
         input_tokens: Map.get(metadata, :input_tokens, 0),
-        output_tokens: Map.get(metadata, :output_tokens, 0)
+        output_tokens: Map.get(metadata, :output_tokens, 0),
+        cache_read_tokens: Map.get(metadata, :cache_read_tokens, 0),
+        cache_write_tokens: Map.get(metadata, :cache_write_tokens, 0)
       },
       %{
         provider: metadata.provider,

@@ -16,5 +16,6 @@
   # when a LiveComponent defines private function components with `attr` declarations.
   {"lib/blackboex_web/components/sidebar_tree_component.ex", :pattern_match},
   # Mix tasks are compile-time/dev tooling and are not part of the runtime PLT.
-  ~r{lib/mix/tasks/blackboex\.samples\.sync\.ex.*}
+  ~r{lib/mix/tasks/blackboex\.samples\.sync\.ex.*},
+  ~r{lib/mix/tasks/blackboex\.eval\.ex.*}
 ]

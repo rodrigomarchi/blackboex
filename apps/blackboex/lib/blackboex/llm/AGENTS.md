@@ -78,33 +78,36 @@ SecurityConfig.prohibited_modules() :: [String.t()]
 | `CircuitBreaker` | GenServer. Per-provider health: closed/open/half_open |
 | `RateLimiter` | Per-user token bucket (ExRated). `check_rate(user_id, plan)` |
 | `PromptSanitizer` | Shared prompt-boundary sanitizer. Caps untrusted text and neutralizes line-start backtick/tilde fences with a zero-width prefix before interpolation. |
+| `PromptFragments.instruction_hierarchy/0` + `untrusted_data_wrapper/2` | Prompt-injection boundary. `instruction_hierarchy/0` is a stable system-prompt stanza (system policy > task > tool obs > embedded data); `untrusted_data_wrapper/2` wraps an already-sanitized span in `⟦UNTRUSTED …⟧ … ⟦END UNTRUSTED⟧` markers and strips forged markers. Layer ON TOP of `PromptSanitizer`, not instead of it. |
 | `PromptFragments` | Canonical source for shared prompt text fragments (handler rules, code quality, etc.) |
 | `PromptParsers` | Response parsing (code blocks, SEARCH/REPLACE, sanitization) |
 | `Prompts` | System prompts and generation prompt builders (composes from PromptFragments) |
 | `EditPrompts` | SEARCH/REPLACE diff format for conversational editing |
 | `StreamHandler` | Fire-and-forget streaming task backed by `LLM.stream_text/2` |
 | `Usage` | Schema for `llm_usage` table |
-| `PromptCache` | Sole sanctioned constructor for Anthropic `cache_control` segments. `stable_segment/2` defaults to `ttl: "1h"`; `volatile_segment/1` is non-cached. Enforced by `Credo.Check.Custom.AnthropicCacheTtl` |
 
-## Prompt cache discipline (Δ2 — M4)
+## Prompt-cache discipline (stable system prefix / volatile user message)
 
-All Anthropic prompt-cache segments MUST be constructed via
-`Blackboex.LLM.PromptCache.stable_segment/2`. The custom Credo check
-`Credo.Check.Custom.AnthropicCacheTtl` (registered in `.credo.exs` and
-located at `apps/blackboex/lib/blackboex/credo_checks/anthropic_cache_ttl.ex`)
-enforces two rules at every `make lint`:
+There is **no `PromptCache` module** and no `cache_control` construction in this
+codebase today (an earlier doc described one that was never built — do not
+reintroduce the reference without the module). The discipline is structural:
 
-1. **Outside the sanctioned scope** (anything not in
-   `lib/blackboex/llm/prompt_cache.ex`):
-   any literal `cache_control:` key in a map or keyword list is an issue.
-2. **Inside the sanctioned scope**: every `cache_control:` map literal
-   must include `ttl:` whose value is a literal binary string
-   (`"5m"` or `"1h"`).
+1. **Stable system, volatile user.** Generation builders pass a STABLE system
+   prompt (role + fragments + template) to `LLM.generate_text/stream_text` via
+   the `:system` opt, and put VOLATILE content (user description, manifest,
+   current files, history, error logs) in the user `prompt`. Builders that
+   would bake volatile data into the system prefix are a regression — e.g. the
+   multi-file handler uses `Prompts.generation_system_prompt/1` (system) +
+   `Prompts.handler_generation_prompt/2` (user); helpers use
+   `Prompts.helper_file_system_prompt/0` + `helper_file_user_message/4`.
+   Locked by the `:cache` cases in `Blackboex.Eval`.
+2. **Observability.** Cache hit-rate is measured via the `cache_read_tokens` /
+   `cache_write_tokens` measurements on `[:blackboex, :llm, :call]` (see Model
+   Routing below). Persistent zero reads on a long-prefix family signal that a
+   volatile value has crept into the system prefix.
 
-Rationale: Anthropic prompt cache silently defaults to the 5-minute TTL
-when omitted, making cost projections unstable for orchestration
-workloads. The 1-hour TTL pays back after a single reuse and must be
-explicit at every call site.
+Actually adding Anthropic `cache_control` breakpoints (to realize cache savings)
+is a separate provider-integration task and is NOT yet wired.
 
 ## CircuitBreaker States
 
@@ -141,6 +144,13 @@ persists `cost_cents` when the provider returns `cost_cents`,
 `[:blackboex, :llm, :call]` telemetry. Do not translate ReqLLM's lower-level
 `[:req_llm, :token_usage]` event into the same Blackboex event; that double
 counts wrapped provider calls.
+
+The `[:blackboex, :llm, :call]` measurements include `cache_read_tokens` and
+`cache_write_tokens` (prompt-cache observability — Operation reads Anthropic's
+`cache_read_input_tokens`/`cache_creation_input_tokens` and aliases under
+`cache_tokens/1`). Persistent zero `cache_read_tokens` on a long-prefix family
+signals cache-prefix fragmentation. These are telemetry-only (not persisted to
+`llm_usage`).
 
 ## Gotchas
 

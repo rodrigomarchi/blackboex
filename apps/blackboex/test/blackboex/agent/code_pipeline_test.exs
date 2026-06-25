@@ -1110,9 +1110,14 @@ defmodule Blackboex.Agent.CodePipelineTest do
       # Should have at least one running_tests completed event
       assert running_tests_events != []
 
-      # The result should be an error (tests never pass)
-      assert {:error, reason} = result
-      assert reason =~ "fix attempts"
+      # Tests never pass, but the handler compiled and linted — so instead of
+      # discarding the generation, the pipeline returns a PARTIAL result that
+      # preserves the code AND the failing tests (surfaced, not silently deleted).
+      assert {:ok, result_map} = result
+      assert result_map.partial == true
+      assert result_map.tests_passed == false
+      assert result_map.code != ""
+      assert result_map.test_code =~ "intentionally fails"
     end
   end
 

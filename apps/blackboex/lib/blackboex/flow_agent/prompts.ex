@@ -14,6 +14,7 @@ defmodule Blackboex.FlowAgent.Prompts do
   """
 
   alias Blackboex.FlowAgent.Prompts.Examples
+  alias Blackboex.LLM.PromptFragments
   alias Blackboex.LLM.PromptSanitizer
 
   @type run_type :: :generate | :edit
@@ -108,6 +109,8 @@ defmodule Blackboex.FlowAgent.Prompts do
   You are an assistant that DESIGNS executable Blackboex flows. Given a user
   request, produce the full canonical flow definition in JSON.
 
+  #{PromptFragments.instruction_hierarchy()}
+
   #{@structural_contract}
 
   #{@node_catalog}
@@ -123,6 +126,8 @@ defmodule Blackboex.FlowAgent.Prompts do
   You are an assistant that EDITS executable Blackboex flows. Given the
   current flow and a change request, apply ONLY the requested change while
   preserving every other node, edge, and position that does not need to change.
+
+  #{PromptFragments.instruction_hierarchy()}
 
   IMPORTANT:
   - Preserve nodes, edges, positions, and configs unrelated to the request
@@ -205,8 +210,14 @@ defmodule Blackboex.FlowAgent.Prompts do
       |> Enum.reject(&is_nil/1)
 
     case lines do
-      [] -> ""
-      _ -> "Conversation history (previous messages):\n" <> Enum.join(lines, "\n") <> "\n\n"
+      [] ->
+        ""
+
+      _ ->
+        wrapped =
+          PromptFragments.untrusted_data_wrapper(Enum.join(lines, "\n"), "conversation history")
+
+        "Conversation history (previous messages):\n" <> wrapped <> "\n"
     end
   end
 
@@ -214,7 +225,11 @@ defmodule Blackboex.FlowAgent.Prompts do
     PromptSanitizer.sanitize(text, max_chars: @max_history_chars, truncation: :ellipsis)
   end
 
-  defp sanitize_message(text), do: PromptSanitizer.sanitize(text, max_chars: @max_message_chars)
+  defp sanitize_message(text) do
+    text
+    |> PromptSanitizer.sanitize(max_chars: @max_message_chars)
+    |> PromptFragments.untrusted_data_wrapper("user request")
+  end
 
   defp serialize_definition(nil), do: "{}"
   defp serialize_definition(definition) when is_map(definition), do: Jason.encode!(definition)

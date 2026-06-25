@@ -29,6 +29,20 @@ Source code
 
 **Note:** `DiffEngine` moved here from `Apis` context. Use `CodeGen.DiffEngine`, not `Apis.DiffEngine`.
 
+## Deterministic semantic checks (`Compiler.check_handler_style` + `validate_embedded_changesets`)
+
+Beyond security, the compiler deterministically rejects two recurring LLM mistakes
+*before* the LLM fix loop runs (they used to be prompt-text-only):
+
+- **`elsif`** — Elixir has no `elsif`; flagged via regex in `check_handler_style`.
+- **Embedded `changeset/1`** — a nested schema referenced by `embeds_one`/`embeds_many`
+  that defines `changeset/1` instead of `changeset/2` would crash `cast_embed` at
+  runtime. Flagged for both single-file (`check_handler_style`) and multi-file
+  (`validate_embedded_changesets`, which scans all source files).
+
+Both return `{:error, {:validation, [msg]}}`, the same shape `FixPrompts.fix_compilation`
+consumes. Add new recurring-mistake checks here rather than re-explaining them in prompts.
+
 ## Security Rules
 
 - **Handler style enforced:** Pure functions returning maps. No Plug.Conn manipulation.

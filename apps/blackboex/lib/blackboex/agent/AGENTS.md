@@ -124,6 +124,15 @@ registration happen inside `ArtifactProposals.accept_proposal/3`.
 - Violation → run marked `:partial`; failure → `:failed` with `error_message`.
 - Liveness: long steps call `AgentConversations.touch_run/1`; stale-run handling
   is owned by the unified agent conversation/runtime layer.
+- **Every pipeline exit is a structured observation:** each terminal path in
+  `Pipeline.Validation` (compile/lint/test fix exhaustion, test timeout, memory
+  cap, guarded-LLM error) returns `{:ok, _}` or `{:error, message}` — never a
+  silent drop — which `CodePipeline`/`ChainRunner` map to `:completed`/`:partial`/
+  `:failed` with the failure surfaced (raw detail stays in sanitized logs).
+- **No silent test deletion:** `PromptFragments.test_rules/0` requires the model
+  to fix real defects and forbids deleting a failing test merely to go green;
+  any removal of a genuinely-invalid test must be explicit, capped (1-2), and
+  justified. Unfixable failures surface to the user, not hidden.
 
 ## Tests
 

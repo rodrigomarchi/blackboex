@@ -27,6 +27,8 @@ defmodule Blackboex.LLM.Prompts do
     - Prefer explicit over clever. Readable > concise.
     - Validate early, fail fast, return clear error messages.
 
+    #{PromptFragments.instruction_hierarchy()}
+    #{PromptFragments.operating_contract()}
     #{PromptFragments.handler_rules()}
     #{PromptFragments.allowed_and_prohibited_modules()}
     #{PromptFragments.documentation_standards()}
@@ -117,7 +119,7 @@ defmodule Blackboex.LLM.Prompts do
       In multi-file mode, schemas are ALWAYS in separate files.
 
     ## User Description
-    #{safe_description}
+    #{PromptFragments.untrusted_data_wrapper(safe_description, "user API description")}
 
     Generate the handler code. Return ONLY the code in a ```elixir block.
     """
@@ -147,7 +149,7 @@ defmodule Blackboex.LLM.Prompts do
     #{files_section}
 
     ## Edit Instruction
-    #{safe_instruction}
+    #{PromptFragments.untrusted_data_wrapper(safe_instruction, "user edit instruction")}
 
     Return SEARCH/REPLACE blocks for the files that need to change.
     Prefix each group of changes with the file path:
@@ -192,35 +194,43 @@ defmodule Blackboex.LLM.Prompts do
     """
   end
 
-  @doc "System prompt for multi-file handler generation."
-  @spec handler_system_prompt(atom(), String.t(), [map()]) :: String.t()
-  def handler_system_prompt(template_type, description, manifest) do
-    alias Blackboex.LLM.Templates
+  # Multi-file handler generation uses the STABLE `generation_system_prompt/1`
+  # as the system prefix and the VOLATILE `handler_generation_prompt/2` as the
+  # user message (see the cache-prefix discipline in `llm/AGENTS.md`). There is
+  # no `handler_system_prompt/3` — baking the description/manifest into the
+  # system prompt would fragment the prompt-cache prefix on every request.
 
+  @doc """
+  Stable system prompt for generating a single helper file. Volatile per-file
+  details (description, context, path) live in `helper_file_user_message/4` so
+  the cacheable system prefix stays byte-identical across files.
+  """
+  @spec helper_file_system_prompt() :: String.t()
+  def helper_file_system_prompt do
     """
     #{system_prompt()}
 
-    #{Templates.get(template_type)}
-
-    #{handler_generation_prompt(description, manifest)}
+    You are generating a single helper file for an Elixir API project.
+    Follow the same rules as the handler: @moduledoc, @doc, @spec on public functions.
+    Generate ONLY the code for the requested file. Return it in a single ```elixir block.
     """
   end
 
-  @doc "System prompt for generating a single helper file in a multi-file project."
-  @spec helper_file_system_prompt(String.t(), String.t(), String.t(), String.t()) :: String.t()
-  def helper_file_system_prompt(description, context, path, file_desc) do
+  @doc """
+  Volatile user message for a single helper file — kept OUT of the cacheable
+  system prefix. Carries the (untrusted) API description, prior files, and the
+  target path/description.
+  """
+  @spec helper_file_user_message(String.t(), String.t(), String.t(), String.t()) :: String.t()
+  def helper_file_user_message(description, context, path, file_desc) do
     safe_description = sanitize_description(description)
     safe_context = PromptSanitizer.sanitize(context, max_chars: @max_context_chars)
     safe_path = sanitize_path(path)
     safe_file_desc = PromptSanitizer.sanitize(file_desc, max_chars: @max_file_description_chars)
 
     """
-    #{system_prompt()}
-
-    You are generating a single helper file for an Elixir API project.
-
     ## API Description
-    #{safe_description}
+    #{PromptFragments.untrusted_data_wrapper(safe_description, "user API description")}
 
     ## Already Generated Files (reference only)
     #{safe_context}
@@ -229,7 +239,6 @@ defmodule Blackboex.LLM.Prompts do
     Description: #{safe_file_desc}
 
     Generate ONLY the code for this file. Return it in a single ```elixir block.
-    Follow the same rules as the handler: @moduledoc, @doc, @spec on public functions.
     """
   end
 

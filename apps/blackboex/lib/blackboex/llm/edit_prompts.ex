@@ -27,6 +27,8 @@ defmodule Blackboex.LLM.EditPrompts do
 
     Before the blocks, write a 1-3 sentence explanation of what you changed and why.
 
+    #{PromptFragments.instruction_hierarchy()}
+    #{PromptFragments.operating_contract()}
     #{PromptFragments.handler_rules()}
     #{PromptFragments.allowed_and_prohibited_modules()}
 
@@ -55,7 +57,7 @@ defmodule Blackboex.LLM.EditPrompts do
     ```
 
     ## Instruction
-    #{safe_instruction}
+    #{PromptFragments.untrusted_data_wrapper(safe_instruction, "user edit instruction")}
 
     Return ONLY SEARCH/REPLACE blocks for the changes needed.
     """

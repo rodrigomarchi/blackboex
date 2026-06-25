@@ -19,6 +19,7 @@ defmodule Blackboex.Agent.FixPrompts do
     system = """
     You are an expert Elixir developer. Fix compilation errors using targeted edits.
 
+    #{PromptFragments.instruction_hierarchy()}
     #{PromptFragments.handler_rules()}
     #{PromptFragments.allowed_and_prohibited_modules()}
 
@@ -58,7 +59,7 @@ defmodule Blackboex.Agent.FixPrompts do
 
     prompt = """
     #{context_section}## Compilation Errors
-    #{safe_errors}
+    #{PromptFragments.untrusted_data_wrapper(safe_errors, "compiler error output")}
 
     ## Code to Fix
     #{safe_code}
@@ -72,6 +73,7 @@ defmodule Blackboex.Agent.FixPrompts do
     system = """
     You are an expert Elixir developer. Fix linter issues using targeted edits.
 
+    #{PromptFragments.instruction_hierarchy()}
     #{PromptFragments.handler_rules()}
     #{PromptFragments.allowed_and_prohibited_modules()}
     #{PromptFragments.code_quality_rules()}
@@ -105,7 +107,7 @@ defmodule Blackboex.Agent.FixPrompts do
 
     prompt = """
     #{context_section}## Lint Issues
-    #{safe_issues}
+    #{PromptFragments.untrusted_data_wrapper(safe_issues, "linter output")}
 
     ## Code to Fix
     #{safe_code}
@@ -121,6 +123,7 @@ defmodule Blackboex.Agent.FixPrompts do
     Analyze whether the bug is in the handler or in the test.
     Fix the appropriate code using targeted edits.
 
+    #{PromptFragments.instruction_hierarchy()}
     #{PromptFragments.handler_rules()}
     #{PromptFragments.allowed_and_prohibited_modules()}
     #{PromptFragments.test_rules()}
@@ -156,7 +159,7 @@ defmodule Blackboex.Agent.FixPrompts do
 
     prompt = """
     #{context_section}## Test Failures
-    #{safe_failures}
+    #{PromptFragments.untrusted_data_wrapper(safe_failures, "test failure output")}
 
     ## Handler Code
     #{safe_code}
@@ -182,6 +185,7 @@ defmodule Blackboex.Agent.FixPrompts do
     You are fixing compilation errors in a multi-file Elixir project.
     The project has #{length(files)} source files.
 
+    #{PromptFragments.instruction_hierarchy()}
     #{PromptFragments.handler_rules()}
     #{PromptFragments.allowed_and_prohibited_modules()}
 
@@ -213,7 +217,7 @@ defmodule Blackboex.Agent.FixPrompts do
     #{all_code}
 
     ## Compilation Errors
-    #{safe_error_text}
+    #{PromptFragments.untrusted_data_wrapper(safe_error_text, "compiler error output")}
 
     Fix the errors using path-annotated SEARCH/REPLACE blocks.
     """
@@ -248,7 +252,7 @@ defmodule Blackboex.Agent.FixPrompts do
 
     """
     ## Pipeline History (what happened before this fix — do NOT repeat previous mistakes)
-    #{safe_context}
+    #{PromptFragments.untrusted_data_wrapper(safe_context, "pipeline history")}
 
     """
   end

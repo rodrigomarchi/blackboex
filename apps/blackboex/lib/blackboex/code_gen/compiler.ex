@@ -99,6 +99,7 @@ defmodule Blackboex.CodeGen.Compiler do
         with :ok <- check_handler_style(handler_content),
              {:ok, _} <- validate(handler_content),
              :ok <- validate_helpers(helper_files),
+             :ok <- validate_embedded_changesets(source_files),
              helper_modules = extract_helper_module_names(helper_files),
              namespaced_helpers = namespace_helpers(module_name, helper_files),
              {:ok, full_code} <-
@@ -145,6 +146,16 @@ defmodule Blackboex.CodeGen.Compiler do
       end)
 
     {handler.content || handler[:content] || "", helpers}
+  end
+
+  defp validate_embedded_changesets(source_files) do
+    all_content =
+      Enum.map_join(source_files, "\n", fn file -> file.content || file[:content] || "" end)
+
+    case embedded_changeset_issues(all_content) do
+      [] -> :ok
+      errors -> {:error, {:validation, errors}}
+    end
   end
 
   defp validate_helpers(helper_files) do
@@ -241,11 +252,64 @@ defmodule Blackboex.CodeGen.Compiler do
         ~r/\bconn\b/,
         "references conn — handler must be a pure function receiving params and returning a map"
       )
+      |> check_pattern(
+        source_code,
+        ~r/\belsif\b/,
+        "uses elsif — Elixir has no elsif keyword; use `cond do`, `case`, or multi-clause functions"
+      )
       |> check_defmodule(source_code)
+      |> check_embedded_changesets(source_code)
 
     case issues do
       [] -> :ok
       errors -> {:error, {:validation, Enum.reverse(errors)}}
+    end
+  end
+
+  # Flags nested schema modules that are used with embeds_one/embeds_many but
+  # define changeset/1 — cast_embed calls changeset/2 and crashes at runtime
+  # otherwise. Prevents a class of failures the prompt could only warn about.
+  defp check_embedded_changesets(acc, source_code) do
+    embedded_changeset_issues(source_code) ++ acc
+  end
+
+  @spec embedded_changeset_issues(String.t()) :: [String.t()]
+  defp embedded_changeset_issues(source_code) do
+    source_code
+    |> embedded_schema_module_names()
+    |> Enum.uniq()
+    |> Enum.filter(&embedded_changeset_arity_one?(source_code, &1))
+    |> Enum.map(fn mod ->
+      "embedded schema #{mod} defines changeset/1 but is used with embeds_one/embeds_many — " <>
+        "cast_embed calls changeset/2; define `def changeset(struct, params)` to avoid a runtime crash"
+    end)
+  end
+
+  defp embedded_schema_module_names(source_code) do
+    ~r/\bembeds_(?:one|many)\s+:\w+\s*,\s*([A-Z]\w*)/
+    |> Regex.scan(source_code)
+    |> Enum.map(fn [_, name] -> name end)
+  end
+
+  defp embedded_changeset_arity_one?(source_code, mod) do
+    case embedded_module_body(source_code, mod) do
+      nil ->
+        false
+
+      body ->
+        case Regex.run(~r/\bdef\s+changeset\(([^)]*)\)/, body) do
+          [_, params] -> not (String.contains?(params, ",") or String.contains?(params, "\\\\"))
+          nil -> false
+        end
+    end
+  end
+
+  defp embedded_module_body(source_code, mod) do
+    pattern = ~r/\bdefmodule\s+#{Regex.escape(mod)}\b([\s\S]*?)(?=\bdefmodule\s|\z)/
+
+    case Regex.run(pattern, source_code) do
+      [_, body] -> body
+      nil -> nil
     end
   end
 

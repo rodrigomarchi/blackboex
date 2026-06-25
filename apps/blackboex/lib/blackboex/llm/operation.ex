@@ -210,6 +210,8 @@ defmodule Blackboex.LLM.Operation do
       duration_ms: Map.get(attrs, :duration_ms, 0),
       input_tokens: Map.get(attrs, :input_tokens, 0),
       output_tokens: Map.get(attrs, :output_tokens, 0),
+      cache_read_tokens: Map.get(attrs, :cache_read_tokens, 0),
+      cache_write_tokens: Map.get(attrs, :cache_write_tokens, 0),
       provider: Atom.to_string(meta.provider),
       model: meta.model
     })
@@ -255,8 +257,12 @@ defmodule Blackboex.LLM.Operation do
 
   @spec usage_attrs(metadata(), map(), non_neg_integer()) :: map()
   defp usage_attrs(meta, usage, duration_ms) do
+    {cache_read, cache_write} = cache_tokens(usage)
+
     %{
       api_id: meta.api_id,
+      cache_read_tokens: cache_read,
+      cache_write_tokens: cache_write,
       cost_cents: cost_cents(usage),
       duration_ms: duration_ms,
       input_tokens: token_count(usage, :input_tokens, :prompt_tokens),
@@ -269,6 +275,28 @@ defmodule Blackboex.LLM.Operation do
       raw_usage: usage,
       user_id: meta.user_id
     }
+  end
+
+  # Prompt-cache observability: surface Anthropic's cache token fields (under
+  # several possible key spellings) on telemetry so cache hit-rate is measurable.
+  # `cache_read_tokens` > 0 means the stable prefix was reused; persistent zeros
+  # on a long-prefix family signal cache fragmentation (see prompt-caching docs).
+  @spec cache_tokens(map()) :: {non_neg_integer(), non_neg_integer()}
+  defp cache_tokens(usage) do
+    # ReqLLM normalizes provider usage to `cached_tokens` (reads) and
+    # `cache_creation_tokens` (writes). The raw Anthropic/`*_input_tokens`
+    # spellings are kept as fallbacks in case a provider passes them through.
+    read =
+      usage_get(usage, :cached_tokens) ||
+        usage_get(usage, :cache_read_input_tokens) ||
+        usage_get(usage, :cache_read_tokens)
+
+    write =
+      usage_get(usage, :cache_creation_tokens) ||
+        usage_get(usage, :cache_creation_input_tokens) ||
+        usage_get(usage, :cache_write_tokens)
+
+    {coerce_non_negative_integer(read), coerce_non_negative_integer(write)}
   end
 
   @spec usage_from_response(term()) :: map()

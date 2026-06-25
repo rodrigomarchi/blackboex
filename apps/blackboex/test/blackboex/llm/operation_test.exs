@@ -85,8 +85,39 @@ defmodule Blackboex.LLM.OperationTest do
       assert measurements.input_tokens == 12
       assert measurements.output_tokens == 34
       assert is_integer(measurements.duration)
+      assert Map.get(measurements, :cache_read_tokens, 0) == 0
+      assert Map.get(measurements, :cache_write_tokens, 0) == 0
       assert metadata.provider == Atom.to_string(ctx.provider)
       assert metadata.model == "unit-model"
+    end
+
+    test "surfaces provider prompt-cache token counts on telemetry", ctx do
+      test_pid = self()
+      handler_id = "llm-operation-cache-#{System.unique_integer([:positive])}"
+
+      :telemetry.attach(
+        handler_id,
+        [:blackboex, :llm, :call],
+        fn event, measurements, metadata, _config ->
+          send(test_pid, {:llm_telemetry, event, measurements, metadata})
+        end,
+        nil
+      )
+
+      on_exit(fn -> :telemetry.detach(handler_id) end)
+
+      assert {:ok, _result} =
+               LLM.generate_text(
+                 "hello",
+                 operation_opts(ctx,
+                   client: __MODULE__.CacheTextClient,
+                   operation: "unit_text_cache"
+                 )
+               )
+
+      assert_receive {:llm_telemetry, [:blackboex, :llm, :call], measurements, _metadata}
+      assert measurements.cache_read_tokens == 900
+      assert measurements.cache_write_tokens == 100
     end
 
     test "records circuit failure when the provider call fails", ctx do
@@ -215,6 +246,31 @@ defmodule Blackboex.LLM.OperationTest do
        %{
          content: "generated",
          usage: %{input_tokens: 12, output_tokens: 34, cost_cents: 7}
+       }}
+    end
+
+    @impl true
+    def stream_text(_prompt, _opts), do: {:ok, ["generated"]}
+  end
+
+  defmodule CacheTextClient do
+    @behaviour Blackboex.LLM.ClientBehaviour
+
+    @impl true
+    def generate_text(_prompt, _opts) do
+      {:ok,
+       %{
+         content: "generated",
+         # Mirrors the real ReqLLM Anthropic usage shape, which carries BOTH the
+         # normalized `cached_tokens` and the raw `*_input_tokens` spellings.
+         usage: %{
+           input_tokens: 12,
+           output_tokens: 34,
+           cost_cents: 7,
+           cached_tokens: 900,
+           cache_read_input_tokens: 900,
+           cache_creation_input_tokens: 100
+         }
        }}
     end
 

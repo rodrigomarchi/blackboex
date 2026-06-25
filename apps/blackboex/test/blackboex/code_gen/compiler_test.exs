@@ -363,6 +363,104 @@ defmodule Blackboex.CodeGen.CompilerTest do
     end
   end
 
+  describe "deterministic semantic checks" do
+    test "rejects elsif with a clear, actionable message" do
+      api = build_api()
+
+      code = """
+      def handle(params) do
+        x = Map.get(params, "x", 0)
+
+        if x > 10 do
+          :high
+        elsif x > 5 do
+          :medium
+        else
+          :low
+        end
+      end
+      """
+
+      assert {:error, {:validation, reasons}} = Compiler.compile(api, code)
+      assert Enum.any?(reasons, &String.contains?(&1, "elsif"))
+    end
+
+    test "rejects an embedded schema that defines changeset/1 instead of changeset/2" do
+      api = build_api()
+
+      code = """
+      defmodule Vehicle do
+        use Blackboex.Schema
+
+        embedded_schema do
+          field :year, :integer
+        end
+
+        def changeset(params) do
+          cast(%__MODULE__{}, params, [:year])
+        end
+      end
+
+      defmodule Request do
+        use Blackboex.Schema
+
+        embedded_schema do
+          embeds_one :vehicle, Vehicle
+        end
+
+        def changeset(params) do
+          %__MODULE__{} |> cast(params, []) |> cast_embed(:vehicle)
+        end
+      end
+
+      def handle(_params), do: %{ok: true}
+      """
+
+      assert {:error, {:validation, reasons}} = Compiler.compile(api, code)
+      assert Enum.any?(reasons, &String.contains?(&1, "changeset/2"))
+    end
+
+    test "accepts an embedded schema that correctly defines changeset/2" do
+      api = build_api()
+
+      code = """
+      defmodule Vehicle do
+        use Blackboex.Schema
+
+        embedded_schema do
+          field :year, :integer
+        end
+
+        def changeset(struct \\\\ %__MODULE__{}, params) do
+          cast(struct, params, [:year])
+        end
+      end
+
+      defmodule Request do
+        use Blackboex.Schema
+
+        embedded_schema do
+          embeds_one :vehicle, Vehicle
+        end
+
+        def changeset(params) do
+          %__MODULE__{} |> cast(params, []) |> cast_embed(:vehicle)
+        end
+      end
+
+      def handle(_params), do: %{ok: true}
+      """
+
+      # The deterministic check must NOT flag a correct changeset/2, regardless
+      # of any unrelated full-compile outcome.
+      case Compiler.compile(api, code) do
+        {:ok, module} -> on_exit(fn -> Compiler.unload(module) end)
+        {:error, {:validation, reasons}} -> refute Enum.any?(reasons, &(&1 =~ "changeset/2"))
+        _other -> :ok
+      end
+    end
+  end
+
   describe "unload/1" do
     test "removes loaded module" do
       api = build_api()

@@ -8,6 +8,7 @@ defmodule Blackboex.PlaygroundAgent.Prompts do
   execution model — different from the multi-file API generation prompts.
   """
 
+  alias Blackboex.LLM.PromptFragments
   alias Blackboex.LLM.PromptSanitizer
 
   @type run_type :: :generate | :edit
@@ -56,6 +57,8 @@ defmodule Blackboex.PlaygroundAgent.Prompts do
   Blackboex Playground. Given a user request, produce functional, readable,
   idiomatic code that runs in the sandbox described below.
 
+  #{PromptFragments.instruction_hierarchy()}
+
   #{@environment_rules}
   """
 
@@ -63,6 +66,8 @@ defmodule Blackboex.PlaygroundAgent.Prompts do
   You are an assistant that EDITS single-file Elixir scripts for the Blackboex
   Playground. Given the current code and a change request, apply ONLY the
   requested change while preserving existing style, comments, and structure.
+
+  #{PromptFragments.instruction_hierarchy()}
 
   IMPORTANT:
   - Preserve original comments and code style whenever possible
@@ -132,8 +137,10 @@ defmodule Blackboex.PlaygroundAgent.Prompts do
         ""
 
       _ ->
-        "Conversation history (previous messages):\n" <>
-          Enum.join(lines, "\n") <> "\n\n"
+        wrapped =
+          PromptFragments.untrusted_data_wrapper(Enum.join(lines, "\n"), "conversation history")
+
+        "Conversation history (previous messages):\n" <> wrapped <> "\n"
     end
   end
 
@@ -141,5 +148,9 @@ defmodule Blackboex.PlaygroundAgent.Prompts do
     PromptSanitizer.sanitize(text, max_chars: @max_history_chars, truncation: :ellipsis)
   end
 
-  defp sanitize_message(text), do: PromptSanitizer.sanitize(text, max_chars: @max_message_chars)
+  defp sanitize_message(text) do
+    text
+    |> PromptSanitizer.sanitize(max_chars: @max_message_chars)
+    |> PromptFragments.untrusted_data_wrapper("user request")
+  end
 end

@@ -182,7 +182,7 @@ Use `make test.js` for Vitest and `make lint.js` for ESLint plus Prettier checks
 
 | Module | Purpose |
 |--------|---------|
-| `PromEx` | Prometheus metrics collection and dashboards |
+| `PromEx` | Prometheus metrics collection and dashboards: Application, BEAM, Phoenix, LiveView, Ecto, Oban, API and LLM metrics |
 | `BeamMonitor` | BEAM VM monitoring (process counts, memory, run queues) |
 | `RateLimiterBackend` | ETS-based rate limiting backend with periodic cleanup |
 

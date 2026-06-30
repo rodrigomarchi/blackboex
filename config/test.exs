@@ -51,7 +51,7 @@ config :blackboex, Oban, testing: :manual
 # the Oban plugin in tests. Its TelemetryPoller queries the Repo from a process
 # without a sandbox checkout, producing DBConnection.OwnershipError noise on
 # every poll. Metrics aren't scraped in tests so we lose nothing.
-config :blackboex_web, BlackboexWeb.PromEx,
+config :blackboex, Blackboex.PromEx,
   skip_oban_plugin: true,
   drop_metrics_groups: [
     :oban_init_event_metrics,

@@ -22,6 +22,7 @@ defmodule Blackboex.Application do
       # Vault MUST start before Repo — Cloak.Ecto field types call the vault
       # on load/save, so any schema read before the vault is up would crash.
       Blackboex.Vault,
+      Blackboex.PromEx,
       Blackboex.Repo,
       {Oban, Application.fetch_env!(:blackboex, Oban)},
       {DNSCluster, query: Application.get_env(:blackboex, :dns_cluster_query) || :ignore},

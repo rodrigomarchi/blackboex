@@ -116,6 +116,11 @@ config :logger, :default_formatter,
   metadata: [:request_id, :trace_id, :span_id, :api_id, :user_id]
 
 # PromEx metrics
+config :blackboex, Blackboex.PromEx,
+  disabled: false,
+  manual_metrics_start_delay: :no_delay,
+  drop_metrics_groups: []
+
 config :blackboex_web, BlackboexWeb.PromEx,
   disabled: false,
   manual_metrics_start_delay: :no_delay,

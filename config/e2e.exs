@@ -34,7 +34,7 @@ config :phoenix,
 
 config :blackboex, Blackboex.Projects.Samples, materialize_by_default: false
 
-config :blackboex_web, BlackboexWeb.PromEx,
+config :blackboex, Blackboex.PromEx,
   skip_oban_plugin: true,
   drop_metrics_groups: [
     :oban_init_event_metrics,

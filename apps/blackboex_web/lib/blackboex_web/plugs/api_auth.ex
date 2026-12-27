@@ -22,7 +22,8 @@ defmodule BlackboexWeb.Plugs.ApiAuth do
     end
   end
 
-  defp skip_auth?(_api, %{requires_auth: false}), do: true
+  # The metadata is a copy in memory, so the setting comes from the API itself
+  defp skip_auth?(%{requires_auth: false}, _metadata), do: true
   defp skip_auth?(%{status: status}, _metadata) when status != "published", do: true
   defp skip_auth?(_api, _metadata), do: false
 

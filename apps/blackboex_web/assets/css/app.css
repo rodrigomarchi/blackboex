@@ -189,6 +189,16 @@
   right: -8px;
 }
 
+/* Tailwind 4 draws borders in the text color unless a color class says otherwise */
+@layer base {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    border-color: hsl(var(--border));
+  }
+}
+
 /* SaladUI / shadcn-style CSS variables — dark theme */
 :root {
   --background: 240 10% 16%;

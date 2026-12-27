@@ -72,9 +72,9 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveHelpers do
 
   # ── Response Validation ────────────────────────────────────────────────
 
-  @spec validate_response(map(), map()) :: list()
-  def validate_response(response, api) do
-    ResponseValidator.validate(response, api.param_schema)
+  @spec validate_response(map()) :: list()
+  def validate_response(response) do
+    ResponseValidator.validate(response)
   end
 
   # ── List Utilities ─────────────────────────────────────────────────────

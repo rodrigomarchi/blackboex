@@ -48,12 +48,12 @@ defmodule Blackboex.Samples.ApiTemplates.NotificationMock do
         "credo_issues" => [],
         "tests" => "pass",
         "test_results" => [
-          %{"name" => "email channel returns sent confirmation", "status" => "pass"},
-          %{"name" => "sms channel returns sent confirmation", "status" => "pass"},
-          %{"name" => "push channel returns sent confirmation", "status" => "pass"},
-          %{"name" => "invalid channel returns validation error", "status" => "pass"},
-          %{"name" => "missing recipient returns validation error", "status" => "pass"},
-          %{"name" => "missing message returns validation error", "status" => "pass"}
+          %{"name" => "email channel returns sent confirmation", "status" => "passed"},
+          %{"name" => "sms channel returns sent confirmation", "status" => "passed"},
+          %{"name" => "push channel returns sent confirmation", "status" => "passed"},
+          %{"name" => "invalid channel returns validation error", "status" => "passed"},
+          %{"name" => "missing recipient returns validation error", "status" => "passed"},
+          %{"name" => "missing message returns validation error", "status" => "passed"}
         ],
         "overall" => "pass"
       }

@@ -69,11 +69,11 @@ defmodule Blackboex.Samples.ApiTemplates.OpenaiStub do
         "credo_issues" => [],
         "tests" => "pass",
         "test_results" => [
-          %{"name" => "valid chat request returns OpenAI-format response", "status" => "pass"},
-          %{"name" => "response has required OpenAI fields", "status" => "pass"},
-          %{"name" => "missing messages returns validation error", "status" => "pass"},
-          %{"name" => "missing model returns validation error", "status" => "pass"},
-          %{"name" => "model name is echoed in response", "status" => "pass"}
+          %{"name" => "valid chat request returns OpenAI-format response", "status" => "passed"},
+          %{"name" => "response has required OpenAI fields", "status" => "passed"},
+          %{"name" => "missing messages returns validation error", "status" => "passed"},
+          %{"name" => "missing model returns validation error", "status" => "passed"},
+          %{"name" => "model name is echoed in response", "status" => "passed"}
         ],
         "overall" => "pass"
       }

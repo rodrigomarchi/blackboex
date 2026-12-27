@@ -45,7 +45,7 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 - `/pages`, `/playgrounds` → `PageLive.Index`, `PlaygroundLive.Index` (redirect to an editor)
 - `/api-keys`, `/api-keys/:id` → `ProjectLive.ApiKeys`, `ProjectLive.ApiKeyShow`
 - `/env-vars`, `/integrations`, `/members` → `ProjectLive.EnvVars`, `ProjectLive.LlmIntegrations`, `ProjectMemberLive.Index`
-- `/apis/new`, `/apis/:api_slug`, `/apis/:api_slug/analytics` → redirects kept for old links
+- `/apis/new`, `/apis/:api_slug` → redirects kept for old links
 
 ### Editors (`live_session :project_editor`, same prefix)
 - `/apis/:api_slug/edit/{chat,validation,run,metrics,publish,info}` → `ApiLive.Edit.*`; bare `/edit` redirects to `chat`

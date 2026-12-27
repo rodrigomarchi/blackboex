@@ -50,12 +50,12 @@ defmodule Blackboex.Samples.ApiTemplates.EligibilityChecker do
         "credo_issues" => [],
         "tests" => "pass",
         "test_results" => [
-          %{"name" => "eligible profile returns eligible true", "status" => "pass"},
-          %{"name" => "underage returns not eligible", "status" => "pass"},
-          %{"name" => "low income for premium returns not eligible", "status" => "pass"},
-          %{"name" => "unavailable state returns not eligible", "status" => "pass"},
-          %{"name" => "eligible profile lists available plans", "status" => "pass"},
-          %{"name" => "missing fields returns error", "status" => "pass"}
+          %{"name" => "eligible profile returns eligible true", "status" => "passed"},
+          %{"name" => "underage returns not eligible", "status" => "passed"},
+          %{"name" => "low income for premium returns not eligible", "status" => "passed"},
+          %{"name" => "unavailable state returns not eligible", "status" => "passed"},
+          %{"name" => "eligible profile lists available plans", "status" => "passed"},
+          %{"name" => "missing fields returns error", "status" => "passed"}
         ],
         "overall" => "pass"
       }

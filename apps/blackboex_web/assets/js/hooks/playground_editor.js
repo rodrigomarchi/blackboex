@@ -29,11 +29,20 @@ const PlaygroundEditor = {
       minimal: false,
     });
 
+    // Debounced code sync on every change. Leaving the editor (to click Run or
+    // Save) and the shortcuts sync at once, so the server never uses old code.
+    const codeSync = makeDebouncedCodeSync(this);
+    const syncExtensions = [
+      EditorView.updateListener.of(codeSync.onUpdate),
+      EditorView.domEventHandlers({ blur: () => codeSync.flush() }),
+    ];
+
     // Keyboard shortcuts for playground actions
     const playgroundKeymap = keymap.of([
       {
         key: "Mod-Enter",
         run: () => {
+          codeSync.flush();
           this.pushEvent(playgroundEventForKey("run"), {});
           return true;
         },
@@ -41,6 +50,7 @@ const PlaygroundEditor = {
       {
         key: "Mod-s",
         run: () => {
+          codeSync.flush();
           this.pushEvent(playgroundEventForKey("save"), {});
           return true;
         },
@@ -48,16 +58,12 @@ const PlaygroundEditor = {
       {
         key: "Mod-Shift-f",
         run: () => {
+          codeSync.flush();
           this.pushEvent(playgroundEventForKey("format"), {});
           return true;
         },
       },
     ]);
-
-    // Debounced code sync on every change
-    const updateListener = EditorView.updateListener.of(
-      makeDebouncedCodeSync(this),
-    );
 
     // Server-driven code completion
     const completionExt = autocompletion({
@@ -70,7 +76,7 @@ const PlaygroundEditor = {
       extensions: [
         ...extensions,
         playgroundKeymap,
-        updateListener,
+        syncExtensions,
         completionExt,
       ],
     });

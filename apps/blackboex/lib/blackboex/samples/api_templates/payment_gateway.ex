@@ -50,12 +50,12 @@ defmodule Blackboex.Samples.ApiTemplates.PaymentGateway do
         "credo_issues" => [],
         "tests" => "pass",
         "test_results" => [
-          %{"name" => "valid charge returns succeeded status", "status" => "pass"},
-          %{"name" => "charge_id has ch_mock_ prefix", "status" => "pass"},
-          %{"name" => "missing amount returns validation error", "status" => "pass"},
-          %{"name" => "missing currency returns validation error", "status" => "pass"},
-          %{"name" => "missing customer_id returns validation error", "status" => "pass"},
-          %{"name" => "zero amount returns validation error", "status" => "pass"}
+          %{"name" => "valid charge returns succeeded status", "status" => "passed"},
+          %{"name" => "charge_id has ch_mock_ prefix", "status" => "passed"},
+          %{"name" => "missing amount returns validation error", "status" => "passed"},
+          %{"name" => "missing currency returns validation error", "status" => "passed"},
+          %{"name" => "missing customer_id returns validation error", "status" => "passed"},
+          %{"name" => "zero amount returns validation error", "status" => "passed"}
         ],
         "overall" => "pass"
       }

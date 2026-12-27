@@ -106,14 +106,7 @@ defmodule Blackboex.Organizations do
   @spec remove_member(Organization.t(), Membership.t()) ::
           {:ok, Membership.t()} | {:error, :last_owner}
   def remove_member(%Organization{} = org, %Membership{role: :owner} = membership) do
-    import Ecto.Query, warn: false
-
-    owner_count =
-      Membership
-      |> where([m], m.organization_id == ^org.id and m.role == :owner)
-      |> Repo.aggregate(:count)
-
-    if owner_count <= 1 do
+    if last_owner?(org.id) do
       {:error, :last_owner}
     else
       Repo.delete(membership)
@@ -125,11 +118,34 @@ defmodule Blackboex.Organizations do
   end
 
   @spec update_member_role(Membership.t(), atom()) ::
-          {:ok, Membership.t()} | {:error, Ecto.Changeset.t()}
+          {:ok, Membership.t()} | {:error, Ecto.Changeset.t() | :last_owner}
+  def update_member_role(%Membership{role: :owner} = membership, role) when role != :owner do
+    if last_owner?(membership.organization_id) do
+      {:error, :last_owner}
+    else
+      do_update_member_role(membership, role)
+    end
+  end
+
   def update_member_role(%Membership{} = membership, role) do
+    do_update_member_role(membership, role)
+  end
+
+  defp do_update_member_role(membership, role) do
     membership
     |> Membership.changeset(%{role: role})
     |> Repo.update()
+  end
+
+  defp last_owner?(org_id) do
+    import Ecto.Query, warn: false
+
+    owner_count =
+      Membership
+      |> where([m], m.organization_id == ^org_id and m.role == :owner)
+      |> Repo.aggregate(:count)
+
+    owner_count <= 1
   end
 
   @spec get_user_membership(Organization.t(), User.t()) :: Membership.t() | nil

@@ -7,6 +7,7 @@ defmodule BlackboexWeb.ProjectLive.ApiKeyShow do
 
   import BlackboexWeb.Components.Badge
   import BlackboexWeb.Components.Card
+  import BlackboexWeb.Components.ConfirmDialog
   import BlackboexWeb.Components.Shared.StatCard
   import BlackboexWeb.Components.Shared.DescriptionList
   import BlackboexWeb.Components.Shared.DashboardHelpers, only: [format_latency: 1]
@@ -159,6 +160,13 @@ defmodule BlackboexWeb.ProjectLive.ApiKeyShow do
           </.description_list>
         </.card_content>
       </.card>
+      <.confirm_dialog
+        :if={@confirm}
+        title={@confirm.title}
+        description={@confirm.description}
+        variant={@confirm[:variant] || :warning}
+        confirm_label={@confirm[:confirm_label] || "Confirm"}
+      />
     </.page>
     """
   end

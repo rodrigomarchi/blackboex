@@ -54,17 +54,17 @@ defmodule Blackboex.PolicyTest do
   end
 
   describe "admin permissions" do
-    test "admin can CRUD on organization and membership" do
+    test "admin can manage the organization but not its members" do
       {scope, org} = scope_with_role(:admin)
 
       assert Policy.authorize?(:organization_read, scope, org)
       assert Policy.authorize?(:organization_create, scope, org)
       assert Policy.authorize?(:organization_update, scope, org)
       assert Policy.authorize?(:organization_delete, scope, org)
-      assert Policy.authorize?(:membership_create, scope, org)
+      refute Policy.authorize?(:membership_create, scope, org)
       assert Policy.authorize?(:membership_read, scope, org)
-      assert Policy.authorize?(:membership_update, scope, org)
-      assert Policy.authorize?(:membership_delete, scope, org)
+      refute Policy.authorize?(:membership_update, scope, org)
+      refute Policy.authorize?(:membership_delete, scope, org)
     end
   end
 

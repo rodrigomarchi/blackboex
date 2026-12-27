@@ -76,14 +76,6 @@ defmodule BlackboexWeb.OrgMemberLive.Index do
 
   @impl true
   def handle_event("send_invite", %{"invitation" => params}, socket) do
-    if socket.assigns.is_owner do
-      do_send_invite(socket, params)
-    else
-      {:noreply, put_flash(socket, :error, "Only owners can invite members.")}
-    end
-  end
-
-  defp do_send_invite(socket, params) do
     role = parse_role(params["role"])
     inviter = socket.assigns.current_scope.user
 
@@ -138,9 +130,19 @@ defmodule BlackboexWeb.OrgMemberLive.Index do
     role_atom = String.to_existing_atom(role)
 
     case Organizations.update_member_role(membership, role_atom) do
-      {:ok, updated} -> apply_role_update(socket, membership.id, updated.role)
-      {:error, _changeset} -> {:noreply, put_flash(socket, :error, "Failed to update role")}
+      {:ok, updated} ->
+        apply_role_update(socket, membership.id, updated.role)
+
+      {:error, :last_owner} ->
+        {:noreply, put_flash(socket, :error, "An organization needs an owner")}
+
+      {:error, _changeset} ->
+        {:noreply, put_flash(socket, :error, "Failed to update role")}
     end
+  end
+
+  defp last_owner?(member, members) do
+    member.role == :owner and Enum.count(members, &(&1.role == :owner)) == 1
   end
 
   defp apply_role_update(socket, membership_id, new_role) do
@@ -223,7 +225,7 @@ defmodule BlackboexWeb.OrgMemberLive.Index do
         <.table id="members" rows={@members}>
           <:col :let={m} label="Email">{m.user && m.user.email}</:col>
           <:col :let={m} label="Role">
-            <%= if @is_owner do %>
+            <%= if @is_owner and not last_owner?(m, @members) do %>
               <form
                 id={"role-form-#{m.id}"}
                 phx-change="update_role"

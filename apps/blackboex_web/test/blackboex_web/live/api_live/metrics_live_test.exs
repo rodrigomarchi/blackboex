@@ -283,17 +283,12 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLiveTest do
       refute html =~ "No metrics data yet"
     end
 
-    test "shows correct total invocation count", %{conn: conn, org: org, api: api} do
-      insert_rollup(api, %{
-        date: Date.add(Date.utc_today(), -1),
-        hour: 10,
-        invocations: 42,
-        errors: 0
-      })
+    test "counts calls before the hourly aggregation", %{conn: conn, org: org, api: api} do
+      for _ <- 1..3, do: invocation_log_fixture(%{api_id: api.id})
 
       {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
 
-      assert html =~ "42"
+      assert html =~ ~r/Invocations.*?>\s*3\s*</s
     end
 
     test "shows errors section when recent errors exist", %{
@@ -320,19 +315,12 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLiveTest do
     end
 
     test "calculates error rate correctly", %{conn: conn, org: org, api: api} do
-      insert_rollup(api, %{
-        date: Date.add(Date.utc_today(), -1),
-        hour: 10,
-        invocations: 100,
-        errors: 10,
-        avg_duration_ms: 80.0,
-        p95_duration_ms: 200.0
-      })
+      for _ <- 1..4, do: invocation_log_fixture(%{api_id: api.id})
+      invocation_log_fixture(%{api_id: api.id, status_code: 500})
 
       {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
 
-      # Error rate = 10/100 * 100 = 10.0%
-      assert html =~ "10.0"
+      assert html =~ "20.0%"
     end
 
     test "period switch reloads data correctly", %{conn: conn, org: org, api: api} do

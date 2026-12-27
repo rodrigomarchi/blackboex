@@ -3,6 +3,7 @@ defmodule Blackboex.Samples.ManifestTest do
 
   alias Blackboex.Apis.Templates, as: ApiTemplates
   alias Blackboex.Flows.Templates, as: FlowTemplates
+  alias Blackboex.Playgrounds.Executor
   alias Blackboex.Samples.Manifest
 
   @valid_kinds [:api, :flow, :page, :playground]
@@ -11,6 +12,28 @@ defmodule Blackboex.Samples.ManifestTest do
     test "returns a non-empty manifest version" do
       assert Manifest.version() |> is_binary()
       assert Manifest.version() != ""
+    end
+  end
+
+  describe "playgrounds" do
+    test "the code of every playground is allowed, and offline ones run" do
+      for sample <- Manifest.list_by_kind(:playground) do
+        if sample.code =~ ~r/Playgrounds\.(Http|Api)/ do
+          # Headers are a list of tuples, not an option
+          refute sample.code =~ ~r/Http\.\w+\(.*headers:/, sample.name
+        else
+          assert {:ok, _output} = Executor.execute(sample.code), sample.name
+        end
+      end
+    end
+  end
+
+  describe "validation reports" do
+    test "API samples report their tests with the status that the editor counts" do
+      for %{validation_report: %{"test_results" => results}} <- Manifest.list_by_kind(:api),
+          result <- results do
+        assert result["status"] == "passed"
+      end
     end
   end
 

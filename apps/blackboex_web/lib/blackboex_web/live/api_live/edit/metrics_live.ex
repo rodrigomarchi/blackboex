@@ -226,14 +226,6 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLive do
         }
       end)
 
-    total_invocations = Enum.sum(Enum.map(daily, & &1.invocations))
-    total_errors = Enum.sum(Enum.map(daily, & &1.errors))
-
-    error_rate =
-      if total_invocations > 0,
-        do: Float.round(total_errors / total_invocations * 100, 1),
-        else: 0.0
-
     period_atom =
       case socket.assigns.metrics_period do
         "24h" -> :day
@@ -241,8 +233,15 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLive do
         "30d" -> :month
       end
 
+    total_invocations = Analytics.invocations_count(api_id, period: period_atom)
+    total_errors = Analytics.error_count(api_id, period: period_atom)
     avg_latency = Analytics.avg_latency(api_id, period: period_atom)
     recent_errors = Analytics.recent_errors(api_id)
+
+    error_rate =
+      if total_invocations > 0,
+        do: Float.round(total_errors / total_invocations * 100, 1),
+        else: 0.0
 
     assign(socket,
       invocation_data: Enum.map(daily, &%{label: &1.label, value: &1.invocations}),

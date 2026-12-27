@@ -49,14 +49,14 @@ defmodule Blackboex.Samples.ApiTemplates.DocumentValidator do
         "credo_issues" => [],
         "tests" => "pass",
         "test_results" => [
-          %{"name" => "valid CPF returns true and formatted", "status" => "pass"},
-          %{"name" => "invalid CPF digits returns false", "status" => "pass"},
-          %{"name" => "valid CNPJ returns true and formatted", "status" => "pass"},
-          %{"name" => "invalid CNPJ returns false", "status" => "pass"},
-          %{"name" => "valid email returns true", "status" => "pass"},
-          %{"name" => "invalid email returns false", "status" => "pass"},
-          %{"name" => "valid phone returns true and formatted", "status" => "pass"},
-          %{"name" => "missing required fields returns error", "status" => "pass"}
+          %{"name" => "valid CPF returns true and formatted", "status" => "passed"},
+          %{"name" => "invalid CPF digits returns false", "status" => "passed"},
+          %{"name" => "valid CNPJ returns true and formatted", "status" => "passed"},
+          %{"name" => "invalid CNPJ returns false", "status" => "passed"},
+          %{"name" => "valid email returns true", "status" => "passed"},
+          %{"name" => "invalid email returns false", "status" => "passed"},
+          %{"name" => "valid phone returns true and formatted", "status" => "passed"},
+          %{"name" => "missing required fields returns error", "status" => "passed"}
         ],
         "overall" => "pass"
       }

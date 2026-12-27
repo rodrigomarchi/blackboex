@@ -5,8 +5,9 @@ defmodule BlackboexWeb.LastVisited do
   Order of preference:
     1. The user's persisted `last_organization_id` + `last_project_id` (if the
        user still has access to both).
-    2. The persisted `last_organization_id` alone with its fallback project.
-    3. The first organization the user belongs to with its fallback project.
+    2. The persisted `last_organization_id` alone with a project
+       that the user can open.
+    3. The first organization the user belongs to, with a project that the user can open.
     4. The first organization only, when no project is reachable.
     5. `:none` when the user has no organizations (should not happen in
        practice — registration seeds a personal org + sample project).
@@ -43,28 +44,10 @@ defmodule BlackboexWeb.LastVisited do
     Organizations.get_user_membership(org, user) != nil
   end
 
-  defp resolve_with_org(%User{last_project_id: nil} = _user, %Organization{} = org) do
-    with_default_project(org)
-  end
-
-  defp resolve_with_org(%User{last_project_id: project_id} = user, %Organization{} = org) do
-    case Projects.get_project(org.id, project_id) do
-      nil ->
-        with_default_project(org)
-
-      %Project{} = project ->
-        if user_can_access_project?(user, org, project) do
-          {:ok, org, project}
-        else
-          with_default_project(org)
-        end
-    end
-  end
-
-  defp with_default_project(%Organization{} = org) do
-    case Projects.get_default_project(org.id) do
-      nil -> {:org_only, org}
-      %Project{} = project -> {:ok, org, project}
+  defp resolve_with_org(%User{} = user, %Organization{} = org) do
+    case resolve_project_for_org(user, org) do
+      {:ok, project} -> {:ok, org, project}
+      :none -> {:org_only, org}
     end
   end
 
@@ -81,7 +64,7 @@ defmodule BlackboexWeb.LastVisited do
 
   defp fallback_first_org(%User{} = user) do
     case Organizations.list_user_organizations(user) do
-      [%Organization{} = org | _] -> with_default_project(org)
+      [%Organization{} = org | _] -> resolve_with_org(user, org)
       [] -> :none
     end
   end

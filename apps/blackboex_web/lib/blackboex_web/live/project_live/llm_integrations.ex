@@ -15,6 +15,7 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrations do
   """
   use BlackboexWeb, :live_view
 
+  import BlackboexWeb.Components.UI.AlertBanner
   alias Blackboex.LLM
   alias Blackboex.LLM.Config, as: LLMConfig
   alias Blackboex.ProjectEnvVars
@@ -114,18 +115,17 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrations do
             </.form>
           </div>
         <% else %>
-          <div
-            class="rounded-lg border bg-amber-50 border-amber-300 p-4 space-y-3"
+          <.alert_banner
+            variant="warning"
+            icon="hero-exclamation-triangle"
             data-role="anthropic-not-configured"
           >
-            <p class="text-sm">
-              Status: <span class="font-medium text-amber-800">Not configured</span>
-            </p>
-            <p class="text-xs text-amber-900">
+            <p>Status: <span class="font-medium">Not configured</span></p>
+            <p class="mt-1">
               AI assist (chat, code generation, and explain) is disabled until you add the
               key. The key is stored per project.
             </p>
-          </div>
+          </.alert_banner>
 
           <.form
             :let={f}

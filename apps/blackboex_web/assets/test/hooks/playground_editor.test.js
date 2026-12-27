@@ -26,4 +26,21 @@ describe("PlaygroundEditor hook", () => {
     hook.destroyed();
     expect(hook.view).toBeNull();
   });
+
+  it("sends the typed code at once when the editor loses focus", () => {
+    const hook = mountHook(PlaygroundEditor, { attrs: { "data-value": "" } });
+
+    hook.view.dispatch({ changes: { from: 0, insert: "1 + 1" } });
+    expect(hook.__pushEvents).toEqual([]);
+
+    hook.view.contentDOM.dispatchEvent(new FocusEvent("blur"));
+    expect(hook.__pushEvents).toEqual([
+      { event: "update_code", payload: { value: "1 + 1" } },
+    ]);
+
+    hook.view.contentDOM.dispatchEvent(new FocusEvent("blur"));
+    expect(hook.__pushEvents).toHaveLength(1);
+
+    hook.destroyed();
+  });
 });

@@ -40,14 +40,12 @@ defmodule BlackboexWeb.InvitationLive.Accept do
   def render(assigns) do
     ~H"""
     <div class="space-y-4">
-      <div class="text-center">
-        <.header>
-          You're invited
-          <:subtitle>
-            Join {@invitation.organization.name} as {@invitation.email}
-          </:subtitle>
-        </.header>
-      </div>
+      <.header>
+        You're invited
+        <:subtitle>
+          Join {@invitation.organization.name} as {@invitation.email}
+        </:subtitle>
+      </.header>
 
       <.alert_banner :if={@error} variant="destructive" icon="hero-exclamation-circle">
         {@error}

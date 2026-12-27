@@ -57,11 +57,11 @@ defmodule Blackboex.Samples.ApiTemplates.GithubWebhook do
         "credo_issues" => [],
         "tests" => "pass",
         "test_results" => [
-          %{"name" => "valid push event returns acknowledgment", "status" => "pass"},
-          %{"name" => "valid pull_request event returns action", "status" => "pass"},
-          %{"name" => "missing event returns error", "status" => "pass"},
-          %{"name" => "missing repository returns error", "status" => "pass"},
-          %{"name" => "missing sender returns error", "status" => "pass"}
+          %{"name" => "valid push event returns acknowledgment", "status" => "passed"},
+          %{"name" => "valid pull_request event returns action", "status" => "passed"},
+          %{"name" => "missing event returns error", "status" => "passed"},
+          %{"name" => "missing repository returns error", "status" => "passed"},
+          %{"name" => "missing sender returns error", "status" => "passed"}
         ],
         "overall" => "pass"
       }

@@ -7,6 +7,8 @@ defmodule BlackboexWeb.Components.Shared.LlmNotConfiguredBanner do
 
   use BlackboexWeb, :html
 
+  import BlackboexWeb.Components.UI.AlertBanner
+
   @doc """
   Renders the banner.
 
@@ -25,29 +27,24 @@ defmodule BlackboexWeb.Components.Shared.LlmNotConfiguredBanner do
   @spec llm_not_configured_banner(map()) :: Phoenix.LiveView.Rendered.t()
   def llm_not_configured_banner(assigns) do
     ~H"""
-    <div
+    <.alert_banner
+      variant="warning"
+      icon="hero-exclamation-triangle"
       data-role="llm-not-configured-banner"
-      class="rounded-lg border border-amber-300 bg-amber-50 text-amber-900 p-4 space-y-2"
     >
-      <div class="flex items-start gap-2">
-        <.icon name="hero-exclamation-triangle" class="h-5 w-5 mt-0.5" />
-        <div class="space-y-1">
-          <p class="font-semibold">{@message}</p>
-          <p class="text-sm">
-            AI assist (chat, generation, and code editing) is disabled until you
-            configure the key in the project <strong>LLM Integrations</strong> tab.
-          </p>
-        </div>
-      </div>
-      <div :if={@project_url} class="pt-1">
-        <.link
-          navigate={@project_url}
-          class="inline-flex items-center gap-1 text-sm font-medium text-amber-900 underline hover:text-amber-950"
-        >
-          Configure <.icon name="hero-arrow-right" class="h-4 w-4" />
-        </.link>
-      </div>
-    </div>
+      <p class="font-semibold">{@message}</p>
+      <p class="mt-1">
+        AI assist (chat, generation, and code editing) is disabled until you
+        configure the key in the project <strong>LLM Integrations</strong> tab.
+      </p>
+      <.link
+        :if={@project_url}
+        navigate={@project_url}
+        class="mt-2 inline-flex items-center gap-1 font-medium underline"
+      >
+        Configure <.icon name="hero-arrow-right" class="size-4" />
+      </.link>
+    </.alert_banner>
     """
   end
 end

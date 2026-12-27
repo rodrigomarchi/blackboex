@@ -8,64 +8,62 @@ defmodule BlackboexWeb.UserLive.Settings do
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="text-center">
-      <.header>
-        Account Settings
-        <:subtitle>Manage your account email address and password settings</:subtitle>
-      </.header>
-    </div>
+    <.page_header icon="hero-user-circle" icon_class="text-accent-blue" title="Account Settings" />
+    <.page>
+      <div class="max-w-lg space-y-6">
+        <.form for={@email_form} id="email_form" phx-submit="update_email" phx-change="validate_email">
+          <.input
+            field={@email_form[:email]}
+            type="email"
+            label="Email"
+            autocomplete="username"
+            spellcheck="false"
+            required
+          />
+          <.button variant="primary" phx-disable-with="Changing...">
+            <.icon name="hero-envelope" class="mr-1.5 size-3.5 text-accent-blue" /> Change Email
+          </.button>
+        </.form>
 
-    <.form for={@email_form} id="email_form" phx-submit="update_email" phx-change="validate_email">
-      <.input
-        field={@email_form[:email]}
-        type="email"
-        label="Email"
-        autocomplete="username"
-        spellcheck="false"
-        required
-      />
-      <.button variant="primary" phx-disable-with="Changing...">
-        <.icon name="hero-envelope" class="mr-1.5 size-3.5 text-accent-blue" /> Change Email
-      </.button>
-    </.form>
+        <div class="border-t" />
 
-    <div class="border-t my-6" />
-
-    <.form
-      for={@password_form}
-      id="password_form"
-      action={~p"/users/update-password"}
-      method="post"
-      phx-change="validate_password"
-      phx-submit="update_password"
-      phx-trigger-action={@trigger_submit}
-    >
-      <.input
-        field={@password_form[:email]}
-        type="hidden"
-        id="hidden_user_email"
-        value={@current_email}
-        spellcheck="false"
-      />
-      <.input
-        field={@password_form[:password]}
-        type="password"
-        label="New password"
-        autocomplete="new-password"
-        spellcheck="false"
-        required
-      />
-      <.input
-        field={@password_form[:password_confirmation]}
-        type="password"
-        label="Confirm new password"
-        autocomplete="new-password"
-        spellcheck="false"
-      />
-      <.button variant="primary" phx-disable-with="Saving...">
-        <.icon name="hero-lock-closed" class="mr-1.5 size-3.5 text-accent-amber" /> Save Password
-      </.button>
-    </.form>
+        <.form
+          for={@password_form}
+          id="password_form"
+          action={~p"/users/update-password"}
+          method="post"
+          phx-change="validate_password"
+          phx-submit="update_password"
+          phx-trigger-action={@trigger_submit}
+        >
+          <.input
+            field={@password_form[:email]}
+            type="hidden"
+            id="hidden_user_email"
+            value={@current_email}
+            spellcheck="false"
+          />
+          <.input
+            field={@password_form[:password]}
+            type="password"
+            label="New password"
+            autocomplete="new-password"
+            spellcheck="false"
+            required
+          />
+          <.input
+            field={@password_form[:password_confirmation]}
+            type="password"
+            label="Confirm new password"
+            autocomplete="new-password"
+            spellcheck="false"
+          />
+          <.button variant="primary" phx-disable-with="Saving...">
+            <.icon name="hero-lock-closed" class="mr-1.5 size-3.5 text-accent-amber" /> Save Password
+          </.button>
+        </.form>
+      </div>
+    </.page>
     """
   end
 

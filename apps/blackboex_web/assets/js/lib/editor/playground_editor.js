@@ -50,12 +50,23 @@ export function resolveCompletionItems(state, items) {
  */
 export function makeDebouncedCodeSync(hook, delay = 300) {
   let debounceTimer = null;
-  return (update) => {
+  let pendingDoc = null;
+
+  const flush = () => {
+    clearTimeout(debounceTimer);
+    if (pendingDoc === null) return;
+
+    hook.pushEvent("update_code", { value: pendingDoc.toString() });
+    pendingDoc = null;
+  };
+
+  const onUpdate = (update) => {
     if (!update.docChanged) return;
 
+    pendingDoc = update.state.doc;
     clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => {
-      hook.pushEvent("update_code", { value: update.state.doc.toString() });
-    }, delay);
+    debounceTimer = setTimeout(flush, delay);
   };
+
+  return { onUpdate, flush };
 }

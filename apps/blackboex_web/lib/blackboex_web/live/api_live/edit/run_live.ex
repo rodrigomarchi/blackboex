@@ -323,7 +323,7 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLive do
            test_headers: headers,
            test_body_json: item.body || "{}",
            test_response: response,
-           test_violations: validate_response(response, socket.assigns.api),
+           test_violations: validate_response(response),
            response_tab: "body"
          )}
 
@@ -359,7 +359,7 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLive do
 
     case result do
       {:ok, response} ->
-        violations = validate_response(response, socket.assigns.api)
+        violations = validate_response(response)
         scope = socket.assigns.current_scope
 
         Testing.create_test_request(%{

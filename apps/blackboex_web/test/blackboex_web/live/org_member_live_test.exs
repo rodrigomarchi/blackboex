@@ -64,6 +64,21 @@ defmodule BlackboexWeb.OrgMemberLiveTest do
     end
   end
 
+  describe "cannot demote last owner" do
+    test "shows the role as text instead of a select", %{conn: conn, org: org, user: owner} do
+      owner_membership = Blackboex.Organizations.get_user_membership(org, owner)
+      {:ok, lv, _html} = live(conn, ~p"/orgs/#{org.slug}/members")
+
+      refute_has(lv, "#role-form-#{owner_membership.id}")
+
+      html =
+        render_hook(lv, "update_role", %{membership_id: owner_membership.id, role: "member"})
+
+      assert html =~ "An organization needs an owner"
+      assert Blackboex.Organizations.get_user_membership(org, owner).role == :owner
+    end
+  end
+
   describe "member cannot edit roles" do
     test "member without privilege does not see edit buttons", %{
       conn: conn,

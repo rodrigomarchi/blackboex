@@ -55,12 +55,12 @@ defmodule Blackboex.Samples.ApiTemplates.BrazilianTaxCalculator do
         "credo_issues" => [],
         "tests" => "pass",
         "test_results" => [
-          %{"name" => "interstate goods returns correct ICMS", "status" => "pass"},
-          %{"name" => "service returns ISS not ICMS", "status" => "pass"},
-          %{"name" => "missing required fields returns error", "status" => "pass"},
-          %{"name" => "invalid product_type returns error", "status" => "pass"},
-          %{"name" => "invalid state returns error", "status" => "pass"},
-          %{"name" => "zero value returns error", "status" => "pass"}
+          %{"name" => "interstate goods returns correct ICMS", "status" => "passed"},
+          %{"name" => "service returns ISS not ICMS", "status" => "passed"},
+          %{"name" => "missing required fields returns error", "status" => "passed"},
+          %{"name" => "invalid product_type returns error", "status" => "passed"},
+          %{"name" => "invalid state returns error", "status" => "passed"},
+          %{"name" => "zero value returns error", "status" => "passed"}
         ],
         "overall" => "pass"
       }

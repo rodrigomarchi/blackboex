@@ -57,12 +57,12 @@ defmodule Blackboex.Samples.ApiTemplates.ShippingQuote do
         "credo_issues" => [],
         "tests" => "pass",
         "test_results" => [
-          %{"name" => "valid request returns shipping options", "status" => "pass"},
-          %{"name" => "missing required fields returns error", "status" => "pass"},
-          %{"name" => "invalid postal code format returns error", "status" => "pass"},
-          %{"name" => "zero weight returns error", "status" => "pass"},
-          %{"name" => "negative weight returns error", "status" => "pass"},
-          %{"name" => "missing dimensions keys returns error", "status" => "pass"}
+          %{"name" => "valid request returns shipping options", "status" => "passed"},
+          %{"name" => "missing required fields returns error", "status" => "passed"},
+          %{"name" => "invalid postal code format returns error", "status" => "passed"},
+          %{"name" => "zero weight returns error", "status" => "passed"},
+          %{"name" => "negative weight returns error", "status" => "passed"},
+          %{"name" => "missing dimensions keys returns error", "status" => "passed"}
         ],
         "overall" => "pass"
       }

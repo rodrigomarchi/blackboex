@@ -56,12 +56,12 @@ defmodule Blackboex.Samples.ApiTemplates.CompoundInterest do
         "credo_issues" => [],
         "tests" => "pass",
         "test_results" => [
-          %{"name" => "valid loan returns correct installment", "status" => "pass"},
-          %{"name" => "amortization table has correct row count", "status" => "pass"},
-          %{"name" => "last row has near-zero balance", "status" => "pass"},
-          %{"name" => "zero rate means equal installments", "status" => "pass"},
-          %{"name" => "missing fields returns error", "status" => "pass"},
-          %{"name" => "zero principal returns error", "status" => "pass"}
+          %{"name" => "valid loan returns correct installment", "status" => "passed"},
+          %{"name" => "amortization table has correct row count", "status" => "passed"},
+          %{"name" => "last row has near-zero balance", "status" => "passed"},
+          %{"name" => "zero rate means equal installments", "status" => "passed"},
+          %{"name" => "missing fields returns error", "status" => "passed"},
+          %{"name" => "zero principal returns error", "status" => "passed"}
         ],
         "overall" => "pass"
       }

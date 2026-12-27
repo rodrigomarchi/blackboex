@@ -48,12 +48,12 @@ defmodule Blackboex.Samples.ApiTemplates.HealthCheck do
         "credo_issues" => [],
         "tests" => "pass",
         "test_results" => [
-          %{"name" => "returns status ok", "status" => "pass"},
-          %{"name" => "returns version string", "status" => "pass"},
-          %{"name" => "returns uptime_seconds as integer", "status" => "pass"},
-          %{"name" => "include_details true returns checks map", "status" => "pass"},
-          %{"name" => "include_details false omits checks", "status" => "pass"},
-          %{"name" => "no params defaults include_details to false", "status" => "pass"}
+          %{"name" => "returns status ok", "status" => "passed"},
+          %{"name" => "returns version string", "status" => "passed"},
+          %{"name" => "returns uptime_seconds as integer", "status" => "passed"},
+          %{"name" => "include_details true returns checks map", "status" => "passed"},
+          %{"name" => "include_details false omits checks", "status" => "passed"},
+          %{"name" => "no params defaults include_details to false", "status" => "passed"}
         ],
         "overall" => "pass"
       }

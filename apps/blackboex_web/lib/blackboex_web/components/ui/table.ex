@@ -33,7 +33,7 @@ defmodule BlackboexWeb.Components.Table do
       end
 
     ~H"""
-    <div class="overflow-x-auto rounded-lg border border-border">
+    <div class="relative overflow-x-auto rounded-lg border border-border">
       <table class="w-full text-sm">
         <thead class="border-b border-border bg-muted/50">
           <tr>

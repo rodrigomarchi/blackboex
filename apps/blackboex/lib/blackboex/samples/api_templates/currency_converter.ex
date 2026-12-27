@@ -47,12 +47,12 @@ defmodule Blackboex.Samples.ApiTemplates.CurrencyConverter do
         "credo_issues" => [],
         "tests" => "pass",
         "test_results" => [
-          %{"name" => "USD to BRL returns converted value", "status" => "pass"},
-          %{"name" => "same currency returns same value with rate 1", "status" => "pass"},
-          %{"name" => "reverse conversion is consistent", "status" => "pass"},
-          %{"name" => "unknown currency returns error", "status" => "pass"},
-          %{"name" => "zero value returns error", "status" => "pass"},
-          %{"name" => "missing fields returns error", "status" => "pass"}
+          %{"name" => "USD to BRL returns converted value", "status" => "passed"},
+          %{"name" => "same currency returns same value with rate 1", "status" => "passed"},
+          %{"name" => "reverse conversion is consistent", "status" => "passed"},
+          %{"name" => "unknown currency returns error", "status" => "passed"},
+          %{"name" => "zero value returns error", "status" => "passed"},
+          %{"name" => "missing fields returns error", "status" => "passed"}
         ],
         "overall" => "pass"
       }

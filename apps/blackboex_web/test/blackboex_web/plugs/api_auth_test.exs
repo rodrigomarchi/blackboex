@@ -111,7 +111,14 @@ defmodule BlackboexWeb.Plugs.ApiAuthTest do
       meta = %{requires_auth: false, visibility: "public", api_id: api.id}
       conn = build_conn(:get, "/api/org/test")
 
-      assert {:ok, _conn} = ApiAuth.authenticate(conn, api, meta)
+      assert {:ok, _conn} = ApiAuth.authenticate(conn, %{api | requires_auth: false}, meta)
+    end
+
+    test "requires a key as soon as the setting changes, whatever the registry says", %{api: api} do
+      meta = %{requires_auth: false, visibility: "public", api_id: api.id}
+
+      assert {:error, :missing_key} =
+               ApiAuth.authenticate(build_conn(:get, "/api/org/test"), api, meta)
     end
 
     test "skips auth for non-published (compiled) APIs", %{metadata: meta} do
@@ -149,7 +156,7 @@ defmodule BlackboexWeb.Plugs.ApiAuthTest do
 
     test "skips auth for published API with requires_auth false", %{api: api} do
       meta = %{requires_auth: false, visibility: "public", api_id: api.id}
-      published_api = %{api | status: "published"}
+      published_api = %{api | status: "published", requires_auth: false}
       conn = build_conn(:get, "/api/org/test")
 
       assert {:ok, _conn} = ApiAuth.authenticate(conn, published_api, meta)

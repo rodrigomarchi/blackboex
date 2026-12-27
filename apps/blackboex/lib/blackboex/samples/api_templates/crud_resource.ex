@@ -51,13 +51,13 @@ defmodule Blackboex.Samples.ApiTemplates.CrudResource do
         "credo_issues" => [],
         "tests" => "pass",
         "test_results" => [
-          %{"name" => "create returns new resource with id", "status" => "pass"},
-          %{"name" => "list returns array of resources", "status" => "pass"},
-          %{"name" => "get returns resource by id", "status" => "pass"},
-          %{"name" => "update modifies resource fields", "status" => "pass"},
-          %{"name" => "delete removes resource", "status" => "pass"},
-          %{"name" => "invalid action returns validation error", "status" => "pass"},
-          %{"name" => "missing action returns validation error", "status" => "pass"}
+          %{"name" => "create returns new resource with id", "status" => "passed"},
+          %{"name" => "list returns array of resources", "status" => "passed"},
+          %{"name" => "get returns resource by id", "status" => "passed"},
+          %{"name" => "update modifies resource fields", "status" => "passed"},
+          %{"name" => "delete removes resource", "status" => "passed"},
+          %{"name" => "invalid action returns validation error", "status" => "passed"},
+          %{"name" => "missing action returns validation error", "status" => "passed"}
         ],
         "overall" => "pass"
       }

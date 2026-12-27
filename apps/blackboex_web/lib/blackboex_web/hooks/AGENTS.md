@@ -57,6 +57,18 @@ All hooks in this directory are registered exclusively via `live_session ... on_
 
 ---
 
+### `AuthorizeEvents` (`hooks/authorize_events.ex`)
+
+**Purpose:** Checks `Blackboex.Policy` before an event that changes data. Its `@actions` map links each LiveView event to a policy action. A denied event shows "Not authorized." and never reaches the LiveView. The membership is read again on each check.
+
+**Requires:** The organization and project hooks must run first.
+
+**Rule:** A new `handle_event` that changes data needs an entry in `@actions`, or its own `Policy.authorize_and_track/3` call. Hiding the button is not enough. LiveComponent events (the sidebar tree) do not pass through this hook.
+
+**Use when:** All sessions that have an organization.
+
+---
+
 ### `SetPreferredProject` (`hooks/set_preferred_project.ex`)
 
 **Purpose:** On org-level routes (where no `:project_slug` exists), populates `current_scope` with the user's last-visited project for the current org, falling back to the default/first accessible project. Allows the sidebar to keep showing a meaningful project context on org-wide pages.

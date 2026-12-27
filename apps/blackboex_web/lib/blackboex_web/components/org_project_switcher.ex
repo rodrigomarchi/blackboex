@@ -32,9 +32,9 @@ defmodule BlackboexWeb.Components.OrgProjectSwitcher do
           {org_initials(@current_org)}
         </div>
         <div class="flex-1 min-w-0 flex items-center gap-1">
-          <.dropdown_menu>
+          <.dropdown_menu class="min-w-0">
             <.dropdown_menu_trigger>
-              <button class="flex min-w-0 items-center gap-1 text-left group">
+              <button class="flex max-w-full items-center gap-1 text-left group">
                 <span class="text-xs font-medium text-muted-foreground truncate group-hover:text-foreground transition-colors">
                   {org_name(@current_org)}
                 </span>

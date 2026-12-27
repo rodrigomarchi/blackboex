@@ -28,24 +28,24 @@ defmodule Blackboex.Policy do
 
   object :organization do
     action :create do
-      allow role: :owner
-      allow role: :admin
+      allow org_role: :owner
+      allow org_role: :admin
     end
 
     action :read do
-      allow role: :owner
-      allow role: :admin
-      allow role: :member
+      allow org_role: :owner
+      allow org_role: :admin
+      allow org_role: :member
     end
 
     action :update do
-      allow role: :owner
-      allow role: :admin
+      allow org_role: :owner
+      allow org_role: :admin
     end
 
     action :delete do
-      allow role: :owner
-      allow role: :admin
+      allow org_role: :owner
+      allow org_role: :admin
     end
   end
 
@@ -285,24 +285,21 @@ defmodule Blackboex.Policy do
 
   object :membership do
     action :create do
-      allow role: :owner
-      allow role: :admin
+      allow org_role: :owner
     end
 
     action :read do
-      allow role: :owner
-      allow role: :admin
-      allow role: :member
+      allow org_role: :owner
+      allow org_role: :admin
+      allow org_role: :member
     end
 
     action :update do
-      allow role: :owner
-      allow role: :admin
+      allow org_role: :owner
     end
 
     action :delete do
-      allow role: :owner
-      allow role: :admin
+      allow org_role: :owner
     end
   end
 end

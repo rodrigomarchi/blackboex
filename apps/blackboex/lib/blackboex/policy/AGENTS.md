@@ -106,12 +106,14 @@ The FK pin match (`org.id == obj_org_id`) is critical. If a user somehow present
 
 ### `:membership`
 
+Only owners manage members: an admin who could change roles could become an owner.
+
 | Action | Allowed Roles |
 |---|---|
-| `create` | owner, admin |
+| `create` | owner |
 | `read` | owner, admin, member |
-| `update` | owner, admin |
-| `delete` | owner, admin |
+| `update` | owner |
+| `delete` | owner |
 
 ---
 

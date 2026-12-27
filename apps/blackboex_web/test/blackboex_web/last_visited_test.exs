@@ -98,6 +98,24 @@ defmodule BlackboexWeb.LastVisitedTest do
     end
   end
 
+  describe "resolve/1 for an invited member" do
+    test "opens the organization until the member can open a project" do
+      {_owner, org} = user_and_org_fixture()
+      member = user_fixture()
+      org_member_fixture(%{org: org, user: member, role: :member})
+      member = %{member | last_organization_id: org.id}
+
+      assert {:org_only, %{id: org_id}} = LastVisited.resolve(member)
+      assert org_id == org.id
+
+      project = Projects.get_default_project(org.id)
+      project_membership_fixture(%{project: project, user: member, role: :viewer})
+
+      assert {:ok, _org, %{id: project_id}} = LastVisited.resolve(member)
+      assert project_id == project.id
+    end
+  end
+
   describe "Accounts.touch_last_visited/3" do
     setup do
       user = user_fixture()

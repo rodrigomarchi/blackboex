@@ -50,10 +50,10 @@ defmodule Blackboex.Samples.ApiTemplates.SlackEventHandler do
         "credo_issues" => [],
         "tests" => "pass",
         "test_results" => [
-          %{"name" => "url_verification challenge returns challenge", "status" => "pass"},
-          %{"name" => "slash_command returns in_channel response", "status" => "pass"},
-          %{"name" => "event_callback returns ok", "status" => "pass"},
-          %{"name" => "missing type returns error", "status" => "pass"}
+          %{"name" => "url_verification challenge returns challenge", "status" => "passed"},
+          %{"name" => "slash_command returns in_channel response", "status" => "passed"},
+          %{"name" => "event_callback returns ok", "status" => "passed"},
+          %{"name" => "missing type returns error", "status" => "passed"}
         ],
         "overall" => "pass"
       }

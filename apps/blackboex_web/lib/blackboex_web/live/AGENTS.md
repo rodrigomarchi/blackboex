@@ -457,7 +457,6 @@ end
 | `ApiLive.Index` | app | Lists all org APIs with 24h stats. Inline create modal triggers agent generation on submit. | `search`, `delete`, `open_create_modal`, `close_create_modal`, `create_api` |
 | `ApiLive.Show` | app | Redirects to the API editor. Kept for old links. | — |
 | `ApiLive.New` | app | Redirect shim to `/apis`. Creation now happens via modal on Index. | — |
-| `ApiLive.Analytics` | app | Redirects to the API editor. Kept for old links. | — |
 | `ApiLive.Edit.ChatLive` | editor | AI agent chat with 3-panel workspace layout (file tree left, file editor center, chat right): conversation history, streaming tokens, pipeline status, and pending artifact proposal review in the primary editor shell via `ArtifactReviewBar`. Mount reloads pending `ArtifactProposal` rows through `Blackboex.ArtifactProposals`; accept/reject delegate to `accept_proposal/3` and `reject_proposal/3`. Manifest and file streaming events add virtual in-memory file rows only, must include the active `run_id`, and must not create `ApiFile` rows before proposal acceptance. Cancel delegates to `Blackboex.AgentConversations.cancel_run/1` when a durable `current_run_id` exists; late run-scoped manifest/file events after cancel are ignored. Runs on the unified `Blackboex.Agents` runtime — PubSub via `Blackboex.Agents.Topics`: subject topic `agent:subject:api:#{id}` (carries `:agent_run_started`), run topic `agent:run:#{run_id}` (intermediate `:agent_streaming`/`:agent_action`/`:tool_result`/`:file_*`/`:manifest_ready` + terminal `:agent_run_completed` with a result map / `:agent_run_failed`). | `send_chat`, `accept_proposal`, `reject_proposal`, `quick_action`, `clear_conversation`, `cancel_pipeline` |
 | `ApiLive.Edit.ValidationLive` | editor | `ValidationDashboard` component: compilation, format, credo, test pass/fail from `validation_report`. | command palette only |
 | `ApiLive.Edit.RunLive` | editor | HTTP request builder + response viewer. Request history, code snippets. `Task.async` -> `RequestExecutor.execute/2`. | `send_request`, `quick_test`, `generate_sample`, `copy_snippet`, `update_test_*`, `add/remove_param`, `add/remove_header`, `switch_*_tab`, `load_history_item`, `clear_history` |
@@ -510,7 +509,7 @@ live/
   dashboard_live/        # function components for the org and project dashboards
   api_live/
     index.ex             # list + create modal
-    show.ex, new.ex, analytics.ex   # redirects kept for old links
+    show.ex, new.ex   # redirects kept for old links
     edit/                # one LiveView per editor tab, plus:
       shared.ex          #   shared mount + command palette logic
       editor_shell.ex    #   shared shell component

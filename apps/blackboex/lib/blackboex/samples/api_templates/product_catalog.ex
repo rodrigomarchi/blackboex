@@ -62,12 +62,12 @@ defmodule Blackboex.Samples.ApiTemplates.ProductCatalog do
         "credo_issues" => [],
         "tests" => "pass",
         "test_results" => [
-          %{"name" => "no filters returns all products paginated", "status" => "pass"},
-          %{"name" => "category filter returns matching products", "status" => "pass"},
-          %{"name" => "query search filters by name", "status" => "pass"},
-          %{"name" => "sort price_asc returns ascending order", "status" => "pass"},
-          %{"name" => "pagination returns correct page slice", "status" => "pass"},
-          %{"name" => "invalid sort returns validation error", "status" => "pass"}
+          %{"name" => "no filters returns all products paginated", "status" => "passed"},
+          %{"name" => "category filter returns matching products", "status" => "passed"},
+          %{"name" => "query search filters by name", "status" => "passed"},
+          %{"name" => "sort price_asc returns ascending order", "status" => "passed"},
+          %{"name" => "pagination returns correct page slice", "status" => "passed"},
+          %{"name" => "invalid sort returns validation error", "status" => "passed"}
         ],
         "overall" => "pass"
       }

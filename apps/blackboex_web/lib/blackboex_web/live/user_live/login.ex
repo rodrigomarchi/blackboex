@@ -10,18 +10,16 @@ defmodule BlackboexWeb.UserLive.Login do
   def render(assigns) do
     ~H"""
     <div class="space-y-4">
-      <div class="text-center">
-        <.header>
-          <p>Log in</p>
-          <:subtitle>
-            <%= if @current_scope do %>
-              You need to reauthenticate to perform sensitive actions on your account.
-            <% else %>
-              Log in to your Blackboex instance.
-            <% end %>
-          </:subtitle>
-        </.header>
-      </div>
+      <.header>
+        <p>Log in</p>
+        <:subtitle>
+          <%= if @current_scope do %>
+            You need to reauthenticate to perform sensitive actions on your account.
+          <% else %>
+            Log in to your Blackboex instance.
+          <% end %>
+        </:subtitle>
+      </.header>
 
       <.alert_banner
         :if={local_mail_adapter?()}

@@ -45,12 +45,12 @@ defmodule Blackboex.Samples.ApiTemplates.PriceTable do
         "credo_issues" => [],
         "tests" => "pass",
         "test_results" => [
-          %{"name" => "known product qty 1 returns full price", "status" => "pass"},
-          %{"name" => "qty 10 returns 10% discount", "status" => "pass"},
-          %{"name" => "qty 50 returns 20% discount", "status" => "pass"},
-          %{"name" => "unknown product returns error", "status" => "pass"},
-          %{"name" => "zero quantity returns error", "status" => "pass"},
-          %{"name" => "missing fields returns error", "status" => "pass"}
+          %{"name" => "known product qty 1 returns full price", "status" => "passed"},
+          %{"name" => "qty 10 returns 10% discount", "status" => "passed"},
+          %{"name" => "qty 50 returns 20% discount", "status" => "passed"},
+          %{"name" => "unknown product returns error", "status" => "passed"},
+          %{"name" => "zero quantity returns error", "status" => "passed"},
+          %{"name" => "missing fields returns error", "status" => "passed"}
         ],
         "overall" => "pass"
       }

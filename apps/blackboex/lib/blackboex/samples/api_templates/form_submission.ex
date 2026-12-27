@@ -50,12 +50,12 @@ defmodule Blackboex.Samples.ApiTemplates.FormSubmission do
         "credo_issues" => [],
         "tests" => "pass",
         "test_results" => [
-          %{"name" => "valid form submission returns confirmation", "status" => "pass"},
-          %{"name" => "missing name returns error", "status" => "pass"},
-          %{"name" => "missing email returns error", "status" => "pass"},
-          %{"name" => "invalid email format returns error", "status" => "pass"},
-          %{"name" => "missing message returns error", "status" => "pass"},
-          %{"name" => "message too short returns error", "status" => "pass"}
+          %{"name" => "valid form submission returns confirmation", "status" => "passed"},
+          %{"name" => "missing name returns error", "status" => "passed"},
+          %{"name" => "missing email returns error", "status" => "passed"},
+          %{"name" => "invalid email format returns error", "status" => "passed"},
+          %{"name" => "missing message returns error", "status" => "passed"},
+          %{"name" => "message too short returns error", "status" => "passed"}
         ],
         "overall" => "pass"
       }

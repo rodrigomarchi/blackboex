@@ -49,13 +49,13 @@ defmodule Blackboex.Samples.ApiTemplates.ErrorSimulation do
         "credo_issues" => [],
         "tests" => "pass",
         "test_results" => [
-          %{"name" => "400 returns bad request error body", "status" => "pass"},
-          %{"name" => "401 returns unauthorized error body", "status" => "pass"},
-          %{"name" => "404 returns not found error body", "status" => "pass"},
-          %{"name" => "429 returns rate limit error body", "status" => "pass"},
-          %{"name" => "500 returns internal server error body", "status" => "pass"},
-          %{"name" => "unsupported status code returns validation error", "status" => "pass"},
-          %{"name" => "missing status_code returns validation error", "status" => "pass"}
+          %{"name" => "400 returns bad request error body", "status" => "passed"},
+          %{"name" => "401 returns unauthorized error body", "status" => "passed"},
+          %{"name" => "404 returns not found error body", "status" => "passed"},
+          %{"name" => "429 returns rate limit error body", "status" => "passed"},
+          %{"name" => "500 returns internal server error body", "status" => "passed"},
+          %{"name" => "unsupported status code returns validation error", "status" => "passed"},
+          %{"name" => "missing status_code returns validation error", "status" => "passed"}
         ],
         "overall" => "pass"
       }

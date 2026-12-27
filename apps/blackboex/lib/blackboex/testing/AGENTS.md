@@ -23,7 +23,7 @@ API test framework. Facade: `Blackboex.Testing` (`testing.ex`).
 | `TestRequest` | Schema: `test_requests`. One per manual HTTP request from UI. |
 | `TestPrompts` | Prompt builders: `system_prompt/0`, `build_generation_prompt/3`, `build_retry_prompt/2`, `edit_system_prompt/0`, `parse_response/1` |
 | `SandboxCase` | Replaces `use ExUnit.Case` in generated tests (prevents ExUnit registration) |
-| `ResponseValidator` | Flat schema validation for manual test requests |
+| `ResponseValidator` | Checks manual test responses: 2xx status and JSON body |
 | `ContractValidator` | Full OpenAPI contract validation via ExJsonSchema |
 | `RequestExecutor` | HTTP execution with SSRF protection (relative paths only) |
 | `SampleData` | Generates test payloads from API schema (no LLM) |

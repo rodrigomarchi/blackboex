@@ -50,10 +50,10 @@ defmodule Blackboex.Samples.ApiTemplates.OauthCallback do
         "credo_issues" => [],
         "tests" => "pass",
         "test_results" => [
-          %{"name" => "valid code returns token response", "status" => "pass"},
-          %{"name" => "missing code returns error", "status" => "pass"},
-          %{"name" => "missing redirect_uri returns error", "status" => "pass"},
-          %{"name" => "token response has required fields", "status" => "pass"}
+          %{"name" => "valid code returns token response", "status" => "passed"},
+          %{"name" => "missing code returns error", "status" => "passed"},
+          %{"name" => "missing redirect_uri returns error", "status" => "passed"},
+          %{"name" => "token response has required fields", "status" => "passed"}
         ],
         "overall" => "pass"
       }

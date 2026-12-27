@@ -493,7 +493,7 @@ defmodule Blackboex.Samples.Playground do
       # Limits: max 5 calls per execution, 3s timeout, private IPs blocked.
       url = "https://httpbin.org/get?demo=blackboex"
 
-      case Http.get(url, headers: [{"accept", "application/json"}]) do
+      case Http.get(url, [{"accept", "application/json"}]) do
         {:ok, %{status: 200, body: body}} ->
           # body is truncated at 64KB.
           IO.puts("OK 200, \#{byte_size(body)} bytes")
@@ -527,7 +527,7 @@ defmodule Blackboex.Samples.Playground do
         {"accept", "application/json"}
       ]
 
-      case Http.post("https://httpbin.org/post", payload, headers: headers) do
+      case Http.post("https://httpbin.org/post", payload, headers) do
         {:ok, %{status: 200, body: body}} ->
           # httpbin.org returns what we sent under "json".
           case Jason.decode(body) do
@@ -674,13 +674,7 @@ defmodule Blackboex.Samples.Playground do
       status = :active
       IO.puts("status: \#{status}")
 
-      # SAFE: to_existing_atom fails if the atom does not exist and avoids creating a new one.
-      try do
-        existing = String.to_existing_atom("active")
-        IO.puts("found: \#{existing}")
-      rescue
-        ArgumentError -> IO.puts("atom does not exist; rejected")
-      end
+      # BLOCKED: String.to_atom and String.to_existing_atom do not run in Blackboex.
 
       # RECOMMENDED PATTERN: lookup in a static map.
       mapping = %{

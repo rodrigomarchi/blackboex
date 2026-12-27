@@ -51,12 +51,12 @@ defmodule Blackboex.Samples.ApiTemplates.CreditScoring do
         "credo_issues" => [],
         "tests" => "pass",
         "test_results" => [
-          %{"name" => "good profile returns high score and approved", "status" => "pass"},
-          %{"name" => "restriction returns low score and rejected", "status" => "pass"},
-          %{"name" => "young age reduces score", "status" => "pass"},
-          %{"name" => "missing required fields returns error", "status" => "pass"},
-          %{"name" => "negative income returns error", "status" => "pass"},
-          %{"name" => "underage returns error", "status" => "pass"}
+          %{"name" => "good profile returns high score and approved", "status" => "passed"},
+          %{"name" => "restriction returns low score and rejected", "status" => "passed"},
+          %{"name" => "young age reduces score", "status" => "passed"},
+          %{"name" => "missing required fields returns error", "status" => "passed"},
+          %{"name" => "negative income returns error", "status" => "passed"},
+          %{"name" => "underage returns error", "status" => "passed"}
         ],
         "overall" => "pass"
       }

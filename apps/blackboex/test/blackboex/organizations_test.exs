@@ -124,5 +124,17 @@ defmodule Blackboex.OrganizationsTest do
       assert {:ok, updated} = Organizations.update_member_role(membership, :admin)
       assert updated.role == :admin
     end
+
+    test "keeps the last owner" do
+      owner = user_fixture()
+
+      {:ok, %{organization: org, membership: membership}} =
+        Organizations.create_organization(owner, %{name: "Team"})
+
+      assert {:error, :last_owner} = Organizations.update_member_role(membership, :member)
+
+      {:ok, _} = Organizations.add_member(org, user_fixture(), :owner)
+      assert {:ok, %{role: :member}} = Organizations.update_member_role(membership, :member)
+    end
   end
 end

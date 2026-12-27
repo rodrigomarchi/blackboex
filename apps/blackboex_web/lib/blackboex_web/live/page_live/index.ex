@@ -26,8 +26,8 @@ defmodule BlackboexWeb.PageLive.Index do
   end
 
   defp redirect_to_editor(socket, scope) do
-    case Pages.list_pages(scope.project.id) do
-      [first | _] ->
+    case Pages.list_page_tree(scope.project.id) do
+      [%{page: first} | _] ->
         push_navigate(socket, to: project_path(scope, "/pages/#{first.slug}/edit"))
 
       [] ->

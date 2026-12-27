@@ -77,8 +77,8 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
 
       {:ok, _view, html} = live(conn, ~p"/apis")
       assert html =~ "published-api"
-      # Endpoint column renders "POST /<org_slug>/<api_slug>" for published APIs.
-      assert html =~ "POST /#{org.slug}/published-api"
+      # Endpoint column renders "POST /api/<org_slug>/<api_slug>" for published APIs.
+      assert html =~ "POST /api/#{org.slug}/published-api"
     end
 
     test "shows dash placeholder for draft API endpoint", %{conn: conn, user: user} do

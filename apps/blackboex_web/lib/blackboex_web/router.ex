@@ -109,6 +109,7 @@ defmodule BlackboexWeb.Router do
         {BlackboexWeb.UserAuth, :require_authenticated},
         {BlackboexWeb.Hooks.SetOrganizationFromUrl, :default},
         {BlackboexWeb.Hooks.SetPreferredProject, :default},
+        {BlackboexWeb.Hooks.AuthorizeEvents, :default},
         {BlackboexWeb.Hooks.TrackCurrentPath, :default},
         {BlackboexWeb.Hooks.TrackLastVisited, :default}
       ] do
@@ -141,6 +142,7 @@ defmodule BlackboexWeb.Router do
         {BlackboexWeb.UserAuth, :require_authenticated},
         {BlackboexWeb.Hooks.SetOrganizationFromUrl, :default},
         {BlackboexWeb.Hooks.SetProjectFromUrl, :default},
+        {BlackboexWeb.Hooks.AuthorizeEvents, :default},
         {BlackboexWeb.Hooks.TrackCurrentPath, :default},
         {BlackboexWeb.Hooks.TrackLastVisited, :default}
       ] do
@@ -153,7 +155,6 @@ defmodule BlackboexWeb.Router do
       live "/apis", ApiLive.Index, :index
       live "/apis/new", ApiLive.New, :new
       live "/apis/:api_slug", ApiLive.Show, :show
-      live "/apis/:api_slug/analytics", ApiLive.Analytics, :analytics
       live "/flows", FlowLive.Index, :index
       live "/pages", PageLive.Index, :index
       live "/playgrounds", PlaygroundLive.Index, :index
@@ -170,6 +171,7 @@ defmodule BlackboexWeb.Router do
         {BlackboexWeb.UserAuth, :require_authenticated},
         {BlackboexWeb.Hooks.SetOrganizationFromUrl, :default},
         {BlackboexWeb.Hooks.SetProjectFromUrl, :default},
+        {BlackboexWeb.Hooks.AuthorizeEvents, :default},
         {BlackboexWeb.Hooks.TrackCurrentPath, :default},
         {BlackboexWeb.Hooks.TrackLastVisited, :default}
       ] do
@@ -201,7 +203,6 @@ defmodule BlackboexWeb.Router do
       live "/apis", ApiLive.Index, :index
       live "/apis/new", ApiLive.New, :new
       live "/apis/:id", ApiLive.Show, :show
-      live "/apis/:id/analytics", ApiLive.Analytics, :analytics
       live "/flows", FlowLive.Index, :index
       live "/users/settings", UserLive.Settings, :edit
       live "/users/settings/confirm-email/:token", UserLive.Settings, :confirm_email
@@ -212,6 +213,7 @@ defmodule BlackboexWeb.Router do
       on_mount: [
         {BlackboexWeb.UserAuth, :require_authenticated},
         {BlackboexWeb.Hooks.SetOrganization, :default},
+        {BlackboexWeb.Hooks.AuthorizeEvents, :default},
         {BlackboexWeb.Hooks.TrackCurrentPath, :default}
       ] do
       live "/apis/:id/edit", ApiLive.Edit.RedirectLive

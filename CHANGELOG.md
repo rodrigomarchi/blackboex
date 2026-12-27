@@ -11,6 +11,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   it could reach the database, other projects and the server. Flow expressions and API tests
   had no checks at all. Code that uses other modules no longer compiles: the error names them
 - Code in APIs cannot read the cookies or the credentials of the request
+- Roles are checked on the server for every event that changes data. Before, any member could
+  make themselves an owner, and a project viewer could change settings, keys and content
+- "Require API key" applies at once. Before, a published API stayed open until the next restart
+- Only owners manage members, and the last owner cannot be demoted
 
 ### Added
 - API code reads project env vars with `env("NAME")`. Their values are removed from error messages
@@ -34,6 +38,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- An invited member without a project lands on the organization instead of a 403 page
+- The Revoke button of an API key works
+- Playground Run and Save use the code on the screen, also right after typing
+- The Run tab no longer reports violations for valid responses
+- The Metrics tab counts calls at once instead of after the hourly aggregation
+- Sample APIs show their tests as passing, and the HTTP and atom sample playgrounds run
+- Borders use the theme color, long organization names stay inside the sidebar, and the account settings page has the standard layout
 - AI features use Claude Sonnet 5.6. The previous default model was retired, so every generation failed
 - The Docker image could not be built from a clean clone
 - API docs, OpenAPI specs and public API pages show the public URL instead of the internal scheme and port

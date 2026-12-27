@@ -9,9 +9,7 @@ defmodule BlackboexWeb.UserLive.Confirmation do
   def render(assigns) do
     ~H"""
     <div class="space-y-4">
-      <div class="text-center">
-        <.header>Welcome {@user.email}</.header>
-      </div>
+      <.header>Welcome {@user.email}</.header>
 
       <.form
         :if={!@user.confirmed_at}

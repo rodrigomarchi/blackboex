@@ -37,12 +37,10 @@ defmodule BlackboexWeb.SetupLive do
   def render(assigns) do
     ~H"""
     <div class="space-y-4">
-      <div class="text-center">
-        <.header>
-          Welcome to Blackboex
-          <:subtitle>Create the owner account to start.</:subtitle>
-        </.header>
-      </div>
+      <.header>
+        Welcome to Blackboex
+        <:subtitle>Create the owner account to start.</:subtitle>
+      </.header>
 
       <.alert_banner :if={@error} variant="destructive" icon="hero-exclamation-circle">
         {@error}

@@ -5,9 +5,12 @@ defmodule Blackboex.CodeGen.Sandbox do
   Uses Task.Supervisor.async_nolink to run code in a separate process with
   max_heap_size enforcement and timeout protection. `execute_plug/3` runs the
   module against a `BufferedConnAdapter` and sends the response from the caller.
+
+  The `:env` option holds the project env vars that the code reads with `env/1`.
   """
 
   alias Blackboex.CodeGen.BufferedConnAdapter
+  alias Blackboex.CodeGen.HandlerRuntime
   alias Blackboex.Telemetry.Events
 
   require OpenTelemetry.Tracer, as: Tracer
@@ -59,12 +62,14 @@ defmodule Blackboex.CodeGen.Sandbox do
       start_time = System.monotonic_time(:millisecond)
       timeout = Keyword.get(opts, :timeout, @default_timeout)
       max_heap = Keyword.get(opts, :max_heap_size, @default_max_heap_size)
+      env = Keyword.get(opts, :env, %{})
 
       task =
         Task.Supervisor.async_nolink(
           Blackboex.SandboxTaskSupervisor,
           fn ->
             Process.flag(:max_heap_size, %{size: max_heap, kill: true, error_logger: true})
+            HandlerRuntime.put_all(env)
 
             try do
               {:ok, fun.()}

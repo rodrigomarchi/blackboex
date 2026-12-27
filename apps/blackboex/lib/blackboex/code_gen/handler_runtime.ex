@@ -1,0 +1,57 @@
+defmodule Blackboex.CodeGen.HandlerRuntime do
+  @moduledoc """
+  Functions available to the code of a published API while it runs.
+
+  `env/1` is imported into the handler and its helper modules. The project env vars
+  live in the process that runs the handler: `Sandbox` puts them there before the call.
+  """
+
+  alias Blackboex.FlowExecutor.EnvResolver
+
+  @env_key {__MODULE__, :env}
+  @max_detail_length 500
+
+  @type env :: %{optional(String.t()) => String.t()}
+
+  @doc "Prefixes code with the import that makes `env/1` available to every module in it."
+  @spec with_import(String.t()) :: String.t()
+  def with_import(code) do
+    "import #{inspect(__MODULE__)}, only: [env: 1], warn: false\n\n" <> code
+  end
+
+  @doc "Value of a project env var, or `nil` when the project does not define it."
+  @spec env(String.t()) :: String.t() | nil
+  def env(name) when is_binary(name), do: Map.get(all(), name)
+
+  @doc "Replaces the env vars visible to the current process."
+  @spec put_all(env()) :: :ok
+  def put_all(env) when is_map(env) do
+    Process.put(@env_key, env)
+    :ok
+  end
+
+  @doc "Sets one env var for the current process. Available in API tests."
+  @spec put_env(String.t(), String.t()) :: :ok
+  def put_env(name, value) when is_binary(name) and is_binary(value) do
+    put_all(Map.put(all(), name, value))
+  end
+
+  @doc """
+  Message of an exception raised by a handler, safe to return to the API caller:
+  without env var values and internal module names.
+  """
+  @spec error_detail(Exception.t()) :: String.t()
+  def error_detail(exception), do: exception |> Exception.message() |> sanitize(all())
+
+  @doc "Removes env var values and internal module names from an error message."
+  @spec sanitize(String.t(), env()) :: String.t()
+  def sanitize(message, env) do
+    message
+    |> EnvResolver.redact_text(env)
+    |> String.replace(~r/Blackboex\.DynamicApi\.Api_[a-f0-9_]+\./, "")
+    |> String.replace(~r/Elixir\./, "")
+    |> String.slice(0, @max_detail_length)
+  end
+
+  defp all, do: Process.get(@env_key, %{})
+end

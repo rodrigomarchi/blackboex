@@ -28,7 +28,6 @@ defmodule BlackboexWeb.MixProject do
           ~r/BlackboexWeb\.PromEx/,
           BlackboexWeb.Telemetry,
           BlackboexWeb.ErrorHTML,
-          BlackboexWeb.PageHTML,
           BlackboexWeb.PublicApiHTML,
           BlackboexWeb.Application,
           BlackboexWeb.BeamMonitor

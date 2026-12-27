@@ -755,131 +755,85 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
     end
   end
 
-  # ── project env var injection (conn.assigns.env) ─────────────
+  # ── project env vars ──────────────────────────────────────────
 
-  describe "project env var injection" do
-    test "conn.assigns.env is populated with project env vars before execution", %{
-      conn: conn,
-      org: org,
-      user: user
-    } do
-      # Create two env vars in the project; Handler returns both values.
+  describe "project env vars" do
+    setup %{org: org} do
       project = Blackboex.Projects.get_default_project(org.id)
 
       project_env_var_fixture(%{
         organization_id: org.id,
         project_id: project.id,
-        name: "FOO",
-        value: "bar"
+        name: "TOKEN",
+        value: "super-secret-value"
       })
 
-      project_env_var_fixture(%{
-        organization_id: org.id,
-        project_id: project.id,
-        name: "BAZ",
-        value: "qux"
-      })
-
-      # Handler reads conn.assigns.env — the Plug.call(conn, _) receives the
-      # conn with :env assigned. The generated handler wrapper hydrates
-      # `params` from the JSON body, but we need the raw conn for this test.
-      source = """
-      def handle(params) do
-        env = params["__env__"]
-        %{foo: env["FOO"], baz: env["BAZ"]}
-      end
-      """
-
-      create_and_compile_api(org, user, %{
-        name: "Env API",
-        slug: "env-api",
-        source_code: source
-      })
-
-      conn =
-        conn
-        |> put_req_header("content-type", "application/json")
-        |> post(
-          "/api/testorg/env-api",
-          Jason.encode!(%{"__env__" => %{"FOO" => "bar", "BAZ" => "qux"}})
-        )
-
-      # Since the generated handler is invoked via Plug and we cannot observe
-      # conn.assigns.env from inside user code (the build wires only `params`),
-      # this test confirms that the pipeline does not crash when env is present
-      # in conn.assigns.
-      assert conn.status == 200
+      :ok
     end
 
-    test "project with no env vars assigns an empty map", %{
-      conn: conn,
-      org: org,
-      user: user
-    } do
-      create_and_compile_api(org, user, %{
-        name: "Empty Env API",
-        slug: "empty-env-api",
-        source_code: ~s|def handle(_params), do: %{ok: true}|
-      })
-
-      conn =
-        conn
-        |> put_req_header("content-type", "application/json")
-        |> post("/api/testorg/empty-env-api", Jason.encode!(%{}))
-
-      assert json_response(conn, 200) == %{"ok" => true}
+    defp call_api(conn, slug) do
+      conn
+      |> put_req_header("content-type", "application/json")
+      |> post("/api/testorg/#{slug}", "{}")
     end
 
-    test "env injection is isolated per project — changes in project B do not leak to project A",
-         %{
-           conn: conn,
-           org: org,
-           user: user
-         } do
-      project_a = Blackboex.Projects.get_default_project(org.id)
-
-      project_env_var_fixture(%{
-        organization_id: org.id,
-        project_id: project_a.id,
-        name: "SECRET",
-        value: "alpha"
+    test "the handler reads them with env/1", %{conn: conn, org: org, user: user} do
+      create_and_compile_api(org, user, %{
+        source_code: ~S|def handle(_), do: %{token: env("TOKEN"), missing: env("MISSING")}|
       })
 
-      # Create a second org + project with a homonymous var
-      user_b = user_fixture()
+      assert json_response(call_api(conn, "calculator"), 200) ==
+               %{"token" => "super-secret-value", "missing" => nil}
+    end
 
-      {:ok, %{organization: org_b}} =
-        Blackboex.Organizations.create_organization(user_b, %{
+    test "helper files read them too", %{conn: conn, org: org, user: user} do
+      {api, _module} = create_and_compile_api(org, user)
+
+      {:ok, module} =
+        Compiler.compile_files(api, [
+          %{path: "/src/handler.ex", content: "def handle(_), do: %{size: Token.size()}"},
+          %{
+            path: "/src/token.ex",
+            content: ~S|defmodule Token do
+              @moduledoc false
+              def size, do: String.length(env("TOKEN"))
+            end|
+          }
+        ])
+
+      Registry.register(api.id, module, org_slug: org.slug, slug: api.slug)
+      assert json_response(call_api(conn, "calculator"), 200) == %{"size" => 18}
+    end
+
+    test "an error never shows a value", %{conn: conn, org: org, user: user} do
+      create_and_compile_api(org, user, %{
+        source_code: ~S|def handle(_), do: raise("rejected " <> env("TOKEN"))|
+      })
+
+      conn = call_api(conn, "calculator")
+      assert json_response(conn, 500)["detail"] == "rejected {{env.TOKEN}}"
+      refute conn.resp_body =~ "super-secret-value"
+    end
+
+    test "an API does not see the variables of another project", %{conn: conn} do
+      other_user = user_fixture()
+
+      {:ok, %{organization: other_org}} =
+        Blackboex.Organizations.create_organization(other_user, %{
           name: "Other Org",
           slug: "otherorg"
         })
 
-      project_b = Blackboex.Projects.get_default_project(org_b.id)
-
-      project_env_var_fixture(%{
-        organization_id: org_b.id,
-        project_id: project_b.id,
-        name: "SECRET",
-        value: "beta"
-      })
-
-      # Just confirm the two load_runtime_map calls return disjoint values.
-      assert Blackboex.ProjectEnvVars.load_runtime_map(project_a.id) == %{"SECRET" => "alpha"}
-      assert Blackboex.ProjectEnvVars.load_runtime_map(project_b.id) == %{"SECRET" => "beta"}
-
-      # And the pipeline still serves a request for project_a.
-      create_and_compile_api(org, user, %{
-        name: "Iso API",
-        slug: "iso-api",
-        source_code: ~s|def handle(_params), do: %{ok: true}|
+      create_and_compile_api(other_org, other_user, %{
+        source_code: ~S|def handle(_), do: %{token: env("TOKEN")}|
       })
 
       conn =
         conn
         |> put_req_header("content-type", "application/json")
-        |> post("/api/testorg/iso-api", Jason.encode!(%{}))
+        |> post("/api/otherorg/calculator", "{}")
 
-      assert json_response(conn, 200) == %{"ok" => true}
+      assert json_response(conn, 200) == %{"token" => nil}
     end
   end
 

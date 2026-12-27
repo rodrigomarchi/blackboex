@@ -26,6 +26,7 @@ Source code
 | `SchemaExtractor` | Extract param/response JSON schemas | `schema_extractor.ex` |
 | `ModuleBuilder` | Wraps handler code in proper module structure | `module_builder.ex` |
 | `Sandbox` | Runs modules in an isolated process with heap and time limits | `sandbox.ex` |
+| `HandlerRuntime` | `env/1` for API code, and removal of env values from error messages | `handler_runtime.ex` |
 | `BufferedConnAdapter` | Holds the sandboxed response in memory; `Sandbox.execute_plug/3` sends it from the request process | `buffered_conn_adapter.ex` |
 
 ## Deterministic semantic checks (`Compiler.check_handler_style` + `validate_embedded_changesets`)
@@ -52,13 +53,16 @@ consumes. Add new recurring-mistake checks here rather than re-explaining them i
 
 ## Runtime Env Vars
 
-`DynamicApiRouter` loads the project env vars
-(`ProjectEnvVars.load_runtime_map/1`) into `conn.assigns.env` before it runs the module.
+Handlers and helper files read project env vars with `env("NAME")`, which returns `nil`
+when the variable is not set. `DynamicApiRouter` loads them
+(`ProjectEnvVars.load_runtime_map/1`) and passes them to `Sandbox.execute_plug/3` as `:env`.
+`HandlerRuntime` keeps them in the sandboxed process, and `ModuleBuilder` imports `env/1`.
 
-**Known gap:** the templates in `ModuleBuilder` pass only the request params to
-`handle/1` and the CRUD handlers, so handler code cannot read `conn.assigns.env` yet.
-`System.get_env/1`, `:os.getenv/1` and `Application.get_env/2` are blocked by
-`LLM.SecurityConfig`. Env vars do work in Playgrounds and Flows.
+- Error messages go through `HandlerRuntime.error_detail/1` or `sanitize/2`, which replace
+  the values with `{{env.NAME}}`. Never return `Exception.message/1` directly.
+- `TestRunner` never loads the real values. API tests set theirs with `put_env/2`.
+- `System.get_env/1`, `:os.getenv/1` and `Application.get_env/2` are blocked by
+  `LLM.SecurityConfig`.
 
 ## Sandbox Constraints
 

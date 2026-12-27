@@ -13,6 +13,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouter do
   alias Blackboex.Apis.Analytics
   alias Blackboex.Apis.Registry
   alias Blackboex.CodeGen.Compiler
+  alias Blackboex.CodeGen.HandlerRuntime
   alias Blackboex.CodeGen.Sandbox
   alias Blackboex.ProjectEnvVars
   alias Blackboex.Telemetry.Events
@@ -102,8 +103,8 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouter do
       with {:ok, conn} <- maybe_rate_limit(conn, api, metadata),
            {:ok, conn} <- maybe_authenticate(conn, api, metadata),
            {:ok, conn} <- RateLimiter.check_key_rate(conn) do
-        conn = assign_project_env(conn, api)
-        {resp_conn, error_msg} = execute_module(conn, module, rest)
+        env = ProjectEnvVars.load_runtime_map(api.project_id)
+        {resp_conn, error_msg} = execute_module(conn, module, rest, env)
         {:ok, resp_conn, error_msg}
       end
 
@@ -312,20 +313,10 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouter do
     end
   end
 
-  # Loads the project's env vars and assigns them to `conn.assigns.env` so
-  # compiled Handler code can read `conn.assigns.env["KEY"]`. Defensive against
-  # missing `project_id` (legacy APIs) — falls back to an empty map.
-  @spec assign_project_env(Plug.Conn.t(), Blackboex.Apis.Api.t()) :: Plug.Conn.t()
-  defp assign_project_env(conn, %{project_id: nil}), do: Plug.Conn.assign(conn, :env, %{})
-
-  defp assign_project_env(conn, %{project_id: project_id}) do
-    Plug.Conn.assign(conn, :env, ProjectEnvVars.load_runtime_map(project_id))
-  end
-
-  defp execute_module(conn, module, rest) do
+  defp execute_module(conn, module, rest, env) do
     conn = %{conn | path_info: rest, script_name: conn.script_name}
 
-    case Sandbox.execute_plug(module, conn, timeout: 30_000) do
+    case Sandbox.execute_plug(module, conn, timeout: 30_000, env: env) do
       {:ok, result_conn} ->
         {result_conn, extract_error_from_response(result_conn)}
 
@@ -340,17 +331,13 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouter do
         {send_json(conn, 503, %{error: error}), error}
 
       {:error, {:exception, message}} ->
-        env = conn.assigns[:env] || %{}
-        redacted_msg = redact_env_values(message, env)
-        sanitized = sanitize_error(redacted_msg)
-        Logger.error("API execution error: #{redacted_msg}")
+        sanitized = HandlerRuntime.sanitize(message, env)
+        Logger.error("API execution error: #{inspect(module)} — #{sanitized}")
         {send_json(conn, 500, %{error: "API execution failed", detail: sanitized}), sanitized}
 
       {:error, {:runtime, reason}} ->
-        env = conn.assigns[:env] || %{}
-        redacted_reason = redact_env_values(inspect(reason), env)
-        sanitized = sanitize_error(redacted_reason)
-        Logger.error("API runtime error: #{inspect(module)} — #{redacted_reason}")
+        sanitized = reason |> inspect() |> HandlerRuntime.sanitize(env)
+        Logger.error("API runtime error: #{inspect(module)} — #{sanitized}")
         {send_json(conn, 500, %{error: "API execution failed", detail: sanitized}), sanitized}
     end
   end
@@ -400,33 +387,6 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouter do
   end
 
   defp extract_error_from_response(_), do: nil
-
-  defp sanitize_error(message) when is_binary(message) do
-    # Remove module paths (Elixir.Blackboex.DynamicApi.Api_xxx...) for cleaner output
-    message
-    |> String.replace(~r/Blackboex\.DynamicApi\.Api_[a-f0-9_]+\./, "")
-    |> String.replace(~r/Elixir\./, "")
-    |> String.slice(0, 500)
-  end
-
-  # Redacts env values from error messages BEFORE logging / responding, so
-  # secrets like API keys can never leak via a 500 response or log line.
-  # Only values with `byte_size >= 8` are replaced — short env values
-  # (`"1"`, `"true"`, `"GET"`) would corrupt unrelated output text.
-  @env_redact_min_length 8
-
-  @spec redact_env_values(String.t(), map()) :: String.t()
-  defp redact_env_values(message, env) when is_binary(message) and is_map(env) do
-    Enum.reduce(env, message, fn {name, value}, acc ->
-      if is_binary(value) and byte_size(value) >= @env_redact_min_length do
-        String.replace(acc, value, "{{env.#{name}}}")
-      else
-        acc
-      end
-    end)
-  end
-
-  defp redact_env_values(message, _env) when is_binary(message), do: message
 
   defp send_json(conn, status, body) do
     conn

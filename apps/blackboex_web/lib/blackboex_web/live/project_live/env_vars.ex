@@ -57,6 +57,12 @@ defmodule BlackboexWeb.ProjectLive.EnvVars do
         project_slug={@project.slug}
       />
 
+      <p class="text-sm text-muted-foreground">
+        Read them with <code>env("NAME")</code>
+        in APIs, <code>env["NAME"]</code>
+        in playgrounds and Elixir steps, and <code>{"{{env.NAME}}"}</code> in the other flow fields.
+      </p>
+
       <%= if @env_vars == [] do %>
         <.empty_state
           icon="hero-variable"

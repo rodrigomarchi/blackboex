@@ -29,7 +29,7 @@ The golden rule: controllers own **request/response cycles**. LiveViews own **st
 |--------|--------|------|------|
 | `home/2` | GET | `/` | None (public) |
 
-Checks `conn.assigns[:current_scope]`. If a logged-in user is present, redirects to the project or organization chosen by `BlackboexWeb.LastVisited.resolve/1`; otherwise renders the marketing home page (`page_html/home.html.heex`). A user without any organization also gets the home page.
+Checks `conn.assigns[:current_scope]`. If a logged-in user is present, redirects to the project or organization chosen by `BlackboexWeb.LastVisited.resolve/1`; otherwise redirects to the login page. A user without any organization goes to `/users/settings`.
 
 ---
 

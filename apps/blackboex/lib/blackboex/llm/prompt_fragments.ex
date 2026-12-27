@@ -119,6 +119,9 @@ defmodule Blackboex.LLM.PromptFragments do
     7. NEVER use modules from the prohibited list.
     8. NEVER access filesystem, network, or system commands.
     9. NEVER use dynamic code execution, spawn, send, receive, or atom creation.
+    10. Read project env vars (secrets, settings) with `env("NAME")`. It returns a string, or
+        `nil` when the variable is not set: handle that case with a clear error. NEVER hardcode a
+        secret, and never return one or put it in an error message. Do not define your own `env/1`.
     """
   end
 
@@ -452,6 +455,8 @@ defmodule Blackboex.LLM.PromptFragments do
     - The `Handler` module wraps the handler code and is compiled separately.
     - Tests must call `Handler.handle(params)`, `Handler.handle_list(params)`, etc.
     - Do NOT define handler functions inside the test module.
+    - Project env vars are not set in tests. Set the ones the handler reads with
+      `put_env("NAME", "value")` at the start of each test.
     - Do NOT use Req, HTTPoison, File, System, Code, Process, or I/O modules.
     - Every public `def` in handler code MUST have @doc and @spec.
     - NEVER add `defmodule Handler` in the handler code — only Request, Response, Params are allowed.

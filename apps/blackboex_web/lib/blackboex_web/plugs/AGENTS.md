@@ -283,7 +283,7 @@ Applied to `compiled` and non-published APIs — IP only, no API-key or global l
 **Internal pipeline (run in order via `with/1`):**
 
 ```
-resolve → maybe_rate_limit → maybe_authenticate → check_key_rate → assign_project_env → execute_module
+resolve → maybe_rate_limit → maybe_authenticate → check_key_rate → load env vars → execute_module
 ```
 
 | Step | Published APIs | Draft/Compiled APIs |
@@ -291,7 +291,7 @@ resolve → maybe_rate_limit → maybe_authenticate → check_key_rate → assig
 | `maybe_rate_limit` | per IP and per API (`RateLimiter.check_rate/2`) | IP-only draft limit (`RateLimiter.check_rate_draft/1`) |
 | `maybe_authenticate` | `ApiAuth.authenticate/3` | skipped (always `{:ok, conn}`) |
 | `check_key_rate` | per key (`RateLimiter.check_key_rate/1`) | no key, passes through |
-| `assign_project_env` | project env vars → `conn.assigns.env` | same |
+| load env vars | `ProjectEnvVars.load_runtime_map/1`, passed to the sandbox as `:env` | same |
 | `execute_module` | `CodeGen.Sandbox.execute_plug/3` with 30 s timeout | same |
 
 **`execute_module` error responses:**

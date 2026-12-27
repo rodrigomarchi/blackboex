@@ -25,7 +25,7 @@ test.describe('@feature:auth Authentication and account', () => {
 
     await login.loginWithPassword(workspace.email, workspace.password);
     await page.getByRole('link', { name: 'Log out' }).click();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL(/\/users\/log-in/);
 
     await page.goto(
       `/orgs/${workspace.org.slug}/projects/${workspace.project.slug}/settings`,

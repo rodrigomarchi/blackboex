@@ -105,7 +105,7 @@ HTTP /api/:org_slug/:project_slug/:api_slug/*     (legacy: /api/:org_slug/:api_s
   │    ├─ ApiAuth: Authorization: Bearer or X-API-Key → 401
   │    ├─ Rate limit per API key: api_key.rate_limit, default 60/min → 429
   │    │
-  │    ├─ ProjectEnvVars.load_runtime_map/1 → conn.assigns.env
+  │    ├─ ProjectEnvVars.load_runtime_map/1 → Sandbox (:env), read with env("NAME")
   │    ├─ CodeGen.Sandbox.execute_plug/3
   │    │    ├─ runs the module in its own process, with heap and 30 s limits
   │    │    ├─ the module writes its response to memory (BufferedConnAdapter)

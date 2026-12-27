@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- API code reads project env vars with `env("NAME")`. Their values are removed from error messages
 - Initial open-source release
 - Visual flow editor with Drawflow-based drag-and-drop interface
 - AI-powered API generation from natural language descriptions
@@ -43,4 +44,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Unused `langchain` and `earmark` dependencies, and `salad_ui` (its helpers now live in `BlackboexWeb.ComponentHelpers`)
 - Plans, plan limits (including the hourly cap on AI generations) and the pricing section
 - Plausible analytics tracker
+- Marketing home page: `/` opens the login page
 - Stripe/billing integration

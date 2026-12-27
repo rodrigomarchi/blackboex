@@ -6,10 +6,12 @@ defmodule Blackboex.CodeGen.ModuleBuilder do
   as dynamic API endpoints.
   """
 
+  alias Blackboex.CodeGen.HandlerRuntime
+
   @spec build_module(atom(), String.t(), atom()) :: {:ok, String.t()}
   def build_module(module_name, handler_code, template_type) do
     code = build_template(module_name, handler_code, template_type)
-    {:ok, code}
+    {:ok, HandlerRuntime.with_import(code)}
   end
 
   @doc """
@@ -39,7 +41,7 @@ defmodule Blackboex.CodeGen.ModuleBuilder do
         alias_block <> "\n\n" <> handler_code
       end
 
-    {:ok, main_module} = build_module(module_name, handler_with_aliases, template_type)
+    main_module = build_template(module_name, handler_with_aliases, template_type)
 
     helpers_code = Enum.join(namespaced_helpers, "\n\n")
 
@@ -50,7 +52,7 @@ defmodule Blackboex.CodeGen.ModuleBuilder do
         helpers_code <> "\n\n" <> main_module
       end
 
-    {:ok, full_code}
+    {:ok, HandlerRuntime.with_import(full_code)}
   end
 
   defp build_template(module_name, handler_code, :computation) do
@@ -73,8 +75,8 @@ defmodule Blackboex.CodeGen.ModuleBuilder do
         rescue
           e ->
             require Logger
-            Logger.debug("API handler error: \#{Exception.message(e)}")
-            detail = Exception.message(e) |> String.replace(~r/Blackboex\\.DynamicApi\\.Api_[a-f0-9_]+\\./, "") |> String.replace(~r/Elixir\\./, "") |> String.slice(0, 500)
+            detail = Blackboex.CodeGen.HandlerRuntime.error_detail(e)
+            Logger.debug("API handler error: \#{detail}")
             conn
             |> Plug.Conn.assign(:handler_error, detail)
             |> send_resp(500, Jason.encode!(%{error: "handler error", detail: detail}))
@@ -112,8 +114,8 @@ defmodule Blackboex.CodeGen.ModuleBuilder do
         rescue
           e ->
             require Logger
-            Logger.debug("API handler error: \#{Exception.message(e)}")
-            detail = Exception.message(e) |> String.replace(~r/Blackboex\\.DynamicApi\\.Api_[a-f0-9_]+\\./, "") |> String.replace(~r/Elixir\\./, "") |> String.slice(0, 500)
+            detail = Blackboex.CodeGen.HandlerRuntime.error_detail(e)
+            Logger.debug("API handler error: \#{detail}")
             conn
             |> Plug.Conn.assign(:handler_error, detail)
             |> send_resp(500, Jason.encode!(%{error: "handler error", detail: detail}))
@@ -183,8 +185,8 @@ defmodule Blackboex.CodeGen.ModuleBuilder do
         rescue
           e ->
             require Logger
-            Logger.debug("API handler error: \#{Exception.message(e)}")
-            detail = Exception.message(e) |> String.replace(~r/Blackboex\\.DynamicApi\\.Api_[a-f0-9_]+\\./, "") |> String.replace(~r/Elixir\\./, "") |> String.slice(0, 500)
+            detail = Blackboex.CodeGen.HandlerRuntime.error_detail(e)
+            Logger.debug("API handler error: \#{detail}")
             conn
             |> Plug.Conn.assign(:handler_error, detail)
             |> send_resp(500, Jason.encode!(%{error: "handler error", detail: detail}))

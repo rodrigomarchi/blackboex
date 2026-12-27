@@ -13,6 +13,7 @@ defmodule Blackboex.Testing.SandboxCase do
     quote do
       import ExUnit.Assertions
       import Blackboex.Testing.SandboxCase, only: [test: 2, describe: 2]
+      import Blackboex.CodeGen.HandlerRuntime, only: [put_env: 2], warn: false
     end
   end
 

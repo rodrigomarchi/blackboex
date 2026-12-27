@@ -5,7 +5,12 @@ defmodule Blackboex.Testing.TestRunner do
   When `handler_code` is provided, it is compiled into a `Handler` module before
   the tests run, so tests can call `Handler.handle(params)` directly without
   duplicating the handler source code.
+
+  Tests never see the project env vars. They set their own with `put_env/2`, and each
+  test starts with none.
   """
+
+  alias Blackboex.CodeGen.HandlerRuntime
 
   require Logger
 
@@ -145,7 +150,8 @@ defmodule Blackboex.Testing.TestRunner do
     end
     """
 
-    compiled = with_ignore_module_conflict(fn -> Code.compile_string(module_code) end)
+    code = HandlerRuntime.with_import(module_code)
+    compiled = with_ignore_module_conflict(fn -> Code.compile_string(code) end)
     Enum.map(compiled, fn {mod, _binary} -> mod end)
   rescue
     e ->
@@ -202,6 +208,7 @@ defmodule Blackboex.Testing.TestRunner do
 
   defp run_single_test(mod, fun_name) do
     start_time = System.monotonic_time(:microsecond)
+    HandlerRuntime.put_all(%{})
 
     {status, error} =
       try do

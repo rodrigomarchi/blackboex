@@ -58,14 +58,21 @@ defmodule Blackboex.FlowExecutor.EnvResolver do
   """
   @spec redact(map(), %{optional(String.t()) => String.t()}) :: map()
   def redact(definition, env_values) do
-    redactable =
-      env_values
-      |> Enum.filter(fn {_name, value} ->
-        is_binary(value) and byte_size(value) >= @redact_min_length
-      end)
-      |> Map.new(fn {name, value} -> {value, name} end)
+    deep_map_strings(definition, &redact_text(&1, env_values))
+  end
 
-    deep_map_strings(definition, fn str -> redact_string(str, redactable) end)
+  @doc "Same as `redact/2` for a single string."
+  @spec redact_text(String.t(), %{optional(String.t()) => String.t()}) :: String.t()
+  def redact_text(text, env_values) when is_binary(text) do
+    env_values
+    |> Enum.filter(fn {_name, value} ->
+      is_binary(value) and byte_size(value) >= @redact_min_length
+    end)
+    # Longest first, so a value contained in another one does not leave part of it
+    |> Enum.sort_by(fn {_name, value} -> -byte_size(value) end)
+    |> Enum.reduce(text, fn {name, value}, acc ->
+      String.replace(acc, value, "{{env.#{name}}}")
+    end)
   end
 
   # ── Private ────────────────────────────────────────────────────────────────
@@ -125,10 +132,4 @@ defmodule Blackboex.FlowExecutor.EnvResolver do
   end
 
   defp deep_map_strings(value, _fun), do: value
-
-  defp redact_string(str, reverse_map) do
-    Enum.reduce(reverse_map, str, fn {value, name}, acc ->
-      String.replace(acc, value, "{{env.#{name}}}")
-    end)
-  end
 end

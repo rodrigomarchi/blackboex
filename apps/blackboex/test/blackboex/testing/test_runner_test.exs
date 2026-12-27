@@ -186,4 +186,28 @@ defmodule Blackboex.Testing.TestRunnerTest do
       assert {:ok, [%{status: "passed"}]} = TestRunner.run_files(test_files, source_files)
     end
   end
+
+  describe "env vars" do
+    test "a test sets the env vars it needs and does not affect the next one" do
+      handler = ~s|def handle(_params), do: %{token: env("TOKEN")}|
+
+      code = """
+      defmodule HandlerTest do
+        use ExUnit.Case
+
+        test "a set" do
+          put_env("TOKEN", "abc")
+          assert Handler.handle(%{}) == %{token: "abc"}
+        end
+
+        test "b not set" do
+          assert Handler.handle(%{}) == %{token: nil}
+        end
+      end
+      """
+
+      assert {:ok, results} = TestRunner.run(code, handler_code: handler)
+      assert Enum.map(results, & &1.status) == ["passed", "passed"]
+    end
+  end
 end

@@ -138,9 +138,6 @@ defmodule Blackboex.ArtifactProposals.ArtifactProposal do
   @spec subject_types() :: [atom()]
   def subject_types, do: @subject_types
 
-  @spec admin_changeset(t(), map(), map()) :: Ecto.Changeset.t()
-  def admin_changeset(struct, attrs, _metadata), do: changeset(struct, attrs)
-
   defp validate_subject(changeset) do
     case get_field(changeset, :subject_type) do
       type when is_map_key(@subject_fk, type) -> require_one_artifact_fk(changeset, type)

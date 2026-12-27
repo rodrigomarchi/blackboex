@@ -2,7 +2,6 @@ defmodule BlackboexWeb.Router do
   use BlackboexWeb, :router
 
   import BlackboexWeb.UserAuth
-  import Backpex.Router
 
   pipeline :browser do
     plug :accepts, ["html"]
@@ -23,10 +22,6 @@ defmodule BlackboexWeb.Router do
     plug BlackboexWeb.Plugs.AuditContext
   end
 
-  pipeline :require_platform_admin do
-    plug BlackboexWeb.Plugs.RequirePlatformAdmin
-  end
-
   pipeline :set_organization do
     plug BlackboexWeb.Plugs.SetOrganization
   end
@@ -37,10 +32,6 @@ defmodule BlackboexWeb.Router do
 
   pipeline :set_project_from_url do
     plug BlackboexWeb.Plugs.SetProjectFromUrl
-  end
-
-  pipeline :admin_layout do
-    plug :put_root_layout, html: {BlackboexWeb.Layouts, :admin_root}
   end
 
   scope "/", BlackboexWeb do
@@ -99,64 +90,6 @@ defmodule BlackboexWeb.Router do
         live "/", ShowcaseLive, :index
         live "/:section", ShowcaseLive, :show
       end
-    end
-  end
-
-  # Backpex cookie route
-  scope "/" do
-    pipe_through :browser
-    backpex_routes()
-  end
-
-  # Admin panel — platform admins only
-  scope "/admin", BlackboexWeb.Admin do
-    pipe_through [
-      :browser,
-      :admin_layout,
-      :require_authenticated_user,
-      :require_platform_admin,
-      :audit_context
-    ]
-
-    live_session :admin,
-      layout: false,
-      on_mount: [
-        {BlackboexWeb.UserAuth, :require_authenticated},
-        {BlackboexWeb.Hooks.SetOrganization, :default},
-        Backpex.InitAssigns
-      ] do
-      live "/", DashboardLive, :index
-
-      # Core
-      live_resources "/users", UserLive
-      live_resources "/user-tokens", UserTokenLive
-      live_resources "/organizations", OrganizationLive
-      live_resources "/memberships", MembershipLive
-      live_resources "/apis", ApiLive
-      # API data
-      live_resources "/api-keys", ApiKeyLive
-      live_resources "/api-versions", ApiVersionLive
-      live_resources "/agent-conversations", AgentConversationLive
-      live_resources "/agent-runs", AgentRunLive
-      live_resources "/agent-events", AgentEventLive
-      live_resources "/data-store-entries", DataStoreEntryLive
-      live_resources "/invocation-logs", InvocationLogLive
-      live_resources "/metric-rollups", MetricRollupLive
-
-      # Projects
-      live_resources "/projects", ProjectLive
-      live_resources "/project-memberships", ProjectMembershipLive
-
-      # Testing
-      live_resources "/test-requests", TestRequestLive
-      live_resources "/test-suites", TestSuiteLive
-
-      # LLM
-      live_resources "/llm-usage", LlmUsageLive
-
-      # Audit
-      live_resources "/audit-logs", AuditLogLive
-      live_resources "/versions", VersionLive
     end
   end
 

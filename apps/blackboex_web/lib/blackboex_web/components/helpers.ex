@@ -55,10 +55,4 @@ defmodule BlackboexWeb.Components.Helpers do
     do: "/orgs/#{org.slug}/projects/#{project.slug}#{suffix}"
 
   def project_path(%{organization: _org} = scope, _suffix), do: org_path(scope, "/projects")
-
-  @doc "Translates Backpex interface strings."
-  @spec translate_backpex({String.t(), map()}) :: String.t()
-  def translate_backpex({msg, opts}) do
-    Gettext.dgettext(BlackboexWeb.Gettext, "backpex", msg, opts)
-  end
 end

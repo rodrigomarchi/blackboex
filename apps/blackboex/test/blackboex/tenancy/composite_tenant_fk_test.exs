@@ -6,7 +6,7 @@ defmodule Blackboex.Tenancy.CompositeTenantFkTest do
   `(project_id, organization_id) → projects(id, organization_id)`.
 
   This is the backstop for inserts that bypass the `Apis` facade's
-  `ensure_project_in_org/2` app guard (admin panel, `bin/blackboex eval`, future
+  `ensure_project_in_org/2` app guard (`bin/blackboex eval`, future
   code paths). The mismatch case is built directly with `Api.changeset/2` +
   `Repo.insert/1` because no fixture produces an intentionally tenant-incoherent
   row — it is the DB constraint itself under test.

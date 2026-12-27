@@ -125,17 +125,6 @@ defmodule Blackboex.Accounts.User do
   end
 
   @doc """
-  Admin changeset for platform admin operations (e.g., Backpex).
-  Only allows toggling `is_platform_admin`.
-  """
-  @spec admin_changeset(t(), map(), map()) :: Ecto.Changeset.t()
-  def admin_changeset(user, attrs, _metadata) do
-    user
-    |> cast(attrs, [:email, :is_platform_admin, :confirmed_at])
-    |> validate_required([:email])
-  end
-
-  @doc """
   Confirms the account by setting `confirmed_at`.
   """
   @spec confirm_changeset(t()) :: Ecto.Changeset.t()

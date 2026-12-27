@@ -27,9 +27,4 @@ defmodule Blackboex.Apis.DataStore.Entry do
     |> validate_required([:api_id, :key, :value])
     |> unique_constraint([:api_id, :key])
   end
-
-  @spec admin_changeset(t(), map(), map()) :: Ecto.Changeset.t()
-  def admin_changeset(struct, attrs, _metadata) do
-    changeset(struct, attrs)
-  end
 end

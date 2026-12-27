@@ -8,14 +8,14 @@ Blackboex is a platform where users describe APIs in natural language and an AI 
 
 - Elixir 1.20+ / OTP 29+ / Phoenix 1.8+ / LiveView 1.2+ / Ecto 3.x
 - PostgreSQL 16+ / Oban (async jobs) / PubSub (real-time)
-- Tailwind CSS + esbuild (no npm for build) / shadcn-style components + Backpex
+- Tailwind CSS + esbuild (no npm for build) / shadcn-style components
 - ReqLLM for LLM calls, on our own agent runtime (`Blackboex.Agents`)
 
 ## Project Structure
 
 ```
 apps/blackboex/       — Domain app (zero Phoenix deps). Business logic, schemas, workers.
-apps/blackboex_web/   — Web app. Phoenix, LiveView, admin panel, dynamic API routing.
+apps/blackboex_web/   — Web app. Phoenix, LiveView, dynamic API routing.
 config/               — Shared + per-env configuration
 docs/                 — Architecture, plans, discovery docs
 infra/                — Docker, deployment
@@ -86,7 +86,6 @@ infra/                — Docker, deployment
 - `apps/blackboex_web/assets/js/hooks/AGENTS.md` — JavaScript LiveView hook catalog
 - `apps/blackboex_web/lib/blackboex_web/components/AGENTS.md` — **FULL component catalog** (read before ANY UI work)
 - `apps/blackboex_web/lib/blackboex_web/live/AGENTS.md` — LiveView patterns + catalog
-- `apps/blackboex_web/lib/blackboex_web/admin/AGENTS.md` — Backpex admin panel
 - `apps/blackboex_web/lib/blackboex_web/plugs/AGENTS.md` — Custom plugs
 - `apps/blackboex_web/lib/blackboex_web/controllers/AGENTS.md` — Controllers, UserAuth, hooks
 

@@ -122,10 +122,6 @@ defmodule Blackboex.AgentConversations.AgentRun do
     ])
   end
 
-  @doc "Read-only admin changeset (Backpex). Delegates to `changeset/2`."
-  @spec admin_changeset(t(), map(), map()) :: Ecto.Changeset.t()
-  def admin_changeset(struct, attrs, _metadata), do: changeset(struct, attrs)
-
   @doc "Allowed run types."
   @spec run_types() :: [atom()]
   def run_types, do: @run_types

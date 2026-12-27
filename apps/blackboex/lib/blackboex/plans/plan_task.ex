@@ -36,7 +36,4 @@ defmodule Blackboex.Plans.PlanTask do
     |> unique_constraint([:plan_id, :order])
     |> foreign_key_constraint(:plan_id)
   end
-
-  @spec admin_changeset(t(), map(), map()) :: Ecto.Changeset.t()
-  def admin_changeset(struct, attrs, _metadata), do: changeset(struct, attrs)
 end

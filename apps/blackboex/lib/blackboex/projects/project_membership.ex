@@ -26,9 +26,4 @@ defmodule Blackboex.Projects.ProjectMembership do
     |> validate_required([:project_id, :user_id, :role])
     |> unique_constraint(:user_id, name: :project_memberships_project_id_user_id_index)
   end
-
-  @spec admin_changeset(t(), map(), map()) :: Ecto.Changeset.t()
-  def admin_changeset(struct, attrs, _metadata) do
-    changeset(struct, attrs)
-  end
 end

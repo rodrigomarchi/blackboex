@@ -143,14 +143,6 @@ defmodule Blackboex.Apis.Api do
     |> validate_required([:project_id])
   end
 
-  @doc """
-  Admin changeset for Backpex admin panel operations.
-  """
-  @spec admin_changeset(t(), map(), map()) :: Ecto.Changeset.t()
-  def admin_changeset(api, attrs, _metadata) do
-    changeset(api, attrs)
-  end
-
   defp maybe_generate_slug_with_hash(changeset) do
     case get_change(changeset, :slug) do
       nil ->

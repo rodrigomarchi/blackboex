@@ -1,6 +1,6 @@
 # AGENTS.md — Web Assets
 
-Phoenix assets for `blackboex_web`: app/admin bootstraps, LiveView hooks,
+Phoenix assets for `blackboex_web`: app bootstrap, LiveView hooks,
 browser adapters, and JavaScript tests.
 
 ## Rules
@@ -26,7 +26,6 @@ browser adapters, and JavaScript tests.
 assets/
 ├── js/
 │   ├── app.js                 # user-facing LiveSocket bootstrap
-│   ├── admin.js               # Backpex/admin LiveSocket bootstrap
 │   ├── hooks/                 # LiveView hook wiring
 │   └── lib/                   # testable logic and adapters
 └── test/

@@ -11,7 +11,7 @@ defmodule BlackboexWeb.Plugs.RequireSetupTest do
   end
 
   describe "call/2 when setup is NOT completed" do
-    for path <- ["/", "/users/register", "/users/log-in", "/admin", "/orgs/foo/projects/bar"] do
+    for path <- ["/", "/users/register", "/users/log-in", "/orgs/foo/projects/bar"] do
       test "redirects #{path} when setup not completed", %{conn: conn} do
         conn = %{conn | request_path: unquote(path), method: "GET"}
         conn = RequireSetup.call(conn, RequireSetup.init([]))

@@ -5,8 +5,7 @@ defmodule BlackboexWeb.MixProject do
     [
       app: :blackboex_web,
       version: "0.1.0",
-      description:
-        "Web application for Blackboex — Phoenix LiveView, admin panel, dynamic API routing",
+      description: "Web application for Blackboex — Phoenix LiveView, dynamic API routing",
       licenses: ["MIT"],
       links: %{"GitHub" => "https://github.com/rodrigomarchi/blackboex"},
       build_path: "../../_build",
@@ -22,8 +21,6 @@ defmodule BlackboexWeb.MixProject do
       listeners: [Phoenix.CodeReloader],
       test_coverage: [
         ignore_modules: [
-          # Backpex admin panels — library-generated code, tested by Backpex itself
-          ~r/BlackboexWeb\.Admin\./,
           # shadcn-style wrapper components with no custom logic
           ~r/BlackboexWeb\.Components\.(Input|Label|Separator|Sheet|Sidebar|Skeleton|Spinner|Table|Tabs|Tooltip|DropdownMenu|Card|FormField|Avatar)$/,
           BlackboexWeb.Logo,
@@ -101,8 +98,7 @@ defmodule BlackboexWeb.MixProject do
       {:swoosh, "~> 1.5"},
       {:tw_merge, "~> 0.1"},
       {:hammer, "~> 7.2"},
-      {:open_api_spex, "~> 3.22"},
-      {:backpex, "~> 0.25"}
+      {:open_api_spex, "~> 3.22"}
     ]
   end
 
@@ -122,15 +118,11 @@ defmodule BlackboexWeb.MixProject do
       "assets.build": [
         "compile",
         "tailwind blackboex_web",
-        "tailwind blackboex_admin",
-        "esbuild blackboex_web",
-        "esbuild blackboex_admin"
+        "esbuild blackboex_web"
       ],
       "assets.deploy": [
         "tailwind blackboex_web --minify",
-        "tailwind blackboex_admin --minify",
         "esbuild blackboex_web --minify",
-        "esbuild blackboex_admin --minify",
         "phx.digest"
       ]
     ]

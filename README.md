@@ -12,7 +12,6 @@ Blackboex is an open-source platform built with Elixir/Phoenix where users creat
 - **Pages** — markdown-based content pages with an AI-assisted editor
 - **Multi-tenant** — organizations, projects, and role-based access control out of the box
 - **Observability** — OpenTelemetry tracing, Prometheus metrics, structured JSON logging
-- **Admin panel** — full Backpex-powered admin interface
 
 ## Stack
 
@@ -24,7 +23,7 @@ Blackboex is an open-source platform built with Elixir/Phoenix where users creat
 | AI | ReqLLM + Anthropic Claude (per-project keys) |
 | Jobs | Oban |
 | Frontend | Tailwind CSS + esbuild (no npm for builds) |
-| Components | shadcn-style components + Backpex |
+| Components | shadcn-style components |
 | HTTP server | Bandit |
 
 ## Prerequisites
@@ -99,10 +98,9 @@ apps/
 │   ├── projects/     # Project grouping within orgs
 │   ├── playgrounds/  # Interactive code sandboxes
 │   └── pages/        # Markdown content pages
-└── blackboex_web/    # Web app — Phoenix, LiveView, admin
+└── blackboex_web/    # Web app — Phoenix, LiveView
     ├── live/         # LiveView pages
-    ├── components/   # shadcn-style + shared components
-    └── admin/        # Backpex admin panel
+    └── components/   # shadcn-style + shared components
 ```
 
 Each domain context follows a **facade + Queries + sub-context** pattern. See [`AGENTS.md`](AGENTS.md) for the full context map and [`docs/architecture.md`](docs/architecture.md) for data flows and invariants.

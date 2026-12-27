@@ -86,10 +86,6 @@ defmodule Blackboex.AgentConversations.AgentEvent do
     )
   end
 
-  @doc "Read-only admin changeset (Backpex). Delegates to `changeset/2`."
-  @spec admin_changeset(t(), map(), map()) :: Ecto.Changeset.t()
-  def admin_changeset(struct, attrs, _metadata), do: changeset(struct, attrs)
-
   @doc "Allowed event types (superset of all five families)."
   @spec event_types() :: [atom()]
   def event_types, do: @event_types

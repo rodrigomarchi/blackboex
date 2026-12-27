@@ -1,6 +1,6 @@
 # AGENTS.md — Web App (blackboex_web)
 
-Phoenix web layer. LiveViews, admin panel, dynamic API routing, components.
+Phoenix web layer. LiveViews, dynamic API routing, components.
 
 **ALL UI = component compositions** — NEVER write inline HTML when a component exists. Read `components/AGENTS.md` before ANY UI work.
 
@@ -45,11 +45,6 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 - `GET /billing/manage` → BillingLive.Manage
 - `GET /settings` → SettingsLive
 
-### Admin Panel (platform admins only)
-- Scope `/admin` — 23 Backpex resources
-- All require `is_platform_admin == true`
-- Full CRUD on all system tables
-
 ### Auth Routes (UserLive modules)
 - `GET /users/log-in` → `UserLive.Login`
 - `GET /users/log-in/:token` → magic link token login
@@ -80,7 +75,6 @@ Login → UserSessionController.create
 | `ApiAuth` | Bearer token / X-Api-Key / query param verification |
 | `RateLimiter` | 4-layer: per-IP (100/min), per-key (60/min), per-API (1000/min), per-endpoint |
 | `AuditContext` | Injects user_id + IP into ExAudit process tracking |
-| `RequirePlatformAdmin` | Gates `/admin` scope |
 | `RequireSetup` | Mounted in `:browser` pipeline. Redirects to `/setup` until first-run wizard is complete; 404s `/setup*` afterwards. |
 | `CacheBodyReader` | Caches raw body for auth + execution |
 | `HealthCheck` | Health check endpoint (bypass before router) |
@@ -152,7 +146,6 @@ def handle_info({:run_completed, run}, socket), do: ...
 | Area | Purpose |
 |------|---------|
 | `assets/js/app.js` | User-facing LiveSocket bootstrap; imports every public hook used by the main layout before `LiveSocket` is created |
-| `assets/js/admin.js` | Backpex/admin LiveSocket bootstrap |
 | `assets/js/hooks/**` | Hook wiring only: DOM listeners, lifecycle, `pushEvent`, `handleEvent` |
 | `assets/js/lib/**` | Testable logic for bootstrap, browser adapters, editors, flow, Tiptap, UI helpers |
 | `assets/test/**` | Vitest/jsdom tests mirroring hooks and libs |
@@ -166,17 +159,6 @@ Use `make test.js` for Vitest and `make lint.js` for ESLint plus Prettier checks
 | `app` | Dashboard, APIs list, billing, settings |
 | `auth` | Login, register (centered card, minimal chrome) |
 | `editor` | API editor (full-height, no chrome, editor manages toolbar) |
-| `admin` | Backpex admin panel |
-| `admin_root` | Root layout for admin panel |
-
-## Admin Panel (Backpex)
-
-- 23 LiveResource modules at `/admin/`
-- Pattern: `use Backpex.LiveResource` with schema + repo + changeset config
-- Authorization: `can?/3` checks `current_scope.user.is_platform_admin`
-- Admin changesets MUST be arity 3: `admin_changeset/3` (with `_metadata`)
-- Admin changesets MUST restrict editable fields (don't reuse regular changeset)
-- Audit logs are read-only: `only: [:index, :show]`
 
 ## Infrastructure Modules
 
@@ -193,4 +175,3 @@ Use `make test.js` for Vitest and `make lint.js` for ESLint plus Prettier checks
 3. **LiveComponent assigns** — not inherited from parent. Pass every required assign explicitly.
 4. **Esbuild umbrella imports** — use NODE_PATH, not relative paths like `../../deps/`.
 5. **SetOrganization hook order** — must run AFTER `:mount_current_scope`. Check on_mount order in live_session.
-6. **Backpex can? defensive match** — `current_scope` may not exist if hook order wrong.

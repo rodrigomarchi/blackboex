@@ -17,7 +17,7 @@ All hooks in this directory are registered exclusively via `live_session ... on_
 **Sets assigns:**
 - `socket.assigns.current_scope` — enriched with `organization` and `membership` fields via `Scope.with_organization/3`
 
-**Use when:** Routes that are NOT URL-prefixed with `/orgs/:org_slug` but still need an org context (the legacy flat namespace: `/apis`, `/flows`, `/users/settings`, `/admin`).
+**Use when:** Routes that are NOT URL-prefixed with `/orgs/:org_slug` but still need an org context (the legacy flat namespace: `/apis`, `/flows`, `/users/settings`).
 
 **Do NOT use when:** The route is under `/orgs/:org_slug/` — use `SetOrganizationFromUrl` instead so the URL slug is the source of truth.
 
@@ -112,7 +112,7 @@ All hooks in this directory are registered exclusively via `live_session ... on_
 
 **Use when:** All sessions where users navigate org/project pages and you want "last visited" to be kept current: `:org_scoped`, `:project_scoped`, `:project_editor`.
 
-**Do NOT use when:** Flat/legacy sessions (`:require_authenticated_user`, `:editor`) or admin sessions — those do not follow the org-slug URL pattern and would record stale or misleading last-visited state.
+**Do NOT use when:** Flat/legacy sessions (`:require_authenticated_user`, `:editor`) — those do not follow the org-slug URL pattern and would record stale or misleading last-visited state.
 
 **Side effects:** Calls `Accounts.touch_last_visited/3` (DB write). Always returns `{:cont, socket}`.
 
@@ -121,22 +121,6 @@ All hooks in this directory are registered exclusively via `live_session ... on_
 ## Composition Patterns
 
 Hooks run in the order listed in `on_mount: [...]`. The conventions below are derived directly from `router.ex`.
-
-### Admin routes (`/admin/...`) — `:admin`
-
-```elixir
-live_session :admin,
-  layout: false,
-  on_mount: [
-    {BlackboexWeb.UserAuth, :require_authenticated},  # 1. auth gate
-    {BlackboexWeb.Hooks.SetOrganization, :default},   # 2. org from session
-    Backpex.InitAssigns                               # 3. Backpex internals
-  ]
-```
-
-Notes: uses session-based org resolution (not URL slug); no path tracking or last-visited.
-
----
 
 ### Org-scoped routes (`/orgs/:org_slug/...`) — `:org_scoped`
 

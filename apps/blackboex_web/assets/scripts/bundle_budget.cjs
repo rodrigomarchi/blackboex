@@ -2,8 +2,8 @@
 //
 // Builds the production (minified, split) bundle the same way `mix esbuild`
 // does — using the mix-managed standalone esbuild binary under _build/ — into a
-// temp dir, then enforces size budgets on the two entrypoints and on every
-// lazily-loaded chunk. Run via `make lint.bundle` / `npm run bundle:budget`.
+// temp dir, then enforces size budgets on the first load (the entrypoint plus
+// every chunk it statically imports) and on every lazily-loaded chunk. Run via `make lint.bundle` / `npm run bundle:budget`.
 //
 // Budgets are gzip sizes (what the browser actually downloads). They are
 // regression guards, set with headroom above current sizes — bump them
@@ -23,13 +23,13 @@ const OUTDIR = fs.mkdtempSync(
 );
 const METAFILE = path.join(OUTDIR, "meta.json");
 
-// Entrypoints built by `config :esbuild` (blackboex_web + blackboex_admin).
-const ENTRYPOINTS = ["js/app.js", "js/admin.js"];
-const ENTRY_FILES = new Set(["app.js", "admin.js"]);
+// Entrypoint built by `config :esbuild`.
+const ENTRYPOINTS = ["js/app.js"];
+const ENTRY_FILES = new Set(["app.js"]);
 
 const BUDGETS = {
-  // Critical path: shipped on first load, must stay lean.
-  entryGzip: 40 * KIB,
+  // Critical path: entrypoint + its static imports, must stay lean.
+  firstLoadGzip: 80 * KIB,
   // Any single lazily-loaded chunk (editors, katex, mermaid diagrams, ...).
   chunkGzip: 320 * KIB,
 };
@@ -50,8 +50,22 @@ function isEntry(filename) {
   return ENTRY_FILES.has(filename);
 }
 
-function budgetFor(filename) {
-  return isEntry(filename) ? BUDGETS.entryGzip : BUDGETS.chunkGzip;
+function gzipSize(file) {
+  return zlib.gzipSync(fs.readFileSync(file)).length;
+}
+
+// Files the browser must download before the entrypoint can run.
+function firstLoadFiles(meta, file, seen = new Set()) {
+  if (seen.has(file)) return seen;
+  seen.add(file);
+
+  for (const imported of meta.outputs[file].imports) {
+    if (imported.kind === "import-statement" && !imported.external) {
+      firstLoadFiles(meta, imported.path, seen);
+    }
+  }
+
+  return seen;
 }
 
 // Locate the standalone esbuild binary that `mix esbuild` downloaded, e.g.
@@ -117,15 +131,21 @@ function outputRows(meta) {
     .map(([file, output]) => {
       const filename = path.basename(file);
       const bytes = output.bytes;
-      const gzipBytes = zlib.gzipSync(fs.readFileSync(file)).length;
-      const budget = budgetFor(filename);
+      const entry = isEntry(filename);
+      const gzipBytes = entry
+        ? [...firstLoadFiles(meta, file)].reduce(
+            (total, loaded) => total + gzipSize(loaded),
+            0,
+          )
+        : gzipSize(file);
+      const budget = entry ? BUDGETS.firstLoadGzip : BUDGETS.chunkGzip;
 
       return {
         filename,
         bytes,
         gzipBytes,
         budget,
-        entry: isEntry(filename),
+        entry,
         overBudget: gzipBytes > budget,
       };
     })
@@ -143,7 +163,7 @@ function checkBudget(rows) {
 
   for (const row of rows) {
     if (row.overBudget) {
-      const kind = row.entry ? "entry" : "chunk";
+      const kind = row.entry ? "first load" : "chunk";
       failures.push(
         `${row.filename} (${kind}) gzip is ${kib(row.gzipBytes)} over budget ${kib(row.budget)}`,
       );
@@ -163,7 +183,7 @@ function main() {
 
     outputLine("Bundle budget report (gzip):");
     for (const row of rows.slice(0, 12)) {
-      const tag = row.entry ? " [entry]" : "";
+      const tag = row.entry ? " [first load]" : "";
       outputLine(
         `  ${row.filename}: ${kib(row.gzipBytes)} gzip, ${kib(row.bytes)} raw${tag}`,
       );

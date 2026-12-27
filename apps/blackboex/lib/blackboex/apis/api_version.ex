@@ -51,7 +51,4 @@ defmodule Blackboex.Apis.ApiVersion do
     |> unique_constraint([:api_id, :version_number])
     |> foreign_key_constraint(:created_by_id)
   end
-
-  @spec admin_changeset(t(), map(), map()) :: Ecto.Changeset.t()
-  def admin_changeset(struct, attrs, _metadata), do: changeset(struct, attrs)
 end

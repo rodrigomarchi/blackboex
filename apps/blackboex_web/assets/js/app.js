@@ -1,15 +1,14 @@
 /**
  * @file Main Phoenix LiveView browser entrypoint and hook registry.
  *
- * Owns the public web LiveSocket, combines colocated hooks, Backpex hooks, eager
- * global hooks, and lazy editor hooks, then installs app-wide browser event
+ * Owns the public web LiveSocket, combines colocated hooks, eager global hooks,
+ * and lazy editor hooks, then installs app-wide browser event
  * adapters for topbar progress, clipboard copy, file download, and dev reload.
  */
 import "phoenix_html";
 import { Socket } from "phoenix";
 import { LiveSocket } from "phoenix_live_view";
 import { hooks as colocatedHooks } from "phoenix-colocated/blackboex_web";
-import { Hooks as BackpexHooks } from "backpex";
 import topbar from "../vendor/topbar";
 
 import AutoFocus from "./hooks/global/auto_focus_hook";
@@ -39,7 +38,6 @@ const hooks = {
   ResizablePanels,
   SidebarTreeDnD,
   TiptapEditor: lazyHook(() => import("./hooks/tiptap_editor")),
-  ...BackpexHooks,
 };
 
 const liveSocket = buildLiveSocket(LiveSocket, Socket, hooks);

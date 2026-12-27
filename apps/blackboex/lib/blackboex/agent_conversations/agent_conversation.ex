@@ -103,10 +103,6 @@ defmodule Blackboex.AgentConversations.AgentConversation do
     change(conversation, status: :archived, archived_at: DateTime.utc_now())
   end
 
-  @doc "Read-only admin changeset (Backpex). Delegates to `changeset/2`."
-  @spec admin_changeset(t(), map(), map()) :: Ecto.Changeset.t()
-  def admin_changeset(struct, attrs, _metadata), do: changeset(struct, attrs)
-
   @doc "Allowed subject types."
   @spec subject_types() :: [atom()]
   def subject_types, do: @subject_types

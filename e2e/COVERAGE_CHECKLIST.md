@@ -11,7 +11,6 @@ open.
 - Generated API workflows are covered only through costly real-agent specs.
 - Do not cover API key lifecycle yet; the generated API request path is covered
   by the API Agent spec, while key creation/rotation remains separate.
-- Do not cover Backpex/Admin yet.
 - The E2E seed may only bootstrap setup/workspace state: setup-completed flag,
   user, organization, and default project. Pages, playgrounds, flows, env vars,
   integrations, invitations, and projects must be created through the browser UI.
@@ -180,4 +179,3 @@ Weak assertions to avoid:
 - [ ] API publishing, API analytics, and full API edit iteration after initial generation.
 - [ ] API key lifecycle and request validation.
 - [ ] Agent/chat panels for Flows. Project-level agent was removed.
-- [ ] Backpex/Admin.

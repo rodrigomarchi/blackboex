@@ -119,27 +119,6 @@ plug Plug.Parsers,
 
 ---
 
-### `BlackboexWeb.Plugs.RequirePlatformAdmin`
-
-**File:** `require_platform_admin.ex`
-
-**Purpose:** Authorization gate for the `/admin` scope. Redirects any non-platform-admin user to `/dashboard` with a flash error.
-
-**Position:** Router pipeline `:require_platform_admin`, composed after `:require_authenticated_user` in the admin scope.
-
-**`init/1` options:** None.
-
-**`call/2` behavior:** Pattern-matches `conn.assigns[:current_scope]` for `%{user: %{is_platform_admin: true}}`. Any other shape (including nil scope, missing user, or `is_platform_admin: false`) redirects and halts.
-
-**Conn assigns added:** none.
-
-**Error responses:**
-- HTTP 302 redirect to `/dashboard` with `flash[:error] = "You are not authorized to access this page."`.
-
-**Dependency:** Must run after `fetch_current_scope_for_user` and `require_authenticated_user` (which redirects unauthenticated users before this plug is reached).
-
----
-
 ### `BlackboexWeb.Plugs.RequireSetup`
 
 **File:** `require_setup.ex`
@@ -376,7 +355,7 @@ See `router.ex` for pipeline definitions.
 
 1. Create `apps/blackboex_web/lib/blackboex_web/plugs/<name>.ex` implementing `@behaviour Plug` with `init/1` and `call/2`. Add `@spec` on every public function.
 2. Wire it in: endpoint (every request), a `pipeline` block in `Router`, a `pipe_through` list, or inline in `DynamicApiRouter.run_pipeline/5` for structured `{:ok}/{:error}` returns.
-3. Order matters: plugs that set assigns must precede plugs that read them (`fetch_current_scope_for_user` before `AuditContext`/`RequirePlatformAdmin`; `TraceContext` after `Plug.RequestId`).
+3. Order matters: plugs that set assigns must precede plugs that read them (`fetch_current_scope_for_user` before `AuditContext`; `TraceContext` after `Plug.RequestId`).
 4. Write tests in `test/blackboex_web/plugs/<name>_test.exs` using `BlackboexWeb.ConnCase`.
 5. Run `make lint` — Dialyzer and Credo must be clean before merging.
 

@@ -2,7 +2,7 @@ defmodule Blackboex.Tenancy.EnumCheckConstraintsTest do
   @moduledoc """
   Locks the DB-level CHECK constraints (plano §2.4 / §1.4.3) that back the
   "stringly-typed enum" fields. The Ecto changeset already enforces the allowed
-  values via `validate_inclusion/3`, but a raw write (admin panel, `bin/blackboex
+  values via `validate_inclusion/3`, but a raw write (`bin/blackboex
   eval`, `Repo.insert_all`) bypasses that — the CHECK is the DB backstop.
 
   Each test starts from a valid fixture and bypasses `validate_inclusion` with

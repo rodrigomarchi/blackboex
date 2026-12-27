@@ -66,20 +66,6 @@ defmodule Blackboex.Projects.Project do
     |> validate_required([:name])
   end
 
-  @spec admin_changeset(t(), map(), map()) :: Ecto.Changeset.t()
-  def admin_changeset(project, attrs, _metadata) do
-    project
-    |> cast(attrs, [
-      :name,
-      :description,
-      :sample_workspace,
-      :sample_manifest_version,
-      :sample_synced_at,
-      :organization_id
-    ])
-    |> validate_required([:name, :organization_id])
-  end
-
   defp maybe_generate_slug(changeset) do
     case get_change(changeset, :slug) do
       nil ->

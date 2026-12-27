@@ -104,9 +104,6 @@ Consolidated from 10 development phases. Organized by category.
 | 3 | **LetMe DSL formatter** — not recognized by default | Add `import_deps: [:let_me]` to `.formatter.exs` |
 | 4 | **LetMe action atoms** — `object :api do action :update` compiles to `:api_update` | Use composed atom `:api_update`, not separate args |
 | 5 | **Cross-app module visibility** — calling dep from wrong app warns | Create wrapper in domain app; call wrapper from web |
-| 6 | **Backpex admin_changeset/3** — must be arity 3 with `_metadata` | Never use arity 2; Backpex won't call it |
-| 7 | **Admin changeset field restriction** — don't reuse regular changeset | Create explicit cast for admin-editable fields only |
-| 8 | **Audit logs read-only** — must not be editable via admin | Use `only: [:index, :show]` in Backpex router |
 
 ## Dependency upgrades
 

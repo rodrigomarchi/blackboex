@@ -9,7 +9,7 @@ NEVER commit unless the user explicitly asks for it. Always wait for an instruct
 - Elixir ~> 1.20 / OTP 29+ + Phoenix 1.8+, Phoenix LiveView ~> 1.2, Ecto 3.x
 - PostgreSQL 16+ via Ecto
 - Tailwind CSS + esbuild for asset bundling (no npm for build)
-- shadcn-style component library (`components/ui/`) + Backpex (admin panel)
+- shadcn-style component library (`components/ui/`)
 - Bandit HTTP server
 
 ## Commands
@@ -159,7 +159,7 @@ roll back a destructive migration manually via `bin/blackboex eval`.
 - LiveViews MUST be thin — delegate to domain contexts
 - Credo strict mode enforced
 - Dialyzer from day one
-- Two esbuild/tailwind targets: `blackboex_web` and `blackboex_admin`
+- One esbuild/tailwind target: `blackboex_web`
 - `use Blackboex.Schema` — use for ALL domain schemas (not `use Ecto.Schema` directly). Provides: `use Ecto.Schema`, `import Ecto.Changeset`, and `@primary_key false` (suitable for embedded/DTO schemas). Never use `use Ecto.Schema` directly in the domain app.
 
 ## Structural Patterns — Mandatory
@@ -300,7 +300,6 @@ AGENTS.md                                          — Root: stack, structure, c
 ├── apps/blackboex_web/AGENTS.md                   — Web: routing, auth flow, plugs
 │   ├── lib/blackboex_web/components/AGENTS.md     — FULL component catalog (ui + shared + editor)
 │   ├── lib/blackboex_web/live/AGENTS.md           — LiveView patterns + catalog of all views
-│   ├── lib/blackboex_web/admin/AGENTS.md          — Backpex admin, 23 LiveResources
 │   ├── lib/blackboex_web/plugs/AGENTS.md          — All custom plugs, composition order
 │   └── lib/blackboex_web/controllers/AGENTS.md    — Controllers, UserAuth, hooks
 ```

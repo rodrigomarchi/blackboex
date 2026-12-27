@@ -37,17 +37,6 @@ defmodule Blackboex.Organizations.Organization do
     |> unique_constraint(:slug)
   end
 
-  @doc """
-  Admin changeset for Backpex admin panel operations.
-  Only allows editing name and plan. Slug is immutable.
-  """
-  @spec admin_changeset(t(), map(), map()) :: Ecto.Changeset.t()
-  def admin_changeset(organization, attrs, _metadata) do
-    organization
-    |> cast(attrs, [:name, :slug, :plan])
-    |> validate_required([:name])
-  end
-
   defp maybe_generate_slug(%Ecto.Changeset{data: %__MODULE__{slug: slug}} = changeset)
        when is_binary(slug) and slug != "" do
     delete_change(changeset, :slug)

@@ -52,7 +52,7 @@ Table `audit_logs`. Fields: `action` (required, dotted verb), `resource_type`, `
 
 ## Gotchas
 
-1. **Audit logs are immutable** — never add edit/create routes in admin panel.
+1. **Audit logs are immutable** — never add routes or functions that edit them.
 2. **`actor_id` is integer FK** — matches `users.id` (serial integer), not UUID. Don't change to `:binary_id`.
 3. **Ordering flakiness in tests** — assert on set membership, not positional order (same `inserted_at` possible).
 4. **Drop `:audit_context` from pipeline** → versions created without `actor_id` (non-attributable).

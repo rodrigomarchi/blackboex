@@ -156,7 +156,4 @@ defmodule Blackboex.Plans.Plan do
 
   @spec subject_types() :: [atom()]
   def subject_types, do: @subject_types
-
-  @spec admin_changeset(t(), map(), map()) :: Ecto.Changeset.t()
-  def admin_changeset(struct, attrs, _metadata), do: changeset(struct, attrs)
 end

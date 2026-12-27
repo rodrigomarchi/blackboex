@@ -11,7 +11,7 @@ Auth flow details live in `accounts/AGENTS.md`. Plug details live in `plugs/AGEN
 |---|---|
 | Responding to a non-interactive HTTP request (redirect, static render, file download) | Any page with real-time updates or user interaction |
 | Processing a form POST that triggers a one-shot action (login, logout, password update) | Forms that give instant feedback (validation, live search) |
-| Handling webhooks or external callbacks (Stripe, OAuth) | Dashboards, editors, admin panels |
+| Handling webhooks or external callbacks (Stripe, OAuth) | Dashboards, editors |
 | Serving public read-only pages with no interactivity | Anything that benefits from PubSub / socket state |
 | Returning JSON from a non-API-key-protected endpoint | — |
 
@@ -173,7 +173,6 @@ SetOrganization hook (loads org + membership into scope at LiveView mount): see 
 4. Choose the right pipeline:
    - Public: `:browser` only.
    - Authenticated HTML: `:browser` + `:require_authenticated_user` + `:audit_context`.
-   - Admin-only: add `:require_platform_admin` after `:require_authenticated_user`.
    - Webhook/external POST: `:api` only (no CSRF, no session).
 
 5. Never call domain modules from templates — all data flows through context functions called from the controller action.

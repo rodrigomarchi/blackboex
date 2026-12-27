@@ -27,14 +27,6 @@ defmodule Blackboex.Audit.AuditLog do
     timestamps(updated_at: false)
   end
 
-  @doc """
-  Admin changeset for Backpex. Audit logs are immutable — no edits allowed.
-  """
-  @spec admin_changeset(t(), map(), map()) :: Ecto.Changeset.t()
-  def admin_changeset(audit_log, attrs, _metadata) do
-    changeset(audit_log, attrs)
-  end
-
   @spec changeset(t(), map()) :: Ecto.Changeset.t()
   def changeset(audit_log, attrs) do
     audit_log

@@ -64,6 +64,11 @@ Umbrella app with strict domain/web separation. See `AGENTS.md` for full context
 
 ## Deployment
 
+> **Not deployed today.** Blackboex was removed from the infra repo on 2026-12-16 (database,
+> secrets, certificates and dashboards). The process below is kept as reference: a new deploy
+> is a new installation and first needs the app back in that repo. The `make` commands for the
+> vault and logs belong to the infra repo.
+
 Blackboex ships via **DeployEx** on two Hetzner servers managed by the
 [`retro_hex_chat_infra`](https://github.com/rodrigomarchi/retro_hex_chat_infra)
 Ansible repo (alongside `retro_hex_chat`, `rodrigomarchi`, etc.). Deploy is
@@ -212,8 +217,8 @@ Every schema that needs to be inserted in a test MUST use a fixture function —
 | `PagesFixtures` | `page_fixture/1`, `create_page/1`, `create_page_tree/1` | Page |
 | `PlaygroundsFixtures` | `playground_fixture/1`, `create_playground/1` | Playground |
 | `PlaygroundExecutionsFixtures` | `execution_fixture/1` | PlaygroundExecution |
-| `AgentConversationsFixtures` | `agent_conversation_fixture/1`, `agent_run_fixture/1`, `agent_event_fixture/1` | AgentConversation, AgentRun, AgentEvent (unified — all 5 families incl. project subject) |
-| `PlansFixtures` | `plan_fixture/1`, `plan_task_fixture/1`, `approved_plan_fixture/1`, `partial_plan_fixture/1` | Plan, PlanTask |
+| `AgentConversationsFixtures` | `agent_conversation_fixture/1`, `agent_run_fixture/1`, `agent_event_fixture/1` | AgentConversation, AgentRun, AgentEvent (api, flow, page and playground subjects) |
+| `PlansFixtures` | `plan_fixture/1`, `plan_task_fixture/1`, `approved_plan_fixture/1` | Plan, PlanTask |
 | `TestingFixtures` | `test_suite_fixture/1` | TestSuite |
 | `MockDefaults` | `stub_llm_client/1` | — |
 
@@ -247,7 +252,6 @@ Available named setups:
 - `:create_playground` — creates playground for existing user + org (optionally uses `:project` from context), returns `%{playground}`
 - `:create_plan` — creates a draft `Plan` for the existing `:project` in context, returns `%{plan}`
 - `:create_plan_task` — creates a `PlanTask` (and a `Plan` if needed) for the existing context, returns `%{plan_task}` (and `%{plan}` if it had to create one)
-- `:create_partial_plan` — creates a `Plan` in `:partial` state with one `:done` and one `:failed` task for the existing `:project`, returns `%{partial_plan}`
 - `:stub_llm_client` — stubs LLM mock with safe defaults
 
 ### Test Structure Rules
@@ -275,7 +279,7 @@ Available named setups:
 
 - `AGENTS.md` — hierarchical AI agent context (root + per-directory)
 - `docs/architecture.md` — context diagrams, data flows, supervision tree, invariants
-- `docs/gotchas.md` — consolidated gotchas from all 10 development phases
+- `docs/gotchas.md` — consolidated gotchas
 
 ### AGENTS.md Hierarchy (always consult before generating code)
 
@@ -295,7 +299,7 @@ AGENTS.md                                          — Root: stack, structure, c
 │   ├── lib/blackboex/telemetry/AGENTS.md          — OpenTelemetry, events
 │   ├── lib/blackboex/testing/AGENTS.md            — TestRunner, validation
 │   ├── lib/blackboex/flow_agent/AGENTS.md         — Flow AI agent (NL → JSON)
-│   ├── lib/blackboex/project_agent/AGENTS.md      — Project meta-orchestrator (planner, plan runner, broadcast/recovery)
+│   ├── lib/blackboex/plans/AGENTS.md              — Plan before implementing: draft, approve, execute
 │   └── lib/blackboex/audit/AGENTS.md              — ExAudit, AuditLog
 ├── apps/blackboex_web/AGENTS.md                   — Web: routing, auth flow, plugs
 │   ├── lib/blackboex_web/components/AGENTS.md     — FULL component catalog (ui + shared + editor)

@@ -15,8 +15,8 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 
 ### Public (no auth)
 - `GET /` → PageController.home
-- `GET /p/:org_slug/:api_slug` → PublicApiController.show (public API docs + Swagger UI)
-- `POST /webhooks/stripe` → WebhookController (signature verified)
+- `GET /p/:org_slug/:project_slug/:api_slug` → PublicApiController.show_project (public API page)
+- `GET /p/:org_slug/:api_slug` → PublicApiController.show (same page, legacy path)
 - `POST /webhooks/flows/:org_id/:project_id/:flow_slug` → FlowWebhookController.execute
 - `GET /webhooks/flows/:org_id/:project_id/:flow_slug/executions/:execution_id` → FlowWebhookController.show_execution
 - `POST /webhooks/flows/:org_id/:project_id/:flow_slug/executions/:execution_id/resume/:event_type` → FlowWebhookController.resume
@@ -30,28 +30,37 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 - `GET /invitations/:token` → `InvitationLive.Accept` — replaces the removed public `/users/register` route. New users set a password during accept; existing users are added to the inviting org.
 
 ### Dynamic API Routing
-- `POST|GET /api/*` → forward to `DynamicApiRouter`
-  - Pipeline: ApiAuth → RateLimiter → Billing.Enforcement → Sandbox execution
+- `/api/:org_slug/:project_slug/:api_slug/*` → forward to `DynamicApiRouter` (legacy: `/api/:org_slug/:api_slug/*`)
+  - Pipeline: resolve → rate limit per IP and API → ApiAuth → rate limit per key → Sandbox
   - On-demand compilation from DB if not in Registry
 
-### Authenticated User Routes
-- `GET /dashboard` → DashboardLive
-- `GET /apis` → ApiLive.Index
-- `GET /apis/new` → ApiLive.New
-- `GET /apis/:id` → ApiLive.Show
-- `GET /apis/:id/edit` → ApiLive.Edit (separate live_session with editor layout)
-- `GET /apis/:id/analytics` → ApiLive.Analytics
-- `GET /billing` → BillingLive.Plans
-- `GET /billing/manage` → BillingLive.Manage
-- `GET /settings` → SettingsLive
+### Organization (`live_session :org_scoped`, prefix `/orgs/:org_slug`)
+- `/`, `/settings` → `OrgSettingsLive` dashboard; `/settings/{apis,flows,llm,general}` → its other tabs
+- `/members` → `OrgMemberLive.Index`
+- `/projects`, `/projects/new` → `ProjectLive.Index`, `ProjectLive.New`
 
-### Auth Routes (UserLive modules)
-- `GET /users/log-in` → `UserLive.Login`
-- `GET /users/log-in/:token` → magic link token login
-- `GET /users/settings` → `UserLive.Settings`
-- `GET /users/confirm/:token` → `UserLive.Confirmation`
-- `GET /invitations/:token` → `InvitationLive.Accept` (invite-only registration)
-- `POST /users/log-in`, `DELETE /users/log-out`
+### Project (`live_session :project_scoped`, prefix `/orgs/:org_slug/projects/:project_slug`)
+- `/`, `/settings` → `ProjectSettingsLive` dashboard; `/settings/{apis,flows,llm,general}` → its other tabs
+- `/apis`, `/flows` → `ApiLive.Index`, `FlowLive.Index`
+- `/pages`, `/playgrounds` → `PageLive.Index`, `PlaygroundLive.Index` (redirect to an editor)
+- `/api-keys`, `/api-keys/:id` → `ProjectLive.ApiKeys`, `ProjectLive.ApiKeyShow`
+- `/env-vars`, `/integrations`, `/members` → `ProjectLive.EnvVars`, `ProjectLive.LlmIntegrations`, `ProjectMemberLive.Index`
+- `/apis/new`, `/apis/:api_slug`, `/apis/:api_slug/analytics` → redirects kept for old links
+
+### Editors (`live_session :project_editor`, same prefix)
+- `/apis/:api_slug/edit/{chat,validation,run,metrics,publish,info}` → `ApiLive.Edit.*`; bare `/edit` redirects to `chat`
+- `/pages/:page_slug/edit`, `/playgrounds/:playground_slug/edit`, `/flows/:id/edit` → `PageLive.Edit`, `PlaygroundLive.Edit`, `FlowLive.Edit`
+
+### Legacy flat routes (organization from the session)
+- `/apis*`, `/flows`, and their editors — `live_session`s `:require_authenticated_user` and `:editor`. Do not add new routes here.
+
+### Users
+- `GET /users/log-in` → `UserLive.Login`; `GET /users/log-in/:token` → `UserLive.Confirmation` (magic link)
+- `GET /users/settings`, `GET /users/settings/confirm-email/:token` → `UserLive.Settings`
+- `POST /users/log-in`, `DELETE /users/log-out`, `POST /users/update-password` → `UserSessionController`
+
+### Development only
+- `/dev/dashboard`, `/dev/mailbox`, `/showcase` (component showcase)
 
 ## Auth Flow
 
@@ -61,7 +70,9 @@ Login → UserSessionController.create
   → per-request: UserAuth.fetch_current_scope_for_user plug
   → builds Scope = %{user, organization, membership}
   → LiveView: on_mount :mount_current_scope, :require_authenticated
-  → SetOrganization hook loads org from session (falls back to first org)
+  → SetOrganizationFromUrl / SetProjectFromUrl hooks load org and project from the URL
+    (legacy flat routes: SetOrganization, from the session)
+  → after login: LastVisited.resolve/1 picks the project, or the org dashboard
   → Token reissue every 7 days
 ```
 
@@ -71,22 +82,25 @@ Login → UserSessionController.create
 |------|---------|
 | `UserAuth` | Session/token management, on_mount hooks |
 | `SetOrganization` | Loads org from session (exists as Plug AND Hook — Plug for controllers, Hook for LiveView on_mount) |
+| `SetOrganizationFromUrl`, `SetProjectFromUrl` | Load org and project from the URL slugs and check access |
 | `DynamicApiRouter` | Resolves compiled module, executes in sandbox |
-| `ApiAuth` | Bearer token / X-Api-Key / query param verification |
-| `RateLimiter` | 4-layer: per-IP (100/min), per-key (60/min), per-API (1000/min), per-endpoint |
+| `ApiAuth` | API key verification (`Authorization: Bearer` or `X-API-Key`) |
+| `RateLimiter` | Per-IP, per-API and per-key limits for dynamic APIs |
+| `TraceContext` | Adds the OpenTelemetry trace ID to Logger metadata |
 | `AuditContext` | Injects user_id + IP into ExAudit process tracking |
 | `RequireSetup` | Mounted in `:browser` pipeline. Redirects to `/setup` until first-run wizard is complete; 404s `/setup*` afterwards. |
-| `CacheBodyReader` | Caches raw body for auth + execution |
+| `CacheBodyReader` | Keeps the raw body, used to log the request size |
 | `HealthCheck` | Health check endpoint (bypass before router) |
 | `ApiDocsPlug` | Serves Swagger/OpenAPI docs for published APIs |
 
 ## Rate Limiting
 
-4 layers, all enforced in `DynamicApiRouter`:
-1. **Per-IP:** 100 req/min (via remote IP)
-2. **Per-API-Key:** 60 req/min (configurable per key in DB)
-3. **Per-API (global):** 1000 req/min across all keys
-4. **Per-endpoint:** Computed from API config
+Published APIs, enforced in `DynamicApiRouter`:
+1. **Per IP:** 100 req/min, before auth
+2. **Per API (global):** 1000 req/min across all keys, before auth
+3. **Per API key:** `api_key.rate_limit`, default 60 req/min, after auth
+
+Compiled but unpublished APIs: 20 req/min per IP.
 
 Backend: `RateLimiterBackend` (ETS-based GenServer, cleanup every 10 min)
 
@@ -113,28 +127,31 @@ send(self(), :do_heavy_work)
 
 ### PubSub Subscriptions
 ```elixir
-# Subscribe in mount
-Phoenix.PubSub.subscribe(Blackboex.PubSub, "api:#{api.id}")
-Phoenix.PubSub.subscribe(Blackboex.PubSub, "run:#{run_id}")
+alias Blackboex.Agents.Topics
+
+# Subscribe in mount; subscribe to the run topic when :agent_run_started arrives
+Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.subject_topic(:api, api.id))
+Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run_id))
 
 # Receive in handle_info
-def handle_info({:event_appended, event}, socket), do: ...
-def handle_info({:run_completed, run}, socket), do: ...
+def handle_info({:agent_run_completed, %{run_id: _, result: result}}, socket), do: ...
+def handle_info({:agent_run_failed, %{run_id: _, reason: reason}}, socket), do: ...
 ```
 
 ## Components
 
 | Component | Purpose |
 |-----------|---------|
-| `CoreComponents` | Flash, button, input, header, table, list, icon |
-| `ChatPanel` | Agent conversation UI in editor |
+| `ChatPanel` | Agent chat in the API editor |
+| `AgentChat` | Agent chat in the flow, page and playground editors |
+| `ArtifactReviewBar` | Accept or reject a pending agent draft |
 | `RequestBuilder` | Live form for API testing (params/headers/body/auth) |
 | `ResponseViewer` | API response display with syntax highlighting |
-| `EditorToolbar` | Compile, publish, test, docs buttons |
+| `Toolbar` | API editor header: name, status, version |
 | `CommandPalette` | Keyboard-driven command launcher |
 | `ValidationDashboard` | Validation errors dashboard in editor |
 | `StatusBar` | Editor status bar (compilation state, errors) |
-| `RightPanel` | Right sidebar panel (API testing/docs) |
+| `RightPanel` | Right sidebar panel |
 | `BottomPanel` | Bottom panel (logs/output) |
 | `Charts` | Server-side SVG charts (zero JS) |
 | `Logo` | Logo component |
@@ -156,9 +173,10 @@ Use `make test.js` for Vitest and `make lint.js` for ESLint plus Prettier checks
 
 | Layout | Used By |
 |--------|---------|
-| `app` | Dashboard, APIs list, billing, settings |
-| `auth` | Login, register (centered card, minimal chrome) |
-| `editor` | API editor (full-height, no chrome, editor manages toolbar) |
+| `app` | Org and project pages: dashboards, lists, settings, members |
+| `auth` | Login, invitation, setup wizard (centered card, minimal chrome) |
+| `editor` | API, flow, page and playground editors (full height) |
+| `showcase` | Component showcase, development only |
 
 ## Infrastructure Modules
 
@@ -167,6 +185,8 @@ Use `make test.js` for Vitest and `make lint.js` for ESLint plus Prettier checks
 | `PromEx` | Prometheus metrics collection and dashboards: Application, BEAM, Phoenix, LiveView, Ecto, Oban, API and LLM metrics |
 | `BeamMonitor` | BEAM VM monitoring (process counts, memory, run queues) |
 | `RateLimiterBackend` | ETS-based rate limiting backend with periodic cleanup |
+| `LastVisited` | Chooses the org and project a user lands on after login |
+| `SetupTokens` | One-time tokens that turn the setup wizard and invitations into a session |
 
 ## Gotchas
 
@@ -174,4 +194,4 @@ Use `make test.js` for Vitest and `make lint.js` for ESLint plus Prettier checks
 2. **handle_event clause grouping** — keep all clauses of same name/arity adjacent. Don't interleave defp.
 3. **LiveComponent assigns** — not inherited from parent. Pass every required assign explicitly.
 4. **Esbuild umbrella imports** — use NODE_PATH, not relative paths like `../../deps/`.
-5. **SetOrganization hook order** — must run AFTER `:mount_current_scope`. Check on_mount order in live_session.
+5. **Organization and project hooks** — must run AFTER `:require_authenticated`, organization first. Check on_mount order in live_session.

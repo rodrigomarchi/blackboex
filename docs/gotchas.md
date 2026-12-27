@@ -1,6 +1,6 @@
 # Known Gotchas
 
-Consolidated from 10 development phases. Organized by category.
+Problems already hit in this codebase, organized by category.
 
 ## Security
 
@@ -25,7 +25,7 @@ Consolidated from 10 development phases. Organized by category.
 | 2 | **Task.async double-submit** — clicking twice overwrites ref, orphans first task | Guard: `%{assigns: %{loading: true}} = socket -> {:noreply, socket}` |
 | 3 | **Stale task refs** — not clearing ref in all exit paths (success, error, DOWN) | Set `ref: nil` in every exit path consistently |
 | 4 | **JSONB race condition** — concurrent array appends (TOCTOU) | `Ecto.Multi` with `SELECT ... FOR UPDATE` lock |
-| 5 | **Plug.Conn process affinity** — using conn in Task/separate process | Call `module.call(conn, opts)` in request process only |
+| 5 | **Plug.Conn process affinity** — Bandit accepts a response only from the request process; `Plug.Test` accepts it from any process and hides the bug | Run user code against `CodeGen.BufferedConnAdapter` and send from the caller, as `CodeGen.Sandbox.execute_plug/3` does. Cover it with a real server (`DynamicApiRouterHttpTest`) |
 | 6 | **Task.Supervisor unbounded** — default `:infinity` max_children | Set explicit: `max_children: 1000` |
 | 7 | **Version number race** — computing next version outside transaction | `SELECT MAX(version_number)` inside `Ecto.Multi` |
 
@@ -64,14 +64,12 @@ Consolidated from 10 development phases. Organized by category.
 | 6 | **JSONB metadata size** — no validation on map size | `validate_change` with `map_size(value) > @max_keys` check |
 | 7 | **fetch_query_params** — must call explicitly before accessing `conn.query_params` | Call `Plug.Conn.fetch_query_params/1` first |
 
-## Billing/Stripe
+## External webhooks
 
 | # | Problem | Fix |
 |---|---------|-----|
-| 1 | **Webhook idempotency order** — marking as processed BEFORE handling | Order: check → process → mark (only mark on success) |
-| 2 | **Return 200 on failure** — Stripe doesn't retry 200s | Return 500 on real failures; 200 only for success/already_processed |
-| 3 | **Missing Stripe secrets in prod** — silent failure | `runtime.exs`: `System.get_env("STRIPE_KEY") \|\| raise "missing..."` |
-| 4 | **DateTime.from_unix!** — crashes on non-integer webhook data | Guard `is_integer/1` before calling |
+| 1 | **Idempotency order** — marking an event as processed BEFORE handling it | Order: check → process → mark (only mark on success) |
+| 2 | **Returning 200 on failure** — senders do not retry a 200 | Return 500 on real failures; 200 only for success or already processed |
 
 ## Testing
 

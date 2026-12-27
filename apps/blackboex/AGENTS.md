@@ -1,6 +1,6 @@
 # AGENTS.md — Domain App (blackboex)
 
-Pure business logic. Zero Phoenix dependencies. All contexts accessed via facade modules.
+Pure business logic. No Phoenix dependency except `phoenix_pubsub`. All contexts accessed via facade modules.
 
 Each context has its own AGENTS.md — **read it before generating code in that area.**
 
@@ -20,11 +20,18 @@ Each context has its own AGENTS.md — **read it before generating code in that 
 | **Projects** | `Blackboex.Projects` | Project, ProjectMembership | `ProjectQueries` |
 | **Samples** | `Blackboex.Samples.Manifest` | — | — |
 | **Plans** | `Blackboex.Plans` | Plan, PlanTask | `PlanQueries` |
-| **AgentConversations** | `Blackboex.AgentConversations` | AgentConversation, AgentRun, AgentEvent | `AgentConversationQueries` | unified conversation/run/event model for api/flow/page/playground agents. See `agent_conversations/AGENTS.md` |
-| **Agent** | `Blackboex.Agent` | — | — |
+| **AgentConversations** | `Blackboex.AgentConversations` | AgentConversation, AgentRun, AgentEvent | `AgentConversationQueries` |
+| **Agents** | `Blackboex.Agents.Engine` | — | — |
+| **Agent** (API) | `Blackboex.Agent` | — | — |
+| **FlowAgent** | `Blackboex.FlowAgent` | — | — |
+| **PageAgent** | `Blackboex.PageAgent` | — | — |
+| **PlaygroundAgent** | `Blackboex.PlaygroundAgent` | — | — |
+| **Pages** | `Blackboex.Pages` | Page | `PageQueries` |
+| **Playgrounds** | `Blackboex.Playgrounds` | Playground, PlaygroundExecution | `PlaygroundQueries` |
+| **FlowExecutor** | `Blackboex.FlowExecutor` | — | — |
+| **Eval** | `Blackboex.Eval` | — | — |
 | **CodeGen** | `Blackboex.CodeGen` | — | — |
-| **Billing** | `Blackboex.Billing` | Subscription, UsageEvent, DailyUsage | `BillingQueries` |
-| **LLM** | `Blackboex.LLM` | Usage | `Operation`, `PromptSanitizer` |
+| **LLM** | `Blackboex.LLM` | Usage | — |
 | **Testing** | `Blackboex.Testing` | TestSuite, TestRequest | `TestingQueries` |
 | **Docs** | `Blackboex.Docs` | — | — |
 | **Audit** | `Blackboex.Audit` | AuditLog | `AuditQueries` |
@@ -45,7 +52,7 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 ## Public APIs (Key Functions)
 
 ### Accounts
-- `register_user/1` — creates user + personal org + membership atomically
+- `register_user/2` — creates user + personal org + membership atomically
 - `get_user_by_email/1`, `get_user_by_email_and_password/2`, `get_user_by_session_token/1`
 - `generate_user_session_token/1`, `delete_user_session_token/1`
 - `login_user_by_magic_link/1`, `get_user_by_magic_link_token/1`
@@ -72,7 +79,6 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 - `publish/2`, `unpublish/1` — lifecycle transitions
 - `create_version/2`, `rollback_to_version/3`, `list_versions/1`
 - `list_files/1`, `create_file/2`, `update_file_content/3`, `upsert_files/3`
-- **Removed from Apis:** `start_agent_generation/3`, `start_agent_edit/3` → now in `Agent` facade
 
 ### ArtifactProposals
 - `create_proposal/2`, `get_proposal/2`, `get_proposal_by_run/2`, `list_pending_proposals/1`
@@ -87,14 +93,14 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 ### Agent
 - `Agent.start_generation/3` — compatibility alias for the API change flow; enqueues the same `:edit` run as `start_edit/3`
 - `Agent.start_edit/3` — `(Api.t(), scope, instruction)`, validates scope/message and enqueues the unified API change agent
+- `Agent.start_plan/4` — drafts a reviewable plan first, without touching the API
+- `FlowAgent.start/3`, `PageAgent.start/3`, `PlaygroundAgent.start/3` — same contract for the other artifacts
 
-### Conversations
-- `get_or_create_conversation/3` — race-safe lazy API conversation creation
-- `create_run/1`, `complete_run/2`
-- `cancel_run/1` — marks API runs `"cancelled"` and appends a durable `status_change` cancellation event
-- `touch_run/1`, `list_stale_runs/1`
-- `append_event/1` — assigns event sequence under a run row lock and increments `Run.event_count` atomically
-- `next_sequence/1` — informational compatibility helper, not a sequence reservation primitive
+### AgentConversations
+- Conversations: `get_or_create_active_conversation/1`, `start_new_conversation/1`, `archive_active_conversation/1`
+- Runs: `create_run/1`, `mark_run_running/1`, `complete_run/2`, `fail_run/2`, `cancel_run/1`, `touch_run/1`, `list_stale_runs/1`
+- Events: `append_event/2` — assigns the sequence under a run row lock
+- Everything is addressed by a `subject` (`:api`, `:flow`, `:page` or `:playground`). See `agent_conversations/AGENTS.md`
 
 ### Plans
 - `list_plans_for_project/2`, `get_plan!/1`, `get_active_plan/1`, `list_tasks/1`, `get_task!/1`
@@ -105,11 +111,6 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 - State machine: `mark_plan_running/1`, `mark_plan_done/1`, `mark_plan_failed/2`
 - Plans are only for `:api`, `:flow`, `:page`, and `:playground`; there is no project-level subject.
 
-### Billing
-- `get_subscription/1`, `create_or_update_subscription/1`
-- `create_checkout_session/4`, `create_portal_session/2`
-- `record_usage_event/1`, `get_daily_usage_for_period/3`
-
 ### Audit
 - `log/2` — `(action_string, attrs_map)`
 - `list_logs/2`, `list_recent_activity/2`
@@ -118,14 +119,15 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 ### CodeGen
 - `compile/2` :: `(Api.t(), String.t()) -> {:ok, module()} | {:error, ...}`
 - `unload/1`, `module_name_for/1`
-- `validate_and_test/3`, `validate_on_save/4`
+- `compile_files/2`, `lint/1`, `auto_format/1`, `validate_ast/1`
+- `execute_plug/3` — runs a compiled module in the sandbox and sends its response from the calling process
 - `extract_schema_attrs/1` — facade helper used after runtime compilation to derive `param_schema`, `example_request`, and `example_response`
 
 ## GenServers & Supervision
 
 | GenServer | Purpose | Registry |
 |-----------|---------|----------|
-| `Agent.Session` | One per active run — thin shell, delegates to Session.* | Dynamic, named by run_id |
+| `Agents.Session` | One per active run; runs `Agents.ChainRunner` in a Task | `Agents.SessionRegistry`, by run_id |
 | `LLM.CircuitBreaker` | Per-provider health tracking | Named by provider atom |
 | `Apis.Registry` | Tracks deployed compiled modules | Singleton |
 
@@ -133,17 +135,16 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 
 | Worker | Queue | Schedule | Purpose |
 |--------|-------|----------|---------|
-| `Agents.KickoffWorker` | agents (1) | On-demand | Start a unified agent run (api/flow/page/playground) |
-| `Billing.UsageAggregationWorker` | billing (10) | Daily | Aggregate usage events |
+| `Agents.KickoffWorker` | agents (10) | On-demand | Start a unified agent run (api/flow/page/playground) |
 | `Apis.MetricRollupWorker` | analytics (5) | Hourly | Rollup API metrics |
-| `Workers.FlowExecutionWorker` | flows (3) | On-demand | Run a flow execution asynchronously |
+| `Workers.FlowExecutionWorker` | flows (5) | On-demand | Run a flow execution asynchronously |
 
 ## Invariants
 
 1. **Scope always present** — every operation receives `%Scope{user, organization, membership}`
 2. **Advisory locks on create_api** — `pg_advisory_xact_lock` prevents race conditions
 3. **Conversations are event-sourced** — append-only Events with sequence numbers assigned by conversation facades under run-level locks; callers should not pre-reserve sequence numbers
-4. **Billing gates expensive operations** — `Enforcement.check/2` before create_api, llm_generation
+4. **Review before apply** — agent output changes an artifact only through `ArtifactProposals.accept_proposal/3`
 5. **CircuitBreaker protects LLM calls** — 5 failures in 60s opens circuit, 30s recovery
 6. **SecurityConfig is single source** — `LLM.SecurityConfig` owns generated API allowed/prohibited module lists; playground allowlisting is separate and explicitly documented
 7. **Tenant scoping via `Blackboex.Tenancy`** — `*Queries` modules compose `Tenancy.scope_org/2` / `scope_project/2` (accept a `%Scope{}` or raw id) instead of open-coding `where(... organization_id == ^id ...)`. A `%Scope{}` missing the tenant raises `ArgumentError` rather than returning every row. `ApiQueries`/`FlowQueries` are the reference adopters; migrate other `*Queries` to it over time.
@@ -156,5 +157,5 @@ See root `AGENTS.md § Test Patterns` for the full reference.
 - `DataCase` auto-imports ALL fixtures + `Mox.verify_on_exit!` — no manual imports needed
 - Every schema insert MUST use a fixture function — never inline `%Schema{} |> changeset |> Repo.insert`
 - New schema = new fixture function (create BEFORE writing tests)
-- Mox for LLM/Stripe — use `setup :stub_llm_client` or `setup :stub_stripe` for defaults
+- Mox for the LLM client — use `setup :stub_llm_client` for defaults
 - Oban manual mode — `Oban.Testing.assert_enqueued/2`

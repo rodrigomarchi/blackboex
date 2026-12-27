@@ -184,14 +184,14 @@ The telemetry event is intentionally low-cost (non-blocking, fire-and-forget via
 ### Step 1 — Add the object/action block to `policy.ex`
 
 ```elixir
-object :billing do
+object :report do
   action :update do
     allow role: :owner
   end
 end
 ```
 
-This generates the atom `:billing_update`.
+This generates the atom `:report_update`.
 
 ### Step 2 — Decide if existing checks cover the case
 
@@ -219,7 +219,7 @@ The third argument to a check function is the value after the colon in the `allo
 ### Step 3 — Call `authorize_and_track` in the LiveView or context
 
 ```elixir
-with :ok <- Policy.authorize_and_track(:billing_update, scope, org) do
+with :ok <- Policy.authorize_and_track(:report_update, scope, org) do
   # perform work
 else
   {:error, _reason} -> {:noreply, put_flash(socket, :error, "Not authorized.")}
@@ -251,15 +251,19 @@ end
 
 Current call sites:
 
-| LiveView | Action |
+| Module | Action |
 |---|---|
 | `ApiLive.Index` | `:api_delete`, `:api_create` |
-| `ApiKeyLive.Index` | `:api_key_create` |
-| `ApiKeyLive.Show` | `:api_key_revoke`, `:api_key_rotate` |
+| `FlowLive.Index` | `:flow_delete`, `:flow_create` |
+| `FlowLive.Edit` | `:flow_update` |
+| `PlaygroundLive.Edit` | `:playground_delete` |
+| `SidebarTreeComponent` | create, update and delete of every artifact type |
+| `ProjectLive.ApiKeys` | `:api_key_create` |
+| `ProjectLive.ApiKeyShow` | `:api_key_revoke`, `:api_key_rotate` |
 
 ### Scope Loading
 
-`Blackboex.Accounts.Scope` carries `user`, `organization`, and `membership`. The `SetOrganization` on_mount hook populates `organization` and `membership` from the session before any LiveView mounts. This means `scope.organization` and `scope.membership` are always loaded (or `nil` if the user has no org) by the time `handle_event` fires.
+`Blackboex.Accounts.Scope` carries `user`, `organization`, and `membership`. The `SetOrganizationFromUrl` hook (or `SetOrganization`, on the legacy flat routes) populates `organization` and `membership` before any LiveView mounts. This means `scope.organization` and `scope.membership` are always loaded (or `nil` if the user has no org) by the time `handle_event` fires.
 
 The policy check fails gracefully when `membership` is `nil` — the fallback clause in `Checks.role/3` returns `false` for any pattern that does not match the full struct.
 
@@ -281,7 +285,6 @@ defmodule Blackboex.PolicyTest do
 
   alias Blackboex.Policy
   alias Blackboex.Accounts.Scope
-  alias Blackboex.Factory
 
   describe "api_delete" do
     test "owner can delete" do
@@ -296,10 +299,10 @@ defmodule Blackboex.PolicyTest do
   end
 
   defp build_scope(role) do
-    user = Factory.insert(:user)
-    org  = Factory.insert(:organization)
-    mem  = Factory.insert(:membership, user: user, organization: org, role: role)
-    scope = Scope.for_user(user) |> Scope.with_organization(org, mem)
+    org = org_fixture()
+    user = user_fixture()
+    membership = org_member_fixture(%{org: org, user: user, role: role})
+    scope = user |> Scope.for_user() |> Scope.with_organization(org, membership)
     {scope, org}
   end
 end

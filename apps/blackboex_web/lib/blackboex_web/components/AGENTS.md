@@ -80,7 +80,6 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | WYSIWYG rich text editor | `<.tiptap_editor_field>` | `shared/tiptap_editor_field.ex` |
 | Underline-style tab bar | `<.underline_tabs>` | `shared/underline_tabs.ex` |
 | Code language micro-label | `<.code_label>` | `editor/code_label.ex` |
-| Editor page toolbar | `<.editor_page_header>` | `editor/page_header.ex` |
 | Playground list sidebar | `<.playground_tree>` | `editor/playground_tree.ex` |
 | Auto-save state indicator | `<.save_indicator>` | `editor/save_indicator.ex` |
 | Unified AI chat (Flow/Page/Playground) | `<.agent_chat variant={...}>` | `editor/agent_chat.ex` |
@@ -1352,36 +1351,6 @@ Slot: `:inner_block` (required)
 
 ---
 
-#### `<.editor_page_header>`
-
-Module: `BlackboexWeb.Components.Editor.PageHeader`
-
-Compact header toolbar for editor pages (Pages, Playgrounds). Provides back navigation arrow, title, optional badge, and action buttons. Follows the same visual pattern as `<.editor_toolbar>` but without API-specific attrs.
-
-| Attr | Type | Default | Description |
-|------|------|---------|-------------|
-| `title` | `:string` | required | Page title text |
-| `back_path` | `:string` | required | Navigate path for the back arrow |
-| `back_label` | `:string` | `"Back"` | Tooltip/aria label for back link |
-| `class` | `:any` | `nil` | Additional header classes |
-
-Slots: `:badge` (optional, for status badge), `:actions` (optional, right side buttons)
-
-```heex
-<.editor_page_header
-  title={@page.title}
-  back_path={~p"/orgs/#{@org.slug}/projects/#{@project.slug}/pages"}
-  back_label="Pages"
->
-  <:badge><.badge variant="secondary">draft</.badge></:badge>
-  <:actions>
-    <.button variant="primary" phx-click="save">Save</.button>
-  </:actions>
-</.editor_page_header>
-```
-
----
-
 #### `<.playground_tree>`
 
 Module: `BlackboexWeb.Components.Editor.PlaygroundTree`
@@ -1557,10 +1526,6 @@ One-time API key display banner with copy-friendly code block and dismiss button
 ### New Helpers
 
 - **`FlowLive.ExecutionHelpers`** — shared `status_badge/1`, `status_icon/1`, `short_id/1`, `format_duration/1`, `format_time/1` for flow execution views.
-
-### Removed
-
-- `ui/sidebar/menu.ex` and `ui/sidebar/group.ex` — duplicates of functions in `ui/sidebar.ex`.
 
 ### CSS Tokens
 

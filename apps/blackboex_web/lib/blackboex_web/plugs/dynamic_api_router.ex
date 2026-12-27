@@ -2,7 +2,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouter do
   @moduledoc """
   Plug that routes dynamic API requests to compiled user modules.
 
-  Pipeline: resolve → rate_limit → auth → execute → log
+  Pipeline: resolve → rate_limit → auth → key_rate_limit → execute → log
 
   Rate limiting and auth only apply to published APIs.
   Compiled (non-published) APIs are served for internal testing only.
@@ -100,7 +100,8 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouter do
 
     result =
       with {:ok, conn} <- maybe_rate_limit(conn, api, metadata),
-           {:ok, conn} <- maybe_authenticate(conn, api, metadata) do
+           {:ok, conn} <- maybe_authenticate(conn, api, metadata),
+           {:ok, conn} <- RateLimiter.check_key_rate(conn) do
         conn = assign_project_env(conn, api)
         {resp_conn, error_msg} = execute_module(conn, module, rest)
         {:ok, resp_conn, error_msg}

@@ -51,7 +51,6 @@ Deterministic, no LLM. Returns plain `map()` (JSON-serializable).
 - `Agent.CodePipeline` → `Docs.generate/2` (streaming, `token_callback` broadcasts to PubSub)
 - `Agent.CodePipeline` → `Docs.generate/2` (via Generation.step_generate_docs)
 - `Testing.TestGenerator` → `Docs.generate_openapi/2` (for test prompt context)
-- `DocsLive` LiveView → `Docs.generate/2` via `Task.async`
 
 ## Gotchas
 

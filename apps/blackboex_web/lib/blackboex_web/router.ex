@@ -112,6 +112,7 @@ defmodule BlackboexWeb.Router do
         {BlackboexWeb.Hooks.TrackCurrentPath, :default},
         {BlackboexWeb.Hooks.TrackLastVisited, :default}
       ] do
+      live "/", OrgSettingsLive, :dashboard
       live "/settings", OrgSettingsLive, :dashboard
       live "/settings/apis", OrgSettingsLive, :apis
       live "/settings/flows", OrgSettingsLive, :flows

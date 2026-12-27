@@ -20,6 +20,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- Published APIs returned 500 on every call behind the real HTTP server; the sandbox now sends the response from the request process
+- API calls run with the sandbox memory limit, which was not applied before
+- The rate limit configured on an API key is now enforced
+- `/orgs/:org_slug` opens the organization dashboard instead of returning 404
 - A user-provided regex with catastrophic backtracking no longer crashes flow payload validation
 - Markdown that fails to render in the API editor is now escaped instead of shown as raw HTML
 - Deleting a resource in the sidebar no longer leaves the current page when an org or project slug merely contains the resource slug

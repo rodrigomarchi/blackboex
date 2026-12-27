@@ -33,38 +33,20 @@ defmodule BlackboexWeb.Plugs.RateLimiterTest do
       assert is_integer(retry_after)
       assert retry_after >= 0
     end
+  end
 
-    test "applies per-API-key limit when api_key is assigned" do
-      api_key_id = Ecto.UUID.generate()
-      api_key = %{id: api_key_id, rate_limit: 2}
+  describe "check_key_rate/1" do
+    test "denies requests beyond the limit configured on the key" do
+      api_key = %{id: Ecto.UUID.generate(), rate_limit: 2}
+      conn = :get |> build_conn("/api/org/test") |> Plug.Conn.assign(:api_key, api_key)
 
-      metadata = %{api_id: Ecto.UUID.generate(), requires_auth: true, visibility: "private"}
-
-      # Use unique IP to avoid IP rate limit collision
-      ip = {10, 1, 0, unique_integer()}
-
-      # First 2 should pass
-      for _ <- 1..2 do
-        conn =
-          %{build_conn(:get, "/api/org/test") | remote_ip: ip}
-          |> Plug.Conn.assign(:api_key, api_key)
-
-        assert {:ok, _conn} = RateLimiter.check_rate(conn, metadata)
-      end
-
-      # Third should be denied
-      conn =
-        %{build_conn(:get, "/api/org/test") | remote_ip: ip}
-        |> Plug.Conn.assign(:api_key, api_key)
-
-      assert {:error, :rate_limited, _retry} = RateLimiter.check_rate(conn, metadata)
+      assert {:ok, _conn} = RateLimiter.check_key_rate(conn)
+      assert {:ok, _conn} = RateLimiter.check_key_rate(conn)
+      assert {:error, :rate_limited, _retry} = RateLimiter.check_key_rate(conn)
     end
 
-    test "skips api_key limit when no key assigned" do
-      conn = build_conn(:get, "/api/org/test")
-      metadata = %{api_id: Ecto.UUID.generate(), requires_auth: false, visibility: "public"}
-
-      assert {:ok, _conn} = RateLimiter.check_rate(conn, metadata)
+    test "allows requests without an API key" do
+      assert {:ok, _conn} = RateLimiter.check_key_rate(build_conn(:get, "/api/org/test"))
     end
   end
 

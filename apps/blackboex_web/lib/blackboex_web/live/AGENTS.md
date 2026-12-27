@@ -23,9 +23,7 @@ All new LiveViews MUST follow these patterns. Read every section before writing 
    that belongs to an org MUST be scoped through `org.id`. Every destructive action MUST
    go through `Policy.authorize_and_track/3` first.
 
-5. **Never call `Repo` directly from a LiveView.** The one exception in `SettingsLive`
-   (raw Repo query for members) is a known violation that should be migrated to a context
-   function. New code must not replicate this pattern.
+5. **Never call `Repo` directly from a LiveView.** Add a context function instead.
 
 6. **Every public function must have a `@spec`.**
 
@@ -33,11 +31,17 @@ All new LiveViews MUST follow these patterns. Read every section before writing 
 
 ## Layout Selection
 
-| Layout      | When to use                                               | Router `live_session` |
-|-------------|-----------------------------------------------------------|-----------------------|
-| `:app`      | All authenticated app pages: dashboard, lists, settings   | `:require_authenticated_user` |
-| `:editor`   | Full-screen API editor (all `/apis/:id/edit/*` routes)    | `:editor` |
-| `:auth`     | Login, registration, email confirmation pages             | `:current_user` |
+| Layout      | When to use                                                   | Router `live_session` |
+|-------------|---------------------------------------------------------------|-----------------------|
+| `:app`      | Organization pages (`/orgs/:org_slug/...`)                    | `:org_scoped` |
+| `:app`      | Project pages (`/orgs/:org_slug/projects/:project_slug/...`)  | `:project_scoped` |
+| `:editor`   | Full-screen API, flow, page and playground editors            | `:project_editor` |
+| `:auth`     | Login, magic link, invitation                                 | `:current_user` |
+| `:auth`     | First-run setup wizard                                        | `:setup` |
+| `:showcase` | Component showcase (development only)                         | `:showcase` |
+
+`:require_authenticated_user` and `:editor` hold user settings and the legacy flat
+routes (`/apis`, `/flows`). Put new pages in the org or project sessions.
 
 The layout is set at the `live_session` level in the router — **not** in the LiveView
 itself. When adding a new route, place it in the correct `live_session` block.
@@ -96,7 +100,8 @@ end
 ```
 
 Use `handle_params` (not `mount`) when page state is driven by URL query params or path
-segments that change via `push_patch`. See `SettingsLive` for the tab pattern.
+segments that change via `push_patch`. `OrgSettingsLive` and `ProjectSettingsLive` do this
+with the live action.
 
 ---
 
@@ -134,7 +139,7 @@ Rules:
 - Use `push_patch` to update the current URL without a full mount cycle (e.g., tab changes,
   query params).
 - Whitelist event parameter values where possible (see `@valid_periods ~w(24h 7d 30d)`
-  pattern in `DashboardLive` and `when period in @valid_periods` guard).
+  pattern in `ProjectLive.ApiKeyShow` and `when period in @valid_periods` guard).
 
 ---
 
@@ -292,7 +297,7 @@ any will raise a `KeyError` at render time because none implement `update/2` wit
 | `input` | `string` | Current chat input field value |
 | `loading` | `boolean` | `true` while the pipeline is running (combine `@chat_loading` and `@generation_status` check) |
 | `streaming_tokens` | `string` | Pass `""` when not loading; pass `@streaming_tokens` when `@chat_loading` is `true` |
-| `run` | `map \| nil` | The current `Run` struct for displaying the run summary |
+| `run` | `map \| nil` | The current `AgentRun` struct for displaying the run summary |
 | `template_type` | `string` | Used by `quick_actions/1` helper to populate suggestion pills |
 | `pipeline_status` | `string \| nil` | Optional; displayed as status label in the header |
 | `cancelable` | `boolean` | Optional; pass `not is_nil(@current_run_id)` so the shared cancel control only appears after a durable backend run exists |
@@ -341,7 +346,6 @@ These are **not** LiveComponents — they are stateless function components rend
 | `<.code_viewer>` | `Editor.CodeViewer` | `code` | `label`, `class` |
 | `<.file_tree>` | `Editor.FileTree` | `files` | `selected_path`, `generating` |
 | `<.file_editor>` | `Editor.FileEditor` | — | `file`, `live_content`, `streaming`, `read_only`, `class` |
-| `<.editor_page_header>` | `Editor.PageHeader` | `title`, `back_path` | `back_label`, `class` (slots: `:badge`, `:actions`) |
 | `<.save_indicator>` | `Editor.SaveIndicator` | — | `status` (`:saved` \| `:saving` \| `:unsaved`) |
 
 ### Playground sidebar components
@@ -450,16 +454,12 @@ end
 
 | LiveView | Layout | Purpose | Key Events |
 |----------|--------|---------|------------|
-| `DashboardLive` | app | Org summary, API stats, usage gauges, LLM usage, recent activity. Period selection updates metrics charts. | `set_period` |
 | `ApiLive.Index` | app | Lists all org APIs with 24h stats. Inline create modal triggers agent generation on submit. | `search`, `delete`, `open_create_modal`, `close_create_modal`, `create_api` |
-| `ApiLive.Show` | app | Redirect shim to `/apis/:id/edit`. Kept for backward compatibility. | — |
+| `ApiLive.Show` | app | Redirects to the API editor. Kept for old links. | — |
 | `ApiLive.New` | app | Redirect shim to `/apis`. Creation now happens via modal on Index. | — |
-| `ApiLive.Analytics` | app | Redirect shim to `/apis/:id/edit`. Kept for backward compatibility. | — |
+| `ApiLive.Analytics` | app | Redirects to the API editor. Kept for old links. | — |
 | `ApiLive.Edit.ChatLive` | editor | AI agent chat with 3-panel workspace layout (file tree left, file editor center, chat right): conversation history, streaming tokens, pipeline status, and pending artifact proposal review in the primary editor shell via `ArtifactReviewBar`. Mount reloads pending `ArtifactProposal` rows through `Blackboex.ArtifactProposals`; accept/reject delegate to `accept_proposal/3` and `reject_proposal/3`. Manifest and file streaming events add virtual in-memory file rows only, must include the active `run_id`, and must not create `ApiFile` rows before proposal acceptance. Cancel delegates to `Blackboex.AgentConversations.cancel_run/1` when a durable `current_run_id` exists; late run-scoped manifest/file events after cancel are ignored. Runs on the unified `Blackboex.Agents` runtime — PubSub via `Blackboex.Agents.Topics`: subject topic `agent:subject:api:#{id}` (carries `:agent_run_started`), run topic `agent:run:#{run_id}` (intermediate `:agent_streaming`/`:agent_action`/`:tool_result`/`:file_*`/`:manifest_ready` + terminal `:agent_run_completed` with a result map / `:agent_run_failed`). | `send_chat`, `accept_proposal`, `reject_proposal`, `quick_action`, `clear_conversation`, `cancel_pipeline` |
-| `ApiLive.Edit.CodeLive` | editor | Read-only syntax-highlighted view of current API source code. | command palette only |
-| `ApiLive.Edit.TestsLive` | editor | Read-only syntax-highlighted view of generated test code. | command palette only |
 | `ApiLive.Edit.ValidationLive` | editor | `ValidationDashboard` component: compilation, format, credo, test pass/fail from `validation_report`. | command palette only |
-| `ApiLive.Edit.DocsLive` | editor | Renders API markdown docs. Regenerate via `Task.async` -> `DocGenerator.generate/1`. | `generate_docs` |
 | `ApiLive.Edit.RunLive` | editor | HTTP request builder + response viewer. Request history, code snippets. `Task.async` -> `RequestExecutor.execute/2`. | `send_request`, `quick_test`, `generate_sample`, `copy_snippet`, `update_test_*`, `add/remove_param`, `add/remove_header`, `switch_*_tab`, `load_history_item`, `clear_history` |
 | `ApiLive.Edit.MetricsLive` | editor | Time-series charts (invocations, latency, errors) from rollup table with period switching. Shows recent error log. | `change_metrics_period` |
 | `ApiLive.Edit.PublishLive` | editor | Unified deployment tab: publish/unpublish, version timeline with LIVE badge, publish-specific-version, keys summary with link to /api-keys, 24h metrics, auth settings, docs links. | `publish`, `unpublish`, `publish_version`, `view_version`, `clear_version_view`, `save_publish_settings`, `copy_url` |
@@ -468,17 +468,24 @@ end
 | `ProjectLive.ApiKeyShow` | app | Project-scoped API key detail view with usage metrics, period switching. Rotate and revoke actions. Ownership enforced (key must belong to the URL project + org). Back link returns to `ProjectLive.ApiKeys`. Key assigns: `key`, `metrics`, `period`, `plain_key_flash`, `confirm`, `org`, `project`. | `set_period`, `revoke`, `rotate`, `dismiss_flash`, `request_confirm`, `dismiss_confirm`, `execute_confirm` |
 | `ProjectLive.EnvVars` | app | Project env vars CRUD (`kind="env"` only). Values are always masked (`••••••••`) after save — plaintext only shown in create/update inputs. Name is immutable after creation. Delete requires confirmation. Key assigns: `env_vars`, `show_create_modal`, `edit_id`, `edit_form`, `delete_id`, `create_form`, `org`, `project`. | `open_create_modal`, `close_create_modal`, `validate_create`, `create_env_var`, `open_edit_modal`, `close_edit_modal`, `validate_update`, `update_env_var`, `open_delete_modal`, `close_delete_modal`, `confirm_delete_env_var` |
 | `ProjectLive.LlmIntegrations` | app | Project-scoped LLM integration key (Anthropic). Not-configured state shows create form; configured state shows masked key (`sk-ant-...xxxx`), Update, Remove and Test Connection actions. Test uses `LLM.Config.client_for_project/1` + `generate_text/2` with short ping prompt. Key assigns: `configured_key`, `form`, `test_state`, `test_message`, `org`, `project`. | `save_key`, `delete_key`, `test_connection` |
-| `BillingLive.Plans` | app | Plan cards with current usage. Redirects to Stripe checkout for upgrades. | `choose_plan` |
-| `BillingLive.Manage` | app | Current subscription details. Redirects to Stripe portal for management. | `manage` |
-| `SettingsLive` | app | Tabbed settings (profile, organization, billing, security). Tab state URL-driven via `handle_params`. | navigation only via `<.link patch=...>` |
-| `SetupLive` | auth | First-run setup wizard (4 steps: Instance → Admin → Organization → Review). Reachable only when `Blackboex.Settings.setup_completed?/0` is `false` — afterwards `RequireSetup` returns 404. On submit, calls `Blackboex.Onboarding.complete_first_run/1` and hops through `/setup/finish` to log the new admin in. | `validate_step`, `next_step`, `prev_step`, `submit` |
-| `InvitationLive.Accept` | auth | Replaces the removed public registration. Accepts `/invitations/:token`: new users set a password, existing users join the inviting org. Calls `Blackboex.Organizations.accept_invitation/2`. | `validate`, `accept` |
+| `OrgSettingsLive` | app | Organization home (`/orgs/:org_slug`) and settings. Dashboard sub-tabs (overview, APIs, flows, LLM) render `DashboardLive.Content`; General edits the organization. | `validate`, `save` |
+| `FlowLive.Index` | app | Lists flows. Create modal with templates or blank. | `search`, `delete`, `create_flow`, `select_template` |
+| `FlowLive.Edit` | editor | Drawflow canvas: node drawer, agent chat with draft review, test runs, execution history, activate/deactivate. | `save_definition`, `send_chat`, `accept_proposal`, `reject_proposal`, `execute_test_run`, `activate_flow`, `deactivate_flow` |
+| `PageLive.Index` | app | Redirects to the first page, creating one when there is none. | — |
+| `PageLive.Edit` | editor | Tiptap page editor with agent chat and draft review. | `update_content`, `save_title`, `toggle_status`, `send_chat`, `accept_proposal`, `reject_proposal` |
+| `PlaygroundLive.Index` | app | Redirects to the first playground, creating one when there is none. | — |
+| `PlaygroundLive.Edit` | editor | Single-cell code editor with execution history, agent chat and draft review. | `run`, `save`, `format_code`, `select_execution`, `send_chat`, `accept_proposal`, `reject_proposal` |
+| `ApiLive.Edit.RedirectLive` | editor | Redirects bare `/edit` to `/edit/chat`. | — |
+| `SetupLive` | auth | First-run setup wizard (4 steps: Instance → Admin → Organization → Review). Reachable only when `Blackboex.Settings.setup_completed?/0` is `false` — afterwards `RequireSetup` returns 404. On submit, calls `Blackboex.Onboarding.complete_first_run/1` and hops through `/setup/finish` to log the new admin in. | `validate`, `next`, `back`, `complete` |
+| `InvitationLive.Accept` | auth | Replaces the removed public registration. Accepts `/invitations/:token`: new users set a password, existing users join the inviting org. Calls `Blackboex.Organizations.accept_invitation/2`. | `accept` |
 | `UserLive.Login` | auth | Dual-mode login: password form (`phx-trigger-action`) and magic link form. | `submit_password`, `submit_magic` |
-| `OrgMemberLive.Index` | app | Organization member list. Owners can change roles (`owner`/`admin`/`member`) via inline select and remove members. Guards against removing the last owner. Key assigns: `members`, `is_owner`, `org`. | `update_role`, `remove_member` |
+| `UserLive.Confirmation` | auth | Confirms a magic-link login. | `submit` |
+| `UserLive.Settings` | app | Change email and password (needs a recent login). | `update_email`, `update_password` |
+| `OrgMemberLive.Index` | app | Organization member list. Owners can change roles (`owner`/`admin`/`member`) via inline select and remove members. Guards against removing the last owner. Sends invitations. Key assigns: `members`, `is_owner`, `org`. | `update_role`, `remove_member`, `send_invite` |
 | `ProjectLive.Index` | app | Lists all projects for the current organization. Row-click navigates to the project dashboard. Links to `ProjectLive.New`. Key assigns: `projects`, `org`. | — |
 | `ProjectLive.New` | app | Create a new project (name → auto-slug). On success navigates to the project dashboard. Key assigns: `form`. | `create` |
 | `ProjectMemberLive.Index` | app | Project member management. Shows two sections: explicit (direct) members with inline role editor, and implicit members (org owners/admins with automatic access). Project admins can add eligible org members, change roles (`admin`/`editor`/`viewer`), and remove direct members. Key assigns: `explicit_members`, `implicit_members`, `eligible_members`, `is_admin`, `project`, `org`. | `add_member`, `update_role`, `remove_member` |
-| `ProjectSettingsLive` | app | Project settings form. Admins can rename a project and edit its description; slug is shown read-only. Uses `phx-change="validate"` + `phx-submit="save"`. Key assigns: `project`, `form`. | `validate`, `save` |
+| `ProjectSettingsLive` | app | Project home and settings. Dashboard sub-tabs render `DashboardLive.Content`; General renames the project and edits its description (slug is read-only). | `validate`, `save` |
 ---
 
 ## Template Helper Functions
@@ -499,37 +506,19 @@ helpers.
 
 ```
 live/
-  dashboard_live.ex              # top-level LiveViews
-  settings_live.ex
+  org_settings_live.ex, project_settings_live.ex, setup_live.ex
+  dashboard_live/        # function components for the org and project dashboards
   api_live/
-    index.ex                     # /apis
-    show.ex                      # redirect shim
-    new.ex                       # redirect shim
-    analytics.ex                 # redirect shim
-    edit/
-      shared.ex                  # shared mount + command palette logic
-      editor_shell.ex            # shared shell HTML component (use BlackboexWeb, :html)
-      helpers.ex                 # shared template helpers
-      chat_live.ex               # /apis/:id/edit/chat
-      code_live.ex               # /apis/:id/edit/code
-      tests_live.ex              # /apis/:id/edit/tests
-      validation_live.ex         # /apis/:id/edit/validation
-      docs_live.ex               # /apis/:id/edit/docs
-      run_live.ex                # /apis/:id/edit/run
-      metrics_live.ex            # /apis/:id/edit/metrics
-      publish_live.ex            # /apis/:id/edit/publish
-      info_live.ex               # /apis/:id/edit/info
-  api_key_live/
-    index.ex
-    show.ex
-  billing_live/
-    plans.ex
-    manage.ex
-  user_live/
-    registration.ex
-    login.ex
-    settings.ex
-    confirmation.ex
+    index.ex             # list + create modal
+    show.ex, new.ex, analytics.ex   # redirects kept for old links
+    edit/                # one LiveView per editor tab, plus:
+      shared.ex          #   shared mount + command palette logic
+      editor_shell.ex    #   shared shell component
+      helpers.ex         #   shared template helpers
+  flow_live/  page_live/  playground_live/   # index.ex + edit.ex
+  org_member_live/  project_member_live/  project_live/
+  invitation_live/  user_live/
+  showcase/              # component showcase sections (development only)
 ```
 
 New LiveViews for a domain area go in the corresponding subdirectory. Shared logic for

@@ -130,42 +130,6 @@ defmodule BlackboexWeb.Components.StatusHelpersTest do
     end
   end
 
-  # ── subscription_classes ──────────────────────────────────────────────
-
-  describe "subscription_classes/1" do
-    test "returns success classes for active" do
-      assert StatusHelpers.subscription_classes("active") ==
-               "border-success bg-success/10 text-success-foreground"
-    end
-
-    test "returns info classes for trialing" do
-      assert StatusHelpers.subscription_classes("trialing") ==
-               "border-info bg-info/10 text-info-foreground"
-    end
-
-    test "returns warning classes for past_due" do
-      assert StatusHelpers.subscription_classes("past_due") ==
-               "border-warning bg-warning/10 text-warning-foreground"
-    end
-
-    test "returns destructive classes for canceled" do
-      assert StatusHelpers.subscription_classes("canceled") ==
-               "border-destructive bg-destructive/10 text-destructive"
-    end
-
-    test "returns warning classes for incomplete" do
-      assert StatusHelpers.subscription_classes("incomplete") ==
-               "border-warning bg-warning/10 text-warning-foreground"
-    end
-
-    test "returns fallback classes for unknown subscription status" do
-      assert StatusHelpers.subscription_classes("expired") ==
-               "border bg-muted text-muted-foreground"
-
-      assert StatusHelpers.subscription_classes("") == "border bg-muted text-muted-foreground"
-    end
-  end
-
   # ── api_key_status_classes ────────────────────────────────────────────
 
   describe "api_key_status_classes/1" do

@@ -3,9 +3,11 @@ defmodule Blackboex.CodeGen.Sandbox do
   Executes compiled modules in an isolated process with resource limits.
 
   Uses Task.Supervisor.async_nolink to run code in a separate process with
-  max_heap_size enforcement and timeout protection.
+  max_heap_size enforcement and timeout protection. `execute_plug/3` runs the
+  module against a `BufferedConnAdapter` and sends the response from the caller.
   """
 
+  alias Blackboex.CodeGen.BufferedConnAdapter
   alias Blackboex.Telemetry.Events
 
   require OpenTelemetry.Tracer, as: Tracer
@@ -30,60 +32,27 @@ defmodule Blackboex.CodeGen.Sandbox do
           | {:error, {:runtime, term()}}
           | {:error, {:exception, String.t()}}
   def execute_plug(module, conn, opts \\ []) do
-    # Plug.Conn is tied to the HTTP process — it CANNOT be used from a
-    # Task process (Bandit raises "Adapter functions must be called by
-    # stream owner"). We run the Plug call in a linked Task that inherits
-    # the caller's process group, then use Task.yield + Task.shutdown
-    # for safe timeout handling (same pattern as execute/3).
-    #
-    # Previous approach used Process.exit(caller, :kill) which is
-    # untrappable and would kill the Bandit stream owner process.
     plug_opts = module.init([])
-    timeout = Keyword.get(opts, :timeout, @default_timeout)
+    buffered = BufferedConnAdapter.wrap(conn)
 
-    Tracer.with_span "blackboex.sandbox.execute" do
-      start_time = System.monotonic_time(:millisecond)
-
-      # Run the Plug call in a Task under the caller's process context.
-      # The task inherits the caller's group leader, so conn adapter
-      # calls (send_resp etc.) route back through the HTTP process.
-      task =
-        Task.async(fn ->
-          try do
-            result_conn = module.call(conn, plug_opts)
-            {:ok, result_conn}
-          rescue
-            error ->
-              {:exception, Exception.message(error)}
-          end
-        end)
-
-      result =
-        case Task.yield(task, timeout) || Task.shutdown(task, :brutal_kill) do
-          {:ok, {:ok, result_conn}} ->
-            {:ok, result_conn}
-
-          {:ok, {:exception, message}} ->
-            {:error, {:exception, message}}
-
-          {:exit, :killed} ->
-            {:error, :memory_exceeded}
-
-          {:exit, reason} ->
-            {:error, {:runtime, reason}}
-
-          nil ->
-            {:error, :timeout}
-        end
-
-      duration_ms = System.monotonic_time(:millisecond) - start_time
-      api_id = Keyword.get(opts, :api_id)
-      Tracer.set_attributes([{"blackboex.api_id", api_id || "unknown"}])
-      Events.emit_sandbox_execute(%{duration_ms: duration_ms, api_id: api_id})
-
-      result
+    with {:ok, result} <- run_sandboxed(fn -> module.call(buffered, plug_opts) end, opts) do
+      respond(conn, result)
     end
   end
+
+  # Only the process that owns the request may respond to it, so the buffered
+  # response is sent here, in the caller.
+  defp respond(conn, %Plug.Conn{state: state} = result) when state in [:set, :sent] do
+    sent =
+      conn
+      |> Map.merge(Map.take(result, [:assigns, :resp_headers, :resp_cookies]))
+      |> Plug.Conn.send_resp(result.status, result.resp_body)
+
+    # Servers drop the body once it is sent; callers log its size and error detail.
+    {:ok, %{sent | resp_body: result.resp_body}}
+  end
+
+  defp respond(_conn, _result), do: {:error, {:runtime, :no_response}}
 
   defp run_sandboxed(fun, opts) do
     Tracer.with_span "blackboex.sandbox.execute" do

@@ -2,11 +2,11 @@ defmodule BlackboexWeb.Plugs.RateLimiter do
   @moduledoc """
   Rate limiting for published API requests.
 
-  Applies 4 layers of rate limiting:
-  1. Per IP: 100 req/min
-  2. Per API key: 60 req/min (configurable per key)
-  3. Per API (global): 1000 req/min
-  4. Per endpoint: configurable
+  Applies 3 layers of rate limiting:
+  1. Per IP: 100 req/min (`check_rate/2`, before authentication)
+  2. Per API (global): 1000 req/min (`check_rate/2`, before authentication)
+  3. Per API key: 60 req/min, configurable per key (`check_key_rate/1`, after
+     authentication, because it needs the key in `conn.assigns.api_key`)
 
   Called inline from DynamicApiRouter, not as a Plug.
   """
@@ -27,10 +27,8 @@ defmodule BlackboexWeb.Plugs.RateLimiter do
   @spec check_rate(Plug.Conn.t(), map()) ::
           {:ok, Plug.Conn.t()} | {:error, :rate_limited, non_neg_integer()}
   def check_rate(conn, metadata) do
-    with {:ok, conn} <- check_ip_limit(conn),
-         {:ok, conn} <- check_api_key_limit(conn),
-         {:ok, conn} <- check_api_global_limit(conn, metadata) do
-      {:ok, conn}
+    with {:ok, conn} <- check_ip_limit(conn) do
+      check_api_global_limit(conn, metadata)
     end
   end
 
@@ -73,7 +71,10 @@ defmodule BlackboexWeb.Plugs.RateLimiter do
     end
   end
 
-  defp check_api_key_limit(conn) do
+  @doc "Per-key limit. Must run after authentication; requests without a key pass through."
+  @spec check_key_rate(Plug.Conn.t()) ::
+          {:ok, Plug.Conn.t()} | {:error, :rate_limited, non_neg_integer()}
+  def check_key_rate(conn) do
     case conn.assigns[:api_key] do
       nil ->
         {:ok, conn}

@@ -90,7 +90,7 @@ Attribute naming: domain attrs prefixed `blackboex.`, Gen AI attrs use `gen_ai.*
 
 ## How to Add New Telemetry
 
-Checklist — use an existing plugin as template (e.g., `BlackboexWeb.PromEx.Plugins.AgentMetrics`):
+Checklist — use an existing plugin as template (e.g., `BlackboexWeb.PromEx.Plugins.LlmMetrics`):
 
 1. Add a typed `emit_*/1` function to `Events` using `safe_execute/3`. Numeric measurements in second arg, categorical labels in third arg. Duration always in ms named `:duration`.
 2. Call it from the callsite; capture `start_time = System.monotonic_time(:millisecond)` before the operation.

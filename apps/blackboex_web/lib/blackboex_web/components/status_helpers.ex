@@ -82,22 +82,6 @@ defmodule BlackboexWeb.Components.StatusHelpers do
   def result_classes(_), do: "bg-muted text-muted-foreground"
 
   @doc """
-  Returns CSS classes for subscription/billing status.
-  """
-  @spec subscription_classes(String.t()) :: String.t()
-  def subscription_classes("active"), do: "border-success bg-success/10 text-success-foreground"
-  def subscription_classes("trialing"), do: "border-info bg-info/10 text-info-foreground"
-  def subscription_classes("past_due"), do: "border-warning bg-warning/10 text-warning-foreground"
-
-  def subscription_classes("canceled"),
-    do: "border-destructive bg-destructive/10 text-destructive"
-
-  def subscription_classes("incomplete"),
-    do: "border-warning bg-warning/10 text-warning-foreground"
-
-  def subscription_classes(_), do: "border bg-muted text-muted-foreground"
-
-  @doc """
   Returns CSS classes for API key status badges.
   """
   @spec api_key_status_classes(String.t()) :: String.t()

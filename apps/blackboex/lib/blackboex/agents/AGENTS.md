@@ -2,8 +2,7 @@
 
 The single generic agent runtime for the artifact agents
 (`agent/`, `flow_agent/`, `page_agent/`, `playground_agent/`
-session+kickoff+chain+stream). Built by the disruptive unification (see
-`docs/plans/agent-unification-progress.md`). Persists exclusively through
+session+kickoff+chain+stream). Persists exclusively through
 `Blackboex.AgentConversations` (the unified `agent_*` tables).
 
 ## Modules

@@ -11,7 +11,7 @@ Auth flow details live in `accounts/AGENTS.md`. Plug details live in `plugs/AGEN
 |---|---|
 | Responding to a non-interactive HTTP request (redirect, static render, file download) | Any page with real-time updates or user interaction |
 | Processing a form POST that triggers a one-shot action (login, logout, password update) | Forms that give instant feedback (validation, live search) |
-| Handling webhooks or external callbacks (Stripe, OAuth) | Dashboards, editors |
+| Handling webhooks or external callbacks | Dashboards, editors |
 | Serving public read-only pages with no interactivity | Anything that benefits from PubSub / socket state |
 | Returning JSON from a non-API-key-protected endpoint | — |
 
@@ -29,7 +29,7 @@ The golden rule: controllers own **request/response cycles**. LiveViews own **st
 |--------|--------|------|------|
 | `home/2` | GET | `/` | None (public) |
 
-Checks `conn.assigns[:current_scope]`. If a logged-in user is present, redirects to `/dashboard`; otherwise renders the marketing home page (`page_html/home.html.heex`).
+Checks `conn.assigns[:current_scope]`. If a logged-in user is present, redirects to the project or organization chosen by `BlackboexWeb.LastVisited.resolve/1`; otherwise renders the marketing home page (`page_html/home.html.heex`). A user without any organization also gets the home page.
 
 ---
 
@@ -58,27 +58,17 @@ See `accounts/AGENTS.md § Auth Flow` for the complete step-by-step login sequen
 
 ---
 
-### `BlackboexWeb.WebhookController`
+### `BlackboexWeb.SetupController`
 
-**File:** `controllers/webhook_controller.ex`
+**File:** `controllers/setup_controller.ex`
 
 | Action | Method | Path | Auth |
 |--------|--------|------|------|
-| `handle/2` | POST | `/webhooks/stripe` | Stripe signature (HMAC-SHA256) |
+| `finish/2` | GET | `/setup/finish?token=...` | One-time token |
 
-No session or user auth. Routes through the `:api` pipeline only — no CSRF, no cookie parsing.
+Consumes a token issued by `BlackboexWeb.SetupTokens` (setup wizard or invitation) and logs the user in. A missing, used or expired token redirects to `/users/log-in`.
 
-WebhookController verifies Stripe signature via `StripeClient.construct_webhook_event/3` with the raw body cached by `CacheBodyReader`. See `plugs/AGENTS.md` for `CacheBodyReader` details.
-
-**Security order (must be preserved):**
-1. `CacheBodyReader.get_raw_body/1` — retrieve raw bytes before JSON parsing discards them.
-2. Extract `stripe-signature` header.
-3. `StripeClient.client().construct_webhook_event/3` — HMAC verify. On `{:error, _}` → 400, never process.
-4. `WebhookHandler.process_event/3` — idempotent business logic.
-5. `{:error, :already_processed}` → 200 (Stripe retries on non-2xx; always acknowledge already-handled events).
-6. `{:error, reason}` → 500 + log.
-
-**CRITICAL:** Never mark an event processed before handling it. Correct order: check idempotency → process → mark processed.
+---
 
 ### `BlackboexWeb.FlowWebhookController`
 
@@ -102,10 +92,11 @@ Resume callbacks must include `execution_id` so the exact halted run is resumed.
 
 | Action | Method | Path | Auth |
 |--------|--------|------|------|
-| `show/2` | GET | `/p/:org_slug/:api_slug` | None (public) |
+| `show_project/2` | GET | `/p/:org_slug/:project_slug/:api_slug` | None (public) |
+| `show/2` | GET | `/p/:org_slug/:api_slug` (legacy) | None (public) |
 
 Serves public documentation for a published API. Uses a `with` chain:
-1. Look up `Organization` by `org_slug`.
+1. Look up `Organization` by `org_slug` (and the project by `project_slug`, in `show_project/2`).
 2. Look up `Api` by `api_slug` + `organization_id` with `status: "published"` and `visibility: "public"` enforced in the query pattern match.
 3. On any miss → render `ErrorHTML` with status 404 (prevents leaking existence of unpublished/private APIs).
 
@@ -141,7 +132,7 @@ To add a custom 422: add `def render("422.json", _assigns)` before the catch-all
 
 Auth flow (UserAuth module, session management, token types): see `accounts/AGENTS.md § Auth Flow`.
 
-SetOrganization hook (loads org + membership into scope at LiveView mount): see `plugs/AGENTS.md`.
+Organization and project hooks (load both into the scope at LiveView mount): see `hooks/AGENTS.md`.
 
 ---
 
@@ -184,10 +175,6 @@ SetOrganization hook (loads org + membership into scope at LiveView mount): see 
 ## Gotchas
 
 - **User enumeration:** `UserSessionController.create/2` (password branch) does not distinguish "user not found" from "wrong password". Both return the same flash. Do not change this.
-
-- **Webhook body:** `CacheBodyReader` must be configured as `body_reader` in `Plug.Parsers` at the endpoint. If removed, `WebhookController` always gets an empty raw body and all Stripe signatures fail.
-
-- **Webhook idempotency:** `{:error, :already_processed}` must return 200. Stripe retries on non-2xx; returning 4xx/5xx for already-processed events causes infinite retries.
 
 - **Session safety:** `current_scope` is always set after `fetch_current_scope_for_user` — either `%Scope{user: %User{}}` or `Scope.for_user(nil)`. Never pattern-match on `%Scope{}` without checking `.user`.
 

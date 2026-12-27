@@ -71,7 +71,7 @@ Readiness sub-checks:
 
 **File:** `cache_body_reader.ex`
 
-**Purpose:** Custom `body_reader` for `Plug.Parsers`. Intercepts every call to `Plug.Conn.read_body/2` and accumulates chunks into `conn.assigns[:raw_body]` as a list of binaries. Required so that webhook controllers can reconstruct the exact raw request body for HMAC signature verification after `Plug.Parsers` has already consumed the body stream.
+**Purpose:** Custom `body_reader` for `Plug.Parsers`. Intercepts every call to `Plug.Conn.read_body/2` and accumulates chunks into `conn.assigns[:raw_body]` as a list of binaries. `DynamicApiRouter` uses it to log the request body size, which cannot be read again after `Plug.Parsers` consumed the stream.
 
 **Position:** Endpoint, wired as the `body_reader` option of `Plug.Parsers`. Not a standalone `call/2` plug.
 
@@ -105,7 +105,7 @@ plug Plug.Parsers,
 
 **Purpose:** Injects the current authenticated user (actor ID + IP address) into ExAudit's process-level tracking data. Every Ecto changeset audited during the same process will automatically record who made the change.
 
-**Position:** Router pipeline `:audit_context`, used in the authenticated app scope and the admin scope.
+**Position:** Router pipeline `:audit_context`, used in every authenticated scope.
 
 **`init/1` options:** None.
 
@@ -151,9 +151,9 @@ plug Plug.Parsers,
 
 **File:** `set_organization.ex`
 
-**Purpose:** Loads the active organization and membership onto `conn.assigns[:current_scope]`. Multi-tenancy context is established here for every authenticated request.
+**Purpose:** Loads the active organization and membership onto `conn.assigns[:current_scope]`. Session-based version, for routes without `:org_slug` in the URL.
 
-**Position:** Used as a LiveView `on_mount` hook (`BlackboexWeb.Hooks.SetOrganization`) rather than directly in router pipelines. The underlying logic in this module is shared.
+**Position:** Router pipeline `:set_organization`, which no scope uses today: the legacy flat routes are all LiveViews and use the `BlackboexWeb.Hooks.SetOrganization` hook.
 
 **`init/1` options:** None.
 
@@ -166,6 +166,18 @@ plug Plug.Parsers,
 **Conn assigns modified:** `:current_scope` — the scope struct gains `.organization` and `.membership` fields via `Scope.with_organization/3`.
 
 **Error responses:** none (silent fallback to first org).
+
+---
+
+### `BlackboexWeb.Plugs.SetOrganizationFromUrl` and `BlackboexWeb.Plugs.SetProjectFromUrl`
+
+**Files:** `set_organization_from_url.ex`, `set_project_from_url.ex`
+
+**Purpose:** Load the organization (`:org_slug`) and project (`:project_slug`) from the URL into `conn.assigns[:current_scope]`, checking that the user can access them.
+
+**Position:** Router pipelines `:set_organization_from_url` and `:set_project_from_url`, after `:require_authenticated_user` and before `:audit_context`. LiveViews in the same scopes repeat the check with the hooks of the same name (`hooks/AGENTS.md`).
+
+**Error responses:** HTTP 404 for an unknown slug or an organization the user does not belong to; HTTP 403 for a project the user cannot access.
 
 ---
 
@@ -217,16 +229,15 @@ Note: query-parameter auth (`?api_key=...`) is intentionally not supported.
 
 **Backend:** `BlackboexWeb.RateLimiterBackend` (ETS-based, in-process, not distributed).
 
-**4-layer strategy for published APIs (`check_rate/2`):**
+**Layers for published APIs:**
 
-| Layer | Bucket key | Limit | Window |
-|---|---|---|---|
-| 1. Per IP | `"ip:<ip>"` | 100 req/min | 60 s |
-| 2. Per API key | `"key:<api_key.id>"` | `api_key.rate_limit` or 60 req/min | 60 s |
-| 3. Per API (global) | `"api:<api_id>"` | 1 000 req/min | 60 s |
-| 4. Per endpoint | configurable (not yet wired) | — | — |
+| Layer | Function | Bucket key | Limit | Window |
+|---|---|---|---|---|
+| 1. Per IP | `check_rate/2` | `"ip:<ip>"` | 100 req/min | 60 s |
+| 2. Per API (global) | `check_rate/2` | `"api:<api_id>"` | 1 000 req/min | 60 s |
+| 3. Per API key | `check_key_rate/1` | `"key:<api_key.id>"` | `api_key.rate_limit` or 60 req/min | 60 s |
 
-Layers are checked in order with `with/1`. The first denial short-circuits; subsequent layers are not checked.
+`check_rate/2` runs before auth. `check_key_rate/1` runs after it, because it needs `conn.assigns.api_key`; without a key it lets the request through. The first denial short-circuits; subsequent layers are not checked.
 
 **Draft API rate limit (`check_rate_draft/1`):**
 
@@ -252,7 +263,7 @@ Applied to `compiled` and non-published APIs — IP only, no API-key or global l
 
 **File:** `dynamic_api_router.ex`
 
-**Purpose:** Core dispatch plug for all `/api/*` requests. Resolves the target compiled module, runs the 5-step internal pipeline, executes the module in a sandbox, and logs every invocation.
+**Purpose:** Core dispatch plug for all `/api/*` requests. Resolves the target compiled module, runs the internal pipeline, executes the module in a sandbox, and logs every invocation.
 
 **Position:** Forwarded to from the `:api` pipeline scope via `forward "/", BlackboexWeb.Plugs.DynamicApiRouter`.
 
@@ -260,26 +271,27 @@ Applied to `compiled` and non-published APIs — IP only, no API-key or global l
 
 **`call/2` behavior — path dispatch:**
 
-- Expects `conn.path_info` to be `[org_slug, slug | rest]`. Any other shape returns HTTP 404.
+- Tries `[org_slug, project_slug, slug | rest]` first, then the legacy `[org_slug, slug | rest]`. Any other shape returns HTTP 404.
 - Doc paths (`docs`, `openapi.json`, `openapi.yaml`) are intercepted before the execution pipeline and served by `ApiDocsPlug`.
 
-**API resolution (`resolve_api/2`):**
-1. Attempts hot lookup via `Blackboex.Apis.Registry.lookup_by_path/2` (ETS GenServer).
-2. On `:not_found`, falls back to `compile_from_db/2`: loads the org and API from PostgreSQL, compiles the source code via `CodeGen.Compiler`, registers the module in the Registry, and proceeds.
+**API resolution (`resolve_api/3`, or `resolve_api/2` for legacy paths):**
+1. Attempts hot lookup via `Blackboex.Apis.Registry.lookup_by_path/3` or `/2` (ETS).
+2. On `:not_found`, falls back to compiling from the database: loads the org, project and API from PostgreSQL, compiles the source code via `CodeGen.Compiler`, registers the module in the Registry, and proceeds.
 3. Only APIs with `status in ["compiled", "published"]` are served. Draft or archived APIs return 404.
 4. If Registry is shutting down: HTTP 503.
 
 **Internal pipeline (run in order via `with/1`):**
 
 ```
-resolve → maybe_rate_limit → maybe_authenticate → maybe_check_enforcement → execute_module
+resolve → maybe_rate_limit → maybe_authenticate → check_key_rate → assign_project_env → execute_module
 ```
 
 | Step | Published APIs | Draft/Compiled APIs |
 |---|---|---|
-| `maybe_rate_limit` | 4-layer (`RateLimiter.check_rate/2`) | IP-only draft limit (`RateLimiter.check_rate_draft/1`) |
+| `maybe_rate_limit` | per IP and per API (`RateLimiter.check_rate/2`) | IP-only draft limit (`RateLimiter.check_rate_draft/1`) |
 | `maybe_authenticate` | `ApiAuth.authenticate/3` | skipped (always `{:ok, conn}`) |
-
+| `check_key_rate` | per key (`RateLimiter.check_key_rate/1`) | no key, passes through |
+| `assign_project_env` | project env vars → `conn.assigns.env` | same |
 | `execute_module` | `CodeGen.Sandbox.execute_plug/3` with 30 s timeout | same |
 
 **`execute_module` error responses:**
@@ -292,7 +304,7 @@ resolve → maybe_rate_limit → maybe_authenticate → maybe_check_enforcement 
 | `{:error, {:exception, msg}}` | 500 | `{"error":"API execution failed","detail":"<sanitized>"}` |
 | `{:error, {:runtime, reason}}` | 500 | `{"error":"API execution failed","detail":"<sanitized>"}` |
 
-Error sanitization: strips `Elixir.` prefixes and `Blackboex.DynamicApi.Api_<hash>.` module paths, truncates to 500 characters.
+Env var values of 8 characters or more are redacted from errors. Error sanitization also strips `Elixir.` prefixes and `Blackboex.DynamicApi.Api_<hash>.` module paths, truncates to 500 characters.
 
 **Post-execution side effects (always run, even on pipeline errors):**
 1. `Telemetry.Events.emit_api_request/1` — duration + status code metrics.
@@ -329,7 +341,7 @@ The `title` attribute in the Swagger UI HTML is escaped with a minimal HTML esca
 
 ```
 1.  BlackboexWeb.Plugs.HealthCheck          ← short-circuits /health/* paths
-2.  PromEx.Plug                              ← Prometheus /metrics scrape endpoint
+2.  BlackboexWeb.PromExPlug                  ← Prometheus /metrics scrape endpoint
 3.  Plug.Static                              ← static file serving
 4.  [dev only] Phoenix.LiveReloader         ← code hot-reload
 5.  [dev only] Phoenix.CodeReloader
@@ -383,20 +395,20 @@ The internal accumulator expression `&[body | &1 || []]` exploits the fact that 
 
 ### Remote IP behind a reverse proxy
 
-`conn.remote_ip` is set by Cowboy/Bandit based on the TCP connection source. Behind nginx, a load balancer, or a Kubernetes ingress, this will be the proxy IP — not the end-user's IP. This affects:
+`conn.remote_ip` is set by Bandit based on the TCP connection source. Behind nginx, a load balancer, or a Kubernetes ingress, this will be the proxy IP — not the end-user's IP. This affects:
 - `RateLimiter` — all requests appear to come from the proxy; rate limiting is effectively per-proxy not per-client.
 - `AuditContext` — audit logs record the proxy IP.
 
 The endpoint has a comment describing two options to fix this (the `remote_ip` Hex package or an `X-Forwarded-For` plug). Neither is currently wired in — add `RemoteIp` before `TraceContext` in the endpoint if deploying behind a proxy in production.
 
-### Webhook body must not be re-read
-
-`Plug.Parsers` consumes the request body stream. `WebhookController` must call `CacheBodyReader.get_raw_body(conn)` to get the raw bytes — attempting to call `Plug.Conn.read_body/2` again returns `""`. Never mark a webhook as processed before both verifying the signature and completing the handler logic (check → process → mark).
-
 ### ApiAuth is not a Plug module
 
 `BlackboexWeb.Plugs.ApiAuth` does not implement the `Plug` behaviour and has no `call/2`. It cannot be used with `plug BlackboexWeb.Plugs.ApiAuth` in a pipeline. Use it only by calling `ApiAuth.authenticate(conn, api, metadata)` directly.
 
-### Rate limiter Layer 2 runs before auth
+### Keep the per-key limit after auth
 
-Layer 2 checks `conn.assigns[:api_key]`. Because `RateLimiter.check_rate/2` is called before `ApiAuth.authenticate/3` in `DynamicApiRouter.run_pipeline/5`, the `:api_key` assign is always `nil` during rate limiting. Layer 2 is effectively a no-op on the first pass. If you reorder rate limiting and auth, Layer 2 will begin enforcing per-key limits.
+`RateLimiter.check_key_rate/1` reads `conn.assigns[:api_key]`, which only `ApiAuth.authenticate/3` sets. Before auth it would let every request through.
+
+### User modules never touch the real connection
+
+`Sandbox.execute_plug/3` runs the module in another process, against an in-memory response. Bandit rejects a response sent from any process but the request's; `Plug.Test` does not, so changes here must keep `DynamicApiRouterHttpTest` passing.

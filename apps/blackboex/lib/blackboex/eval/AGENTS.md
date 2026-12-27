@@ -44,5 +44,5 @@ picks it up automatically (it iterates `Eval.cases/0` at compile time).
 This harness grades the *deterministic* layers (prompts + validators). Grading
 the *model's actual output quality* needs a record/replay (cassette) LLM client
 keyed off recorded responses — designed but not yet built; see the roadmap
-(`docs/plans/…agent improvement…`). Live-LLM eval runs would be manual/nightly,
+(`docs/agent-eval-and-audit.md`). Live-LLM eval runs would be manual/nightly,
 not in the default CI suite.

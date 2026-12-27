@@ -17,8 +17,10 @@ Blackboex is a platform where users describe APIs in natural language and an AI 
 apps/blackboex/       — Domain app (zero Phoenix deps). Business logic, schemas, workers.
 apps/blackboex_web/   — Web app. Phoenix, LiveView, dynamic API routing.
 config/               — Shared + per-env configuration
-docs/                 — Architecture, plans, discovery docs
-infra/                — Docker, deployment
+docs/                 — Architecture, gotchas, agent evaluation, onboarding smoke test
+e2e/                  — Browser E2E tests (Playwright)
+infra/                — Local observability stack config (Prometheus, Grafana, Loki, Tempo)
+scripts/              — CI and deploy scripts
 ```
 
 ## Structural Patterns — Mandatory
@@ -57,11 +59,11 @@ infra/                — Docker, deployment
 - `apps/blackboex/lib/blackboex/apis/AGENTS.md` — Core API entity, files, versions, lifecycle, Registry
 - `apps/blackboex/lib/blackboex/artifact_proposals/AGENTS.md` — Unified draft→review→accept proposals for api/flow/page/playground outputs
 - `apps/blackboex/lib/blackboex/flows/AGENTS.md` — Visual workflow flows, Drawflow editor, CRUD
-- `apps/blackboex/lib/blackboex/agent/AGENTS.md` — AI agent facade, Pipeline.*, Session.*
+- `apps/blackboex/lib/blackboex/agent/AGENTS.md` — API agent facade and its code pipeline
 - `apps/blackboex/lib/blackboex/agents/AGENTS.md` — Unified agent runtime (Engine/Session/ChainRunner/adapters) + optional planning mode (PlanGenerator)
 - `apps/blackboex/lib/blackboex/plans/AGENTS.md` — Artifact plans (Plan/PlanTask), draft→approve→execute for api/flow/page/playground
 - `apps/blackboex/lib/blackboex/code_gen/AGENTS.md` — Compiler, sandbox, DiffEngine
-- `apps/blackboex/lib/blackboex/conversations/AGENTS.md` — Event-sourced runs/events, ConversationQueries
+- `apps/blackboex/lib/blackboex/agent_conversations/AGENTS.md` — Conversations, runs and events for every agent
 - `apps/blackboex/lib/blackboex/docs/AGENTS.md` — Docs facade, DocGenerator, OpenAPI
 - `apps/blackboex/lib/blackboex/llm/AGENTS.md` — LLM facade, SecurityConfig, CircuitBreaker
 - `apps/blackboex/lib/blackboex/organizations/AGENTS.md` — Multi-tenancy, OrganizationQueries
@@ -69,10 +71,11 @@ infra/                — Docker, deployment
 - `apps/blackboex/lib/blackboex/telemetry/AGENTS.md` — OpenTelemetry, events
 - `apps/blackboex/lib/blackboex/pages/AGENTS.md` — Pages context, Markdown content
 - `apps/blackboex/lib/blackboex/playgrounds/AGENTS.md` — Playgrounds context, Executor sandbox, `record_ai_edit/3`
-- `apps/blackboex/lib/blackboex/playground_agent/AGENTS.md` — AI chat pipeline for Playgrounds (Session, ChainRunner, CodePipeline, Prompts)
-- `apps/blackboex/lib/blackboex/playground_conversations/AGENTS.md` — Persisted chat conversations/runs/events for the Playground agent
-- `apps/blackboex/lib/blackboex/page_agent/AGENTS.md` — AI chat pipeline for Pages (markdown editor agent: Session, ChainRunner, ContentPipeline, Prompts)
-- `apps/blackboex/lib/blackboex/page_conversations/AGENTS.md` — Persisted chat conversations/runs/events for the Page agent
+- `apps/blackboex/lib/blackboex/playground_agent/AGENTS.md` — AI chat agent for Playgrounds (facade, CodePipeline, Prompts)
+- `apps/blackboex/lib/blackboex/page_agent/AGENTS.md` — AI chat agent for Pages (facade, ContentPipeline, Prompts)
+- `apps/blackboex/lib/blackboex/flow_agent/AGENTS.md` — AI chat agent for Flows (facade, DefinitionPipeline, Prompts)
+- `apps/blackboex/lib/blackboex/flow_executor/AGENTS.md` — Parses, validates and runs flow definitions with Reactor
+- `apps/blackboex/lib/blackboex/eval/AGENTS.md` — Deterministic regression checks for the agent harness (`mix blackboex.eval`)
 - `apps/blackboex/lib/blackboex/flow_executions/AGENTS.md` — FlowExecution + NodeExecution schemas, status state machine, execution lifecycle API
 - `apps/blackboex/lib/blackboex/project_env_vars/AGENTS.md` — Project-scoped env vars and LLM integration keys (replaces FlowSecrets)
 - `apps/blackboex/lib/blackboex/projects/AGENTS.md` — Project grouping within orgs, ProjectMembership roles, access rules
@@ -85,9 +88,11 @@ infra/                — Docker, deployment
 - `apps/blackboex_web/assets/AGENTS.md` — JavaScript assets, hooks/lib split, Vitest contracts
 - `apps/blackboex_web/assets/js/hooks/AGENTS.md` — JavaScript LiveView hook catalog
 - `apps/blackboex_web/lib/blackboex_web/components/AGENTS.md` — **FULL component catalog** (read before ANY UI work)
+- `apps/blackboex_web/lib/blackboex_web/components/flow_editor/AGENTS.md` — Flow editor components
 - `apps/blackboex_web/lib/blackboex_web/live/AGENTS.md` — LiveView patterns + catalog
+- `apps/blackboex_web/lib/blackboex_web/hooks/AGENTS.md` — LiveView `on_mount` hooks and `live_session` composition
 - `apps/blackboex_web/lib/blackboex_web/plugs/AGENTS.md` — Custom plugs
-- `apps/blackboex_web/lib/blackboex_web/controllers/AGENTS.md` — Controllers, UserAuth, hooks
+- `apps/blackboex_web/lib/blackboex_web/controllers/AGENTS.md` — HTTP controllers
 
 ## Essential Commands
 
@@ -96,7 +101,7 @@ make setup        # First-time: docker + deps + db
 make server       # Dev server at localhost:4000
 make ci           # Default validation: compile + JS checks + format + credo + tests + dialyzer
 make test         # Full test suite
-make lint         # format + credo --strict + dialyzer
+make lint         # format + credo --strict + dialyzer + JS + inline styles + bundle size
 make precommit    # compile + format + test
 make test.domain  # Domain app only
 make test.web     # Web app only
@@ -122,10 +127,12 @@ make e2e.browser.headless  # Browser E2E (Playwright) on MIX_ENV=e2e
 ## Inter-Context Dependencies
 
 ```
-Agent ──→ CodeGen, LLM, Conversations, ArtifactProposals, Apis, Testing, Docs
-CodeGen ──→ LLM
-ArtifactProposals ──→ Apis, Flows, Pages, Playgrounds, CodeGen.Compiler, Conversations
-Accounts ──→ Organizations (creates personal org on registration)
+Agent, FlowAgent, PageAgent, PlaygroundAgent ──→ Agents (shared runtime)
+Agents ──→ AgentConversations, Plans, ArtifactProposals, LLM, CodeGen, Testing, Docs
+ArtifactProposals ──→ Apis, Flows, Pages, Playgrounds, CodeGen
+CodeGen ──→ LLM (SecurityConfig)
+LLM, FlowExecutor ──→ ProjectEnvVars
+Accounts ──→ Organizations ──→ Projects, Samples
 ```
 
 ## First-run Onboarding
@@ -134,12 +141,13 @@ A first-run setup wizard at `/setup` (`apps/blackboex_web/lib/blackboex_web/live
 
 ## Key Data Flows
 
-**1. Agent Generation:** Scoped user message → `Agent.start_generation/3` → Oban `KickoffWorker` → `Agent.Session` GenServer → `Agent.Pipeline.*` (2-4 LLM calls) → `Conversations` event persistence → PubSub broadcast → LiveView update
+**1. Agent Run:** Scoped user message → `Agent.start_edit/3` (or `FlowAgent`/`PageAgent`/`PlaygroundAgent` `.start/3`) → `Agents.Engine` → Oban `Agents.KickoffWorker` → `Agents.Session` → family pipeline → `AgentConversations` events + PubSub → LiveView update
 
 **1b. Artifact Review:** Completed api/flow/page/playground agent output → `ArtifactProposals.create_proposal/2` → LiveView shows the draft in the primary editor/canvas shell → user edits the draft payload in place → `accept_proposal/3` applies to the owning context or `reject_proposal/3` leaves persisted artifact state unchanged
 
-**2. API Invocation:** HTTP `POST /api/*` → `DynamicApiRouter` → `ApiAuth` (key verification) → `RateLimiter` (4 layers) → Sandbox execution → JSON response
+**2. API Invocation:** HTTP `/api/:org/:project/:api/*` → `DynamicApiRouter` → rate limit per IP and API → `ApiAuth` → rate limit per key → `CodeGen.Sandbox` → JSON response
 
+Full diagrams: `docs/architecture.md`.
 ## Test Patterns
 
 ### Fixture-First Policy (mandatory)
@@ -151,12 +159,8 @@ test/support/
 ├── data_case.ex                          — Auto-imports all fixtures + Mox.verify_on_exit!
 ├── mock_defaults.ex                      — stub_llm_client/1 (named setups)
 ├── mocks.ex                              — Mox.defmock definitions
-└── fixtures/
-    ├── accounts_fixtures.ex              — user_fixture/1, user_scope_fixture/0,1
-    ├── organizations_fixtures.ex         — org_fixture/1, user_and_org_fixture/1, named setups: create_user_and_org, create_org
-    ├── apis_fixtures.ex                  — api_fixture/1, api_key_fixture/2, invocation_log_fixture/1, metric_rollup_fixture/1, named setups: create_api, create_org_and_api
-    ├── conversations_fixtures.ex        — conversation_fixture/2, run_fixture/1
-    └── testing_fixtures.ex              — test_suite_fixture/1
+└── fixtures/                             — One `*_fixtures.ex` per context; full list of functions
+                                             and named setups in CLAUDE.md § Fixture-First Policy
 ```
 
 ### Composable Named Setups

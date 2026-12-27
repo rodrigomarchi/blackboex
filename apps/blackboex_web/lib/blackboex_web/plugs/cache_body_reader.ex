@@ -1,8 +1,8 @@
 defmodule BlackboexWeb.Plugs.CacheBodyReader do
   @moduledoc """
   Custom body reader that caches the raw request body.
-  Required for Stripe webhook signature verification,
-  which needs the original raw body before JSON parsing.
+  `DynamicApiRouter` uses it to record the request body size, which is no
+  longer readable once `Plug.Parsers` has consumed the body.
   """
 
   @spec read_body(Plug.Conn.t(), keyword()) ::

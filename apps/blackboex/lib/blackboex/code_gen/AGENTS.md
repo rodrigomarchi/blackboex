@@ -25,9 +25,8 @@ Source code
 | `DiffEngine` | `compute_diff/2`, `apply_search_replace/2` | `diff_engine.ex` |
 | `SchemaExtractor` | Extract param/response JSON schemas | `schema_extractor.ex` |
 | `ModuleBuilder` | Wraps handler code in proper module structure | `module_builder.ex` |
-| `Sandbox` | Isolated execution environment | `sandbox.ex` |
-
-**Note:** `DiffEngine` moved here from `Apis` context. Use `CodeGen.DiffEngine`, not `Apis.DiffEngine`.
+| `Sandbox` | Runs modules in an isolated process with heap and time limits | `sandbox.ex` |
+| `BufferedConnAdapter` | Holds the sandboxed response in memory; `Sandbox.execute_plug/3` sends it from the request process | `buffered_conn_adapter.ex` |
 
 ## Deterministic semantic checks (`Compiler.check_handler_style` + `validate_embedded_changesets`)
 
@@ -51,36 +50,27 @@ consumes. Add new recurring-mistake checks here rather than re-explaining them i
 - **No code generation or dynamic dispatch bypasses:** No Code.compile_string, Code.eval_string, Function.capture, apply/3 with dynamic module, or quoted prohibited module atoms such as `:"Elixir.System"`
 - **SecurityConfig is the source:** `LLM.SecurityConfig` owns the lists — AstValidator reads from it. Never duplicate.
 
-## Runtime Env Vars (`conn.assigns.env`)
+## Runtime Env Vars
 
-Compiled API Handler code may read project-scoped env vars from
-`conn.assigns.env`. The runtime map is populated by
-`BlackboexWeb.Plugs.DynamicApiRouter` via
-`Blackboex.ProjectEnvVars.load_runtime_map(api.project_id)` *before* the
-module is invoked in the sandbox.
+`DynamicApiRouter` loads the project env vars
+(`ProjectEnvVars.load_runtime_map/1`) into `conn.assigns.env` before it runs the module.
 
-Contract:
-
-```elixir
-def handle(params) do
-  # NOT: System.get_env("FOO") — SecurityViolation
-  # OK:
-  api_key = conn.assigns.env["MY_KEY"]
-  # ...
-end
-```
-
-`System.get_env/1`, `:os.getenv/1`, and `Application.get_env/2` are all blocked
-by `LLM.SecurityConfig`. `conn.assigns.env` is the only way to read env vars
-from Handler code.
+**Known gap:** the templates in `ModuleBuilder` pass only the request params to
+`handle/1` and the CRUD handlers, so handler code cannot read `conn.assigns.env` yet.
+`System.get_env/1`, `:os.getenv/1` and `Application.get_env/2` are blocked by
+`LLM.SecurityConfig`. Env vars do work in Playgrounds and Flows.
 
 ## Sandbox Constraints
 
-| Limit | Default | Hard Cap |
-|-------|---------|----------|
-| Timeout | 30s | 60s |
-| Heap size | 20MB | 50MB |
-| Atom count | 500 | — |
+| Where | Timeout | Heap (words) |
+|-------|---------|--------------|
+| `Sandbox.execute/3`, `execute_plug/3` defaults | 5 s | 10,000,000 (about 80 MB) |
+| Published API calls (`DynamicApiRouter`) | 30 s | 10,000,000 |
+| `Testing.TestRunner` | see `testing/AGENTS.md` | 20,000,000, capped at 50,000,000 |
+
+**Response path:** HTTP servers accept a response only from the request process. The
+module writes to `BufferedConnAdapter`, and the caller sends the result. `Plug.Test`
+does not enforce this, so keep `DynamicApiRouterHttpTest` (real Bandit server) green.
 
 ## Gotchas
 

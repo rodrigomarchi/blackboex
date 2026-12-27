@@ -153,6 +153,44 @@ defmodule Blackboex.CodeGen.SandboxTest do
     end
   end
 
+  defmodule MemoryHogPlug do
+    @behaviour Plug
+
+    @impl true
+    def init(opts), do: opts
+
+    @impl true
+    def call(conn, _opts) do
+      list = Enum.to_list(1..1_000_000)
+      Plug.Conn.send_resp(conn, 200, "#{length(list)}")
+    end
+  end
+
+  defmodule HeaderPlug do
+    @behaviour Plug
+
+    @impl true
+    def init(opts), do: opts
+
+    @impl true
+    def call(conn, _opts) do
+      conn
+      |> Plug.Conn.assign(:handler_error, "detail")
+      |> Plug.Conn.put_resp_header("x-inner", "2")
+      |> Plug.Conn.send_resp(422, "invalid")
+    end
+  end
+
+  defmodule SilentPlug do
+    @behaviour Plug
+
+    @impl true
+    def init(opts), do: opts
+
+    @impl true
+    def call(conn, _opts), do: conn
+  end
+
   describe "execute_plug/3" do
     test "executes normal plug and returns conn" do
       conn = Plug.Test.conn(:get, "/test")
@@ -169,30 +207,45 @@ defmodule Blackboex.CodeGen.SandboxTest do
 
     test "returns timeout for slow plug" do
       conn = Plug.Test.conn(:get, "/test")
+      assert {:error, :timeout} = Sandbox.execute_plug(SlowPlug, conn, timeout: 50)
+    end
 
-      # execute_plug runs in the CURRENT process with a watchdog.
-      # The watchdog kills the caller process on timeout, so we must
-      # run this in a spawned process and monitor it.
+    test "stops a plug that exceeds the memory limit" do
+      conn = Plug.Test.conn(:get, "/test")
+
+      assert {:error, :memory_exceeded} =
+               Sandbox.execute_plug(MemoryHogPlug, conn, max_heap_size: 100_000)
+    end
+
+    test "sends the response from the calling process, running before_send there" do
       test_pid = self()
 
-      {pid, ref} =
-        spawn_monitor(fn ->
-          result = Sandbox.execute_plug(SlowPlug, conn, timeout: 50)
-          send(test_pid, {:plug_result, result})
+      conn =
+        :get
+        |> Plug.Test.conn("/test")
+        |> Plug.Conn.register_before_send(fn conn ->
+          send(test_pid, {:before_send, self()})
+          conn
         end)
 
-      # Either we get a result (if catch works) or the process dies (killed by watchdog)
-      receive do
-        {:plug_result, result} ->
-          assert result == {:error, :timeout}
+      assert {:ok, %{state: :sent}} = Sandbox.execute_plug(NormalPlug, conn)
+      assert_received {:before_send, ^test_pid}
+      refute_received {:before_send, _other_pid}
+    end
 
-        {:DOWN, ^ref, :process, ^pid, reason} ->
-          # Process was killed by watchdog — this IS the timeout behavior
-          assert reason == :killed
-      after
-        500 ->
-          flunk("Timed out waiting for plug execution")
-      end
+    test "keeps headers and assigns set by the plug" do
+      conn = :get |> Plug.Test.conn("/test") |> Plug.Conn.put_resp_header("x-outer", "1")
+
+      assert {:ok, result} = Sandbox.execute_plug(HeaderPlug, conn)
+      assert Plug.Conn.get_resp_header(result, "x-outer") == ["1"]
+      assert Plug.Conn.get_resp_header(result, "x-inner") == ["2"]
+      assert result.assigns.handler_error == "detail"
+      assert result.status == 422
+    end
+
+    test "returns an error when the plug sends no response" do
+      conn = Plug.Test.conn(:get, "/test")
+      assert {:error, {:runtime, :no_response}} = Sandbox.execute_plug(SilentPlug, conn)
     end
   end
 end

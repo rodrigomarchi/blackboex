@@ -136,7 +136,7 @@ live_session :org_scoped,
   ]
 ```
 
-Routes: org dashboard, billing, settings, members, project list.
+Routes: org dashboard (`/orgs/:org_slug`), settings, members, project list.
 
 ---
 

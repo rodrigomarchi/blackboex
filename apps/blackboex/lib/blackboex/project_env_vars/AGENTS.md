@@ -6,7 +6,7 @@ previous `FlowSecrets` context (which was organization-scoped, flow-only).
 ## Purpose
 
 - **Env Vars (`kind="env"`)**: key/value pairs injected into every runtime
-  for a project — API invocations (`conn.assigns.env`), Playground executions
+  for a project — API invocations (`conn.assigns.env`, not yet readable by handlers), Playground executions
   (`env` binding), Flow node execution (`env` binding + `{{env.NAME}}`
   interpolation in HttpRequest/etc).
 - **LLM Keys (`kind="llm_anthropic"`)**: per-project Anthropic API key.
@@ -61,7 +61,7 @@ Other providers (`:openai`, etc.) return `{:error, :provider_not_supported}`.
 
 | Runtime | Injection point | Exposure to user code |
 |---------|-----------------|-----------------------|
-| API | `DynamicApiRouter` → `assign(conn, :env, map)` | `conn.assigns.env["KEY"]` |
+| API | `DynamicApiRouter` → `assign(conn, :env, map)` | Known gap: handlers receive only the params, so they cannot read it yet (see `code_gen/AGENTS.md`) |
 | Playground | `Playgrounds.Executor.execute/3` | `env` binding in `Code.eval_quoted` |
 | Flow — ElixirCode | `FlowExecutor` context → step bindings | `env` binding alongside `input`, `state` |
 | Flow — HttpRequest/etc. | `EnvResolver.resolve/2` (pre-parse) | `{{env.NAME}}` placeholder in strings |

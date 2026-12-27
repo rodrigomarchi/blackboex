@@ -1,188 +1,177 @@
 # Architecture Reference
 
+How the main parts of Blackboex fit together. Function-level APIs live in the
+`AGENTS.md` of each directory; this file covers the flows that cross them.
+
 ## Context Dependency Diagram
 
 ```mermaid
 graph TD
-    Agent["Agent<br/>(AI Orchestration)"]
-    CodeGen["CodeGen<br/>(Compilation)"]
-    LLM["LLM<br/>(Model Interface)"]
-    Conversations["Conversations<br/>(Event Sourcing)"]
-    Apis["Apis<br/>(Core Entity)"]
-    Testing["Testing<br/>(Test Framework)"]
-    Docs["Docs<br/>(Doc Generation)"]
-    Billing["Billing<br/>(Stripe)"]
-    Accounts["Accounts<br/>(Users/Auth)"]
-    Organizations["Organizations<br/>(Multi-tenant)"]
-    Audit["Audit<br/>(Change Tracking)"]
-    Policy["Policy<br/>(Authorization)"]
+    Facades["Agent / FlowAgent / PageAgent / PlaygroundAgent<br/>(facade per artifact)"]
+    Agents["Agents<br/>(shared agent runtime)"]
+    AgentConversations["AgentConversations<br/>(conversations, runs, events)"]
+    Plans["Plans<br/>(plan before implementing)"]
+    Proposals["ArtifactProposals<br/>(draft, review, accept)"]
+    LLM["LLM<br/>(model interface)"]
+    Apis["Apis<br/>(core entity)"]
+    Flows["Flows"]
+    Pages["Pages"]
+    Playgrounds["Playgrounds"]
+    FlowExecutor["FlowExecutor / FlowExecutions<br/>(run flows)"]
+    CodeGen["CodeGen<br/>(compile, lint, sandbox)"]
+    Testing["Testing"]
+    Docs["Docs"]
+    EnvVars["ProjectEnvVars<br/>(env vars, LLM keys)"]
+    Accounts["Accounts"]
+    Organizations["Organizations"]
+    Projects["Projects"]
 
-    Agent --> CodeGen
-    Agent --> LLM
-    Agent --> Conversations
-    Agent --> Apis
-    Agent --> Testing
-    Agent --> Docs
-    CodeGen --> LLM
-    CodeGen --> Billing
-    Apis --> Billing
+    Facades --> Agents
+    Agents --> AgentConversations
+    Agents --> Plans
+    Agents --> Proposals
+    Agents --> LLM
+    Agents --> CodeGen
+    Agents --> Testing
+    Agents --> Docs
+    Proposals --> Apis
+    Proposals --> Flows
+    Proposals --> Pages
+    Proposals --> Playgrounds
     Apis --> CodeGen
-    Apis --> Audit
-    Apis --> Organizations
-    Billing --> Audit
-    Billing --> Organizations
+    CodeGen --> LLM
+    LLM --> EnvVars
+    FlowExecutor --> Flows
+    FlowExecutor --> EnvVars
     Accounts --> Organizations
+    Organizations --> Projects
 ```
 
-## Data Flow 1: Agent Generation
+`Policy`, `Audit` and `Telemetry` are used across contexts and are left out.
+
+## Data Flow 1: Agent Run
+
+All four artifacts (API, flow, page, playground) use the same runtime. Only the
+adapter in `Blackboex.Agents.Adapters.*` changes.
 
 ```
-User types description in ChatPanel LiveView
+User sends a message in an editor LiveView
   │
-  ├─ handle_event("send_message", ...) in ApiLive.Edit
-  │    └─ Apis.start_agent_generation(api, description, user_id)
-  │         └─ Oban.insert(KickoffWorker.new(%{api_id, description, user_id}))
+  ├─ Agent.start_edit/3 (or FlowAgent / PageAgent / PlaygroundAgent .start/3)
+  │    └─ Agents.Engine.start/5 — validate message, authorize through the adapter
+  │         └─ Oban: Agents.KickoffWorker (queue :agents)
   │
   ├─ KickoffWorker.perform/1
-  │    ├─ Conversations.get_or_create_conversation(api_id, org_id)
-  │    ├─ Conversations.create_run(%{conversation_id, type: "generation", ...})
-  │    ├─ Conversations.append_event(%{run_id, type: "user_message", content: description})
-  │    └─ Agent.Session.start(%{run_id, api_id, ...})
+  │    ├─ AgentConversations.get_or_create_active_conversation/1
+  │    ├─ AgentConversations.create_run/1 + first :user_message event
+  │    ├─ broadcast {:agent_run_started, ...} on the subject topic
+  │    └─ start Agents.Session (one GenServer per run)
   │
-  ├─ Session GenServer (or CodePipeline)
-  │    ├─ Check LLM.CircuitBreaker.allow?(:anthropic)
-  │    ├─ Build prompts and stream the LLM response (LLM.ReqLLMClient)
-  │    ├─ Task.async_nolink(fn -> ChainRunner.run_chain(state) end)
-  │    │
-  │    ├─ [Loop] LLM calls tool → callback persists Event → PubSub broadcast
-  │    │    ├─ compile_code → CodeGen.Compiler.compile/2
-  │    │    ├─ format_code → CodeGen.Linter.auto_format/1
-  │    │    ├─ lint_code → CodeGen.Linter.run_all/1
-  │    │    ├─ generate_tests → Testing.TestGenerator.generate_tests/2
-  │    │    ├─ run_tests → Testing.TestRunner.run/2
-  │    │    └─ submit_code → saves final code, creates ApiVersion
-  │    │
-  │    ├─ Guardrails checked after each tool (iterations, cost, time, loops)
-  │    └─ On complete: Conversations.complete_run/2, PubSub broadcast
+  ├─ Agents.Session
+  │    ├─ LLM.CircuitBreaker.allow?(:anthropic)
+  │    └─ Agents.ChainRunner in a supervised Task, killed on timeout
+  │         ├─ plan mode:   adapter.plan_pipeline/3 → draft Plan, artifact untouched
+  │         └─ direct mode: adapter.run_pipeline/3  → adapter.apply_result/2
+  │              └─ API: Agent.CodePipeline (generate, format, compile, lint, test,
+  │                 with fix loops and token/cost/time guardrails)
   │
-  └─ LiveView receives PubSub messages
-       ├─ {:event_appended, event} → update timeline
-       ├─ {:run_completed, run} → show results
-       └─ {:api_updated, api} → refresh editor
+  ├─ On success → pending ArtifactProposal (none when the flow agent only explains)
+  └─ LiveView
+       ├─ {:agent_run_completed, %{run_id, result}} → shows the draft for review
+       └─ {:agent_run_failed, %{run_id, reason}}    → shows a generic error
+
+User reviews the draft
+  ├─ ArtifactProposals.accept_proposal/3 → the only step that changes the artifact
+  └─ ArtifactProposals.reject_proposal/3 → artifact stays as it was
 ```
+
+PubSub topics and messages are defined in `Blackboex.Agents.Topics`; see
+`apps/blackboex/lib/blackboex/agents/AGENTS.md`.
 
 ## Data Flow 2: API Invocation
 
 ```
-HTTP POST /api/org-slug/api-slug/endpoint
+HTTP /api/:org_slug/:project_slug/:api_slug/*     (legacy: /api/:org_slug/:api_slug/*)
   │
-  ├─ DynamicApiRouter (Plug)
-  │    ├─ Parse path: extract org_slug, api_slug, endpoint
-  │    ├─ Lookup Api by slug (must be status: "published")
+  ├─ BlackboexWeb.Plugs.DynamicApiRouter
+  │    ├─ Resolve the compiled module
+  │    │    ├─ Apis.Registry (ETS)
+  │    │    └─ Fallback: compile from the database and register
+  │    │         (only status "compiled" or "published"; anything else → 404)
+  │    ├─ docs | openapi.json | openapi.yaml → ApiDocsPlug, stops here
   │    │
-  │    ├─ ApiAuth plug
-  │    │    ├─ Extract key from: Authorization Bearer, X-Api-Key header, ?api_key param
-  │    │    ├─ SHA-256 hash the key
-  │    │    ├─ Fetch ApiKey by key_prefix (first 8 chars)
-  │    │    ├─ Plug.Crypto.secure_compare(stored_hash, computed_hash)
-  │    │    ├─ Check: not expired, not revoked, belongs to this API
-  │    │    └─ Assign :api_key to conn
+  │    ├─ Rate limit before auth: 100/min per IP, 1000/min per API → 429
+  │    │    (compiled but not published: 20/min per IP only, and no auth)
+  │    ├─ ApiAuth: Authorization: Bearer or X-API-Key → 401
+  │    ├─ Rate limit per API key: api_key.rate_limit, default 60/min → 429
   │    │
-  │    ├─ RateLimiter plug
-  │    │    ├─ Check per-IP: 100/min
-  │    │    ├─ Check per-key: api_key.rate_limit/min (default 60)
-  │    │    ├─ Check per-API: 1000/min
-  │    │    └─ 429 Too Many Requests if exceeded
+  │    ├─ ProjectEnvVars.load_runtime_map/1 → conn.assigns.env
+  │    ├─ CodeGen.Sandbox.execute_plug/3
+  │    │    ├─ runs the module in its own process, with heap and 30 s limits
+  │    │    ├─ the module writes its response to memory (BufferedConnAdapter)
+  │    │    └─ the request process sends that response to the client
+  │    │         (timeout → 504, memory → 503, exception → 500)
   │    │
-  │    ├─ Billing.Enforcement.check(:api_invocation, org)
-  │    │    └─ {:error, :limit_exceeded} → 402 Payment Required
-  │    │
-  │    ├─ Resolve compiled module
-  │    │    ├─ Try Apis.Registry (in-memory)
-  │    │    └─ Fallback: compile from DB, register in Registry
-  │    │
-  │    ├─ Execute in sandbox
-  │    │    ├─ Process.flag(:max_heap_size, 20MB)
-  │    │    ├─ Call module.handle(params) with timeout
-  │    │    └─ Return JSON response
-  │    │
-  │    ├─ Log InvocationLog (async via Task.Supervisor)
-  │    └─ Record UsageEvent for billing
+  │    └─ Telemetry event + Apis.Analytics.log_invocation/1
   │
-  └─ JSON response to client
+  └─ JSON response
 ```
 
-## Data Flow 3: Billing Lifecycle
+## Data Flow 3: Flow Execution
 
 ```
-User clicks "Upgrade to Pro"
-  │
-  ├─ BillingLive.Plans handle_event("checkout", %{"plan" => "pro"})
-  │    └─ Billing.create_checkout_session(org, "pro", success_url, cancel_url)
-  │         └─ StripeClient.create_checkout_session(%{...})
-  │              └─ Redirect to Stripe Checkout page
-  │
-  ├─ Stripe completes checkout, fires webhook
-  │    ├─ POST /webhooks/stripe
-  │    ├─ WebhookController: verify signature via Stripe.Webhook.construct_event
-  │    ├─ Check ProcessedEvent: already handled? → 200 OK, skip
-  │    ├─ WebhookHandler.handle(event)
-  │    │    ├─ "checkout.session.completed" → create Subscription
-  │    │    ├─ "customer.subscription.updated" → update Subscription
-  │    │    ├─ "customer.subscription.deleted" → cancel Subscription
-  │    │    └─ "invoice.payment_failed" → mark past_due
-  │    ├─ Billing.create_or_update_subscription(attrs) — upsert
-  │    ├─ Mark ProcessedEvent as handled
-  │    └─ Return 200 OK
-  │
-  ├─ Enforcement gates (real-time)
-  │    ├─ Apis.create_api/1 → Enforcement.check(:create_api, org)
-  │    ├─ Agent.CodePipeline → Enforcement.check(:llm_generation, org)
-  │    └─ DynamicApiRouter → Enforcement.check(:api_invocation, org)
-  │
-  └─ Usage aggregation (async)
-       ├─ UsageAggregationWorker runs daily via Oban cron
-       ├─ Groups UsageEvents by org_id for previous day
-       ├─ Upserts DailyUsage records (idempotent)
-       └─ DailyUsage powers: dashboard charts, billing portal, analytics
+POST /webhooks/flows/:org_id/:project_id/:flow_slug
+  ├─ sync flow  → FlowExecutor.execute_sync/2 → response in the same request
+  ├─ async flow → FlowExecutor.execute_async/2 → Oban: Workers.FlowExecutionWorker
+  └─ halted flow → POST .../executions/:execution_id/resume/:event_type
 ```
 
 ## Supervision Tree
 
+Children in start order.
+
 ```
 Blackboex.Application
-  ├─ Blackboex.Repo (Ecto)
-  ├─ {Oban, @oban_config}
-  ├─ Blackboex.LLM.CircuitBreaker (per provider)
+  ├─ Blackboex.Vault                      (before Repo: encrypted fields need it)
+  ├─ Blackboex.PromEx
+  ├─ Blackboex.Repo
+  ├─ Oban
+  ├─ DNSCluster
+  ├─ Phoenix.PubSub                       (Blackboex.PubSub)
+  ├─ Task.Supervisor                      (Blackboex.TaskSupervisor)
+  ├─ Task.Supervisor                      (Blackboex.SandboxTaskSupervisor)
+  ├─ Task.Supervisor                      (Blackboex.LoggingSupervisor, max 1000)
   ├─ Blackboex.Apis.Registry
-  ├─ {Phoenix.PubSub, name: Blackboex.PubSub}
-  └─ {Task.Supervisor, name: Blackboex.TaskSupervisor, max_children: 1000}
+  ├─ Blackboex.LLM.CircuitBreaker
+  ├─ Registry                             (Blackboex.Agents.SessionRegistry)
+  └─ DynamicSupervisor                    (Blackboex.Agents.SessionSupervisor, max 200)
 
 BlackboexWeb.Application
-  ├─ BlackboexWeb.Endpoint
+  ├─ TwMerge.Cache
+  ├─ BlackboexWeb.PromEx
+  ├─ BlackboexWeb.Telemetry
   ├─ BlackboexWeb.RateLimiterBackend
   ├─ BlackboexWeb.BeamMonitor
-  └─ BlackboexWeb.PromEx
+  ├─ BlackboexWeb.SetupTokens
+  └─ BlackboexWeb.Endpoint
 ```
 
 ## Oban Configuration
 
-| Worker | Queue (concurrency) | Schedule | Timeout | Max Attempts |
-|--------|-------------------|----------|---------|--------------|
-| KickoffWorker | generation (3) | On-demand | 7 min | 2 |
-| RecoveryWorker | generation (3) | */2 * * * * | — | 1 |
-| UsageAggregationWorker | billing (10) | On-demand | — | 3 |
-| MetricRollupWorker | analytics (5) | 0 * * * * (hourly) | — | 3 |
+| Worker | Queue (concurrency) | Schedule | Max attempts |
+|--------|---------------------|----------|--------------|
+| `Blackboex.Agents.KickoffWorker` | agents (10) | On demand | 1 |
+| `Blackboex.Workers.FlowExecutionWorker` | flows (5) | On demand | 3 |
+| `Blackboex.Apis.MetricRollupWorker` | analytics (5) | Hourly (`0 * * * *`) | 3 |
 
 ## System Invariants
 
-1. **Domain purity** — `apps/blackboex` has zero Phoenix dependencies
-2. **Scope threading** — every authenticated operation receives `%Scope{user, organization, membership}`
-3. **Event sourcing** — Conversations are append-only: Events never updated or deleted
-4. **Billing gates** — no expensive operation (create_api, llm_generation) without Enforcement.check
-5. **Advisory locks** — `pg_advisory_xact_lock` on API creation prevents duplicate slugs
-6. **Circuit breaker** — LLM calls gated by CircuitBreaker.allow?/1 (5 failures in 60s → open)
-7. **Sandbox isolation** — user code always runs with heap + timeout limits
-8. **Audit trail** — all admin and billing operations logged via Audit.log/2 + ExAudit
-9. **Idempotent webhooks** — check-process-mark order, never mark before processing
-10. **Constant-time secret comparison** — `Plug.Crypto.secure_compare/2` for all secret matching
+1. **Domain purity** — `apps/blackboex` does not depend on Phoenix (only on `phoenix_pubsub`)
+2. **Scope threading** — authenticated operations receive a `%Scope{}` with user, organization and project
+3. **Append-only history** — `AgentEvent` rows are never updated or deleted
+4. **Review before apply** — agent output changes an artifact only through `ArtifactProposals.accept_proposal/3`
+5. **Advisory locks** — `pg_advisory_xact_lock` serializes API and flow creation per organization
+6. **Circuit breaker** — 5 LLM failures in 60 s open it; it retries after 30 s and closes after 2 successes
+7. **Sandbox isolation** — user code runs in its own process, with heap and time limits
+8. **Constant-time comparison** — `Plug.Crypto.secure_compare/2` for every secret
+9. **Tenant coherence** — composite foreign keys keep `project_id` and `organization_id` consistent

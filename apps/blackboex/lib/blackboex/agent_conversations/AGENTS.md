@@ -2,7 +2,7 @@
 
 The unified conversation model replacing the per-agent tables
 (`conversations`/`runs`/`events` + the `page_`/`flow_`/`playground_`
-variants). Built by the agent-unification plan (`docs/plans/agent-and-data-model-unification.md`).
+variants).
 
 > Status: COMPLETE. The api/flow/page/playground families persist here and run
 > on the unified `Blackboex.Agents` runtime. The project-level agent was removed.

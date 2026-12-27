@@ -485,6 +485,27 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       assert json_response(conn, 401)["error"] == "Invalid API key"
     end
 
+    test "enforces the rate limit configured on the API key", %{conn: conn, org: org, user: user} do
+      {api, module} = create_and_compile_api(org, user, %{slug: "limited", name: "Limited"})
+      {:ok, api} = Apis.update_api(api, %{status: "published", requires_auth: true})
+
+      Registry.register(api.id, module, org_slug: org.slug, slug: api.slug, requires_auth: true)
+      {plain_key, _api_key} = api_key_fixture(api, %{rate_limit: 1})
+
+      call = fn ->
+        conn
+        |> put_req_header("content-type", "application/json")
+        |> put_req_header("authorization", "Bearer #{plain_key}")
+        |> post("/api/testorg/limited", Jason.encode!(%{"a" => 1, "b" => 2}))
+      end
+
+      assert json_response(call.(), 200)
+
+      denied = call.()
+      assert %{"error" => "Rate limit exceeded"} = json_response(denied, 429)
+      assert [_seconds] = get_resp_header(denied, "retry-after")
+    end
+
     test "returns 200 for published API with valid API key", %{
       conn: conn,
       org: org,

@@ -11,10 +11,7 @@ org_name = System.fetch_env!("E2E_ORG_NAME")
 project_name = System.fetch_env!("E2E_PROJECT_NAME")
 
 unless Settings.setup_completed?() do
-  Settings.mark_setup_completed!(%{
-    app_name: "Blackboex E2E",
-    public_url: "http://localhost:4003"
-  })
+  Settings.mark_setup_completed!()
 end
 
 {:ok, user} = Accounts.register_user(%{email: email}, materialize: false)

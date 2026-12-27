@@ -1,8 +1,53 @@
 # Blackboex
 
-**Describe an API in natural language. Blackboex generates, compiles, tests, and publishes it as a live HTTP endpoint.**
+**Open-source, self-hosted automation platform built with Elixir. An alternative to n8n where every step can be real code.**
 
-Blackboex is an open-source platform built with Elixir/Phoenix where users create AI-powered APIs through a visual editor or natural language descriptions. An AI agent handles code generation, validation, and deployment — no boilerplate required.
+Build workflows in a visual editor, turn a description into a live HTTP API, and keep scripts and docs next to them. Blackboex runs on your own server with your own AI key. There are no plans, usage limits or paid features.
+
+## Install
+
+You need Docker with Compose 2.24 or newer.
+
+```bash
+git clone https://github.com/rodrigomarchi/blackboex.git
+cd blackboex
+docker compose up -d
+```
+
+The first run builds the image, which takes a few minutes. Then open http://localhost:4000 and create your account.
+
+To use the AI features, add an Anthropic API key in the project's integrations. Everything else works without one.
+
+### Settings
+
+No setting is required. To change one, copy [`.env.example`](.env.example) to `.env`, edit it and run `docker compose up -d` again.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `APP_URL` | `http://localhost:4000` | Public address, used in links |
+| `PORT` | `4000` | Port published on the host |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM` | none | Email. Without it, you share invitations as links |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | none | OpenTelemetry collector that receives traces |
+
+To serve it on a domain, set `APP_URL=https://your-domain` and put a reverse proxy that terminates TLS (Caddy, nginx, Traefik) in front of the port. The proxy must support WebSockets and send `x-forwarded-proto`.
+
+### Update
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+Database migrations run when the app starts.
+
+### Back up
+
+Back up both volumes: the database and `data`, which holds the generated encryption key. Without that key, the API keys saved in the database cannot be read.
+
+```bash
+docker compose exec db pg_dump -U blackboex blackboex > blackboex.sql
+docker compose exec app cat /data/secrets.env > secrets.env
+```
 
 ## Features
 
@@ -22,49 +67,18 @@ Blackboex is an open-source platform built with Elixir/Phoenix where users creat
 | Database | PostgreSQL 16+ via Ecto |
 | AI | ReqLLM + Anthropic Claude (per-project keys) |
 | Jobs | Oban |
-| Frontend | Tailwind CSS + esbuild (no npm for builds) |
+| Frontend | Tailwind CSS + esbuild |
 | Components | shadcn-style components |
 | HTTP server | Bandit |
 
-## Prerequisites
+## Development
 
-- Elixir 1.20+, OTP 29+ and Node.js 26+ — exact versions in `.tool-versions` ([install via asdf](https://asdf-vm.com) or [mise](https://mise.jdx.dev))
-- PostgreSQL 16+
-- Docker (for the local dev stack via `make docker.up`)
-
-## Quick Start
+You need Docker and the Elixir, Erlang and Node.js versions in `.tool-versions` ([asdf](https://asdf-vm.com) or [mise](https://mise.jdx.dev) install them).
 
 ```bash
-# 1. Clone
-git clone https://github.com/rodrigomarchi/blackboex.git
-cd blackboex
-
-# 2. Copy and fill environment variables
-cp .env.example .env
-# Edit .env — at minimum set SECRET_KEY_BASE, CLOAK_KEY, MAILER_API_KEY
-
-# 3. First-time setup (Docker + deps + DB)
-make setup
-
-# 4. Start the dev server
-make server
-# → http://localhost:4000
+make setup     # databases in Docker, dependencies, migrations
+make server    # http://localhost:4000
 ```
-
-## Environment Variables
-
-All configuration is via environment variables. See [`.env.example`](.env.example) for the full list with descriptions.
-
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `DATABASE_URL` | Yes | PostgreSQL connection string |
-| `SECRET_KEY_BASE` | Yes | Phoenix secret (`mix phx.gen.secret`) |
-| `PHX_HOST` | Yes | Public hostname |
-| `CLOAK_KEY` | Yes | Encryption key (`mix cloak.gen.key AES.GCM`) |
-| `MAILER_API_KEY` | Yes | Email API key (Resend / Mailgun) |
-| `PORT` | No | HTTP port (default: `4000`) |
-| `PLAYGROUND_BASE_URL` | No | Sandbox base URL |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | No | OTLP endpoint (default: `http://localhost:4318`) |
 
 ## Common Commands
 
@@ -79,7 +93,7 @@ make db.reset        # Drop + create + migrate + seed
 make routes          # List all routes
 make iex             # Interactive console
 
-make docker.up       # Start PostgreSQL + observability stack
+make docker.up       # Start the development databases
 make docker.down     # Stop Docker services
 ```
 

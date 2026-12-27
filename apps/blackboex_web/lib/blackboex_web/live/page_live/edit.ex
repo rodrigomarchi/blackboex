@@ -672,9 +672,6 @@ defmodule BlackboexWeb.PageLive.Edit do
   defp apply_send_chat_error(socket, :message_too_long),
     do: {:noreply, put_flash(socket, :error, "Message is too long. Shorten it and try again.")}
 
-  defp apply_send_chat_error(socket, :limit_exceeded),
-    do: {:noreply, put_flash(socket, :error, "Plan generation limit reached.")}
-
   defp apply_send_chat_error(socket, :agent_busy),
     do:
       {:noreply,

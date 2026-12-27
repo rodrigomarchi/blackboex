@@ -1,3 +1,6 @@
+# Databases for development and tests (`make docker.up`)
+name: blackboex
+
 services:
   db:
     image: postgres:16-alpine

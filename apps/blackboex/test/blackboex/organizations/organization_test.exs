@@ -50,7 +50,6 @@ defmodule Blackboex.Organizations.OrganizationTest do
       changeset = Organization.changeset(%Organization{}, %{name: "My Org"})
       # plan default is set in schema, not changeset
       org = Ecto.Changeset.apply_changes(changeset)
-      assert org.plan == :free
     end
   end
 end

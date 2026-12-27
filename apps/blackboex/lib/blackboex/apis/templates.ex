@@ -83,7 +83,6 @@ defmodule Blackboex.Apis.Templates do
   @spec create_api_with_files(map()) ::
           {:ok, Apis.Api.t()}
           | {:error, Ecto.Changeset.t()}
-          | {:error, :limit_exceeded, map()}
   def create_api_with_files(attrs) do
     case Apis.create_api(attrs) do
       {:ok, api} ->
@@ -130,7 +129,6 @@ defmodule Blackboex.Apis.Templates do
           {:ok, Apis.Api.t()}
           | {:error, :template_not_found}
           | {:error, Ecto.Changeset.t()}
-          | {:error, :limit_exceeded, map()}
   def create_api_from_template(attrs, template_id) do
     case get(template_id) do
       nil ->

@@ -36,7 +36,6 @@ defmodule Blackboex.PageAgent.ContentPipeline do
           project_id: Ecto.UUID.t() | nil,
           organization_id: Ecto.UUID.t() | nil,
           user_id: integer() | String.t() | nil,
-          plan: atom() | nil,
           api_key: String.t() | nil
         ]
 

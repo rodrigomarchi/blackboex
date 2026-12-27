@@ -4,13 +4,10 @@ defmodule Blackboex.Organizations.OrgInvitationNotifier do
 
   alias Blackboex.Mailer
   alias Blackboex.Organizations.Invitation
-  alias Blackboex.Settings
 
   @spec deliver_invitation(Invitation.t(), String.t()) ::
           {:ok, Swoosh.Email.t()} | {:error, term()}
-  def deliver_invitation(%Invitation{} = invitation, raw_token) when is_binary(raw_token) do
-    accept_url = "#{base_url()}/invitations/#{raw_token}"
-
+  def deliver_invitation(%Invitation{} = invitation, accept_url) when is_binary(accept_url) do
     body = """
     You have been invited to join an organization on Blackboex.
 
@@ -24,19 +21,12 @@ defmodule Blackboex.Organizations.OrgInvitationNotifier do
     email =
       new()
       |> to(invitation.email)
-      |> from({"Blackboex", "contact@example.com"})
+      |> from(Mailer.from())
       |> subject("You've been invited to Blackboex")
       |> text_body(body)
 
     with {:ok, _meta} <- Mailer.deliver(email) do
       {:ok, email}
-    end
-  end
-
-  defp base_url do
-    case Settings.get_settings() do
-      %{public_url: url} when is_binary(url) and url != "" -> url
-      _ -> "http://localhost:4000"
     end
   end
 end

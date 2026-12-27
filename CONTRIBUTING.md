@@ -5,16 +5,14 @@ This guide covers setup, development workflow, and how to submit a pull request.
 ## Prerequisites
 
 - Elixir 1.20+, OTP 29+ and Node.js 26+ (exact versions in `.tool-versions`)
-- PostgreSQL 16+
-- Docker (for the local dev stack)
+- Docker (runs the development databases)
 
 ## Setup
 
 ```bash
 git clone https://github.com/rodrigomarchi/blackboex.git
 cd blackboex
-cp .env.example .env   # Fill in at least SECRET_KEY_BASE, CLOAK_KEY, MAILER_API_KEY
-make setup             # Docker + deps + DB
+make setup             # databases in Docker, dependencies, migrations
 make server            # → http://localhost:4000
 ```
 

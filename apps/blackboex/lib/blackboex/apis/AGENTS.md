@@ -61,7 +61,7 @@ draft ──→ compiled ──→ published ──→ compiled  (unpublish)
 
 ```elixir
 # Core CRUD
-create_api(map()) :: {:ok, Api.t()} | {:error, Ecto.Changeset.t()} | {:error, :limit_exceeded, map()}
+create_api(map()) :: {:ok, Api.t()} | {:error, Ecto.Changeset.t()}
 list_apis(org_id) :: [Api.t()]
 list_apis_for_project(project_id) :: [Api.t()]                        # ordered by inserted_at DESC
 list_for_project(project_id, opts \\ []) :: [Api.t()]                 # ordered by name ASC; accepts :limit (default 50)

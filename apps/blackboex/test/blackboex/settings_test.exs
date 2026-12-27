@@ -16,20 +16,14 @@ defmodule Blackboex.SettingsTest do
       refute Settings.setup_completed?()
     end
 
-    test "returns true after mark_setup_completed!/1" do
-      Settings.mark_setup_completed!(%{
-        app_name: "Blackboex",
-        public_url: "http://localhost:4000"
-      })
+    test "returns true after mark_setup_completed!/0" do
+      Settings.mark_setup_completed!()
 
       assert Settings.setup_completed?()
     end
 
     test "uses :persistent_term cache (does not re-query DB)" do
-      Settings.mark_setup_completed!(%{
-        app_name: "Blackboex",
-        public_url: "http://localhost:4000"
-      })
+      Settings.mark_setup_completed!()
 
       assert Settings.setup_completed?()
 
@@ -45,58 +39,29 @@ defmodule Blackboex.SettingsTest do
     end
   end
 
-  describe "mark_setup_completed!/1" do
-    test "inserts singleton with given app_name and public_url and sets setup_completed_at" do
+  describe "mark_setup_completed!/0" do
+    test "inserts the singleton and sets setup_completed_at" do
       settings =
-        Settings.mark_setup_completed!(%{
-          app_name: "Blackboex",
-          public_url: "http://localhost:4000"
-        })
+        Settings.mark_setup_completed!()
 
       assert settings.id == 1
-      assert settings.app_name == "Blackboex"
-      assert settings.public_url == "http://localhost:4000"
       assert %DateTime{} = settings.setup_completed_at
     end
 
     test "raises when called twice (singleton constraint)" do
-      Settings.mark_setup_completed!(%{
-        app_name: "Blackboex",
-        public_url: "http://localhost:4000"
-      })
+      Settings.mark_setup_completed!()
 
       assert_raise Ecto.ConstraintError, fn ->
-        Settings.mark_setup_completed!(%{
-          app_name: "Other",
-          public_url: "http://localhost:4001"
-        })
+        Settings.mark_setup_completed!()
       end
     end
 
     test "invalidates cache so subsequent setup_completed?/0 reflects new state" do
       refute Settings.setup_completed?()
 
-      Settings.mark_setup_completed!(%{
-        app_name: "Blackboex",
-        public_url: "http://localhost:4000"
-      })
+      Settings.mark_setup_completed!()
 
       assert Settings.setup_completed?()
-    end
-  end
-
-  describe "get_settings/0" do
-    test "returns nil before setup" do
-      assert Settings.get_settings() == nil
-    end
-
-    test "returns the singleton struct after setup" do
-      Settings.mark_setup_completed!(%{
-        app_name: "Blackboex",
-        public_url: "http://localhost:4000"
-      })
-
-      assert %InstanceSetting{id: 1, app_name: "Blackboex"} = Settings.get_settings()
     end
   end
 end

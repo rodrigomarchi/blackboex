@@ -3,13 +3,12 @@ defmodule Blackboex.LLM.Operation do
   Guarded execution path for LLM operations.
 
   This module owns the common operational guardrails around provider calls:
-  circuit breaker checks/recording, aggregate rate limiting, usage persistence,
-  cost extraction, and stable metadata normalization.
+  circuit breaker checks/recording, usage persistence, cost extraction,
+  and stable metadata normalization.
   """
 
   alias Blackboex.LLM
   alias Blackboex.LLM.Config
-  alias Blackboex.LLM.RateLimiter
   alias Blackboex.LLM.Usage
   alias Blackboex.Telemetry.Events
 
@@ -28,7 +27,6 @@ defmodule Blackboex.LLM.Operation do
           required(:model) => String.t(),
           required(:operation) => String.t(),
           required(:organization_id) => Ecto.UUID.t(),
-          required(:plan) => atom(),
           required(:project_id) => Ecto.UUID.t(),
           required(:provider) => atom(),
           required(:user_id) => integer() | String.t()
@@ -41,7 +39,6 @@ defmodule Blackboex.LLM.Operation do
     :object_client,
     :operation,
     :organization_id,
-    :plan,
     :project_id,
     :provider,
     :structured_client,
@@ -51,13 +48,12 @@ defmodule Blackboex.LLM.Operation do
   ]
 
   @doc """
-  Executes a text generation call with circuit/rate/usage guardrails.
+  Executes a text generation call with circuit/usage guardrails.
   """
   @spec generate_text(String.t(), keyword()) :: {:ok, operation_result()} | {:error, term()}
   def generate_text(prompt, opts \\ []) when is_binary(prompt) and is_list(opts) do
     with {:ok, meta} <- build_metadata(opts),
          :ok <- allow_provider(meta.provider),
-         :ok <- check_rate(meta),
          {:ok, client, llm_opts} <- Config.resolve_client(opts) do
       provider_opts = build_provider_opts(llm_opts, opts, meta, include_model?: true)
 
@@ -69,13 +65,12 @@ defmodule Blackboex.LLM.Operation do
   end
 
   @doc """
-  Executes a streaming text generation call with circuit/rate/usage guardrails.
+  Executes a streaming text generation call with circuit/usage guardrails.
   """
   @spec stream_text(String.t(), keyword()) :: {:ok, operation_result()} | {:error, term()}
   def stream_text(prompt, opts \\ []) when is_binary(prompt) and is_list(opts) do
     with {:ok, meta} <- build_metadata(opts),
          :ok <- allow_provider(meta.provider),
-         :ok <- check_rate(meta),
          {:ok, client, llm_opts} <- Config.resolve_client(opts) do
       provider_opts = build_provider_opts(llm_opts, opts, meta, include_model?: true)
       callback = Keyword.get(opts, :token_callback)
@@ -88,14 +83,13 @@ defmodule Blackboex.LLM.Operation do
   end
 
   @doc """
-  Executes a structured object call with circuit/rate/usage guardrails.
+  Executes a structured object call with circuit/usage guardrails.
   """
   @spec generate_object(ReqLLM.Context.prompt(), keyword() | map() | Zoi.Type.t(), keyword()) ::
           {:ok, operation_result()} | {:error, term()}
   def generate_object(messages, schema, opts \\ []) when is_list(opts) do
     with {:ok, meta} <- build_metadata(opts),
          :ok <- allow_provider(meta.provider),
-         :ok <- check_rate(meta),
          {:ok, llm_opts} <- resolve_object_opts(opts) do
       provider_opts = build_provider_opts(llm_opts, opts, meta, include_model?: false)
 
@@ -119,7 +113,6 @@ defmodule Blackboex.LLM.Operation do
          model: model,
          operation: Keyword.get(opts, :operation, "llm_operation"),
          organization_id: organization_id,
-         plan: Keyword.get(opts, :plan, :free),
          project_id: project_id,
          provider: Keyword.get(opts, :provider) || provider_from_model(model),
          user_id: user_id
@@ -139,11 +132,6 @@ defmodule Blackboex.LLM.Operation do
   @spec allow_provider(atom()) :: :ok | {:error, :llm_circuit_open}
   defp allow_provider(provider) do
     if LLM.allow?(provider), do: :ok, else: {:error, :llm_circuit_open}
-  end
-
-  @spec check_rate(metadata()) :: :ok | {:error, :rate_limited}
-  defp check_rate(%{user_id: user_id, plan: plan}) do
-    RateLimiter.check_rate(to_string(user_id), plan)
   end
 
   @spec resolve_object_opts(keyword()) :: {:ok, keyword()} | {:error, :not_configured}

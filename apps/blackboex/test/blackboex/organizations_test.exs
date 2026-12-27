@@ -15,7 +15,6 @@ defmodule Blackboex.OrganizationsTest do
 
       assert org.name == "Test Org"
       assert org.slug == "test-org"
-      assert org.plan == :free
       assert mem.user_id == user.id
       assert mem.organization_id == org.id
       assert mem.role == :owner

@@ -12,7 +12,7 @@ defmodule Blackboex.Accounts.UserNotifier do
     email =
       new()
       |> to(recipient)
-      |> from({"Blackboex", "contact@example.com"})
+      |> from(Mailer.from())
       |> subject(subject)
       |> text_body(body)
 

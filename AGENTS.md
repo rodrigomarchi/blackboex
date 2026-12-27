@@ -137,7 +137,7 @@ Accounts ──→ Organizations ──→ Projects, Samples
 
 ## First-run Onboarding
 
-A first-run setup wizard at `/setup` (`apps/blackboex_web/lib/blackboex_web/live/setup_live.ex`) bootstraps the platform admin user, organization, and project on a fresh database. Until completed, the `BlackboexWeb.Plugs.RequireSetup` plug redirects browser traffic to `/setup`. Public registration (`/users/register`) has been removed; new users join via invitation links (`/invitations/:token`).
+A first-run setup form at `/setup` (`apps/blackboex_web/lib/blackboex_web/live/setup_live.ex`) bootstraps the platform admin user, organization, and project on a fresh database. Until completed, the `BlackboexWeb.Plugs.RequireSetup` plug redirects browser traffic to `/setup`. Public registration (`/users/register`) has been removed; new users join via invitation links (`/invitations/:token`).
 
 ## Key Data Flows
 

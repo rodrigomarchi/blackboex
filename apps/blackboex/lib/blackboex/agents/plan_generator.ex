@@ -61,12 +61,12 @@ defmodule Blackboex.Agents.PlanGenerator do
     ]
   ]
 
-  @spec generate(AgentRun.t(), spec(), keyword()) ::
+  @spec generate(AgentRun.t(), spec()) ::
           {:ok, Blackboex.Agents.Adapter.plan_result()} | {:error, term()}
-  def generate(%AgentRun{} = run, spec, opts \\ []) do
+  def generate(%AgentRun{} = run, spec) do
     messages = build_messages(spec)
 
-    case call_backend(run, messages, opts) do
+    case call_backend(run, messages) do
       {:ok, %{title: title, steps: steps} = backend} when is_binary(title) and is_list(steps) ->
         {:ok, build_result(title, steps, backend)}
 
@@ -80,7 +80,7 @@ defmodule Blackboex.Agents.PlanGenerator do
 
   # ── backend ────────────────────────────────────────────────────
 
-  defp call_backend(run, messages, opts) do
+  defp call_backend(run, messages) do
     case Application.get_env(:blackboex, :agent_plan_client) do
       fun when is_function(fun, 2) ->
         with {:ok, %{title: _, steps: _} = obj} <- fun.(run, messages) do
@@ -88,12 +88,12 @@ defmodule Blackboex.Agents.PlanGenerator do
         end
 
       _ ->
-        do_generate(run, messages, opts)
+        do_generate(run, messages)
     end
   end
 
-  defp do_generate(run, messages, opts) do
-    case LLM.generate_object(messages, @plan_schema, operation_opts(run, opts)) do
+  defp do_generate(run, messages) do
+    case LLM.generate_object(messages, @plan_schema, operation_opts(run)) do
       {:ok, %{object: object} = res} ->
         with {:ok, %{title: title, steps: steps}} <- validate_object(object) do
           {:ok,
@@ -114,7 +114,7 @@ defmodule Blackboex.Agents.PlanGenerator do
     end
   end
 
-  defp operation_opts(%AgentRun{} = run, opts) do
+  defp operation_opts(%AgentRun{} = run) do
     [
       model: Application.get_env(:blackboex, :llm_default_model, @default_model),
       operation: "agent_planner",
@@ -122,7 +122,6 @@ defmodule Blackboex.Agents.PlanGenerator do
       project_id: run.project_id,
       user_id: run.user_id,
       provider: :anthropic,
-      plan: opts[:plan] || :free,
       max_tokens: 2048,
       temperature: 0.2,
       provider_options: [anthropic_structured_output_mode: :tool_strict]

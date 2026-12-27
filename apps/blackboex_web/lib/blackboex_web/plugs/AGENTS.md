@@ -327,7 +327,7 @@ Env var values of 8 characters or more are redacted from errors. Error sanitizat
 | `serve_spec_yaml/4` | `openapi.yaml` | `text/yaml` | OpenAPI 3.x spec as YAML |
 | `serve_swagger_ui/4` | `docs` | `text/html` | Swagger UI page (CDN assets from unpkg.com) |
 
-The Swagger UI embeds a hard-coded spec URL of `/api/<org_slug>/<api_slug>/openapi.json`. The base URL for the spec is built from `conn.scheme`, `conn.host`, and `conn.port`.
+The Swagger UI embeds a hard-coded spec URL of `/api/<org_slug>/<api_slug>/openapi.json`. The base URL for the spec is the public URL of the instance (`APP_URL`).
 
 The `title` attribute in the Swagger UI HTML is escaped with a minimal HTML escaper (`&`, `<`, `>`, `"`) to prevent XSS.
 

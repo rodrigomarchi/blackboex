@@ -242,7 +242,7 @@ defmodule BlackboexWeb.Router do
     delete "/users/log-out", UserSessionController, :delete
   end
 
-  ## First-run setup wizard
+  ## First-run setup
 
   scope "/setup", BlackboexWeb do
     pipe_through :browser

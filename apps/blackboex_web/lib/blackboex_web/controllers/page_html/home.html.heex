@@ -5,20 +5,13 @@
     <div class="flex-1" />
     <nav class="hidden items-center gap-6 text-sm md:flex">
       <a href="#features" class="text-muted-foreground hover:text-foreground">Features</a>
-      <a href="#pricing" class="text-muted-foreground hover:text-foreground">Pricing</a>
     </nav>
     <div class="ml-6 flex items-center gap-3">
       <a
         href={~p"/users/log-in"}
-        class="text-sm font-medium text-muted-foreground hover:text-foreground"
-      >
-        Log in
-      </a>
-      <a
-        href={~p"/users/log-in"}
         class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
       >
-        Sign up free
+        Log in
       </a>
     </div>
   </div>
@@ -38,7 +31,7 @@
       href={~p"/users/log-in"}
       class="rounded-md bg-primary px-8 py-3 text-sm font-medium text-primary-foreground hover:bg-primary/90"
     >
-      Get started free
+      Get started
     </a>
     <a
       href="#how-it-works"
@@ -158,115 +151,6 @@
           Every published API gets an auto-generated public page with
           usage examples, curl commands, and OpenAPI spec.
         </p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<%!-- Pricing --%>
-<section id="pricing" class="border-t bg-card/50 py-20">
-  <div class="mx-auto max-w-6xl px-4">
-    <h2 class="text-center text-lg font-bold">Simple pricing</h2>
-    <p class="mx-auto mt-4 max-w-xl text-center text-muted-foreground">
-      Start free, scale as you grow.
-    </p>
-    <div class="mt-16 grid gap-8 md:grid-cols-3">
-      <div class="rounded-lg border bg-card p-8">
-        <h3 class="text-lg font-semibold">Free</h3>
-        <div class="mt-4">
-          <span class="text-4xl font-bold">$0</span>
-          <span class="text-muted-foreground">/month</span>
-        </div>
-        <ul class="mt-8 space-y-3 text-sm">
-          <li class="flex items-center gap-2">
-            <.icon name="hero-check" class="size-4 text-success" /> 10 APIs
-          </li>
-          <li class="flex items-center gap-2">
-            <.icon name="hero-check" class="size-4 text-success" /> 1,000 calls/day
-          </li>
-          <li class="flex items-center gap-2">
-            <.icon name="hero-check" class="size-4 text-success" /> 50 AI generations/month
-          </li>
-          <li class="flex items-center gap-2">
-            <.icon name="hero-check" class="size-4 text-success" /> Community support
-          </li>
-        </ul>
-        <a
-          href={~p"/users/log-in"}
-          class="mt-8 block rounded-md border py-2 text-center text-sm font-medium hover:bg-accent"
-        >
-          Get started
-        </a>
-      </div>
-
-      <div class="rounded-lg border-2 border-primary bg-card p-8">
-        <div class="flex items-center gap-2">
-          <h3 class="text-lg font-semibold">Pro</h3>
-          <span class="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-            Popular
-          </span>
-        </div>
-        <div class="mt-4">
-          <span class="text-4xl font-bold">$29</span>
-          <span class="text-muted-foreground">/month</span>
-        </div>
-        <ul class="mt-8 space-y-3 text-sm">
-          <li class="flex items-center gap-2">
-            <.icon name="hero-check" class="size-4 text-success" /> 50 APIs
-          </li>
-          <li class="flex items-center gap-2">
-            <.icon name="hero-check" class="size-4 text-success" /> 50,000 calls/day
-          </li>
-          <li class="flex items-center gap-2">
-            <.icon name="hero-check" class="size-4 text-success" /> 500 AI generations/month
-          </li>
-          <li class="flex items-center gap-2">
-            <.icon name="hero-check" class="size-4 text-success" /> Priority support
-          </li>
-          <li class="flex items-center gap-2">
-            <.icon name="hero-check" class="size-4 text-success" /> Custom domains
-          </li>
-        </ul>
-        <a
-          href={~p"/users/log-in"}
-          class="mt-8 block rounded-md bg-primary py-2 text-center text-sm font-medium text-primary-foreground hover:bg-primary/90"
-        >
-          Start free trial
-        </a>
-      </div>
-
-      <div class="rounded-lg border bg-card p-8">
-        <h3 class="text-lg font-semibold">Enterprise</h3>
-        <div class="mt-4">
-          <span class="text-4xl font-bold">$99</span>
-          <span class="text-muted-foreground">/month</span>
-        </div>
-        <ul class="mt-8 space-y-3 text-sm">
-          <li class="flex items-center gap-2">
-            <.icon name="hero-check" class="size-4 text-success" /> Unlimited APIs
-          </li>
-          <li class="flex items-center gap-2">
-            <.icon name="hero-check" class="size-4 text-success" /> Unlimited calls
-          </li>
-          <li class="flex items-center gap-2">
-            <.icon name="hero-check" class="size-4 text-success" /> Unlimited AI generations
-          </li>
-          <li class="flex items-center gap-2">
-            <.icon name="hero-check" class="size-4 text-success" /> Dedicated support
-          </li>
-          <li class="flex items-center gap-2">
-            <.icon name="hero-check" class="size-4 text-success" /> Custom domains
-          </li>
-          <li class="flex items-center gap-2">
-            <.icon name="hero-check" class="size-4 text-success" /> Collaborative editing
-          </li>
-        </ul>
-        <a
-          href={~p"/users/log-in"}
-          class="mt-8 block rounded-md border py-2 text-center text-sm font-medium hover:bg-accent"
-        >
-          Get started
-        </a>
       </div>
     </div>
   </div>

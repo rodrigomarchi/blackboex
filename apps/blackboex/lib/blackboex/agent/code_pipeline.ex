@@ -28,7 +28,6 @@ defmodule Blackboex.Agent.CodePipeline do
   alias Blackboex.LLM.Prompts
   alias Blackboex.LLM.PromptSanitizer
   alias Blackboex.LLM.Templates
-  alias Blackboex.Organizations
 
   @max_total_llm_calls 15
   @max_change_instruction_chars 10_000
@@ -418,20 +417,10 @@ defmodule Blackboex.Agent.CodePipeline do
       model: Config.default_provider().model,
       operation: "api_agent",
       organization_id: api.organization_id,
-      plan: organization_plan(api.organization_id),
       project_id: api.project_id,
       provider: Config.default_provider().name,
       user_id: opts[:user_id] || api.user_id
     ]
-  end
-
-  defp organization_plan(nil), do: :free
-
-  defp organization_plan(organization_id) do
-    case Organizations.get_organization(organization_id) do
-      %{plan: plan} when is_atom(plan) -> plan
-      _organization -> :free
-    end
   end
 
   # ── Private Planning Steps ──────────────────────────────────────

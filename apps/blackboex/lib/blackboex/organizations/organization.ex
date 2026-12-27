@@ -13,7 +13,6 @@ defmodule Blackboex.Organizations.Organization do
   schema "organizations" do
     field :name, :string
     field :slug, :string
-    field :plan, Ecto.Enum, values: [:free, :pro, :enterprise], default: :free
 
     has_many :memberships, Blackboex.Organizations.Membership
     has_many :users, through: [:memberships, :user]
@@ -25,7 +24,7 @@ defmodule Blackboex.Organizations.Organization do
   @spec changeset(t(), map()) :: Ecto.Changeset.t()
   def changeset(organization, attrs) do
     organization
-    |> cast(attrs, [:name, :slug, :plan])
+    |> cast(attrs, [:name, :slug])
     |> validate_required([:name])
     |> maybe_generate_slug()
     |> validate_required([:slug])

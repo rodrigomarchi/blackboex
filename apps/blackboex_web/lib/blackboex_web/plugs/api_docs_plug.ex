@@ -11,7 +11,7 @@ defmodule BlackboexWeb.Plugs.ApiDocsPlug do
 
   @spec serve_spec_json(Plug.Conn.t(), Api.t(), String.t(), String.t()) :: Plug.Conn.t()
   def serve_spec_json(conn, %Api{} = api, org_slug, slug) do
-    spec = build_spec(api, conn, org_slug, slug)
+    spec = build_spec(api, org_slug, slug)
     json = OpenApiGenerator.to_json(spec)
 
     conn
@@ -22,7 +22,7 @@ defmodule BlackboexWeb.Plugs.ApiDocsPlug do
 
   @spec serve_spec_yaml(Plug.Conn.t(), Api.t(), String.t(), String.t()) :: Plug.Conn.t()
   def serve_spec_yaml(conn, %Api{} = api, org_slug, slug) do
-    spec = build_spec(api, conn, org_slug, slug)
+    spec = build_spec(api, org_slug, slug)
     yaml = OpenApiGenerator.to_yaml(spec)
 
     conn
@@ -42,8 +42,8 @@ defmodule BlackboexWeb.Plugs.ApiDocsPlug do
     |> halt()
   end
 
-  defp build_spec(api, conn, org_slug, slug) do
-    base_url = "#{conn.scheme}://#{conn.host}:#{conn.port}/api/#{org_slug}/#{slug}"
+  defp build_spec(api, org_slug, slug) do
+    base_url = "#{BlackboexWeb.Endpoint.url()}/api/#{org_slug}/#{slug}"
     OpenApiGenerator.generate(api, base_url: base_url)
   end
 

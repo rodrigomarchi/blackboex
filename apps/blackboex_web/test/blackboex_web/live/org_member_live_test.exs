@@ -90,7 +90,7 @@ defmodule BlackboexWeb.OrgMemberLiveTest do
       refute html =~ "Invite member"
     end
 
-    test "submitting the invite form creates an invitation and shows success flash", %{
+    test "submitting the invite form creates an invitation and shows its link", %{
       conn: conn,
       org: org
     } do
@@ -104,7 +104,8 @@ defmodule BlackboexWeb.OrgMemberLiveTest do
         )
         |> render_submit()
 
-      assert html =~ "Invitation sent" or html =~ "invitation"
+      assert [_, token] = Regex.run(~r{/invitations/([\w-]+)}, html)
+      assert {:ok, _lv, _html} = live(build_conn(), ~p"/invitations/#{token}")
 
       assert Blackboex.Repo.get_by(Blackboex.Organizations.Invitation,
                organization_id: org.id,

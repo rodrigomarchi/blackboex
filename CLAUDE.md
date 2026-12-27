@@ -8,7 +8,7 @@ NEVER commit unless the user explicitly asks for it. Always wait for an instruct
 
 - Elixir ~> 1.20 / OTP 29+ + Phoenix 1.8+, Phoenix LiveView ~> 1.2, Ecto 3.x
 - PostgreSQL 16+ via Ecto
-- Tailwind CSS + esbuild for asset bundling (no npm for build)
+- Tailwind CSS + esbuild for asset bundling (JS packages come from `apps/blackboex_web/assets/package.json`)
 - shadcn-style component library (`components/ui/`)
 - Bandit HTTP server
 
@@ -62,6 +62,18 @@ make docker.reset              # Reset Docker volumes
 
 Umbrella app with strict domain/web separation. See `AGENTS.md` for full context map, inter-context dependencies, data flows, test patterns, and config differences.
 
+## Self-hosted install
+
+Blackboex is open source and self-hosted by default: no billing, plans or usage caps.
+`docker compose up -d` (`compose.yml`) builds the image and runs it with PostgreSQL. No
+setting is required, and that must stay true: a new setting needs a default that works.
+
+- `docker-compose.dev.yml` is only for the dev/test databases (`make docker.up`)
+- `rel/env.sh.eex` generates `SECRET_KEY_BASE`, `CLOAK_KEY` and the release cookie once, in `/data`
+- `APP_URL` is the public URL. `BlackboexWeb.Plugs.ForceSSL` acts only when it is https
+- Email is optional (`SMTP_HOST`). Any flow that sends a link must also work without it
+- `.env.example` lists every setting
+
 ## Deployment
 
 > **Not deployed today.** Blackboex was removed from the infra repo on 2026-12-16 (database,
@@ -112,7 +124,7 @@ make deploy.sun  REF=main      # promote to production
 
 **Release env vars** come from `deployex.yaml` (per-app `env:` block in the
 infra repo's `inventory/group_vars/all/vars.yml`). The block injects
-`DATABASE_URL`, `SECRET_KEY_BASE`, `CLOAK_KEY`, `MAILER_API_KEY`,
+`DATABASE_URL`, `SECRET_KEY_BASE`, `CLOAK_KEY`,
 `RELEASE_COOKIE`, `PHX_HOST`, `PHX_SERVER`, `POOL_SIZE`,
 `PLAYGROUND_BASE_URL`, and `DATABASE_SSL=false` (localhost Postgres). Secrets
 themselves come from the infra vault under `vault_blackboex_*`. To change a
@@ -129,8 +141,8 @@ roll back a destructive migration manually via `bin/blackboex eval`.
 
 **Things future agents commonly get wrong:**
 
-- The Dockerfile is **only for local dev / parity sanity** — production
-  doesn't run Docker. It builds natively on the server with asdf.
+- The Dockerfile is what self-hosters run (`compose.yml`). DeployEx does not use it:
+  that deploy builds natively on the server with asdf.
 - `.tool-versions` MUST match the server's asdf (currently
   `erlang 29.2.1 / elixir 1.20.5-otp-29 / nodejs 26.15.1`). The server doesn't auto-install
   new versions.
@@ -142,6 +154,8 @@ roll back a destructive migration manually via `bin/blackboex eval`.
   `/opt/deployex/deployex.yaml` (`ansible -m template`) and restart deployex —
   re-running the full `--tags deployex` triggers a deployex daemon rebuild
   (~10 min) which is almost never what you want.
+- `MAILER_API_KEY` is no longer read. Email uses `SMTP_*`, and traces are exported
+  only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
 
 ## Development Workflow — Mandatory Rules
 
@@ -206,7 +220,7 @@ Every schema that needs to be inserted in a test MUST use a fixture function —
 | `AccountsFixtures` | `user_fixture/1`, `unconfirmed_user_fixture/1`, `user_scope_fixture/0,1` | User |
 | `OrganizationsFixtures` | `org_fixture/1`, `user_and_org_fixture/1`, `org_member_fixture/1`, `create_user_and_org/1`, `create_org/1` | Organization, Membership |
 | `OrgInvitationsFixtures` | `org_invitation_fixture/1`, `expired_org_invitation_fixture/1` | Invitation |
-| `InstanceSettingsFixtures` | `instance_setting_fixture/1` | InstanceSetting |
+| `InstanceSettingsFixtures` | `instance_setting_fixture/0` | InstanceSetting |
 | `ProjectsFixtures` | `project_fixture/1`, `project_membership_fixture/1`, `create_project/1` | Project, ProjectMembership |
 | `ApisFixtures` | `api_fixture/1`, `api_key_fixture/2`, `invocation_log_fixture/1`, `metric_rollup_fixture/1`, `create_api/1`, `create_org_and_api/1` | Api, ApiKey, InvocationLog, MetricRollup |
 | `ApiFilesFixtures` | `api_file_fixture/1`, `default_files_fixture/2`, `latest_revision/1` | ApiFile, ApiFileRevision |

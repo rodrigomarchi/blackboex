@@ -25,7 +25,7 @@ defmodule BlackboexWeb.PublicApiController do
       render(conn, :show,
         api: api,
         org: org,
-        api_url: api_url(conn, org_slug, api_slug)
+        api_url: api_url(org_slug, api_slug)
       )
     else
       _ ->
@@ -44,7 +44,7 @@ defmodule BlackboexWeb.PublicApiController do
       render(conn, :show,
         api: api,
         org: org,
-        api_url: api_url(conn, org_slug, api_slug)
+        api_url: api_url(org_slug, api_slug)
       )
     else
       _ ->
@@ -55,7 +55,7 @@ defmodule BlackboexWeb.PublicApiController do
     end
   end
 
-  defp api_url(conn, org_slug, api_slug) do
-    "#{conn.scheme}://#{conn.host}:#{conn.port}/api/#{org_slug}/#{api_slug}"
+  defp api_url(org_slug, api_slug) do
+    "#{BlackboexWeb.Endpoint.url()}/api/#{org_slug}/#{api_slug}"
   end
 end

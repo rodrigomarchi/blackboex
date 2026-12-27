@@ -302,7 +302,6 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrations do
       model: provider.model,
       operation: "project_llm_integration_test",
       organization_id: scope.organization.id,
-      plan: :free,
       project_id: project.id,
       provider: provider.name,
       user_id: scope.user.id

@@ -85,7 +85,7 @@ defmodule BlackboexWeb.Showcase.Sections.DropdownMenu do
               <.dropdown_menu_shortcut>⌘P</.dropdown_menu_shortcut>
             </.button>
             <.button variant="ghost" size="list-item">
-              Billing
+              Usage
               <.dropdown_menu_shortcut>⌘B</.dropdown_menu_shortcut>
             </.button>
             <.separator />

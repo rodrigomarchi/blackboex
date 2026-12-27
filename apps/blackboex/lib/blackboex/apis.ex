@@ -172,7 +172,6 @@ defmodule Blackboex.Apis do
     end)
     |> case do
       {:ok, api} -> {:ok, api}
-      {:error, {:limit_exceeded, details}} -> {:error, :limit_exceeded, details}
       {:error, %Ecto.Changeset{} = changeset} -> {:error, changeset}
     end
   rescue

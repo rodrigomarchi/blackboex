@@ -69,7 +69,7 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 
 ### Settings
 - `setup_completed?/0` — cached singleton check used by `RequireSetup` plug
-- `mark_setup_completed!/1`, `get_settings/0`, `invalidate_cache/0`
+- `mark_setup_completed!/0`, `invalidate_cache/0`
 
 ### Onboarding
 - `complete_first_run/1` — atomic first-run wizard transaction (admin user + org + project + instance settings)

@@ -3,6 +3,9 @@
 /deps/
 /cover/
 /doc/
+node_modules
+/apps/blackboex_web/priv/static/assets/
+/e2e/
 
 # Dialyzer PLTs
 /priv/plts/

@@ -55,17 +55,20 @@ defmodule Blackboex.OrganizationsInviteTest do
       assert diff_seconds <= 7 * 24 * 60 * 60 + 5
     end
 
-    test "delivers an email containing the raw token in the URL", %{user: user, org: org} do
+    test "deliver_invitation/2 emails the link", %{user: user, org: org} do
       # Drain any prior test emails (e.g. magic-link from user fixture).
       drain_swoosh_mailbox()
 
-      {:ok, %{raw_token: raw_token}} =
+      {:ok, %{invitation: invitation}} =
         Organizations.invite_member(org, user, %{email: "mailme@example.com", role: :member})
 
+      link = "https://blackboex.test/invitations/token"
+      assert {:ok, _email} = Organizations.deliver_invitation(invitation, link)
+
       assert_email_sent(fn email ->
-        assert {"Blackboex", "contact@example.com"} = email.from
+        assert {"Blackboex", _address} = email.from
         assert [{_, "mailme@example.com"}] = email.to
-        assert String.contains?(email.text_body, raw_token)
+        assert email.text_body =~ link
       end)
     end
 

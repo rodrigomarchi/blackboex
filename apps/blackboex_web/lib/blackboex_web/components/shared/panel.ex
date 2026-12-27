@@ -3,8 +3,8 @@ defmodule BlackboexWeb.Components.Shared.Panel do
   Lightweight, flat panel used for internal layout sections. Deliberately
   visually distinct from `.card`:
 
-  * `.card` — rounded-xl, shadow, for top-level containers (settings, billing
-    plan cards, feature cards).
+  * `.card` — rounded-xl, shadow, for top-level containers (settings,
+    feature cards).
   * `.panel` — rounded-lg, no shadow, for compact internal groupings inside an
     editor tab, dashboard section, or publish tab (status header, chart
     container, version entry, link row).

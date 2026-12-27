@@ -159,24 +159,14 @@ defmodule Blackboex.LLM.OperationTest do
                nil
     end
 
-    test "blocks before calling the provider when aggregate rate-limited", ctx do
-      for _ <- 1..10 do
-        assert :ok = RateLimiter.check_rate(to_string(ctx.user.id), ctx.org.plan)
-      end
-
-      assert {:error, :rate_limited} =
-               LLM.generate_text(
-                 "hello",
-                 operation_opts(ctx,
-                   client: __MODULE__.UnexpectedTextClient,
-                   operation: "unit_text_rate_limited"
+    test "does not cap how many generations a user can run", ctx do
+      for _ <- 1..15 do
+        assert {:ok, _result} =
+                 LLM.generate_text(
+                   "hello",
+                   operation_opts(ctx, client: __MODULE__.SuccessTextClient)
                  )
-               )
-
-      assert CircuitBreaker.get_state(ctx.provider) == :closed
-
-      assert Repo.get_by(Usage, operation: "unit_text_rate_limited", project_id: ctx.project.id) ==
-               nil
+      end
     end
   end
 
@@ -342,7 +332,6 @@ defmodule Blackboex.LLM.OperationTest do
         project_id: ctx.project.id,
         organization_id: ctx.org.id,
         user_id: ctx.user.id,
-        plan: ctx.org.plan,
         provider: ctx.provider,
         model: "unit-model"
       ],

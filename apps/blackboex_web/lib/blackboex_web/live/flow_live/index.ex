@@ -179,13 +179,6 @@ defmodule BlackboexWeb.FlowLive.Index do
              to: flow_edit_path(socket.assigns.current_scope, flow)
            )}
 
-        {:error, :limit_exceeded, details} ->
-          {:noreply,
-           assign(socket,
-             create_error:
-               "You've reached the #{details.plan} plan limit of #{details.limit} flows."
-           )}
-
         {:error, changeset} ->
           {:noreply,
            assign(socket, create_error: IndexHelpers.format_changeset_errors(changeset))}

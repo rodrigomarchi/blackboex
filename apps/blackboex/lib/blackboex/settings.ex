@@ -19,19 +19,16 @@ defmodule Blackboex.Settings do
     end
   end
 
-  @spec mark_setup_completed!(map()) :: InstanceSetting.t()
-  def mark_setup_completed!(attrs) do
+  @spec mark_setup_completed!() :: InstanceSetting.t()
+  def mark_setup_completed! do
     settings =
       %InstanceSetting{id: 1}
-      |> InstanceSetting.changeset(Map.put_new(attrs, :setup_completed_at, DateTime.utc_now()))
+      |> InstanceSetting.changeset(%{setup_completed_at: DateTime.utc_now()})
       |> Repo.insert!()
 
     :persistent_term.put(@cache_key, true)
     settings
   end
-
-  @spec get_settings() :: InstanceSetting.t() | nil
-  def get_settings, do: Repo.get(InstanceSetting, 1)
 
   @doc false
   @spec invalidate_cache() :: :ok

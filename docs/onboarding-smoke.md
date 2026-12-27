@@ -1,6 +1,6 @@
 # Onboarding Smoke Test (manual)
 
-Verify the first-run flow on a clean database before tagging a release.
+Verify the first-run flow on a clean database before tagging a release. To check the self-hosted install instead, use a clean clone and `docker compose up -d` in place of steps 1 and 2.
 
 ## Steps
 
@@ -13,10 +13,10 @@ Verify the first-run flow on a clean database before tagging a release.
    make server
    ```
 3. **First-run redirect**: open `http://localhost:4000`. You should be redirected to `/setup`.
-4. **Wizard completion**: complete each step (Instance → Admin → Organization → Review). After submit you should land on `/orgs/<slug>/projects/<slug>` logged in as the admin.
+4. **Account creation**: fill in email, password and organization name. You should land on `/orgs/<slug>/projects/<slug>` logged in as the owner.
 5. **Setup is gone**: navigate to `/setup`. You should see HTTP 404 (or no-route).
 6. **Registration is gone**: navigate to `/users/register`. You should see 404.
-7. **Invite flow**: from the org members page, click **Invite member**, enter an email + role, submit. Open the dev mailbox at `/dev/mailbox` and grab the link. Open the link in a private/incognito window. You should be able to set a password (if new user) or click to join (if existing). After accept, you should be logged in and inside the invited org.
+7. **Invite flow**: from the org members page, click **Invite member**, enter an email + role, submit. The invitation link appears in the dialog (it is also in the dev mailbox at `/dev/mailbox`). Open it in a private/incognito window. You should be able to set a password (if new user) or click to join (if existing). After accept, you should be logged in and inside the invited org.
 8. **API surface intact**: confirm `/api/...`, `/p/...`, `/webhooks/...` continue to respond on a fresh DB before setup completes (no redirect to `/setup`).
 
 ## Failure modes

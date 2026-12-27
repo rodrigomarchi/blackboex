@@ -46,6 +46,7 @@ defmodule Blackboex.MixProject do
       {:postgrex, ">= 0.0.0"},
       {:jason, "~> 1.2"},
       {:swoosh, "~> 1.5"},
+      {:gen_smtp, "~> 1.2"},
       {:let_me, "~> 3.0"},
       {:req_llm, "~> 1.7"},
       {:instructor_lite, "~> 1.2"},

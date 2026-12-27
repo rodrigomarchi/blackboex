@@ -273,9 +273,6 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
       {:error, %Ecto.Changeset{} = cs} ->
         error_msg = format_changeset_errors(cs)
         {:noreply, assign(socket, :create_error, error_msg)}
-
-      {:error, :limit_exceeded, _meta} ->
-        {:noreply, assign(socket, :create_error, "Plan limit reached. Upgrade to create more.")}
     end
   end
 
@@ -928,7 +925,6 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
           {:ok, map()}
           | {:error, Ecto.Changeset.t()}
           | {:error, :forbidden}
-          | {:error, :limit_exceeded, map()}
   defp do_create("api", scope, project_id, _parent_id, name) do
     Apis.create_api(%{
       name: name,

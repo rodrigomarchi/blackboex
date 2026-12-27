@@ -30,10 +30,14 @@ test.describe('@feature:members Members and invitations', () => {
     await expect(inviteForm).toBeVisible();
     await inviteForm.getByLabel('Email').fill(invitedEmail);
     await inviteForm.getByLabel('Role').selectOption('admin');
-    await inviteForm.getByRole('button', { name: 'Send invitation' }).click();
-    await expect(page.getByText('Invitation sent')).toBeVisible();
+    await inviteForm.getByRole('button', { name: 'Create invitation' }).click();
+    await expect(page.getByText('Invitation emailed')).toBeVisible();
 
     const invitationPath = await findInvitationPath(page, invitedEmail);
+    await expect(page.getByLabel('Invitation link')).toHaveValue(
+      new RegExp(`${invitationPath}$`),
+    );
+    await page.getByRole('button', { name: 'Done' }).click();
 
     await page.getByRole('link', { name: 'Log out' }).click();
     await page.goto(invitationPath);

@@ -22,8 +22,8 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 - `POST /webhooks/flows/:org_id/:project_id/:flow_slug/executions/:execution_id/resume/:event_type` → FlowWebhookController.resume
 
 ### First-run setup
-- `GET /setup` → `SetupLive` (4-step wizard: Instance → Admin → Organization → Review)
-- `GET /setup/finish` → `SetupController.finish` (post-wizard session hop)
+- `GET /setup` → `SetupLive` (one form: owner account + first organization)
+- `GET /setup/finish` → `SetupController.finish` (session hop after setup)
 - After setup is complete, all `/setup*` paths return HTTP 404. The `BlackboexWeb.Plugs.RequireSetup` plug (mounted in the `:browser` pipeline) redirects all browser traffic to `/setup` until then.
 
 ### Invitations (invite-only registration)
@@ -88,7 +88,8 @@ Login → UserSessionController.create
 | `RateLimiter` | Per-IP, per-API and per-key limits for dynamic APIs |
 | `TraceContext` | Adds the OpenTelemetry trace ID to Logger metadata |
 | `AuditContext` | Injects user_id + IP into ExAudit process tracking |
-| `RequireSetup` | Mounted in `:browser` pipeline. Redirects to `/setup` until first-run wizard is complete; 404s `/setup*` afterwards. |
+| `ForceSSL` | In the endpoint. HTTPS redirect + HSTS, only when `APP_URL` is https. |
+| `RequireSetup` | Mounted in `:browser` pipeline. Redirects to `/setup` until first-run setup is complete; 404s `/setup*` afterwards. |
 | `CacheBodyReader` | Keeps the raw body, used to log the request size |
 | `HealthCheck` | Health check endpoint (bypass before router) |
 | `ApiDocsPlug` | Serves Swagger/OpenAPI docs for published APIs |

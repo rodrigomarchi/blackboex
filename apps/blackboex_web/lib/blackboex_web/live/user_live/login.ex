@@ -4,6 +4,7 @@ defmodule BlackboexWeb.UserLive.Login do
   import BlackboexWeb.Components.UI.AlertBanner
 
   alias Blackboex.Accounts
+  alias Blackboex.Mailer
 
   @impl true
   def render(assigns) do
@@ -64,7 +65,7 @@ defmodule BlackboexWeb.UserLive.Login do
         </.button>
       </.form>
 
-      <div class="relative my-4 flex items-center">
+      <div :if={Mailer.configured?()} class="relative my-4 flex items-center">
         <div class="flex-grow border-t border-border"></div>
         <span class="mx-3 text-muted-caption">or</span>
         <div class="flex-grow border-t border-border"></div>
@@ -72,6 +73,7 @@ defmodule BlackboexWeb.UserLive.Login do
 
       <.form
         :let={f}
+        :if={Mailer.configured?()}
         for={@form}
         id="login_form_magic"
         action={~p"/users/log-in"}
@@ -129,6 +131,6 @@ defmodule BlackboexWeb.UserLive.Login do
   end
 
   defp local_mail_adapter? do
-    Application.get_env(:blackboex_web, Blackboex.Mailer)[:adapter] == Swoosh.Adapters.Local
+    Application.get_env(:blackboex, Mailer)[:adapter] == Swoosh.Adapters.Local
   end
 end

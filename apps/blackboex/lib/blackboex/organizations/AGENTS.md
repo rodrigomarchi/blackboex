@@ -25,7 +25,8 @@ get_organization!(uuid) :: Organization.t()
 get_organization(uuid) :: Organization.t() | nil
 add_member(Organization.t(), User.t(), atom()) :: {:ok, Membership.t()} | {:error, Ecto.Changeset.t()}
 get_user_membership(Organization.t(), User.t()) :: Membership.t() | nil
-invite_member(Organization.t(), email :: String.t(), role :: atom()) :: {:ok, Invitation.t()} | {:error, ...}
+invite_member(Organization.t(), User.t(), attrs) :: {:ok, %{invitation: Invitation.t(), raw_token: String.t()}} | {:error, Changeset.t()}
+deliver_invitation(Invitation.t(), accept_url) :: {:ok, Swoosh.Email.t()} | {:error, term()}  # the caller builds the link
 accept_invitation(token :: String.t(), attrs :: map()) :: {:ok, %{user, membership}} | {:error, ...}
 ```
 

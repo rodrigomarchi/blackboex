@@ -36,7 +36,7 @@ defmodule BlackboexWeb.Integration.FirstRunFlowTest do
 
     test "/setup itself is reachable (200)", %{conn: conn} do
       {:ok, _lv, html} = live(conn, ~p"/setup")
-      assert html =~ "First-run setup"
+      assert html =~ "Welcome to Blackboex"
     end
   end
 

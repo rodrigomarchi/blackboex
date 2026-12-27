@@ -17,6 +17,7 @@ defmodule BlackboexWeb.Endpoint do
 
   plug BlackboexWeb.Plugs.HealthCheck
   plug BlackboexWeb.PromExPlug, path: "/metrics"
+  plug BlackboexWeb.Plugs.ForceSSL
 
   # Serve at "/" the static files from "priv/static" directory.
   #

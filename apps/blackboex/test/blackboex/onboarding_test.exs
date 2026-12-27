@@ -17,8 +17,6 @@ defmodule Blackboex.OnboardingTest do
 
   defp valid_attrs(overrides \\ %{}) do
     Enum.into(overrides, %{
-      app_name: "Blackboex",
-      public_url: "http://localhost:4000",
       email: "owner@example.com",
       password: "supersecret123",
       org_name: "Acme"
@@ -44,7 +42,7 @@ defmodule Blackboex.OnboardingTest do
       assert Repo.aggregate(Project, :count, :id) == before_projects + 1
       assert Repo.aggregate(Membership, :count, :id) == before_memberships + 1
       assert Repo.aggregate(ProjectMembership, :count, :id) == before_pms + 1
-      assert Settings.get_settings() != nil
+      assert Settings.setup_completed?()
     end
 
     test "user is platform admin and confirmed" do
@@ -76,17 +74,6 @@ defmodule Blackboex.OnboardingTest do
 
       assert project.name == "Examples"
       assert project.sample_workspace == true
-    end
-
-    test "settings record stores app_name and public_url" do
-      assert {:ok, _} =
-               Onboarding.complete_first_run(
-                 valid_attrs(%{app_name: "Custom App", public_url: "https://example.com"})
-               )
-
-      settings = Settings.get_settings()
-      assert settings.app_name == "Custom App"
-      assert settings.public_url == "https://example.com"
     end
 
     test "Settings.setup_completed?/0 returns true after success" do
@@ -126,13 +113,6 @@ defmodule Blackboex.OnboardingTest do
                Onboarding.complete_first_run(valid_attrs(%{org_name: ""}))
 
       assert errors_on(cs)[:org_name] != nil
-    end
-
-    test "returns {:error, %Ecto.Changeset{}} on invalid public_url" do
-      assert {:error, %Ecto.Changeset{} = cs} =
-               Onboarding.complete_first_run(valid_attrs(%{public_url: "not-a-url"}))
-
-      assert errors_on(cs)[:public_url] != nil
     end
   end
 

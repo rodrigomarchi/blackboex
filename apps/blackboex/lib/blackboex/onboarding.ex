@@ -17,8 +17,6 @@ defmodule Blackboex.Onboarding do
   alias Blackboex.Settings
 
   @type complete_attrs :: %{
-          required(:app_name) => String.t(),
-          required(:public_url) => String.t(),
           required(:email) => String.t(),
           required(:password) => String.t(),
           required(:org_name) => String.t()
@@ -64,11 +62,7 @@ defmodule Blackboex.Onboarding do
     with {:ok, user} <- create_admin(attrs),
          {:ok, org} <- create_org(user, attrs.org_name),
          {:ok, project} <- fetch_sample_project(org, user),
-         _settings <-
-           Settings.mark_setup_completed!(%{
-             app_name: attrs.app_name,
-             public_url: attrs.public_url
-           }) do
+         _settings <- Settings.mark_setup_completed!() do
       %{user: user, organization: org, project: project}
     else
       {:error, %Ecto.Changeset{} = cs} -> Repo.rollback(cs)
@@ -98,8 +92,6 @@ defmodule Blackboex.Onboarding do
 
   defp validate_inputs(attrs) do
     types = %{
-      app_name: :string,
-      public_url: :string,
       email: :string,
       password: :string,
       org_name: :string
@@ -108,17 +100,12 @@ defmodule Blackboex.Onboarding do
     changeset =
       {%{}, types}
       |> Ecto.Changeset.cast(attrs, Map.keys(types))
-      |> Ecto.Changeset.update_change(:app_name, &maybe_trim/1)
       |> Ecto.Changeset.update_change(:org_name, &maybe_trim/1)
       |> Ecto.Changeset.update_change(:email, &maybe_trim/1)
-      |> Ecto.Changeset.update_change(:public_url, &maybe_trim/1)
       |> Ecto.Changeset.validate_required(Map.keys(types))
       |> Ecto.Changeset.validate_length(:password, min: 12, max: 72)
       |> Ecto.Changeset.validate_format(:email, ~r/^[^@,;\s]+@[^@,;\s]+$/,
         message: "must have the @ sign and no spaces"
-      )
-      |> Ecto.Changeset.validate_format(:public_url, ~r{^https?://},
-        message: "must be a valid http(s) URL"
       )
 
     if changeset.valid? do
@@ -132,7 +119,7 @@ defmodule Blackboex.Onboarding do
   defp maybe_trim(value), do: value
 
   defp normalize_keys(attrs) when is_map(attrs) do
-    allowed = [:app_name, :public_url, :email, :password, :org_name]
+    allowed = [:email, :password, :org_name]
 
     {:ok,
      attrs

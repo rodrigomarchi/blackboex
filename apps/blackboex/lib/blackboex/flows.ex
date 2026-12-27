@@ -16,7 +16,6 @@ defmodule Blackboex.Flows do
           {:ok, Flow.t()}
           | {:error, Ecto.Changeset.t()}
           | {:error, :forbidden}
-          | {:error, :limit_exceeded, map()}
   def create_flow(attrs) do
     org_id = attrs[:organization_id] || attrs["organization_id"]
     project_id = attrs[:project_id] || attrs["project_id"]
@@ -182,7 +181,6 @@ defmodule Blackboex.Flows do
           {:ok, Flow.t()}
           | {:error, :template_not_found}
           | {:error, Ecto.Changeset.t()}
-          | {:error, :limit_exceeded, map()}
   def create_flow_from_template(attrs, template_id) do
     alias Blackboex.Flows.Templates
 
@@ -209,7 +207,6 @@ defmodule Blackboex.Flows do
     end)
     |> case do
       {:ok, flow} -> {:ok, flow}
-      {:error, {:limit_exceeded, details}} -> {:error, :limit_exceeded, details}
       {:error, %Ecto.Changeset{} = changeset} -> {:error, changeset}
     end
   rescue

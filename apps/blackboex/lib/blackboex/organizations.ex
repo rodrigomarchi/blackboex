@@ -153,8 +153,8 @@ defmodule Blackboex.Organizations do
   Invites a user (by email) to join the given organization with the given role.
 
   Generates a 32-byte cryptographically random token, stores its SHA-256 hash,
-  and sends the raw token to the invitee by email. The raw token is returned
-  to the caller for one-time display (e.g. testing); it is never persisted.
+  and returns the raw token once; it is never persisted. The caller builds the
+  invitation link and sends it with `deliver_invitation/2`.
   """
   @spec invite_member(Organization.t(), User.t(), map()) ::
           {:ok, %{invitation: Invitation.t(), raw_token: String.t()}}
@@ -174,13 +174,17 @@ defmodule Blackboex.Organizations do
 
     case %Invitation{} |> Invitation.changeset(invite_attrs) |> Repo.insert() do
       {:ok, invitation} ->
-        _ = OrgInvitationNotifier.deliver_invitation(invitation, raw_token)
         {:ok, %{invitation: invitation, raw_token: raw_token}}
 
       {:error, changeset} ->
         {:error, changeset}
     end
   end
+
+  @doc "Emails the invitation link to the invitee."
+  @spec deliver_invitation(Invitation.t(), String.t()) ::
+          {:ok, Swoosh.Email.t()} | {:error, term()}
+  defdelegate deliver_invitation(invitation, accept_url), to: OrgInvitationNotifier
 
   @doc """
   Accepts an invitation by raw token.

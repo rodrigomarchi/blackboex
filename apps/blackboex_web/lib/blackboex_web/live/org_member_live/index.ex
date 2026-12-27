@@ -11,7 +11,10 @@ defmodule BlackboexWeb.OrgMemberLive.Index do
   import BlackboexWeb.Components.UI.InlineSelect
   import BlackboexWeb.OrgSettingsLive, only: [org_settings_tabs: 1]
 
+  alias Blackboex.Mailer
   alias Blackboex.Organizations
+
+  require Logger
 
   @impl true
   def mount(_params, _session, socket) do
@@ -31,6 +34,8 @@ defmodule BlackboexWeb.OrgMemberLive.Index do
      |> assign(:members, members)
      |> assign(:is_owner, is_owner)
      |> assign(:show_invite_modal, false)
+     |> assign(:invite_link, nil)
+     |> assign(:invite_sent, false)
      |> assign(:invite_form, build_invite_form(%{}))}
   end
 
@@ -55,7 +60,13 @@ defmodule BlackboexWeb.OrgMemberLive.Index do
     {:noreply,
      socket
      |> assign(:show_invite_modal, true)
+     |> assign(:invite_link, nil)
      |> assign(:invite_form, build_invite_form(%{}))}
+  end
+
+  @impl true
+  def handle_event("copy_invite_link", _params, socket) do
+    {:noreply, push_event(socket, "copy_to_clipboard", %{text: socket.assigns.invite_link})}
   end
 
   @impl true
@@ -80,15 +91,23 @@ defmodule BlackboexWeb.OrgMemberLive.Index do
            email: params["email"],
            role: role
          }) do
-      {:ok, _result} ->
-        {:noreply,
-         socket
-         |> put_flash(:info, "Invitation sent")
-         |> assign(:show_invite_modal, false)
-         |> assign(:invite_form, build_invite_form(%{}))}
+      {:ok, %{invitation: invitation, raw_token: raw_token}} ->
+        link = url(~p"/invitations/#{raw_token}")
+        {:noreply, assign(socket, invite_link: link, invite_sent: send_email(invitation, link))}
 
       {:error, changeset} ->
         {:noreply, assign(socket, :invite_form, to_form(changeset, as: :invitation))}
+    end
+  end
+
+  defp send_email(invitation, link) do
+    case Organizations.deliver_invitation(invitation, link) do
+      {:ok, _email} ->
+        Mailer.configured?()
+
+      {:error, reason} ->
+        Logger.warning("Invitation email failed: #{inspect(reason)}")
+        false
     end
   end
 
@@ -152,7 +171,32 @@ defmodule BlackboexWeb.OrgMemberLive.Index do
         on_close="close_invite_modal"
         title="Invite member"
       >
-        <.form for={@invite_form} id="invite-form" phx-submit="send_invite">
+        <div :if={@invite_link} id="invite-link" class="space-y-4">
+          <p class="text-sm text-muted-foreground">
+            <%= if @invite_sent do %>
+              Invitation emailed. You can also share this link. It works once and expires in 7 days.
+            <% else %>
+              Share this link with the new member. It works once and expires in 7 days.
+            <% end %>
+          </p>
+          <.input
+            name="invite_link"
+            value={@invite_link}
+            type="text"
+            label="Invitation link"
+            readonly
+          />
+          <div class="flex justify-end gap-2">
+            <.button type="button" variant="outline" phx-click="close_invite_modal">Done</.button>
+            <.button type="button" phx-click="copy_invite_link">Copy link</.button>
+          </div>
+        </div>
+        <.form
+          :if={!@invite_link}
+          for={@invite_form}
+          id="invite-form"
+          phx-submit="send_invite"
+        >
           <.input field={@invite_form[:email]} type="email" label="Email" required />
           <.input
             field={@invite_form[:role]}
@@ -164,7 +208,7 @@ defmodule BlackboexWeb.OrgMemberLive.Index do
             <.button type="button" variant="outline" phx-click="close_invite_modal">
               Cancel
             </.button>
-            <.button type="submit">Send invitation</.button>
+            <.button type="submit">Create invitation</.button>
           </div>
         </.form>
       </.modal>

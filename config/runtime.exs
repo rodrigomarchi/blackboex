@@ -1,11 +1,5 @@
 import Config
 
-# Plausible analytics environment label, surfaced to the browser via a
-# <meta name="plausible-env"> tag in root.html.heex. The bundled tracker
-# attaches it as a `env` prop to every event so the same Plausible site
-# can serve both staging and production.
-config :blackboex_web, :plausible_env, System.get_env("APP_ENV", "prod")
-
 # config/runtime.exs is executed for all environments, including
 # during releases. It is executed after compilation and before the
 # system starts, so it is typically used to load production configuration
@@ -18,13 +12,8 @@ if System.get_env("PHX_SERVER") do
   config :blackboex_web, BlackboexWeb.Endpoint, server: true
 end
 
-config :blackboex_web, BlackboexWeb.Endpoint,
-  http: [port: String.to_integer(System.get_env("PORT", "4000"))]
-
-# Playground API self-call base URL
-if playground_base_url = System.get_env("PLAYGROUND_BASE_URL") do
-  config :blackboex, Blackboex.Playgrounds.Api, base_url: playground_base_url
-end
+port = String.to_integer(System.get_env("PORT", "4000"))
+config :blackboex_web, BlackboexWeb.Endpoint, http: [port: port]
 
 # Anthropic API keys are now configured PER PROJECT via
 # `Blackboex.ProjectEnvVars.put_llm_key/4`. There is no platform-wide
@@ -40,20 +29,24 @@ if config_env() == :prod do
   config :phoenix, :logger, false
 end
 
-# OpenTelemetry configuration
+# OpenTelemetry: traces are exported only when a collector is configured
 if config_env() == :prod do
-  config :opentelemetry,
-    resource: %{
-      "service.name" => "blackboex",
-      "deployment.environment" => "production"
-    },
-    span_processor: :batch,
-    traces_exporter: :otlp,
-    sampler: {:parent_based, %{root: {:trace_id_ratio_based, 0.1}}}
+  if otlp_endpoint = System.get_env("OTEL_EXPORTER_OTLP_ENDPOINT") do
+    config :opentelemetry,
+      resource: %{
+        "service.name" => "blackboex",
+        "deployment.environment" => "production"
+      },
+      span_processor: :batch,
+      traces_exporter: :otlp,
+      sampler: {:parent_based, %{root: {:trace_id_ratio_based, 0.1}}}
 
-  config :opentelemetry_exporter,
-    otlp_protocol: :http_protobuf,
-    otlp_endpoint: System.get_env("OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4318")
+    config :opentelemetry_exporter,
+      otlp_protocol: :http_protobuf,
+      otlp_endpoint: otlp_endpoint
+  else
+    config :opentelemetry, traces_exporter: :none
+  end
 end
 
 if config_env() == :prod do
@@ -84,25 +77,35 @@ if config_env() == :prod do
       You can generate one by calling: mix phx.gen.secret
       """
 
-  # The public host is used to build URLs and, critically, to validate the
-  # Origin header for WebSocket/LiveView connections. Without this, the
-  # endpoint falls back to the compile-time host from config/prod.exs
-  # ("example.com") and Phoenix rejects every real domain with
-  # "Could not check origin for Phoenix.Socket transport".
-  host = System.get_env("PHX_HOST") || "example.com"
-
-  # Allowed origins for socket connections. Controlled by the infra via
-  # CHECK_ORIGIN (comma-separated list) so prod/staging can each whitelist
-  # their own domains. Falls back to the single PHX_HOST origin.
-  check_origin =
-    case System.get_env("CHECK_ORIGIN") do
-      nil -> ["https://#{host}"]
-      "" -> ["https://#{host}"]
-      list -> list |> String.split(",", trim: true) |> Enum.map(&String.trim/1)
+  # Public URL of the instance: used in links and to validate the origin of
+  # LiveView connections. An https URL means a reverse proxy terminates TLS.
+  app_url =
+    case {System.get_env("APP_URL"), System.get_env("PHX_HOST")} do
+      {url, _host} when url not in [nil, ""] -> URI.parse(url)
+      {_url, host} when host not in [nil, ""] -> URI.parse("https://#{host}")
+      _ -> URI.parse("http://localhost:#{port}")
     end
 
+  if app_url.scheme not in ["http", "https"] or app_url.host in [nil, ""] do
+    raise "APP_URL must be a full URL, for example https://blackboex.example.com"
+  end
+
+  # Over plain http the origin only has to match the address in the browser, so the
+  # instance works by IP address or host name. CHECK_ORIGIN (comma-separated)
+  # overrides the default, for an instance that answers on more than one domain.
+  check_origin =
+    case {System.get_env("CHECK_ORIGIN", ""), app_url.scheme} do
+      {"", "https"} -> ["https://#{app_url.authority}"]
+      {"", "http"} -> :conn
+      {list, _scheme} -> list |> String.split(",", trim: true) |> Enum.map(&String.trim/1)
+    end
+
+  # Playgrounds call the APIs and flows of this same instance
+  config :blackboex, Blackboex.Playgrounds.Api,
+    base_url: System.get_env("PLAYGROUND_BASE_URL") || "http://localhost:#{port}"
+
   config :blackboex_web, BlackboexWeb.Endpoint,
-    url: [host: host, port: 443, scheme: "https"],
+    url: [scheme: app_url.scheme, host: app_url.host, port: app_url.port],
     check_origin: check_origin,
     http: [
       # Enable IPv6 and bind on all interfaces.
@@ -142,9 +145,46 @@ if config_env() == :prod do
       default: {Cloak.Ciphers.AES.GCM, tag: "AES.GCM.V1", key: Base.decode64!(cloak_key)}
     ]
 
-  # Swoosh mailer - requires SMTP or API-based adapter in production.
-  # Override with env vars for your provider (e.g., Postmark, SendGrid, AWS SES).
-  config :blackboex, Blackboex.Mailer,
-    adapter: Swoosh.Adapters.Postmark,
-    api_key: System.get_env("MAILER_API_KEY") || raise("missing MAILER_API_KEY env var")
+  # Email is optional. Without SMTP_HOST, messages are written to the server log.
+  mail_from = System.get_env("MAIL_FROM") || "blackboex@#{app_url.host}"
+
+  case System.get_env("SMTP_HOST", "") do
+    "" ->
+      config :blackboex, Blackboex.Mailer,
+        adapter: Swoosh.Adapters.Logger,
+        level: :info,
+        log_full_email: true,
+        from: mail_from
+
+    smtp_host ->
+      smtp_port = String.to_integer(System.get_env("SMTP_PORT") || "587")
+      smtp_username = System.get_env("SMTP_USERNAME", "")
+      implicit_tls? = smtp_port == 465
+
+      tls_options = [
+        verify: :verify_peer,
+        cacerts: :public_key.cacerts_get(),
+        server_name_indication: String.to_charlist(smtp_host),
+        depth: 99,
+        customize_hostname_check: [
+          match_fun: :public_key.pkix_verify_hostname_match_fun(:https)
+        ]
+      ]
+
+      starttls =
+        if implicit_tls? or System.get_env("SMTP_TLS") == "false", do: :never, else: :always
+
+      config :blackboex, Blackboex.Mailer,
+        adapter: Swoosh.Adapters.SMTP,
+        relay: smtp_host,
+        port: smtp_port,
+        username: smtp_username,
+        password: System.get_env("SMTP_PASSWORD", ""),
+        auth: if(smtp_username == "", do: :never, else: :always),
+        ssl: implicit_tls?,
+        tls: starttls,
+        tls_options: tls_options,
+        sockopts: if(implicit_tls?, do: tls_options, else: []),
+        from: mail_from
+  end
 end

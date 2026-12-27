@@ -111,7 +111,7 @@ Rule: if a tag value grows with user activity, it must not be a Prometheus label
 ## Config
 
 - **Dev/test** (`config/dev.exs`, `config/test.exs`): `config :opentelemetry, traces_exporter: :none`
-- **Prod** (`config/runtime.exs`): batch processor, 10% sampling, HTTP protobuf to `OTEL_EXPORTER_OTLP_ENDPOINT` (default `http://localhost:4318`).
+- **Prod** (`config/runtime.exs`): batch processor, 10% sampling, HTTP protobuf to `OTEL_EXPORTER_OTLP_ENDPOINT` (no traces are exported when it is not set).
 
 ## Telemetry Handlers in `Blackboex.Application`
 

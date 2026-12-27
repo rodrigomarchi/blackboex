@@ -16,10 +16,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - OpenTelemetry tracing, Prometheus metrics, and structured JSON logging
 
 ### Changed
+- Self-hosted by default: `docker compose up -d` runs Blackboex and PostgreSQL with no configuration. Secrets are generated on the first start
+- First-run setup is a single form (email, password, organization)
+- `APP_URL` sets the public address. HTTPS is enforced only when it is an https URL, so the instance also runs on localhost or a private network
+- Email is optional and uses SMTP (`SMTP_HOST`), replacing the Postmark-only `MAILER_API_KEY`. Without it, invitations are shared as links
+- Traces are exported only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set
+- The development databases moved to `docker-compose.dev.yml`
 - Runtime: Erlang/OTP 29.2.1, Elixir 1.20.5 and Node.js 26.15.1
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- The Docker image could not be built from a clean clone
+- API docs, OpenAPI specs and public API pages show the public URL instead of the internal scheme and port
 - Published APIs returned 500 on every call behind the real HTTP server; the sandbox now sends the response from the request process
 - API calls run with the sandbox memory limit, which was not applied before
 - The rate limit configured on an API key is now enforced
@@ -32,4 +40,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Removed
 - Admin panel at `/admin` and the Backpex dependency, with its JS/CSS bundles and `admin_changeset/3` functions
 - Unused `langchain` and `earmark` dependencies, and `salad_ui` (its helpers now live in `BlackboexWeb.ComponentHelpers`)
-- Stripe/billing integration (removed for open-source release)
+- Plans, plan limits (including the hourly cap on AI generations) and the pricing section
+- Plausible analytics tracker
+- Stripe/billing integration

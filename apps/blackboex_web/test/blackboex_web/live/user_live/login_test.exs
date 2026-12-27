@@ -1,5 +1,5 @@
 defmodule BlackboexWeb.UserLive.LoginTest do
-  use BlackboexWeb.ConnCase, async: true
+  use BlackboexWeb.ConnCase, async: false
 
   describe "login page" do
     test "renders login page", %{conn: conn} do
@@ -8,6 +8,16 @@ defmodule BlackboexWeb.UserLive.LoginTest do
       assert html =~ "Log in"
       assert html =~ "Send magic link"
     end
+  end
+
+  test "hides the magic link when email is not configured", %{conn: conn} do
+    original = Application.get_env(:blackboex, Blackboex.Mailer)
+    Application.put_env(:blackboex, Blackboex.Mailer, adapter: Swoosh.Adapters.Logger)
+    on_exit(fn -> Application.put_env(:blackboex, Blackboex.Mailer, original) end)
+
+    {:ok, _lv, html} = live(conn, ~p"/users/log-in")
+    assert html =~ "Password"
+    refute html =~ "Send magic link"
   end
 
   describe "user login - magic link" do

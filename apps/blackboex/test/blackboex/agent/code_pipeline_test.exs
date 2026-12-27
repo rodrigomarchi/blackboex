@@ -152,7 +152,6 @@ defmodule Blackboex.Agent.CodePipelineTest do
            organization_id: org.id,
            user_id: user.id,
            operation: "api_agent",
-           plan: org.plan,
            provider: provider,
            model: "budget-test-model"
          ]}

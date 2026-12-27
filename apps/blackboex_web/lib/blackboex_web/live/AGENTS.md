@@ -476,7 +476,7 @@ end
 | `PlaygroundLive.Index` | app | Redirects to the first playground, creating one when there is none. | — |
 | `PlaygroundLive.Edit` | editor | Single-cell code editor with execution history, agent chat and draft review. | `run`, `save`, `format_code`, `select_execution`, `send_chat`, `accept_proposal`, `reject_proposal` |
 | `ApiLive.Edit.RedirectLive` | editor | Redirects bare `/edit` to `/edit/chat`. | — |
-| `SetupLive` | auth | First-run setup wizard (4 steps: Instance → Admin → Organization → Review). Reachable only when `Blackboex.Settings.setup_completed?/0` is `false` — afterwards `RequireSetup` returns 404. On submit, calls `Blackboex.Onboarding.complete_first_run/1` and hops through `/setup/finish` to log the new admin in. | `validate`, `next`, `back`, `complete` |
+| `SetupLive` | auth | First-run setup form (owner account + first organization). Reachable only when `Blackboex.Settings.setup_completed?/0` is `false` — afterwards `RequireSetup` returns 404. On submit, calls `Blackboex.Onboarding.complete_first_run/1` and hops through `/setup/finish` to log the new admin in. | `validate`, `next`, `back`, `complete` |
 | `InvitationLive.Accept` | auth | Replaces the removed public registration. Accepts `/invitations/:token`: new users set a password, existing users join the inviting org. Calls `Blackboex.Organizations.accept_invitation/2`. | `accept` |
 | `UserLive.Login` | auth | Dual-mode login: password form (`phx-trigger-action`) and magic link form. | `submit_password`, `submit_magic` |
 | `UserLive.Confirmation` | auth | Confirms a magic-link login. | `submit` |

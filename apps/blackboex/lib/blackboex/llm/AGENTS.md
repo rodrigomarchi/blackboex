@@ -8,12 +8,11 @@ AI model interface layer. Facade: `Blackboex.LLM` (`llm.ex`).
 1. LLM.generate_text/2 or LLM.generate_object/3
 2. LLM.Operation validates project/user/org metadata
 3. LLM.Operation checks CircuitBreaker.allow?(provider)
-4. LLM.Operation checks RateLimiter.check_rate(user_id, plan)
-5. LLM.Operation resolves the project API key through Config
-6. LLM.Operation calls the provider/client
-7. on success: record_success(provider) + record_usage(attrs)
+4. LLM.Operation resolves the project API key through Config
+5. LLM.Operation calls the provider/client
+6. on success: record_success(provider) + record_usage(attrs)
    on failure: record_failure(provider)
-8. LLM.Operation emits `Events.emit_llm_call/1` for the normalized call metrics
+7. LLM.Operation emits `Events.emit_llm_call/1` for the normalized call metrics
 ```
 
 ### Per-project API key
@@ -39,7 +38,7 @@ key to use.
 
 ## LLM Facade (`llm.ex`)
 
-The facade now exposes circuit breaker and rate limiter operations directly:
+The facade now exposes circuit breaker operations directly:
 
 ```elixir
 LLM.generate_text(prompt, opts)             # guarded text call + usage persistence
@@ -76,7 +75,6 @@ SecurityConfig.prohibited_modules() :: [String.t()]
 | `Config` | `client/0` — resolves mock in test, `ReqLLMClient` in prod |
 | `Operation` | Guarded LLM execution path for text, streaming, and structured calls: circuit/rate checks, provider call, usage/cost persistence, canonical LLM telemetry |
 | `CircuitBreaker` | GenServer. Per-provider health: closed/open/half_open |
-| `RateLimiter` | Per-user token bucket (ExRated). `check_rate(user_id, plan)` |
 | `PromptSanitizer` | Shared prompt-boundary sanitizer. Caps untrusted text and neutralizes line-start backtick/tilde fences with a zero-width prefix before interpolation. |
 | `PromptFragments.instruction_hierarchy/0` + `untrusted_data_wrapper/2` | Prompt-injection boundary. `instruction_hierarchy/0` is a stable system-prompt stanza (system policy > task > tool obs > embedded data); `untrusted_data_wrapper/2` wraps an already-sanitized span in `⟦UNTRUSTED …⟧ … ⟦END UNTRUSTED⟧` markers and strips forged markers. Layer ON TOP of `PromptSanitizer`, not instead of it. |
 | `PromptFragments` | Canonical source for shared prompt text fragments (handler rules, code quality, etc.) |
@@ -118,17 +116,11 @@ closed ──[5 failures in 60s]──► open ──[30s]──► half_open �
 `LLM.Operation` is responsible for `allow?` before and
 `record_success/failure` after guarded LLM calls.
 
-## Rate Limits
+## Limits
 
-| Plan | Requests/hour |
-|------|--------------|
-| `:free` | 10 |
-| `:pro` | 100 |
-| `:enterprise` | 1_000 |
-
-There is no per-tier counter in current code. The former `llm_usage.tier`
-column was dropped; do not pass `tier:` or document per-tier behavior unless
-the schema and `RateLimiter` are reintroduced together.
+Blackboex does not cap generations: each project uses its own provider key, and the
+provider enforces its limits. `Agent.Pipeline.Budget` still bounds the tokens, cost and
+time of a single run.
 
 ## Model Routing
 

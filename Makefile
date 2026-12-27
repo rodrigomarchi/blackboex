@@ -29,22 +29,22 @@ help: ## Show this help
 
 # ── Docker ─────────────────────────────────────────────────────────────
 docker.up: ## Start PostgreSQL containers (dev + test)
-	docker compose up -d
+	docker compose -f docker-compose.dev.yml up -d
 
 docker.down: ## Stop and remove PostgreSQL containers
-	docker compose down
+	docker compose -f docker-compose.dev.yml down
 
 docker.stop: ## Stop PostgreSQL containers (keep data)
-	docker compose stop
+	docker compose -f docker-compose.dev.yml stop
 
 docker.ps: ## Show running container status
-	docker compose ps
+	docker compose -f docker-compose.dev.yml ps
 
 docker.logs: ## Tail PostgreSQL container logs
-	docker compose logs -f
+	docker compose -f docker-compose.dev.yml logs -f
 
 docker.reset: ## Destroy containers and volumes (fresh start)
-	docker compose down -v
+	docker compose -f docker-compose.dev.yml down -v
 
 # ── Observability ─────────────────────────────────────────────────────
 observability: ## Start observability stack (Prometheus, Grafana, Loki, Tempo)
@@ -59,8 +59,9 @@ setup: docker.up deps db.setup ## First-time project setup (docker + deps + db +
 	@echo "Setup complete. Open http://localhost:4000 to complete first-run setup."
 	@echo ""
 
-deps: ## Install Elixir dependencies
+deps: ## Install Elixir and JavaScript dependencies
 	mix deps.get
+	npm ci --prefix $(WEB_APP)/assets
 
 # ── Database ───────────────────────────────────────────────────────────
 db.setup: ## Create database, run migrations, and seed

@@ -1,0 +1,47 @@
+# Runs Blackboex and its database:
+#
+#   docker compose up -d
+#
+# Settings are optional and go in .env (see .env.example).
+name: blackboex-app
+
+services:
+  app:
+    build: .
+    image: blackboex
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PORT:-4000}:4000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_URL: ${APP_URL:-http://localhost:${PORT:-4000}}
+      DATABASE_URL: ecto://blackboex:blackboex@db/blackboex
+      DATABASE_SSL: "false"
+      PORT: "4000"
+    volumes:
+      - data:/data
+
+  # Reachable only by the app: no port is published
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: blackboex
+      POSTGRES_PASSWORD: blackboex
+      POSTGRES_DB: blackboex
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U blackboex"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  data:
+  db:

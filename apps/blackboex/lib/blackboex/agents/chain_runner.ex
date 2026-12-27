@@ -246,7 +246,7 @@ defmodule Blackboex.Agents.ChainRunner do
   # Optional per-family failure side effect (e.g. the API adapter flips
   # Api.generation_status to "failed"). No-op for adapters that don't export it.
   defp maybe_on_failure(adapter, run, reason) do
-    if function_exported?(adapter, :on_failure, 2) do
+    if Code.ensure_loaded?(adapter) and function_exported?(adapter, :on_failure, 2) do
       adapter.on_failure(run, reason)
     end
 

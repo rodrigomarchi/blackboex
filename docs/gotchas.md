@@ -34,7 +34,7 @@ Consolidated from 10 development phases. Organized by category.
 | # | Problem | Fix |
 |---|---------|-----|
 | 1 | **Struct in module attr** — `%__MODULE__{}` in attr fails (struct not defined yet) | Use keyword list + `struct!/2` at runtime |
-| 2 | **defdelegate + defaults** — causes Dialyzer `:unknown_function` | Add to `.dialyzer_ignore.exs` |
+| 2 | **defdelegate + defaults** — causes Dialyzer `:unknown_function` | Define the default in the facade with an explicit function head; never add an ignore |
 | 3 | **Map update syntax** — `%{@attr \| key: val}` crashes on missing key | Use `Map.put(@attr, :key, val)` |
 | 4 | **handle_event clause grouping** — separated clauses trigger warning | Keep all clauses of same name/arity adjacent |
 | 5 | **rescue in anonymous fn** — bare `rescue` is syntax error | Use explicit `try do ... rescue ... end` inside fn body |
@@ -99,7 +99,7 @@ Consolidated from 10 development phases. Organized by category.
 
 | # | Problem | Fix |
 |---|---------|-----|
-| 1 | **SaladUI in umbrella** — needs manual `Component` module + config prefix | Create `BlackboexWeb.Component` manually |
+| 1 | **UI component helpers** — `components/ui/` came from SaladUI, which is no longer a dependency | `use BlackboexWeb.Component` imports `BlackboexWeb.ComponentHelpers`; add helpers there |
 | 2 | **phx.gen.auth** — must run from web app directory, not umbrella root | `cd apps/blackboex_web` first |
 | 3 | **LetMe DSL formatter** — not recognized by default | Add `import_deps: [:let_me]` to `.formatter.exs` |
 | 4 | **LetMe action atoms** — `object :api do action :update` compiles to `:api_update` | Use composed atom `:api_update`, not separate args |
@@ -107,3 +107,12 @@ Consolidated from 10 development phases. Organized by category.
 | 6 | **Backpex admin_changeset/3** — must be arity 3 with `_metadata` | Never use arity 2; Backpex won't call it |
 | 7 | **Admin changeset field restriction** — don't reuse regular changeset | Create explicit cast for admin-editable fields only |
 | 8 | **Audit logs read-only** — must not be editable via admin | Use `only: [:index, :show]` in Backpex router |
+
+## Dependency upgrades
+
+| # | Problem | Fix |
+|---|---------|-----|
+| 1 | **Oban schema version** — a new Oban can refuse to boot on an old schema | Read the Oban changelog and add an `Oban.Migration.up(version: N)` migration in the same change |
+| 2 | **MDEx has no built-in parser or languages** | Keep `mdex_native`, and add one `lumis_wasm_<language>` package per highlighted language |
+| 3 | **`Regex` raises `SystemLimitError`** on catastrophic backtracking | Rescue it wherever a user-provided pattern runs, as `FlowExecutor.SchemaValidator` does |
+| 4 | **Forms with `phx-change` need an `id`** for recovery after a reconnect | Tests raise when it is missing (`missing_form_id: :raise`) |

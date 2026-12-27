@@ -246,7 +246,7 @@ defmodule BlackboexWeb.Components.Sidebar do
   Render
   """
   attr(:class, :string, default: nil)
-  attr(:rest, :global)
+  attr(:rest, :global, include: ~w(disabled name placeholder type value))
 
   def sidebar_input(assigns) do
     ~H"""

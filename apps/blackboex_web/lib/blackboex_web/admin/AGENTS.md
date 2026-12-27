@@ -33,9 +33,11 @@ defmodule BlackboexWeb.Admin.FooLive do
       repo: Blackboex.Repo,
       update_changeset: &Foo.admin_changeset/3,
       create_changeset: &Foo.admin_changeset/3
-    ],
-    layout: {BlackboexWeb.Layouts, :admin}
+    ]
     # optional: init_order: %{by: :inserted_at, direction: :desc}
+
+  @impl Backpex.LiveResource
+  def layout(_assigns), do: {BlackboexWeb.Layouts, :admin}
 
   @impl Backpex.LiveResource
   def singular_name, do: "Foo"
@@ -75,7 +77,8 @@ end
 | `adapter_config: [repo: ...]` | Always `Blackboex.Repo` |
 | `adapter_config: [update_changeset: ...]` | Called on edit — always `&Schema.admin_changeset/3` |
 | `adapter_config: [create_changeset: ...]` | Called on create — always `&Schema.admin_changeset/3` |
-| `layout: {BlackboexWeb.Layouts, :admin}` | Required on every resource |
+
+Every resource also defines the `layout/1` callback, returning `{BlackboexWeb.Layouts, :admin}`.
 
 ### Optional top-level options
 
@@ -279,7 +282,7 @@ Loaded via the `:admin_layout` pipeline plug (`put_root_layout html: {BlackboexW
 - Body is bare — Backpex renders its own sidebar/navigation inside `@inner_content`
 
 ### `:admin` layout function
-Each LiveResource declares `layout: {BlackboexWeb.Layouts, :admin}`. The `admin` function is rendered by Backpex as the inner content layout. The `DashboardLive` uses it directly via `<BlackboexWeb.Layouts.admin flash={@flash} current_url="/admin" live_resource={nil}>`.
+Each LiveResource returns `{BlackboexWeb.Layouts, :admin}` from its `layout/1` callback. The `admin` function is rendered by Backpex as the inner content layout. The `DashboardLive` uses it directly via `<BlackboexWeb.Layouts.admin socket={@socket} flash={@flash} current_url="/admin" live_resource={nil}>`.
 
 ### Difference from app layout
 The app layout (`BlackboexWeb.Layouts.app`) loads `app.css`/`app.js`, has a topbar nav, and is used for all user-facing LiveViews. The admin layout has no topbar — Backpex provides its own sidebar navigation rendered from the router's `live_resources` declarations.

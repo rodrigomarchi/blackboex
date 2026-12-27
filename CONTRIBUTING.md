@@ -4,7 +4,7 @@ This guide covers setup, development workflow, and how to submit a pull request.
 
 ## Prerequisites
 
-- Elixir 1.19+ and OTP 28+
+- Elixir 1.20+, OTP 29+ and Node.js 26+ (exact versions in `.tool-versions`)
 - PostgreSQL 16+
 - Docker (for the local dev stack)
 

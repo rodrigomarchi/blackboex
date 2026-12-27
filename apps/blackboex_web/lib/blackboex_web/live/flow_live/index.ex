@@ -208,7 +208,7 @@ defmodule BlackboexWeb.FlowLive.Index do
       </:actions>
     </.page_header>
     <.page>
-      <.form :let={_f} for={%{}} as={:search} phx-change="search" class="w-full">
+      <.form :let={_f} for={%{}} as={:search} id="flow-search-form" phx-change="search" class="w-full">
         <.input
           type="text"
           name="search"

@@ -483,7 +483,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
 
       <div>
         <.field_label icon="hero-squares-2x2" icon_color="text-accent-purple">Sub-Flow</.field_label>
-        <form phx-change="select_sub_flow">
+        <form id="flow-prop-form-flow_id" phx-change="select_sub_flow">
           <.inline_select
             name="flow_id"
             value={@data["flow_id"]}
@@ -909,7 +909,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
 
   def prop_select(assigns) do
     ~H"""
-    <form phx-change="update_node_data">
+    <form id={"flow-prop-form-#{@field}"} phx-change="update_node_data">
       <.field_label icon={@icon} icon_color={@icon_color}>{@label}</.field_label>
       <.inline_select
         name={@field}

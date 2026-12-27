@@ -9,8 +9,6 @@ defmodule BlackboexWeb.Plugs.TraceContext do
 
   @behaviour Plug
 
-  require Logger
-
   @impl true
   @spec init(keyword()) :: keyword()
   def init(opts), do: opts

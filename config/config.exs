@@ -126,16 +126,15 @@ config :blackboex_web, BlackboexWeb.PromEx,
   manual_metrics_start_delay: :no_delay,
   drop_metrics_groups: []
 
-# SaladUI configuration
-config :salad_ui,
-  web_module: BlackboexWeb,
-  component_module_prefix: "BlackboexWeb.Components"
-
 # Swoosh mailer configuration
 config :blackboex, Blackboex.Mailer, adapter: Swoosh.Adapters.Local
 
 # Disable Swoosh API client (not needed for Local/Test adapters)
 config :swoosh, :api_client, false
+
+# Markdown rendering: native parser with Lumis syntax highlighting
+config :mdex, parser: MDExNative
+config :mdex_native, syntax_highlighter: :lumis
 
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason

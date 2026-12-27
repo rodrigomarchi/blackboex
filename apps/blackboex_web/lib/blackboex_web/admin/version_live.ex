@@ -11,10 +11,12 @@ defmodule BlackboexWeb.Admin.VersionLive do
       update_changeset: &Blackboex.Audit.Version.admin_changeset/3,
       create_changeset: &Blackboex.Audit.Version.admin_changeset/3
     ],
-    layout: {BlackboexWeb.Layouts, :admin},
     init_order: %{by: :recorded_at, direction: :desc}
 
   import BlackboexWeb.Components.Shared.CodeEditorField
+
+  @impl Backpex.LiveResource
+  def layout(_assigns), do: {BlackboexWeb.Layouts, :admin}
 
   @impl Backpex.LiveResource
   def singular_name, do: "Version"

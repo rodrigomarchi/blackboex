@@ -44,8 +44,11 @@ defmodule Blackboex.Agents.StreamManager do
     :ok
   end
 
+  # `function_exported?/3` does not load the module, so a lazily loaded adapter
+  # would look like it has no stream callbacks.
   defp init_state(adapter) do
-    if function_exported?(adapter, :initial_stream_state, 0), do: adapter.initial_stream_state()
+    if Code.ensure_loaded?(adapter) and function_exported?(adapter, :initial_stream_state, 0),
+      do: adapter.initial_stream_state()
   end
 
   defp handle_token(token) do

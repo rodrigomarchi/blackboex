@@ -5,9 +5,9 @@
 # DeployEx-based infra builds, ships, and runs both apps the same way.
 
 # ---- Build Stage ----
-ARG ELIXIR_VERSION=1.17.3
-ARG OTP_VERSION=27.2
-ARG DEBIAN_VERSION=bookworm-20241202
+ARG ELIXIR_VERSION=1.20.5
+ARG OTP_VERSION=29.2.1
+ARG DEBIAN_VERSION=bookworm-20261218
 
 ARG BUILDER_IMAGE="hexpm/elixir:${ELIXIR_VERSION}-erlang-${OTP_VERSION}-debian-${DEBIAN_VERSION}"
 ARG RUNNER_IMAGE="debian:${DEBIAN_VERSION}-slim"

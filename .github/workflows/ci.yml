@@ -20,8 +20,6 @@ permissions:
 
 env:
   MIX_ENV: test
-  OTP_VERSION: '27.3.4.6'
-  ELIXIR_VERSION: '1.18.4'
 
 jobs:
   compile:
@@ -34,8 +32,8 @@ jobs:
         id: beam
         uses: erlef/setup-beam@v1
         with:
-          otp-version: ${{ env.OTP_VERSION }}
-          elixir-version: ${{ env.ELIXIR_VERSION }}
+          version-file: .tool-versions
+          version-type: strict
 
       - name: Cache deps
         uses: actions/cache@v4
@@ -54,6 +52,11 @@ jobs:
             build-${{ runner.os }}-otp${{ steps.beam.outputs.otp-version }}-elixir${{ steps.beam.outputs.elixir-version }}-${{ hashFiles('**/mix.lock') }}-
             build-${{ runner.os }}-otp${{ steps.beam.outputs.otp-version }}-elixir${{ steps.beam.outputs.elixir-version }}-
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+
       - name: Cache node_modules
         uses: actions/cache@v4
         with:
@@ -63,7 +66,7 @@ jobs:
             node-${{ runner.os }}-
 
       - run: mix deps.get
-      - run: npm install --prefix apps/blackboex_web/assets
+      - run: npm ci --prefix apps/blackboex_web/assets
 
       - name: Compile
         run: mix compile --warnings-as-errors
@@ -84,8 +87,8 @@ jobs:
         id: beam
         uses: erlef/setup-beam@v1
         with:
-          otp-version: ${{ env.OTP_VERSION }}
-          elixir-version: ${{ env.ELIXIR_VERSION }}
+          version-file: .tool-versions
+          version-type: strict
 
       - name: Restore deps cache
         uses: actions/cache/restore@v4
@@ -103,6 +106,11 @@ jobs:
           restore-keys: |
             build-${{ runner.os }}-otp${{ steps.beam.outputs.otp-version }}-elixir${{ steps.beam.outputs.elixir-version }}-${{ hashFiles('**/mix.lock') }}-
             build-${{ runner.os }}-otp${{ steps.beam.outputs.otp-version }}-elixir${{ steps.beam.outputs.elixir-version }}-
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
 
       - name: Restore node_modules cache
         uses: actions/cache/restore@v4
@@ -163,17 +171,12 @@ jobs:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: blackboex_test
         ports:
-          - 5432:5432
+          - 5435:5432
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-timeout 3s
           --health-retries 5
-    env:
-      PGHOST: localhost
-      PGPORT: "5432"
-      PGUSER: postgres
-      PGPASSWORD: postgres
     steps:
       - uses: actions/checkout@v4
 
@@ -181,8 +184,8 @@ jobs:
         id: beam
         uses: erlef/setup-beam@v1
         with:
-          otp-version: ${{ env.OTP_VERSION }}
-          elixir-version: ${{ env.ELIXIR_VERSION }}
+          version-file: .tool-versions
+          version-type: strict
 
       - name: Restore deps cache
         uses: actions/cache/restore@v4
@@ -200,6 +203,11 @@ jobs:
           restore-keys: |
             build-${{ runner.os }}-otp${{ steps.beam.outputs.otp-version }}-elixir${{ steps.beam.outputs.elixir-version }}-${{ hashFiles('**/mix.lock') }}-
             build-${{ runner.os }}-otp${{ steps.beam.outputs.otp-version }}-elixir${{ steps.beam.outputs.elixir-version }}-
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
 
       - name: Restore node_modules cache
         uses: actions/cache/restore@v4
@@ -246,8 +254,8 @@ jobs:
         id: beam
         uses: erlef/setup-beam@v1
         with:
-          otp-version: ${{ env.OTP_VERSION }}
-          elixir-version: ${{ env.ELIXIR_VERSION }}
+          version-file: .tool-versions
+          version-type: strict
 
       - name: Restore deps cache
         uses: actions/cache/restore@v4
@@ -389,7 +397,7 @@ jobs:
 
           TEST_SUMMARY=""
           if [ -f /tmp/ci-outputs/tests_output.txt ]; then
-            TEST_SUMMARY=$(grep -oE '[0-9]+ tests?, [0-9]+ failures?(, [0-9]+ excluded)?' /tmp/ci-outputs/tests_output.txt | tail -1)
+            TEST_SUMMARY=$(grep -E '^Result: ' /tmp/ci-outputs/tests_output.txt | sed 's/^Result: //' | paste -sd '·' -)
           fi
 
           DIALYZER_SUMMARY=""

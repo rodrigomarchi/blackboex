@@ -19,33 +19,33 @@ defmodule Blackboex.Organizations do
 
   alias Blackboex.Projects.Samples
   alias Blackboex.Repo
-  alias Ecto.Multi
 
   @spec create_organization(User.t(), map(), keyword()) ::
           {:ok, %{organization: Organization.t(), membership: Membership.t()}}
-          | {:error, atom(), Ecto.Changeset.t(), map()}
+          | {:error, term()}
   def create_organization(%User{} = user, attrs, opts \\ []) do
     samples_opts = Keyword.take(opts, [:materialize])
 
-    Multi.new()
-    |> Multi.insert(:organization, Organization.changeset(%Organization{}, attrs))
-    |> Multi.insert(:membership, fn %{organization: org} ->
-      Membership.changeset(%Membership{}, %{
-        user_id: user.id,
-        organization_id: org.id,
-        role: :owner
-      })
+    Repo.transact(fn ->
+      with {:ok, org} <- Repo.insert(Organization.changeset(%Organization{}, attrs)),
+           {:ok, membership} <- insert_owner_membership(org, user),
+           {:ok, workspace} <- Samples.provision_for_org(org, user, samples_opts) do
+        {:ok,
+         %{
+           organization: org,
+           membership: membership,
+           sample_workspace: workspace,
+           project: workspace.project,
+           project_membership: workspace.membership
+         }}
+      end
     end)
-    |> Multi.run(:sample_workspace, fn _repo, %{organization: org} ->
-      Samples.provision_for_org(org, user, samples_opts)
-    end)
-    |> Multi.run(:project, fn _repo, %{sample_workspace: %{project: project}} ->
-      {:ok, project}
-    end)
-    |> Multi.run(:project_membership, fn _repo, %{sample_workspace: %{membership: membership}} ->
-      {:ok, membership}
-    end)
-    |> Repo.transaction()
+  end
+
+  defp insert_owner_membership(org, user) do
+    %Membership{}
+    |> Membership.changeset(%{user_id: user.id, organization_id: org.id, role: :owner})
+    |> Repo.insert()
   end
 
   @spec list_user_organizations(User.t()) :: [Organization.t()]

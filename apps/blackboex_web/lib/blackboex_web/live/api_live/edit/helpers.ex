@@ -21,11 +21,12 @@ defmodule BlackboexWeb.ApiLive.Edit.Helpers do
            ],
            render: [unsafe: false],
            syntax_highlight: [
-             formatter: {:html_inline, theme: "github_dark"}
+             engine: :lumis,
+             opts: [formatter: {:html_inline, theme: "github_dark"}]
            ]
          ) do
       {:ok, html} -> html
-      _ -> markdown
+      _ -> markdown |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
     end
   end
 

@@ -150,34 +150,31 @@ defmodule Blackboex.Accounts do
   def register_user(attrs, opts \\ []) do
     samples_opts = Keyword.take(opts, [:materialize])
 
-    Ecto.Multi.new()
-    |> Ecto.Multi.insert(:user, User.email_changeset(%User{}, attrs))
-    |> Ecto.Multi.insert(:organization, fn %{user: user} ->
+    Repo.transact(fn ->
+      with {:ok, user} <- Repo.insert(User.email_changeset(%User{}, attrs)),
+           {:ok, _workspace} <- create_personal_workspace(user, samples_opts) do
+        {:ok, user}
+      end
+    end)
+  end
+
+  defp create_personal_workspace(user, samples_opts) do
+    org_changeset =
       Organization.changeset(%Organization{}, %{name: personal_org_name(user.email)})
-    end)
-    |> Ecto.Multi.insert(:membership, fn %{user: user, organization: org} ->
-      Membership.changeset(%Membership{}, %{
-        user_id: user.id,
-        organization_id: org.id,
-        role: :owner
-      })
-    end)
-    |> Ecto.Multi.run(:sample_workspace, fn _repo, %{organization: org, user: user} ->
-      Samples.provision_for_org(org, user, samples_opts)
-    end)
-    |> Ecto.Multi.run(:project, fn _repo, %{sample_workspace: %{project: project}} ->
-      {:ok, project}
-    end)
-    |> Ecto.Multi.run(:project_membership, fn _repo,
-                                              %{sample_workspace: %{membership: membership}} ->
-      {:ok, membership}
-    end)
-    |> Repo.transaction()
-    |> case do
-      {:ok, %{user: user}} -> {:ok, user}
-      {:error, :user, changeset, _} -> {:error, changeset}
-      {:error, _step, _changeset, _} -> {:error, :registration_failed}
+
+    with {:ok, org} <- Repo.insert(org_changeset),
+         {:ok, _membership} <- insert_owner_membership(user, org),
+         {:ok, workspace} <- Samples.provision_for_org(org, user, samples_opts) do
+      {:ok, workspace}
+    else
+      {:error, _reason} -> {:error, :registration_failed}
     end
+  end
+
+  defp insert_owner_membership(user, org) do
+    %Membership{}
+    |> Membership.changeset(%{user_id: user.id, organization_id: org.id, role: :owner})
+    |> Repo.insert()
   end
 
   defp personal_org_name(email) do

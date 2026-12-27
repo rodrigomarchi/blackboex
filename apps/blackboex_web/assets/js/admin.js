@@ -7,11 +7,11 @@
 import "phoenix_html";
 import { Socket } from "phoenix";
 import { LiveSocket } from "phoenix_live_view";
-import { Hooks as BackpexHooks } from "backpex";
+import { Hooks as BackpexHooks, backpexParams } from "backpex";
 import topbar from "../vendor/topbar";
 import { buildAdminHooks } from "./lib/bootstrap/hook_maps";
 import { lazyHook } from "./lib/bootstrap/lazy_hook";
-import { buildLiveSocket } from "./lib/bootstrap/live_socket";
+import { buildLiveSocket, csrfToken } from "./lib/bootstrap/live_socket";
 import { installTopbar } from "./lib/bootstrap/topbar";
 
 const hooks = buildAdminHooks({
@@ -19,7 +19,9 @@ const hooks = buildAdminHooks({
   backpexHooks: BackpexHooks,
 });
 
-const liveSocket = buildLiveSocket(LiveSocket, Socket, hooks);
+const liveSocket = buildLiveSocket(LiveSocket, Socket, hooks, {
+  params: backpexParams({ _csrf_token: csrfToken() }),
+});
 
 installTopbar(topbar, window, {
   barColors: { 0: "#29d" },

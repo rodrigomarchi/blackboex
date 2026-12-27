@@ -104,6 +104,7 @@ defmodule BlackboexWeb.Components.Editor.Chat.Panel do
         <.form
           for={%{}}
           as={:chat}
+          id={"#{@timeline_id}-form"}
           phx-submit={@submit_event}
           phx-change={@change_event}
           class="flex gap-2"

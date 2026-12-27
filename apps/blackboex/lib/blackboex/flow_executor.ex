@@ -21,12 +21,6 @@ defmodule Blackboex.FlowExecutor do
   alias Blackboex.ProjectEnvVars
   alias Blackboex.Workers.FlowExecutionWorker
 
-  require Logger
-
-  # Reactor.run/4 returns {:halted, reactor} when a step (e.g. webhook_wait) halts,
-  # but its @spec omits this variant. Suppress the resulting Dialyzer pattern_match warning.
-  @dialyzer {:no_match, run: 3}
-
   @spec run(Flow.t(), map(), Ecto.UUID.t() | nil) ::
           {:ok, map()} | {:halted, map()} | {:error, any()}
   def run(%Flow{} = flow, input, execution_id \\ nil) do

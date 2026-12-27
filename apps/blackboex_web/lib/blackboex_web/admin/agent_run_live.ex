@@ -12,8 +12,10 @@ defmodule BlackboexWeb.Admin.AgentRunLive do
       repo: Blackboex.Repo,
       update_changeset: &AgentRun.admin_changeset/3,
       create_changeset: &AgentRun.admin_changeset/3
-    ],
-    layout: {BlackboexWeb.Layouts, :admin}
+    ]
+
+  @impl Backpex.LiveResource
+  def layout(_assigns), do: {BlackboexWeb.Layouts, :admin}
 
   @impl Backpex.LiveResource
   def singular_name, do: "Agent Run"

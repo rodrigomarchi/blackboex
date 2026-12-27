@@ -21,6 +21,17 @@ defmodule BlackboexWeb.ApiLive.Edit.HelpersTest do
       assert result =~ "<strong>" or result =~ "<b>"
     end
 
+    test "highlights fenced Elixir code" do
+      result = Helpers.render_markdown("```elixir\nx = 1\n```")
+      assert result =~ "language-elixir"
+      assert result =~ ~r/<span style="color: #[0-9a-f]{6};">/
+    end
+
+    test "escapes raw HTML in code of an unknown language" do
+      result = Helpers.render_markdown("```nosuchlang\n<script>\n```")
+      refute result =~ "<script>"
+    end
+
     test "converts a markdown table" do
       md = "| a | b |\n|---|---|\n| 1 | 2 |"
       result = Helpers.render_markdown(md)

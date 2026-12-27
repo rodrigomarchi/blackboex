@@ -16,9 +16,6 @@ defmodule Mix.Tasks.Lint.InlineStyles do
 
   use Mix.Task
 
-  # Dialyzer cannot see Mix.Task callbacks or Mix.raise/1 at analysis time.
-  @dialyzer [:no_return, :no_undefined_callbacks]
-
   @web_lib "apps/blackboex_web/lib"
   @allowlist_path "scripts/inline_style_allowlist.txt"
 

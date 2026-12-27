@@ -387,7 +387,15 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
   defp check_pattern(_, _, _), do: []
 
   defp safe_regex_match(regex, value, pattern, path) do
-    task = Task.async(fn -> Regex.match?(regex, value) end)
+    task =
+      Task.async(fn ->
+        try do
+          Regex.match?(regex, value)
+        rescue
+          # PCRE gives up on its own (match limit) before our timeout.
+          SystemLimitError -> :limit_reached
+        end
+      end)
 
     case Task.yield(task, @regex_timeout_ms) || Task.shutdown(task, :brutal_kill) do
       {:ok, true} ->
@@ -396,7 +404,7 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
       {:ok, false} ->
         [%{field: path, message: "must match pattern '#{pattern}'"}]
 
-      nil ->
+      result when result in [nil, {:ok, :limit_reached}] ->
         [
           %{
             field: path,

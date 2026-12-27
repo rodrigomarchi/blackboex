@@ -46,7 +46,6 @@ defmodule Blackboex.Samples.FlowTemplates.SagaCompensation do
     %{"version" => "1.0", "nodes" => nodes(), "edges" => edges()}
   end
 
-  # credo:disable-for-next-line Credo.Check.Refactor.CyclomaticComplexity
   defp nodes do
     [
       # ── n1: Start ──

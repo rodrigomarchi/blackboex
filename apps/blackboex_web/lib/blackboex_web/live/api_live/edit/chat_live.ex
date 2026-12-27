@@ -984,7 +984,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   defp selected_file_content(assigns),
     do: (assigns.selected_file && assigns.selected_file.content) || ""
 
-  defp proposed_file_content(nil, _selected_file), do: nil
   defp proposed_file_content(_proposal, nil), do: nil
 
   defp proposed_file_content(proposal, selected_file) do
@@ -1100,8 +1099,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
       current_run: canceled_run
     )
   end
-
-  defp unsubscribe_run(nil), do: :ok
 
   defp unsubscribe_run(run_id) do
     Phoenix.PubSub.unsubscribe(Blackboex.PubSub, Topics.run_topic(run_id))

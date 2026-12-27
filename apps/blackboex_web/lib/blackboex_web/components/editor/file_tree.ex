@@ -81,8 +81,7 @@ defmodule BlackboexWeb.Components.Editor.FileTree do
       style={"padding-left: #{@depth * 12 + 8}px"}
     >
       <%= if @generating and @node.file_type == "source" do %>
-        <span class="inline-block w-3.5 h-3.5 shrink-0 rounded-full border-2 border-amber-400 border-t-transparent animate-spin">
-        </span>
+        <span class="inline-block w-3.5 h-3.5 shrink-0 rounded-full border-2 border-amber-400 border-t-transparent animate-spin"></span>
       <% else %>
         <span class={["size-3.5 shrink-0", file_icon_class(@node.name)]}></span>
       <% end %>

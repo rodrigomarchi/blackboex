@@ -12,8 +12,10 @@ defmodule BlackboexWeb.Admin.ApiKeyLive do
       repo: Blackboex.Repo,
       update_changeset: &ApiKey.admin_changeset/3,
       create_changeset: &ApiKey.admin_changeset/3
-    ],
-    layout: {BlackboexWeb.Layouts, :admin}
+    ]
+
+  @impl Backpex.LiveResource
+  def layout(_assigns), do: {BlackboexWeb.Layouts, :admin}
 
   @impl Backpex.LiveResource
   def singular_name, do: "API Key"

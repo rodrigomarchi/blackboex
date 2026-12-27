@@ -18,26 +18,18 @@ defmodule Blackboex.Apis.Versions do
   def create_version(%Api{} = api, attrs) do
     file_snapshots = attrs[:file_snapshots] || Files.build_file_snapshots(api.id)
 
-    Ecto.Multi.new()
-    |> Ecto.Multi.run(:next_number, fn repo, changes ->
-      next_version_number(repo, changes, api.id)
-    end)
-    |> Ecto.Multi.run(:diff_summary, fn _repo, _changes ->
-      {:ok, compute_version_diff_summary(api.id, file_snapshots)}
-    end)
-    |> Ecto.Multi.insert(:version, fn %{next_number: number, diff_summary: summary} ->
-      ApiVersion.changeset(
-        %ApiVersion{},
+    Repo.transact(fn ->
+      %ApiVersion{}
+      |> ApiVersion.changeset(
         Map.merge(attrs, %{
           api_id: api.id,
-          version_number: number,
+          version_number: next_version_number(api.id),
           file_snapshots: file_snapshots,
-          diff_summary: summary
+          diff_summary: compute_version_diff_summary(api.id, file_snapshots)
         })
       )
+      |> Repo.insert()
     end)
-    |> Repo.transaction()
-    |> unwrap_version_transaction()
   end
 
   @spec list_versions(Ecto.UUID.t()) :: [ApiVersion.t()]
@@ -80,9 +72,8 @@ defmodule Blackboex.Apis.Versions do
 
   # ── Private ─────────────────────────────────────────────────
 
-  defp next_version_number(repo, _changes, api_id) do
-    result = api_id |> VersionQueries.max_version_number() |> repo.one()
-    {:ok, (result || 0) + 1}
+  defp next_version_number(api_id) do
+    (api_id |> VersionQueries.max_version_number() |> Repo.one() || 0) + 1
   end
 
   defp compute_version_diff_summary(api_id, current_snapshots) do
@@ -128,10 +119,6 @@ defmodule Blackboex.Apis.Versions do
         []
     end
   end
-
-  defp unwrap_version_transaction({:ok, %{version: version}}), do: {:ok, version}
-  defp unwrap_version_transaction({:error, :version, changeset, _}), do: {:error, changeset}
-  defp unwrap_version_transaction({:error, _step, reason, _}), do: {:error, reason}
 
   defp restore_files_from_snapshots(api, snapshots, created_by_id) do
     Enum.each(snapshots, fn snapshot ->

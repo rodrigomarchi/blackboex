@@ -18,18 +18,18 @@ Blackboex is an open-source platform built with Elixir/Phoenix where users creat
 
 | Layer | Technology |
 |-------|-----------|
-| Language | Elixir 1.19+ / OTP 28+ |
-| Web | Phoenix 1.8+ / LiveView 1.1+ |
+| Language | Elixir 1.20+ / OTP 29+ |
+| Web | Phoenix 1.8+ / LiveView 1.2+ |
 | Database | PostgreSQL 16+ via Ecto |
-| AI | LangChain + Anthropic Claude (per-project keys) |
+| AI | ReqLLM + Anthropic Claude (per-project keys) |
 | Jobs | Oban |
 | Frontend | Tailwind CSS + esbuild (no npm for builds) |
-| Components | SaladUI + Backpex |
+| Components | shadcn-style components + Backpex |
 | HTTP server | Bandit |
 
 ## Prerequisites
 
-- Elixir 1.19+ and OTP 28+ ([install via asdf](https://asdf-vm.com) or [mise](https://mise.jdx.dev))
+- Elixir 1.20+, OTP 29+ and Node.js 26+ — exact versions in `.tool-versions` ([install via asdf](https://asdf-vm.com) or [mise](https://mise.jdx.dev))
 - PostgreSQL 16+
 - Docker (for the local dev stack via `make docker.up`)
 
@@ -101,7 +101,7 @@ apps/
 │   └── pages/        # Markdown content pages
 └── blackboex_web/    # Web app — Phoenix, LiveView, admin
     ├── live/         # LiveView pages
-    ├── components/   # SaladUI + shared components
+    ├── components/   # shadcn-style + shared components
     └── admin/        # Backpex admin panel
 ```
 

@@ -862,8 +862,6 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
     )
   end
 
-  defp unsubscribe_run(nil), do: :ok
-
   defp unsubscribe_run(run_id) do
     Phoenix.PubSub.unsubscribe(Blackboex.PubSub, Topics.run_topic(run_id))
   end

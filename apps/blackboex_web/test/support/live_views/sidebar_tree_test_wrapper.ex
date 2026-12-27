@@ -12,7 +12,7 @@ defmodule BlackboexWeb.Components.SidebarTreeTestWrapper do
     membership = Organizations.get_user_membership(org, user)
     scope = Scope.for_user(user) |> Scope.with_organization(org, membership)
 
-    {:ok, assign(socket, current_scope: scope, current_path: "/")}
+    {:ok, assign(socket, current_scope: scope, current_path: session["current_path"] || "/")}
   end
 
   @impl true

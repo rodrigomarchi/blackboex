@@ -148,23 +148,24 @@ defmodule Blackboex.Apis.Keys do
   def rotate_key(%ApiKey{} = old_key) do
     old_key = Repo.preload(old_key, :api)
 
-    Ecto.Multi.new()
-    |> Ecto.Multi.update(:revoke, ApiKey.changeset(old_key, %{revoked_at: DateTime.utc_now()}))
-    |> Ecto.Multi.run(:new_key, fn _repo, _changes ->
-      case create_key(old_key.api, %{
-             label: old_key.label,
-             organization_id: old_key.organization_id,
-             project_id: old_key.project_id
-           }) do
-        {:ok, plain_key, api_key} -> {:ok, {plain_key, api_key}}
-        {:error, changeset} -> {:error, changeset}
-      end
-    end)
-    |> Repo.transaction()
-    |> case do
-      {:ok, %{new_key: {plain_key, api_key}}} -> {:ok, plain_key, api_key}
-      {:error, :revoke, changeset, _} -> {:error, changeset}
-      {:error, :new_key, changeset, _} -> {:error, changeset}
+    revoke_changeset = ApiKey.changeset(old_key, %{revoked_at: DateTime.utc_now()})
+
+    new_key_attrs = %{
+      label: old_key.label,
+      organization_id: old_key.organization_id,
+      project_id: old_key.project_id
+    }
+
+    result =
+      Repo.transact(fn ->
+        with {:ok, _revoked_key} <- Repo.update(revoke_changeset),
+             {:ok, plain_key, api_key} <- create_key(old_key.api, new_key_attrs) do
+          {:ok, {plain_key, api_key}}
+        end
+      end)
+
+    with {:ok, {plain_key, api_key}} <- result do
+      {:ok, plain_key, api_key}
     end
   end
 

@@ -13,8 +13,10 @@ defmodule BlackboexWeb.Admin.LlmUsageLive do
       update_changeset: &Usage.admin_changeset/3,
       create_changeset: &Usage.admin_changeset/3
     ],
-    layout: {BlackboexWeb.Layouts, :admin},
     init_order: %{by: :inserted_at, direction: :desc}
+
+  @impl Backpex.LiveResource
+  def layout(_assigns), do: {BlackboexWeb.Layouts, :admin}
 
   @impl Backpex.LiveResource
   def singular_name, do: "LLM Usage"

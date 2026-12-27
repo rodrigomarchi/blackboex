@@ -254,7 +254,10 @@ defmodule BlackboexWeb.Components.Editor.ChatPanelHelpers do
              tasklist: true
            ],
            render: [unsafe: false],
-           syntax_highlight: [formatter: {:html_inline, theme: "github_dark"}]
+           syntax_highlight: [
+             engine: :lumis,
+             opts: [formatter: {:html_inline, theme: "github_dark"}]
+           ]
          ) do
       {:ok, html} -> html
       _ -> Phoenix.HTML.html_escape(markdown) |> Phoenix.HTML.safe_to_string()

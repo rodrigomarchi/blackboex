@@ -6,10 +6,10 @@ Blackboex is a platform where users describe APIs in natural language and an AI 
 
 ## Stack
 
-- Elixir 1.19+ / OTP 28+ / Phoenix 1.8+ / LiveView 1.1+ / Ecto 3.x
+- Elixir 1.20+ / OTP 29+ / Phoenix 1.8+ / LiveView 1.2+ / Ecto 3.x
 - PostgreSQL 16+ / Oban (async jobs) / PubSub (real-time)
-- Tailwind CSS + esbuild (no npm for build) / SaladUI + Backpex
-- LangChain for AI orchestration
+- Tailwind CSS + esbuild (no npm for build) / shadcn-style components + Backpex
+- ReqLLM for LLM calls, on our own agent runtime (`Blackboex.Agents`)
 
 ## Project Structure
 

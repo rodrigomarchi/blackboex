@@ -8,7 +8,6 @@ defmodule Blackboex.Projects do
   alias Blackboex.Organizations.Membership
   alias Blackboex.Projects.{Project, ProjectMembership, ProjectQueries}
   alias Blackboex.Repo
-  alias Ecto.Multi
 
   defdelegate provision_sample_workspace(organization, user),
     to: Blackboex.Projects.Samples,
@@ -27,20 +26,22 @@ defmodule Blackboex.Projects do
           map()
         ) ::
           {:ok, %{project: Project.t(), membership: ProjectMembership.t()}}
-          | {:error, atom(), any(), map()}
+          | {:error, Ecto.Changeset.t()}
   def create_project(organization, user, attrs) do
     attrs = Map.put(attrs, :organization_id, organization.id)
 
-    Multi.new()
-    |> Multi.insert(:project, Project.changeset(%Project{}, attrs))
-    |> Multi.insert(:membership, fn %{project: project} ->
-      ProjectMembership.changeset(%ProjectMembership{}, %{
-        project_id: project.id,
-        user_id: user.id,
-        role: :admin
-      })
+    Repo.transact(fn ->
+      with {:ok, project} <- Repo.insert(Project.changeset(%Project{}, attrs)),
+           {:ok, membership} <- insert_admin_membership(project, user) do
+        {:ok, %{project: project, membership: membership}}
+      end
     end)
-    |> Repo.transaction()
+  end
+
+  defp insert_admin_membership(project, user) do
+    %ProjectMembership{}
+    |> ProjectMembership.changeset(%{project_id: project.id, user_id: user.id, role: :admin})
+    |> Repo.insert()
   end
 
   @spec create_default_project(
@@ -48,7 +49,7 @@ defmodule Blackboex.Projects do
           Blackboex.Accounts.User.t()
         ) ::
           {:ok, %{project: Project.t(), membership: ProjectMembership.t()}}
-          | {:error, atom(), any(), map()}
+          | {:error, Ecto.Changeset.t()}
   def create_default_project(organization, user) do
     create_project(organization, user, %{name: "Default"})
   end

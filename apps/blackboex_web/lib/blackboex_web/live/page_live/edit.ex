@@ -110,7 +110,7 @@ defmodule BlackboexWeb.PageLive.Edit do
 
         <%!-- Inline title --%>
         <div class="px-8 pt-6 pb-2">
-          <.form for={@form} phx-change="validate_title" phx-submit="save_title">
+          <.form for={@form} id="page-title-form" phx-change="validate_title" phx-submit="save_title">
             <input
               type="text"
               name={@form[:title].name}
@@ -639,8 +639,6 @@ defmodule BlackboexWeb.PageLive.Edit do
       current_stream: nil
     )
   end
-
-  defp unsubscribe_run(nil), do: :ok
 
   defp unsubscribe_run(run_id) do
     Phoenix.PubSub.unsubscribe(Blackboex.PubSub, Topics.run_topic(run_id))

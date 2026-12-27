@@ -51,8 +51,8 @@ User types description in ChatPanel LiveView
   │
   ├─ Session GenServer (or CodePipeline)
   │    ├─ Check LLM.CircuitBreaker.allow?(:anthropic)
-  │    ├─ Build LangChain.LLMChain with tools + callbacks
-  │    ├─ Task.async_nolink(fn -> LLMChain.run(chain) end)
+  │    ├─ Build prompts and stream the LLM response (LLM.ReqLLMClient)
+  │    ├─ Task.async_nolink(fn -> ChainRunner.run_chain(state) end)
   │    │
   │    ├─ [Loop] LLM calls tool → callback persists Event → PubSub broadcast
   │    │    ├─ compile_code → CodeGen.Compiler.compile/2

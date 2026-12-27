@@ -1,4 +1,9 @@
-<Backpex.HTML.Layout.app_shell live_resource={@live_resource}>
+<Backpex.HTML.Layout.app_shell
+  socket={@socket}
+  live_resource={@live_resource}
+  sidebar_open={Map.get(assigns, :sidebar_open, true)}
+  preferences_manifest={assigns[:preferences_manifest]}
+>
   <:topbar>
     <a href="/" class="text-lg font-semibold">BlackBoex Admin</a>
   </:topbar>
@@ -35,9 +40,6 @@
       <Backpex.HTML.Layout.sidebar_item current_url={@current_url} navigate="/admin/apis">
         <Backpex.HTML.CoreComponents.icon name="hero-bolt" class="size-5" /> APIs
       </Backpex.HTML.Layout.sidebar_item>
-      <Backpex.HTML.Layout.sidebar_item current_url={@current_url} navigate="/admin/subscriptions">
-        <Backpex.HTML.CoreComponents.icon name="hero-credit-card" class="size-5" /> Subscriptions
-      </Backpex.HTML.Layout.sidebar_item>
     </Backpex.HTML.Layout.sidebar_section>
 
     <Backpex.HTML.Layout.sidebar_section id="api-data">
@@ -50,7 +52,7 @@
       </Backpex.HTML.Layout.sidebar_item>
       <Backpex.HTML.Layout.sidebar_item
         current_url={@current_url}
-        navigate="/admin/api-conversations"
+        navigate="/admin/agent-conversations"
       >
         <Backpex.HTML.CoreComponents.icon name="hero-chat-bubble-left-right" class="size-5" />
         Conversations
@@ -72,23 +74,6 @@
         navigate="/admin/metric-rollups"
       >
         <Backpex.HTML.CoreComponents.icon name="hero-chart-bar" class="size-5" /> Metric Rollups
-      </Backpex.HTML.Layout.sidebar_item>
-    </Backpex.HTML.Layout.sidebar_section>
-
-    <Backpex.HTML.Layout.sidebar_section id="billing">
-      <:label>Billing</:label>
-      <Backpex.HTML.Layout.sidebar_item current_url={@current_url} navigate="/admin/daily-usage">
-        <Backpex.HTML.CoreComponents.icon name="hero-calendar-days" class="size-5" /> Daily Usage
-      </Backpex.HTML.Layout.sidebar_item>
-      <Backpex.HTML.Layout.sidebar_item current_url={@current_url} navigate="/admin/usage-events">
-        <Backpex.HTML.CoreComponents.icon name="hero-signal" class="size-5" /> Usage Events
-      </Backpex.HTML.Layout.sidebar_item>
-      <Backpex.HTML.Layout.sidebar_item
-        current_url={@current_url}
-        navigate="/admin/processed-events"
-      >
-        <Backpex.HTML.CoreComponents.icon name="hero-check-badge" class="size-5" />
-        Processed Events
       </Backpex.HTML.Layout.sidebar_item>
     </Backpex.HTML.Layout.sidebar_section>
 

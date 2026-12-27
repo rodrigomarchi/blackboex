@@ -145,7 +145,7 @@ def handle_info({:run_completed, run}, socket), do: ...
 | `Charts` | Server-side SVG charts (zero JS) |
 | `Logo` | Logo component |
 
-**Base:** SaladUI components in `ui/` directory (button, input, label, card, badge, avatar, separator, dropdown_menu, sheet, sidebar, tabs, tooltip, skeleton) + TwMerge for Tailwind class merging + Heroicons
+**Base:** shadcn-style components in `ui/` directory (helpers: `BlackboexWeb.ComponentHelpers`, imported by `use BlackboexWeb.Component`) (button, input, label, card, badge, avatar, separator, dropdown_menu, sheet, sidebar, tabs, tooltip, skeleton) + TwMerge for Tailwind class merging + Heroicons
 
 ## JavaScript Assets
 

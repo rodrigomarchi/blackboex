@@ -13,7 +13,7 @@ defmodule BlackboexWeb.MixProject do
       config_path: "../../config/config.exs",
       deps_path: "../../deps",
       lockfile: "../../mix.lock",
-      elixir: "~> 1.15",
+      elixir: "~> 1.20",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
@@ -24,7 +24,7 @@ defmodule BlackboexWeb.MixProject do
         ignore_modules: [
           # Backpex admin panels — library-generated code, tested by Backpex itself
           ~r/BlackboexWeb\.Admin\./,
-          # SaladUI wrapper components with no custom logic
+          # shadcn-style wrapper components with no custom logic
           ~r/BlackboexWeb\.Components\.(Input|Label|Separator|Sheet|Sidebar|Skeleton|Spinner|Table|Tabs|Tooltip|DropdownMenu|Card|FormField|Avatar)$/,
           BlackboexWeb.Logo,
           # Infrastructure modules — Prometheus metrics, telemetry, error templates
@@ -59,15 +59,14 @@ defmodule BlackboexWeb.MixProject do
   # Type `mix help deps` for examples and options.
   defp deps do
     [
-      {:earmark, "~> 1.4"},
       {:html_sanitize_ex, "~> 1.5"},
       {:phoenix, "~> 1.8.3"},
       {:phoenix_ecto, "~> 4.5"},
       {:phoenix_html, "~> 4.1"},
       {:phoenix_live_reload, "~> 1.2", only: :dev},
-      {:phoenix_live_view, "~> 1.1.0"},
+      {:phoenix_live_view, "~> 1.2.13"},
       {:lazy_html, ">= 0.1.0", only: :test},
-      {:phoenix_live_dashboard, "~> 0.8.3"},
+      {:phoenix_live_dashboard, "~> 0.9.1"},
       {:esbuild, "~> 0.10", runtime: Mix.env() == :dev},
       {:tailwind, "~> 0.4", runtime: Mix.env() == :dev},
       {:heroicons,
@@ -91,14 +90,19 @@ defmodule BlackboexWeb.MixProject do
       {:blackboex, in_umbrella: true},
       {:makeup, "~> 1.2"},
       {:makeup_elixir, "~> 1.0"},
-      {:mdex, "~> 0.11"},
+      {:mdex, "~> 0.16"},
+      {:mdex_native, "~> 0.5"},
+      # One parser package per language highlighted in Markdown code blocks
+      {:lumis_wasm_elixir, "~> 0.26"},
+      {:lumis_wasm_json, "~> 0.26"},
+      {:lumis_wasm_bash, "~> 0.26"},
       {:jason, "~> 1.2"},
       {:bandit, "~> 1.5"},
       {:swoosh, "~> 1.5"},
-      {:salad_ui, "~> 0.14"},
+      {:tw_merge, "~> 0.1"},
       {:hammer, "~> 7.2"},
       {:open_api_spex, "~> 3.22"},
-      {:backpex, "~> 0.17"}
+      {:backpex, "~> 0.25"}
     ]
   end
 

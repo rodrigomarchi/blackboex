@@ -88,7 +88,7 @@ defmodule Blackboex.Onboarding do
   defp create_org(user, org_name) do
     case Organizations.create_organization(user, %{name: org_name}) do
       {:ok, %{organization: org}} -> {:ok, org}
-      {:error, _step, %Ecto.Changeset{} = cs, _changes} -> {:error, cs}
+      {:error, reason} -> {:error, reason}
     end
   end
 

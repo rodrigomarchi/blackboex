@@ -6,10 +6,10 @@ NEVER commit unless the user explicitly asks for it. Always wait for an instruct
 
 ## Active Technologies
 
-- Elixir ~> 1.15 / OTP 26+ + Phoenix 1.8+, Phoenix LiveView ~> 1.1, Ecto 3.x
+- Elixir ~> 1.20 / OTP 29+ + Phoenix 1.8+, Phoenix LiveView ~> 1.2, Ecto 3.x
 - PostgreSQL 16+ via Ecto
 - Tailwind CSS + esbuild for asset bundling (no npm for build)
-- SaladUI component library + Backpex (admin panel)
+- shadcn-style component library (`components/ui/`) + Backpex (admin panel)
 - Bandit HTTP server
 
 ## Commands
@@ -127,7 +127,7 @@ roll back a destructive migration manually via `bin/blackboex eval`.
 - The Dockerfile is **only for local dev / parity sanity** — production
   doesn't run Docker. It builds natively on the server with asdf.
 - `.tool-versions` MUST match the server's asdf (currently
-  `erlang 27.3.4.6 / elixir 1.18.4-otp-27`). The server doesn't auto-install
+  `erlang 29.2.1 / elixir 1.20.5-otp-29 / nodejs 26.15.1`). The server doesn't auto-install
   new versions.
 - `rel/overlays/bin/server` is the entrypoint deployex spawns; it runs
   `eval Blackboex.Release.migrate` then `bin/blackboex start`. Don't break it.
@@ -298,7 +298,7 @@ AGENTS.md                                          — Root: stack, structure, c
 │   ├── lib/blackboex/project_agent/AGENTS.md      — Project meta-orchestrator (planner, plan runner, broadcast/recovery)
 │   └── lib/blackboex/audit/AGENTS.md              — ExAudit, AuditLog
 ├── apps/blackboex_web/AGENTS.md                   — Web: routing, auth flow, plugs
-│   ├── lib/blackboex_web/components/AGENTS.md     — FULL component catalog (SaladUI + shared + editor)
+│   ├── lib/blackboex_web/components/AGENTS.md     — FULL component catalog (ui + shared + editor)
 │   ├── lib/blackboex_web/live/AGENTS.md           — LiveView patterns + catalog of all views
 │   ├── lib/blackboex_web/admin/AGENTS.md          — Backpex admin, 23 LiveResources
 │   ├── lib/blackboex_web/plugs/AGENTS.md          — All custom plugs, composition order

@@ -8,7 +8,6 @@ defmodule Blackboex.CodeGen.Sandbox do
 
   alias Blackboex.Telemetry.Events
 
-  require Logger
   require OpenTelemetry.Tracer, as: Tracer
 
   @default_timeout 5_000

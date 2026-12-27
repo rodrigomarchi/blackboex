@@ -11,10 +11,12 @@ defmodule BlackboexWeb.Admin.ApiLive do
       repo: Blackboex.Repo,
       update_changeset: &Api.admin_changeset/3,
       create_changeset: &Api.admin_changeset/3
-    ],
-    layout: {BlackboexWeb.Layouts, :admin}
+    ]
 
   import BlackboexWeb.Components.Shared.CodeEditorField
+
+  @impl Backpex.LiveResource
+  def layout(_assigns), do: {BlackboexWeb.Layouts, :admin}
 
   @impl Backpex.LiveResource
   def singular_name, do: "API"

@@ -42,7 +42,7 @@ accept_invitation(token :: String.t(), attrs :: map()) :: {:ok, %{user, membersh
 1. **No cross-org access.** Every resource fetch must include `organization_id`. Bare ID = IDOR.
 2. **Membership is the gate.** `Accounts.Scope` carries `user + organization`. `SetOrganization` hook sets scope from session.
 3. **Slug is the public URL key.** `/p/:org_slug/:api_slug` — treat as stable once set.
-4. **`create_organization/2` is atomic.** `Ecto.Multi` — org + membership. Failure rolls back both.
+4. **`create_organization/2` is atomic.** `Repo.transact/1` — org + membership + sample workspace. Any failure rolls back everything and returns `{:error, reason}`.
 
 ## Gotchas
 

@@ -138,8 +138,7 @@ defmodule BlackboexWeb.Showcase.Sections.CodeEditorField do
         />
         <p class="mt-2 text-xs text-muted-foreground">
           <code class="bg-muted px-1 py-0.5 rounded">field=</code>
-          sets <code class="bg-muted px-1 py-0.5 rounded">data-field</code>
-          on the hook element,
+          sets <code class="bg-muted px-1 py-0.5 rounded">data-field</code> on the hook element,
           allowing the editor to include the field name in event params for form integration.
         </p>
       </.showcase_block>

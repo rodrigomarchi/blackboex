@@ -30,6 +30,7 @@ defmodule BlackboexWeb.Components.Editor.CommandPalette do
         <.form
           for={%{}}
           as={:command}
+          id="command-palette-form"
           phx-change="command_palette_search"
           phx-submit="command_palette_exec_first"
         >

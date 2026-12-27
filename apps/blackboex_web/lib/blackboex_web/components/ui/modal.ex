@@ -32,12 +32,17 @@ defmodule BlackboexWeb.Components.Modal do
         class="absolute inset-0 bg-black/50"
         phx-click={@on_close}
       />
-      <div class={
-        classes([
-          "relative z-10 w-full max-w-lg rounded-xl border bg-card text-card-foreground shadow-lg p-6",
-          @class
-        ])
-      }>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={@title}
+        class={
+          classes([
+            "relative z-10 w-full max-w-lg rounded-xl border bg-card text-card-foreground shadow-lg p-6",
+            @class
+          ])
+        }
+      >
         <div class="flex items-start justify-between mb-4">
           <h2 :if={@title} class="text-lg font-semibold leading-none tracking-tight">
             {@title}

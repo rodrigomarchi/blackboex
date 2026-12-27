@@ -80,3 +80,6 @@ config :blackboex, Blackboex.Playgrounds.Executor, timeout_ms: 50
 # default project/membership. Tests that exercise sample sync pass
 # `materialize: true` explicitly.
 config :blackboex, Blackboex.Projects.Samples, materialize_by_default: false
+
+# Forms with phx-change need an id for form recovery after a reconnect
+config :phoenix_live_view, :test_warnings, missing_form_id: :raise

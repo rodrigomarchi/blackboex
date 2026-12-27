@@ -5,10 +5,10 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "eslint js/ test/ scripts/ eslint.config.mjs vitest.config.js",
-    "lint:fix": "eslint js/ test/ scripts/ eslint.config.mjs vitest.config.js --fix",
-    "format": "prettier --write js/ test/ scripts/ eslint.config.mjs vitest.config.js",
-    "format:check": "prettier --check js/ test/ scripts/ eslint.config.mjs vitest.config.js",
+    "lint": "eslint js/ test/ scripts/ eslint.config.mjs vitest.config.mjs",
+    "lint:fix": "eslint js/ test/ scripts/ eslint.config.mjs vitest.config.mjs --fix",
+    "format": "prettier --write js/ test/ scripts/ eslint.config.mjs vitest.config.mjs",
+    "format:check": "prettier --check js/ test/ scripts/ eslint.config.mjs vitest.config.mjs",
     "bundle:budget": "node scripts/bundle_budget.cjs"
   },
   "devDependencies": {
@@ -16,11 +16,11 @@
     "@tailwindcss/typography": "^0.5.19",
     "eslint": "^10.0.0",
     "eslint-config-prettier": "^10.1.8",
-    "eslint-plugin-jsdoc": "^62.9.0",
+    "eslint-plugin-jsdoc": "^65.10.4",
     "globals": "^17.3.0",
-    "jsdom": "^28.0.0",
+    "jsdom": "^31.3.0",
     "prettier": "^3.8.1",
-    "vitest": "^4.0.18"
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.1",
@@ -57,7 +57,10 @@
     "@tiptap/suggestion": "^2.27.2",
     "codemirror-lang-elixir": "^4.0.1",
     "lowlight": "^3.3.0",
-    "mermaid": "^11.14.0",
+    "mermaid": "^13.0.0",
     "tiptap-markdown": "^0.8.10"
+  },
+  "overrides": {
+    "postcss-selector-parser": "^7.1.1"
   }
 }

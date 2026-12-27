@@ -6,11 +6,6 @@ defmodule Blackboex.FlowExecutor.DefinitionParser do
 
   alias Blackboex.FlowExecutor.{ParsedFlow, ParsedNode}
 
-  # Suppress Dialyxir false positives: MapSet opaque type in BFS/DFS functions.
-  # Dialyxir's "Legacy warning" format can't be matched by .dialyzer_ignore.exs.
-  # See https://github.com/jeremyjh/dialyxir/issues
-  @dialyzer [:no_opaque]
-
   @known_types ~w(start elixir_code condition end http_request delay sub_flow for_each webhook_wait fail debug)a
 
   @spec parse(map()) :: {:ok, ParsedFlow.t()} | {:error, term()}
@@ -123,13 +118,14 @@ defmodule Blackboex.FlowExecutor.DefinitionParser do
     end)
   end
 
+  # `visited`, `path` and `reachable` are sets of node ids, kept as `%{id => true}`.
   @spec validate_no_cycles(%{String.t() => [String.t()]}, [ParsedNode.t()]) ::
           :ok | {:error, {:cycle_detected, String.t()}}
   defp validate_no_cycles(adjacency, nodes) do
     node_ids = Enum.map(nodes, & &1.id)
 
     result =
-      Enum.reduce_while(node_ids, MapSet.new(), fn node_id, visited ->
+      Enum.reduce_while(node_ids, %{}, fn node_id, visited ->
         visit_node(node_id, adjacency, visited)
       end)
 
@@ -140,10 +136,10 @@ defmodule Blackboex.FlowExecutor.DefinitionParser do
   end
 
   defp visit_node(node_id, adjacency, visited) do
-    if MapSet.member?(visited, node_id) do
+    if is_map_key(visited, node_id) do
       {:cont, visited}
     else
-      case dfs_cycle(node_id, adjacency, MapSet.new(), visited) do
+      case dfs_cycle(node_id, adjacency, %{}, visited) do
         {:ok, new_visited} -> {:cont, new_visited}
         {:error, _} = err -> {:halt, err}
       end
@@ -152,14 +148,14 @@ defmodule Blackboex.FlowExecutor.DefinitionParser do
 
   defp dfs_cycle(node_id, adjacency, path, visited) do
     cond do
-      MapSet.member?(path, node_id) ->
+      is_map_key(path, node_id) ->
         {:error, {:cycle_detected, node_id}}
 
-      MapSet.member?(visited, node_id) ->
+      is_map_key(visited, node_id) ->
         {:ok, visited}
 
       true ->
-        dfs_cycle_neighbors(node_id, adjacency, MapSet.put(path, node_id), visited)
+        dfs_cycle_neighbors(node_id, adjacency, Map.put(path, node_id, true), visited)
     end
   end
 
@@ -175,7 +171,7 @@ defmodule Blackboex.FlowExecutor.DefinitionParser do
       end)
 
     case result do
-      {:ok, final_visited} -> {:ok, MapSet.put(final_visited, node_id)}
+      {:ok, final_visited} -> {:ok, Map.put(final_visited, node_id, true)}
       {:error, _} = err -> err
     end
   end
@@ -184,8 +180,11 @@ defmodule Blackboex.FlowExecutor.DefinitionParser do
           :ok | {:error, {:orphan_nodes, [String.t()]}}
   defp validate_no_orphans(adjacency, start_node, nodes) do
     reachable = bfs_reachable(adjacency, start_node.id)
-    all_ids = MapSet.new(nodes, & &1.id)
-    orphans = MapSet.difference(all_ids, reachable) |> MapSet.to_list() |> Enum.sort()
+
+    orphans =
+      for(node <- nodes, not is_map_key(reachable, node.id), do: node.id)
+      |> Enum.uniq()
+      |> Enum.sort()
 
     case orphans do
       [] -> :ok
@@ -194,16 +193,16 @@ defmodule Blackboex.FlowExecutor.DefinitionParser do
   end
 
   defp bfs_reachable(adjacency, start_id) do
-    bfs_reachable([start_id], adjacency, MapSet.new())
+    bfs_reachable([start_id], adjacency, %{})
   end
 
   defp bfs_reachable([], _adjacency, visited), do: visited
 
   defp bfs_reachable([current | rest], adjacency, visited) do
-    if MapSet.member?(visited, current) do
+    if is_map_key(visited, current) do
       bfs_reachable(rest, adjacency, visited)
     else
-      visited = MapSet.put(visited, current)
+      visited = Map.put(visited, current, true)
       neighbors = Map.get(adjacency, current, [])
       bfs_reachable(rest ++ neighbors, adjacency, visited)
     end

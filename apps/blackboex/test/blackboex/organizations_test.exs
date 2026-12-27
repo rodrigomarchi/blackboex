@@ -23,7 +23,7 @@ defmodule Blackboex.OrganizationsTest do
 
     test "fails with invalid attrs" do
       user = user_fixture()
-      assert {:error, :organization, _changeset, _} = Organizations.create_organization(user, %{})
+      assert {:error, %Ecto.Changeset{}} = Organizations.create_organization(user, %{})
     end
   end
 

@@ -12,8 +12,10 @@ defmodule BlackboexWeb.Admin.MetricRollupLive do
       repo: Blackboex.Repo,
       update_changeset: &MetricRollup.admin_changeset/3,
       create_changeset: &MetricRollup.admin_changeset/3
-    ],
-    layout: {BlackboexWeb.Layouts, :admin}
+    ]
+
+  @impl Backpex.LiveResource
+  def layout(_assigns), do: {BlackboexWeb.Layouts, :admin}
 
   @impl Backpex.LiveResource
   def singular_name, do: "Metric Rollup"

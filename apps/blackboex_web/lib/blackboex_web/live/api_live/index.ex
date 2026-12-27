@@ -120,7 +120,6 @@ defmodule BlackboexWeb.ApiLive.Index do
     else
       {:error, _reason} -> {:noreply, put_flash(socket, :error, "Not authorized.")}
       nil -> {:noreply, put_flash(socket, :error, "API not found.")}
-      false -> {:noreply, put_flash(socket, :error, "API not found.")}
     end
   end
 
@@ -324,7 +323,7 @@ defmodule BlackboexWeb.ApiLive.Index do
       </:actions>
     </.page_header>
     <.page>
-      <.form :let={_f} for={%{}} as={:search} phx-change="search" class="w-full">
+      <.form :let={_f} for={%{}} as={:search} id="api-search-form" phx-change="search" class="w-full">
         <.input
           type="text"
           name="search"

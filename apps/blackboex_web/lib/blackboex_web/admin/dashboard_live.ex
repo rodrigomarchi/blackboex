@@ -19,7 +19,12 @@ defmodule BlackboexWeb.Admin.DashboardLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <BlackboexWeb.Layouts.admin flash={@flash} current_url="/admin" live_resource={nil}>
+    <BlackboexWeb.Layouts.admin
+      socket={@socket}
+      flash={@flash}
+      current_url="/admin"
+      live_resource={nil}
+    >
       <div class="max-w-5xl mx-auto py-8">
         <div class="mb-8">
           <.header>Admin Dashboard</.header>

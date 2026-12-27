@@ -21,7 +21,7 @@ defmodule BlackboexWeb.ProjectLive.New do
         {:noreply,
          redirect(socket, to: "/orgs/#{org.slug}/projects/#{project.slug}/settings/general")}
 
-      {:error, _op, %Ecto.Changeset{} = cs, _changes} ->
+      {:error, %Ecto.Changeset{} = cs} ->
         errors = Ecto.Changeset.traverse_errors(cs, fn {msg, _} -> msg end)
         {:noreply, assign(socket, form: to_form(errors))}
     end

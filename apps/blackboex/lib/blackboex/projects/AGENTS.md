@@ -94,7 +94,7 @@ Query builders only — no `Repo` calls, no side effects.
 
 ## Invariants
 
-- `create_project/3` always uses an `Ecto.Multi` transaction — project creation and creator membership are atomic
+- `create_project/3` always runs in `Repo.transact/1` and returns `{:error, changeset}` on failure — project creation and creator membership are atomic
 - Slug is **immutable** after creation — `update_changeset/2` only accepts `name` and `description`
 - `get_project/2` and `get_project_by_slug/2` are org-scoped — never use `Repo.get/2` directly from web/worker code
 - Every new project gets the creating user as `:admin` — there is always at least one admin member

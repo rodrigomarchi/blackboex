@@ -601,6 +601,22 @@ defmodule BlackboexWeb.Components.SidebarTreeComponentTest do
     end
 
     @tag :liveview
+    test "leaves the page when the deleted resource is the one being viewed", ctx do
+      path = "/orgs/some-org/projects/some-project/apis/#{ctx.api.slug}/edit?tab=chat"
+      view = delete_api_from(ctx, path)
+
+      assert_redirect(view, "/orgs/#{ctx.org.slug}")
+    end
+
+    @tag :liveview
+    test "stays on the page when the path only contains the resource slug", ctx do
+      view = delete_api_from(ctx, "/orgs/#{ctx.api.slug}-org/flows")
+
+      assert Apis.get_api(ctx.org.id, ctx.api.id) == nil
+      refute render(view) =~ ~s(name="confirm")
+    end
+
+    @tag :liveview
     test "confirm_delete with mismatched confirm_text does NOT delete",
          %{conn: conn, user: user, org: org, project: project, api: api} do
       {:ok, view, _} =
@@ -636,6 +652,29 @@ defmodule BlackboexWeb.Components.SidebarTreeComponentTest do
       # Resource not deleted
       assert Apis.get_api(org.id, api.id) != nil
     end
+  end
+
+  defp delete_api_from(%{conn: conn, user: user, org: org, project: project, api: api}, path) do
+    {:ok, view, _html} =
+      live_isolated(conn, BlackboexWeb.Components.SidebarTreeTestWrapper,
+        session: %{"user_id" => user.id, "org_id" => org.id, "current_path" => path}
+      )
+
+    for selector <- [
+          "[phx-value-type='project'][phx-value-id='#{project.id}']",
+          "[phx-click='expand_node'][phx-value-type='apis']",
+          "[phx-click='open_item_menu'][phx-value-id='#{api.id}']",
+          "[phx-click='open_delete_modal'][phx-value-id='#{api.id}']"
+        ] do
+      view |> element(selector) |> render_click()
+    end
+
+    view
+    |> element("form[phx-change='update_delete_confirm']")
+    |> render_change(%{confirm: api.name})
+
+    view |> element("[phx-click='confirm_delete'][phx-target]") |> render_click()
+    view
   end
 
   describe "create resource modal" do

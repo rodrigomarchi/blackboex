@@ -6,8 +6,6 @@ defmodule Blackboex.Agent.Pipeline.Validation do
   parameter — the Budget module holds no global client state.
   """
 
-  require Logger
-
   alias Blackboex.Agent.FixPrompts
   alias Blackboex.Agent.Pipeline.Budget
   alias Blackboex.Agent.Pipeline.CodeParser

@@ -20,7 +20,9 @@ test.describe('@feature:pages Pages', () => {
     await editor.openCreateRootPageModal();
 
     await page.getByPlaceholder('Page Title').fill('Sidebar Page');
-    await page.getByRole('button', { name: 'Create' }).click();
+    await page
+      .getByRole('dialog', { name: 'Create Pages' })
+      .getByRole('button', { name: 'Create' }).click();
 
     await expect(page).toHaveURL(/\/pages\/sidebar-page-[a-z0-9]{6}\/edit$/);
     await expect(editor.titleInput).toHaveValue('Sidebar Page');

@@ -12,8 +12,10 @@ defmodule BlackboexWeb.Admin.AgentEventLive do
       repo: Blackboex.Repo,
       update_changeset: &AgentEvent.admin_changeset/3,
       create_changeset: &AgentEvent.admin_changeset/3
-    ],
-    layout: {BlackboexWeb.Layouts, :admin}
+    ]
+
+  @impl Backpex.LiveResource
+  def layout(_assigns), do: {BlackboexWeb.Layouts, :admin}
 
   @impl Backpex.LiveResource
   def singular_name, do: "Agent Event"

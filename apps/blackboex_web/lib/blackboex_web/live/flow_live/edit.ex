@@ -1367,8 +1367,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
     )
   end
 
-  defp unsubscribe_flow_run(nil), do: :ok
-
   defp unsubscribe_flow_run(run_id) do
     Phoenix.PubSub.unsubscribe(Blackboex.PubSub, Topics.run_topic(run_id))
   end

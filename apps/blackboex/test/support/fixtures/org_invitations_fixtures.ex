@@ -11,7 +11,7 @@ defmodule Blackboex.OrgInvitationsFixtures do
   Optional: `:email`, `:role`, `:expires_at`, `:raw_token`.
   """
   @spec org_invitation_fixture(map()) :: %{invitation: Invitation.t(), raw_token: String.t()}
-  def org_invitation_fixture(attrs \\ %{}) do
+  def org_invitation_fixture(attrs) do
     org_id = Map.fetch!(attrs, :organization_id)
     inviter_id = Map.fetch!(attrs, :invited_by_id)
 

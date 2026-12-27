@@ -31,8 +31,6 @@ defmodule Mix.Tasks.Audit.Styles do
 
   use Mix.Task
 
-  @dialyzer [:no_undefined_callbacks]
-
   @web_lib "apps/blackboex_web/lib"
   @domain_lib "apps/blackboex/lib"
   @js_dir "apps/blackboex_web/assets/js"

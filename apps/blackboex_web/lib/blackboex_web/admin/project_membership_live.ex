@@ -11,8 +11,10 @@ defmodule BlackboexWeb.Admin.ProjectMembershipLive do
       repo: Blackboex.Repo,
       update_changeset: &ProjectMembership.admin_changeset/3,
       create_changeset: &ProjectMembership.admin_changeset/3
-    ],
-    layout: {BlackboexWeb.Layouts, :admin}
+    ]
+
+  @impl Backpex.LiveResource
+  def layout(_assigns), do: {BlackboexWeb.Layouts, :admin}
 
   @impl Backpex.LiveResource
   def singular_name, do: "Project Membership"

@@ -12,6 +12,12 @@
 
 Violation of this rule creates inconsistent UI, breaks dark mode, bypasses semantic color tokens, and makes future refactors much harder.
 
+### Writing a component in `ui/`
+
+`use BlackboexWeb.Component` gives it `classes/1` (Tailwind class merging) and `BlackboexWeb.ComponentHelpers`:
+`side_variant/2`, `variant_class/2`, `prepare_assign/1`, `style/1`, `exec_closest/2` and `<.dynamic tag={...}>`.
+Every form with `phx-change` needs an `id`; tests raise without one.
+
 ---
 
 ## Quick-Reference Lookup
@@ -515,7 +521,7 @@ Module: `BlackboexWeb.Components.Modal`
 | `title` | `:string` | `nil` | Modal header text |
 | `class` | `:string` | `nil` | Additional classes on the dialog panel |
 
-Slot: `:inner_block` (required). Handles: fixed backdrop, Escape key, backdrop click, close button.
+Slot: `:inner_block` (required). Handles: fixed backdrop, Escape key, backdrop click, close button, `role="dialog"` + `aria-modal` (named by `title`).
 
 ```heex
 <.modal show={@show_delete_modal} on_close="close_modal" title="Delete API">

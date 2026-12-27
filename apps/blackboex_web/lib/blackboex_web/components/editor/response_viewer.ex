@@ -39,11 +39,9 @@ defmodule BlackboexWeb.Components.Editor.ResponseViewer do
                 {length(@violations)} violation(s)
               </.badge>
             <% else %>
-              <%= if @response do %>
-                <.badge variant="success">
-                  Valid
-                </.badge>
-              <% end %>
+              <.badge variant="success">
+                Valid
+              </.badge>
             <% end %>
           </div>
         <% end %>

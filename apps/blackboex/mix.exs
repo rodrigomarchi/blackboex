@@ -12,12 +12,11 @@ defmodule Blackboex.MixProject do
       config_path: "../../config/config.exs",
       deps_path: "../../deps",
       lockfile: "../../mix.lock",
-      elixir: "~> 1.15",
+      elixir: "~> 1.20",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
-      deps: deps(),
-      xref: [exclude: [ExRated]]
+      deps: deps()
     ]
   end
 
@@ -40,20 +39,20 @@ defmodule Blackboex.MixProject do
   # Type `mix help deps` for examples and options.
   defp deps do
     [
-      {:bcrypt_elixir, "~> 3.0"},
-      {:dns_cluster, "~> 0.2.0"},
+      {:bcrypt_elixir, "~> 4.0"},
+      {:dns_cluster, "~> 0.3.1"},
       {:phoenix_pubsub, "~> 2.1"},
       {:ecto_sql, "~> 3.13"},
       {:postgrex, ">= 0.0.0"},
       {:jason, "~> 1.2"},
       {:swoosh, "~> 1.5"},
-      {:let_me, "~> 1.2"},
+      {:let_me, "~> 3.0"},
       {:req_llm, "~> 1.7"},
       {:instructor_lite, "~> 1.2"},
       {:req, "~> 0.5"},
       {:plug, "~> 1.16"},
       {:ex_rated, "~> 2.1"},
-      {:oban, "~> 2.20"},
+      {:oban, "~> 2.24"},
       {:prom_ex, "~> 1.11"},
       {:ex_audit, "~> 0.10"},
       {:opentelemetry_api, "~> 1.5"},
@@ -68,7 +67,6 @@ defmodule Blackboex.MixProject do
       # `lib/blackboex/credo_checks/`) can compile in this app. Credo is
       # also declared at the umbrella root for the `mix credo` task.
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
-      {:langchain, "~> 0.6.2"},
       {:reactor, "~> 1.0"},
       {:nanoid, "~> 2.1"},
       {:cloak_ecto, "~> 1.3"}

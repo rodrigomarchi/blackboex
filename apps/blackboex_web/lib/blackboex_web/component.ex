@@ -5,7 +5,7 @@ defmodule BlackboexWeb.Component do
     quote do
       use Phoenix.Component
 
-      import SaladUI.Helpers
+      import BlackboexWeb.ComponentHelpers
 
       alias Phoenix.LiveView.JS
 

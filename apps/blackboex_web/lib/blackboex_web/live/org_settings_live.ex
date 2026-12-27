@@ -139,7 +139,14 @@ defmodule BlackboexWeb.OrgSettingsLive do
         <div class="max-w-lg space-y-4">
           <.section_heading>General</.section_heading>
 
-          <.form :let={f} for={@form} phx-change="validate" phx-submit="save" class="space-y-4">
+          <.form
+            :let={f}
+            for={@form}
+            id="org-settings-form"
+            phx-change="validate"
+            phx-submit="save"
+            class="space-y-4"
+          >
             <.input field={f[:name]} type="text" label="Organization Name" required />
             <.input field={f[:slug]} type="text" label="Slug" disabled />
             <.form_actions spacing="tight">

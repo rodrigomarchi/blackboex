@@ -13,8 +13,10 @@ defmodule BlackboexWeb.Admin.UserTokenLive do
       update_changeset: &UserToken.admin_changeset/3,
       create_changeset: &UserToken.admin_changeset/3
     ],
-    layout: {BlackboexWeb.Layouts, :admin},
     init_order: %{by: :inserted_at, direction: :desc}
+
+  @impl Backpex.LiveResource
+  def layout(_assigns), do: {BlackboexWeb.Layouts, :admin}
 
   @impl Backpex.LiveResource
   def singular_name, do: "User Token"

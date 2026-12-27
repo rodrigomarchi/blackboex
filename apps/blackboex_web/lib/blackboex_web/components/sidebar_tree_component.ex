@@ -872,7 +872,7 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
         below to confirm.
       </p>
 
-      <form phx-change="update_delete_confirm" phx-target={@myself}>
+      <form id="sidebar-delete-confirm-form" phx-change="update_delete_confirm" phx-target={@myself}>
         <input
           type="text"
           name="confirm"
@@ -1010,9 +1010,7 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
     |> Enum.join(", ")
   end
 
-  @spec modal_title(map() | nil) :: String.t()
-  defp modal_title(nil), do: ""
-
+  @spec modal_title(map()) :: String.t()
   defp modal_title(%{type: type}) do
     case type do
       "api" -> "APIs"
@@ -1259,7 +1257,7 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
         |> assign(:delete_modal, nil)
         |> refresh_children(type, item)
 
-      if maybe_redirect_after_delete?(socket.assigns.current_path, item) do
+      if viewing_item?(socket.assigns.current_path, type, item) do
         {:noreply, push_navigate(socket, to: project_overview_url(scope))}
       else
         {:noreply, socket}
@@ -1385,15 +1383,22 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
     assign(socket, :tree_children, Map.put(socket.assigns.tree_children, key, new_children))
   end
 
-  # Returns true if the deleted item's id appears in the current path
-  # (meaning the user is currently viewing it).
-  @spec maybe_redirect_after_delete?(String.t() | nil, map()) :: boolean()
-  defp maybe_redirect_after_delete?(nil, _item), do: false
+  # Returns true if the user is currently viewing the item, i.e. the path has a
+  # `/<plural type>/<id or slug>` pair. Matching whole segments keeps an org or
+  # project whose slug merely contains the item slug from counting as a match.
+  @spec viewing_item?(String.t() | nil, String.t(), map()) :: boolean()
+  defp viewing_item?(nil, _type, _item), do: false
 
-  defp maybe_redirect_after_delete?(current_path, item) do
-    String.contains?(current_path, item.id) or
-      (Map.has_key?(item, :slug) and item.slug != nil and
-         String.contains?(current_path, item.slug))
+  defp viewing_item?(current_path, type, item) do
+    group = Map.get(@plural, type)
+
+    current_path
+    |> URI.parse()
+    |> Map.get(:path)
+    |> to_string()
+    |> String.split("/", trim: true)
+    |> Enum.chunk_every(2, 1, :discard)
+    |> Enum.any?(fn [segment, ref] -> segment == group and ref in [item.id, item.slug] end)
   end
 
   # Returns the project overview URL for the current scope.

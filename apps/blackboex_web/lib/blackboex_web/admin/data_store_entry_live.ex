@@ -12,10 +12,12 @@ defmodule BlackboexWeb.Admin.DataStoreEntryLive do
       repo: Blackboex.Repo,
       update_changeset: &Entry.admin_changeset/3,
       create_changeset: &Entry.admin_changeset/3
-    ],
-    layout: {BlackboexWeb.Layouts, :admin}
+    ]
 
   import BlackboexWeb.Components.Shared.CodeEditorField
+
+  @impl Backpex.LiveResource
+  def layout(_assigns), do: {BlackboexWeb.Layouts, :admin}
 
   @impl Backpex.LiveResource
   def singular_name, do: "Data Store Entry"

@@ -13,10 +13,12 @@ defmodule BlackboexWeb.Admin.AuditLogLive do
       update_changeset: &AuditLog.admin_changeset/3,
       create_changeset: &AuditLog.admin_changeset/3
     ],
-    layout: {BlackboexWeb.Layouts, :admin},
     init_order: %{by: :inserted_at, direction: :desc}
 
   import BlackboexWeb.Components.Shared.CodeEditorField
+
+  @impl Backpex.LiveResource
+  def layout(_assigns), do: {BlackboexWeb.Layouts, :admin}
 
   @impl Backpex.LiveResource
   def singular_name, do: "Audit Log"

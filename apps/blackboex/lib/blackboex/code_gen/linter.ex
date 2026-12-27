@@ -273,8 +273,6 @@ defmodule Blackboex.CodeGen.Linter do
     Enum.reduce(children, acc, &check_ast_nesting(&1, depth, &2))
   end
 
-  defp check_ast_children(_children, _depth, acc), do: acc
-
   # --- Helpers ---
 
   defp extract_public_functions(ast) do

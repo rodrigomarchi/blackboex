@@ -45,11 +45,5 @@ defmodule Blackboex.Organizations.OrganizationTest do
 
       assert "has already been taken" in errors_on(changeset).slug
     end
-
-    test "defaults plan to :free" do
-      changeset = Organization.changeset(%Organization{}, %{name: "My Org"})
-      # plan default is set in schema, not changeset
-      org = Ecto.Changeset.apply_changes(changeset)
-    end
   end
 end

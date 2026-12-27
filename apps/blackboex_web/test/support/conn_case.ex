@@ -45,6 +45,7 @@ defmodule BlackboexWeb.ConnCase do
       import Blackboex.AgentConversationsFixtures
       import Blackboex.LlmFixtures
       import Blackboex.ProjectEnvVarsFixtures
+      import Blackboex.LlmIntegrationsFixtures
       import Blackboex.InstanceSettingsFixtures
       import Blackboex.OrgInvitationsFixtures
       import Blackboex.MockDefaults

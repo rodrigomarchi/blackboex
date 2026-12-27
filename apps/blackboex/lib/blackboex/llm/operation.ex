@@ -9,6 +9,7 @@ defmodule Blackboex.LLM.Operation do
 
   alias Blackboex.LLM
   alias Blackboex.LLM.Config
+  alias Blackboex.LLM.Providers
   alias Blackboex.LLM.Usage
   alias Blackboex.Telemetry.Events
 
@@ -24,6 +25,7 @@ defmodule Blackboex.LLM.Operation do
 
   @type metadata :: %{
           required(:api_id) => Ecto.UUID.t() | nil,
+          required(:integration_id) => Ecto.UUID.t() | nil,
           required(:model) => String.t(),
           required(:operation) => String.t(),
           required(:organization_id) => Ecto.UUID.t(),
@@ -35,7 +37,9 @@ defmodule Blackboex.LLM.Operation do
   @internal_opts [
     :api_id,
     :client,
+    :integration_id,
     :model,
+    :model_spec,
     :object_client,
     :operation,
     :organization_id,
@@ -47,15 +51,20 @@ defmodule Blackboex.LLM.Operation do
     :user_id
   ]
 
+  # `:on_finch_request` is only for streaming: Req refuses it in the other calls
+
   @doc """
   Executes a text generation call with circuit/usage guardrails.
   """
   @spec generate_text(String.t(), keyword()) :: {:ok, operation_result()} | {:error, term()}
   def generate_text(prompt, opts \\ []) when is_binary(prompt) and is_list(opts) do
-    with {:ok, meta} <- build_metadata(opts),
-         :ok <- allow_provider(meta.provider),
-         {:ok, client, llm_opts} <- Config.resolve_client(opts) do
-      provider_opts = build_provider_opts(llm_opts, opts, meta, include_model?: true)
+    with {:ok, client, llm_opts, meta} <- resolve(opts),
+         :ok <- allow_provider(meta) do
+      provider_opts =
+        llm_opts
+        |> build_provider_opts(opts, meta)
+        |> Keyword.delete(:on_finch_request)
+        |> Keyword.put(:model, request_model(llm_opts, meta))
 
       execute_and_record(meta, fn ->
         client.generate_text(prompt, provider_opts)
@@ -69,10 +78,13 @@ defmodule Blackboex.LLM.Operation do
   """
   @spec stream_text(String.t(), keyword()) :: {:ok, operation_result()} | {:error, term()}
   def stream_text(prompt, opts \\ []) when is_binary(prompt) and is_list(opts) do
-    with {:ok, meta} <- build_metadata(opts),
-         :ok <- allow_provider(meta.provider),
-         {:ok, client, llm_opts} <- Config.resolve_client(opts) do
-      provider_opts = build_provider_opts(llm_opts, opts, meta, include_model?: true)
+    with {:ok, client, llm_opts, meta} <- resolve(opts),
+         :ok <- allow_provider(meta) do
+      provider_opts =
+        llm_opts
+        |> build_provider_opts(opts, meta)
+        |> Keyword.put(:model, request_model(llm_opts, meta))
+
       callback = Keyword.get(opts, :token_callback)
 
       execute_and_record(meta, fn ->
@@ -88,33 +100,46 @@ defmodule Blackboex.LLM.Operation do
   @spec generate_object(ReqLLM.Context.prompt(), keyword() | map() | Zoi.Type.t(), keyword()) ::
           {:ok, operation_result()} | {:error, term()}
   def generate_object(messages, schema, opts \\ []) when is_list(opts) do
-    with {:ok, meta} <- build_metadata(opts),
-         :ok <- allow_provider(meta.provider),
-         {:ok, llm_opts} <- resolve_object_opts(opts) do
-      provider_opts = build_provider_opts(llm_opts, opts, meta, include_model?: false)
+    with {:ok, _client, llm_opts, meta} <- resolve(opts),
+         :ok <- allow_provider(meta) do
+      provider_opts =
+        llm_opts
+        |> build_provider_opts(opts, meta)
+        |> Keyword.delete(:on_finch_request)
+        |> add_provider_options(Providers.object_options(meta.provider))
 
       execute_and_record(meta, fn ->
-        call_object_client(object_client(opts), meta.model, messages, schema, provider_opts)
+        call_object_client(
+          object_client(opts),
+          request_model(llm_opts, meta),
+          messages,
+          schema,
+          provider_opts
+        )
       end)
       |> format_object_result()
     end
   end
 
-  @spec build_metadata(keyword()) :: {:ok, metadata()} | {:error, term()}
-  defp build_metadata(opts) do
+  @spec resolve(keyword()) :: {:ok, module(), keyword(), metadata()} | {:error, term()}
+  defp resolve(opts) do
     with {:ok, project_id} <- required_opt(opts, :project_id),
          {:ok, organization_id} <- required_opt(opts, :organization_id),
-         {:ok, user_id} <- required_opt(opts, :user_id) do
-      model = Keyword.get(opts, :model) || Config.default_provider().model
-
-      {:ok,
+         {:ok, user_id} <- required_opt(opts, :user_id),
+         {:ok, client, llm_opts} <- Config.resolve_client(opts),
+         {:ok, model} <-
+           required_opt(Keyword.merge(llm_opts, Keyword.take(opts, [:model])), :model),
+         {:ok, provider} <-
+           required_opt(Keyword.merge(llm_opts, Keyword.take(opts, [:provider])), :provider) do
+      {:ok, client, llm_opts,
        %{
          api_id: Keyword.get(opts, :api_id),
+         integration_id: llm_opts[:integration_id],
          model: model,
          operation: Keyword.get(opts, :operation, "llm_operation"),
          organization_id: organization_id,
          project_id: project_id,
-         provider: Keyword.get(opts, :provider) || provider_from_model(model),
+         provider: provider,
          user_id: user_id
        }}
     end
@@ -129,41 +154,43 @@ defmodule Blackboex.LLM.Operation do
     end
   end
 
-  @spec allow_provider(atom()) :: :ok | {:error, :llm_circuit_open}
-  defp allow_provider(provider) do
-    if LLM.allow?(provider), do: :ok, else: {:error, :llm_circuit_open}
+  @spec allow_provider(metadata()) :: :ok | {:error, :llm_circuit_open}
+  defp allow_provider(meta) do
+    if LLM.allow?(circuit(meta)), do: :ok, else: {:error, :llm_circuit_open}
   end
 
-  @spec resolve_object_opts(keyword()) :: {:ok, keyword()} | {:error, :not_configured}
-  defp resolve_object_opts(opts) do
-    cond do
-      Keyword.has_key?(opts, :api_key) ->
-        {:ok, Keyword.take(opts, [:api_key])}
+  # Each integration has its own key and address, so its failures say nothing about the others
+  @spec circuit(metadata()) :: {Ecto.UUID.t(), Ecto.UUID.t() | atom()}
+  defp circuit(meta), do: {meta.project_id, meta.integration_id || meta.provider}
 
-      is_binary(opts[:project_id]) ->
-        case Config.client_for_project(opts[:project_id]) do
-          {:ok, _client, llm_opts} -> {:ok, llm_opts}
-          {:error, reason} -> {:error, reason}
-        end
+  # The spec brings the limits and prices that the integration sets
+  @spec request_model(keyword(), metadata()) :: String.t() | LLMDB.Model.t()
+  defp request_model(llm_opts, meta), do: llm_opts[:model_spec] || meta.model
 
-      true ->
-        {:error, :not_configured}
+  @spec build_provider_opts(keyword(), keyword(), metadata()) :: keyword()
+  defp build_provider_opts(llm_opts, opts, meta) do
+    # The settings of the integration win over the defaults of each AI feature
+    opts
+    |> Keyword.drop(@internal_opts)
+    |> limit_tokens(request_model(llm_opts, meta))
+    |> Keyword.merge(Keyword.drop(llm_opts, @internal_opts))
+  end
+
+  @spec limit_tokens(keyword(), String.t() | LLMDB.Model.t()) :: keyword()
+  defp limit_tokens(opts, model) do
+    with wanted when is_integer(wanted) <- opts[:max_tokens],
+         limit when is_integer(limit) <- Providers.max_tokens(model, wanted) do
+      Keyword.put(opts, :max_tokens, limit)
+    else
+      nil -> Keyword.delete(opts, :max_tokens)
     end
   end
 
-  @spec build_provider_opts(keyword(), keyword(), metadata(), keyword()) :: keyword()
-  defp build_provider_opts(llm_opts, opts, meta, include_model?: include_model?) do
-    opts
-    |> Keyword.drop(@internal_opts)
-    |> Keyword.merge(llm_opts)
-    |> then(fn provider_opts ->
-      if include_model? do
-        Keyword.put_new(provider_opts, :model, meta.model)
-      else
-        provider_opts
-      end
-    end)
-  end
+  @spec add_provider_options(keyword(), keyword()) :: keyword()
+  defp add_provider_options(opts, []), do: opts
+
+  defp add_provider_options(opts, extra),
+    do: Keyword.update(opts, :provider_options, extra, &Keyword.merge(extra, &1))
 
   @spec execute_and_record(metadata(), (-> {:ok, term()} | {:error, term()})) ::
           {:ok, term(), Usage.t(), map()} | {:error, term()}
@@ -172,7 +199,7 @@ defmodule Blackboex.LLM.Operation do
 
     case result do
       {:ok, response} ->
-        LLM.record_success(meta.provider)
+        LLM.record_success(circuit(meta))
         usage = usage_from_response(response)
         usage_attrs = usage_attrs(meta, usage, duration_ms)
 
@@ -186,7 +213,7 @@ defmodule Blackboex.LLM.Operation do
         end
 
       {:error, reason} ->
-        LLM.record_failure(meta.provider)
+        LLM.record_failure(circuit(meta))
         emit_llm_call(meta, %{duration_ms: duration_ms, input_tokens: 0, output_tokens: 0})
         {:error, normalize_error(reason)}
     end
@@ -448,7 +475,7 @@ defmodule Blackboex.LLM.Operation do
 
   @spec call_object_client(
           module() | function(),
-          String.t(),
+          String.t() | LLMDB.Model.t(),
           ReqLLM.Context.prompt(),
           term(),
           keyword()
@@ -460,14 +487,5 @@ defmodule Blackboex.LLM.Operation do
 
   defp call_object_client(module, model, messages, schema, opts) when is_atom(module) do
     apply(module, :generate_object, [model, messages, schema, opts])
-  end
-
-  @spec provider_from_model(String.t()) :: atom()
-  defp provider_from_model(model) do
-    Enum.find_value(Config.providers(), Config.default_provider().name, fn provider ->
-      prefix = Atom.to_string(provider.name) <> ":"
-
-      if String.starts_with?(model, prefix), do: provider.name
-    end)
   end
 end

@@ -28,12 +28,10 @@ defmodule Blackboex.AgentIntegrationTest do
   alias Blackboex.Agents.Topics
   alias Blackboex.Apis
   alias Blackboex.ArtifactProposals
-  alias Blackboex.LLM.CircuitBreaker
 
   setup :set_mox_global
 
   setup do
-    CircuitBreaker.reset(:anthropic)
     :ok
   end
 

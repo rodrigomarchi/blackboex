@@ -12,19 +12,17 @@ defmodule Blackboex.LLM.OperationTest do
 
   setup do
     provider = :"operation_test_#{System.unique_integer([:positive])}"
-    CircuitBreaker.reset(provider)
-    on_exit(fn -> CircuitBreaker.reset(provider) end)
     %{provider: provider}
   end
 
   describe "generate_text/2" do
     test "records circuit success and persists usage with cost", ctx do
       for _ <- 1..4 do
-        CircuitBreaker.record_failure(ctx.provider)
+        CircuitBreaker.record_failure({ctx.project.id, ctx.provider})
       end
 
       drain_circuit()
-      assert CircuitBreaker.get_state(ctx.provider) == :closed
+      assert CircuitBreaker.get_state({ctx.project.id, ctx.provider}) == :closed
 
       assert {:ok, result} =
                LLM.generate_text(
@@ -41,10 +39,10 @@ defmodule Blackboex.LLM.OperationTest do
       assert result.cost_cents == 7
 
       drain_circuit()
-      CircuitBreaker.record_failure(ctx.provider)
+      CircuitBreaker.record_failure({ctx.project.id, ctx.provider})
       drain_circuit()
 
-      assert CircuitBreaker.get_state(ctx.provider) == :closed
+      assert CircuitBreaker.get_state({ctx.project.id, ctx.provider}) == :closed
 
       usage = Repo.get_by!(Usage, operation: "unit_text_success", project_id: ctx.project.id)
       assert usage.provider == Atom.to_string(ctx.provider)
@@ -133,17 +131,17 @@ defmodule Blackboex.LLM.OperationTest do
 
       drain_circuit()
 
-      assert CircuitBreaker.get_state(ctx.provider) == :open
+      assert CircuitBreaker.get_state({ctx.project.id, ctx.provider}) == :open
       assert Repo.get_by(Usage, operation: "unit_text_failure", project_id: ctx.project.id) == nil
     end
 
     test "blocks before calling the provider when the circuit is open", ctx do
       for _ <- 1..5 do
-        CircuitBreaker.record_failure(ctx.provider)
+        CircuitBreaker.record_failure({ctx.project.id, ctx.provider})
       end
 
       drain_circuit()
-      assert CircuitBreaker.get_state(ctx.provider) == :open
+      assert CircuitBreaker.get_state({ctx.project.id, ctx.provider}) == :open
 
       assert {:error, :llm_circuit_open} =
                LLM.generate_text(

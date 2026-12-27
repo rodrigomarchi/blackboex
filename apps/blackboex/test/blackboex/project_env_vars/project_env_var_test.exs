@@ -10,12 +10,11 @@ defmodule Blackboex.ProjectEnvVars.ProjectEnvVarTest do
   end
 
   describe "changeset/2 happy path" do
-    test "valid with name, value, kind=env", %{org: org, project: project} do
+    test "valid with name, value", %{org: org, project: project} do
       cs =
         ProjectEnvVar.changeset(%ProjectEnvVar{}, %{
           name: "VALID_KEY",
           value: "secret",
-          kind: "env",
           organization_id: org.id,
           project_id: project.id
         })
@@ -26,25 +25,11 @@ defmodule Blackboex.ProjectEnvVars.ProjectEnvVarTest do
       assert get_change(cs, :encrypted_value) == "secret"
     end
 
-    test "valid with kind=llm_anthropic", %{org: org, project: project} do
-      cs =
-        ProjectEnvVar.changeset(%ProjectEnvVar{}, %{
-          name: "ANTHROPIC_API_KEY",
-          value: "sk-ant-abc-xxxxxxxxxxxxxxxxxxxx",
-          kind: "llm_anthropic",
-          organization_id: org.id,
-          project_id: project.id
-        })
-
-      assert cs.valid?
-    end
-
     test "rejects Anthropic key with embedded NUL", %{org: org, project: project} do
       cs =
         ProjectEnvVar.changeset(%ProjectEnvVar{}, %{
           name: "ANTHROPIC_API_KEY",
           value: "sk-ant-ok-xxxxxxxxxxxxxxxxxxxx\0evil",
-          kind: "llm_anthropic",
           organization_id: org.id,
           project_id: project.id
         })
@@ -59,27 +44,12 @@ defmodule Blackboex.ProjectEnvVars.ProjectEnvVarTest do
           ProjectEnvVar.changeset(%ProjectEnvVar{}, %{
             name: "ANTHROPIC_API_KEY",
             value: "sk-ant-ok-xxxxxxxxxxxxxxxxxxxx" <> ctrl,
-            kind: "llm_anthropic",
             organization_id: org.id,
             project_id: project.id
           })
 
         refute cs.valid?
       end
-    end
-
-    test "kind defaults to env when not provided", %{org: org, project: project} do
-      {:ok, env_var} =
-        Repo.insert(
-          ProjectEnvVar.changeset(%ProjectEnvVar{}, %{
-            name: "NO_KIND",
-            value: "v",
-            organization_id: org.id,
-            project_id: project.id
-          })
-        )
-
-      assert env_var.kind == "env"
     end
   end
 
@@ -253,56 +223,6 @@ defmodule Blackboex.ProjectEnvVars.ProjectEnvVarTest do
     end
   end
 
-  describe "kind validation" do
-    test "accepts allowed kinds", %{org: org, project: project} do
-      cases = [
-        {"env", "v"},
-        {"llm_anthropic", "sk-ant-test-xxxxxxxxxxxxxxxxxxxx"}
-      ]
-
-      for {kind, value} <- cases do
-        cs =
-          ProjectEnvVar.changeset(%ProjectEnvVar{}, %{
-            name: "NAME",
-            value: value,
-            kind: kind,
-            organization_id: org.id,
-            project_id: project.id
-          })
-
-        assert cs.valid?, "expected kind=#{kind} valid"
-      end
-    end
-
-    test "rejects invalid kind", %{org: org, project: project} do
-      cs =
-        ProjectEnvVar.changeset(%ProjectEnvVar{}, %{
-          name: "NAME",
-          value: "v",
-          kind: "invalid",
-          organization_id: org.id,
-          project_id: project.id
-        })
-
-      refute cs.valid?
-      assert %{kind: _} = errors_on(cs)
-    end
-
-    test "DB check constraint rejects unsupported kind via raw insert", %{
-      org: org,
-      project: project
-    } do
-      # Bypass the changeset by inserting raw via Repo.query
-      assert {:error, _} =
-               Blackboex.Repo.query("""
-               INSERT INTO project_env_vars
-                 (id, name, encrypted_value, kind, organization_id, project_id, inserted_at, updated_at)
-               VALUES
-                 ('#{Ecto.UUID.generate()}', 'X', 'dg==', 'openai', '#{org.id}', '#{project.id}', NOW(), NOW())
-               """)
-    end
-  end
-
   describe "value validation" do
     test "rejects empty value", %{org: org, project: project} do
       cs =
@@ -352,7 +272,7 @@ defmodule Blackboex.ProjectEnvVars.ProjectEnvVarTest do
       assert env_var.encrypted_value == value
     end
 
-    test "rejects kind=env value larger than 8KiB", %{org: org, project: project} do
+    test "rejects value larger than 8KiB", %{org: org, project: project} do
       cs =
         ProjectEnvVar.changeset(%ProjectEnvVar{}, %{
           name: "BIG",
@@ -365,7 +285,7 @@ defmodule Blackboex.ProjectEnvVars.ProjectEnvVarTest do
       assert %{value: _} = errors_on(cs)
     end
 
-    test "accepts kind=env value at 8KiB boundary", %{org: org, project: project} do
+    test "accepts value at 8KiB boundary", %{org: org, project: project} do
       cs =
         ProjectEnvVar.changeset(%ProjectEnvVar{}, %{
           name: "BOUNDARY",
@@ -376,31 +296,13 @@ defmodule Blackboex.ProjectEnvVars.ProjectEnvVarTest do
 
       assert cs.valid?
     end
-
-    test "rejects kind=llm_anthropic value larger than 16KiB", %{org: org, project: project} do
-      # Valid anthropic prefix followed by lots of A's (to pass the regex) but over 16KiB
-      over_16k = "sk-ant-xxxxxxxxxxxxxxxxxxxx" <> String.duplicate("A", 16_385)
-
-      cs =
-        ProjectEnvVar.changeset(%ProjectEnvVar{}, %{
-          name: "ANTHROPIC_API_KEY",
-          kind: "llm_anthropic",
-          value: over_16k,
-          organization_id: org.id,
-          project_id: project.id
-        })
-
-      refute cs.valid?
-      assert %{value: _} = errors_on(cs)
-    end
   end
 
   describe "unique constraints" do
-    test "rejects duplicate (project_id, kind, name)", %{org: org, project: project} do
+    test "rejects duplicate (project_id, name)", %{org: org, project: project} do
       attrs = %{
         name: "DUP_KEY",
         value: "v",
-        kind: "env",
         organization_id: org.id,
         project_id: project.id
       }
@@ -435,104 +337,14 @@ defmodule Blackboex.ProjectEnvVars.ProjectEnvVarTest do
                  })
                )
     end
-
-    test "allows same name with different kinds in the same project", %{
-      org: org,
-      project: project
-    } do
-      assert {:ok, _} =
-               Repo.insert(
-                 ProjectEnvVar.changeset(%ProjectEnvVar{}, %{
-                   name: "X",
-                   value: "v1",
-                   kind: "env",
-                   organization_id: org.id,
-                   project_id: project.id
-                 })
-               )
-
-      assert {:ok, _} =
-               Repo.insert(
-                 ProjectEnvVar.changeset(%ProjectEnvVar{}, %{
-                   name: "X",
-                   value: "sk-ant-v2-xxxxxxxxxxxxxxxxxxxxx",
-                   kind: "llm_anthropic",
-                   organization_id: org.id,
-                   project_id: project.id
-                 })
-               )
-    end
-
-    test "rejects a second llm_anthropic row in the same project", %{
-      org: org,
-      project: project
-    } do
-      assert {:ok, _} =
-               Repo.insert(
-                 ProjectEnvVar.changeset(%ProjectEnvVar{}, %{
-                   name: "ANTHROPIC_API_KEY",
-                   value: "sk-ant-a-xxxxxxxxxxxxxxxxxxxxxx",
-                   kind: "llm_anthropic",
-                   organization_id: org.id,
-                   project_id: project.id
-                 })
-               )
-
-      assert {:error, _cs} =
-               Repo.insert(
-                 ProjectEnvVar.changeset(%ProjectEnvVar{}, %{
-                   name: "SECOND_KEY",
-                   value: "sk-ant-b-xxxxxxxxxxxxxxxxxxxxxx",
-                   kind: "llm_anthropic",
-                   organization_id: org.id,
-                   project_id: project.id
-                 })
-               )
-    end
-
-    test "allows llm_anthropic rows in different projects", %{org: org, project: project} do
-      {_user2, org2} = user_and_org_fixture()
-      project2 = Blackboex.Projects.get_default_project(org2.id)
-
-      assert {:ok, _} =
-               Repo.insert(
-                 ProjectEnvVar.changeset(%ProjectEnvVar{}, %{
-                   name: "ANTHROPIC_API_KEY",
-                   value: "sk-ant-a-xxxxxxxxxxxxxxxxxxxxxx",
-                   kind: "llm_anthropic",
-                   organization_id: org.id,
-                   project_id: project.id
-                 })
-               )
-
-      assert {:ok, _} =
-               Repo.insert(
-                 ProjectEnvVar.changeset(%ProjectEnvVar{}, %{
-                   name: "ANTHROPIC_API_KEY",
-                   value: "sk-ant-b-xxxxxxxxxxxxxxxxxxxxxx",
-                   kind: "llm_anthropic",
-                   organization_id: org2.id,
-                   project_id: project2.id
-                 })
-               )
-    end
   end
 
   describe "fixtures" do
-    test "project_env_var_fixture persists a kind=env row" do
+    test "project_env_var_fixture persists a row" do
       env_var = project_env_var_fixture()
       assert env_var.id
-      assert env_var.kind == "env"
       assert String.starts_with?(env_var.name, "ENV_VAR_")
       assert String.starts_with?(env_var.encrypted_value, "value-")
-    end
-
-    test "llm_anthropic_key_fixture persists the Anthropic row" do
-      env_var = llm_anthropic_key_fixture()
-      assert env_var.kind == "llm_anthropic"
-      assert env_var.name == "ANTHROPIC_API_KEY"
-
-      assert env_var.encrypted_value == "sk-ant-test-xxxxxxxxxxxxxxxxxxxx"
     end
   end
 end

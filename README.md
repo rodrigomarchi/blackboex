@@ -16,7 +16,7 @@ docker compose up -d
 
 The first run builds the image, which takes a few minutes. Then open http://localhost:4010 and create your account.
 
-To use the AI features, add an Anthropic API key in the project's integrations. Everything else works without one.
+To use the AI features, add an LLM provider in the project's **Settings → LLM Integrations**: a cloud API or a local server such as Ollama. Everything else works without one.
 
 ### Settings
 
@@ -65,7 +65,7 @@ docker compose exec app cat /data/secrets.env > secrets.env
 | Language | Elixir 1.20+ / OTP 29+ |
 | Web | Phoenix 1.8+ / LiveView 1.2+ |
 | Database | PostgreSQL 16+ via Ecto |
-| AI | ReqLLM + Anthropic Claude (per-project keys) |
+| AI | ReqLLM: 50+ providers, such as Anthropic, OpenAI, DeepSeek, Gemini and Ollama (per-project keys) |
 | Jobs | Oban |
 | Frontend | Tailwind CSS + esbuild |
 | Components | shadcn-style components |

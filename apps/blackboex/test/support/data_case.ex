@@ -16,8 +16,6 @@ defmodule Blackboex.DataCase do
 
   use ExUnit.CaseTemplate
 
-  alias Blackboex.LLM.CircuitBreaker
-
   using do
     quote do
       alias Blackboex.Repo
@@ -41,6 +39,7 @@ defmodule Blackboex.DataCase do
       import Blackboex.PlansFixtures
       import Blackboex.AgentConversationsFixtures
       import Blackboex.LlmFixtures
+      import Blackboex.LlmIntegrationsFixtures
       import Blackboex.InstanceSettingsFixtures
       import Blackboex.OrgInvitationsFixtures
       import Blackboex.MockDefaults
@@ -50,12 +49,6 @@ defmodule Blackboex.DataCase do
   setup tags do
     Blackboex.DataCase.setup_sandbox(tags)
     Mox.verify_on_exit!(tags)
-    # The LLM circuit breaker is a shared (non-sandboxed) GenServer. Reset it per
-    # test so a burst of LLM-failure tests in one window can't trip it open and
-    # fail unrelated LLM tests with `:llm_circuit_open`. Breaker-behavior tests
-    # are `async: false` (or use ExUnit.Case directly), so they run isolated and
-    # trip it within their own body without racing this reset.
-    CircuitBreaker.reset(:anthropic)
     :ok
   end
 

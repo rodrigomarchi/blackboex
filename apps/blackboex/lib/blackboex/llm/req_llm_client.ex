@@ -1,22 +1,17 @@
 defmodule Blackboex.LLM.ReqLLMClient do
   @moduledoc """
-  Real LLM client implementation using ReqLLM.
+  LLM client that calls any provider through ReqLLM.
 
-  Delegates to `ReqLLM.generate_text/3` and `ReqLLM.stream_text/3`, threading
-  the caller-supplied `:api_key` through ReqLLM's native per-request option.
+  The options come from `Blackboex.LLM.Config`: `:model` as `"provider:id"`, and the
+  credentials in `:api_key` or `:provider_options`. A call without credentials returns
+  `{:error, :missing_api_key}`.
 
-  When `:api_key` is missing from opts the call short-circuits with
-  `{:error, :missing_api_key}` — there is **no platform fallback**. Callers
-  must resolve the project-scoped key via
-  `Blackboex.LLM.Config.client_for_project/1` and forward the result.
-
-  Common HTTP error statuses are normalized to stable atoms so the UI can
-  surface actionable messages without parsing provider-specific envelopes.
+  Common HTTP errors become stable atoms, so the UI does not parse provider responses.
   """
 
   @behaviour Blackboex.LLM.ClientBehaviour
 
-  alias Blackboex.LLM.Config
+  alias Blackboex.LLM.Providers
 
   # The model's thinking counts toward the limit, so it needs room beyond the answer.
   # Streaming allows more because the connection stays active.
@@ -28,17 +23,11 @@ defmodule Blackboex.LLM.ReqLLMClient do
           {:ok, %{content: String.t(), usage: map()}}
           | {:error, :missing_api_key | :invalid_api_key | :rate_limited | term()}
   def generate_text(prompt, opts \\ []) do
-    with {:ok, api_key} <- resolve_api_key(opts) do
-      model = Keyword.get(opts, :model, Config.default_provider().model)
-      system = Keyword.get(opts, :system, "")
+    with :ok <- require_credentials(opts) do
+      model = Keyword.fetch!(opts, :model)
+      context = context(prompt, opts[:system])
 
-      context =
-        ReqLLM.Context.new([
-          ReqLLM.Context.system(system),
-          ReqLLM.Context.user(prompt)
-        ])
-
-      req_opts = build_req_opts(opts, api_key, @max_tokens)
+      req_opts = build_req_opts(opts, @max_tokens)
 
       case ReqLLM.generate_text(model, context, req_opts) do
         {:ok, response} ->
@@ -59,17 +48,11 @@ defmodule Blackboex.LLM.ReqLLMClient do
           {:ok, Enumerable.t()}
           | {:error, :missing_api_key | :invalid_api_key | :rate_limited | term()}
   def stream_text(prompt, opts \\ []) do
-    with {:ok, api_key} <- resolve_api_key(opts) do
-      model = Keyword.get(opts, :model, Config.default_provider().model)
-      system = Keyword.get(opts, :system, "")
+    with :ok <- require_credentials(opts) do
+      model = Keyword.fetch!(opts, :model)
+      context = context(prompt, opts[:system])
 
-      context =
-        ReqLLM.Context.new([
-          ReqLLM.Context.system(system),
-          ReqLLM.Context.user(prompt)
-        ])
-
-      req_opts = build_req_opts(opts, api_key, @max_tokens_streaming)
+      req_opts = build_req_opts(opts, @max_tokens_streaming)
 
       case ReqLLM.stream_text(model, context, req_opts) do
         {:ok, stream_response} -> {:ok, stream_response}
@@ -78,20 +61,30 @@ defmodule Blackboex.LLM.ReqLLMClient do
     end
   end
 
-  @spec resolve_api_key(keyword()) :: {:ok, String.t()} | {:error, :missing_api_key}
-  defp resolve_api_key(opts) do
-    case Keyword.get(opts, :api_key) do
-      key when is_binary(key) and key != "" -> {:ok, key}
-      _ -> {:error, :missing_api_key}
-    end
+  # Some providers refuse an empty system message
+  @spec context(String.t(), String.t() | nil) :: ReqLLM.Context.t()
+  defp context(prompt, system) when system in [nil, ""],
+    do: ReqLLM.Context.new([ReqLLM.Context.user(prompt)])
+
+  defp context(prompt, system),
+    do: ReqLLM.Context.new([ReqLLM.Context.system(system), ReqLLM.Context.user(prompt)])
+
+  # Without credentials ReqLLM would use the ones in the environment of the server
+  @spec require_credentials(keyword()) :: :ok | {:error, :missing_api_key}
+  defp require_credentials(opts) do
+    if opts[:api_key] in [nil, ""] and opts[:provider_options] in [nil, []],
+      do: {:error, :missing_api_key},
+      else: :ok
   end
 
-  @spec build_req_opts(keyword(), String.t(), pos_integer()) :: keyword()
-  defp build_req_opts(opts, api_key, max_tokens) do
-    opts
-    |> Keyword.drop([:model, :system, :user_id, :api_key])
-    |> Keyword.put_new(:max_tokens, max_tokens)
-    |> Keyword.put(:api_key, api_key)
+  @spec build_req_opts(keyword(), pos_integer()) :: keyword()
+  defp build_req_opts(opts, max_tokens) do
+    req_opts = Keyword.drop(opts, [:model, :provider, :system, :user_id])
+
+    case Providers.max_tokens(opts[:model], max_tokens) do
+      nil -> req_opts
+      limit -> Keyword.put_new(req_opts, :max_tokens, limit)
+    end
   end
 
   @spec map_error(term()) :: :invalid_api_key | :rate_limited | term()

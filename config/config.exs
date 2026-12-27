@@ -62,6 +62,9 @@ config :tailwind,
     cd: Path.expand("../apps/blackboex_web", __DIR__)
   ]
 
+# Projects choose any model id, so an id outside the catalog is not a mistake
+config :req_llm, warn_unverified_models: false
+
 # Claude Sonnet 5.6 is newer than the llm_db catalog. Without this entry ReqLLM sends
 # parameters that the model rejects and records no cost. Remove it when llm_db has the model.
 config :llm_db,

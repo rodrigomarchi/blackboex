@@ -46,7 +46,7 @@ topic on `:agent_run_started`.
   org-ownership authorization, and `:agent_busy` (unique `[subject_id]` 30s) all
   live in the `Engine` + adapter now.
 - Session timeout 3 min (`adapter.timeout_ms()`); kills the async task before
-  failing the run. `CircuitBreaker.allow?(:anthropic)` gates execution.
+  failing the run. `LLM.available?(project_id)` gates execution.
 - `CodePipeline` persists `llm_usage` via `LLM.Operation`; `ChainRunner` copies
   token/cost metrics into the run + conversation totals (run `output` jsonb holds
   the generated code).

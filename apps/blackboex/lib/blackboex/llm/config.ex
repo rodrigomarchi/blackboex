@@ -1,134 +1,67 @@
 defmodule Blackboex.LLM.Config do
   @moduledoc """
-  LLM provider configuration. Reads provider settings and provides
-  a unified interface for accessing provider details.
+  Resolves the LLM client and the request options of a call.
+
+  They come from the active integration of the project. There is no fallback for the whole
+  instance: a project without an integration cannot use AI.
   """
 
-  alias Blackboex.ProjectEnvVars
+  alias Blackboex.LLM.Integrations
+  alias Blackboex.LLM.Integrations.Integration
+  alias Blackboex.LLM.Providers
 
-  defstruct [:name, :model, :api_key_env]
+  # They describe the call, not the request
+  @call_keys [:client, :organization_id, :project_id, :user_id, :api_id, :operation]
 
-  @type t :: %__MODULE__{
-          name: atom(),
-          model: String.t(),
-          api_key_env: String.t()
-        }
+  # Only for the Mox client in tests, so they do not need an integration
+  @mock_options [provider: :mock, model: "mock:model", api_key: "test-mock-key"]
 
-  @providers_data [
-    [
-      name: :anthropic,
-      model: "anthropic:claude-sonnet-5-6",
-      api_key_env: "ANTHROPIC_API_KEY"
-    ],
-    [name: :openai, model: "openai:gpt-4o", api_key_env: "OPENAI_API_KEY"]
-  ]
-
-  @spec default_provider() :: t()
-  def default_provider do
-    List.first(providers())
-  end
-
-  @spec providers() :: [t()]
-  def providers do
-    Enum.map(@providers_data, &struct!(__MODULE__, &1))
-  end
-
-  @spec get_provider(atom()) :: {:ok, t()} | {:error, :unknown_provider}
-  def get_provider(name) do
-    case Enum.find(providers(), &(&1.name == name)) do
-      nil -> {:error, :unknown_provider}
-      provider -> {:ok, provider}
-    end
-  end
-
-  @spec fallback_models() :: [String.t()]
-  def fallback_models do
-    Enum.map(providers(), & &1.model)
-  end
+  @type resolution ::
+          {:ok, module(), keyword()}
+          | {:error, :not_configured | :unknown_provider | :invalid_options}
 
   @spec client() :: module()
   def client do
     Application.get_env(:blackboex, :llm_client, Blackboex.LLM.ReqLLMClient)
   end
 
-  @doc """
-  Resolves the LLM client module + per-request options for a given project.
-
-  Returns `{:ok, client_module, [api_key: plaintext]}` when the project has
-  an Anthropic key configured, or `{:error, :not_configured}` otherwise.
-
-  Callers merge the returned opts into their `generate_text/stream_text`
-  call so the provider receives the project-scoped key. There is no
-  platform fallback: projects without a key cannot use AI-assist.
-
-  In test env, when `client/0` resolves to a Mox mock, a dummy key is
-  returned so existing tests that configure mock expectations directly
-  continue to work without needing to seed a project-level key. Tests
-  that specifically cover the `:not_configured` path still trigger it
-  by not pre-setting any mock override on this function.
-  """
-  @spec client_for_project(Ecto.UUID.t()) ::
-          {:ok, module(), keyword()} | {:error, :not_configured}
+  @doc "Resolves the client and the options (provider, model, address and credentials) of a project."
+  @spec client_for_project(Ecto.UUID.t()) :: resolution()
   def client_for_project(project_id) when is_binary(project_id) do
-    case ProjectEnvVars.get_llm_key(project_id, :anthropic) do
-      {:ok, key} ->
-        {:ok, client(), [api_key: key]}
-
-      {:error, :not_configured} ->
-        if mock_client?() do
-          {:ok, client(), [api_key: "test-mock-key"]}
-        else
-          {:error, :not_configured}
-        end
+    case Integrations.get_active(project_id) do
+      nil -> mock_or_error()
+      %Integration{} = integration -> client_for_integration(integration)
     end
   end
 
+  @spec client_for_integration(Integration.t()) :: resolution()
+  def client_for_integration(%Integration{} = integration) do
+    with {:ok, opts} <- Providers.request_options(integration), do: {:ok, client(), opts}
+  end
+
   @doc """
-  Shared three-branch resolver used by every LLM-caller pipeline.
+  Resolves the client of a call. The first match wins:
 
-  Precedence (first match wins):
-
-    1. `opts[:client]` — an explicit client module (tests, snippets, CLI).
-       Any `:api_key` in opts is forwarded along.
-    2. `opts[:project_id]` — resolves the project-scoped Anthropic key via
-       `client_for_project/1`. Returns `{:error, :not_configured}` when the
-       project has no key (no platform fallback).
-    3. Neither is provided — in test env with the Mox client wired the
-       bypass returns `{:ok, ClientMock, [api_key: "test-mock-key"]}` so
-       `:unit` tests don't need DB access. In dev/prod this branch is
-       unreachable and the final clause returns `{:error, :not_configured}`.
-
-  Returns `{:ok, client, llm_opts}` on success or
-  `{:error, :not_configured}` when no key can be resolved.
+    1. `:client`, with the request options that come with it
+    2. `:project_id`, through the active integration
   """
-  @spec resolve_client(keyword()) ::
-          {:ok, module(), keyword()} | {:error, :not_configured}
+  @spec resolve_client(keyword()) :: resolution()
   def resolve_client(opts) when is_list(opts) do
     cond do
       opts[:client] != nil ->
-        {:ok, opts[:client], Keyword.take(opts, [:api_key])}
+        {:ok, opts[:client], Keyword.drop(opts, @call_keys)}
 
       is_binary(opts[:project_id]) ->
         client_for_project(opts[:project_id])
 
-      mock_client?() ->
-        # Test-env only: when Mox is wired as the client and callers have
-        # neither `:project_id` nor `:client` set (typical `:unit` tests that
-        # don't hit the Repo), return the mock with a dummy key so Mox
-        # expectations fire without a DB round-trip.
-        {:ok, client(), [api_key: "test-mock-key"]}
-
       true ->
-        {:error, :not_configured}
+        mock_or_error()
     end
   end
 
-  # The mock bypass is gated purely on the currently-resolved client module
-  # (only `Blackboex.LLM.ClientMock`, which is a test-only Mox module,
-  # triggers it). In :dev / :prod the resolved client is `ReqLLMClient` and
-  # the comparison is always false, so the `:not_configured` branch fires.
-  @spec mock_client?() :: boolean()
-  defp mock_client? do
-    client() == Blackboex.LLM.ClientMock
+  defp mock_or_error do
+    if client() == Blackboex.LLM.ClientMock,
+      do: {:ok, client(), @mock_options},
+      else: {:error, :not_configured}
   end
 end

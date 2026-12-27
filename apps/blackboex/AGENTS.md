@@ -128,7 +128,7 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 | GenServer | Purpose | Registry |
 |-----------|---------|----------|
 | `Agents.Session` | One per active run; runs `Agents.ChainRunner` in a Task | `Agents.SessionRegistry`, by run_id |
-| `LLM.CircuitBreaker` | Per-provider health tracking | Named by provider atom |
+| `LLM.CircuitBreaker` | Health tracking per LLM integration | Keyed by `{project_id, integration_id}` |
 | `Apis.Registry` | Tracks deployed compiled modules | Singleton |
 
 ## Oban Workers
@@ -145,7 +145,7 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 2. **Advisory locks on create_api** — `pg_advisory_xact_lock` prevents race conditions
 3. **Conversations are event-sourced** — append-only Events with sequence numbers assigned by conversation facades under run-level locks; callers should not pre-reserve sequence numbers
 4. **Review before apply** — agent output changes an artifact only through `ArtifactProposals.accept_proposal/3`
-5. **CircuitBreaker protects LLM calls** — 5 failures in 60s opens circuit, 30s recovery
+5. **CircuitBreaker protects LLM calls** — per LLM integration: 5 failures in 60s opens circuit, 30s recovery
 6. **SecurityConfig is single source** — `LLM.SecurityConfig` owns generated API allowed/prohibited module lists; playground allowlisting is separate and explicitly documented
 7. **Tenant scoping via `Blackboex.Tenancy`** — `*Queries` modules compose `Tenancy.scope_org/2` / `scope_project/2` (accept a `%Scope{}` or raw id) instead of open-coding `where(... organization_id == ^id ...)`. A `%Scope{}` missing the tenant raises `ArgumentError` rather than returning every row. `ApiQueries`/`FlowQueries` are the reference adopters; migrate other `*Queries` to it over time.
 

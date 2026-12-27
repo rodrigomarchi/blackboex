@@ -49,6 +49,8 @@ defmodule Blackboex.MixProject do
       {:gen_smtp, "~> 1.2"},
       {:let_me, "~> 3.0"},
       {:req_llm, "~> 1.7"},
+      # Signs the requests of Amazon Bedrock with IAM credentials
+      {:ex_aws_auth, "~> 1.6"},
       {:instructor_lite, "~> 1.2"},
       {:req, "~> 0.5"},
       {:plug, "~> 1.16"},
@@ -62,6 +64,7 @@ defmodule Blackboex.MixProject do
       {:open_api_spex, "~> 3.22"},
       {:ex_json_schema, "~> 0.11"},
       {:ymlr, "~> 5.1"},
+      {:bandit, "~> 1.5", only: :test},
       {:mox, "~> 1.0", only: :test},
       # Required so the custom Credo check
       # `Credo.Check.Custom.AnthropicCacheTtl` (under

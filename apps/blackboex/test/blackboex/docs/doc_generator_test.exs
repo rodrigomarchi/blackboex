@@ -125,6 +125,8 @@ defmodule Blackboex.Docs.DocGeneratorTest do
       result =
         DocGenerator.generate(api,
           client: Blackboex.LLM.ClientMock,
+          provider: :mock,
+          model: "mock:model",
           token_callback: fn token -> send(test_pid, {:token, token}) end
         )
 
@@ -148,6 +150,8 @@ defmodule Blackboex.Docs.DocGeneratorTest do
       assert {:error, :generation_failed} =
                DocGenerator.generate(api,
                  client: Blackboex.LLM.ClientMock,
+                 provider: :mock,
+                 model: "mock:model",
                  token_callback: fn _token -> :ok end
                )
     end
@@ -160,7 +164,13 @@ defmodule Blackboex.Docs.DocGeneratorTest do
         {:ok, %{content: "# Test API\n\nNo source.", usage: %{}}}
       end)
 
-      result = DocGenerator.generate(api_nil_source, client: Blackboex.LLM.ClientMock)
+      result =
+        DocGenerator.generate(api_nil_source,
+          client: Blackboex.LLM.ClientMock,
+          provider: :mock,
+          model: "mock:model"
+        )
+
       assert {:ok, %{doc: doc}} = result
       assert is_binary(doc)
     end
@@ -173,7 +183,13 @@ defmodule Blackboex.Docs.DocGeneratorTest do
         {:ok, %{content: "# Test API\n\nEmpty source.", usage: %{}}}
       end)
 
-      result = DocGenerator.generate(api_empty_source, client: Blackboex.LLM.ClientMock)
+      result =
+        DocGenerator.generate(api_empty_source,
+          client: Blackboex.LLM.ClientMock,
+          provider: :mock,
+          model: "mock:model"
+        )
+
       assert {:ok, %{doc: doc}} = result
       assert is_binary(doc)
     end

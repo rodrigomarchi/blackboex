@@ -77,7 +77,12 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
                  :generate,
                  "create a hello world flow",
                  nil,
-                 operation_opts(ctx, token_callback: token_cb, client: Blackboex.LLM.ClientMock)
+                 operation_opts(ctx,
+                   token_callback: token_cb,
+                   client: Blackboex.LLM.ClientMock,
+                   provider: :mock,
+                   model: "mock:model"
+                 )
                )
 
       assert result.kind == :edit
@@ -101,7 +106,11 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
                  :edit,
                  "explain how this flow works",
                  %{"version" => "1.0", "nodes" => [], "edges" => []},
-                 operation_opts(ctx, client: Blackboex.LLM.ClientMock)
+                 operation_opts(ctx,
+                   client: Blackboex.LLM.ClientMock,
+                   provider: :mock,
+                   model: "mock:model"
+                 )
                )
 
       assert result.kind == :explain
@@ -116,7 +125,11 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
                  :edit,
                  "explain the flow",
                  %{"version" => "1.0", "nodes" => [], "edges" => []},
-                 operation_opts(ctx, client: Blackboex.LLM.ClientMock)
+                 operation_opts(ctx,
+                   client: Blackboex.LLM.ClientMock,
+                   provider: :mock,
+                   model: "mock:model"
+                 )
                )
 
       assert answer =~ "validates the received event"
@@ -132,7 +145,11 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
                  :generate,
                  "hi",
                  nil,
-                 operation_opts(ctx, client: Blackboex.LLM.ClientMock)
+                 operation_opts(ctx,
+                   client: Blackboex.LLM.ClientMock,
+                   provider: :mock,
+                   model: "mock:model"
+                 )
                )
     end
 
@@ -144,7 +161,11 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
                  :generate,
                  "hi",
                  nil,
-                 operation_opts(ctx, client: Blackboex.LLM.ClientMock)
+                 operation_opts(ctx,
+                   client: Blackboex.LLM.ClientMock,
+                   provider: :mock,
+                   model: "mock:model"
+                 )
                )
     end
 
@@ -158,7 +179,11 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
                  :generate,
                  "oi",
                  nil,
-                 operation_opts(ctx, client: Blackboex.LLM.ClientMock)
+                 operation_opts(ctx,
+                   client: Blackboex.LLM.ClientMock,
+                   provider: :mock,
+                   model: "mock:model"
+                 )
                )
     end
 
@@ -176,7 +201,11 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
                  :generate,
                  "oi",
                  nil,
-                 operation_opts(ctx, client: Blackboex.LLM.ClientMock)
+                 operation_opts(ctx,
+                   client: Blackboex.LLM.ClientMock,
+                   provider: :mock,
+                   model: "mock:model"
+                 )
                )
     end
   end
@@ -207,7 +236,11 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
                  :generate,
                  "oi",
                  nil,
-                 operation_opts(ctx, client: Blackboex.LLM.ClientMock)
+                 operation_opts(ctx,
+                   client: Blackboex.LLM.ClientMock,
+                   provider: :mock,
+                   model: "mock:model"
+                 )
                )
 
       for node <- result.definition["nodes"] do

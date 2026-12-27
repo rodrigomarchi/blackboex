@@ -6,7 +6,8 @@ defmodule Blackboex.LLM.ReqLLMClientTest do
 
   @moduletag :unit
 
-  alias Blackboex.LLM.Config
+  @model "anthropic:claude-sonnet-5-6"
+
   alias Blackboex.LLM.ReqLLMClient
 
   setup do
@@ -64,14 +65,6 @@ defmodule Blackboex.LLM.ReqLLMClientTest do
     test "returns {:error, :missing_api_key} when api_key opt is empty string" do
       assert {:error, :missing_api_key} = ReqLLMClient.generate_text("hi", api_key: "")
     end
-
-    test "proceeds past the missing_api_key guard when api_key opt is provided" do
-      # With a syntactically-valid-but-fake key ReqLLM will attempt a real
-      # request and fail at the transport layer, NOT at resolve_api_key.
-      # This confirms the per-request key is consumed (no platform fallback).
-      result = ReqLLMClient.generate_text("hi", api_key: "sk-per-request")
-      refute match?({:error, :missing_api_key}, result)
-    end
   end
 
   describe "stream_text/2 — api_key resolution" do
@@ -85,10 +78,10 @@ defmodule Blackboex.LLM.ReqLLMClientTest do
   end
 
   # ──────────────────────────────────────────────────────────────
-  # Default model configuration
+  # Requests
   # ──────────────────────────────────────────────────────────────
 
-  describe "default model" do
+  describe "Claude Sonnet 5.6" do
     # Answers like the Messages API and reports the request body to the test
     defp api(content) do
       test = self()
@@ -124,6 +117,7 @@ defmodule Blackboex.LLM.ReqLLMClientTest do
     test "sends a text request that the model accepts and knows its price" do
       assert {:ok, %{content: "hello", usage: usage}} =
                ReqLLMClient.generate_text("hi",
+                 model: @model,
                  api_key: "key",
                  req_http_options: [plug: api("hello")]
                )
@@ -136,7 +130,7 @@ defmodule Blackboex.LLM.ReqLLMClientTest do
     test "sends a structured request that the model accepts" do
       assert {:ok, response} =
                ReqLLM.generate_object(
-                 Config.default_provider().model,
+                 @model,
                  "hi",
                  [title: [type: :string, required: true]],
                  api_key: "key",
@@ -150,11 +144,4 @@ defmodule Blackboex.LLM.ReqLLMClientTest do
       assert request["output_config"]["format"]["type"] == "json_schema"
     end
   end
-
-  # ──────────────────────────────────────────────────────────────
-  # Note: full error-mapping tests (401 → :invalid_api_key, 429 →
-  # :rate_limited) would require a mocked HTTP adapter; they're covered
-  # indirectly via `map_error/1`'s pattern matches and by callers that
-  # assert on the normalized atoms. Unit tests here verify the public
-  # contract: no key → :missing_api_key, and opt precedence.
 end

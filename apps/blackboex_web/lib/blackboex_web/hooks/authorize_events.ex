@@ -37,8 +37,9 @@ defmodule BlackboexWeb.Hooks.AuthorizeEvents do
       "confirm_delete_env_var" => :project_update
     },
     BlackboexWeb.ProjectLive.LlmIntegrations => %{
-      "save_key" => :project_update,
-      "delete_key" => :project_update,
+      "save" => :project_update,
+      "activate" => :project_update,
+      "delete" => :project_update,
       "test_connection" => :project_update
     },
     BlackboexWeb.ApiLive.Edit.ChatLive =>

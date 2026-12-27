@@ -244,7 +244,9 @@ defmodule Blackboex.LLM.StreamHandlerTest do
         project_id: ctx.project.id,
         organization_id: ctx.org.id,
         user_id: ctx.user.id,
-        client: Blackboex.LLM.ClientMock
+        client: Blackboex.LLM.ClientMock,
+        provider: :mock,
+        model: "mock:model"
       ],
       extra
     )

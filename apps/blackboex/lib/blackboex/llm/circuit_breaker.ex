@@ -2,7 +2,7 @@ defmodule Blackboex.LLM.CircuitBreaker do
   @moduledoc """
   Circuit breaker for LLM providers.
 
-  Tracks per-provider health with three states:
+  Tracks the health of each provider in each project with three states:
   - `:closed` (healthy) — requests pass through
   - `:open` (broken) — requests fail immediately
   - `:half_open` (testing) — allows a probe request through
@@ -19,7 +19,8 @@ defmodule Blackboex.LLM.CircuitBreaker do
   require Logger
 
   @type state :: :closed | :open | :half_open
-  @type provider :: atom()
+  @type provider ::
+          {project_id :: Ecto.UUID.t(), integration_id :: Ecto.UUID.t() | atom()} | atom()
 
   @failure_threshold 5
   @failure_window_ms 60_000
@@ -93,7 +94,7 @@ defmodule Blackboex.LLM.CircuitBreaker do
           new_provider = %{ps | state: :half_open}
           new_state = put_provider_state(state, provider, new_provider)
 
-          Logger.info("Circuit breaker half-open for provider #{provider}")
+          Logger.info("Circuit breaker half-open for provider #{inspect(provider)}")
 
           {:reply, true, new_state}
         else
@@ -119,7 +120,7 @@ defmodule Blackboex.LLM.CircuitBreaker do
           new_count = ps.consecutive_successes + 1
 
           if new_count >= @success_threshold do
-            Logger.info("Circuit breaker closed for provider #{provider}")
+            Logger.info("Circuit breaker closed for provider #{inspect(provider)}")
 
             %ProviderState{state: :closed, failures: [], consecutive_successes: 0, opened_at: nil}
           else
@@ -147,7 +148,7 @@ defmodule Blackboex.LLM.CircuitBreaker do
           recent_failures = [now | Enum.filter(ps.failures, &(&1 >= cutoff))]
 
           if length(recent_failures) >= @failure_threshold do
-            Logger.warning("Circuit breaker opened for provider #{provider}")
+            Logger.warning("Circuit breaker opened for provider #{inspect(provider)}")
 
             %ProviderState{
               state: :open,
@@ -160,7 +161,7 @@ defmodule Blackboex.LLM.CircuitBreaker do
           end
 
         :half_open ->
-          Logger.warning("Circuit breaker re-opened for provider #{provider}")
+          Logger.warning("Circuit breaker re-opened for provider #{inspect(provider)}")
 
           %ProviderState{
             state: :open,

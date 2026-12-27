@@ -20,8 +20,9 @@ defmodule Blackboex.Agents.Session do
 
   require Logger
 
+  alias Blackboex.AgentConversations
   alias Blackboex.Agents.ChainRunner
-  alias Blackboex.LLM.CircuitBreaker
+  alias Blackboex.LLM
 
   @type start_opts :: %{run_id: String.t(), adapter: module()}
 
@@ -69,7 +70,7 @@ defmodule Blackboex.Agents.Session do
 
   @impl true
   def handle_info(:start_chain, state) do
-    if CircuitBreaker.allow?(:anthropic) do
+    if LLM.available?(AgentConversations.get_run!(state.run_id).project_id) do
       start_chain_execution(state)
     else
       ChainRunner.handle_circuit_open(state)

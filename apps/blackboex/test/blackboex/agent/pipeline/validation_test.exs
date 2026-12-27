@@ -3,15 +3,11 @@ defmodule Blackboex.Agent.Pipeline.ValidationTest do
 
   alias Blackboex.Agent.Pipeline.Validation
   alias Blackboex.Apis
-  alias Blackboex.LLM.CircuitBreaker
 
   @moduletag :unit
   @moduletag :capture_log
 
   setup do
-    CircuitBreaker.reset(:anthropic)
-    on_exit(fn -> CircuitBreaker.reset(:anthropic) end)
-
     {user, org} = user_and_org_fixture()
 
     {:ok, api} =

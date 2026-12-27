@@ -12,7 +12,6 @@ defmodule BlackboexWeb.Plugs.HealthCheck do
 
   @behaviour Plug
 
-  alias Blackboex.LLM.CircuitBreaker
   alias Ecto.Adapters.SQL
 
   require Ecto.Query
@@ -53,7 +52,6 @@ defmodule BlackboexWeb.Plugs.HealthCheck do
     checks = %{
       database: check_database(),
       registry: check_registry(),
-      circuit_breaker: check_circuit_breaker(),
       oban_queues: check_oban_queues()
     }
 
@@ -81,13 +79,6 @@ defmodule BlackboexWeb.Plugs.HealthCheck do
       :undefined -> "unavailable"
       _ -> "ok"
     end
-  end
-
-  @spec check_circuit_breaker() :: String.t()
-  defp check_circuit_breaker do
-    if CircuitBreaker.allow?(:anthropic), do: "ok", else: "open"
-  rescue
-    _ -> "unknown"
   end
 
   @spec check_oban_queues() :: String.t()

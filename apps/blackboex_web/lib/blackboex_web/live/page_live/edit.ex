@@ -17,10 +17,10 @@ defmodule BlackboexWeb.PageLive.Edit do
   alias Blackboex.Agents.Engine
   alias Blackboex.Agents.Topics
   alias Blackboex.ArtifactProposals
+  alias Blackboex.LLM
   alias Blackboex.PageAgent
   alias Blackboex.Pages
   alias Blackboex.Plans
-  alias Blackboex.ProjectEnvVars
 
   @max_chat_messages 200
 
@@ -70,7 +70,7 @@ defmodule BlackboexWeb.PageLive.Edit do
 
   @spec llm_configured?(Ecto.UUID.t()) :: boolean()
   defp llm_configured?(project_id) do
-    match?({:ok, _key}, ProjectEnvVars.get_llm_key(project_id, :anthropic))
+    LLM.configured?(project_id)
   end
 
   @impl true

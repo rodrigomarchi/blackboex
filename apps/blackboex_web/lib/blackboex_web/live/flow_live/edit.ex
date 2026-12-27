@@ -19,9 +19,9 @@ defmodule BlackboexWeb.FlowLive.Edit do
   alias Blackboex.FlowExecutor.BlackboexFlow
   alias Blackboex.Flows
   alias Blackboex.Flows.SampleInput
+  alias Blackboex.LLM
   alias Blackboex.Plans
   alias Blackboex.Policy
-  alias Blackboex.ProjectEnvVars
   alias Blackboex.Projects
   alias BlackboexWeb.FlowLive.EditHelpers
   alias BlackboexWeb.FlowLive.ExecutionGraphMerger
@@ -138,7 +138,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   defp resolve_llm_context(_org, nil), do: {false, nil}
 
   defp resolve_llm_context(org, project_id) do
-    configured? = match?({:ok, _key}, ProjectEnvVars.get_llm_key(project_id, :anthropic))
+    configured? = LLM.configured?(project_id)
 
     url =
       case Projects.get_project(org.id, project_id) do

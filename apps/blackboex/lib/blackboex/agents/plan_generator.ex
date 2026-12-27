@@ -15,7 +15,6 @@ defmodule Blackboex.Agents.PlanGenerator do
 
   alias Blackboex.AgentConversations.AgentRun
   alias Blackboex.LLM
-  alias Blackboex.LLM.Config
   alias Blackboex.LLM.PromptSanitizer
 
   @type spec :: %{
@@ -115,14 +114,11 @@ defmodule Blackboex.Agents.PlanGenerator do
 
   defp operation_opts(%AgentRun{} = run) do
     [
-      model: Config.default_provider().model,
       operation: "agent_planner",
       organization_id: run.organization_id,
       project_id: run.project_id,
       user_id: run.user_id,
-      provider: :anthropic,
-      max_tokens: 16_000,
-      provider_options: [anthropic_structured_output_mode: :tool_strict]
+      max_tokens: 16_000
     ]
   end
 

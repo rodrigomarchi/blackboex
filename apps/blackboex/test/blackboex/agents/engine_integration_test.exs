@@ -20,6 +20,7 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
   alias Blackboex.Agents.Engine
   alias Blackboex.Agents.KickoffWorker
   alias Blackboex.Agents.Topics
+  alias Blackboex.LLM
   alias Blackboex.LLM.CircuitBreaker
   alias Blackboex.Plans
 
@@ -158,8 +159,8 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
 
   test "circuit breaker open fails the run without calling the pipeline",
        %{playground: pg, scope: scope} do
-    for _ <- 1..5, do: CircuitBreaker.record_failure(:anthropic)
-    refute CircuitBreaker.allow?(:anthropic)
+    for _ <- 1..5, do: CircuitBreaker.record_failure({pg.project_id, :mock})
+    refute LLM.available?(pg.project_id)
 
     Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.subject_topic(:playground, pg.id))
 

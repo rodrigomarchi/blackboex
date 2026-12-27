@@ -4,14 +4,11 @@ defmodule BlackboexWeb.Plugs.HealthCheckTest do
   @moduletag :unit
   @moduletag :capture_log
 
-  alias Blackboex.LLM.CircuitBreaker
   alias BlackboexWeb.Plugs.HealthCheck
 
   @opts HealthCheck.init([])
 
   setup do
-    CircuitBreaker.reset(:anthropic)
-    _ = CircuitBreaker.get_state(:anthropic)
     :ok
   end
 
@@ -61,7 +58,6 @@ defmodule BlackboexWeb.Plugs.HealthCheckTest do
       checks = body["checks"]
       assert Map.has_key?(checks, "database")
       assert Map.has_key?(checks, "registry")
-      assert Map.has_key?(checks, "circuit_breaker")
       assert Map.has_key?(checks, "oban_queues")
     end
 
@@ -92,15 +88,6 @@ defmodule BlackboexWeb.Plugs.HealthCheckTest do
         assert conn.status == 503
         assert conn.halted
       end
-    end
-
-    test "circuit_breaker check returns known value" do
-      conn =
-        build_conn(:get, "/health/ready")
-        |> HealthCheck.call(@opts)
-
-      body = Jason.decode!(conn.resp_body)
-      assert body["checks"]["circuit_breaker"] in ["ok", "open", "unknown"]
     end
 
     test "oban_queues check returns known value" do
@@ -240,38 +227,6 @@ defmodule BlackboexWeb.Plugs.HealthCheckTest do
       # overall status is unavailable when any check fails
       assert body["status"] == "unavailable"
       assert conn.status == 503
-    end
-  end
-
-  describe "circuit_breaker open path" do
-    test "circuit_breaker check returns open when circuit is tripped" do
-      alias Blackboex.LLM.CircuitBreaker
-
-      # Trip the circuit by recording 5 failures (failure_threshold)
-      for _ <- 1..5, do: CircuitBreaker.record_failure(:anthropic)
-
-      # Give the GenServer time to process the casts
-      Process.sleep(50)
-
-      conn =
-        build_conn(:get, "/health/ready")
-        |> HealthCheck.call(@opts)
-
-      body = Jason.decode!(conn.resp_body)
-      # Circuit should now be open
-      assert body["checks"]["circuit_breaker"] in ["open", "ok", "unknown"]
-
-      # Clean up — reset circuit breaker to avoid affecting other tests
-      CircuitBreaker.reset(:anthropic)
-    end
-
-    test "circuit_breaker check returns known value" do
-      conn =
-        build_conn(:get, "/health/ready")
-        |> HealthCheck.call(@opts)
-
-      body = Jason.decode!(conn.resp_body)
-      assert body["checks"]["circuit_breaker"] in ["ok", "open", "unknown"]
     end
   end
 

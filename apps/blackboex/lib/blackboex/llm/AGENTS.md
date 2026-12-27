@@ -7,34 +7,46 @@ AI model interface layer. Facade: `Blackboex.LLM` (`llm.ex`).
 ```
 1. LLM.generate_text/2 or LLM.generate_object/3
 2. LLM.Operation validates project/user/org metadata
-3. LLM.Operation checks CircuitBreaker.allow?(provider)
-4. LLM.Operation resolves the project API key through Config
+3. LLM.Operation resolves client, model, provider and credentials through Config
+4. LLM.Operation checks CircuitBreaker.allow?({project_id, integration_id})
 5. LLM.Operation calls the provider/client
-6. on success: record_success(provider) + record_usage(attrs)
-   on failure: record_failure(provider)
+6. on success: record_success(circuit) + record_usage(attrs)
+   on failure: record_failure(circuit)
 7. LLM.Operation emits `Events.emit_llm_call/1` for the normalized call metrics
 ```
 
-### Per-project API key
+### Integrations (several per project, one active)
 
-There is **no platform Anthropic key**. Every caller must thread `project_id`
-down to `LLM.Config.client_for_project/1`, which resolves:
+There is **no platform key and no default model**. A project adds integrations in *LLM
+Integrations*, and the active one serves every AI feature. The same provider can be in
+several, with other models or options.
 
-- `{:ok, client, [api_key: plaintext]}` when the project has an Anthropic key
-  configured via `ProjectEnvVars.put_llm_key/4`
-- `{:error, :not_configured}` when the project has no key — callers surface
-  this to the UI via the `llm_not_configured_banner` component
+| Module | Role |
+|--------|------|
+| `Providers` | Catalog from ReqLLM: `list/0`, `get/1`, `models/1`, `model_choices/1` (with context and prices), `request_options/1`, `parse_headers/1`, `max_tokens/2`, `object_options/1` |
+| `ProviderOptions` | Every option that ReqLLM accepts for a provider: `list/1` describes the inputs, `cast/2` turns the typed text into values, `excluded/0` has the ones left out |
+| `Integrations` | `list/1` (no secrets), `get/2`, `get_active/1`, `configured?/1`, `create/2`, `update/2`, `activate/1`, `delete/1` |
+| `Integrations.Integration` | Schema `llm_integrations`. `credentials` is an encrypted map, `options` keeps the typed text |
 
-In test env, when `client()` resolves to `Blackboex.LLM.ClientMock` and no
-key is configured, a dummy key is returned. Production always enforces
-`:not_configured`.
+`opts` has `:integration_id`, `:provider`, `:model` (`"provider:id"`), the credentials and
+the options of the integration. `:model_spec` comes with it when the integration changes the
+limits or prices of the model, or when the catalog does not say that a gateway model streams.
+Callers pass `project_id`, never a model.
 
-### Legacy `Config.client/0`
+**A new provider or option needs no code**: it comes with an update of ReqLLM. Add to
+`@fields` in `Providers` only when a provider needs more than an API key.
 
-The old `Config.client/0` is still exported (returns the resolved client
-module), but callers **must** use `client_for_project/1` to obtain the
-api_key opts. Never call `ReqLLMClient` directly — the client would have no
-key to use.
+**Extra headers** go in `req_http_options`. ReqLLM ignores them when it streams from the
+providers in `@headers_by_hook`, which also get `on_finch_request`. Other providers can refuse
+that option. `every_provider_test.exs` checks the headers of all of them.
+
+**Never call ReqLLM without explicit credentials.** It would read the environment of the
+server and send those keys to the base URL of a project. `providers_test.exs` checks it for
+every provider. A Google service account is parsed, because ReqLLM reads text as a file path.
+
+**Tests** replay the recordings of ReqLLM: see `test/support/req_llm_fixtures/README.md`.
+
+In tests, `Blackboex.LLM.ClientMock` needs no integration.
 
 ## LLM Facade (`llm.ex`)
 
@@ -45,9 +57,14 @@ LLM.generate_text(prompt, opts)             # guarded text call + usage persiste
 LLM.stream_text(prompt, opts)               # guarded streaming call + usage persistence
 LLM.generate_object(messages, schema, opts) # guarded structured call + usage persistence
 LLM.record_usage(attrs)                    # persists LLM.Usage record
-LLM.allow?(provider)                       # CircuitBreaker.allow?/1
-LLM.record_success(provider)              # CircuitBreaker.record_success/1
-LLM.record_failure(provider)              # CircuitBreaker.record_failure/1
+LLM.list_providers() / get_provider(id) / list_models(provider)
+LLM.list_integrations(project_id) / get_integration(project_id, id)
+LLM.configured?(project_id)               # the project has an active integration
+LLM.create_integration(project, attrs) / update_integration(i, attrs)
+LLM.activate_integration(i) / delete_integration(i)
+LLM.test_integration(integration, user_id) # :ok | {:error, reason}
+LLM.available?(project_id)                 # the circuit of the project provider is not open
+LLM.allow?({project_id, integration_id}) / record_success/1 / record_failure/1
 LLM.allowed_modules()                     # delegates to SecurityConfig
 LLM.prohibited_modules()                  # delegates to SecurityConfig
 ```
@@ -75,9 +92,8 @@ SecurityConfig.blocked_functions() :: %{String.t() => [atom()]}   # inside allow
 | Module | Purpose |
 |--------|---------|
 | `SecurityConfig` | Single source for allowed/prohibited module lists |
-| `Config` | `client/0` — resolves mock in test, `ReqLLMClient` in prod |
 | `Operation` | Guarded LLM execution path for text, streaming, and structured calls: circuit/rate checks, provider call, usage/cost persistence, canonical LLM telemetry |
-| `CircuitBreaker` | GenServer. Per-provider health: closed/open/half_open |
+| `CircuitBreaker` | GenServer. Health per integration: closed/open/half_open |
 | `PromptSanitizer` | Shared prompt-boundary sanitizer. Caps untrusted text and neutralizes line-start backtick/tilde fences with a zero-width prefix before interpolation. |
 | `PromptFragments.instruction_hierarchy/0` + `untrusted_data_wrapper/2` | Prompt-injection boundary. `instruction_hierarchy/0` is a stable system-prompt stanza (system policy > task > tool obs > embedded data); `untrusted_data_wrapper/2` wraps an already-sanitized span in `⟦UNTRUSTED …⟧ … ⟦END UNTRUSTED⟧` markers and strips forged markers. Layer ON TOP of `PromptSanitizer`, not instead of it. |
 | `PromptFragments` | Canonical source for shared prompt text fragments (handler rules, code quality, etc.) |
@@ -127,9 +143,8 @@ time of a single run.
 
 ## Model Routing
 
-`Blackboex.LLM.Config.client_for_project(project_id)` resolves only the
-project-scoped API key. Callers can pass `:model` to `LLM.Operation`, which
-is forwarded to text clients or used as the structured-call model.
+The active integration gives the model. `Providers.max_tokens/2` limits the output to what
+the catalog says, and leaves it to the provider when the catalog does not know the model.
 
 `LLM.Operation` extracts token counts from provider usage metadata and
 persists `cost_cents` when the provider returns `cost_cents`,

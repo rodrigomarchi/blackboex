@@ -8,7 +8,7 @@
        e2e.browser.agent-playgrounds e2e.browser.agent-playgrounds.headed \
        e2e.browser.install \
        e2e.browser.db.setup e2e.browser.db.reset \
-       test test.unit test.integration test.liveview test.all test.cover test.cover.all \
+       test test.unit test.integration sync.llm-fixtures test.liveview test.all test.cover test.cover.all \
        test.domain test.web test.failed test.file test.line test.seed test.js test.js.watch \
        lint lint.js lint.js.fix lint.styles lint.bundle audit.styles format format.check credo dialyzer precommit compile \
        ci ci.quick \
@@ -107,6 +107,9 @@ test.unit: ## Run unit tests only
 
 test.integration: ## Run integration tests only
 	cd $(DOMAIN_APP) && mix test --only integration
+
+sync.llm-fixtures: ## Copy the recorded provider answers of the installed ReqLLM
+	./scripts/sync_req_llm_fixtures.sh
 
 test.liveview: ## Run LiveView tests only
 	cd $(WEB_APP) && mix test --only liveview

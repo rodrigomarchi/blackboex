@@ -16,9 +16,6 @@ defmodule Blackboex.Agent.CodePipelineTest do
   @moduletag :unit
 
   defp create_api_with_run(_context) do
-    CircuitBreaker.reset(:anthropic)
-    on_exit(fn -> CircuitBreaker.reset(:anthropic) end)
-
     {user, org} = user_and_org_fixture()
 
     {:ok, api} =

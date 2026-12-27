@@ -18,12 +18,12 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   alias Blackboex.Agents.Engine
   alias Blackboex.Agents.Topics
   alias Blackboex.ArtifactProposals
+  alias Blackboex.LLM
   alias Blackboex.Plans
   alias Blackboex.PlaygroundAgent
   alias Blackboex.Playgrounds
   alias Blackboex.Playgrounds.Completer
   alias Blackboex.Policy
-  alias Blackboex.ProjectEnvVars
 
   @impl true
   def mount(%{"playground_slug" => slug}, _session, socket) do
@@ -81,7 +81,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
 
   @spec llm_configured?(Ecto.UUID.t()) :: boolean()
   defp llm_configured?(project_id) do
-    match?({:ok, _key}, ProjectEnvVars.get_llm_key(project_id, :anthropic))
+    LLM.configured?(project_id)
   end
 
   @impl true

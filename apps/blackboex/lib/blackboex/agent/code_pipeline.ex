@@ -393,9 +393,9 @@ defmodule Blackboex.Agent.CodePipeline do
 
   # ── LLM context resolution ──────────────────────────────────────
 
-  # Resolves the project-scoped Anthropic key into `{client, llm_opts}`
+  # Resolves the active LLM integration of the project into `{client, llm_opts}`
   # that is threaded explicitly through each step function. There is no
-  # platform fallback: APIs whose project has no key (or APIs without
+  # platform fallback: APIs whose project has no integration (or APIs without
   # a project_id) propagate `{:error, :not_configured}` to the caller.
   @spec resolve_llm_ctx(Api.t(), keyword()) ::
           {:ok, Budget.llm_ctx()} | {:error, :not_configured}
@@ -414,11 +414,9 @@ defmodule Blackboex.Agent.CodePipeline do
   defp operation_metadata(%Api{} = api, opts) do
     [
       api_id: api.id,
-      model: Config.default_provider().model,
       operation: "api_agent",
       organization_id: api.organization_id,
       project_id: api.project_id,
-      provider: Config.default_provider().name,
       user_id: opts[:user_id] || api.user_id
     ]
   end

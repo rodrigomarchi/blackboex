@@ -55,7 +55,7 @@ becomes the run's `run_summary`. Failing to emit a fence yields an error
 - Non-binary `message` payloads return `{:error, :invalid_message}`; binary messages are trimmed and capped at 10_000 chars (`Agents.Engine`).
 - Session timeout: **3 minutes** (`adapter.timeout_ms/0`).
 - Unique-job constraint on `subject_id` for 30s prevents double-click spam (`Agents.KickoffWorker`).
-- `CircuitBreaker.allow?(:anthropic)` gates chain execution; on open, run fails.
+- `LLM.available?(project_id)` gates chain execution; on open, run fails.
 - `ContentPipeline` persists `llm_usage` through `LLM.Operation`; `Agents.ChainRunner` copies returned token/cost metrics into the run (`output` jsonb) and conversation totals.
 - A cancelled run (`status: :cancelled`) makes `Agents.ChainRunner` skip late success/failure persistence — late chain results must not update `page.content` after cancellation.
 - Page content is read **fresh** in `run_pipeline/3` (not carried in the Oban args / run `input`) so a ~1MB page never bloats the queue and the LLM always sees the latest content.

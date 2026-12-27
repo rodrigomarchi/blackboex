@@ -21,7 +21,6 @@ defmodule Blackboex.ProjectEnvVars.CrudTest do
                })
 
       assert env_var.id
-      assert env_var.kind == "env"
       assert env_var.encrypted_value == "https://example.com"
     end
 
@@ -45,31 +44,6 @@ defmodule Blackboex.ProjectEnvVars.CrudTest do
 
       assert %{encrypted_value: _} = errors_on(cs)
     end
-
-    test "forces kind=env by default even if attrs omits it", %{org: org, project: project} do
-      {:ok, env_var} =
-        ProjectEnvVars.create(%{
-          organization_id: org.id,
-          project_id: project.id,
-          name: "NO_KIND",
-          value: "v"
-        })
-
-      assert env_var.kind == "env"
-    end
-
-    test "preserves explicit kind=llm_anthropic when passed", %{org: org, project: project} do
-      {:ok, env_var} =
-        ProjectEnvVars.create(%{
-          organization_id: org.id,
-          project_id: project.id,
-          name: "ANTHROPIC_API_KEY",
-          kind: "llm_anthropic",
-          value: "sk-ant-test-xxxxxxxxxxxxxxxxxxxx"
-        })
-
-      assert env_var.kind == "llm_anthropic"
-    end
   end
 
   describe "update/2" do
@@ -86,20 +60,6 @@ defmodule Blackboex.ProjectEnvVars.CrudTest do
 
       assert updated.encrypted_value == "new"
       refute updated.encrypted_value == env_var.encrypted_value
-    end
-
-    test "ignores attempts to change kind", %{org: org, project: project} do
-      {:ok, env_var} =
-        ProjectEnvVars.create(%{
-          organization_id: org.id,
-          project_id: project.id,
-          name: "T",
-          value: "v"
-        })
-
-      {:ok, updated} = ProjectEnvVars.update(env_var, %{kind: "llm_anthropic", value: "v"})
-
-      assert updated.kind == "env"
     end
 
     test "returns error on invalid name", %{org: org, project: project} do
@@ -146,7 +106,7 @@ defmodule Blackboex.ProjectEnvVars.CrudTest do
   end
 
   describe "get_env_var/2" do
-    test "returns the struct for a kind=env row", %{project: project} do
+    test "returns the struct for a row", %{project: project} do
       env_var = project_env_var_fixture(%{project_id: project.id, name: "FETCH", value: "v"})
 
       assert %ProjectEnvVar{id: id, name: "FETCH"} =
@@ -157,11 +117,6 @@ defmodule Blackboex.ProjectEnvVars.CrudTest do
 
     test "returns nil when name is unknown", %{project: project} do
       assert is_nil(ProjectEnvVars.get_env_var(project.id, "MISSING"))
-    end
-
-    test "does NOT return kind=llm_anthropic rows", %{project: project} do
-      llm_anthropic_key_fixture(%{project_id: project.id})
-      assert is_nil(ProjectEnvVars.get_env_var(project.id, "ANTHROPIC_API_KEY"))
     end
   end
 
@@ -177,10 +132,9 @@ defmodule Blackboex.ProjectEnvVars.CrudTest do
   end
 
   describe "list_env_vars/1" do
-    test "returns only kind=env rows ordered by name", %{project: project} do
+    test "returns only rows ordered by name", %{project: project} do
       project_env_var_fixture(%{project_id: project.id, name: "Z_KEY", value: "v"})
       project_env_var_fixture(%{project_id: project.id, name: "A_KEY", value: "v"})
-      llm_anthropic_key_fixture(%{project_id: project.id})
 
       names = ProjectEnvVars.list_env_vars(project.id) |> Enum.map(& &1.name)
       assert names == ["A_KEY", "Z_KEY"]
@@ -214,18 +168,11 @@ defmodule Blackboex.ProjectEnvVars.CrudTest do
   end
 
   describe "load_runtime_map/1" do
-    test "returns %{name => plaintext} with all kind=env rows", %{project: project} do
+    test "returns %{name => plaintext} with all rows", %{project: project} do
       project_env_var_fixture(%{project_id: project.id, name: "A", value: "1"})
       project_env_var_fixture(%{project_id: project.id, name: "B", value: "2"})
 
       assert ProjectEnvVars.load_runtime_map(project.id) == %{"A" => "1", "B" => "2"}
-    end
-
-    test "excludes llm_anthropic rows", %{project: project} do
-      project_env_var_fixture(%{project_id: project.id, name: "X", value: "1"})
-      llm_anthropic_key_fixture(%{project_id: project.id})
-
-      assert ProjectEnvVars.load_runtime_map(project.id) == %{"X" => "1"}
     end
 
     test "returns empty map for a project with no env vars", %{project: project} do

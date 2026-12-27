@@ -1,28 +1,11 @@
 defmodule Blackboex.LLM.ClientBehaviour do
   @moduledoc """
-  Behaviour defining the interface for LLM clients.
-  Allows swapping real implementations with mocks in tests.
+  Behaviour of the LLM clients, so tests can replace the real one with a mock.
 
-  ## Per-request authentication
+  Options come from `Blackboex.LLM.Config.client_for_project/1`: `:model`, `:provider`,
+  `:base_url` and the credentials. There is no fallback for the whole instance.
 
-  Callers MUST supply the provider API key via the `:api_key` option:
-
-      client.generate_text(prompt, api_key: "sk-ant-...", system: "...")
-
-  There is **no platform fallback** — when `:api_key` is missing the call
-  returns `{:error, :missing_api_key}`. Callers resolve the project-scoped
-  key through `Blackboex.LLM.Config.client_for_project/1` and thread the
-  returned opts into the call.
-
-  ## Error mapping
-
-  The real client maps common HTTP statuses to stable atoms so the UI can
-  surface actionable messages:
-
-    * `401` → `{:error, :invalid_api_key}`
-    * `429` → `{:error, :rate_limited}`
-
-  Mocks may return arbitrary `{:error, reason}` tuples.
+  The real client maps `401` to `:invalid_api_key` and `429` to `:rate_limited`.
   """
 
   @callback generate_text(prompt :: String.t(), opts :: keyword()) ::

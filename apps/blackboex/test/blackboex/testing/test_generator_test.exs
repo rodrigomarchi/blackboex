@@ -428,7 +428,11 @@ defmodule Blackboex.Testing.TestGeneratorTest do
                TestGenerator.generate_tests_for_code(
                  source,
                  "computation",
-                 generator_opts(ctx, client: Blackboex.LLM.ClientMock)
+                 generator_opts(ctx,
+                   client: Blackboex.LLM.ClientMock,
+                   provider: :mock,
+                   model: "mock:model"
+                 )
                )
     end
   end

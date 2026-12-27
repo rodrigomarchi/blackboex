@@ -36,33 +36,6 @@ defmodule BlackboexWeb.ProjectLive.EnvVarsTest do
   end
 
   describe "listing" do
-    test "lists only kind='env' (not llm_anthropic)", %{
-      conn: conn,
-      org: org,
-      project: project
-    } do
-      _env =
-        project_env_var_fixture(%{
-          organization_id: org.id,
-          project_id: project.id,
-          name: "FOO",
-          value: "bar"
-        })
-
-      _llm =
-        llm_anthropic_key_fixture(%{
-          organization_id: org.id,
-          project_id: project.id,
-          value: "sk-secret"
-        })
-
-      {:ok, _view, html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/env-vars")
-
-      assert html =~ "FOO"
-      refute html =~ "ANTHROPIC_API_KEY"
-    end
-
     test "values are always masked, never plaintext", %{
       conn: conn,
       org: org,

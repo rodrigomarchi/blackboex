@@ -1,52 +1,51 @@
 defmodule BlackboexWeb.ProjectLive.LlmIntegrations do
   @moduledoc """
-  Project-scoped LiveView for configuring LLM integration keys.
+  LLM integrations of a project: add, edit, test, remove, and choose the active one.
 
-  Currently supports a single provider — Anthropic. The key is stored in
-  `project_env_vars` with `kind = "llm_anthropic"`; it is never echoed back
-  in plaintext after save (masked as `sk-...XXXX`).
-
-  Actions:
-    * Save/update key (upsert via `ProjectEnvVars.put_llm_key/4`)
-    * Remove key (`ProjectEnvVars.delete_llm_key/2`)
-    * Test connection — a short `Blackboex.LLM.generate_text/2` ping through
-      the guarded operation wrapper and the resolved project client to surface
-      `:invalid_api_key`, `:rate_limited` or generic errors to the user.
+  The form is generic. `Blackboex.LLM.list_providers/0` gives the providers, the credentials
+  that each one needs and all the options that ReqLLM accepts for it. Secrets never go back
+  to the page or into the assigns: the page only knows which ones are stored.
   """
   use BlackboexWeb, :live_view
 
-  import BlackboexWeb.Components.UI.AlertBanner
-  alias Blackboex.LLM
-  alias Blackboex.LLM.Config, as: LLMConfig
-  alias Blackboex.ProjectEnvVars
-
+  import BlackboexWeb.Components.Badge
   import BlackboexWeb.Components.Shared.ProjectSettingsTabs
+  import BlackboexWeb.Components.UI.AlertBanner
+  import BlackboexWeb.Components.UI.Disclosure
 
-  # Rate-limit parameters (per-project):
-  #   - test_connection: 5 req/min (probe attempts)
-  #   - save/delete key: 20 req/min (normal admin editing)
+  alias Blackboex.LLM
+  alias Blackboex.LogSanitizer
+
   @rate_window_ms 60_000
   @test_limit 5
   @write_limit 20
 
+  @textarea "w-full rounded-md border border-input bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
+
+  # The model has its own section: these values describe it, they do not go in the request
+  @groups [
+    generation:
+      {"Generation", "How the model writes. An empty field uses the provider's default."},
+    provider: {"Provider options", "Features that only this provider has."},
+    connection: {"Connection", "Timeouts and retries."},
+    model:
+      {"Model limits and prices",
+       "For a model that the catalog does not know, or with other prices."}
+  ]
+
   @impl true
   def mount(_params, _session, socket) do
     scope = socket.assigns.current_scope
-    org = scope.organization
-    project = scope.project
-
-    {configured?, masked_key} = load_masked_key(project)
 
     {:ok,
      socket
      |> assign(:page_title, "LLM Integrations")
-     |> assign(:org, org)
-     |> assign(:project, project)
-     |> assign(:key_configured?, configured?)
-     |> assign(:key_masked, masked_key)
-     |> assign(:form, to_form(%{"value" => ""}, as: :llm))
-     |> assign(:test_state, :idle)
-     |> assign(:test_message, nil)}
+     |> assign(:org, scope.organization)
+     |> assign(:project, scope.project)
+     |> assign(:provider_choices, Enum.map(LLM.list_providers(), &{&1.name, &1.id}))
+     |> assign(:tests, %{})
+     |> load_integrations()
+     |> assign_form(nil)}
   end
 
   @impl true
@@ -55,281 +54,470 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrations do
     <.page_header icon="hero-cpu-chip" icon_class="text-accent-violet" title="LLM Integrations" />
     <.page>
       <.project_settings_tabs
-        :if={@project}
         active={:llm_integrations}
         org_slug={@org.slug}
         project_slug={@project.slug}
       />
 
-      <div class="max-w-xl space-y-4">
-        <h2 class="text-lg font-semibold">Anthropic</h2>
+      <.alert_banner
+        :if={@integrations == []}
+        variant="warning"
+        icon="hero-exclamation-triangle"
+        data-role="llm-empty"
+      >
+        This project has no LLM integration. AI features stay off until you add one.
+      </.alert_banner>
 
-        <%= if @key_configured? do %>
-          <div class="rounded-lg border bg-card p-4 space-y-3" data-role="anthropic-configured">
-            <p class="text-sm">
-              Status: <span class="font-medium text-emerald-700">Configured</span>
-            </p>
-            <p class="font-mono text-xs" data-role="masked-key">
-              {@key_masked}
-            </p>
-            <div class="flex flex-wrap gap-2">
-              <.button
-                type="button"
-                variant="outline"
-                size="sm"
-                phx-click="test_connection"
-                data-role="test-connection"
-              >
-                <.icon name="hero-bolt" class="mr-1.5 size-3.5 text-accent-amber" /> Test Connection
-              </.button>
-              <.button
-                type="button"
-                variant="destructive"
-                size="sm"
-                phx-click="delete_key"
-                data-confirm="Remove the Anthropic key for this project?"
-                data-role="remove-key"
-              >
-                <.icon name="hero-trash" class="mr-1.5 size-3.5" /> Remove
-              </.button>
-            </div>
-
-            <div :if={@test_message} class="text-sm" data-role="test-result">
-              <span class={test_class(@test_state)}>{@test_message}</span>
-            </div>
-          </div>
-
-          <div class="rounded-lg border bg-muted p-4 space-y-3">
-            <p class="text-sm font-medium">Update key</p>
-            <.form
-              :let={f}
-              for={@form}
-              phx-submit="save_key"
-              id="update-anthropic-key-form"
-              class="space-y-3"
-            >
-              <.input field={f[:value]} type="text" label="New Anthropic API key" required />
-              <.button type="submit" variant="primary" size="sm">
-                <.icon name="hero-check" class="mr-1.5 size-3.5" /> Update
-              </.button>
-            </.form>
-          </div>
-        <% else %>
-          <.alert_banner
-            variant="warning"
-            icon="hero-exclamation-triangle"
-            data-role="anthropic-not-configured"
+      <.table
+        :if={@integrations != []}
+        id="llm-integrations"
+        rows={@integrations}
+        row_id={&"integration-#{&1.id}"}
+      >
+        <:col :let={integration} label="Name">
+          <span class="font-medium" data-provider={integration.provider}>{integration.name}</span>
+          <.badge :if={integration.active} class="ml-2">Active</.badge>
+          <p class="text-xs text-muted-foreground">
+            {integration.provider_name}
+            <span :if={integration.base_url}>· {integration.base_url}</span>
+          </p>
+        </:col>
+        <:col :let={integration} label="Model">
+          <span class="font-mono text-xs">{integration.model}</span>
+          <p :if={integration.options != %{}} class="text-xs text-muted-foreground">
+            {count_label(map_size(integration.options))}
+          </p>
+        </:col>
+        <:col :let={integration} label="Key">
+          <span class="font-mono text-xs" data-role="masked-key">
+            {integration.masked_key || "—"}
+          </span>
+        </:col>
+        <:col :let={integration} label="Connection">
+          <span class={test_class(@tests[integration.id])} data-role="test-result">
+            {test_message(@tests[integration.id])}
+          </span>
+        </:col>
+        <:action :let={integration}>
+          <.button
+            :if={!integration.active}
+            variant="outline"
+            size="sm"
+            phx-click="activate"
+            phx-value-id={integration.id}
           >
-            <p>Status: <span class="font-medium">Not configured</span></p>
-            <p class="mt-1">
-              AI assist (chat, code generation, and explain) is disabled until you add the
-              key. The key is stored per project.
-            </p>
-          </.alert_banner>
-
-          <.form
-            :let={f}
-            for={@form}
-            phx-submit="save_key"
-            id="create-anthropic-key-form"
-            class="space-y-3"
+            Use
+          </.button>
+          <.button
+            variant="outline"
+            size="sm"
+            phx-click="test_connection"
+            phx-value-id={integration.id}
+            disabled={@tests[integration.id] == :running}
           >
+            Test
+          </.button>
+          <.button variant="outline" size="sm" phx-click="edit" phx-value-id={integration.id}>
+            Edit
+          </.button>
+          <.button
+            variant="destructive"
+            size="sm"
+            phx-click="delete"
+            phx-value-id={integration.id}
+            data-confirm={"Remove #{integration.name} from this project?"}
+          >
+            Remove
+          </.button>
+        </:action>
+      </.table>
+
+      <.form for={@form} id="llm-integration-form" phx-submit="save" class="max-w-3xl space-y-4">
+        <h2 class="text-lg font-semibold">
+          {if @editing, do: "Edit #{@editing.name}", else: "Add an integration"}
+        </h2>
+
+        <.input
+          :if={!@editing}
+          field={@form[:provider]}
+          type="select"
+          label="Provider"
+          prompt="Choose a provider"
+          options={@provider_choices}
+          phx-change="select_provider"
+          required
+        />
+
+        <%= if @provider do %>
+          <div class="grid gap-x-4 sm:grid-cols-2">
             <.input
-              field={f[:value]}
+              field={@form[:name]}
               type="text"
-              label="Anthropic API key"
-              placeholder="sk-ant-..."
+              label="Name (optional)"
+              placeholder={@provider.name}
+              maxlength="100"
+            />
+            <.input
+              field={@form[:model]}
+              type="text"
+              label="Model"
+              list="llm-models"
+              autocomplete="off"
+              placeholder={example(@models)}
               required
             />
-            <.button type="submit" variant="primary" size="sm" data-role="save-key">
-              <.icon name="hero-check" class="mr-1.5 size-3.5" /> Save
-            </.button>
-          </.form>
+          </div>
+          <datalist id="llm-models">
+            <option :for={{model, about} <- @models} value={model}>{about}</option>
+          </datalist>
+
+          <.credentials
+            provider={@provider}
+            settings={@settings}
+            stored={if @editing, do: @editing.stored_secrets, else: []}
+          />
+
+          <.input
+            field={@form[:base_url]}
+            type="url"
+            label={if @provider.base_url_required, do: "Base URL", else: "Base URL (optional)"}
+            placeholder={@provider.default_base_url || "https://"}
+            required={@provider.base_url_required}
+          />
+
+          <.option_group
+            :for={{group, options} <- grouped_options(@provider)}
+            id={"options-#{(@editing && @editing.id) || @provider.id}-#{group}"}
+            group={group}
+            options={options}
+            values={@options}
+          />
+
+          <.link
+            :if={@provider.docs_url}
+            href={@provider.docs_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-sm underline"
+          >
+            {@provider.name} documentation
+          </.link>
+
+          <.alert_banner
+            :if={@errors != []}
+            variant="destructive"
+            icon="hero-exclamation-circle"
+            data-role="form-errors"
+          >
+            <p :for={error <- @errors}>{error}</p>
+          </.alert_banner>
+
+          <div class="flex gap-2">
+            <.button type="submit" variant="primary" size="sm">Save</.button>
+            <.button type="button" variant="outline" size="sm" phx-click="cancel">Cancel</.button>
+          </div>
         <% end %>
-      </div>
+      </.form>
     </.page>
     """
   end
 
-  @impl true
-  def handle_event("save_key", %{"llm" => %{"value" => value}}, socket) do
-    value = String.trim(value || "")
-    project = socket.assigns.project
+  attr :provider, :map, required: true
+  attr :settings, :map, required: true, doc: "stored or typed values that are not secret"
+  attr :stored, :list, required: true, doc: "names of the stored secrets"
 
-    cond do
-      value == "" ->
-        {:noreply, put_flash(socket, :error, "Key can't be blank")}
+  defp credentials(assigns) do
+    ~H"""
+    <div :for={field <- @provider.fields}>
+      <.input
+        type={Atom.to_string(field.type)}
+        id={"credential-#{field.name}"}
+        name={"integration[credentials][#{field.name}]"}
+        label={credential_label(field, @provider)}
+        value={@settings[Atom.to_string(field.name)]}
+        autocomplete="off"
+        placeholder={credential_hint(field, @stored)}
+        required={field.required and not stored?(field, @stored)}
+      />
+      <.input
+        :if={stored?(field, @stored) and not field.required}
+        type="checkbox"
+        id={"clear-#{field.name}"}
+        name={"integration[clear][#{field.name}]"}
+        label={"Remove the saved #{field.label}"}
+        value="false"
+      />
+    </div>
+    """
+  end
 
-      rate_limited?("llm_write", project.id, @write_limit) ->
-        {:noreply, put_flash(socket, :error, rate_limit_message())}
+  attr :id, :string, required: true
+  attr :group, :atom, required: true
+  attr :options, :list, required: true
+  attr :values, :map, required: true
 
-      true ->
-        do_save_key(socket, value)
-    end
+  defp option_group(assigns) do
+    {title, description} = @groups[assigns.group]
+    set = Enum.count(assigns.options, &(assigns.values[Atom.to_string(&1.name)] not in [nil, ""]))
+    assigns = assign(assigns, title: title, description: description, set: set)
+
+    ~H"""
+    <.disclosure id={@id} title={@title} badge={if @set > 0, do: count_label(@set)} open={@set > 0}>
+      <:description>{@description}</:description>
+      <div class="grid gap-x-4 gap-y-1 sm:grid-cols-2">
+        <.option :for={option <- @options} option={option} values={@values} />
+      </div>
+    </.disclosure>
+    """
+  end
+
+  attr :option, :map, required: true
+  attr :values, :map, required: true
+
+  defp option(assigns) do
+    ~H"""
+    <div class={@option.input == :textarea && "sm:col-span-2"}>
+      <.input
+        type={Atom.to_string(@option.input)}
+        id={"option-#{@option.name}"}
+        name={"integration[options][#{@option.name}]"}
+        label={@option.label}
+        value={@values[Atom.to_string(@option.name)]}
+        aria-describedby={@option.hint && "option-#{@option.name}-hint"}
+        {input_attrs(@option)}
+      />
+      <p
+        :if={@option.hint}
+        id={"option-#{@option.name}-hint"}
+        class="-mt-1 mb-2 text-xs text-muted-foreground"
+      >
+        {@option.hint}
+      </p>
+    </div>
+    """
   end
 
   @impl true
-  def handle_event("delete_key", _params, socket) do
-    project = socket.assigns.project
+  def handle_event("select_provider", %{"integration" => %{"provider" => id}}, socket) do
+    {:noreply, assign_form(socket, id)}
+  end
 
-    if rate_limited?("llm_write", project.id, @write_limit) do
-      {:noreply, put_flash(socket, :error, rate_limit_message())}
-    else
-      do_delete_key(socket, project)
+  def handle_event("edit", %{"id" => id}, socket) do
+    case Enum.find(socket.assigns.integrations, &(&1.id == id)) do
+      nil -> {:noreply, not_found(socket)}
+      integration -> {:noreply, assign_form(socket, integration.provider, integration)}
     end
   end
 
-  @impl true
-  def handle_event("test_connection", _params, socket) do
-    project = socket.assigns.project
+  def handle_event("cancel", _params, socket), do: {:noreply, assign_form(socket, nil)}
 
-    if rate_limited?("llm_test", project.id, @test_limit) do
-      {:noreply,
-       socket
-       |> assign(:test_state, :error)
-       |> assign(:test_message, rate_limit_message())}
-    else
-      do_test_connection(socket, project)
+  def handle_event("save", %{"integration" => params}, socket) do
+    params = Map.update(params, "clear", [], &checked/1)
+
+    case socket.assigns.editing do
+      nil ->
+        with_limit(socket, "llm_write", @write_limit, fn ->
+          saved(socket, params, LLM.create_integration(socket.assigns.project, params))
+        end)
+
+      %{id: id} ->
+        with_integration(socket, id, "llm_write", @write_limit, fn integration ->
+          saved(socket, params, LLM.update_integration(integration, params))
+        end)
     end
+  end
+
+  def handle_event("activate", %{"id" => id}, socket) do
+    with_integration(socket, id, "llm_write", @write_limit, fn integration ->
+      {:ok, _active} = LLM.activate_integration(integration)
+      load_integrations(socket)
+    end)
+  end
+
+  def handle_event("delete", %{"id" => id}, socket) do
+    with_integration(socket, id, "llm_write", @write_limit, fn integration ->
+      :ok = LLM.delete_integration(integration)
+
+      socket
+      |> forget_test(id)
+      |> load_integrations()
+      |> assign_form(nil)
+      |> put_flash(:info, "Integration removed")
+    end)
+  end
+
+  def handle_event("test_connection", %{"id" => id}, socket) do
+    with_integration(socket, id, "llm_test", @test_limit, fn integration ->
+      user_id = socket.assigns.current_scope.user.id
+
+      socket
+      |> update(:tests, &Map.put(&1, id, :running))
+      |> start_async({:test, id}, fn -> LLM.test_integration(integration, user_id) end)
+    end)
+  end
+
+  @impl true
+  def handle_async({:test, id}, result, socket) do
+    outcome =
+      case result do
+        {:ok, :ok} -> :ok
+        {:ok, {:error, reason}} -> {:error, failure(reason)}
+        {:exit, _reason} -> {:error, "The request failed"}
+      end
+
+    {:noreply, update(socket, :tests, &Map.put(&1, id, outcome))}
   end
 
   # ── Private ──────────────────────────────────────────────────────────────
 
-  defp do_delete_key(socket, project) do
-    case ProjectEnvVars.delete_llm_key(project.id, :anthropic) do
-      :ok ->
-        {:noreply,
-         socket
-         |> assign(:key_configured?, false)
-         |> assign(:key_masked, nil)
-         |> assign(:test_state, :idle)
-         |> assign(:test_message, nil)
-         |> assign(:form, to_form(%{"value" => ""}, as: :llm))
-         |> put_flash(:info, "Anthropic key removed")}
+  defp load_integrations(socket),
+    do: assign(socket, :integrations, LLM.list_integrations(socket.assigns.project.id))
 
-      {:error, _reason} ->
-        {:noreply, put_flash(socket, :error, "Failed to remove key")}
-    end
+  defp saved(socket, _params, {:ok, integration}) do
+    socket
+    |> forget_test(integration.id)
+    |> load_integrations()
+    |> assign_form(nil)
+    |> put_flash(:info, "Integration saved")
   end
 
-  defp do_test_connection(socket, project) do
-    scope = socket.assigns.current_scope
+  # Everything that the user typed stays in the form, except the secrets
+  defp saved(socket, params, {:error, changeset}) do
+    visible =
+      for %{type: :text, name: name} <- socket.assigns.provider.fields, do: to_string(name)
 
-    {state, message} =
-      case LLMConfig.client_for_project(project.id) do
-        {:ok, client, opts} ->
-          probe_connection(scope, project, client, opts)
+    socket
+    |> assign(:form, to_integration_form(params))
+    |> assign(:settings, Map.take(params["credentials"] || %{}, visible))
+    |> assign(:options, params["options"] || %{})
+    |> assign(:errors, error_messages(changeset))
+  end
 
-        {:error, :not_configured} ->
-          {:error, "Configure a key first."}
+  defp assign_form(socket, provider_id, integration \\ nil) do
+    provider =
+      case LLM.get_provider(provider_id) do
+        {:ok, provider} -> provider
+        {:error, :unknown_provider} -> nil
       end
 
-    {:noreply,
-     socket
-     |> assign(:test_state, state)
-     |> assign(:test_message, message)}
+    values =
+      if integration,
+        do: %{
+          "name" => integration.name,
+          "model" => integration.model,
+          "base_url" => integration.base_url
+        },
+        else: %{}
+
+    socket
+    |> assign(:provider, provider)
+    |> assign(:models, if(provider, do: LLM.list_models(provider), else: []))
+    |> assign(:editing, provider && integration)
+    |> assign(:settings, if(integration, do: integration.settings, else: %{}))
+    |> assign(:options, if(integration, do: integration.options, else: %{}))
+    |> assign(:errors, [])
+    |> assign(:form, values |> Map.put("provider", provider_id) |> to_integration_form())
   end
 
-  defp do_save_key(socket, value) do
-    scope = socket.assigns.current_scope
-    project = scope.project
-    org = scope.organization
+  defp to_integration_form(values),
+    do: values |> Map.take(~w(name provider model base_url)) |> to_form(as: :integration)
 
-    case ProjectEnvVars.put_llm_key(project.id, :anthropic, value, org.id) do
-      {:ok, _env_var} ->
-        # NEVER assign plaintext. Re-read masked form server-side.
-        {_configured?, masked} = load_masked_key(project)
+  # The names of the marked boxes
+  defp checked(boxes), do: for({name, "true"} <- boxes, do: name)
 
-        {:noreply,
-         socket
-         |> assign(:key_configured?, true)
-         |> assign(:key_masked, masked)
-         |> assign(:test_state, :idle)
-         |> assign(:test_message, nil)
-         |> assign(:form, to_form(%{"value" => ""}, as: :llm))
-         |> put_flash(:info, "Anthropic key saved")}
-
-      {:error, %Ecto.Changeset{} = changeset} ->
-        errors = changeset_errors(changeset)
-
-        {:noreply,
-         socket
-         |> assign(:form, to_form(changeset, as: :llm))
-         |> put_flash(:error, "Please fix: #{errors}")}
-
-      {:error, :provider_not_supported} ->
-        {:noreply, put_flash(socket, :error, "Provider not supported")}
+  defp with_integration(socket, id, bucket, limit, fun) do
+    case LLM.get_integration(socket.assigns.project.id, id) do
+      nil -> {:noreply, not_found(socket)}
+      integration -> with_limit(socket, bucket, limit, fn -> fun.(integration) end)
     end
   end
 
-  # Returns `{configured?, masked_key}` for the current project.
-  # The plaintext key never leaves the ProjectEnvVars context.
-  @spec load_masked_key(struct() | nil) :: {boolean(), String.t() | nil}
-  defp load_masked_key(nil), do: {false, nil}
+  defp not_found(socket),
+    do: socket |> load_integrations() |> put_flash(:error, "Integration not found")
 
-  defp load_masked_key(project) do
-    case ProjectEnvVars.get_masked_key(project.id, :anthropic) do
-      {:ok, masked} -> {true, masked}
-      {:error, _} -> {false, nil}
+  defp with_limit(socket, bucket, limit, fun) do
+    case ExRated.check_rate("#{bucket}:#{socket.assigns.project.id}", @rate_window_ms, limit) do
+      {:ok, _count} ->
+        {:noreply, fun.()}
+
+      {:error, _limit} ->
+        {:noreply, put_flash(socket, :error, "Too many requests — try again in a moment.")}
     end
   end
 
-  @spec probe_connection(struct(), struct(), module(), keyword()) ::
-          {:ok, String.t()} | {:error, String.t()}
-  defp probe_connection(scope, project, client, opts) do
-    case LLM.generate_text("ping", probe_operation_opts(scope, project, client, opts)) do
-      {:ok, _response} ->
-        {:ok, "Connection OK"}
+  defp forget_test(socket, id), do: update(socket, :tests, &Map.delete(&1, id))
 
-      {:error, :invalid_api_key} ->
-        {:error, "Invalid key"}
+  # ── Form ─────────────────────────────────────────────────────────────────
 
-      {:error, :rate_limited} ->
-        {:error, "Rate limited — try again in a moment."}
+  defp grouped_options(provider) do
+    for {group, _texts} <- @groups,
+        options = Enum.filter(provider.options, &(&1.group == group)),
+        options != [],
+        do: {group, options}
+  end
 
-      {:error, _other} ->
-        {:error, "Network error"}
+  defp input_attrs(%{input: :select, choices: choices}), do: [prompt: "Default", options: choices]
+  defp input_attrs(%{input: :number}), do: [step: "any"]
+  defp input_attrs(%{input: :textarea}), do: [rows: "2", class: "#{@textarea} font-mono"]
+  defp input_attrs(_option), do: []
+
+  defp example([{model, _about} | _]), do: model
+  defp example([]), do: "Model ID"
+
+  defp stored?(field, stored), do: Atom.to_string(field.name) in stored
+
+  defp credential_label(%{required: true, label: label}, _provider), do: label
+
+  defp credential_label(field, provider) do
+    case Enum.find(provider.any_of, &(field.name in &1)) do
+      nil -> "#{field.label} (optional)"
+      [_alone] -> "#{field.label} (one way to sign in)"
+      group -> "#{field.label} (another way, with the #{partners(provider, group, field)})"
     end
   end
 
-  @spec probe_operation_opts(struct(), struct(), module(), keyword()) :: keyword()
-  defp probe_operation_opts(scope, project, client, opts) do
-    {:ok, provider} = LLMConfig.get_provider(:anthropic)
-
-    Keyword.merge(opts,
-      client: client,
-      max_tokens: 1,
-      model: provider.model,
-      operation: "project_llm_integration_test",
-      organization_id: scope.organization.id,
-      project_id: project.id,
-      provider: provider.name,
-      user_id: scope.user.id
-    )
+  defp partners(provider, group, field) do
+    provider.fields
+    |> Enum.filter(&(&1.name in group and &1.name != field.name))
+    |> Enum.map_join(" and ", & &1.label)
   end
+
+  defp credential_hint(%{name: :headers} = field, stored),
+    do: if(stored?(field, stored), do: "Leave empty to keep them", else: "X-Header: value")
+
+  defp credential_hint(field, stored),
+    do: if(stored?(field, stored), do: "Leave empty to keep it")
+
+  defp count_label(1), do: "1 option set"
+  defp count_label(count), do: "#{count} options set"
+
+  defp error_messages(changeset) do
+    changeset
+    |> Ecto.Changeset.traverse_errors(&translate_error/1)
+    |> Enum.flat_map(fn
+      {field, messages} when field in [:credentials, :options] -> messages
+      {field, messages} -> Enum.map(messages, &"#{Phoenix.Naming.humanize(field)} #{&1}")
+    end)
+  end
+
+  # ── Result of a test ─────────────────────────────────────────────────────
+
+  defp failure(:invalid_api_key), do: "Invalid key"
+  defp failure(:rate_limited), do: "Rate limited by the provider"
+  defp failure(:llm_circuit_open), do: "Too many failures — try again in 30 seconds"
+
+  # The answer of the provider tells what to fix, such as a wrong model or address
+  defp failure(%{__exception__: true} = error),
+    do: error |> Exception.message() |> LogSanitizer.sanitize()
+
+  defp failure(_reason), do: "The request failed"
+
+  defp test_message(nil), do: "Not tested"
+  defp test_message(:running), do: "Testing…"
+  defp test_message(:ok), do: "Connection OK"
+  defp test_message({:error, message}), do: message
 
   defp test_class(:ok), do: "text-emerald-700"
-  defp test_class(:error), do: "text-red-600"
-  defp test_class(_), do: "text-muted-foreground"
-
-  defp changeset_errors(%Ecto.Changeset{} = cs) do
-    cs
-    |> Ecto.Changeset.traverse_errors(fn {msg, _} -> msg end)
-    |> Enum.map_join("; ", fn {field, msgs} -> "#{field} #{Enum.join(msgs, ", ")}" end)
-  end
-
-  # Project-scoped rate limiter buckets for integration admin actions.
-  # `bucket_prefix` distinguishes action classes (e.g. "llm_write", "llm_test").
-  @spec rate_limited?(String.t(), Ecto.UUID.t(), pos_integer()) :: boolean()
-  defp rate_limited?(bucket_prefix, project_id, limit) do
-    bucket = "#{bucket_prefix}:#{project_id}"
-
-    case ExRated.check_rate(bucket, @rate_window_ms, limit) do
-      {:ok, _count} -> false
-      {:error, _limit} -> true
-    end
-  end
-
-  @spec rate_limit_message() :: String.t()
-  defp rate_limit_message, do: "Too many requests — try again in a moment."
+  defp test_class({:error, _message}), do: "text-destructive"
+  defp test_class(_state), do: "text-muted-foreground"
 end

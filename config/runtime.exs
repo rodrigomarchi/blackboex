@@ -15,12 +15,8 @@ end
 port = String.to_integer(System.get_env("PORT", "4010"))
 config :blackboex_web, BlackboexWeb.Endpoint, http: [port: port]
 
-# Anthropic API keys are now configured PER PROJECT via
-# `Blackboex.ProjectEnvVars.put_llm_key/4`. There is no platform-wide
-# fallback: projects without a key cannot use AI-assist features, and
-# user-configured APIs cannot invoke Anthropic. The `ANTHROPIC_API_KEY`
-# environment variable used to live here (C4 of structured-meandering-petal)
-# — it was intentionally removed.
+# LLM providers and their keys belong to each project (`Blackboex.LLM.Integrations`).
+# The instance has none, and it never uses the ones in the environment.
 
 # Structured JSON logging in production
 if config_env() == :prod do

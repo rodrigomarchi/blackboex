@@ -23,7 +23,6 @@ defmodule Blackboex.FlowAgentIntegrationTest do
   alias Blackboex.ArtifactProposals
   alias Blackboex.FlowAgent
   alias Blackboex.Flows
-  alias Blackboex.LLM.CircuitBreaker
   alias Blackboex.LLM.Usage
   alias ReqLLM.StreamChunk
   alias ReqLLM.StreamResponse
@@ -45,7 +44,6 @@ defmodule Blackboex.FlowAgentIntegrationTest do
   setup :set_mox_global
 
   setup do
-    CircuitBreaker.reset(:anthropic)
     :ok
   end
 

@@ -21,7 +21,7 @@ graph TD
     CodeGen["CodeGen<br/>(compile, lint, sandbox)"]
     Testing["Testing"]
     Docs["Docs"]
-    EnvVars["ProjectEnvVars<br/>(env vars, LLM keys)"]
+    EnvVars["ProjectEnvVars<br/>(env vars)"]
     Accounts["Accounts"]
     Organizations["Organizations"]
     Projects["Projects"]
@@ -40,7 +40,6 @@ graph TD
     Proposals --> Playgrounds
     Apis --> CodeGen
     CodeGen --> LLM
-    LLM --> EnvVars
     FlowExecutor --> Flows
     FlowExecutor --> EnvVars
     Accounts --> Organizations
@@ -68,7 +67,7 @@ User sends a message in an editor LiveView
   │    └─ start Agents.Session (one GenServer per run)
   │
   ├─ Agents.Session
-  │    ├─ LLM.CircuitBreaker.allow?(:anthropic)
+  │    ├─ LLM.available?(project_id)
   │    └─ Agents.ChainRunner in a supervised Task, killed on timeout
   │         ├─ plan mode:   adapter.plan_pipeline/3 → draft Plan, artifact untouched
   │         └─ direct mode: adapter.run_pipeline/3  → adapter.apply_result/2
@@ -171,7 +170,7 @@ BlackboexWeb.Application
 3. **Append-only history** — `AgentEvent` rows are never updated or deleted
 4. **Review before apply** — agent output changes an artifact only through `ArtifactProposals.accept_proposal/3`
 5. **Advisory locks** — `pg_advisory_xact_lock` serializes API and flow creation per organization
-6. **Circuit breaker** — 5 LLM failures in 60 s open it; it retries after 30 s and closes after 2 successes
+6. **Circuit breaker** — per LLM integration: 5 failures in 60 s open it; it retries after 30 s and closes after 2 successes
 7. **Sandbox isolation** — user code runs in its own process, with heap and time limits
 8. **Constant-time comparison** — `Plug.Crypto.secure_compare/2` for every secret
 9. **Tenant coherence** — composite foreign keys keep `project_id` and `organization_id` consistent

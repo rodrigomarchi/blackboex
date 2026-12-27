@@ -17,8 +17,8 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   alias Blackboex.Apis
   alias Blackboex.ArtifactProposals
   alias Blackboex.CodeGen.DiffEngine
+  alias Blackboex.LLM
   alias Blackboex.Plans
-  alias Blackboex.ProjectEnvVars
   alias Blackboex.Projects
   alias BlackboexWeb.ApiLive.Edit.ChatLiveHelpers, as: H
   alias BlackboexWeb.ApiLive.Edit.Helpers, as: EditHelpers
@@ -1110,7 +1110,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   defp resolve_llm_context(nil, _api), do: {false, nil}
 
   defp resolve_llm_context(org, %{project_id: project_id}) do
-    configured? = match?({:ok, _key}, ProjectEnvVars.get_llm_key(project_id, :anthropic))
+    configured? = LLM.configured?(project_id)
 
     url =
       case Projects.get_project(org.id, project_id) do

@@ -456,7 +456,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
   end
 
   describe "llm_not_configured banner" do
-    test "shows banner in drawer when project has no Anthropic key", %{conn: conn, user: user} do
+    test "shows banner in drawer when project has no LLM provider", %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
       {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
 
@@ -465,13 +465,11 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
       assert_has(view, ~s([data-role="llm-not-configured-banner"]))
     end
 
-    test "hides banner when project has Anthropic key configured", %{conn: conn, user: user} do
+    test "hides banner when project has an LLM provider", %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
 
-      llm_anthropic_key_fixture(%{
-        organization_id: flow.organization_id,
-        project_id: flow.project_id,
-        value: "sk-ant-has-a-key-value"
+      llm_integration_fixture(%{
+        project: Blackboex.Repo.get!(Blackboex.Projects.Project, flow.project_id)
       })
 
       {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")

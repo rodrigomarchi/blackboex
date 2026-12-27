@@ -6,15 +6,11 @@ defmodule Blackboex.Agent.Pipeline.GenerationTest do
 
   alias Blackboex.Agent.Pipeline.Generation
   alias Blackboex.Apis
-  alias Blackboex.LLM.CircuitBreaker
 
   @moduletag :unit
   @moduletag :capture_log
 
   setup do
-    CircuitBreaker.reset(:anthropic)
-    on_exit(fn -> CircuitBreaker.reset(:anthropic) end)
-
     {user, org} = user_and_org_fixture()
 
     {:ok, api} =
@@ -97,7 +93,13 @@ defmodule Blackboex.Agent.Pipeline.GenerationTest do
 
       llm_ctx =
         {Blackboex.LLM.ClientMock,
-         [project_id: ctx.api.project_id, organization_id: ctx.org.id, user_id: ctx.user.id]}
+         [
+           project_id: ctx.api.project_id,
+           organization_id: ctx.org.id,
+           user_id: ctx.user.id,
+           provider: :mock,
+           model: "mock:model"
+         ]}
 
       test_pid = self()
 

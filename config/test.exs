@@ -83,3 +83,9 @@ config :blackboex, Blackboex.Projects.Samples, materialize_by_default: false
 
 # Forms with phx-change need an id for form recovery after a reconnect
 config :phoenix_live_view, :test_warnings, missing_form_id: :raise
+
+# Sends the streaming requests of the provider tests to a local server
+config :req_llm, finch_request_adapter: Blackboex.ReqLLMFixtures.Redirect
+
+# No test reaches the network
+config :req, default_options: [adapter: Blackboex.NetworkGuard]

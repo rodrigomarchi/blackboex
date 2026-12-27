@@ -17,6 +17,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Only owners manage members, and the last owner cannot be demoted
 
 ### Added
+- LLM providers: each project chooses among more than 50, such as Anthropic, OpenAI, DeepSeek,
+  Gemini, Mistral, OpenRouter, Azure, Bedrock and Vertex, or a local server (Ollama, LM Studio,
+  vLLM or any OpenAI-compatible address), with any model. A project can keep several and switch
+- LLM integrations accept every generation, provider and connection option of ReqLLM, extra
+  headers, and the limits and prices of a model that the catalog does not know
 - API code reads project env vars with `env("NAME")`. Their values are removed from error messages
 - Initial open-source release
 - Visual flow editor with Drawflow-based drag-and-drop interface
@@ -27,6 +32,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - OpenTelemetry tracing, Prometheus metrics, and structured JSON logging
 
 ### Changed
+- Anthropic keys saved before this version are removed. Add the provider again in LLM Integrations
+- Failures of a provider pause only the LLM integration that has them. `/health/ready` no longer checks it
 - The default port is 4010 instead of 4000, which other Phoenix apps also use. Set `PORT=4000` to keep the old one
 - Self-hosted by default: `docker compose up -d` runs Blackboex and PostgreSQL with no configuration. Secrets are generated on the first start
 - First-run setup is a single form (email, password, organization)

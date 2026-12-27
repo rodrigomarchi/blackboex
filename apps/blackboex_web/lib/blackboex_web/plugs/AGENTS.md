@@ -33,14 +33,13 @@ All custom plugs live in `BlackboexWeb.Plugs.*`.
 | Path | Checks | 200 when | 503 when |
 |---|---|---|--|
 | `/health/live` | none | always | never |
-| `/health/ready` | database, ETS registry, LLM circuit breaker, Oban queue depth | all pass | any fail |
+| `/health/ready` | database, ETS registry, Oban queue depth | all pass | any fail |
 | `/health/startup` | database only | DB reachable | DB unreachable |
 | any other path | — | passes through | — |
 
 Readiness sub-checks:
 - **database** — `SELECT 1` with a 5 000 ms timeout against `Blackboex.Repo`.
 - **registry** — `:ets.info(:api_registry)` must not return `:undefined`.
-- **circuit_breaker** — `CircuitBreaker.allow?(:anthropic)` must return `true`; reports `"open"` otherwise.
 - **oban_queues** — any queue with more than 100 available jobs is reported as `"backlogged"`.
 
 **Conn assigns added:** none.

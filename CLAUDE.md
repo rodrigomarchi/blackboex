@@ -34,6 +34,7 @@ make test.unit                 # Only @moduletag :unit
 make test.integration          # Only @moduletag :integration
 make test.liveview             # Only @moduletag :liveview
 make test.cover                # Coverage report
+make sync.llm-fixtures         # Copy the recorded LLM answers after an update of req_llm
 
 # Database
 make db.migrate                # Run pending migrations
@@ -226,7 +227,8 @@ Every schema that needs to be inserted in a test MUST use a fixture function —
 | `ApiFilesFixtures` | `api_file_fixture/1`, `default_files_fixture/2`, `latest_revision/1` | ApiFile, ApiFileRevision |
 | `FlowsFixtures` | `flow_fixture/1`, `flow_from_template_fixture/1`, `create_flow/1`, `create_org_and_flow/1` | Flow |
 | `FlowExecutionsFixtures` | `flow_execution_fixture/1`, `node_execution_fixture/1` | FlowExecution, NodeExecution |
-| `ProjectEnvVarsFixtures` | `project_env_var_fixture/1`, `llm_anthropic_key_fixture/1` | ProjectEnvVar |
+| `ProjectEnvVarsFixtures` | `project_env_var_fixture/1` | ProjectEnvVar |
+| `LlmIntegrationsFixtures` | `llm_integration_fixture/1` | LLM.Integrations.Integration |
 | `LlmFixtures` | `llm_usage_fixture/1` | LLM.Usage |
 | `PagesFixtures` | `page_fixture/1`, `create_page/1`, `create_page_tree/1` | Page |
 | `PlaygroundsFixtures` | `playground_fixture/1`, `create_playground/1` | Playground |
@@ -235,6 +237,13 @@ Every schema that needs to be inserted in a test MUST use a fixture function —
 | `PlansFixtures` | `plan_fixture/1`, `plan_task_fixture/1`, `approved_plan_fixture/1` | Plan, PlanTask |
 | `TestingFixtures` | `test_suite_fixture/1` | TestSuite |
 | `MockDefaults` | `stub_llm_client/1` | — |
+
+### LLM Providers
+
+Tests never reach the network: `Blackboex.NetworkGuard` and `ReqLLMFixtures.Redirect` raise.
+Test an integration with a recorded answer, through `Blackboex.ReqLLMCase` and
+`Blackboex.ReqLLMFixtures` (see `apps/blackboex/test/support/req_llm_fixtures/README.md`).
+Use `Blackboex.LLM.ClientMock` when the provider does not matter.
 
 ### Named Setup Composition
 

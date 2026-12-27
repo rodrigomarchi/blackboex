@@ -1,7 +1,7 @@
 defmodule BlackboexWeb.Components.Shared.LlmNotConfiguredBanner do
   @moduledoc """
-  Banner shown in AI-assist surfaces when the project has no Anthropic key
-  configured. Deep-links to the LLM Integrations tab of the current project
+  Banner shown in AI-assist surfaces when the project has no LLM
+  integration. Deep-links to the LLM Integrations tab of the current project
   when enough context (org slug + project slug) is available.
   """
 
@@ -21,7 +21,7 @@ defmodule BlackboexWeb.Components.Shared.LlmNotConfiguredBanner do
     doc: "Target URL for the 'Configure' button (LLM Integrations tab)."
 
   attr :message, :string,
-    default: "Anthropic API key is not configured for this project.",
+    default: "This project has no LLM provider.",
     doc: "Main message shown above the CTA."
 
   @spec llm_not_configured_banner(map()) :: Phoenix.LiveView.Rendered.t()
@@ -35,7 +35,7 @@ defmodule BlackboexWeb.Components.Shared.LlmNotConfiguredBanner do
       <p class="font-semibold">{@message}</p>
       <p class="mt-1">
         AI assist (chat, generation, and code editing) is disabled until you
-        configure the key in the project <strong>LLM Integrations</strong> tab.
+        add a provider in the project <strong>LLM Integrations</strong> tab.
       </p>
       <.link
         :if={@project_url}

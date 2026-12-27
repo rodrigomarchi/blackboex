@@ -40,6 +40,7 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | Usage meter | `<.progress_bar>` | `shared/progress_bar.ex` |
 | Dropdown actions | `<.dropdown_menu>` | `ui/dropdown_menu.ex` |
 | Hover info | `<.tooltip>` | `ui/tooltip.ex` |
+| Section that opens and closes | `<.disclosure>` | `ui/disclosure.ex` |
 | Content sections | `<.card>` | `ui/card.ex` |
 | Dividers | `<.separator>` | `ui/separator.ex` |
 | User avatar | `<.avatar>` | `ui/avatar.ex` |
@@ -108,7 +109,7 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 `Icon`, `Button`, `Flash`/`flash_group`, `FormField` (`<.input>`), `Table`, `Header`, `Helpers`, `StatusHelpers`, `Logo`, `JS`
 
 **Explicit import required** (add to LiveView module):
-`Badge`, `Card`, `Modal`, `DropdownMenu`, `Tabs`, `Avatar`, `Separator`, `Label`, `Input` (raw), `Sheet`, `Sidebar`, `Tooltip`, `Spinner`, `Skeleton`, `SectionHeading`, `FieldLabel`, `InlineInput`, `InlineSelect`, `InlineTextarea`, `StatusDot`, `UI.ActionRow`, `Shared.Breadcrumbs`, `Shared.CategoryPills`, `Shared.ChartGrid`, `Shared.Charts`, `Shared.CodeEditorField`, `Shared.DashboardHelpers`, `Shared.DashboardNav`, `Shared.DashboardPageHeader`, `Shared.DashboardSection`, `Shared.DescriptionList`, `Shared.EditorTabPanel`, `Shared.EmptyState`, `Shared.FormActions`, `Shared.IconBadge`, `Shared.InlineCode`, `Shared.ListRow`, `Shared.ModeToggle`, `Shared.Page`, `Shared.Panel`, `Shared.PeriodSelector`, `Shared.PlainKeyBanner`, `Shared.PlaygroundEditorField`, `Shared.ProgressBar`, `Shared.ProjectSwitcher`, `Shared.StatCard`, `Shared.StatChip`, `Shared.StatFigure`, `Shared.StatGrid`, `Shared.StatMini`, `Shared.TemplateGrid`, `Shared.TiptapEditorField`, `Shared.UnderlineTabs`
+`Badge`, `Card`, `Modal`, `DropdownMenu`, `Tabs`, `Avatar`, `Separator`, `Label`, `Input` (raw), `Sheet`, `Sidebar`, `Tooltip`, `UI.Disclosure`, `Spinner`, `Skeleton`, `SectionHeading`, `FieldLabel`, `InlineInput`, `InlineSelect`, `InlineTextarea`, `StatusDot`, `UI.ActionRow`, `Shared.Breadcrumbs`, `Shared.CategoryPills`, `Shared.ChartGrid`, `Shared.Charts`, `Shared.CodeEditorField`, `Shared.DashboardHelpers`, `Shared.DashboardNav`, `Shared.DashboardPageHeader`, `Shared.DashboardSection`, `Shared.DescriptionList`, `Shared.EditorTabPanel`, `Shared.EmptyState`, `Shared.FormActions`, `Shared.IconBadge`, `Shared.InlineCode`, `Shared.ListRow`, `Shared.ModeToggle`, `Shared.Page`, `Shared.Panel`, `Shared.PeriodSelector`, `Shared.PlainKeyBanner`, `Shared.PlaygroundEditorField`, `Shared.ProgressBar`, `Shared.ProjectSwitcher`, `Shared.StatCard`, `Shared.StatChip`, `Shared.StatFigure`, `Shared.StatGrid`, `Shared.StatMini`, `Shared.TemplateGrid`, `Shared.TiptapEditorField`, `Shared.UnderlineTabs`
 
 All from `BlackboexWeb.Components.*`.
 
@@ -688,6 +689,31 @@ A full sidebar system for app-level navigation panels.
 | `<.sidebar_menu_sub_button>` | `size` (`"sm"/"md"`), `is_active`, `as_tag` |
 | `<.sidebar_separator>` | horizontal line in sidebar |
 | `<.sidebar_input>` | search input styled for sidebar |
+
+---
+
+#### `<.disclosure>`
+
+Module: `BlackboexWeb.Components.UI.Disclosure`
+
+A `<details>` section with no JS hook. The browser keeps the state, so an update of the page never closes it.
+
+| Attr | Values |
+|------|--------|
+| `id` | required. A new `id` starts again from `open` |
+| `title` | required |
+| `open` | boolean, default `false`. Counts only when the element appears |
+| `badge` | short text next to the title, such as a count |
+| `class` | extra classes |
+
+Slots: `inner_block` (required), `description`.
+
+```heex
+<.disclosure id="advanced" title="Advanced" badge="2 set">
+  <:description>Most people never need these.</:description>
+  ...
+</.disclosure>
+```
 
 ---
 

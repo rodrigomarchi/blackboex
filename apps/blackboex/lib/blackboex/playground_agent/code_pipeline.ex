@@ -102,12 +102,13 @@ defmodule Blackboex.PlaygroundAgent.CodePipeline do
     opts
     |> Keyword.take([
       :api_key,
+      :base_url,
       :client,
       :model,
       :organization_id,
-      :plan,
       :project_id,
       :provider,
+      :provider_options,
       :user_id
     ])
     |> Keyword.merge(system: system, operation: "playground_agent")

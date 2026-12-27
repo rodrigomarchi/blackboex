@@ -5,256 +5,254 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrationsTest do
 
   @moduletag :liveview
 
+  alias Blackboex.LLM
+  alias Blackboex.LLM.ClientMock
   alias Blackboex.LLM.Usage
-  alias Blackboex.ProjectEnvVars
   alias Blackboex.Repo
+  alias ReqLLM.Error.API.Request
 
-  setup [:register_and_log_in_user, :create_org]
+  @key "sk-never-show-me-0123456789"
+
+  setup [:register_and_log_in_user, :create_org, :create_project]
   setup :set_mox_from_context
-  setup :verify_on_exit!
 
-  setup %{org: org, user: user} do
-    {:ok, %{project: project}} =
-      Blackboex.Projects.create_project(org, user, %{name: "LLM Test Project"})
-
-    %{project: project}
+  setup %{org: org, project: project} do
+    %{path: ~p"/orgs/#{org.slug}/projects/#{project.slug}/integrations"}
   end
 
-  describe "mount (no key configured)" do
-    test "shows 'Not configured' with input form", %{
-      conn: conn,
-      org: org,
-      project: project
-    } do
-      {:ok, _view, html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/integrations")
+  defp choose(view, provider) do
+    view
+    |> element("#integration_provider")
+    |> render_change(%{"integration" => %{"provider" => provider}})
+  end
 
-      assert html =~ "Not configured"
-      assert html =~ "Anthropic"
-    end
+  defp save(view, params) do
+    view |> form("#llm-integration-form", %{"integration" => params}) |> render_submit()
+  end
 
-    test "renders tab with 'LLM Integrations' active", %{
-      conn: conn,
-      org: org,
-      project: project
-    } do
-      {:ok, view, _html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/integrations")
+  defp row(integration), do: "#integration-#{integration.id}"
 
-      assert_has(view, ~s([data-tab="llm_integrations"][aria-current="page"]))
+  defp click(view, integration, button),
+    do: view |> element("#{row(integration)} button", button) |> render_click()
+
+  defp only(project) do
+    [%{id: id}] = LLM.list_integrations(project.id)
+    LLM.get_integration(project.id, id)
+  end
+
+  test "adds an integration and never shows its key",
+       %{conn: conn, path: path, project: project} do
+    {:ok, view, _html} = live(conn, path)
+    assert_has(view, ~s([data-role="llm-empty"]))
+
+    choose(view, "deepseek")
+    html = save(view, %{"model" => "deepseek-flash", "credentials" => %{"api_key" => @key}})
+
+    assert html =~ "Integration saved"
+    refute html =~ @key
+    refute inspect(:sys.get_state(view.pid), limit: :infinity) =~ @key
+    refute_has(view, ~s([data-role="llm-empty"]))
+
+    integration = only(project)
+    assert_has(view, row(integration), "Active")
+    assert {integration.name, integration.model} == {"DeepSeek", "deepseek-flash"}
+    assert integration.credentials["api_key"] == @key
+  end
+
+  test "shows every credential and every option of each provider", %{conn: conn, path: path} do
+    {:ok, view, _html} = live(conn, path)
+    refute_has(view, "#credential-api_key")
+
+    for provider <- LLM.list_providers() do
+      page = view |> choose(provider.id) |> LazyHTML.from_fragment()
+
+      ids =
+        Enum.map(provider.fields, &"credential-#{&1.name}") ++
+          Enum.map(provider.options, &"option-#{&1.name}")
+
+      shown = page |> LazyHTML.query("#llm-integration-form [name]") |> LazyHTML.attribute("id")
+      assert ids -- shown == [], "#{provider.id} misses a field"
     end
   end
 
-  describe "save_key" do
-    test "persists key through ProjectEnvVars.put_llm_key", %{
-      conn: conn,
-      org: org,
-      project: project
-    } do
-      {:ok, view, _html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/integrations")
+  test "saves the options as they were typed", %{conn: conn, path: path, project: project} do
+    {:ok, view, _html} = live(conn, path)
+    choose(view, "anthropic")
 
-      render_hook(view, "save_key", %{"llm" => %{"value" => "sk-ant-test-abc123"}})
+    save(view, %{
+      "name" => "Careful",
+      "model" => "claude-sonnet-5-6",
+      "credentials" => %{"api_key" => @key, "headers" => "X-Team: a"},
+      "options" => %{
+        "max_tokens" => "2000",
+        "reasoning_effort" => "low",
+        "web_search" => ~s({"max_uses": 2}),
+        "input_price" => "1.5"
+      }
+    })
 
-      assert {:ok, "sk-ant-test-abc123"} = ProjectEnvVars.get_llm_key(project.id, :anthropic)
+    integration = only(project)
+    assert integration.name == "Careful"
+
+    assert integration.options == %{
+             "max_tokens" => "2000",
+             "reasoning_effort" => "low",
+             "web_search" => ~s({"max_uses": 2}),
+             "input_price" => "1.5"
+           }
+
+    assert_has(view, row(integration), "4 options set")
+    click(view, integration, "Edit")
+    assert_has(view, ~s(#option-max_tokens[value="2000"]))
+    assert_has(view, ~s(#option-reasoning_effort option[selected][value="low"]))
+    assert_has(view, "#options-#{integration.id}-generation[open]", "2 options set")
+    refute_has(view, "#options-#{integration.id}-connection[open]")
+  end
+
+  test "explains what is wrong and keeps what was typed",
+       %{conn: conn, path: path, project: project} do
+    {:ok, view, _html} = live(conn, path)
+    choose(view, "azure")
+
+    html =
+      save(view, %{
+        "name" => "Mine",
+        "model" => "gpt",
+        "base_url" => "not a url",
+        "credentials" => %{"api_key" => @key, "deployment" => "my-deployment"},
+        "options" => %{"temperature" => "hot"}
+      })
+
+    refute html =~ @key
+    assert_has(view, ~s([data-role="form-errors"]), "http or https")
+    assert_has(view, ~s([data-role="form-errors"]), "Temperature: must be a number")
+    assert_has(view, ~s(#credential-deployment[value="my-deployment"]))
+    assert_has(view, ~s(input[name="integration[name]"][value="Mine"]))
+    assert_has(view, ~s(#option-temperature[value="hot"]))
+    refute LLM.configured?(project.id)
+  end
+
+  test "accepts two integrations of the same provider",
+       %{conn: conn, path: path, project: project} do
+    {:ok, view, _html} = live(conn, path)
+
+    for model <- ["gpt-4o", "gpt-5"] do
+      choose(view, "openai")
+      save(view, %{"model" => model, "credentials" => %{"api_key" => @key}})
     end
 
-    test "after save, plaintext value does not appear in HTML (masked)", %{
-      conn: conn,
-      org: org,
-      project: project
-    } do
-      {:ok, view, _html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/integrations")
+    assert ["OpenAI", "OpenAI 2"] = project.id |> LLM.list_integrations() |> Enum.map(& &1.name)
+  end
 
-      html =
-        render_hook(view, "save_key", %{
-          "llm" => %{"value" => "sk-ant-never-show-me-in-clear"}
+  describe "with integrations" do
+    setup %{project: project} do
+      anthropic =
+        llm_integration_fixture(%{
+          project: project,
+          credentials: %{"api_key" => @key, "headers" => "X-Secret: header-secret"}
         })
 
-      refute html =~ "sk-ant-never-show-me-in-clear"
-      # Masked form shown
-      assert html =~ "sk-ant"
-      assert html =~ "..."
+      openai = llm_integration_fixture(%{project: project, provider: "openai", model: "gpt-4o"})
+      %{anthropic: anthropic, openai: openai}
     end
 
-    test "empty value is rejected", %{conn: conn, org: org, project: project} do
-      {:ok, view, _html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/integrations")
+    test "edits the model and keeps the key",
+         %{conn: conn, path: path, project: project, anthropic: anthropic} do
+      {:ok, view, html} = live(conn, path)
+      refute html =~ @key
 
-      render_hook(view, "save_key", %{"llm" => %{"value" => "   "}})
+      html = click(view, anthropic, "Edit")
+      refute html =~ @key
+      refute html =~ "header-secret"
+      refute_has(view, "#llm-integration-form select[name='integration[provider]']")
+      save(view, %{"model" => "claude-opus-5-6", "credentials" => %{"api_key" => ""}})
 
-      assert {:error, :not_configured} = ProjectEnvVars.get_llm_key(project.id, :anthropic)
-    end
-  end
-
-  describe "update (key already exists)" do
-    setup %{org: org, project: project} do
-      llm_anthropic_key_fixture(%{
-        organization_id: org.id,
-        project_id: project.id,
-        value: "sk-ant-old-key-12345"
-      })
-
-      :ok
+      integration = LLM.get_integration(project.id, anthropic.id)
+      assert integration.model == "claude-opus-5-6"
+      assert integration.credentials["api_key"] == @key
+      assert integration.credentials["headers"] == "X-Secret: header-secret"
     end
 
-    test "shows masked existing key", %{conn: conn, org: org, project: project} do
-      {:ok, _view, html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/integrations")
+    test "removes one saved secret",
+         %{conn: conn, path: path, project: project, anthropic: anthropic} do
+      {:ok, view, _html} = live(conn, path)
+      click(view, anthropic, "Edit")
+      save(view, %{"clear" => %{"headers" => "true"}})
 
-      assert html =~ "Configured"
-      # Masked (first 6 + ... + last 4)
-      assert html =~ "sk-ant"
-      refute html =~ "sk-ant-old-key-12345"
+      integration = LLM.get_integration(project.id, anthropic.id)
+      assert integration.credentials["api_key"] == @key
+      refute integration.credentials["headers"]
     end
 
-    test "update upserts new value", %{conn: conn, org: org, project: project} do
-      {:ok, view, _html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/integrations")
+    test "changes the active integration",
+         %{conn: conn, path: path, project: project, anthropic: anthropic, openai: openai} do
+      {:ok, view, _html} = live(conn, path)
+      click(view, openai, "Use")
 
-      render_hook(view, "save_key", %{"llm" => %{"value" => "sk-ant-new-zzzz-67890"}})
-
-      assert {:ok, "sk-ant-new-zzzz-67890"} =
-               ProjectEnvVars.get_llm_key(project.id, :anthropic)
+      assert_has(view, row(openai), "Active")
+      refute_has(view, row(anthropic), "Active")
+      assert LLM.get_integration(project.id, openai.id).active
     end
 
-    test "delete_key removes integration", %{conn: conn, org: org, project: project} do
-      {:ok, view, _html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/integrations")
+    test "removes an integration, also when it is already gone",
+         %{conn: conn, path: path, project: project, openai: openai, anthropic: anthropic} do
+      {:ok, view, _html} = live(conn, path)
+      click(view, openai, "Remove")
 
-      render_hook(view, "delete_key", %{})
+      refute_has(view, row(openai))
+      refute LLM.get_integration(project.id, openai.id)
 
-      assert {:error, :not_configured} =
-               ProjectEnvVars.get_llm_key(project.id, :anthropic)
-    end
-  end
-
-  describe "test_connection" do
-    setup %{org: org, project: project} do
-      llm_anthropic_key_fixture(%{
-        organization_id: org.id,
-        project_id: project.id,
-        value: "sk-ant-conn-test"
-      })
-
-      :ok
+      :ok = LLM.delete_integration(anthropic)
+      assert click(view, anthropic, "Remove") =~ "Integration not found"
     end
 
-    test "shows 'Connection OK' on success and records usage", %{
-      conn: conn,
-      org: org,
-      project: project,
-      user: user
-    } do
-      expect(Blackboex.LLM.ClientMock, :generate_text, fn _prompt, _opts ->
-        {:ok, %{content: "pong", usage: %{input_tokens: 1, output_tokens: 1, cost_cents: 1}}}
+    test "tests the connection of the chosen integration and records its usage",
+         %{conn: conn, path: path, project: project, user: user, openai: openai} do
+      expect(ClientMock, :generate_text, fn _prompt, opts ->
+        assert opts[:model] == "openai:gpt-4o"
+        {:ok, %{content: "ok", usage: %{input_tokens: 1, output_tokens: 1, cost_cents: 1}}}
       end)
 
-      {:ok, view, _html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/integrations")
+      {:ok, view, _html} = live(conn, path)
+      click(view, openai, "Test")
+      render_async(view)
 
-      html = render_hook(view, "test_connection", %{})
+      assert_has(view, row(openai), "Connection OK")
 
-      assert html =~ "Connection OK"
-
-      assert %Usage{
-               input_tokens: 1,
-               output_tokens: 1,
-               cost_cents: 1,
-               operation: "project_llm_integration_test",
-               project_id: project_id,
-               organization_id: organization_id,
-               user_id: user_id
-             } =
-               Repo.get_by(Usage,
-                 project_id: project.id,
-                 operation: "project_llm_integration_test"
-               )
-
-      assert project_id == project.id
-      assert organization_id == org.id
-      assert user_id == user.id
+      usage = Repo.get_by!(Usage, project_id: project.id, operation: "llm_integration_test")
+      assert {usage.provider, usage.user_id} == {"openai", user.id}
     end
 
-    test "shows 'Invalid key' on 401", %{conn: conn, org: org, project: project} do
-      expect(Blackboex.LLM.ClientMock, :generate_text, fn _prompt, _opts ->
-        {:error, :invalid_api_key}
-      end)
+    test "shows what the provider answered", %{conn: conn, path: path, openai: openai} do
+      error = Request.exception(status: 404, reason: "model not found")
 
-      {:ok, view, _html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/integrations")
+      ClientMock
+      |> expect(:generate_text, fn _prompt, _opts -> {:error, :invalid_api_key} end)
+      |> expect(:generate_text, fn _prompt, _opts -> {:error, error} end)
 
-      html = render_hook(view, "test_connection", %{})
+      {:ok, view, _html} = live(conn, path)
 
-      assert html =~ "Invalid key"
+      for message <- ["Invalid key", "model not found"] do
+        click(view, openai, "Test")
+        render_async(view)
+        assert_has(view, row(openai), message)
+      end
     end
 
-    test "shows 'Network error' on generic failure", %{conn: conn, org: org, project: project} do
-      expect(Blackboex.LLM.ClientMock, :generate_text, fn _prompt, _opts ->
-        {:error, :timeout}
-      end)
+    test "ignores an integration of another project", %{conn: conn, path: path} do
+      other = llm_integration_fixture()
+      {:ok, view, _html} = live(conn, path)
 
-      {:ok, view, _html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/integrations")
+      for event <- ~w(edit activate delete test_connection) do
+        assert render_click(view, event, %{"id" => other.id}) =~ "Integration not found"
+      end
 
-      html = render_hook(view, "test_connection", %{})
-
-      assert html =~ "Network error"
+      assert LLM.get_integration(other.project_id, other.id)
     end
   end
 
-  describe "plaintext leak prevention" do
-    test "plaintext is NEVER stored in socket assigns after save", %{
-      conn: conn,
-      org: org,
-      project: project
-    } do
-      {:ok, view, _html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/integrations")
-
-      plaintext = "sk-ant-leaky-plaintext-abcdef-xyz"
-      render_hook(view, "save_key", %{"llm" => %{"value" => plaintext}})
-
-      # Read the LiveView process socket assigns directly
-      state = :sys.get_state(view.pid)
-      assigns_inspect = inspect(state)
-
-      refute assigns_inspect =~ plaintext,
-             "plaintext key leaked into LiveView socket state"
-    end
-
-    test "plaintext is NEVER stored in assigns at mount when key pre-exists", %{
-      conn: conn,
-      org: org,
-      project: project
-    } do
-      plaintext = "sk-ant-pre-existing-leaky-xyz-12345"
-
-      llm_anthropic_key_fixture(%{
-        organization_id: org.id,
-        project_id: project.id,
-        value: plaintext
-      })
-
-      {:ok, view, _html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/integrations")
-
-      state = :sys.get_state(view.pid)
-      assigns_inspect = inspect(state)
-
-      refute assigns_inspect =~ plaintext,
-             "plaintext key leaked into LiveView socket state at mount"
-    end
-  end
-
-  describe "non-member" do
-    test "blocked with 403/404", %{org: org, project: project} do
-      other_user = user_fixture()
-      other_conn = build_conn() |> log_in_user(other_user)
-
-      conn = get(other_conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/integrations")
-      assert conn.status in [403, 404]
-    end
+  test "is closed to other users", %{path: path} do
+    conn = build_conn() |> log_in_user(user_fixture()) |> get(path)
+    assert conn.status in [403, 404]
   end
 end

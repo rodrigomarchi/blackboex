@@ -466,7 +466,7 @@ end
 | `ProjectLive.ApiKeys` | app | Project-scoped API key list with 'API Keys' tab active. Create modal, plain-key banner shown once after creation. Cross-project API IDs are rejected. Replaces the removed org-wide `ApiKeyLive.Index`. Key assigns: `keys`, `apis`, `show_create_modal`, `plain_key_flash`, `org`, `project`. | `toggle_create_modal`, `create_key`, `dismiss_flash` |
 | `ProjectLive.ApiKeyShow` | app | Project-scoped API key detail view with usage metrics, period switching. Rotate and revoke actions. Ownership enforced (key must belong to the URL project + org). Back link returns to `ProjectLive.ApiKeys`. Key assigns: `key`, `metrics`, `period`, `plain_key_flash`, `confirm`, `org`, `project`. | `set_period`, `revoke`, `rotate`, `dismiss_flash`, `request_confirm`, `dismiss_confirm`, `execute_confirm` |
 | `ProjectLive.EnvVars` | app | Project env vars CRUD (`kind="env"` only). Values are always masked (`••••••••`) after save — plaintext only shown in create/update inputs. Name is immutable after creation. Delete requires confirmation. Key assigns: `env_vars`, `show_create_modal`, `edit_id`, `edit_form`, `delete_id`, `create_form`, `org`, `project`. | `open_create_modal`, `close_create_modal`, `validate_create`, `create_env_var`, `open_edit_modal`, `close_edit_modal`, `validate_update`, `update_env_var`, `open_delete_modal`, `close_delete_modal`, `confirm_delete_env_var` |
-| `ProjectLive.LlmIntegrations` | app | Project-scoped LLM integration key (Anthropic). Not-configured state shows create form; configured state shows masked key (`sk-ant-...xxxx`), Update, Remove and Test Connection actions. Test uses `LLM.Config.client_for_project/1` + `generate_text/2` with short ping prompt. Key assigns: `configured_key`, `form`, `test_state`, `test_message`, `org`, `project`. | `save_key`, `delete_key`, `test_connection` |
+| `ProjectLive.LlmIntegrations` | app | LLM integrations of the project: several, also of the same provider, with one active. The form is generic: `LLM.list_providers/0` gives the credentials and every ReqLLM option of each provider, shown in `<.disclosure>` groups. Events use the integration `id`. Secrets never reach the assigns: `stored_secrets` only names them. | `select_provider`, `edit`, `cancel`, `save`, `activate`, `delete`, `test_connection` |
 | `OrgSettingsLive` | app | Organization home (`/orgs/:org_slug`) and settings. Dashboard sub-tabs (overview, APIs, flows, LLM) render `DashboardLive.Content`; General edits the organization. | `validate`, `save` |
 | `FlowLive.Index` | app | Lists flows. Create modal with templates or blank. | `search`, `delete`, `create_flow`, `select_template` |
 | `FlowLive.Edit` | editor | Drawflow canvas: node drawer, agent chat with draft review, test runs, execution history, activate/deactivate. | `save_definition`, `send_chat`, `accept_proposal`, `reject_proposal`, `execute_test_run`, `activate_flow`, `deactivate_flow` |
@@ -770,10 +770,7 @@ Key rules:
 
 ### Pattern: Project LLM Integration Ping
 
-`ProjectLive.LlmIntegrations` resolves the project key with
-`Blackboex.LLM.Config.client_for_project/1`, but the actual ping must still go
-through `Blackboex.LLM.generate_text/2` with `project_id`,
-`organization_id`, `user_id`, provider, model, and operation metadata. Never
-call the resolved client's `generate_text/2` directly from a LiveView; that
-bypasses circuit breaker recording, rate limits, `llm_usage`, and canonical LLM
-telemetry.
+`ProjectLive.LlmIntegrations` tests an integration with `Blackboex.LLM.test_integration/2`,
+also one that is not active. It goes through `Blackboex.LLM.generate_text/2`. Never call a
+client's `generate_text/2` directly from a LiveView: that skips the circuit breaker,
+`llm_usage` and the telemetry.

@@ -58,7 +58,7 @@ when it receives `:agent_run_started`.
 
 - Org-ownership IDOR check + a definition-size pre-flight (>100KB → `:definition_too_large`) in the adapter's `authorize/3`.
 - Message validation (binary, trim, 10k cap) + missing-user `:unauthorized` from `Agents.Engine`.
-- Session timeout **3 minutes**; unique-job on `subject_id` for 30s; `CircuitBreaker.allow?(:anthropic)` gate.
+- Session timeout **3 minutes**; unique-job on `subject_id` for 30s; `LLM.available?(project_id)` gate.
 - `definition_before` is read **fresh** in `run_pipeline/3` (not in the run `input`/Oban args).
 - A cancelled run (`:cancelled`) makes `Agents.ChainRunner` skip late persistence — late results never apply.
 - `DefinitionPipeline` persists `llm_usage`; `Agents.ChainRunner` copies token/cost metrics into the run + conversation totals.

@@ -138,7 +138,9 @@ defmodule Blackboex.PlaygroundAgent.CodePipelineTest do
       [
         project_id: ctx.project.id,
         organization_id: ctx.org.id,
-        user_id: ctx.user.id
+        user_id: ctx.user.id,
+        provider: :stub,
+        model: "stub:model"
       ],
       extra
     )

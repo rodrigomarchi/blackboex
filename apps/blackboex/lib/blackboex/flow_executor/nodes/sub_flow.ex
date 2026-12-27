@@ -3,6 +3,7 @@ defmodule Blackboex.FlowExecutor.Nodes.SubFlow do
 
   use Reactor.Step
 
+  alias Blackboex.FlowExecutor.CodeEvaluator
   alias Blackboex.FlowExecutor.Nodes.Helpers
 
   @max_depth 5
@@ -81,8 +82,7 @@ defmodule Blackboex.FlowExecutor.Nodes.SubFlow do
   defp build_payload(input_mapping, input, state) do
     payload =
       Enum.reduce(input_mapping, %{}, fn {key, expression}, acc ->
-        {value, _} = Code.eval_string(expression, input: input, state: state)
-        Map.put(acc, key, value)
+        Map.put(acc, key, CodeEvaluator.eval!(expression, input: input, state: state))
       end)
 
     {:ok, payload}

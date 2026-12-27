@@ -1,6 +1,7 @@
 defmodule Blackboex.FlowExecutor.Nodes.ForEach do
   @moduledoc "For-each node — iterates over a collection, processing each item with code."
   use Reactor.Step
+  alias Blackboex.FlowExecutor.CodeEvaluator
   alias Blackboex.FlowExecutor.Nodes.Helpers
 
   @impl true
@@ -26,8 +27,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ForEach do
 
   @spec eval_source(String.t(), any(), map()) :: {:ok, any()} | {:error, String.t()}
   defp eval_source(expression, input, state) do
-    {result, _bindings} = Code.eval_string(expression, input: input, state: state)
-    {:ok, result}
+    {:ok, CodeEvaluator.eval!(expression, input: input, state: state)}
   rescue
     e -> {:error, "source_expression evaluation failed: #{Exception.message(e)}"}
   end
@@ -63,8 +63,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ForEach do
 
   @spec eval_body(String.t(), keyword()) :: {:ok, any()} | {:error, String.t()}
   defp eval_body(body_code, bindings) do
-    {result, _} = Code.eval_string(body_code, bindings)
-    {:ok, result}
+    {:ok, CodeEvaluator.eval!(body_code, bindings)}
   rescue
     e -> {:error, Exception.message(e)}
   end

@@ -13,6 +13,8 @@ defmodule Blackboex.CodeGen.BufferedConnAdapter do
 
   @behaviour Plug.Conn.Adapter
 
+  @secret_headers ~w(authorization cookie x-api-key)
+
   @doc "Detaches `conn` from the HTTP server, so that any process can respond to it."
   @spec wrap(Plug.Conn.t()) :: Plug.Conn.t()
   def wrap(%Plug.Conn{} = conn) do
@@ -21,12 +23,17 @@ defmodule Blackboex.CodeGen.BufferedConnAdapter do
       protocol: Plug.Conn.get_http_protocol(conn)
     }
 
-    # `before_send` callbacks belong to the real response and must run only once.
+    # User code must not reach the session of the visitor or the secrets of the instance.
+    # `private` also holds `before_send` callbacks, which belong to the real response.
     %{
       conn
       | adapter: {__MODULE__, state},
         owner: nil,
-        private: Map.delete(conn.private, :before_send)
+        private: %{},
+        secret_key_base: nil,
+        cookies: %Plug.Conn.Unfetched{aspect: :cookies},
+        req_cookies: %Plug.Conn.Unfetched{aspect: :cookies},
+        req_headers: Enum.reject(conn.req_headers, fn {name, _} -> name in @secret_headers end)
     }
   end
 

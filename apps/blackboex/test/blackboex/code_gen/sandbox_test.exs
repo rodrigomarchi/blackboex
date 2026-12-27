@@ -248,4 +248,30 @@ defmodule Blackboex.CodeGen.SandboxTest do
       assert {:error, {:runtime, :no_response}} = Sandbox.execute_plug(SilentPlug, conn)
     end
   end
+
+  defmodule InspectConnPlug do
+    @spec init(term()) :: term()
+    def init(opts), do: opts
+
+    @spec call(Plug.Conn.t(), term()) :: Plug.Conn.t()
+    def call(conn, _opts) do
+      seen = inspect({conn.secret_key_base, conn.private, conn.req_headers, conn.req_cookies})
+      Plug.Conn.send_resp(conn, 200, seen)
+    end
+  end
+
+  test "user code does not see the session of the visitor or the secrets of the instance" do
+    conn =
+      Plug.Test.conn(:get, "/")
+      |> Map.put(:secret_key_base, "hidden-1")
+      |> Plug.Conn.put_private(:plug_session, "hidden-2")
+      |> Plug.Conn.put_req_header("cookie", "session=hidden-3")
+      |> Plug.Conn.put_req_header("authorization", "Bearer hidden-4")
+      |> Plug.Conn.put_req_header("x-custom", "visible")
+      |> Plug.Conn.fetch_cookies()
+
+    assert {:ok, result} = Sandbox.execute_plug(InspectConnPlug, conn)
+    assert result.resp_body =~ "visible"
+    refute result.resp_body =~ "hidden"
+  end
 end

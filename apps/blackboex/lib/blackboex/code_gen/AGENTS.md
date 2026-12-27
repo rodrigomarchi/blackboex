@@ -21,6 +21,7 @@ Source code
 | `CodeGen` | Facade: `compile/2`, `compile_files/2`, `extract_schema_attrs/1`, sandbox/validation helpers | `code_gen.ex` |
 | `Compiler` | `compile/2`, `compile_files/2`, `unload/1`, `module_name_for/1` | `compiler.ex` |
 | `AstValidator` | Security validation on parsed AST | `ast_validator.ex` |
+| `AstHardener` | Rewrites `data.field` so that it only reads maps | `ast_hardener.ex` |
 | `Linter` | Credo + auto-format | `linter.ex` |
 | `DiffEngine` | `compute_diff/2`, `apply_search_replace/2` | `diff_engine.ex` |
 | `SchemaExtractor` | Extract param/response JSON schemas | `schema_extractor.ex` |
@@ -46,10 +47,13 @@ consumes. Add new recurring-mistake checks here rather than re-explaining them i
 ## Security Rules
 
 - **Handler style enforced:** Pure functions returning maps. No Plug.Conn manipulation.
-- **No forbidden modules:** `AstValidator` derives blocked Elixir/Erlang modules from `LLM.SecurityConfig.prohibited_modules/0` (System, File, Port, network clients, DB modules, :os, :erlang, etc.)
-- **No network access:** No :httpc, :hackney, Req, HTTPoison
-- **No code generation or dynamic dispatch bypasses:** No Code.compile_string, Code.eval_string, Function.capture, apply/3 with dynamic module, or quoted prohibited module atoms such as `:"Elixir.System"`
-- **SecurityConfig is the source:** `LLM.SecurityConfig` owns the lists — AstValidator reads from it. Never duplicate.
+- **Allowlist:** `AstValidator` rejects every module, Erlang function and compile hook that `LLM.SecurityConfig` does not list, including other parts of Blackboex. Nothing else needs to be named to be blocked.
+- **No dynamic calls:** `variable.fun()` is rejected, and so are `apply`, `&apply/3`, macros, `defdelegate`, `defimpl` and `quote`.
+- **Run the AST that `validate/2` returns, never the text:** `AstHardener` rewrites `data.field` to `HandlerRuntime.field/2`, because Elixir would call a function if `data` were an atom (`m = :os; m.getenv`).
+- **Definitions:** user modules cannot reuse the name of an existing module, and helper files can only contain modules, which stay in the namespace of the API.
+- **Request data:** `BufferedConnAdapter.wrap/1` removes the cookies, the credentials, `private` and `secret_key_base` from the conn that user code can reach.
+- **One validator for everything:** APIs (`Compiler`), API tests (`TestRunner`), flows (`FlowExecutor.CodeEvaluator`) and playgrounds (`Playgrounds.Executor`). Never call `Code.eval_*` or `Code.compile_*` on user code anywhere else.
+- To allow something new, add it to `SecurityConfig` and check that it cannot call a module given as data, create atoms, or reach files, network, processes or global state.
 
 ## Runtime Env Vars
 
@@ -81,5 +85,5 @@ does not enforce this, so keep `DynamicApiRouterHttpTest` (real Bandit server) g
 1. **Module.create/3 persists until purge** — always call `Compiler.unload/1` before recompiling same module.
 2. **Dynamic modules lost on restart** — Registry reloads from DB on init. Never clear `source_code` on a published API.
 3. **Schema extraction facade** — callers outside CodeGen use `CodeGen.extract_schema_attrs/1`; do not duplicate `SchemaExtractor` conversion logic in agent or API contexts.
-4. **SecurityConfig drift guard** — add/update `SecurityConfig` first when generated-code policy changes; AST validation tests iterate that list directly, including quoted Elixir module atoms and Erlang aliases.
+4. **SecurityConfig drift guard** — change `SecurityConfig` first when the policy changes. `ast_validator_test.exs` lists known escapes: add one for every hole found.
 5. **ExUnit module leak** — use `SandboxCase` instead of `use ExUnit.Case` in generated tests.

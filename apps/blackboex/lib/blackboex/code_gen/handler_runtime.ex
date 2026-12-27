@@ -36,6 +36,20 @@ defmodule Blackboex.CodeGen.HandlerRuntime do
     put_all(Map.put(all(), name, value))
   end
 
+  @doc "Reads a map field. `CodeGen.ASTHardener` turns `map.key` into this call."
+  @spec field(term(), atom()) :: term()
+  def field(map, key) do
+    case map do
+      %{^key => value} -> value
+      other -> raise KeyError, key: key, term: other
+    end
+  end
+
+  @doc "Same as `field/2`, but `nil` has every field: `get_in(map.key)`."
+  @spec optional_field(term(), atom()) :: term()
+  def optional_field(nil, _key), do: nil
+  def optional_field(map, key), do: field(map, key)
+
   @doc """
   Message of an exception raised by a handler, safe to return to the API caller:
   without env var values and internal module names.

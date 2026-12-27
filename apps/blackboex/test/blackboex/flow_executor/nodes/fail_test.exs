@@ -53,7 +53,7 @@ defmodule Blackboex.FlowExecutor.Nodes.FailTest do
 
     test "returns error on timeout" do
       args = %{prev_result: %{output: %{}, state: %{}}}
-      opts = [message: ~s|Process.sleep(10_000); "late"|, timeout_ms: 50]
+      opts = [message: ~s|:timer.sleep(10_000); "late"|, timeout_ms: 50]
 
       assert {:error, msg} = Fail.run(args, %{}, opts)
       assert msg =~ "timed out"

@@ -51,26 +51,18 @@ defmodule Blackboex.CodeGen.CompilerTest do
       assert Enum.any?(reasons, &String.contains?(&1, "File"))
     end
 
-    test "returns error for code that fails to compile" do
-      api = build_api()
+    test "returns the compiler message for code that fails to compile" do
+      assert {:error, {:compilation, message}} =
+               Compiler.compile(build_api(), "def handle(params), do: missing(params)")
 
-      bad_code = """
-      def handle(params) do
-        UndefinedModule.nonexistent_function(params)
-      end
-      """
+      assert message =~ "undefined function missing/1"
+    end
 
-      # This should still compile (Elixir doesn't check module existence at compile time)
-      # but we test the path
-      result = Compiler.compile(api, bad_code)
-      assert {:ok, _module} = result
+    test "rejects modules that do not exist" do
+      assert {:error, {:validation, [message]}} =
+               Compiler.compile(build_api(), "def handle(params), do: Undefined.run(params)")
 
-      on_exit(fn ->
-        case result do
-          {:ok, mod} -> Compiler.unload(mod)
-          _ -> :ok
-        end
-      end)
+      assert message =~ "Undefined is not allowed"
     end
 
     test "compiled module responds to function_exported?/3" do
@@ -470,6 +462,22 @@ defmodule Blackboex.CodeGen.CompilerTest do
 
       assert :ok = Compiler.unload(module)
       refute function_exported?(module, :call, 2)
+    end
+  end
+
+  describe "compile_files/2 isolation" do
+    test "a helper file cannot define a module outside the namespace of the API" do
+      for helper <- ["defmodule(Escaped, do: nil)", "x = 1", "defmodule Ok, do: nil\n1 + 1"] do
+        files = [
+          %{path: "/src/handler.ex", content: @valid_handler},
+          %{path: "/src/helper.ex", content: helper}
+        ]
+
+        assert {:error, {:validation, [message]}} = Compiler.compile_files(build_api(), files)
+        assert message =~ "helper files can only contain modules"
+      end
+
+      refute Code.ensure_loaded?(Escaped)
     end
   end
 end

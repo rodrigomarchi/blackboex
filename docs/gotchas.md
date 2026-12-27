@@ -16,6 +16,7 @@ Problems already hit in this codebase, organized by category.
 | 8 | **Atom safety** — `String.to_existing_atom/1` on external data | Use explicit Map lookup: `%{"free" => :free}` + `Map.get` |
 | 9 | **Policy action pairs** — implementing `:api_publish` without `:api_unpublish` | Always add inverse action when adding any policy action |
 | 10 | **XSS** — assuming HEEx escaping is always sufficient | Add explicit test with `<script>alert('xss')</script>` |
+| 11 | **Sandbox escape** — a list of prohibited modules always misses one, and `m = :os; m.getenv` looks like a map read | Allowlist plus AST rewrite: `CodeGen.ASTValidator.validate/2`, then run the AST that it returns |
 
 ## Concurrency
 

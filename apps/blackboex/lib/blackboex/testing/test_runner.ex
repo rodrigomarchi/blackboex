@@ -10,7 +10,10 @@ defmodule Blackboex.Testing.TestRunner do
   test starts with none.
   """
 
+  alias Blackboex.CodeGen.ASTHardener
+  alias Blackboex.CodeGen.ASTValidator
   alias Blackboex.CodeGen.HandlerRuntime
+  alias Blackboex.LLM.SecurityConfig
 
   require Logger
 
@@ -19,6 +22,7 @@ defmodule Blackboex.Testing.TestRunner do
   @max_heap_size 20_000_000
   @max_heap_cap 50_000_000
   @max_error_length 500
+  @test_modules ~w(ExUnit.Case ExUnit.Assertions ExUnit.AssertionError)
 
   @type file_entry :: %{
           required(:path) => String.t(),
@@ -56,12 +60,19 @@ defmodule Blackboex.Testing.TestRunner do
           | {:error, :timeout}
           | {:error, :memory_exceeded}
   def run(test_code, opts \\ []) do
-    case Code.string_to_quoted(test_code) do
-      {:ok, _ast} ->
-        execute_tests(test_code, opts)
+    handler_code = Keyword.get(opts, :handler_code) || ""
+    modules = ASTValidator.defined_modules(handler_code)
+    handler_modules = ["Handler" | modules ++ Enum.map(modules, &"Handler.#{&1}")]
 
-      {:error, {_meta, message, token}} ->
-        {:error, :compile_error, "#{message}#{token}"}
+    with {:ok, _ast} <- ASTValidator.validate(handler_code, inside_module: true),
+         {:ok, _ast} <-
+           ASTValidator.validate(test_code,
+             modules: handler_modules,
+             allowed_modules: SecurityConfig.allowed_modules() ++ @test_modules
+           ) do
+      execute_tests(test_code, opts)
+    else
+      {:error, reasons} -> {:error, :compile_error, Enum.join(reasons, "; ")}
     end
   end
 
@@ -111,7 +122,7 @@ defmodule Blackboex.Testing.TestRunner do
     # User test code may define helper modules (Helpers, Response, Request)
     # that collide with names from other compiled tests; suppress the noisy
     # "redefining module" warnings while we recompile.
-    compiled_modules = with_ignore_module_conflict(fn -> Code.compile_string(safe_code) end)
+    compiled_modules = compile(safe_code)
     module_names = Enum.map(compiled_modules, fn {mod, _binary} -> mod end)
 
     all_test_fns =
@@ -151,12 +162,17 @@ defmodule Blackboex.Testing.TestRunner do
     """
 
     code = HandlerRuntime.with_import(module_code)
-    compiled = with_ignore_module_conflict(fn -> Code.compile_string(code) end)
+    compiled = compile(code)
     Enum.map(compiled, fn {mod, _binary} -> mod end)
   rescue
     e ->
       Logger.warning("Failed to compile Handler module: #{Exception.message(e)}")
       []
+  end
+
+  defp compile(code) do
+    ast = code |> Code.string_to_quoted!() |> ASTHardener.harden()
+    with_ignore_module_conflict(fn -> Code.compile_quoted(ast) end)
   end
 
   defp nested_helper_aliases(handler_code) do

@@ -1,250 +1,365 @@
 defmodule Blackboex.CodeGen.ASTValidator do
   @moduledoc """
-  Validates generated code by walking the AST and checking for dangerous operations.
+  Decides which user code may run. Every path that compiles or evaluates code written by
+  users or by AI goes through `validate/2` and runs the AST that it returns.
 
-  Ensures that user-generated code only uses allowed modules and doesn't perform
-  dangerous operations like file I/O, system commands, or process manipulation.
+  It is an allowlist: a module, an Erlang function or a compile hook that
+  `Blackboex.LLM.SecurityConfig` does not list is rejected. Code cannot call a module
+  held in a variable either, because its value is only known while the code runs.
+
+  `data.field` is the exception that syntax cannot settle: when `data` is an atom, Elixir
+  calls a function with that name. `CodeGen.ASTHardener` rewrites it to a plain map read,
+  so run the returned AST and never the original text.
   """
 
+  alias Blackboex.CodeGen.ASTHardener
   alias Blackboex.LLM.SecurityConfig
-
-  # Kernel functions that must be blocked as bare calls
-  @blocked_kernel_functions [
-    :spawn,
-    :spawn_link,
-    :spawn_monitor,
-    :exit,
-    :throw,
-    :send,
-    :apply
-  ]
-
-  # Specific function calls on allowed modules that must be blocked
-  # (prevents runtime module construction bypass)
-  @blocked_function_calls %{
-    String => [:to_atom, :to_existing_atom],
-    Kernel => [:send, :apply, :spawn, :spawn_link, :spawn_monitor, :exit, :throw],
-    List => [:to_atom],
-    Ecto.Changeset => [:unsafe_validate_unique]
-  }
 
   @max_atoms 1000
 
-  @spec validate(String.t()) :: {:ok, Macro.t()} | {:error, [String.t()]}
-  def validate(code) when is_binary(code) do
-    atom_counter = :counters.new(1, [:atomics])
+  # Module attributes that make the compiler call functions or change how it compiles.
+  @blocked_attributes [
+    :after_compile,
+    :after_verify,
+    :before_compile,
+    :compile,
+    :external_resource,
+    :on_definition,
+    :on_load
+  ]
 
-    static_atoms_encoder = fn token, _meta ->
-      count = :counters.get(atom_counter, 1)
+  @reserved_namespaces [:"Elixir", :Blackboex, :BlackboexWeb]
 
-      if count >= @max_atoms do
-        {:error, "too many unique atoms (limit: #{@max_atoms})"}
-      else
-        :counters.add(atom_counter, 1, 1)
+  @typedoc """
+  - `:allowed_modules` - replaces `SecurityConfig.allowed_modules/0`
+  - `:modules` - names of modules defined in other files of the same code
+  - `:defmodule` - whether the code can define modules (default `true`)
+  - `:inside_module` - whether the code is the body of a module (default `false`)
+  """
+  @type option ::
+          {:allowed_modules, [String.t()]}
+          | {:modules, [String.t()]}
+          | {:defmodule, boolean()}
+          | {:inside_module, boolean()}
 
-        try do
-          {:ok, String.to_existing_atom(token)}
-        rescue
-          ArgumentError ->
-            {:ok, String.to_atom(token)}
-        end
+  @spec validate(String.t(), [option()]) :: {:ok, Macro.t()} | {:error, [String.t()]}
+  def validate(code, opts \\ []) when is_binary(code) do
+    with {:ok, ast} <- parse(code) do
+      case ast |> walk(context(ast, opts), []) |> Enum.reverse() |> Enum.uniq() do
+        [] -> {:ok, ASTHardener.harden(ast)}
+        violations -> {:error, violations}
       end
     end
+  end
+
+  @doc "Names of the modules that the code defines, both short and nested (`A.B`)."
+  @spec defined_modules(String.t()) :: [String.t()]
+  def defined_modules(code) when is_binary(code) do
+    case parse(code) do
+      {:ok, ast} -> definitions(ast, [])
+      {:error, _reasons} -> []
+    end
+  end
+
+  # ── Parsing ────────────────────────────────────────────────
+
+  defp parse(code) do
+    counter = :counters.new(1, [:atomics])
 
     case Code.string_to_quoted(code,
-           static_atoms_encoder: static_atoms_encoder,
+           static_atoms_encoder: &encode_atom(&1, &2, counter),
            columns: true
          ) do
       {:ok, ast} ->
-        violations = walk(ast, [])
-
-        case violations do
-          [] -> {:ok, ast}
-          errors -> {:error, Enum.reverse(errors)}
-        end
+        {:ok, ast}
 
       {:error, {_meta, message, token}} ->
-        msg = format_parse_error(message, token)
-        {:error, ["parse error: #{msg}"]}
+        {:error, ["parse error: #{text(message)}#{text(token)}"]}
     end
   end
 
-  # Module reference: check if blocked
-  defp walk({:__aliases__, _meta, parts} = node, acc) do
-    module = Module.concat(parts)
+  # Atoms are never garbage collected, so one source can only create a limited number.
+  defp encode_atom(token, _meta, counter) do
+    if :counters.get(counter, 1) >= @max_atoms do
+      {:error, "too many unique atoms (limit: #{@max_atoms})"}
+    else
+      :counters.add(counter, 1, 1)
+      {:ok, String.to_atom(token)}
+    end
+  end
 
+  # The parser returns some messages as `{before, after}` instead of a string.
+  defp text({before, rest}), do: "#{text(before)}#{text(rest)}"
+  defp text(message), do: message
+
+  # ── Names known before the walk ────────────────────────────
+
+  defp context(ast, opts) do
+    allowed = Keyword.get_lazy(opts, :allowed_modules, &SecurityConfig.allowed_modules/0)
+    imported = ast |> collect(&imported_module/1) |> Enum.map(&name/1)
+    blocked = SecurityConfig.blocked_functions()
+
+    %{
+      allowed: MapSet.new(allowed ++ SecurityConfig.exception_modules()),
+      erlang: SecurityConfig.allowed_erlang_functions(),
+      blocked: blocked,
+      blocked_local: ["Kernel" | imported] |> Enum.flat_map(&Map.get(blocked, &1, [])),
+      local: MapSet.new(definitions(ast, []) ++ Keyword.get(opts, :modules, [])),
+      aliases: ast |> collect(&aliases/1) |> Enum.group_by(&elem(&1, 0), &elem(&1, 1)),
+      defmodule: Keyword.get(opts, :defmodule, true),
+      inside_module: Keyword.get(opts, :inside_module, false)
+    }
+  end
+
+  defp collect(ast, fun) do
+    ast |> Macro.prewalker() |> Enum.flat_map(fun)
+  end
+
+  defp imported_module({:import, _, [{:__aliases__, _, parts} | _]}), do: [parts]
+  defp imported_module(_node), do: []
+
+  # `alias A.B` => [{:B, [:A, :B]}]
+  defp aliases({directive, _, [target | opts]}) when directive in [:alias, :require] do
+    for {:__aliases__, _, parts} <- targets(target), Enum.all?(parts, &is_atom/1) do
+      {alias_as(opts) || List.last(parts), parts}
+    end
+  end
+
+  defp aliases(_node), do: []
+
+  defp targets({{:., _, [{:__aliases__, _, base}, :{}]}, _, leaves}) do
+    Enum.map(leaves, fn
+      {:__aliases__, meta, parts} -> {:__aliases__, meta, base ++ parts}
+      other -> other
+    end)
+  end
+
+  defp targets(target), do: [target]
+
+  defp alias_as([[{:as, {:__aliases__, _, [name]}} | _]]), do: name
+  defp alias_as(_opts), do: nil
+
+  defp definitions({:defmodule, _, [{:__aliases__, _, parts} | body]}, parent) do
+    if Enum.all?(parts, &is_atom/1) do
+      full = parent ++ parts
+      Enum.uniq([name(parts), name(full) | definitions(body, full)])
+    else
+      []
+    end
+  end
+
+  defp definitions({form, _, args}, parent), do: definitions([form, args], parent)
+  defp definitions({left, right}, parent), do: definitions([left, right], parent)
+
+  defp definitions(list, parent) when is_list(list),
+    do: Enum.flat_map(list, &definitions(&1, parent))
+
+  defp definitions(_leaf, _parent), do: []
+
+  # ── Walk ───────────────────────────────────────────────────
+
+  defp walk({:defmodule, _, [target | body]}, ctx, acc) do
+    acc = check_definition(target, ctx, acc)
+    walk(body, %{ctx | inside_module: true}, acc)
+  end
+
+  defp walk({directive, _, [target | opts]}, ctx, acc)
+       when directive in [:alias, :import, :require, :use] do
     acc =
-      if blocked_elixir_module?(module) do
-        ["blocked module: #{inspect(module)}" | acc]
-      else
+      Enum.reduce(targets(target), acc, fn
+        {:__aliases__, _, parts}, acc -> check_reference(parts, ctx, acc, "#{directive} ")
+        _other, acc -> ["blocked #{directive}: only a module name is allowed" | acc]
+      end)
+
+    check_directive_options(opts, ctx, acc)
+  end
+
+  defp walk({:@, _, [{attribute, _, args}]}, ctx, acc) when is_atom(attribute) do
+    acc =
+      if attribute in @blocked_attributes and is_list(args),
+        do: ["blocked attribute: @#{attribute} is not allowed" | acc],
+        else: acc
+
+    walk(args, ctx, acc)
+  end
+
+  # &name/arity: here the name looks like a variable
+  defp walk({:&, _, [{:/, _, [{fun, _, scope}, arity]}]}, ctx, acc)
+       when is_atom(fun) and is_atom(scope) and is_integer(arity) do
+    check_local_call(fun, arity, ctx, acc)
+  end
+
+  defp walk({:&, _, [{:/, _, [{{:., _, [left, fun]}, _, []}, arity]}]}, ctx, acc)
+       when is_atom(fun) and is_integer(arity) do
+    check_remote_call(left, fun, ctx, acc)
+  end
+
+  defp walk({:__aliases__, _, parts}, ctx, acc), do: check_reference(parts, ctx, acc)
+
+  # "text #{value}" calls Kernel.to_string/1 behind the scenes
+  defp walk({{:., _, [Kernel, :to_string]}, _, args}, ctx, acc), do: walk(args, ctx, acc)
+
+  # data.field
+  defp walk({{:., _, [left, _field]}, meta, []}, ctx, acc)
+       when is_tuple(left) and elem(left, 0) not in [:__aliases__, :__MODULE__] do
+    if meta[:no_parens],
+      do: walk(left, ctx, acc),
+      else: walk(left, ctx, [dynamic_call() | acc])
+  end
+
+  defp walk({{:., _, [left, fun]}, _, args}, ctx, acc) do
+    walk(args, ctx, check_remote_call(left, fun, ctx, acc))
+  end
+
+  defp walk({fun, _, args}, ctx, acc) when is_atom(fun) and is_list(args) do
+    walk(args, ctx, check_local_call(fun, length(args), ctx, acc))
+  end
+
+  defp walk({form, _, args}, ctx, acc), do: walk(args, ctx, walk(form, ctx, acc))
+  defp walk({left, right}, ctx, acc), do: walk(right, ctx, walk(left, ctx, acc))
+  defp walk(list, ctx, acc) when is_list(list), do: Enum.reduce(list, acc, &walk(&1, ctx, &2))
+
+  # A module can also be written as an atom: :"Elixir.File"
+  defp walk(atom, ctx, acc) when is_atom(atom) do
+    case Atom.to_string(atom) do
+      "Elixir." <> name -> check_name(name, ctx, acc, "")
+      _other -> acc
+    end
+  end
+
+  defp walk(_leaf, _ctx, acc), do: acc
+
+  # ── Checks ─────────────────────────────────────────────────
+
+  defp check_directive_options([[{:as, {:__aliases__, _, [as]}} | rest]], ctx, acc) do
+    acc =
+      if hidden_module?(Atom.to_string(as), ctx),
+        do: ["blocked alias: the name #{as} already belongs to another module" | acc],
+        else: acc
+
+    walk(rest, ctx, acc)
+  end
+
+  defp check_directive_options(opts, ctx, acc), do: walk(opts, ctx, acc)
+
+  defp check_definition(_target, %{defmodule: false}, acc) do
+    ["defmodule is not allowed here" | acc]
+  end
+
+  defp check_definition({:__aliases__, _, [first | _] = parts}, _ctx, acc) do
+    cond do
+      not Enum.all?(parts, &is_atom/1) ->
+        ["blocked module definition: use a fixed name" | acc]
+
+      first in @reserved_namespaces or existing_module?(name(parts)) ->
+        ["blocked module definition: the name #{name(parts)} is already in use" | acc]
+
+      true ->
         acc
+    end
+  end
+
+  defp check_definition(_target, _ctx, acc) do
+    ["blocked module definition: use a fixed name" | acc]
+  end
+
+  defp check_reference(parts, ctx, acc, prefix \\ "")
+
+  # __MODULE__.Helper is inside the user's own namespace
+  defp check_reference([{:__MODULE__, _, _} | rest], %{inside_module: true}, acc, _prefix)
+       when rest != [] do
+    if Enum.all?(rest, &is_atom/1), do: acc, else: [dynamic_call() | acc]
+  end
+
+  defp check_reference(parts, ctx, acc, prefix) do
+    if Enum.all?(parts, &is_atom/1),
+      do: check_name(name(parts), ctx, acc, prefix),
+      else: [dynamic_call() | acc]
+  end
+
+  defp check_name(name, ctx, acc, prefix) do
+    if Enum.any?(resolve(name, ctx), &(&1 in ctx.allowed or &1 in ctx.local)) and
+         not hidden_module?(name, ctx),
+       do: acc,
+       else: ["blocked module: #{prefix}#{name} is not allowed" | acc]
+  end
+
+  # An alias or a nested module only counts inside its scope. Outside of it the same name
+  # would reach the real module, so that name must not exist.
+  defp hidden_module?(name, ctx), do: name not in ctx.allowed and existing_module?(name)
+
+  defp check_remote_call({:__aliases__, _, parts} = left, fun, ctx, acc) do
+    acc = walk(left, ctx, acc)
+
+    if Enum.all?(parts, &is_atom/1),
+      do: check_function(name(parts), fun, ctx, acc),
+      else: acc
+  end
+
+  defp check_remote_call({:__MODULE__, _, _}, _fun, %{inside_module: true}, acc), do: acc
+
+  defp check_remote_call(module, fun, ctx, acc) when is_atom(module) do
+    case Atom.to_string(module) do
+      "Elixir." <> name -> check_function(name, fun, ctx, check_name(name, ctx, acc, ""))
+      _erlang -> check_erlang(module, fun, ctx, acc)
+    end
+  end
+
+  defp check_remote_call(left, _fun, ctx, acc), do: walk(left, ctx, [dynamic_call() | acc])
+
+  defp check_function(name, fun, ctx, acc) do
+    if Enum.any?(resolve(name, ctx), &(fun in Map.get(ctx.blocked, &1, []))),
+      do: ["blocked function: #{name}.#{fun} is not allowed" | acc],
+      else: acc
+  end
+
+  defp check_erlang(module, fun, ctx, acc) do
+    case ctx.erlang do
+      %{^module => :all} ->
+        acc
+
+      %{^module => functions} ->
+        if fun in functions,
+          do: acc,
+          else: ["blocked function: #{inspect(module)}.#{fun} is not allowed" | acc]
+
+      _not_listed ->
+        ["blocked Erlang module: #{inspect(module)} is not allowed" | acc]
+    end
+  end
+
+  defp check_local_call(fun, arity, ctx, acc) do
+    if fun in ctx.blocked_local,
+      do: ["blocked function: #{fun}/#{arity} is not allowed" | acc],
+      else: acc
+  end
+
+  defp dynamic_call do
+    "blocked dynamic call: call a module by its name, and read map fields without parentheses"
+  end
+
+  # ── Names ──────────────────────────────────────────────────
+
+  # The name as written and, when it starts with an alias, the module it stands for
+  defp resolve(name, ctx) do
+    [first | rest] = String.split(name, ".")
+
+    expanded =
+      for {as, targets} <- ctx.aliases, Atom.to_string(as) == first, target <- targets do
+        Enum.join([name(target) | rest], ".")
       end
 
-    walk_children(node, acc)
+    [name | expanded]
   end
 
-  # Elixir module function call: Module.func(args)
-  defp walk({{:., _meta1, [{:__aliases__, _meta2, parts}, func]}, _meta3, args}, acc) do
-    module = Module.concat(parts)
+  defp name(parts), do: Enum.map_join(parts, ".", &to_name/1)
 
-    acc =
-      if blocked_elixir_module?(module) do
-        ["blocked module: #{inspect(module)}" | acc]
-      else
-        check_blocked_function_call(acc, module, func)
-      end
+  defp to_name(part) when is_atom(part), do: Atom.to_string(part)
+  defp to_name(part), do: Macro.to_string(part)
 
-    walk_list(args, acc)
-  end
-
-  # Erlang module call: :erlang.func(args)
-  defp walk({{:., _meta1, [erlang_mod, _func]}, _meta2, args}, acc)
-       when is_atom(erlang_mod) do
-    acc =
-      cond do
-        blocked_elixir_module?(erlang_mod) ->
-          ["blocked module: #{inspect(erlang_mod)}" | acc]
-
-        blocked_erlang_module?(erlang_mod) ->
-          ["blocked Erlang module: #{inspect(erlang_mod)}" | acc]
-
-        true ->
-          acc
-      end
-
-    walk_list(args, acc)
-  end
-
-  # Quoted module atom such as :"Elixir.System" may appear as the module atom
-  # itself rather than an alias node. Block it before dynamic dispatch can use it.
-  defp walk(atom, acc) when is_atom(atom) do
-    if blocked_elixir_module?(atom) do
-      ["blocked module: #{inspect(atom)}" | acc]
-    else
-      acc
-    end
-  end
-
-  # Blocked Kernel functions as bare calls: spawn(...), exit(...), etc.
-  defp walk({func, _meta, args}, acc)
-       when is_atom(func) and is_list(args) and func in @blocked_kernel_functions do
-    ["blocked function: #{func}/#{length(args)} is not allowed" | walk_list(args, acc)]
-  end
-
-  # receive block
-  defp walk({:receive, _meta, _args} = node, acc) do
-    ["blocked construct: receive is not allowed" | walk_children(node, acc)]
-  end
-
-  # import of dangerous module
-  defp walk({:import, _meta, args} = node, acc) do
-    acc = check_import(args, acc)
-    walk_children(node, acc)
-  end
-
-  # require of dangerous module
-  defp walk({:require, _meta, args} = node, acc) do
-    acc = check_require(args, acc)
-    walk_children(node, acc)
-  end
-
-  # Generic 3-tuple AST node
-  defp walk({_form, _meta, children} = _node, acc) when is_list(children) do
-    walk_list(children, acc)
-  end
-
-  # 2-tuple (keyword pairs, etc.)
-  defp walk({left, right}, acc) do
-    acc = walk(left, acc)
-    walk(right, acc)
-  end
-
-  # Lists
-  defp walk(list, acc) when is_list(list) do
-    walk_list(list, acc)
-  end
-
-  # Leaf nodes (numbers, strings, non-module atoms)
-  defp walk(_leaf, acc), do: acc
-
-  defp walk_children({_form, _meta, children}, acc) when is_list(children) do
-    walk_list(children, acc)
-  end
-
-  defp walk_children(_node, acc), do: acc
-
-  defp walk_list(list, acc) when is_list(list) do
-    Enum.reduce(list, acc, &walk/2)
-  end
-
-  defp walk_list(_not_list, acc), do: acc
-
-  defp check_import([{:__aliases__, _meta, parts} | _rest], acc) do
-    module = Module.concat(parts)
-
-    if blocked_elixir_module?(module) do
-      ["blocked import: import #{inspect(module)} is not allowed" | acc]
-    else
-      acc
-    end
-  end
-
-  defp check_import(_args, acc), do: acc
-
-  defp check_require([{:__aliases__, _meta, parts} | _rest], acc) do
-    module = Module.concat(parts)
-
-    if blocked_elixir_module?(module) do
-      ["blocked require: require #{inspect(module)} is not allowed" | acc]
-    else
-      acc
-    end
-  end
-
-  defp check_require(_args, acc), do: acc
-
-  defp check_blocked_function_call(acc, module, func) do
-    blocked_fns = Map.get(@blocked_function_calls, module, [])
-
-    if func in blocked_fns do
-      ["blocked function: #{inspect(module)}.#{func} is not allowed" | acc]
-    else
-      acc
-    end
-  end
-
-  defp blocked_elixir_module?(module) when is_atom(module) do
-    module in prohibited_elixir_modules()
-  end
-
-  defp blocked_erlang_module?(module) when is_atom(module) do
-    module in prohibited_erlang_modules()
-  end
-
-  defp prohibited_elixir_modules do
-    SecurityConfig.prohibited_modules()
-    |> Enum.reject(&String.starts_with?(&1, ":"))
-    |> Enum.map(&Module.concat(String.split(&1, ".")))
-  end
-
-  defp prohibited_erlang_modules do
-    SecurityConfig.prohibited_modules()
-    |> Enum.filter(&String.starts_with?(&1, ":"))
-    |> Enum.map(fn ":" <> module -> String.to_atom(module) end)
-  end
-
-  # Safely format parse error messages — Code.string_to_quoted can return
-  # tuples like {"unexpected reserved word: ", ""} instead of plain strings.
-  @spec format_parse_error(term(), term()) :: String.t()
-  defp format_parse_error(message, token) when is_binary(message) and is_binary(token) do
-    "#{message}#{token}"
-  end
-
-  defp format_parse_error({msg, extra}, token) when is_binary(msg) do
-    format_parse_error("#{msg}#{extra}", token)
-  end
-
-  defp format_parse_error(message, token) do
-    "#{inspect(message)}#{inspect(token)}"
+  # Looks at the files of the installed applications. Modules compiled from user code
+  # have no file, so they never make a name unavailable.
+  defp existing_module?(name) do
+    :code.where_is_file(~c"Elixir.#{name}.beam") != :non_existing
   end
 end

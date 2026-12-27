@@ -3,6 +3,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Debug do
 
   use Reactor.Step
 
+  alias Blackboex.FlowExecutor.CodeEvaluator
   alias Blackboex.FlowExecutor.Nodes.Helpers
 
   require Logger
@@ -38,8 +39,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Debug do
            fn ->
              try do
                bindings = [input: input, state: state]
-               {result, _} = Code.eval_string(expression, bindings)
-               {:ok, result}
+               {:ok, CodeEvaluator.eval!(expression, bindings)}
              rescue
                e -> {:ok, "debug expression error: #{Exception.message(e)}"}
              end

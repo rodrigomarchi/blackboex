@@ -10,6 +10,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Fail do
 
   use Reactor.Step
 
+  alias Blackboex.FlowExecutor.CodeEvaluator
   alias Blackboex.FlowExecutor.Nodes.Helpers
 
   @impl true
@@ -28,8 +29,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Fail do
         fn ->
           try do
             bindings = [input: input, state: state]
-            {value, _bindings} = Code.eval_string(message_expr, bindings)
-            {:ok, to_string(value)}
+            {:ok, to_string(CodeEvaluator.eval!(message_expr, bindings))}
           rescue
             e -> {:error, Exception.message(e)}
           end

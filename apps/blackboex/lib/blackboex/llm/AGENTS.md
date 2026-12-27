@@ -58,11 +58,14 @@ belong only inside `LLM.Operation` / provider adapters such as `ReqLLMClient`.
 
 ## SecurityConfig — Single Source of Truth
 
-`Blackboex.LLM.SecurityConfig` owns the allowed/prohibited module lists.
+`Blackboex.LLM.SecurityConfig` owns the policy for user code. It is an allowlist: `prohibited_modules/0` only names common mistakes for the prompts.
 
 ```elixir
 SecurityConfig.allowed_modules() :: [String.t()]
 SecurityConfig.prohibited_modules() :: [String.t()]
+SecurityConfig.exception_modules() :: [String.t()]
+SecurityConfig.allowed_erlang_functions() :: %{module() => :all | [atom()]}
+SecurityConfig.blocked_functions() :: %{String.t() => [atom()]}   # inside allowed modules
 ```
 
 **Rule:** Never duplicate these lists. `AstValidator` reads from `SecurityConfig`. `Prompts` reads from `SecurityConfig`. Do NOT define `allowed_modules/0` or `prohibited_modules/0` in `Prompts` or anywhere else.

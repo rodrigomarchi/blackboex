@@ -16,6 +16,7 @@ defmodule Blackboex.FlowExecutor.Nodes.SkipCondition do
 
   use Reactor.Step
 
+  alias Blackboex.FlowExecutor.CodeEvaluator
   alias Blackboex.FlowExecutor.Nodes.Helpers
 
   @impl true
@@ -80,8 +81,7 @@ defmodule Blackboex.FlowExecutor.Nodes.SkipCondition do
            fn ->
              try do
                bindings = [input: input, state: state]
-               {result, _} = Code.eval_string(expression, bindings)
-               {:ok, result == true}
+               {:ok, CodeEvaluator.eval!(expression, bindings) == true}
              rescue
                _ -> {:ok, false}
              end

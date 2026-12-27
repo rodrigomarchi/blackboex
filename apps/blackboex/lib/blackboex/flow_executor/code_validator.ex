@@ -1,8 +1,9 @@
 defmodule Blackboex.FlowExecutor.CodeValidator do
   @moduledoc """
-  Validates Elixir code syntax in flow nodes.
+  Validates the syntax and the security of the Elixir code in flow nodes.
   """
 
+  alias Blackboex.FlowExecutor.CodeEvaluator
   alias Blackboex.FlowExecutor.ParsedFlow
 
   @spec validate(String.t() | nil) :: :ok | {:error, String.t()}
@@ -10,9 +11,9 @@ defmodule Blackboex.FlowExecutor.CodeValidator do
   def validate(""), do: :ok
 
   def validate(code) when is_binary(code) do
-    case Code.string_to_quoted(code) do
+    case CodeEvaluator.validate(code) do
       {:ok, _ast} -> :ok
-      {:error, {_meta, message, token}} -> {:error, "#{message}#{token}"}
+      {:error, reasons} -> {:error, Enum.join(reasons, "; ")}
     end
   end
 

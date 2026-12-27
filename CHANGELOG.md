@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Security
+- Code in APIs, API tests, flows and playgrounds can only use an allowlist of modules. Before,
+  it could reach the database, other projects and the server. Flow expressions and API tests
+  had no checks at all. Code that uses other modules no longer compiles: the error names them
+- Code in APIs cannot read the cookies or the credentials of the request
+
 ### Added
 - API code reads project env vars with `env("NAME")`. Their values are removed from error messages
 - Initial open-source release

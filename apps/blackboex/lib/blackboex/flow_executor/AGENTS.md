@@ -8,7 +8,8 @@ The flow executor parses, validates, builds, and runs BlackboexFlow definitions 
 FlowExecutor (facade)
   ├── BlackboexFlow        — Validates canonical JSON format (9 node types)
   ├── DefinitionParser     — Parses JSON into ParsedFlow/ParsedNode structs
-  ├── CodeValidator        — AST-level validation of Elixir code in nodes
+  ├── CodeValidator        — Syntax and security checks of the code in nodes
+  ├── CodeEvaluator        — The only place that evaluates user code
   ├── EnvResolver          — Replaces {{env.X}} / legacy {{secrets.X}} placeholders
   │                          (lookup via ProjectEnvVars by flow.project_id)
   ├── ReactorBuilder       — Builds Reactor DAG from ParsedFlow
@@ -78,7 +79,7 @@ Condition nodes output `%{branch: index, value: input, state: state}`. Downstrea
 - **Node limit**: Max 100 nodes, 500 edges per flow
 - **Atom safety**: Node IDs match `/^n\d+$/`, item_variable validated with regex + length cap
 - **Sub-flow depth**: Max 5 levels, tracked via process dictionary
-- **Code sandboxing**: All user code runs through `CodeValidator` AST checks before execution
+- **Code sandboxing**: `CodeEvaluator` validates and evaluates the code of every node (allowlist from `LLM.SecurityConfig`, no `defmodule`). `CodeValidator` runs the same checks before activation and execution
 
 ## Test Files
 

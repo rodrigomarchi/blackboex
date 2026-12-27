@@ -134,9 +134,20 @@ defmodule Blackboex.LLM.PromptFragments do
     ## Allowed Modules
     #{Enum.join(SecurityConfig.allowed_modules(), ", ")}
 
+    Erlang: #{erlang_functions()}. Any other module is rejected.
+    Call modules by name (never a module held in a variable), and read map fields as
+    `data.field`, without parentheses.
+
     ## Prohibited Modules (NEVER use these)
     #{Enum.join(SecurityConfig.prohibited_modules(), ", ")}
     """
+  end
+
+  defp erlang_functions do
+    Enum.map_join(SecurityConfig.allowed_erlang_functions(), ", ", fn
+      {module, :all} -> inspect(module)
+      {module, functions} -> "#{inspect(module)} (only #{Enum.join(functions, ", ")})"
+    end)
   end
 
   # ── Documentation Standards ───────────────────────────────────

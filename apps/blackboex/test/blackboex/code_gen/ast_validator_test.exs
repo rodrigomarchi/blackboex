@@ -594,4 +594,88 @@ defmodule Blackboex.CodeGen.ASTValidatorTest do
       assert Enum.any?(reasons, &String.contains?(&1, "atom"))
     end
   end
+
+  describe "validate/2 is an allowlist" do
+    # Each one is a way out of the sandbox
+    @escapes [
+      ~S|Blackboex.Repo.query!("select 1")|,
+      ~S|Blackboex.ProjectEnvVars.load_runtime_map("id")|,
+      ~S|Phoenix.PubSub.broadcast(:a, "b", :c)|,
+      ~S|:application.get_all_env(:blackboex)|,
+      ~S|:init.stop()|,
+      ~S|:crypto.engine_load("a", [], [])|,
+      ~S|:timer.apply_after(1, :os, :cmd, [])|,
+      ~S|(m = :os; m.cmd(~c"id"))|,
+      ~S|(m = :os; m.getenv())|,
+      ~S|(m = :os; &m.cmd/1)|,
+      "(m = :os; ~c\"id\" |> m.cmd())",
+      ~S|(f = &apply/3; f.(:os, :cmd, [~c"id"]))|,
+      ~S|&spawn/1|,
+      ~S|&String.to_atom/1|,
+      ~S|:"Elixir.Blackboex.Repo"|,
+      ~S|:"a#{1}"|,
+      ~S|(alias :os, as: Foo; Foo.cmd(~c"id"))|,
+      ~S|(alias Blackboex.Repo; Repo.all(1))|,
+      ~S|(alias Blackboex.{Repo, Accounts}; Repo.all(1))|,
+      ~S|(alias String, as: S; S.to_atom("a"))|,
+      ~S|(if true, do: (alias Enum, as: System); System.halt())|,
+      ~S|(import :os; cmd(~c"id"))|,
+      ~S|(import String; to_atom("os"))|,
+      ~S|(quote do: 1)|,
+      ~S|binding()|,
+      ~S|Elixir.System.halt()|
+    ]
+
+    for code <- @escapes do
+      test "rejects #{code}" do
+        assert {:error, [_ | _]} = ASTValidator.validate(unquote(code))
+      end
+    end
+
+    @module_escapes [
+      ~S|defmacro m, do: {{:., [], [:os, :getenv]}, [], []}|,
+      ~S|defdelegate cmd(c), to: :os|,
+      ~S|defimpl Jason.Encoder, for: Map, do: def(encode(_, _), do: "")|,
+      ~S|@on_load :boot|,
+      ~S|@after_compile {:os, :cmd}|,
+      ~S|@compile {:parse_transform, :x}|,
+      ~S|use GenServer|,
+      ~S|defmodule Blackboex.Repo, do: nil|,
+      ~S|defmodule Elixir.Foo, do: nil|,
+      ~S|(def a, do: System.halt(); defmodule System, do: nil)|,
+      ~S|defmodule :foo, do: nil|
+    ]
+
+    for code <- @module_escapes do
+      test "rejects #{code} in a module" do
+        assert {:error, [_ | _]} = ASTValidator.validate(unquote(code), inside_module: true)
+      end
+    end
+
+    @valid [
+      ~S|(alias Ecto.{Changeset, UUID}; {UUID.generate(), &Changeset.cast/3})|,
+      ~S|(alias Ecto.Changeset, as: C; C.change(%{}))|,
+      ~S|(defmodule Item, do: (def a, do: 1); Item.a())|,
+      ~S|(defmodule Item, do: (def a, do: __MODULE__.b(); def b, do: %__MODULE__{}))|,
+      ~S|(try do raise ArgumentError, "x" rescue e in [ArgumentError, KeyError] -> Exception.message(e) end)|,
+      ~S|Base.encode16(:crypto.mac(:hmac, :sha256, "k", "d"))|,
+      ~S|Enum.reduce([1], &Kernel.+/2)|,
+      ~S|(send = 1; send + data.count + data.a.b)|,
+      ~S|%{code: 200, file: :file, os: :os}|
+    ]
+
+    for code <- @valid do
+      test "accepts #{code}" do
+        assert {:ok, _ast} = ASTValidator.validate(unquote(code))
+      end
+    end
+
+    test "names from other files and extra modules must be given" do
+      assert {:error, _} = ASTValidator.validate("Helpers.run()")
+      assert {:ok, _} = ASTValidator.validate("Helpers.run()", modules: ["Helpers"])
+      assert {:error, _} = ASTValidator.validate("IO.puts(1)")
+      assert {:ok, _} = ASTValidator.validate("IO.puts(1)", allowed_modules: ["IO"])
+      assert {:error, _} = ASTValidator.validate("defmodule A, do: nil", defmodule: false)
+    end
+  end
 end

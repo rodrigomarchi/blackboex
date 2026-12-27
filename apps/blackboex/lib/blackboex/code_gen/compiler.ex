@@ -7,6 +7,7 @@ defmodule Blackboex.CodeGen.Compiler do
   """
 
   alias Blackboex.Apis.Api
+  alias Blackboex.CodeGen.ASTHardener
   alias Blackboex.CodeGen.ASTValidator
   alias Blackboex.CodeGen.ModuleBuilder
   alias Blackboex.Telemetry.Events
@@ -30,7 +31,7 @@ defmodule Blackboex.CodeGen.Compiler do
 
       result =
         with :ok <- check_handler_style(source_code),
-             {:ok, _ast} <- validate(source_code),
+             {:ok, _ast} <- validate(source_code, []),
              {:ok, full_code} <-
                ModuleBuilder.build_module(module_name, source_code, template_type),
              {:ok, full_ast} <- validate_full(full_code),
@@ -97,11 +98,17 @@ defmodule Blackboex.CodeGen.Compiler do
 
       result =
         with :ok <- check_handler_style(handler_content),
-             {:ok, _} <- validate(handler_content),
-             :ok <- validate_helpers(helper_files),
+             modules =
+               Enum.flat_map(
+                 [handler_content | contents(helper_files)],
+                 &ASTValidator.defined_modules/1
+               ),
+             {:ok, _} <- validate(handler_content, modules),
+             :ok <- validate_helpers(helper_files, modules),
              :ok <- validate_embedded_changesets(source_files),
              helper_modules = extract_helper_module_names(helper_files),
              namespaced_helpers = namespace_helpers(module_name, helper_files),
+             :ok <- check_namespaces(module_name, namespaced_helpers),
              {:ok, full_code} <-
                ModuleBuilder.build_module_with_helpers(
                  module_name,
@@ -158,13 +165,15 @@ defmodule Blackboex.CodeGen.Compiler do
     end
   end
 
-  defp validate_helpers(helper_files) do
+  defp contents(files), do: Enum.map(files, &(&1.content || ""))
+
+  defp validate_helpers(helper_files, modules) do
     errors =
       Enum.flat_map(helper_files, fn file ->
         path = file.path || file[:path]
         content = file.content || file[:content] || ""
 
-        case ASTValidator.validate(content) do
+        case ASTValidator.validate(content, modules: modules) do
           {:ok, _} -> []
           {:error, reasons} -> Enum.map(reasons, &"#{path}: #{&1}")
         end
@@ -197,6 +206,33 @@ defmodule Blackboex.CodeGen.Compiler do
       namespaced
     end)
   end
+
+  # A helper file runs at the top level, so everything in it must be a module inside the
+  # namespace of the API. Otherwise it could define a module for the whole system.
+  defp check_namespaces(base_module, namespaced_helpers) do
+    base = base_module |> Module.split() |> Enum.map(&String.to_atom/1)
+
+    if Enum.all?(namespaced_helpers, &only_modules_of?(&1, base)) do
+      :ok
+    else
+      {:error,
+       {:validation, ["helper files can only contain modules: defmodule Name do ... end"]}}
+    end
+  end
+
+  defp only_modules_of?(code, base) do
+    case Code.string_to_quoted(code) do
+      {:ok, {:__block__, _, forms}} -> Enum.all?(forms, &module_of?(&1, base))
+      {:ok, form} -> module_of?(form, base)
+      {:error, _reason} -> false
+    end
+  end
+
+  defp module_of?({:defmodule, _, [{:__aliases__, _, parts} | _]}, base) do
+    List.starts_with?(parts, base) and length(parts) > length(base)
+  end
+
+  defp module_of?(_form, _base), do: false
 
   @spec unload(module()) :: :ok
   def unload(module) when is_atom(module) do
@@ -342,18 +378,18 @@ defmodule Blackboex.CodeGen.Compiler do
     if Regex.match?(pattern, code), do: [message | acc], else: acc
   end
 
-  defp validate(source_code) do
-    case ASTValidator.validate(source_code) do
+  defp validate(source_code, modules) do
+    case ASTValidator.validate(source_code, modules: modules, inside_module: true) do
       {:ok, ast} -> {:ok, ast}
       {:error, reasons} -> {:error, {:validation, reasons}}
     end
   end
 
   defp validate_full(full_code) do
-    # Parse the full module code — we skip the full AST security walk here
-    # because the handler was already validated above and the template is trusted.
+    # The user code was already validated and the template is trusted, but the code that
+    # runs is this one: harden it.
     case Code.string_to_quoted(full_code) do
-      {:ok, ast} -> {:ok, ast}
+      {:ok, ast} -> {:ok, ASTHardener.harden(ast)}
       {:error, {_meta, msg, token}} -> {:error, {:compilation, "#{msg}#{token}"}}
     end
   end

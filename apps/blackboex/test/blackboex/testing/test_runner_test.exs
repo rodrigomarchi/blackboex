@@ -76,7 +76,7 @@ defmodule Blackboex.Testing.TestRunnerTest do
         use ExUnit.Case, async: false
 
         test "hangs forever" do
-          Process.sleep(:infinity)
+          :timer.sleep(:infinity)
         end
       end
       """
@@ -208,6 +208,29 @@ defmodule Blackboex.Testing.TestRunnerTest do
 
       assert {:ok, results} = TestRunner.run(code, handler_code: handler)
       assert Enum.map(results, & &1.status) == ["passed", "passed"]
+    end
+  end
+
+  describe "security" do
+    @valid_test """
+    defmodule HandlerTest do
+      use ExUnit.Case
+      test "ok", do: assert(Handler.handle(%{}))
+    end
+    """
+
+    test "rejects tests and handlers that use modules outside the allowlist" do
+      test_code = String.replace(@valid_test, "Handler.handle(%{})", "System.get_env()")
+
+      assert {:error, :compile_error, message} = TestRunner.run(test_code)
+      assert message =~ "System is not allowed"
+
+      assert {:error, :compile_error, message} =
+               TestRunner.run(@valid_test,
+                 handler_code: "def handle(_), do: Blackboex.Repo.all(1)"
+               )
+
+      assert message =~ "Blackboex.Repo is not allowed"
     end
   end
 end

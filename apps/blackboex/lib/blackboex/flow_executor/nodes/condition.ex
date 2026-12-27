@@ -9,6 +9,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Condition do
 
   use Reactor.Step
 
+  alias Blackboex.FlowExecutor.CodeEvaluator
   alias Blackboex.FlowExecutor.Nodes.Helpers
 
   @impl true
@@ -51,9 +52,8 @@ defmodule Blackboex.FlowExecutor.Nodes.Condition do
       fn ->
         try do
           bindings = [input: input, state: state]
-          {result, _bindings} = Code.eval_string(expression, bindings)
 
-          case result do
+          case CodeEvaluator.eval!(expression, bindings) do
             index when is_integer(index) and index >= 0 ->
               {:ok, %{branch: index, value: input, state: state}}
 

@@ -18,10 +18,10 @@ Interactive single-cell Elixir REPL within projects for code experimentation.
 
 ## Executor Security
 
-- **Own AST parsing** with safe atom encoder (max 1000 atoms) — NOT using `CodeGen.ASTValidator` (which blocks IO)
+- **Shared validator**: `CodeGen.ASTValidator` with `Executor.allowed_modules/0` and without `defmodule`
 - **Allowlist approach**: Only safe modules permitted (Enum, Map, List, String, IO, Http, Api, etc.) — `Executor.allowed_modules/0`
 - **Intentional divergence from SecurityConfig:** Playground scripts allow `IO` and helper modules for interactive output/self-calls, so `Executor.allowed_modules/0` is a documented playground-specific allowlist rather than the generated API code policy.
-- **Blocked**: `defmodule`, `Function.capture`, dynamic atom module refs (`:"Elixir.*"`), Erlang module calls
+- **Blocked**: `defmodule`, calls to a module held in a variable, and Erlang modules outside `SecurityConfig.allowed_erlang_functions/0`
 - **Process isolation**: `Task.Supervisor.async_nolink` on `SandboxTaskSupervisor` with `max_heap_size` (10MB) + timeout (15s)
 - **IO capture**: `StringIO` + `Process.group_leader/2` captures `IO.puts`/`IO.inspect` output, combined with result
 - **Rate limiting**: 10 executions/min/user via ExRated

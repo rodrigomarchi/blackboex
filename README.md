@@ -14,7 +14,7 @@ cd blackboex
 docker compose up -d
 ```
 
-The first run builds the image, which takes a few minutes. Then open http://localhost:4000 and create your account.
+The first run builds the image, which takes a few minutes. Then open http://localhost:4010 and create your account.
 
 To use the AI features, add an Anthropic API key in the project's integrations. Everything else works without one.
 
@@ -24,8 +24,8 @@ No setting is required. To change one, copy [`.env.example`](.env.example) to `.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `APP_URL` | `http://localhost:4000` | Public address, used in links |
-| `PORT` | `4000` | Port published on the host |
+| `APP_URL` | `http://localhost:4010` | Public address, used in links |
+| `PORT` | `4010` | Port published on the host |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM` | none | Email. Without it, you share invitations as links |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | none | OpenTelemetry collector that receives traces |
 
@@ -77,13 +77,13 @@ You need Docker and the Elixir, Erlang and Node.js versions in `.tool-versions` 
 
 ```bash
 make setup     # databases in Docker, dependencies, migrations
-make server    # http://localhost:4000
+make server    # http://localhost:4010
 ```
 
 ## Common Commands
 
 ```bash
-make server          # Dev server (localhost:4000)
+make server          # Dev server (localhost:4010)
 make test            # Full test suite
 make lint            # format + credo + dialyzer
 make precommit       # compile + format + test

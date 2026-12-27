@@ -74,6 +74,6 @@ ENV PHX_SERVER=true
 ENV BLACKBOEX_DATA_DIR=/data
 VOLUME /data
 
-EXPOSE 4000
+EXPOSE 4010
 
 CMD ["bin/server"]

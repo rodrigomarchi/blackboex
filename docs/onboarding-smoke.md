@@ -12,7 +12,7 @@ Verify the first-run flow on a clean database before tagging a release. To check
    ```
    make server
    ```
-3. **First-run redirect**: open `http://localhost:4000`. You should be redirected to `/setup`.
+3. **First-run redirect**: open `http://localhost:4010`. You should be redirected to `/setup`.
 4. **Account creation**: fill in email, password and organization name. You should land on `/orgs/<slug>/projects/<slug>` logged in as the owner.
 5. **Setup is gone**: navigate to `/setup`. You should see HTTP 404 (or no-route).
 6. **Registration is gone**: navigate to `/users/register`. You should see 404.

@@ -7,7 +7,7 @@ defmodule Blackboex.Playgrounds.Api do
 
   The base URL is configured via:
 
-      config :blackboex, Blackboex.Playgrounds.Api, base_url: "http://localhost:4000"
+      config :blackboex, Blackboex.Playgrounds.Api, base_url: "http://localhost:4010"
 
   Override in production via `PLAYGROUND_BASE_URL` env var in `runtime.exs`.
 
@@ -73,7 +73,7 @@ defmodule Blackboex.Playgrounds.Api do
 
   defp base_url do
     Application.get_env(:blackboex, __MODULE__, [])
-    |> Keyword.get(:base_url, "http://localhost:4000")
+    |> Keyword.get(:base_url, "http://localhost:4010")
   end
 
   defp decode_body(body) when is_binary(body) do

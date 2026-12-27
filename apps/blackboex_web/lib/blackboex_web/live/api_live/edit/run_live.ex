@@ -283,7 +283,7 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLive do
       when lang in @valid_snippet_languages do
     request = %{
       method: socket.assigns.test_method,
-      url: "http://localhost:4000#{socket.assigns.test_url}",
+      url: BlackboexWeb.Endpoint.url() <> socket.assigns.test_url,
       headers: build_header_list(socket.assigns.test_headers),
       body: socket.assigns.test_body_json,
       api_key: if(socket.assigns.test_api_key != "", do: socket.assigns.test_api_key, else: nil)

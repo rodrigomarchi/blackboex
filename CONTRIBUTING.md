@@ -13,7 +13,7 @@ This guide covers setup, development workflow, and how to submit a pull request.
 git clone https://github.com/rodrigomarchi/blackboex.git
 cd blackboex
 make setup             # databases in Docker, dependencies, migrations
-make server            # → http://localhost:4000
+make server            # → http://localhost:4010
 ```
 
 ## Development Workflow

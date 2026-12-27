@@ -56,7 +56,7 @@ observability.down: ## Stop observability stack
 # ── Setup ──────────────────────────────────────────────────────────────
 setup: docker.up deps db.setup ## First-time project setup (docker + deps + db + assets)
 	@echo ""
-	@echo "Setup complete. Open http://localhost:4000 to complete first-run setup."
+	@echo "Setup complete. Open http://localhost:4010 to complete first-run setup."
 	@echo ""
 
 deps: ## Install Elixir and JavaScript dependencies
@@ -86,7 +86,7 @@ db.gen.migration: ## Generate a migration (usage: make db.gen.migration NAME=cre
 	mix ecto.gen.migration $(NAME)
 
 # ── Server ─────────────────────────────────────────────────────────────
-server: ## Start Phoenix dev server at localhost:4000
+server: ## Start Phoenix dev server at localhost:4010
 	mix phx.server
 
 stress-server: ## Start Phoenix without code reloader + high fd/db limits (for stress tests)

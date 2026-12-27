@@ -8,7 +8,7 @@ defmodule Blackboex.Testing.SnippetGeneratorTest do
   @api %{name: "My API", slug: "my-api"}
   @request %{
     method: "POST",
-    url: "http://localhost:4000/api/testuser/my-api",
+    url: "http://localhost:4010/api/testuser/my-api",
     headers: [{"content-type", "application/json"}],
     body: ~s({"n": 5}),
     api_key: "test-key-123"

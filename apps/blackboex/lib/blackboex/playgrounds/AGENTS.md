@@ -36,7 +36,7 @@ Interactive single-cell Elixir REPL within projects for code experimentation.
 - **Per-request timeout**: 3 seconds
 - **Response body truncation**: 64KB
 - **No redirect following** (prevents SSRF via redirect to internal IPs)
-- **Config**: `config :blackboex, Blackboex.Playgrounds.Api, base_url: "http://localhost:4000"` — override via `PLAYGROUND_BASE_URL` env var
+- **Config**: `config :blackboex, Blackboex.Playgrounds.Api, base_url: "http://localhost:4010"` — override via `PLAYGROUND_BASE_URL` env var
 
 ## Api Module (Flow/API Invocation)
 

@@ -2,9 +2,9 @@ defmodule E2E.Setup do
   import E2E.Helpers
 
   def check_server do
-    IO.puts(cyan("▸ Checking server at http://localhost:4000..."))
+    IO.puts(cyan("▸ Checking server at http://localhost:4010..."))
 
-    case Req.get("http://localhost:4000/health", receive_timeout: 3_000) do
+    case Req.get("http://localhost:4010/health", receive_timeout: 3_000) do
       {:ok, %{status: status}} when status in 200..299 ->
         IO.puts(green("  Server is up (HTTP #{status})"))
         :ok
@@ -15,7 +15,7 @@ defmodule E2E.Setup do
 
       {:error, %{reason: reason}} ->
         {:error,
-         "Cannot reach http://localhost:4000 — #{inspect(reason)}. Is `make server` running?"}
+         "Cannot reach http://localhost:4010 — #{inspect(reason)}. Is `make server` running?"}
     end
   end
 

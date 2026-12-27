@@ -12,7 +12,7 @@ if System.get_env("PHX_SERVER") do
   config :blackboex_web, BlackboexWeb.Endpoint, server: true
 end
 
-port = String.to_integer(System.get_env("PORT", "4000"))
+port = String.to_integer(System.get_env("PORT", "4010"))
 config :blackboex_web, BlackboexWeb.Endpoint, http: [port: port]
 
 # Anthropic API keys are now configured PER PROJECT via

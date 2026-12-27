@@ -1,5 +1,5 @@
 defmodule E2E.Helpers do
-  @base_url "http://localhost:4000"
+  @base_url "http://localhost:4010"
 
   # ── Colours ──────────────────────────────────────────────────
 
@@ -15,7 +15,7 @@ defmodule E2E.Helpers do
     case Finch.start_link(
            name: E2E.StressFinch,
            pools: %{
-             "http://localhost:4000" => [size: 500, count: 2]
+             "http://localhost:4010" => [size: 500, count: 2]
            }
          ) do
       {:ok, _} -> :ok

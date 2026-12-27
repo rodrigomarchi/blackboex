@@ -15,7 +15,7 @@ defmodule Blackboex.Testing.TestGeneratorTest do
   defmodule CalculatorTest do
     use ExUnit.Case, async: true
 
-    @api_url "http://localhost:4000/api/org/calculator"
+    @api_url "http://localhost:4010/api/org/calculator"
 
     test "happy path - doubles number" do
       {:ok, resp} = Req.post(@api_url, json: %{number: 42})

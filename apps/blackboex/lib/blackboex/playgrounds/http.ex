@@ -179,7 +179,7 @@ defmodule Blackboex.Playgrounds.Http do
   defp get_base_host do
     base_url =
       Application.get_env(:blackboex, Blackboex.Playgrounds.Api, [])
-      |> Keyword.get(:base_url, "http://localhost:4000")
+      |> Keyword.get(:base_url, "http://localhost:4010")
 
     URI.parse(base_url).host
   end

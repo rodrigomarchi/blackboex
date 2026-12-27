@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - OpenTelemetry tracing, Prometheus metrics, and structured JSON logging
 
 ### Changed
+- The default port is 4010 instead of 4000, which other Phoenix apps also use. Set `PORT=4000` to keep the old one
 - Self-hosted by default: `docker compose up -d` runs Blackboex and PostgreSQL with no configuration. Secrets are generated on the first start
 - First-run setup is a single form (email, password, organization)
 - `APP_URL` sets the public address. HTTPS is enforced only when it is an https URL, so the instance also runs on localhost or a private network

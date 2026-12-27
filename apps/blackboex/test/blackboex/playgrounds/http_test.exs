@@ -40,10 +40,10 @@ defmodule Blackboex.Playgrounds.HttpTest do
     end
 
     test "allows localhost when it matches configured base host" do
-      # Default config has base_url: "http://localhost:4000"
+      # Default config has base_url: "http://localhost:4010"
       # If dev server is running, we get a response; if not, a connection error.
       # Either way, it should NOT be an SSRF blocking error.
-      result = Http.get("http://localhost:4000/nonexistent")
+      result = Http.get("http://localhost:4010/nonexistent")
 
       case result do
         {:ok, _resp} -> :ok

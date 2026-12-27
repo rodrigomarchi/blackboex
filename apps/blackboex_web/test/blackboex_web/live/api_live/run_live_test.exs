@@ -509,8 +509,10 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
     test "valid language copies snippet", %{conn: conn, org: org, api: api} do
       {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
 
-      html = render_click(lv, "copy_snippet", %{"language" => "curl"})
-      assert html =~ "copied" or is_binary(html)
+      render_click(lv, "copy_snippet", %{"language" => "curl"})
+
+      assert_push_event(lv, "copy_to_clipboard", %{text: snippet})
+      assert snippet =~ BlackboexWeb.Endpoint.url() <> "/api/"
     end
 
     test "invalid language is a no-op", %{conn: conn, org: org, api: api} do

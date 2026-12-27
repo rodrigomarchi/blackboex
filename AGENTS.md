@@ -98,7 +98,7 @@ scripts/              — CI and deploy scripts
 
 ```bash
 make setup        # First-time: docker + deps + db
-make server       # Dev server at localhost:4000
+make server       # Dev server at localhost:4010
 make ci           # Default validation: compile + JS checks + format + credo + tests + dialyzer
 make test         # Full test suite
 make lint         # format + credo --strict + dialyzer + JS + inline styles + bundle size

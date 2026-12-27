@@ -3,7 +3,7 @@
 #
 # Part 1: Hardcoded tests (no LLM, deterministic, fast)
 # Part 2: LLM-powered tests (requires ANTHROPIC_API_KEY)
-# Part 3: HTTP tests (requires server running on localhost:4000)
+# Part 3: HTTP tests (requires server running on localhost:4010)
 #
 # Usage:
 #   mix run scripts/e2e_test.exs
@@ -22,7 +22,7 @@ defmodule E2ETest do
   alias Blackboex.CodeGen.SchemaExtractor
   alias Blackboex.Repo
 
-  @base_url "http://localhost:4000"
+  @base_url "http://localhost:4010"
 
   # ── Hardcoded handler code ───────────────────────────────────────────
 
@@ -212,7 +212,7 @@ defmodule E2ETest do
         {0, 0, length([1, 2, 3, 4, 5, 6, 7, 8])}
       end
 
-    # Part 3: HTTP tests (requires server on :4000)
+    # Part 3: HTTP tests (requires server on :4010)
     part3 =
       if Process.get(:e2e_server_up) do
         run_part("Part 3: HTTP Tests (live server)", [
@@ -1369,13 +1369,13 @@ end
 
 # Check if server is reachable
 server_up =
-  case Req.get("http://localhost:4000", receive_timeout: 2_000) do
+  case Req.get("http://localhost:4010", receive_timeout: 2_000) do
     {:ok, _} ->
-      IO.puts("Server running on localhost:4000 -- HTTP tests enabled")
+      IO.puts("Server running on localhost:4010 -- HTTP tests enabled")
       true
 
     {:error, _} ->
-      IO.puts("Server not on localhost:4000 -- HTTP tests will be skipped")
+      IO.puts("Server not on localhost:4010 -- HTTP tests will be skipped")
       false
   end
 

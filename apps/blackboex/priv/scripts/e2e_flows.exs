@@ -1,6 +1,6 @@
 # E2E Flow Tests — Full Suite
 #
-# Runs against the local dev server (localhost:4000).
+# Runs against the local dev server (localhost:4010).
 # Creates flows on the demo@example.com account, activates them,
 # fires webhook requests, validates outputs, and cleans up.
 #

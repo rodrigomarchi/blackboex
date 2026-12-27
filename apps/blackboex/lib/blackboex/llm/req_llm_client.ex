@@ -16,13 +16,20 @@ defmodule Blackboex.LLM.ReqLLMClient do
 
   @behaviour Blackboex.LLM.ClientBehaviour
 
+  alias Blackboex.LLM.Config
+
+  # The model's thinking counts toward the limit, so it needs room beyond the answer.
+  # Streaming allows more because the connection stays active.
+  @max_tokens 16_000
+  @max_tokens_streaming 64_000
+
   @impl true
   @spec generate_text(String.t(), keyword()) ::
           {:ok, %{content: String.t(), usage: map()}}
           | {:error, :missing_api_key | :invalid_api_key | :rate_limited | term()}
   def generate_text(prompt, opts \\ []) do
     with {:ok, api_key} <- resolve_api_key(opts) do
-      model = Keyword.get(opts, :model, default_model())
+      model = Keyword.get(opts, :model, Config.default_provider().model)
       system = Keyword.get(opts, :system, "")
 
       context =
@@ -31,7 +38,7 @@ defmodule Blackboex.LLM.ReqLLMClient do
           ReqLLM.Context.user(prompt)
         ])
 
-      req_opts = build_req_opts(opts, api_key)
+      req_opts = build_req_opts(opts, api_key, @max_tokens)
 
       case ReqLLM.generate_text(model, context, req_opts) do
         {:ok, response} ->
@@ -53,7 +60,7 @@ defmodule Blackboex.LLM.ReqLLMClient do
           | {:error, :missing_api_key | :invalid_api_key | :rate_limited | term()}
   def stream_text(prompt, opts \\ []) do
     with {:ok, api_key} <- resolve_api_key(opts) do
-      model = Keyword.get(opts, :model, default_model())
+      model = Keyword.get(opts, :model, Config.default_provider().model)
       system = Keyword.get(opts, :system, "")
 
       context =
@@ -62,7 +69,7 @@ defmodule Blackboex.LLM.ReqLLMClient do
           ReqLLM.Context.user(prompt)
         ])
 
-      req_opts = build_req_opts(opts, api_key)
+      req_opts = build_req_opts(opts, api_key, @max_tokens_streaming)
 
       case ReqLLM.stream_text(model, context, req_opts) do
         {:ok, stream_response} -> {:ok, stream_response}
@@ -79,12 +86,11 @@ defmodule Blackboex.LLM.ReqLLMClient do
     end
   end
 
-  @spec build_req_opts(keyword(), String.t()) :: keyword()
-  defp build_req_opts(opts, api_key) do
+  @spec build_req_opts(keyword(), String.t(), pos_integer()) :: keyword()
+  defp build_req_opts(opts, api_key, max_tokens) do
     opts
     |> Keyword.drop([:model, :system, :user_id, :api_key])
-    |> Keyword.put_new(:temperature, 0.2)
-    |> Keyword.put_new(:max_tokens, 8192)
+    |> Keyword.put_new(:max_tokens, max_tokens)
     |> Keyword.put(:api_key, api_key)
   end
 
@@ -96,8 +102,4 @@ defmodule Blackboex.LLM.ReqLLMClient do
   defp map_error(%{reason: %{status: status}} = _err) when status == 401, do: :invalid_api_key
   defp map_error(%{reason: %{status: status}} = _err) when status == 429, do: :rate_limited
   defp map_error(other), do: other
-
-  defp default_model do
-    Application.get_env(:blackboex, :llm_default_model, "anthropic:claude-sonnet-4-5-20250929")
-  end
 end

@@ -15,6 +15,7 @@ defmodule Blackboex.Agents.PlanGenerator do
 
   alias Blackboex.AgentConversations.AgentRun
   alias Blackboex.LLM
+  alias Blackboex.LLM.Config
   alias Blackboex.LLM.PromptSanitizer
 
   @type spec :: %{
@@ -25,8 +26,6 @@ defmodule Blackboex.Agents.PlanGenerator do
 
   @max_content_chars 12_000
   @max_request_chars 10_000
-  @default_model "anthropic:claude-sonnet-4-5-20250929"
-
   @system_prompt """
   You are an engineering planner. Given the current state of a single artifact and
   a user request, produce the SMALLEST ordered list of concrete implementation
@@ -116,14 +115,13 @@ defmodule Blackboex.Agents.PlanGenerator do
 
   defp operation_opts(%AgentRun{} = run) do
     [
-      model: Application.get_env(:blackboex, :llm_default_model, @default_model),
+      model: Config.default_provider().model,
       operation: "agent_planner",
       organization_id: run.organization_id,
       project_id: run.project_id,
       user_id: run.user_id,
       provider: :anthropic,
-      max_tokens: 2048,
-      temperature: 0.2,
+      max_tokens: 16_000,
       provider_options: [anthropic_structured_output_mode: :tool_strict]
     ]
   end

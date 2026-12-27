@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- AI features use Claude Sonnet 5.6. The previous default model was retired, so every generation failed
 - The Docker image could not be built from a clean clone
 - API docs, OpenAPI specs and public API pages show the public URL instead of the internal scheme and port
 - Published APIs returned 500 on every call behind the real HTTP server; the sandbox now sends the response from the request process

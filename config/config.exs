@@ -62,6 +62,37 @@ config :tailwind,
     cd: Path.expand("../apps/blackboex_web", __DIR__)
   ]
 
+# Claude Sonnet 5.6 is newer than the llm_db catalog. Without this entry ReqLLM sends
+# parameters that the model rejects and records no cost. Remove it when llm_db has the model.
+config :llm_db,
+  custom: %{
+    anthropic: [
+      models: %{
+        "claude-sonnet-5-6" => %{
+          name: "Claude Sonnet 5.6",
+          capabilities: %{
+            chat: true,
+            json: %{schema: true},
+            tools: %{enabled: true},
+            reasoning: %{
+              enabled: true,
+              effort: %{supported: true, values: ["low", "medium", "high", "xhigh", "max"]},
+              thinking: %{
+                supported: true,
+                types: ["adaptive"],
+                default_type: "adaptive",
+                disable_supported: false
+              }
+            }
+          },
+          limits: %{context: 1_000_000, output: 128_000},
+          modalities: %{input: [:text, :image, :pdf], output: [:text]},
+          cost: %{input: 2.0, output: 10.0, cache_read: 0.1, cache_write: 2.5}
+        }
+      }
+    ]
+  }
+
 # ExAudit row-level audit tracking
 config :ex_audit,
   ecto_repos: [Blackboex.Repo],

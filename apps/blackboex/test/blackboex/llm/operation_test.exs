@@ -6,7 +6,6 @@ defmodule Blackboex.LLM.OperationTest do
 
   alias Blackboex.LLM
   alias Blackboex.LLM.CircuitBreaker
-  alias Blackboex.LLM.RateLimiter
   alias Blackboex.LLM.Usage
 
   setup :create_user_and_org

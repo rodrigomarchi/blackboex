@@ -9,7 +9,8 @@ Facade: `Blackboex.Apis` (`apis.ex`). All web/worker code calls through this fac
 | `Apis.Files` | File CRUD, upsert, snapshots | `apis/files.ex` |
 | `Apis.Versions` | Version creation, rollback, listing | `apis/versions.ex` |
 | `Apis.Lifecycle` | publish, unpublish, deploy | `apis/lifecycle.ex` |
-| `Apis.Templates` | `create_api_from_template/3`, template listing | `apis/templates.ex` |
+| `Apis.Creation` | New APIs: empty, from a template, from a generation result | `apis/creation.ex` |
+| `Apis.Templates` | Template catalogue | `apis/templates.ex` |
 | `Apis.Keys` | API key issuance, verification, revocation | `apis/keys.ex` |
 | `Apis.Analytics` | Invocation metrics, dashboard queries | `apis/analytics.ex` |
 
@@ -88,8 +89,10 @@ update_file_content(ApiFile.t(), content, user_id) :: {:ok, ApiFile.t()} | {:err
 upsert_files(Api.t(), [map()], user_id) :: {:ok, [ApiFile.t()]} | {:error, ...}
 infer_file_type(path) :: "source" | "test" | "doc"
 
-# Templates (delegated to Apis.Templates)
-create_api_from_template(template_type, org_id, user_id) :: {:ok, Api.t()} | {:error, ...}
+# Creation (delegated to Apis.Creation)
+create_api(attrs) :: {:ok, Api.t()} | {:error, Ecto.Changeset.t() | :forbidden}
+create_api_with_files(attrs) :: {:ok, Api.t()} | {:error, ...}
+create_api_from_template(attrs, template_id) :: {:ok, Api.t()} | {:error, :template_not_found | ...}
 ```
 
 `Apis.Templates` is a compatibility facade over `Blackboex.Samples.Manifest`.
@@ -112,7 +115,7 @@ Org-level aggregated queries. `get_org_summary/1`, `list_apis_with_stats/2`, `se
 ## Invariants — Never Violate
 
 1. `get_api(org_id, api_id)` — both args required. Bare `api_id` is IDOR.
-2. `create_api` always goes through `create_api_with_lock/2` (advisory lock).
+2. `create_api` checks that the project belongs to the organization. The database keeps slugs unique in a project.
 3. Version numbering inside `Ecto.Multi` only.
 4. `publish/2` pattern-matches `status: "compiled"`.
 5. Order on delete: `Registry.unregister/1` → `Compiler.unload/1` → DB delete.

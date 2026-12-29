@@ -1,4 +1,4 @@
-alias Blackboex.{Accounts, Organizations, Projects}
+alias Blackboex.{Accounts, Organizations, Samples}
 
 if System.get_env("BLACKBOEX_DEMO") == "true" do
   user =
@@ -8,7 +8,7 @@ if System.get_env("BLACKBOEX_DEMO") == "true" do
   user
   |> Organizations.list_user_organizations()
   |> Enum.each(fn org ->
-    case Projects.sync_all_sample_workspaces(org_id: org.id) do
+    case Samples.sync_all_workspaces(org_id: org.id) do
       {:ok, results} ->
         IO.puts("Synced #{length(results)} sample workspace(s) for #{org.name}.")
 

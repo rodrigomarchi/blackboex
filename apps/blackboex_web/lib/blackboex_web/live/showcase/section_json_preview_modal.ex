@@ -94,7 +94,10 @@ defmodule BlackboexWeb.Showcase.Sections.JsonPreviewModal do
 
       <.showcase_block title="Usage pattern — triggering from LiveView" code={@code_usage}>
         <div class="rounded-lg bg-muted/50 p-4 text-sm text-muted-foreground">
-          The modal is conditionally rendered via <code class="font-mono text-xs bg-muted px-1 rounded">:if={@show_json_preview}</code>.
+          The modal is conditionally rendered via <code
+            class="font-mono text-xs bg-muted px-1 rounded"
+            phx-no-curly-interpolation
+          >:if={@show_json_preview}</code>.
           Trigger it with
           <code class="font-mono text-xs bg-muted px-1 rounded">
             phx-click="request_json_preview"

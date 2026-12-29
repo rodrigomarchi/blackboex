@@ -26,16 +26,16 @@ defmodule Blackboex.Playgrounds.HttpTest do
 
     test "blocks loopback 127.x.x.x when not base host" do
       # Override config so base host is NOT localhost
-      original = Application.get_env(:blackboex, Blackboex.Playgrounds.Api)
-      Application.put_env(:blackboex, Blackboex.Playgrounds.Api, base_url: "http://example.com")
+      original = Application.get_env(:blackboex, Blackboex.Playgrounds.Http)
+      Application.put_env(:blackboex, Blackboex.Playgrounds.Http, base_url: "http://example.com")
 
       assert {:error, "requests to private/internal networks are blocked"} =
                Http.get("http://127.0.0.1/secret")
 
       if original do
-        Application.put_env(:blackboex, Blackboex.Playgrounds.Api, original)
+        Application.put_env(:blackboex, Blackboex.Playgrounds.Http, original)
       else
-        Application.delete_env(:blackboex, Blackboex.Playgrounds.Api)
+        Application.delete_env(:blackboex, Blackboex.Playgrounds.Http)
       end
     end
 

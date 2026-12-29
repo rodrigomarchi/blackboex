@@ -1,4 +1,4 @@
-defmodule Blackboex.Projects.SamplesTest do
+defmodule Blackboex.Samples.WorkspaceTest do
   use Blackboex.DataCase, async: false
 
   alias Blackboex.Apis
@@ -7,6 +7,7 @@ defmodule Blackboex.Projects.SamplesTest do
   alias Blackboex.Playgrounds
   alias Blackboex.Projects
   alias Blackboex.Repo
+  alias Blackboex.Samples
   alias Blackboex.Samples.Manifest
 
   describe "provision_for_org/2" do
@@ -69,14 +70,14 @@ defmodule Blackboex.Projects.SamplesTest do
     end
   end
 
-  describe "sync_sample_workspace/1" do
+  describe "sync_workspace/1" do
     test "is idempotent and does not duplicate samples" do
       user = user_fixture()
       org = org_fixture(%{user: user, materialize_samples: true})
       project = Projects.get_default_project(org.id)
 
-      assert {:ok, _} = Projects.sync_sample_workspace(project)
-      assert {:ok, _} = Projects.sync_sample_workspace(Repo.reload!(project))
+      assert {:ok, _} = Samples.sync_workspace(project)
+      assert {:ok, _} = Samples.sync_workspace(Repo.reload!(project))
 
       assert length(Apis.list_apis_for_project(project.id)) == length(Manifest.list_by_kind(:api))
 
@@ -102,7 +103,7 @@ defmodule Blackboex.Projects.SamplesTest do
       {:ok, _} = Pages.update_page(sample_page, %{content: "changed by user"})
       untouched = page_fixture(%{user: user, org: org, project: project, title: "User note"})
 
-      assert {:ok, _} = Projects.sync_sample_workspace(project)
+      assert {:ok, _} = Samples.sync_workspace(project)
 
       assert Repo.reload!(sample_page).content != "changed by user"
       assert Repo.reload!(untouched).title == "User note"
@@ -114,23 +115,23 @@ defmodule Blackboex.Projects.SamplesTest do
       {:ok, %{project: project}} = Projects.create_project(org, user, %{name: "Regular"})
 
       assert {:error, {:not_sample_workspace, project_id}} =
-               Projects.sync_sample_workspace(project)
+               Samples.sync_workspace(project)
 
       assert project_id == project.id
     end
   end
 
-  describe "sync_all_sample_workspaces/1" do
+  describe "sync_all_workspaces/1" do
     test "syncs sample projects and ignores regular projects" do
       user = user_fixture()
       org = org_fixture(%{user: user, materialize_samples: true})
       sample_project = Projects.get_default_project(org.id)
       {:ok, %{project: regular_project}} = Projects.create_project(org, user, %{name: "Regular"})
 
-      assert {:ok, [result]} = Projects.sync_all_sample_workspaces(project_id: sample_project.id)
+      assert {:ok, [result]} = Samples.sync_all_workspaces(project_id: sample_project.id)
       assert result.project.id == sample_project.id
 
-      assert Projects.dry_run_sample_workspace_sync(project_id: regular_project.id).projects == 0
+      assert Samples.dry_run(project_id: regular_project.id).projects == 0
     end
 
     test "does not recreate a deleted sample project" do
@@ -139,7 +140,7 @@ defmodule Blackboex.Projects.SamplesTest do
       project = Projects.get_default_project(org.id)
 
       assert {:ok, _} = Projects.delete_project(project)
-      assert {:ok, []} = Projects.sync_all_sample_workspaces(org_id: org.id)
+      assert {:ok, []} = Samples.sync_all_workspaces(org_id: org.id)
       assert [] = Projects.list_projects(org.id)
     end
   end

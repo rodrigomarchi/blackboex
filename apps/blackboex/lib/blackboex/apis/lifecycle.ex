@@ -3,7 +3,6 @@ defmodule Blackboex.Apis.Lifecycle do
   Sub-context for API lifecycle transitions: publishing and unpublishing.
   """
 
-  alias Blackboex.Apis
   alias Blackboex.Apis.Api
   alias Blackboex.Apis.Registry
   alias Blackboex.Apis.VersionQueries
@@ -24,7 +23,7 @@ defmodule Blackboex.Apis.Lifecycle do
         %Api{status: "compiled", organization_id: org_id} = api,
         %Organization{id: org_id} = org
       ) do
-    case Apis.update_api(api, %{status: "published"}) do
+    case update_status(api, "published") do
       {:ok, published_api} ->
         register_published_api(published_api, org)
 
@@ -54,7 +53,7 @@ defmodule Blackboex.Apis.Lifecycle do
 
   @spec unpublish(Api.t()) :: {:ok, Api.t()} | {:error, :not_published | Ecto.Changeset.t()}
   def unpublish(%Api{status: "published"} = api) do
-    case Apis.update_api(api, %{status: "compiled"}) do
+    case update_status(api, "compiled") do
       {:ok, updated_api} ->
         Registry.unregister(api.id)
 
@@ -102,5 +101,9 @@ defmodule Blackboex.Apis.Lifecycle do
   rescue
     error ->
       Logger.warning("Failed to register published API #{api.id}: #{inspect(error)}")
+  end
+
+  defp update_status(api, status) do
+    api |> Api.update_changeset(%{status: status}) |> Repo.update()
   end
 end

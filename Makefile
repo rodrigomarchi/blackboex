@@ -10,7 +10,7 @@
        e2e.browser.db.setup e2e.browser.db.reset \
        test test.unit test.integration sync.llm-fixtures test.liveview test.all test.cover test.cover.all \
        test.domain test.web test.failed test.file test.line test.seed test.js test.js.watch \
-       lint lint.js lint.js.fix lint.styles lint.bundle lint.dup lint.security audit.styles audit.deps format format.check credo dialyzer precommit compile \
+       lint lint.js lint.js.fix lint.styles lint.bundle lint.dup lint.cycles lint.security audit.styles audit.deps format format.check credo dialyzer precommit compile \
        ci ci.quick \
        assets.setup assets.build assets.deploy \
        clean clean.deps clean.build clean.all \
@@ -241,7 +241,7 @@ e2e.browser.db.reset: ## Reset the dedicated blackboex_e2e database
 	MIX_ENV=e2e mix ecto.migrate --quiet
 
 # ── Static Analysis ───────────────────────────────────────────────────
-lint: format.check credo lint.dup lint.security dialyzer lint.js lint.styles lint.bundle ## Run all static analysis checks
+lint: format.check credo lint.dup lint.cycles lint.security dialyzer lint.js lint.styles lint.bundle ## Run all static analysis checks
 
 format: ## Auto-format all source files
 	mix format
@@ -253,6 +253,9 @@ format.check: ## Check formatting without modifying files
 
 credo: ## Run Credo linter (strict mode)
 	mix credo --strict
+
+lint.cycles: ## Find compile-time dependency cycles between modules
+	mix xref graph --format cycles --label compile-connected --fail-above 0
 
 lint.dup: ## Find duplicated Elixir code, tests included (ExDNA)
 	mix ex_dna $(DOMAIN_APP)/lib $(WEB_APP)/lib $(DOMAIN_APP)/test $(WEB_APP)/test

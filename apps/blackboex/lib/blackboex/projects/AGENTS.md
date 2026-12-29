@@ -70,9 +70,6 @@ Query builders only — no `Repo` calls, no side effects.
 | `get_default_project/1` | `(organization_id)` | `Project.t() \| nil` | Oldest project for an org (used as fallback) |
 | `update_project/2` | `(project, attrs)` | `{:ok, Project.t()}` | Updates `name` and `description` only; slug is immutable |
 | `delete_project/1` | `(project)` | `{:ok, Project.t()}` | Hard deletes the project |
-| `provision_sample_workspace/2` | `(organization, user)` | `{:ok, %{project, membership}}` | Creates the managed `"Examples"` project and samples |
-| `sync_sample_workspace/2` | `(project, user \\ nil)` | `{:ok, map()} \| {:error, term()}` | Updates managed samples by `sample_uuid` |
-| `sync_all_sample_workspaces/1` | `(opts \\ [])` | `{:ok, [map()]} \| {:error, term()}` | Syncs all managed sample projects, optionally filtered by `:org_id`/`:project_id` |
 
 ### Membership Management
 

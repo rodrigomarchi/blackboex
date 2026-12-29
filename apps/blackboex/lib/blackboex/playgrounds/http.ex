@@ -167,7 +167,7 @@ defmodule Blackboex.Playgrounds.Http do
 
   defp validate_host(%URI{host: host}) do
     # Allow configured base URL host (for self-calls)
-    base_host = get_base_host()
+    base_host = URI.parse(base_url()).host
 
     if host == base_host do
       :ok
@@ -176,12 +176,12 @@ defmodule Blackboex.Playgrounds.Http do
     end
   end
 
-  defp get_base_host do
-    base_url =
-      Application.get_env(:blackboex, Blackboex.Playgrounds.Api, [])
-      |> Keyword.get(:base_url, "http://localhost:4010")
-
-    URI.parse(base_url).host
+  @doc "The address of this instance. Its host is the only internal one that requests can reach."
+  @spec base_url() :: String.t()
+  def base_url do
+    :blackboex
+    |> Application.get_env(__MODULE__, [])
+    |> Keyword.get(:base_url, "http://localhost:4010")
   end
 
   defp check_not_private_ip(host) do

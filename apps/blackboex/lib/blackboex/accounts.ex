@@ -5,8 +5,8 @@ defmodule Blackboex.Accounts do
 
   alias Blackboex.Accounts.{User, UserNotifier, UserQueries, UserToken}
   alias Blackboex.Organizations.{Membership, Organization}
-  alias Blackboex.Projects.Samples
   alias Blackboex.Repo
+  alias Blackboex.Samples
 
   # Whitelisted top-level keys for user preferences. Add new roots here as features require them.
   @preferences_allowed_roots ~w(sidebar_tree)

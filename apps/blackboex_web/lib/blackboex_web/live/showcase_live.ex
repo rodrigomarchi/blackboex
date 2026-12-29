@@ -4,156 +4,15 @@ defmodule BlackboexWeb.ShowcaseLive do
 
   import BlackboexWeb.Components.Modal
 
-  @sections [
-    # Foundation
-    {"tokens", "Design Tokens", :foundation},
-    {"typography", "Typography", :foundation},
-    # UI
-    {"button", "Button", :ui},
-    {"badge", "Badge", :ui},
-    {"card", "Card", :ui},
-    {"input", "Input", :ui},
-    {"label", "Label", :ui},
-    {"field-label", "Field Label", :ui},
-    {"modal", "Modal", :ui},
-    {"tabs", "Tabs", :ui},
-    {"tooltip", "Tooltip", :ui},
-    {"dropdown-menu", "Dropdown Menu", :ui},
-    {"table", "Table", :ui},
-    {"separator", "Separator", :ui},
-    {"spinner", "Spinner", :ui},
-    {"skeleton", "Skeleton", :ui},
-    {"status-dot", "Status Dot", :ui},
-    {"alert-banner", "Alert Banner", :ui},
-    {"action-row", "Action Row", :ui},
-    {"section-heading", "Section Heading", :ui},
-    {"disclosure", "Disclosure", :ui},
-    {"header", "Header", :ui},
-    {"icon", "Icon", :ui},
-    {"avatar", "Avatar", :ui},
-    {"inline-input", "Inline Input", :ui},
-    {"inline-textarea", "Inline Textarea", :ui},
-    {"inline-select", "Inline Select", :ui},
-    {"form-field", "Form Field", :ui},
-    {"confirm-dialog", "Confirm Dialog", :ui},
-    {"flash", "Flash", :ui},
-    {"sheet", "Sheet", :ui},
-    {"sidebar", "Sidebar", :ui},
-    # Shared
-    {"stat-card", "Stat Card", :shared},
-    {"stat-mini", "Stat Mini", :shared},
-    {"stat-grid", "Stat Grid", :shared},
-    {"stat-chip", "Stat Chip", :shared},
-    {"stat-figure", "Stat Figure", :shared},
-    {"panel", "Panel", :shared},
-    {"page", "Page", :shared},
-    {"empty-state", "Empty State", :shared},
-    {"list-row", "List Row", :shared},
-    {"form-actions", "Form Actions", :shared},
-    {"editor-tab-panel", "Editor Tab Panel", :shared},
-    {"chart-grid", "Chart Grid", :shared},
-    {"charts", "Charts", :shared},
-    {"category-pills", "Category Pills", :shared},
-    {"underline-tabs", "Underline Tabs", :shared},
-    {"dashboard-nav", "Dashboard Nav", :shared},
-    {"dashboard-page-header", "Dashboard Page Header", :shared},
-    {"dashboard-section", "Dashboard Section", :shared},
-    {"description-list", "Description List", :shared},
-    {"progress-bar", "Progress Bar", :shared},
-    {"icon-badge", "Icon Badge", :shared},
-    {"inline-code", "Inline Code", :shared},
-    {"template-grid", "Template Grid", :shared},
-    {"period-selector", "Period Selector", :shared},
-    {"mode-toggle", "Mode Toggle", :shared},
-    {"plain-key-banner", "Plain Key Banner", :shared},
-    {"code-editor-field", "Code Editor Field", :shared},
-    # Editor
-    {"code-viewer", "Code Viewer", :editor},
-    {"code-label", "Code Label", :editor},
-    {"validation-dashboard", "Validation Dashboard", :editor},
-    {"file-tree", "File Tree", :editor},
-    {"status-bar", "Status Bar", :editor},
-    {"editor-overview", "Editor Overview", :editor},
-    # Flow Editor
-    {"flow-header", "Flow Header", :flow_editor},
-    {"json-preview-modal", "JSON Preview Modal", :flow_editor},
-    {"run-modal", "Run Modal", :flow_editor},
-    {"flow-editor-overview", "Flow Editor Overview", :flow_editor}
+  alias BlackboexWeb.Showcase.Sections
+
+  @categories [
+    foundation: "Foundation",
+    ui: "UI Components",
+    shared: "Shared",
+    editor: "Editor",
+    flow_editor: "Flow Editor"
   ]
-
-  @section_modules %{
-    "tokens" => BlackboexWeb.Showcase.Sections.Tokens,
-    "typography" => BlackboexWeb.Showcase.Sections.Typography,
-    "button" => BlackboexWeb.Showcase.Sections.Button,
-    "badge" => BlackboexWeb.Showcase.Sections.Badge,
-    "card" => BlackboexWeb.Showcase.Sections.Card,
-    "input" => BlackboexWeb.Showcase.Sections.Input,
-    "label" => BlackboexWeb.Showcase.Sections.Label,
-    "field-label" => BlackboexWeb.Showcase.Sections.FieldLabel,
-    "modal" => BlackboexWeb.Showcase.Sections.Modal,
-    "tabs" => BlackboexWeb.Showcase.Sections.Tabs,
-    "tooltip" => BlackboexWeb.Showcase.Sections.Tooltip,
-    "disclosure" => BlackboexWeb.Showcase.Sections.Disclosure,
-    "dropdown-menu" => BlackboexWeb.Showcase.Sections.DropdownMenu,
-    "table" => BlackboexWeb.Showcase.Sections.DataTable,
-    "separator" => BlackboexWeb.Showcase.Sections.Separator,
-    "spinner" => BlackboexWeb.Showcase.Sections.Spinner,
-    "skeleton" => BlackboexWeb.Showcase.Sections.Skeleton,
-    "status-dot" => BlackboexWeb.Showcase.Sections.StatusDot,
-    "alert-banner" => BlackboexWeb.Showcase.Sections.AlertBanner,
-    "action-row" => BlackboexWeb.Showcase.Sections.ActionRow,
-    "section-heading" => BlackboexWeb.Showcase.Sections.SectionHeading,
-    "header" => BlackboexWeb.Showcase.Sections.PageHeader,
-    "icon" => BlackboexWeb.Showcase.Sections.IconShowcase,
-    "avatar" => BlackboexWeb.Showcase.Sections.AvatarShowcase,
-    "inline-input" => BlackboexWeb.Showcase.Sections.InlineInput,
-    "inline-textarea" => BlackboexWeb.Showcase.Sections.InlineTextarea,
-    "inline-select" => BlackboexWeb.Showcase.Sections.InlineSelect,
-    "form-field" => BlackboexWeb.Showcase.Sections.FormFieldShowcase,
-    "confirm-dialog" => BlackboexWeb.Showcase.Sections.ConfirmDialogShowcase,
-    "flash" => BlackboexWeb.Showcase.Sections.FlashShowcase,
-    "sheet" => BlackboexWeb.Showcase.Sections.SheetShowcase,
-    "sidebar" => BlackboexWeb.Showcase.Sections.SidebarShowcase,
-    "stat-card" => BlackboexWeb.Showcase.Sections.StatCard,
-    "stat-mini" => BlackboexWeb.Showcase.Sections.StatMini,
-    "stat-grid" => BlackboexWeb.Showcase.Sections.StatGrid,
-    "stat-chip" => BlackboexWeb.Showcase.Sections.StatChip,
-    "stat-figure" => BlackboexWeb.Showcase.Sections.StatFigure,
-    "panel" => BlackboexWeb.Showcase.Sections.PanelShowcase,
-    "page" => BlackboexWeb.Showcase.Sections.PageShowcase,
-    "empty-state" => BlackboexWeb.Showcase.Sections.EmptyState,
-    "list-row" => BlackboexWeb.Showcase.Sections.ListRow,
-    "form-actions" => BlackboexWeb.Showcase.Sections.FormActions,
-    "editor-tab-panel" => BlackboexWeb.Showcase.Sections.EditorTabPanel,
-    "chart-grid" => BlackboexWeb.Showcase.Sections.ChartGrid,
-    "charts" => BlackboexWeb.Showcase.Sections.Charts,
-    "category-pills" => BlackboexWeb.Showcase.Sections.CategoryPills,
-    "underline-tabs" => BlackboexWeb.Showcase.Sections.UnderlineTabs,
-    "dashboard-nav" => BlackboexWeb.Showcase.Sections.DashboardNav,
-    "dashboard-page-header" => BlackboexWeb.Showcase.Sections.DashboardPageHeader,
-    "dashboard-section" => BlackboexWeb.Showcase.Sections.DashboardSection,
-    "description-list" => BlackboexWeb.Showcase.Sections.DescriptionList,
-    "progress-bar" => BlackboexWeb.Showcase.Sections.ProgressBar,
-    "icon-badge" => BlackboexWeb.Showcase.Sections.IconBadge,
-    "inline-code" => BlackboexWeb.Showcase.Sections.InlineCode,
-    "template-grid" => BlackboexWeb.Showcase.Sections.TemplateGrid,
-    "period-selector" => BlackboexWeb.Showcase.Sections.PeriodSelector,
-    "mode-toggle" => BlackboexWeb.Showcase.Sections.ModeToggle,
-    "plain-key-banner" => BlackboexWeb.Showcase.Sections.PlainKeyBanner,
-    "code-editor-field" => BlackboexWeb.Showcase.Sections.CodeEditorField,
-    "code-viewer" => BlackboexWeb.Showcase.Sections.CodeViewer,
-    "code-label" => BlackboexWeb.Showcase.Sections.CodeLabel,
-    "validation-dashboard" => BlackboexWeb.Showcase.Sections.ValidationDashboard,
-    "file-tree" => BlackboexWeb.Showcase.Sections.FileTree,
-    "status-bar" => BlackboexWeb.Showcase.Sections.StatusBar,
-    "editor-overview" => BlackboexWeb.Showcase.Sections.EditorOverview,
-    "flow-header" => BlackboexWeb.Showcase.Sections.FlowHeader,
-    "json-preview-modal" => BlackboexWeb.Showcase.Sections.JsonPreviewModal,
-    "run-drawer" => BlackboexWeb.Showcase.Sections.RunModal,
-    "flow-editor-overview" => BlackboexWeb.Showcase.Sections.FlowEditorOverview
-  }
-
-  @valid_slugs MapSet.new(Map.keys(@section_modules))
 
   @impl true
   def mount(_params, _session, socket) do
@@ -162,7 +21,7 @@ defmodule BlackboexWeb.ShowcaseLive do
 
   @impl true
   def handle_params(%{"section" => section}, _uri, socket) do
-    if section in @valid_slugs do
+    if section_module(section) do
       {:noreply,
        assign(socket,
          section: section,
@@ -184,14 +43,96 @@ defmodule BlackboexWeb.ShowcaseLive do
   def handle_event(_, _, socket), do: {:noreply, socket}
 
   defp section_title(slug) do
-    case Enum.find(@sections, fn {s, _, _} -> s == slug end) do
-      {_, title, _} -> title
-      _ -> slug
+    {_, title, _, _} = List.keyfind(sections(), slug, 0)
+    title
+  end
+
+  defp section_module(slug) do
+    case List.keyfind(sections(), slug, 0) do
+      {_, _, _, module} -> module
+      nil -> nil
     end
   end
 
   defp sections_by_category do
-    Enum.group_by(@sections, fn {_, _, cat} -> cat end)
+    grouped = Enum.group_by(sections(), fn {_, _, category, _} -> category end)
+    for {category, label} <- @categories, do: {label, grouped[category]}
+  end
+
+  # A function and not a module attribute, which would recompile this page and its
+  # dependents on each change of a section
+  defp sections do
+    [
+      {"tokens", "Design Tokens", :foundation, Sections.Tokens},
+      {"typography", "Typography", :foundation, Sections.Typography},
+      {"button", "Button", :ui, Sections.Button},
+      {"badge", "Badge", :ui, Sections.Badge},
+      {"card", "Card", :ui, Sections.Card},
+      {"input", "Input", :ui, Sections.Input},
+      {"label", "Label", :ui, Sections.Label},
+      {"field-label", "Field Label", :ui, Sections.FieldLabel},
+      {"modal", "Modal", :ui, Sections.Modal},
+      {"tabs", "Tabs", :ui, Sections.Tabs},
+      {"tooltip", "Tooltip", :ui, Sections.Tooltip},
+      {"dropdown-menu", "Dropdown Menu", :ui, Sections.DropdownMenu},
+      {"table", "Table", :ui, Sections.DataTable},
+      {"separator", "Separator", :ui, Sections.Separator},
+      {"spinner", "Spinner", :ui, Sections.Spinner},
+      {"skeleton", "Skeleton", :ui, Sections.Skeleton},
+      {"status-dot", "Status Dot", :ui, Sections.StatusDot},
+      {"alert-banner", "Alert Banner", :ui, Sections.AlertBanner},
+      {"action-row", "Action Row", :ui, Sections.ActionRow},
+      {"section-heading", "Section Heading", :ui, Sections.SectionHeading},
+      {"disclosure", "Disclosure", :ui, Sections.Disclosure},
+      {"header", "Header", :ui, Sections.PageHeader},
+      {"icon", "Icon", :ui, Sections.IconShowcase},
+      {"avatar", "Avatar", :ui, Sections.AvatarShowcase},
+      {"inline-input", "Inline Input", :ui, Sections.InlineInput},
+      {"inline-textarea", "Inline Textarea", :ui, Sections.InlineTextarea},
+      {"inline-select", "Inline Select", :ui, Sections.InlineSelect},
+      {"form-field", "Form Field", :ui, Sections.FormFieldShowcase},
+      {"confirm-dialog", "Confirm Dialog", :ui, Sections.ConfirmDialogShowcase},
+      {"flash", "Flash", :ui, Sections.FlashShowcase},
+      {"sheet", "Sheet", :ui, Sections.SheetShowcase},
+      {"sidebar", "Sidebar", :ui, Sections.SidebarShowcase},
+      {"stat-card", "Stat Card", :shared, Sections.StatCard},
+      {"stat-mini", "Stat Mini", :shared, Sections.StatMini},
+      {"stat-grid", "Stat Grid", :shared, Sections.StatGrid},
+      {"stat-chip", "Stat Chip", :shared, Sections.StatChip},
+      {"stat-figure", "Stat Figure", :shared, Sections.StatFigure},
+      {"panel", "Panel", :shared, Sections.PanelShowcase},
+      {"page", "Page", :shared, Sections.PageShowcase},
+      {"empty-state", "Empty State", :shared, Sections.EmptyState},
+      {"list-row", "List Row", :shared, Sections.ListRow},
+      {"form-actions", "Form Actions", :shared, Sections.FormActions},
+      {"editor-tab-panel", "Editor Tab Panel", :shared, Sections.EditorTabPanel},
+      {"chart-grid", "Chart Grid", :shared, Sections.ChartGrid},
+      {"charts", "Charts", :shared, Sections.Charts},
+      {"category-pills", "Category Pills", :shared, Sections.CategoryPills},
+      {"underline-tabs", "Underline Tabs", :shared, Sections.UnderlineTabs},
+      {"dashboard-nav", "Dashboard Nav", :shared, Sections.DashboardNav},
+      {"dashboard-page-header", "Dashboard Page Header", :shared, Sections.DashboardPageHeader},
+      {"dashboard-section", "Dashboard Section", :shared, Sections.DashboardSection},
+      {"description-list", "Description List", :shared, Sections.DescriptionList},
+      {"progress-bar", "Progress Bar", :shared, Sections.ProgressBar},
+      {"icon-badge", "Icon Badge", :shared, Sections.IconBadge},
+      {"inline-code", "Inline Code", :shared, Sections.InlineCode},
+      {"template-grid", "Template Grid", :shared, Sections.TemplateGrid},
+      {"period-selector", "Period Selector", :shared, Sections.PeriodSelector},
+      {"mode-toggle", "Mode Toggle", :shared, Sections.ModeToggle},
+      {"plain-key-banner", "Plain Key Banner", :shared, Sections.PlainKeyBanner},
+      {"code-editor-field", "Code Editor Field", :shared, Sections.CodeEditorField},
+      {"code-viewer", "Code Viewer", :editor, Sections.CodeViewer},
+      {"code-label", "Code Label", :editor, Sections.CodeLabel},
+      {"validation-dashboard", "Validation Dashboard", :editor, Sections.ValidationDashboard},
+      {"file-tree", "File Tree", :editor, Sections.FileTree},
+      {"status-bar", "Status Bar", :editor, Sections.StatusBar},
+      {"editor-overview", "Editor Overview", :editor, Sections.EditorOverview},
+      {"flow-header", "Flow Header", :flow_editor, Sections.FlowHeader},
+      {"json-preview-modal", "JSON Preview Modal", :flow_editor, Sections.JsonPreviewModal},
+      {"run-modal", "Run Modal", :flow_editor, Sections.RunModal},
+      {"flow-editor-overview", "Flow Editor Overview", :flow_editor, Sections.FlowEditorOverview}
+    ]
   end
 
   @impl true
@@ -199,7 +140,7 @@ defmodule BlackboexWeb.ShowcaseLive do
     assigns =
       assigns
       |> assign(:sections_by_cat, sections_by_category())
-      |> assign(:section_module, @section_modules[assigns.section])
+      |> assign(:section_module, section_module(assigns.section))
 
     ~H"""
     <div class="flex h-screen overflow-hidden">
@@ -210,83 +151,11 @@ defmodule BlackboexWeb.ShowcaseLive do
           <p class="text-2xs text-muted-foreground">Component Showcase</p>
         </div>
         <nav class="p-2 flex-1 overflow-y-auto py-3 space-y-4">
-          <div>
+          <div :for={{label, sections} <- @sections_by_cat}>
             <p class="px-2 mb-1 text-2xs font-medium text-muted-foreground uppercase tracking-wider">
-              Foundation
+              {label}
             </p>
-            <%= for {slug, title, _} <- @sections_by_cat[:foundation] || [] do %>
-              <.link
-                navigate={"/showcase/#{slug}"}
-                class={[
-                  "flex items-center gap-2 px-2 py-1.5 rounded-md text-sm transition-colors",
-                  @section == slug && "bg-accent text-accent-foreground font-medium",
-                  @section != slug &&
-                    "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-                ]}
-              >
-                {title}
-              </.link>
-            <% end %>
-          </div>
-          <div>
-            <p class="px-2 mb-1 text-2xs font-medium text-muted-foreground uppercase tracking-wider">
-              UI Components
-            </p>
-            <%= for {slug, title, _} <- @sections_by_cat[:ui] || [] do %>
-              <.link
-                navigate={"/showcase/#{slug}"}
-                class={[
-                  "flex items-center gap-2 px-2 py-1.5 rounded-md text-sm transition-colors",
-                  @section == slug && "bg-accent text-accent-foreground font-medium",
-                  @section != slug &&
-                    "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-                ]}
-              >
-                {title}
-              </.link>
-            <% end %>
-          </div>
-          <div>
-            <p class="px-2 mb-1 text-2xs font-medium text-muted-foreground uppercase tracking-wider">
-              Shared
-            </p>
-            <%= for {slug, title, _} <- @sections_by_cat[:shared] || [] do %>
-              <.link
-                navigate={"/showcase/#{slug}"}
-                class={[
-                  "flex items-center gap-2 px-2 py-1.5 rounded-md text-sm transition-colors",
-                  @section == slug && "bg-accent text-accent-foreground font-medium",
-                  @section != slug &&
-                    "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-                ]}
-              >
-                {title}
-              </.link>
-            <% end %>
-          </div>
-          <div>
-            <p class="px-2 mb-1 text-2xs font-medium text-muted-foreground uppercase tracking-wider">
-              Editor
-            </p>
-            <%= for {slug, title, _} <- @sections_by_cat[:editor] || [] do %>
-              <.link
-                navigate={"/showcase/#{slug}"}
-                class={[
-                  "flex items-center gap-2 px-2 py-1.5 rounded-md text-sm transition-colors",
-                  @section == slug && "bg-accent text-accent-foreground font-medium",
-                  @section != slug &&
-                    "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-                ]}
-              >
-                {title}
-              </.link>
-            <% end %>
-          </div>
-          <div>
-            <p class="px-2 mb-1 text-2xs font-medium text-muted-foreground uppercase tracking-wider">
-              Flow Editor
-            </p>
-            <%= for {slug, title, _} <- @sections_by_cat[:flow_editor] || [] do %>
+            <%= for {slug, title, _, _} <- sections do %>
               <.link
                 navigate={"/showcase/#{slug}"}
                 class={[

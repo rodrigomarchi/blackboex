@@ -31,7 +31,7 @@ config :phoenix_live_view,
 config :phoenix,
   sort_verified_routes_query_params: true
 
-config :blackboex, Blackboex.Projects.Samples, materialize_by_default: false
+config :blackboex, Blackboex.Samples.Workspace, materialize_by_default: false
 
 config :blackboex, Blackboex.PromEx,
   skip_oban_plugin: true,
@@ -43,6 +43,6 @@ config :blackboex, Blackboex.PromEx,
 
 config :opentelemetry, traces_exporter: :none
 
-config :blackboex, Blackboex.Playgrounds.Api, base_url: "http://localhost:4003"
+config :blackboex, Blackboex.Playgrounds.Http, base_url: "http://localhost:4003"
 
 config :blackboex_web, dev_routes: true

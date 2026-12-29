@@ -1,6 +1,6 @@
-defmodule Blackboex.Projects.Samples do
+defmodule Blackboex.Samples.Workspace do
   @moduledoc """
-  Provisioning and synchronization for managed sample workspaces.
+  Creates and updates the project of samples that each organization gets.
   """
 
   import Ecto.Query, warn: false
@@ -50,21 +50,21 @@ defmodule Blackboex.Projects.Samples do
     |> Keyword.get(:materialize_by_default, true)
   end
 
-  @spec sync_sample_workspace(Project.t(), Blackboex.Accounts.User.t() | nil) ::
+  @spec sync_workspace(Project.t(), Blackboex.Accounts.User.t() | nil) ::
           {:ok, sync_result()} | {:error, term()}
-  def sync_sample_workspace(project, user \\ nil)
+  def sync_workspace(project, user \\ nil)
 
-  def sync_sample_workspace(%Project{sample_workspace: true} = project, user) do
+  def sync_workspace(%Project{sample_workspace: true} = project, user) do
     Repo.transaction(fn -> sync_project!(project, user) end)
   end
 
-  def sync_sample_workspace(%Project{} = project, _user) do
+  def sync_workspace(%Project{} = project, _user) do
     {:error, {:not_sample_workspace, project.id}}
   end
 
-  @spec sync_all_sample_workspaces(keyword()) ::
+  @spec sync_all_workspaces(keyword()) ::
           {:ok, [sync_result()]} | {:error, term()}
-  def sync_all_sample_workspaces(opts \\ []) do
+  def sync_all_workspaces(opts \\ []) do
     Repo.transaction(fn ->
       opts
       |> sample_workspace_query()

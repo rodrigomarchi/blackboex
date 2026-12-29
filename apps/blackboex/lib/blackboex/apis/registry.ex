@@ -242,10 +242,10 @@ defmodule Blackboex.Apis.Registry do
   end
 
   defp recompile_api(api) do
-    alias Blackboex.Apis
+    alias Blackboex.Apis.Files
     alias Blackboex.CodeGen.Compiler
 
-    source_files = Apis.get_source_for_compilation(api.id)
+    source_files = Files.get_source_for_compilation(api.id)
 
     if source_files == [] do
       {:error, :no_source_code}

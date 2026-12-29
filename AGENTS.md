@@ -124,6 +124,15 @@ make e2e.browser.headless  # Browser E2E (Playwright) on MIX_ENV=e2e
 10. **Always run `make ci` after changes** — it runs the standard validation pipeline with parallel stages; also run targeted `make e2e.browser*` commands when browser E2E coverage is relevant
 11. **Keep AGENTS.md in sync** — update when adding/changing modules, functions, components, or patterns
 
+## Dependency Cycles
+
+`make lint.cycles` fails on a cycle that has a compile-time dependency: a change of one file would
+recompile all of them. Do not list modules in a module attribute when a function does the same.
+
+`mix xref graph --format cycles`, in each app, shows the runtime cycles too. Those between schemas
+(`belongs_to` and `has_many`) and a flow that runs another flow are fine. A sub-module that calls
+its own facade is not: call the sibling module.
+
 ## One Home for Each Helper
 
 `make lint.dup` fails on duplicated code. Use these before writing a helper again. If two

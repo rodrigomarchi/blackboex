@@ -20,7 +20,7 @@
 defmodule CI do
   @compile_check "compile"
   @stage1_independent ["lint_js", "js_tests", "lint_bundle", "audit_deps"]
-  @stage2_after_compile ["format", "credo", "lint_dup", "lint_security", "lint_styles", "test"]
+  @stage2_after_compile ["format", "credo", "lint_dup", "lint_cycles", "lint_security", "lint_styles", "test"]
   @stage3_isolated ["dialyzer"]
 
   @all_checks [@compile_check | @stage1_independent] ++ @stage2_after_compile ++ @stage3_isolated
@@ -37,6 +37,7 @@ defmodule CI do
     "audit_deps" => %{label: "Vulnerabilities", cmd: "make", args: ["audit.deps"]},
     "format" => %{label: "Format", cmd: "mix", args: ["format", "--check-formatted"]},
     "credo" => %{label: "Credo", cmd: "mix", args: ["credo", "--strict"]},
+    "lint_cycles" => %{label: "Dependency Cycles", cmd: "make", args: ["lint.cycles"]},
     "lint_dup" => %{label: "Duplication", cmd: "make", args: ["lint.dup"]},
     "lint_security" => %{label: "Security", cmd: "make", args: ["lint.security"]},
     "lint_styles" => %{label: "Inline Styles", cmd: "mix", args: ["lint.inline_styles"]},

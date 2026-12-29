@@ -97,7 +97,7 @@ if config_env() == :prod do
     end
 
   # Playgrounds call the APIs and flows of this same instance
-  config :blackboex, Blackboex.Playgrounds.Api,
+  config :blackboex, Blackboex.Playgrounds.Http,
     base_url: System.get_env("PLAYGROUND_BASE_URL") || "http://localhost:#{port}"
 
   config :blackboex_web, BlackboexWeb.Endpoint,

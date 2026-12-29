@@ -2,6 +2,16 @@
 
 `Blackboex.Samples.Manifest` is the single source of truth for platform samples/templates.
 
+`Blackboex.Samples` is the facade for the "Examples" project of each organization. It sits above
+the contexts of the samples, which never call it:
+
+| Function | Use |
+|----------|-----|
+| `provision_for_org/3` | Creates the project, the membership of the user and, by default, the samples |
+| `sync_workspace/2` | Updates the samples of one project, by `sample_uuid` |
+| `sync_all_workspaces/1` | The same for all of them, or only for `:org_id` or `:project_id` |
+| `dry_run/1` | Counts what a sync would update |
+
 ## Current Inventory
 
 | Kind | Count | Module |

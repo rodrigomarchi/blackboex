@@ -18,8 +18,9 @@ NEVER commit unless the user explicitly asks for it. Always wait for an instruct
 make setup                     # First-time setup (docker + deps + db)
 make server                    # Dev server (localhost:4010)
 make test                      # Full test suite
-make lint                      # All static analysis (format + credo + duplication + security + dialyzer + js + inline-styles + bundle)
+make lint                      # All static analysis (format + credo + duplication + cycles + security + dialyzer + js + inline-styles + bundle)
 make lint.dup                  # Duplicated Elixir code, tests included (ExDNA)
+make lint.cycles              # Compile-time dependency cycles between modules (xref)
 make lint.security             # Security problems (Sobelow); .sobelow-baseline.json lists the reviewed ones
 make audit.deps                # Dependencies with known vulnerabilities (part of make ci, needs the network)
 make lint.styles               # Enforce inline-style allowlist (no stray static style= attrs)

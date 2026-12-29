@@ -6,7 +6,7 @@
 # The sample catalogue lives in Blackboex.Samples.Manifest. This script only
 # synchronizes existing managed sample workspaces for demo@example.com.
 
-alias Blackboex.{Accounts, Organizations, Projects}
+alias Blackboex.{Accounts, Organizations, Samples}
 
 user =
   Accounts.get_user_by_email("demo@example.com") ||
@@ -15,7 +15,7 @@ user =
 user
 |> Organizations.list_user_organizations()
 |> Enum.each(fn org ->
-  case Projects.sync_all_sample_workspaces(org_id: org.id) do
+  case Samples.sync_all_workspaces(org_id: org.id) do
     {:ok, results} ->
       IO.puts("Synced #{length(results)} sample workspace(s) for #{org.name}.")
 

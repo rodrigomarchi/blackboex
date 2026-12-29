@@ -44,9 +44,9 @@ defmodule Blackboex.Playgrounds.ApiTest do
 
   describe "base_url configuration" do
     test "uses configured base_url" do
-      original = Application.get_env(:blackboex, Blackboex.Playgrounds.Api)
+      original = Application.get_env(:blackboex, Blackboex.Playgrounds.Http)
 
-      Application.put_env(:blackboex, Blackboex.Playgrounds.Api,
+      Application.put_env(:blackboex, Blackboex.Playgrounds.Http,
         base_url: "http://custom-host:8080"
       )
 
@@ -64,9 +64,9 @@ defmodule Blackboex.Playgrounds.ApiTest do
       refute msg =~ "private/internal networks"
 
       if original do
-        Application.put_env(:blackboex, Blackboex.Playgrounds.Api, original)
+        Application.put_env(:blackboex, Blackboex.Playgrounds.Http, original)
       else
-        Application.delete_env(:blackboex, Blackboex.Playgrounds.Api)
+        Application.delete_env(:blackboex, Blackboex.Playgrounds.Http)
       end
     end
   end

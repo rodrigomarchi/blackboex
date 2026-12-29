@@ -8,15 +8,10 @@ defmodule Blackboex.LLM do
   alias Blackboex.LLM.Integrations
   alias Blackboex.LLM.Integrations.Integration
   alias Blackboex.LLM.Providers
-  alias Blackboex.LLM.Usage
-  alias Blackboex.Repo
 
   # ── Usage ───────────────────────────────────────────────────
 
-  @spec record_usage(map()) :: {:ok, Usage.t()} | {:error, Ecto.Changeset.t()}
-  def record_usage(attrs) do
-    %Usage{} |> Usage.changeset(attrs) |> Repo.insert()
-  end
+  defdelegate record_usage(attrs), to: Blackboex.LLM.Operation
 
   # ── Guarded Operations ───────────────────────────────────────
 

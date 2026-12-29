@@ -7,10 +7,11 @@ defmodule Blackboex.LLM.Operation do
   and stable metadata normalization.
   """
 
-  alias Blackboex.LLM
+  alias Blackboex.LLM.CircuitBreaker
   alias Blackboex.LLM.Config
   alias Blackboex.LLM.Providers
   alias Blackboex.LLM.Usage
+  alias Blackboex.Repo
   alias Blackboex.Telemetry.Events
 
   @type operation_result :: %{
@@ -161,9 +162,12 @@ defmodule Blackboex.LLM.Operation do
     end
   end
 
+  @spec record_usage(map()) :: {:ok, Usage.t()} | {:error, Ecto.Changeset.t()}
+  def record_usage(attrs), do: %Usage{} |> Usage.changeset(attrs) |> Repo.insert()
+
   @spec allow_provider(metadata()) :: :ok | {:error, :llm_circuit_open}
   defp allow_provider(meta) do
-    if LLM.allow?(circuit(meta)), do: :ok, else: {:error, :llm_circuit_open}
+    if CircuitBreaker.allow?(circuit(meta)), do: :ok, else: {:error, :llm_circuit_open}
   end
 
   # Each integration has its own key and address, so its failures say nothing about the others
@@ -206,11 +210,11 @@ defmodule Blackboex.LLM.Operation do
 
     case result do
       {:ok, response} ->
-        LLM.record_success(circuit(meta))
+        CircuitBreaker.record_success(circuit(meta))
         usage = usage_from_response(response)
         usage_attrs = usage_attrs(meta, usage, duration_ms)
 
-        case LLM.record_usage(usage_attrs) do
+        case record_usage(usage_attrs) do
           {:ok, usage_row} ->
             emit_llm_call(meta, usage_attrs)
             {:ok, response, usage_row, usage_attrs}
@@ -220,7 +224,7 @@ defmodule Blackboex.LLM.Operation do
         end
 
       {:error, reason} ->
-        LLM.record_failure(circuit(meta))
+        CircuitBreaker.record_failure(circuit(meta))
         emit_llm_call(meta, %{duration_ms: duration_ms, input_tokens: 0, output_tokens: 0})
         {:error, normalize_error(reason)}
     end

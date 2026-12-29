@@ -80,7 +80,7 @@ defmodule BlackboexWeb.Showcase.Sections.TemplateGrid do
           </:card>
         </.template_grid>
         <p class="mt-2 text-xs text-muted-foreground">
-          The first template (REST API) is shown selected via <code>selected={@selected_one}</code>.
+          The first template (REST API) is shown selected via <code phx-no-curly-interpolation>selected={@selected_one}</code>.
         </p>
       </.showcase_block>
 

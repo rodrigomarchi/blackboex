@@ -18,8 +18,8 @@ defmodule Blackboex.Organizations do
     OrgInvitationNotifier
   }
 
-  alias Blackboex.Projects.Samples
   alias Blackboex.Repo
+  alias Blackboex.Samples
 
   @spec create_organization(User.t(), map(), keyword()) ::
           {:ok, %{organization: Organization.t(), membership: Membership.t()}}

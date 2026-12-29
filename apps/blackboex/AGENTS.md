@@ -18,7 +18,7 @@ Each context has its own AGENTS.md — **read it before generating code in that 
 | **FlowExecutions** | `Blackboex.FlowExecutions` | FlowExecution, NodeExecution | `FlowExecutionQueries` |
 | **ProjectEnvVars** | `Blackboex.ProjectEnvVars` | ProjectEnvVar | `ProjectEnvVarQueries` |
 | **Projects** | `Blackboex.Projects` | Project, ProjectMembership | `ProjectQueries` |
-| **Samples** | `Blackboex.Samples.Manifest` | — | — |
+| **Samples** | `Blackboex.Samples` | `Samples.Workspace`, `Samples.Manifest` | — |
 | **Plans** | `Blackboex.Plans` | Plan, PlanTask | `PlanQueries` |
 | **AgentConversations** | `Blackboex.AgentConversations` | AgentConversation, AgentRun, AgentEvent | `AgentConversationQueries` |
 | **Agents** | `Blackboex.Agents.Engine` | — | — |
@@ -65,7 +65,7 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 - `list_user_organizations/1`, `get_organization!/1`, `get_organization/1`
 - `add_member/3`, `get_user_membership/2`
 - `invite_member/3`, `accept_invitation/2` — invitation-based onboarding for new/existing users
-- New organizations receive one managed sample project named `"Examples"` via `Blackboex.Projects.Samples`.
+- New organizations receive one managed sample project named `"Examples"` via `Blackboex.Samples`.
 
 ### Settings
 - `setup_completed?/0` — cached singleton check used by `RequireSetup` plug

@@ -7,7 +7,7 @@ defmodule Blackboex.Playgrounds.Api do
 
   The base URL is configured via:
 
-      config :blackboex, Blackboex.Playgrounds.Api, base_url: "http://localhost:4010"
+      config :blackboex, Blackboex.Playgrounds.Http, base_url: "http://localhost:4010"
 
   Override in production via `PLAYGROUND_BASE_URL` env var in `runtime.exs`.
 
@@ -29,7 +29,7 @@ defmodule Blackboex.Playgrounds.Api do
           {:ok, map()} | {:error, String.t()}
   def call_flow(org_id, project_id, flow_slug, input \\ %{})
       when is_binary(org_id) and is_binary(project_id) and is_binary(flow_slug) do
-    url = "#{base_url()}/webhooks/flows/#{org_id}/#{project_id}/#{flow_slug}"
+    url = "#{Http.base_url()}/webhooks/flows/#{org_id}/#{project_id}/#{flow_slug}"
 
     case Http.post(url, Jason.encode!(input), [{"content-type", "application/json"}]) do
       {:ok, %{status: status, body: body}} when status in 200..299 ->
@@ -50,7 +50,7 @@ defmodule Blackboex.Playgrounds.Api do
   def call_api(org_slug, project_slug, api_slug, params \\ %{}, api_key)
       when is_binary(org_slug) and is_binary(project_slug) and is_binary(api_slug) and
              is_binary(api_key) do
-    url = "#{base_url()}/api/#{org_slug}/#{project_slug}/#{api_slug}"
+    url = "#{Http.base_url()}/api/#{org_slug}/#{project_slug}/#{api_slug}"
 
     headers = [
       {"content-type", "application/json"},
@@ -69,11 +69,6 @@ defmodule Blackboex.Playgrounds.Api do
       {:error, reason} ->
         {:error, reason}
     end
-  end
-
-  defp base_url do
-    Application.get_env(:blackboex, __MODULE__, [])
-    |> Keyword.get(:base_url, "http://localhost:4010")
   end
 
   defp decode_body(body) when is_binary(body) do

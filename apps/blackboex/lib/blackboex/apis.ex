@@ -9,7 +9,7 @@ defmodule Blackboex.Apis do
   - `Apis.Files` — file CRUD and revision tracking
   - `Apis.Versions` — version snapshots, diffs, rollbacks
   - `Apis.Lifecycle` — publishing and unpublishing
-  - `Apis.Templates` — API creation from templates and generation results
+  - `Apis.Creation` — new APIs: empty, from templates, from generation results
   - `Apis.Keys` — API key management
   - `Apis.Analytics` — invocation logging and metrics
   """
@@ -25,24 +25,7 @@ defmodule Blackboex.Apis do
 
   # ── API CRUD (direct in facade) ─────────────────────────────
 
-  @spec create_api(map()) ::
-          {:ok, Api.t()}
-          | {:error, Ecto.Changeset.t()}
-          | {:error, :forbidden}
-  def create_api(attrs) do
-    org_id = attrs[:organization_id] || attrs["organization_id"]
-    project_id = attrs[:project_id] || attrs["project_id"]
-
-    with :ok <- Projects.ensure_in_org(project_id, org_id) do
-      if org_id do
-        create_api_with_lock(attrs, org_id)
-      else
-        %Api{}
-        |> Api.changeset(attrs)
-        |> Repo.insert()
-      end
-    end
-  end
+  defdelegate create_api(attrs), to: Blackboex.Apis.Creation
 
   @spec list_apis(Ecto.UUID.t()) :: [Api.t()]
   def list_apis(organization_id) do
@@ -156,39 +139,9 @@ defmodule Blackboex.Apis do
 
   # ── Templates ───────────────────────────────────────────────
 
-  defdelegate create_api_with_files(attrs), to: Blackboex.Apis.Templates
-  defdelegate create_api_from_template(attrs, template_id), to: Blackboex.Apis.Templates
+  defdelegate create_api_with_files(attrs), to: Blackboex.Apis.Creation
+  defdelegate create_api_from_template(attrs, template_id), to: Blackboex.Apis.Creation
 
   defdelegate create_api_from_generation(result, organization_id, user_id, name, project_id),
-    to: Blackboex.Apis.Templates
-
-  # ── Private ─────────────────────────────────────────────────
-
-  defp create_api_with_lock(attrs, org_id) do
-    Repo.transaction(fn ->
-      acquire_api_creation_lock(org_id)
-      check_and_insert_api(attrs, org_id)
-    end)
-    |> case do
-      {:ok, api} -> {:ok, api}
-      {:error, %Ecto.Changeset{} = changeset} -> {:error, changeset}
-    end
-  rescue
-    e in Ecto.InvalidChangesetError -> {:error, e.changeset}
-  end
-
-  defp acquire_api_creation_lock(org_id) do
-    lock_key = :erlang.phash2({"create_api", org_id})
-    Repo.query!("SELECT pg_advisory_xact_lock($1)", [lock_key])
-  end
-
-  defp check_and_insert_api(attrs, _org_id) do
-    insert_api!(attrs)
-  end
-
-  defp insert_api!(attrs) do
-    %Api{}
-    |> Api.changeset(attrs)
-    |> Repo.insert!()
-  end
+    to: Blackboex.Apis.Creation
 end

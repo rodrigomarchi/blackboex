@@ -24,6 +24,7 @@ the artifact unchanged.
 
 ```elixir
 create_proposal(subject, attrs)
+propose_for_run(subject, run, payload)   # one proposal for each run, also when its job repeats
 get_proposal(org_id, proposal_id)
 get_proposal_by_run(org_id, run_id)
 list_pending_proposals(subject)

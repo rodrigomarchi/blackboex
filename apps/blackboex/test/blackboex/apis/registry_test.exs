@@ -24,22 +24,12 @@ defmodule Blackboex.Apis.RegistryTest do
       assert {:ok, ^module, _metadata} = Registry.lookup(api_id)
     end
 
-    test "registers with path lookup" do
-      api_id = Ecto.UUID.generate()
-      module = SomeModule
-
-      assert :ok = Registry.register(api_id, module, org_slug: "testorg", slug: "my-api")
-      assert {:ok, ^module, _metadata} = Registry.lookup_by_path("testorg", "my-api")
-    end
-
     test "stores metadata from opts" do
       api_id = Ecto.UUID.generate()
       module = SomeModule
 
       assert :ok =
                Registry.register(api_id, module,
-                 org_slug: "testorg",
-                 slug: "my-api",
                  requires_auth: false,
                  visibility: "public"
                )
@@ -65,27 +55,13 @@ defmodule Blackboex.Apis.RegistryTest do
     end
   end
 
-  describe "lookup_by_path/2" do
-    test "finds API by org_slug and slug" do
-      api_id = Ecto.UUID.generate()
-      Registry.register(api_id, PathModule, org_slug: "acme", slug: "calculator")
-
-      assert {:ok, PathModule, _metadata} = Registry.lookup_by_path("acme", "calculator")
-    end
-
-    test "returns {:error, :not_found} for unknown path" do
-      assert {:error, :not_found} = Registry.lookup_by_path("unknown", "nonexistent")
-    end
-  end
-
   describe "unregister/1" do
     test "removes API from registry" do
       api_id = Ecto.UUID.generate()
-      Registry.register(api_id, UnregModule, org_slug: "org", slug: "test")
+      Registry.register(api_id, UnregModule)
 
       assert :ok = Registry.unregister(api_id)
       assert {:error, :not_found} = Registry.lookup(api_id)
-      assert {:error, :not_found} = Registry.lookup_by_path("org", "test")
     end
 
     test "unregistering non-existent API does not crash" do
@@ -129,36 +105,6 @@ defmodule Blackboex.Apis.RegistryTest do
       assert metadata.requires_auth == true
       assert metadata.visibility == "private"
     end
-
-    test "register without slug does not create path entry" do
-      api_id = Ecto.UUID.generate()
-      Registry.register(api_id, Mod)
-
-      # No path registered, so lookup_by_path should fail
-      assert {:error, :not_found} = Registry.lookup_by_path("any", "path")
-    end
-
-    test "two APIs with different paths in same org" do
-      api_a = Ecto.UUID.generate()
-      api_b = Ecto.UUID.generate()
-
-      Registry.register(api_a, ModA, org_slug: "org", slug: "api-a")
-      Registry.register(api_b, ModB, org_slug: "org", slug: "api-b")
-
-      assert {:ok, ModA, _} = Registry.lookup_by_path("org", "api-a")
-      assert {:ok, ModB, _} = Registry.lookup_by_path("org", "api-b")
-    end
-
-    test "same slug in different orgs are independent" do
-      api_a = Ecto.UUID.generate()
-      api_b = Ecto.UUID.generate()
-
-      Registry.register(api_a, ModA, org_slug: "org1", slug: "calc")
-      Registry.register(api_b, ModB, org_slug: "org2", slug: "calc")
-
-      assert {:ok, ModA, _} = Registry.lookup_by_path("org1", "calc")
-      assert {:ok, ModB, _} = Registry.lookup_by_path("org2", "calc")
-    end
   end
 
   describe "clear/0" do
@@ -166,15 +112,13 @@ defmodule Blackboex.Apis.RegistryTest do
       api_a = Ecto.UUID.generate()
       api_b = Ecto.UUID.generate()
 
-      Registry.register(api_a, ModA, org_slug: "org", slug: "a")
-      Registry.register(api_b, ModB, org_slug: "org", slug: "b")
+      Registry.register(api_a, ModA)
+      Registry.register(api_b, ModB)
 
       assert :ok = Registry.clear()
 
       assert {:error, :not_found} = Registry.lookup(api_a)
       assert {:error, :not_found} = Registry.lookup(api_b)
-      assert {:error, :not_found} = Registry.lookup_by_path("org", "a")
-      assert {:error, :not_found} = Registry.lookup_by_path("org", "b")
     end
 
     test "clear followed by register works" do
@@ -199,80 +143,6 @@ defmodule Blackboex.Apis.RegistryTest do
   describe "lookup edge cases" do
     test "lookup with invalid (non-UUID) key returns not_found" do
       assert {:error, :not_found} = Registry.lookup("not-a-uuid")
-    end
-
-    test "lookup_by_path with empty strings returns not_found" do
-      assert {:error, :not_found} = Registry.lookup_by_path("", "")
-    end
-  end
-
-  describe "lookup_by_path/2 — slug formatting" do
-    test "handles hyphens in org_slug and api slug" do
-      api_id = Ecto.UUID.generate()
-      Registry.register(api_id, HyphenMod, org_slug: "my-org-name", slug: "my-api-slug")
-
-      assert {:ok, HyphenMod, _metadata} = Registry.lookup_by_path("my-org-name", "my-api-slug")
-    end
-
-    test "handles underscores in org_slug and api slug" do
-      api_id = Ecto.UUID.generate()
-      Registry.register(api_id, UnderMod, org_slug: "my_org_name", slug: "my_api_slug")
-
-      assert {:ok, UnderMod, _metadata} = Registry.lookup_by_path("my_org_name", "my_api_slug")
-    end
-
-    test "handles mixed hyphens and underscores" do
-      api_id = Ecto.UUID.generate()
-      Registry.register(api_id, MixedMod, org_slug: "my-org_name", slug: "my_api-slug")
-
-      assert {:ok, MixedMod, _metadata} = Registry.lookup_by_path("my-org_name", "my_api-slug")
-    end
-
-    test "slug lookup is exact — hyphen and underscore variants are distinct" do
-      api_id = Ecto.UUID.generate()
-      Registry.register(api_id, ExactMod, org_slug: "org", slug: "my-api")
-
-      assert {:error, :not_found} = Registry.lookup_by_path("org", "my_api")
-    end
-  end
-
-  describe "lookup_by_path/3 — triple key (org + project + api)" do
-    test "finds API by triple key when registered with project_slug" do
-      api_id = Ecto.UUID.generate()
-
-      Registry.register(api_id, TripleMod,
-        org_slug: "myorg",
-        project_slug: "myproject",
-        slug: "myapi"
-      )
-
-      assert {:ok, TripleMod, _metadata} =
-               Registry.lookup_by_path("myorg", "myproject", "myapi")
-    end
-
-    test "returns {:error, :not_found} for wrong project_slug" do
-      api_id = Ecto.UUID.generate()
-
-      Registry.register(api_id, WrongProjMod,
-        org_slug: "myorg",
-        project_slug: "correct-project",
-        slug: "myapi"
-      )
-
-      assert {:error, :not_found} =
-               Registry.lookup_by_path("myorg", "wrong-project", "myapi")
-    end
-
-    test "2-part lookup still works when project_slug registered" do
-      api_id = Ecto.UUID.generate()
-
-      Registry.register(api_id, BackCompatMod,
-        org_slug: "myorg",
-        project_slug: "myproject",
-        slug: "myapi"
-      )
-
-      assert {:ok, BackCompatMod, _metadata} = Registry.lookup_by_path("myorg", "myapi")
     end
   end
 
@@ -309,15 +179,6 @@ defmodule Blackboex.Apis.RegistryTest do
       assert {:error, :shutting_down} = Registry.lookup(api_id)
     end
 
-    test "lookup_by_path returns {:error, :shutting_down} when registry is shutting down" do
-      api_id = Ecto.UUID.generate()
-      Registry.register(api_id, ShutdownPathMod, org_slug: "org", slug: "api")
-
-      :persistent_term.put(:api_registry_shutting_down, true)
-
-      assert {:error, :shutting_down} = Registry.lookup_by_path("org", "api")
-    end
-
     test "resetting persistent_term flag restores normal lookup behaviour" do
       api_id = Ecto.UUID.generate()
       Registry.register(api_id, ResetMod)
@@ -350,39 +211,28 @@ defmodule Blackboex.Apis.RegistryTest do
       assert :ok =
                Registry.register(api_id, FullOptsMod,
                  requires_auth: false,
-                 visibility: "public",
-                 org_slug: "full-org",
-                 slug: "full-api"
+                 visibility: "public"
                )
 
       assert {:ok, FullOptsMod, metadata} = Registry.lookup(api_id)
       assert metadata.requires_auth == false
       assert metadata.visibility == "public"
       assert metadata.api_id == api_id
-
-      # Also verifiable via path lookup
-      assert {:ok, FullOptsMod, path_meta} = Registry.lookup_by_path("full-org", "full-api")
-      assert path_meta.api_id == api_id
     end
   end
 
   describe "full lifecycle" do
-    test "register -> lookup -> lookup_by_path -> unregister -> all lookups return not_found" do
+    test "register -> lookup -> unregister -> lookup returns not_found" do
       api_id = Ecto.UUID.generate()
 
       assert :ok =
-               Registry.register(api_id, LifecycleMod,
-                 org_slug: "lifecycle-org",
-                 slug: "lifecycle-api"
-               )
+               Registry.register(api_id, LifecycleMod)
 
       assert {:ok, LifecycleMod, _} = Registry.lookup(api_id)
-      assert {:ok, LifecycleMod, _} = Registry.lookup_by_path("lifecycle-org", "lifecycle-api")
 
       assert :ok = Registry.unregister(api_id)
 
       assert {:error, :not_found} = Registry.lookup(api_id)
-      assert {:error, :not_found} = Registry.lookup_by_path("lifecycle-org", "lifecycle-api")
     end
 
     test "register twice with same api_id updates module and metadata" do
@@ -390,16 +240,12 @@ defmodule Blackboex.Apis.RegistryTest do
 
       Registry.register(api_id, OldMod,
         requires_auth: true,
-        visibility: "private",
-        org_slug: "upd-org",
-        slug: "upd-api"
+        visibility: "private"
       )
 
       Registry.register(api_id, NewMod,
         requires_auth: false,
-        visibility: "public",
-        org_slug: "upd-org",
-        slug: "upd-api"
+        visibility: "public"
       )
 
       assert {:ok, NewMod, metadata} = Registry.lookup(api_id)
@@ -509,7 +355,6 @@ defmodule Blackboex.Apis.RegistryTest do
 
       # ETS tables survive process death; delete so init/1 can recreate them
       if :ets.whereis(:api_registry) != :undefined, do: :ets.delete(:api_registry)
-      if :ets.whereis(:api_registry_paths) != :undefined, do: :ets.delete(:api_registry_paths)
 
       # Start a fresh Registry — init/1 calls reload_from_db synchronously
       {:ok, _pid} = Blackboex.Apis.Registry.start_link([])
@@ -520,7 +365,6 @@ defmodule Blackboex.Apis.RegistryTest do
       GenServer.stop(Blackboex.Apis.Registry, :normal)
 
       if :ets.whereis(:api_registry) != :undefined, do: :ets.delete(:api_registry)
-      if :ets.whereis(:api_registry_paths) != :undefined, do: :ets.delete(:api_registry_paths)
 
       {:ok, _} = Supervisor.start_child(sup, Blackboex.Apis.Registry)
 
@@ -607,7 +451,7 @@ defmodule Blackboex.Apis.RegistryTest do
       with_fresh_registry(fn ->
         # reload_from_db ran in init/1:
         # - Api with valid source_code -> recompile_api/1 -> Compiler.compile -> {:ok, mod}
-        # - maybe_register_api inserts into ETS and maybe_register_path inserts path entry
+        # - maybe_register_api inserts into ETS
         result = Registry.lookup(api.id)
 
         case result do
@@ -616,8 +460,6 @@ defmodule Blackboex.Apis.RegistryTest do
             assert metadata.requires_auth == false
             assert metadata.visibility == "public"
             assert metadata.api_id == api.id
-            # Path should also be registered since API has an organization
-            assert {:ok, _, _} = Registry.lookup_by_path(org.slug, api.slug)
 
           {:error, :not_found} ->
             # Compilation may fail in CI/test env — that path is also covered

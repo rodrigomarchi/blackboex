@@ -60,35 +60,17 @@ defmodule BlackboexWeb.FlowLive.ExecutionGraphMerger do
         source_exec = exec_map[edge["source"]]
         data_node_id = "n#{next_id}"
 
-        data_node = %{
-          "id" => data_node_id,
-          "type" => "exec_data",
-          "position" => %{"x" => 0, "y" => 0},
-          "data" => %{
+        data_node =
+          data_node(data_node_id, edge["source"], %{
             "output" => source_exec.output,
             "error" => source_exec.error,
             "status" => source_exec.status,
-            "duration_ms" => source_exec.duration_ms,
-            "source_node" => edge["source"]
-          }
-        }
+            "duration_ms" => source_exec.duration_ms
+          })
 
         # Split original edge into two: source → data_node, data_node → target
-        edge_in = %{
-          "id" => "e_#{edge["source"]}_#{edge["source_port"]}_#{data_node_id}_0",
-          "source" => edge["source"],
-          "source_port" => edge["source_port"],
-          "target" => data_node_id,
-          "target_port" => 0
-        }
-
-        edge_out = %{
-          "id" => "e_#{data_node_id}_0_#{edge["target"]}_#{edge["target_port"]}",
-          "source" => data_node_id,
-          "source_port" => 0,
-          "target" => edge["target"],
-          "target_port" => edge["target_port"]
-        }
+        edge_in = edge({edge["source"], edge["source_port"]}, {data_node_id, 0})
+        edge_out = edge({data_node_id, 0}, {edge["target"], edge["target_port"]})
 
         {[data_node | acc_nodes], [edge_in, edge_out | acc_edges], next_id + 1}
       end)
@@ -145,26 +127,9 @@ defmodule BlackboexWeb.FlowLive.ExecutionGraphMerger do
   defp maybe_add_input_node(nodes, edges, start_node, %{input: input}, next_id) do
     data_id = "n#{next_id}"
 
-    data_node = %{
-      "id" => data_id,
-      "type" => "exec_data",
-      "position" => %{"x" => 0, "y" => 0},
-      "data" => %{
-        "output" => input,
-        "error" => nil,
-        "status" => "completed",
-        "duration_ms" => nil,
-        "source_node" => "input"
-      }
-    }
+    data_node = boundary_node(data_id, "input", input)
 
-    edge = %{
-      "id" => "e_#{data_id}_0_#{start_node["id"]}_0",
-      "source" => data_id,
-      "source_port" => 0,
-      "target" => start_node["id"],
-      "target_port" => 0
-    }
+    edge = edge({data_id, 0}, {start_node["id"], 0})
 
     {nodes ++ [data_node], edges ++ [edge], next_id + 1}
   end
@@ -179,31 +144,42 @@ defmodule BlackboexWeb.FlowLive.ExecutionGraphMerger do
   defp maybe_add_output_node(nodes, edges, end_node, %{output: output}, next_id) do
     data_id = "n#{next_id}"
 
-    data_node = %{
-      "id" => data_id,
-      "type" => "exec_data",
-      "position" => %{"x" => 0, "y" => 0},
-      "data" => %{
-        "output" => output,
-        "error" => nil,
-        "status" => "completed",
-        "duration_ms" => nil,
-        "source_node" => "output"
-      }
-    }
+    data_node = boundary_node(data_id, "output", output)
 
-    edge = %{
-      "id" => "e_#{end_node["id"]}_0_#{data_id}_0",
-      "source" => end_node["id"],
-      "source_port" => 0,
-      "target" => data_id,
-      "target_port" => 0
-    }
+    edge = edge({end_node["id"], 0}, {data_id, 0})
 
     {nodes ++ [data_node], edges ++ [edge], next_id + 1}
   end
 
   defp maybe_add_output_node(nodes, edges, _end, _io, next_id), do: {nodes, edges, next_id}
+
+  defp boundary_node(id, name, value) do
+    data_node(id, name, %{
+      "output" => value,
+      "error" => nil,
+      "status" => "completed",
+      "duration_ms" => nil
+    })
+  end
+
+  defp data_node(id, source_node, data) do
+    %{
+      "id" => id,
+      "type" => "exec_data",
+      "position" => %{"x" => 0, "y" => 0},
+      "data" => Map.put(data, "source_node", source_node)
+    }
+  end
+
+  defp edge({source, source_port}, {target, target_port}) do
+    %{
+      "id" => "e_#{source}_#{source_port}_#{target}_#{target_port}",
+      "source" => source,
+      "source_port" => source_port,
+      "target" => target,
+      "target_port" => target_port
+    }
+  end
 
   defp has_output_or_error?(exec) do
     exec.output != nil or exec.error != nil

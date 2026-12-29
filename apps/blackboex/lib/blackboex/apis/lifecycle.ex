@@ -25,7 +25,7 @@ defmodule Blackboex.Apis.Lifecycle do
       ) do
     case update_status(api, "published") do
       {:ok, published_api} ->
-        register_published_api(published_api, org)
+        register_published_api(published_api)
 
         version_label = generate_version_label(published_api.id)
 
@@ -91,10 +91,8 @@ defmodule Blackboex.Apis.Lifecycle do
     |> Repo.aggregate(:count)
   end
 
-  defp register_published_api(api, org) do
+  defp register_published_api(api) do
     Registry.register(api.id, Compiler.loaded_module(api),
-      org_slug: org.slug,
-      slug: api.slug,
       requires_auth: api.requires_auth,
       visibility: api.visibility
     )

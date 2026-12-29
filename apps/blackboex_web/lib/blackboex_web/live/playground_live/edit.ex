@@ -5,6 +5,8 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   """
   use BlackboexWeb, :live_view
 
+  on_mount BlackboexWeb.Hooks.PlanReview
+
   @behaviour BlackboexWeb.Hooks.ConfirmDialog
 
   on_mount {BlackboexWeb.Hooks.ConfirmDialog, __MODULE__}
@@ -19,11 +21,9 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   require Logger
 
   alias Blackboex.AgentConversations
-  alias Blackboex.Agents.Engine
   alias Blackboex.Agents.Topics
   alias Blackboex.ArtifactProposals
   alias Blackboex.LLM
-  alias Blackboex.Plans
   alias Blackboex.PlaygroundAgent
   alias Blackboex.Playgrounds
   alias Blackboex.Playgrounds.Completer
@@ -255,52 +255,13 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
 
   @impl true
   def handle_event("new_chat", _params, socket) do
-    if socket.assigns.chat_loading do
-      {:noreply,
-       put_flash(socket, :error, "Wait for the agent response before starting a new chat.")}
-    else
-      pg = socket.assigns.playground
-
-      case AgentConversations.start_new_conversation(playground_subject(pg)) do
-        {:ok, _new_conv} ->
-          {:noreply,
-           socket
-           |> assign(chat_messages: [], chat_input: "", current_stream: nil, current_run_id: nil)
-           |> put_flash(:info, "New chat started.")}
-
-        {:error, reason} ->
-          Logger.warning("AgentConversations.start_new_conversation failed: #{inspect(reason)}")
-
-          {:noreply, put_flash(socket, :error, "Could not start a new chat.")}
-      end
-    end
+    subject = playground_subject(socket.assigns.playground)
+    {:noreply, AgentChat.new_chat(socket, subject)}
   end
 
   @impl true
   def handle_event("cancel_chat", _params, socket) do
-    case AgentChat.cancel_run(socket.assigns.current_run_id) do
-      {:ok, _run} ->
-        AgentChat.cancel_slow_timer(socket)
-        AgentChat.unsubscribe_run(socket.assigns.current_run_id)
-
-        {:noreply,
-         socket
-         |> assign_cancelled_chat()
-         |> put_flash(:info, "Agent run canceled.")}
-
-      {:error, :terminal_run} ->
-        AgentChat.cancel_slow_timer(socket)
-        AgentChat.unsubscribe_run(socket.assigns.current_run_id)
-
-        {:noreply,
-         socket
-         |> AgentChat.finish()
-         |> put_flash(:info, "Agent run already finished.")}
-
-      {:error, reason} ->
-        Logger.warning("AgentConversations.cancel_run failed: #{inspect(reason)}")
-        {:noreply, put_flash(socket, :error, "Could not cancel the agent run.")}
-    end
+    {:noreply, AgentChat.cancel_chat(socket)}
   end
 
   @impl true
@@ -333,41 +294,6 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
             apply_send_chat_error(socket, reason)
         end
     end
-  end
-
-  def handle_event("toggle_plan_first", _params, socket) do
-    {:noreply, assign(socket, plan_first: not socket.assigns.plan_first)}
-  end
-
-  def handle_event("approve_plan", _params, socket) do
-    case socket.assigns.pending_plan do
-      %{id: plan_id} ->
-        plan = Plans.get_plan!(plan_id)
-        scope = socket.assigns.current_scope
-
-        case Engine.approve_and_execute(plan, scope, scope.user) do
-          {:ok, _approved, _job} ->
-            {:noreply,
-             socket
-             |> assign(pending_plan: nil, plan_first: false, chat_loading: true)}
-
-          {:error, reason} ->
-            Logger.warning("Playground approve_and_execute failed: #{inspect(reason)}")
-            {:noreply, put_flash(socket, :error, "Could not start the build. Try again.")}
-        end
-
-      _ ->
-        {:noreply, socket}
-    end
-  end
-
-  def handle_event("discard_plan", _params, socket) do
-    case socket.assigns.pending_plan do
-      %{id: plan_id} -> Plans.discard_plan(plan_id)
-      _ -> :ok
-    end
-
-    {:noreply, assign(socket, pending_plan: nil)}
   end
 
   def handle_event("accept_proposal", _params, socket) do
@@ -778,18 +704,6 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
 
   defp playground_with_pending_payload(playground, proposal) do
     %{playground | code: proposal.payload["code"] || playground.code}
-  end
-
-  defp assign_cancelled_chat(socket) do
-    canceled_msg = %{role: "system", content: "Agent run canceled."}
-
-    assign(socket,
-      chat_loading: false,
-      chat_slow_timer: nil,
-      current_run_id: nil,
-      current_stream: nil,
-      chat_messages: socket.assigns.chat_messages ++ [canceled_msg]
-    )
   end
 
   defp ensure_code_synced(playground, nil), do: playground

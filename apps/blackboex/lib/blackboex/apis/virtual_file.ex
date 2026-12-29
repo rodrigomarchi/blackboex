@@ -12,74 +12,29 @@ defmodule Blackboex.Apis.VirtualFile do
 
   @spec build(Api.t()) :: [map()]
   def build(%Api{} = api) do
-    [build_openapi(api)]
-    |> maybe_add(build_param_schema(api))
-    |> maybe_add(build_example_request(api))
-    |> maybe_add(build_example_response(api))
-    |> maybe_add(build_validation_report(api))
+    List.flatten([
+      openapi(api),
+      json_file("virtual-param-schema", "/docs/param_schema.json", api.param_schema),
+      json_file("virtual-example-request", "/docs/examples/request.json", api.example_request),
+      json_file("virtual-example-response", "/docs/examples/response.json", api.example_response),
+      json_file(
+        "virtual-validation-report",
+        "/docs/validation_report.json",
+        api.validation_report
+      )
+    ])
   end
 
-  defp build_openapi(api) do
+  defp openapi(api) do
     content = api |> OpenApiGenerator.generate() |> OpenApiGenerator.to_json()
-
-    %{
-      id: "virtual-openapi",
-      path: "/docs/openapi.json",
-      content: content,
-      file_type: "generated",
-      read_only: true
-    }
+    file("virtual-openapi", "/docs/openapi.json", content)
   end
 
-  defp build_param_schema(%Api{param_schema: ps}) when is_map(ps) and map_size(ps) > 0 do
-    %{
-      id: "virtual-param-schema",
-      path: "/docs/param_schema.json",
-      content: Jason.encode!(ps, pretty: true),
-      file_type: "generated",
-      read_only: true
-    }
-  end
+  defp json_file(id, path, data) when is_map(data) and map_size(data) > 0,
+    do: [file(id, path, Jason.encode!(data, pretty: true))]
 
-  defp build_param_schema(_api), do: nil
+  defp json_file(_id, _path, _data), do: []
 
-  defp build_example_request(%Api{example_request: er}) when is_map(er) and map_size(er) > 0 do
-    %{
-      id: "virtual-example-request",
-      path: "/docs/examples/request.json",
-      content: Jason.encode!(er, pretty: true),
-      file_type: "generated",
-      read_only: true
-    }
-  end
-
-  defp build_example_request(_api), do: nil
-
-  defp build_example_response(%Api{example_response: er}) when is_map(er) and map_size(er) > 0 do
-    %{
-      id: "virtual-example-response",
-      path: "/docs/examples/response.json",
-      content: Jason.encode!(er, pretty: true),
-      file_type: "generated",
-      read_only: true
-    }
-  end
-
-  defp build_example_response(_api), do: nil
-
-  defp build_validation_report(%Api{validation_report: vr})
-       when is_map(vr) and map_size(vr) > 0 do
-    %{
-      id: "virtual-validation-report",
-      path: "/docs/validation_report.json",
-      content: Jason.encode!(vr, pretty: true),
-      file_type: "generated",
-      read_only: true
-    }
-  end
-
-  defp build_validation_report(_api), do: nil
-
-  defp maybe_add(list, nil), do: list
-  defp maybe_add(list, item), do: list ++ [item]
+  defp file(id, path, content),
+    do: %{id: id, path: path, content: content, file_type: "generated", read_only: true}
 end

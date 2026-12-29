@@ -211,10 +211,7 @@ defmodule Blackboex.ArtifactProposalsTest do
       assert accepted_api.status == "compiled"
       assert accepted_api.documentation_md == "# Factorial"
 
-      assert {:ok, module, %{api_id: api_id}} =
-               Registry.lookup_by_path(ctx.org.slug, ctx.project.slug, accepted_api.slug)
-
-      assert api_id == api.id
+      assert {:ok, module, _metadata} = Registry.lookup(api.id)
 
       conn =
         Plug.Test.conn(:post, "/", Jason.encode!(%{"n" => 5}))

@@ -8,14 +8,9 @@ defmodule Blackboex.PlaygroundAgent.CodePipeline do
   plus a short summary.
   """
 
-  require Logger
-
   alias Blackboex.Agents.SingleCall
-  alias Blackboex.LogSanitizer
   alias Blackboex.PlaygroundAgent.CodeParser
   alias Blackboex.PlaygroundAgent.Prompts
-
-  @llm_user_error "LLM request failed. Please try again."
 
   @type run_type :: :generate | :edit
 
@@ -37,18 +32,11 @@ defmodule Blackboex.PlaygroundAgent.CodePipeline do
          {:ok, code} <- CodeParser.extract_code(content) do
       {:ok, Map.merge(usage, %{code: code, summary: CodeParser.extract_summary(content)})}
     else
-      {:error, :not_configured} ->
-        {:error, :not_configured}
-
       {:error, :no_code_block} ->
         {:error, "model response did not contain an Elixir code block"}
 
-      {:error, reason} when is_binary(reason) ->
-        {:error, reason}
-
       {:error, reason} ->
-        Logger.warning("PlaygroundAgent LLM failure: #{LogSanitizer.sanitize(reason)}")
-        {:error, @llm_user_error}
+        {:error, SingleCall.public_error("playground_agent", reason)}
     end
   end
 end

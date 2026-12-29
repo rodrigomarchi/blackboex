@@ -3,6 +3,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
 
   use BlackboexWeb, :live_view
 
+  on_mount BlackboexWeb.Hooks.PlanReview
   on_mount {BlackboexWeb.Hooks.ConfirmDialog, BlackboexWeb.ApiLive.Edit.ChatLiveHelpers}
 
   import BlackboexWeb.ApiLive.Edit.EditorShell
@@ -14,13 +15,11 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   require Logger
 
   alias Blackboex.AgentConversations
-  alias Blackboex.Agents.Engine
   alias Blackboex.Agents.Topics
   alias Blackboex.Apis
   alias Blackboex.ArtifactProposals
   alias Blackboex.CodeGen.DiffEngine
   alias Blackboex.LLM
-  alias Blackboex.Plans
   alias Blackboex.Projects
   alias BlackboexWeb.ApiLive.Edit.ChatLiveHelpers, as: H
   alias BlackboexWeb.ApiLive.Edit.Helpers, as: EditHelpers
@@ -218,38 +217,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
 
   def handle_event("quick_action", %{"text" => text}, socket) do
     {:noreply, assign(socket, chat_input: text)}
-  end
-
-  def handle_event("toggle_plan_first", _params, socket) do
-    {:noreply, assign(socket, plan_first: not socket.assigns.plan_first)}
-  end
-
-  def handle_event("approve_plan", _params, socket) do
-    case socket.assigns.pending_plan do
-      %{id: plan_id} ->
-        scope = Map.put(socket.assigns.current_scope, :organization, socket.assigns.org)
-
-        case Engine.approve_and_execute(Plans.get_plan!(plan_id), scope, scope.user) do
-          {:ok, _approved, _job} ->
-            {:noreply, assign(socket, pending_plan: nil, plan_first: false, chat_loading: true)}
-
-          {:error, reason} ->
-            Logger.warning("API approve_and_execute failed: #{inspect(reason)}")
-            {:noreply, put_flash(socket, :error, "Could not start the build. Try again.")}
-        end
-
-      _ ->
-        {:noreply, socket}
-    end
-  end
-
-  def handle_event("discard_plan", _params, socket) do
-    case socket.assigns.pending_plan do
-      %{id: plan_id} -> Plans.discard_plan(plan_id)
-      _ -> :ok
-    end
-
-    {:noreply, assign(socket, pending_plan: nil)}
   end
 
   def handle_event("clear_conversation", _params, socket) do

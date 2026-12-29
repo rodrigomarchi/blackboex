@@ -10,6 +10,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouter do
 
   @behaviour Plug
 
+  alias Blackboex.Apis
   alias Blackboex.Apis.Analytics
   alias Blackboex.Apis.Registry
   alias Blackboex.CodeGen.Compiler
@@ -50,46 +51,35 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouter do
   # Falls back to legacy 2-part dispatch when the triple-key lookup fails,
   # preserving backward compat for /api/:org/:api/:sub-path URLs.
   defp dispatch(conn, org_slug, project_slug, slug, rest) do
-    case {visible(conn, resolve_api(org_slug, project_slug, slug)), rest} do
-      {{:ok, _mod, _meta, api}, [doc_path]}
-      when doc_path in @doc_paths ->
-        serve_docs(conn, api, org_slug, slug, doc_path)
-
-      {{:ok, module, metadata, api}, _rest} ->
-        run_pipeline(conn, module, metadata, api, rest)
-
-      {{:error, :shutting_down}, _} ->
-        send_json(conn, 503, %{error: "Service is shutting down"})
-
-      {{:error, :not_found}, _} ->
+    case resolve_api(conn, [org_slug, project_slug, slug]) do
+      {:error, :not_found} ->
         # project_slug may actually be the api_slug in the legacy 2-part format
         dispatch_legacy(conn, org_slug, project_slug, [slug | rest])
+
+      result ->
+        respond(conn, result, org_slug, slug, rest)
     end
   end
 
   # Legacy 2-part path: /api/:org_slug/:api_slug/*rest (backward compat)
-  defp dispatch_legacy(conn, org_slug, slug, rest) do
-    case {visible(conn, resolve_api(org_slug, slug)), rest} do
-      {{:ok, _mod, _meta, api}, [doc_path]}
-      when doc_path in @doc_paths ->
-        serve_docs(conn, api, org_slug, slug, doc_path)
+  defp dispatch_legacy(conn, org_slug, slug, rest),
+    do: respond(conn, resolve_api(conn, [org_slug, slug]), org_slug, slug, rest)
 
-      {{:ok, module, metadata, api}, _rest} ->
-        run_pipeline(conn, module, metadata, api, rest)
+  defp respond(conn, {:ok, _module, _metadata, api}, org_slug, slug, [doc_path])
+       when doc_path in @doc_paths,
+       do: serve_docs(conn, api, org_slug, slug, doc_path)
 
-      {{:error, :shutting_down}, _} ->
-        send_json(conn, 503, %{error: "Service is shutting down"})
+  defp respond(conn, {:ok, module, metadata, api}, _org_slug, _slug, rest),
+    do: run_pipeline(conn, module, metadata, api, rest)
 
-      {{:error, :not_found}, _} ->
-        send_json(conn, 404, %{error: "API not found"})
-    end
-  end
+  defp respond(conn, {:error, :shutting_down}, _org_slug, _slug, _rest),
+    do: send_json(conn, 503, %{error: "Service is shutting down"})
 
-  defp visible(conn, {:ok, _module, _metadata, api} = found) do
-    if DraftAccess.allowed?(conn, api), do: found, else: {:error, :not_found}
-  end
+  defp respond(conn, {:error, :not_found}, _org_slug, _slug, _rest),
+    do: send_json(conn, 404, %{error: "API not found"})
 
-  defp visible(_conn, error), do: error
+  defp respond(conn, {:error, :compilation_failed}, _org_slug, _slug, _rest),
+    do: send_json(conn, 500, %{error: "The code of this API does not compile"})
 
   defp serve_docs(conn, api, org_slug, slug, "docs") do
     ApiDocsPlug.serve_swagger_ui(conn, api, org_slug, slug)
@@ -173,151 +163,56 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouter do
     send_json(conn, 401, %{error: "API key has expired"})
   end
 
-  defp resolve_api(org_slug, project_slug, api_slug) do
-    case Registry.lookup_by_path(org_slug, project_slug, api_slug) do
-      {:ok, module, metadata} ->
-        api = load_api_struct(metadata.api_id)
-
-        if api do
-          {:ok, module, metadata, api}
-        else
-          {:error, :not_found}
-        end
-
-      {:error, :shutting_down} ->
-        {:error, :shutting_down}
-
-      {:error, :not_found} ->
-        compile_from_db(org_slug, project_slug, api_slug)
-    end
-  end
-
-  defp resolve_api(org_slug, slug) do
-    case Registry.lookup_by_path(org_slug, slug) do
-      {:ok, module, metadata} ->
-        api = load_api_struct(metadata.api_id)
-
-        if api do
-          {:ok, module, metadata, api}
-        else
-          {:error, :not_found}
-        end
-
-      {:error, :shutting_down} ->
-        {:error, :shutting_down}
-
-      {:error, :not_found} ->
-        compile_from_db(org_slug, slug)
-    end
-  end
-
-  defp load_api_struct(api_id) do
-    Blackboex.Repo.get(Blackboex.Apis.Api, api_id)
-  end
-
-  defp compile_from_db(org_slug, project_slug, api_slug) do
-    import Ecto.Query, warn: false
-
-    alias Blackboex.Apis.Api
-    alias Blackboex.Organizations.Organization
-    alias Blackboex.Projects.Project
-    alias Blackboex.Repo
-
-    with %Organization{id: org_id} <- Repo.get_by(Organization, slug: org_slug),
-         %Project{id: project_id} <-
-           Repo.get_by(Project, slug: project_slug, organization_id: org_id),
-         %Api{status: status} = api
-         when status in ["compiled", "published"] <-
-           Repo.get_by(Api, slug: api_slug, project_id: project_id),
-         source_files = Blackboex.Apis.list_source_files(api.id),
-         {:ok, module} <- Compiler.compile_files(api, source_files) do
-      metadata = %{
-        requires_auth: api.requires_auth,
-        visibility: api.visibility,
-        api_id: api.id
-      }
-
-      try do
-        Registry.register(api.id, module,
-          org_slug: org_slug,
-          project_slug: project_slug,
-          slug: api_slug,
-          requires_auth: api.requires_auth,
-          visibility: api.visibility
-        )
-      rescue
-        error ->
-          Logger.warning(
-            "Registry.register failed for #{org_slug}/#{project_slug}/#{api_slug}: #{Exception.message(error)}"
-          )
-
-          :ok
-      catch
-        :exit, reason ->
-          Logger.warning(
-            "Registry.register exited for #{org_slug}/#{project_slug}/#{api_slug}: #{inspect(reason)}"
-          )
-
-          :ok
-      end
-
-      Logger.info("Compiled API on-demand: #{org_slug}/#{project_slug}/#{api_slug}")
-      {:ok, module, metadata, api}
+  # `path` is `[org_slug, project_slug, api_slug]`, or `[org_slug, api_slug]` in the legacy format
+  defp resolve_api(conn, path) do
+    with %{} = api <- Apis.get_callable_api_by_path(path),
+         true <- DraftAccess.allowed?(conn, api) do
+      load(api)
     else
-      nil -> {:error, :not_found}
-      %{status: _} -> {:error, :not_found}
-      {:error, _reason} = err -> err
+      _missing_or_hidden -> {:error, :not_found}
     end
   end
 
-  defp compile_from_db(org_slug, api_slug) do
-    import Ecto.Query, warn: false
-
-    alias Blackboex.Apis.Api
-    alias Blackboex.Organizations.Organization
-    alias Blackboex.Repo
-
-    with %Organization{id: org_id} <- Repo.get_by(Organization, slug: org_slug),
-         %Api{status: status} = api when status in ["compiled", "published"] <-
-           Repo.get_by(Api, slug: api_slug, organization_id: org_id),
-         source_files = Blackboex.Apis.list_source_files(api.id),
-         {:ok, module} <- Compiler.compile_files(api, source_files) do
-      metadata = %{
-        requires_auth: api.requires_auth,
-        visibility: api.visibility,
-        api_id: api.id
-      }
-
-      try do
-        Registry.register(api.id, module,
-          org_slug: org_slug,
-          slug: api_slug,
-          requires_auth: api.requires_auth,
-          visibility: api.visibility
-        )
-      rescue
-        error ->
-          Logger.warning(
-            "Registry.register failed for #{org_slug}/#{api_slug}: #{Exception.message(error)}"
-          )
-
-          :ok
-      catch
-        :exit, reason ->
-          Logger.warning(
-            "Registry.register exited for #{org_slug}/#{api_slug}: #{inspect(reason)}"
-          )
-
-          :ok
-      end
-
-      Logger.info("Compiled API on-demand: #{org_slug}/#{api_slug}")
-      {:ok, module, metadata, api}
-    else
-      nil -> {:error, :not_found}
-      %{status: _} -> {:error, :not_found}
-      {:error, _reason} = err -> err
+  defp load(api) do
+    case Registry.lookup(api.id) do
+      {:ok, module, metadata} -> {:ok, module, metadata, api}
+      {:error, :not_found} -> compile(api)
+      {:error, :shutting_down} -> {:error, :shutting_down}
     end
+  end
+
+  defp compile(api) do
+    case Compiler.compile_files(api, Apis.list_source_files(api.id)) do
+      {:ok, module} ->
+        register(api, module)
+        Logger.info("Compiled API #{api.id} on demand")
+
+        metadata = %{
+          requires_auth: api.requires_auth,
+          visibility: api.visibility,
+          api_id: api.id
+        }
+
+        {:ok, module, metadata, api}
+
+      {:error, reason} ->
+        Logger.warning("API #{api.id} does not compile: #{inspect(reason)}")
+        {:error, :compilation_failed}
+    end
+  end
+
+  # The request goes on without the registry: the next one compiles again
+  defp register(api, module) do
+    Registry.register(api.id, module,
+      requires_auth: api.requires_auth,
+      visibility: api.visibility
+    )
+  rescue
+    error ->
+      Logger.warning("Registry.register failed for API #{api.id}: #{Exception.message(error)}")
+  catch
+    :exit, reason ->
+      Logger.warning("Registry.register exited for API #{api.id}: #{inspect(reason)}")
   end
 
   defp execute_module(conn, module, rest, env) do

@@ -17,13 +17,9 @@ defmodule BlackboexWeb.FlowLive.ExecutionGraphMergerTest do
   end
 
   defp edge(source, target, source_port \\ 0, target_port \\ 0) do
-    %{
-      "id" => "e_#{source}_#{source_port}_#{target}_#{target_port}",
-      "source" => source,
-      "source_port" => source_port,
-      "target" => target,
-      "target_port" => target_port
-    }
+    id = Enum.join(["e", source, source_port, target, target_port], "_")
+    ports = %{"source_port" => source_port, "target_port" => target_port}
+    Map.merge(ports, %{"id" => id, "source" => source, "target" => target})
   end
 
   defp exec_node(node_id, status, output, opts \\ []) do

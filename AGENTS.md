@@ -142,6 +142,13 @@ abstraction only to silence the tool.
 | Need | Use |
 |------|-----|
 | Slug of a schema | `Blackboex.Slug.put/3` |
+| Pattern of an `ilike` search | `Blackboex.SearchPattern.contains/1` |
+| API that a path calls | `Apis.get_callable_api_by_path/1`, `Apis.get_public_api_by_path/1` |
+| Proposal of an agent run | `ArtifactProposals.propose_for_run/3` |
+| Error of an agent that a person can read | `Agents.SingleCall.public_error/2` |
+| Plan review in the editors | `BlackboexWeb.Hooks.PlanReview` |
+| New chat and cancel in the editors | `BlackboexWeb.Helpers.AgentChat` |
+| Dashboard inside a settings page | `<.dashboard>` of `DashboardLive.Content` |
 | Parse, compile or run user code | `Blackboex.CodeGen.UserCode`, after `AstValidator` |
 | User message, LLM call or streamed block of an agent | `Agents.UserPrompt`, `Agents.SingleCall`, `Agents.FenceStream` |
 | Type and foreign key of what an agent works on | `Agents.Subject` |

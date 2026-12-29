@@ -8,14 +8,9 @@ defmodule Blackboex.PageAgent.ContentPipeline do
   prose that will be applied to the page's `content` field.
   """
 
-  require Logger
-
   alias Blackboex.Agents.SingleCall
-  alias Blackboex.LogSanitizer
   alias Blackboex.PageAgent.ContentParser
   alias Blackboex.PageAgent.Prompts
-
-  @llm_user_error "LLM request failed. Please try again."
 
   @type run_type :: :generate | :edit
 
@@ -40,18 +35,11 @@ defmodule Blackboex.PageAgent.ContentPipeline do
          {:ok, content} <- ContentParser.extract_content(body) do
       {:ok, Map.merge(usage, %{content: content, summary: ContentParser.extract_summary(body)})}
     else
-      {:error, :not_configured} ->
-        {:error, :not_configured}
-
       {:error, :no_content_block} ->
         {:error, "model response did not contain a markdown block"}
 
-      {:error, reason} when is_binary(reason) ->
-        {:error, reason}
-
       {:error, reason} ->
-        Logger.warning("PageAgent LLM failure: #{LogSanitizer.sanitize(reason)}")
-        {:error, @llm_user_error}
+        {:error, SingleCall.public_error("page_agent", reason)}
     end
   end
 end

@@ -72,6 +72,27 @@ defmodule Blackboex.ArtifactProposals.Proposals do
     end
   end
 
+  @doc "The proposal of a run. A run has only one, also when its job runs again."
+  @spec propose_for_run(subject(), struct(), map()) ::
+          {:ok, %{proposal_id: Ecto.UUID.t()}}
+          | {:error, Ecto.Changeset.t() | :run_not_found | :run_scope_mismatch}
+  def propose_for_run(subject, run, payload) do
+    attrs = %{
+      run_id: run.id,
+      created_by_id: run.user_id,
+      summary: run.trigger_message,
+      payload: payload
+    }
+
+    with nil <- get_proposal_by_run(subject.organization_id, run.id),
+         {:ok, proposal} <- create_proposal(subject, attrs) do
+      {:ok, %{proposal_id: proposal.id}}
+    else
+      %ArtifactProposal{id: id} -> {:ok, %{proposal_id: id}}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
   @spec get_proposal(Ecto.UUID.t(), Ecto.UUID.t()) :: ArtifactProposal.t() | nil
   def get_proposal(organization_id, proposal_id) do
     organization_id
@@ -343,8 +364,6 @@ defmodule Blackboex.ArtifactProposals.Proposals do
   defp maybe_register_runtime(_api, nil), do: :ok
 
   defp maybe_register_runtime(api, %{module: module, previous_module: previous_module}) do
-    api = Repo.preload(api, [:organization, :project])
-
     case register_runtime(api, module) do
       :ok ->
         unload_previous_module(previous_module, module)
@@ -355,14 +374,8 @@ defmodule Blackboex.ArtifactProposals.Proposals do
     end
   end
 
-  defp register_runtime(
-         %Api{organization: %{slug: org_slug}, project: %{slug: project_slug}} = api,
-         module
-       ) do
+  defp register_runtime(api, module) do
     Registry.register(api.id, module,
-      org_slug: org_slug,
-      project_slug: project_slug,
-      slug: api.slug,
       requires_auth: api.requires_auth,
       visibility: api.visibility
     )
@@ -374,28 +387,6 @@ defmodule Blackboex.ArtifactProposals.Proposals do
     :exit, reason ->
       Logger.warning("Artifact proposal runtime registration exited: #{inspect(reason)}")
       {:error, :runtime_registration_failed}
-  end
-
-  defp register_runtime(%Api{organization: %{slug: org_slug}} = api, module) do
-    Registry.register(api.id, module,
-      org_slug: org_slug,
-      slug: api.slug,
-      requires_auth: api.requires_auth,
-      visibility: api.visibility
-    )
-  rescue
-    error ->
-      Logger.warning("Artifact proposal runtime registration failed: #{inspect(error)}")
-      {:error, :runtime_registration_failed}
-  catch
-    :exit, reason ->
-      Logger.warning("Artifact proposal runtime registration exited: #{inspect(reason)}")
-      {:error, :runtime_registration_failed}
-  end
-
-  defp register_runtime(api, _module) do
-    Logger.warning("Artifact proposal runtime registration missing scope for API #{api.id}")
-    {:error, :runtime_registration_failed}
   end
 
   defp unload_previous_module(nil, _module), do: :ok

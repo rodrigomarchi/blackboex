@@ -89,6 +89,10 @@ update_file_content(ApiFile.t(), content, user_id) :: {:ok, ApiFile.t()} | {:err
 upsert_files(Api.t(), [map()], user_id) :: {:ok, [ApiFile.t()]} | {:error, ...}
 infer_file_type(path) :: "source" | "test" | "doc"
 
+# Lookup by path: [org_slug, project_slug, api_slug], or [org_slug, api_slug]
+get_callable_api_by_path(path) :: Api.t() | nil      # compiled or published
+get_public_api_by_path(path) :: Api.t() | nil        # published, with a public page
+
 # Creation (delegated to Apis.Creation)
 create_api(attrs) :: {:ok, Api.t()} | {:error, Ecto.Changeset.t() | :forbidden}
 create_api_with_files(attrs) :: {:ok, Api.t()} | {:error, ...}
@@ -104,7 +108,7 @@ Agent runs start in `Blackboex.Agent`, not here.
 ## Key Modules (Non-Sub-Context)
 
 ### `Apis.Registry`
-GenServer. ETS-backed O(1) lookups. `lookup/1` and `lookup_by_path/2` bypass GenServer (direct ETS reads). Writes go through `GenServer.call`. Recompiles all published APIs on startup from `source_code`.
+GenServer. ETS-backed O(1) lookups. `lookup/1` bypasses GenServer (direct ETS read). The database finds the API of a path: two projects can have the same slug. Writes go through `GenServer.call`. Recompiles all published APIs on startup from `source_code`.
 
 ### `Apis.Deployer`
 Zero-downtime hot-reload: `compile → smoke_test → register`. `rollback_deploy/3` recompiles from a version snapshot.

@@ -7,10 +7,11 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   use BlackboexWeb, :live_view
 
+  on_mount BlackboexWeb.Hooks.PlanReview
+
   require Logger
 
   alias Blackboex.AgentConversations
-  alias Blackboex.Agents.Engine
   alias Blackboex.Agents.Topics
   alias Blackboex.ArtifactProposals
   alias Blackboex.FlowAgent
@@ -20,7 +21,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
   alias Blackboex.Flows
   alias Blackboex.Flows.SampleInput
   alias Blackboex.LLM
-  alias Blackboex.Plans
   alias Blackboex.Policy
   alias Blackboex.Projects
   alias BlackboexWeb.FlowLive.EditHelpers
@@ -285,41 +285,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
       true ->
         dispatch_send_chat(socket, message)
     end
-  end
-
-  @impl true
-  def handle_event("toggle_plan_first", _params, socket) do
-    {:noreply, assign(socket, plan_first: not socket.assigns.plan_first)}
-  end
-
-  @impl true
-  def handle_event("approve_plan", _params, socket) do
-    case socket.assigns.pending_plan do
-      %{id: plan_id} ->
-        scope = socket.assigns.current_scope
-
-        case Engine.approve_and_execute(Plans.get_plan!(plan_id), scope, scope.user) do
-          {:ok, _approved, _job} ->
-            {:noreply, assign(socket, pending_plan: nil, plan_first: false, chat_loading: true)}
-
-          {:error, reason} ->
-            Logger.warning("Flow approve_and_execute failed: #{inspect(reason)}")
-            {:noreply, put_flash(socket, :error, "Could not start the build. Try again.")}
-        end
-
-      _ ->
-        {:noreply, socket}
-    end
-  end
-
-  @impl true
-  def handle_event("discard_plan", _params, socket) do
-    case socket.assigns.pending_plan do
-      %{id: plan_id} -> Plans.discard_plan(plan_id)
-      _ -> :ok
-    end
-
-    {:noreply, assign(socket, pending_plan: nil)}
   end
 
   @impl true

@@ -58,11 +58,10 @@ defmodule Blackboex.CodeGen.EndToEndTest do
       assert api.status == "compiled"
 
       # 4. Register
-      :ok = Registry.register(api.id, module, org_slug: org.slug, slug: api.slug)
+      :ok = Registry.register(api.id, module)
 
       # 5. Verify lookup works
       assert {:ok, ^module, _metadata} = Registry.lookup(api.id)
-      assert {:ok, ^module, _metadata} = Registry.lookup_by_path("e2eorg", "calculator")
 
       # 6. Execute via sandbox with a conn-like test
       conn =

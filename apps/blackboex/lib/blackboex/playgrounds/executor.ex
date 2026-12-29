@@ -136,9 +136,6 @@ defmodule Blackboex.Playgrounds.Executor do
     end
   end
 
-  # Tests trigger the timeout path with `:timer.sleep(:infinity)` and don't
-  # need the full 15-second production budget — they just need to verify the
-  # timeout branch fires.
   defp timeout_ms do
     Application.get_env(:blackboex, __MODULE__, [])
     |> Keyword.get(:timeout_ms, @timeout)

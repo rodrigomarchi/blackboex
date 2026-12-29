@@ -22,6 +22,11 @@ defmodule Blackboex.ArtifactProposals do
           | {:error, Ecto.Changeset.t() | :run_not_found | :run_scope_mismatch}
   defdelegate create_proposal(subject, attrs), to: Blackboex.ArtifactProposals.Proposals
 
+  @spec propose_for_run(subject(), struct(), map()) ::
+          {:ok, %{proposal_id: Ecto.UUID.t()}}
+          | {:error, Ecto.Changeset.t() | :run_not_found | :run_scope_mismatch}
+  defdelegate propose_for_run(subject, run, payload), to: Blackboex.ArtifactProposals.Proposals
+
   @spec get_proposal(Ecto.UUID.t(), Ecto.UUID.t()) :: ArtifactProposal.t() | nil
   defdelegate get_proposal(organization_id, proposal_id),
     to: Blackboex.ArtifactProposals.Proposals

@@ -6,6 +6,7 @@ defmodule Blackboex.Playgrounds.PlaygroundQueries do
   import Ecto.Query, warn: false
 
   alias Blackboex.Playgrounds.Playground
+  alias Blackboex.SearchPattern
 
   @spec list_for_project(Ecto.UUID.t()) :: Ecto.Query.t()
   def list_for_project(project_id) do
@@ -54,14 +55,7 @@ defmodule Blackboex.Playgrounds.PlaygroundQueries do
 
   @spec search(Ecto.Query.t(), String.t()) :: Ecto.Query.t()
   def search(query, term) do
-    like = "%#{sanitize_like(term)}%"
+    like = SearchPattern.contains(term)
     where(query, [p], ilike(p.name, ^like) or ilike(p.description, ^like))
-  end
-
-  defp sanitize_like(term) do
-    term
-    |> String.replace("\\", "\\\\")
-    |> String.replace("%", "\\%")
-    |> String.replace("_", "\\_")
   end
 end

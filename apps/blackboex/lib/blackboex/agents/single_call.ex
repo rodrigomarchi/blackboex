@@ -8,6 +8,7 @@ defmodule Blackboex.Agents.SingleCall do
 
   alias Blackboex.Agents.StreamManager
   alias Blackboex.LLM
+  alias Blackboex.LogSanitizer
 
   @llm_opts [
     :api_key,
@@ -53,6 +54,16 @@ defmodule Blackboex.Agents.SingleCall do
 
       {:ok, result.content, usage}
     end
+  end
+
+  @doc "What a person can read about a failure. The details go to the log."
+  @spec public_error(String.t(), term()) :: :not_configured | String.t()
+  def public_error(_operation, :not_configured), do: :not_configured
+  def public_error(_operation, reason) when is_binary(reason), do: reason
+
+  def public_error(operation, reason) do
+    Logger.warning("#{operation} LLM failure: #{LogSanitizer.sanitize(reason)}")
+    "LLM request failed. Please try again."
   end
 
   defp call(prompt, llm_opts, nil), do: LLM.generate_text(prompt, llm_opts)

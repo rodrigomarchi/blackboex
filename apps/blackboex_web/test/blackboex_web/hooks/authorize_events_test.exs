@@ -102,6 +102,16 @@ defmodule BlackboexWeb.Hooks.AuthorizeEventsTest do
       refute render_hook(lv, "update_content", %{value: "new"}) =~ "Not authorized."
     end
 
+    test "a viewer cannot approve or discard a plan", ctx do
+      page = page_fixture(%{user: ctx.user, org: ctx.org, project: ctx.project})
+      {:ok, lv, _html} = live(ctx.member_conn, ctx.project_path <> "/pages/#{page.slug}/edit")
+
+      for event <- ~w(approve_plan discard_plan) do
+        render_hook(lv, "lv:clear-flash", %{})
+        assert render_hook(lv, event, %{}) =~ "Not authorized."
+      end
+    end
+
     test "an editor cannot confirm the archiving of an API", ctx do
       {:ok, _} = Projects.update_project_member_role(ctx.project_membership, :editor)
       api = api_fixture(%{user: ctx.user, org: ctx.org, project: ctx.project})

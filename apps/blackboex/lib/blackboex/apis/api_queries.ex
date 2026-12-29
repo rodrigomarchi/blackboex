@@ -58,4 +58,30 @@ defmodule Blackboex.Apis.ApiQueries do
     |> Tenancy.scope_org(org_id)
     |> where([a], a.id == ^api_id)
   end
+
+  @doc """
+  The API that a path calls: `[org_slug, project_slug, api_slug]`, or `[org_slug, api_slug]`.
+  The short path can match more than one project: a published API comes first, then the oldest.
+  """
+  @spec by_path([String.t()]) :: Ecto.Query.t()
+  def by_path([org_slug, project_slug, api_slug]) do
+    from [project: p] in by_path([org_slug, api_slug]), where: p.slug == ^project_slug
+  end
+
+  def by_path([org_slug, api_slug]) do
+    from a in Api,
+      join: o in assoc(a, :organization),
+      join: p in assoc(a, :project),
+      as: :project,
+      where: o.slug == ^org_slug and a.slug == ^api_slug,
+      order_by: [desc: a.status == "published", asc: a.inserted_at],
+      limit: 1,
+      preload: [organization: o, project: p]
+  end
+
+  @spec callable(Ecto.Query.t()) :: Ecto.Query.t()
+  def callable(query), do: where(query, [a], a.status in ["compiled", "published"])
+
+  @spec public(Ecto.Query.t()) :: Ecto.Query.t()
+  def public(query), do: where(query, [a], a.status == "published" and a.visibility == "public")
 end

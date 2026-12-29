@@ -8,12 +8,11 @@ defmodule Blackboex.Agent.Session.SchemaRegistration do
   alias Blackboex.Apis
   alias Blackboex.CodeGen
   alias Blackboex.CodeGen.Compiler
-  alias Blackboex.Organizations
 
   @spec register_and_extract_schema(String.t(), String.t()) :: :ok
   def register_and_extract_schema(api_id, org_id) do
     api = Apis.get_api(org_id, api_id)
-    do_register_module(api, org_id)
+    do_register_module(api)
   rescue
     e ->
       Logger.error(
@@ -23,26 +22,24 @@ defmodule Blackboex.Agent.Session.SchemaRegistration do
       :ok
   end
 
-  @spec do_register_module(Blackboex.Apis.Api.t() | nil, String.t()) :: :ok
-  def do_register_module(nil, _org_id), do: :ok
+  @spec do_register_module(Blackboex.Apis.Api.t() | nil) :: :ok
+  def do_register_module(nil), do: :ok
 
-  def do_register_module(api, org_id) do
+  def do_register_module(api) do
     source_files = Apis.get_source_for_compilation(api.id)
 
     if source_files == [] do
       :ok
     else
-      compile_and_register(api, source_files, org_id)
+      compile_and_register(api, source_files)
     end
   end
 
-  @spec compile_and_register(Blackboex.Apis.Api.t(), [map()], String.t()) :: :ok
-  def compile_and_register(api, source_files, org_id) do
+  @spec compile_and_register(Blackboex.Apis.Api.t(), [map()]) :: :ok
+  def compile_and_register(api, source_files) do
     case Compiler.compile_files(api, source_files) do
       {:ok, module} ->
-        org = Organizations.get_organization(org_id)
-        org_slug = if(org, do: org.slug, else: "")
-        Apis.Registry.register(api.id, module, org_slug: org_slug, slug: api.slug)
+        Apis.Registry.register(api.id, module)
         schema_attrs = extract_schema_attrs(module)
         Apis.update_api(api, Map.merge(%{status: "compiled"}, schema_attrs))
         :ok

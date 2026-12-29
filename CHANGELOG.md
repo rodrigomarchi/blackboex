@@ -53,6 +53,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- `/api/:org/:api` works when two projects of the organization have an API with the same name:
+  the published one answers, and a draft can no longer take its place
+- An API that does not compile answers with a clear error
 - The names of the tests that users write no longer use up memory that the server never frees
 - A flow that waits for a webhook works when it runs in the background, and a repeated job no
   longer starts it again

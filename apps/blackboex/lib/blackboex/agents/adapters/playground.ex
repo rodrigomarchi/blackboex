@@ -55,29 +55,12 @@ defmodule Blackboex.Agents.Adapters.Playground do
   @impl true
   def apply_result(run, %{code: code}) do
     case load_subject(run) do
-      nil -> {:error, :playground_not_found}
-      %Playground{} = playground -> upsert_proposal_for_run(playground, run, code)
-    end
-  end
+      nil ->
+        {:error, :playground_not_found}
 
-  defp upsert_proposal_for_run(playground, run, code) do
-    case ArtifactProposals.get_proposal_by_run(playground.organization_id, run.id) do
-      nil -> create_proposal(playground, run, code)
-      proposal -> {:ok, %{proposal_id: proposal.id}}
-    end
-  end
-
-  defp create_proposal(playground, run, code) do
-    attrs = %{
-      run_id: run.id,
-      created_by_id: run.user_id,
-      summary: run.trigger_message,
-      payload: %{"code" => code, "code_before" => run.input["code_before"] || ""}
-    }
-
-    case ArtifactProposals.create_proposal(playground, attrs) do
-      {:ok, proposal} -> {:ok, %{proposal_id: proposal.id}}
-      {:error, reason} -> {:error, reason}
+      %Playground{} = playground ->
+        payload = %{"code" => code, "code_before" => run.input["code_before"] || ""}
+        ArtifactProposals.propose_for_run(playground, run, payload)
     end
   end
 

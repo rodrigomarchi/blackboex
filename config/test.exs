@@ -72,10 +72,6 @@ config :blackboex, Blackboex.Apis.Registry,
   drain_timeout_ms: 200,
   drain_poll_ms: 25
 
-# Playgrounds.Executor: shorten the sandbox execution timeout so the timeout
-# happy-path test doesn't sit idle for 15 seconds.
-config :blackboex, Blackboex.Playgrounds.Executor, timeout_ms: 50
-
 # Sample workspaces are expensive to materialize and most tests only need the
 # default project/membership. Tests that exercise sample sync pass
 # `materialize: true` explicitly.

@@ -8,8 +8,7 @@ defmodule BlackboexWeb.OrgSettingsLive do
   use BlackboexWeb, :live_view
 
   import BlackboexWeb.Components.UI.SectionHeading
-  import BlackboexWeb.Components.Shared.DashboardNav
-  import BlackboexWeb.DashboardLive.Content
+  import BlackboexWeb.DashboardLive.Content, only: [dashboard: 1]
 
   alias Blackboex.Organizations
   alias BlackboexWeb.DashboardLive.Loader
@@ -79,21 +78,15 @@ defmodule BlackboexWeb.OrgSettingsLive do
     <.page>
       <.org_settings_tabs current_scope={@current_scope} active={tab_active(@live_action)} />
 
-      <%= if @live_action in [:dashboard, :apis, :flows, :llm, :usage] do %>
-        <.dashboard_nav active={nav_key(@live_action)} base_path={@base_path} />
-        <%= if @live_action == :dashboard do %>
-          <.overview_content summary={@summary} />
-        <% end %>
-        <%= if @live_action == :apis do %>
-          <.apis_content metrics={@metrics} period={@period} base_path={@base_path} />
-        <% end %>
-        <%= if @live_action == :flows do %>
-          <.flows_content metrics={@metrics} period={@period} base_path={@base_path} />
-        <% end %>
-        <%= if @live_action == :llm do %>
-          <.llm_content metrics={@metrics} series={@series} period={@period} base_path={@base_path} />
-        <% end %>
-      <% end %>
+      <.dashboard
+        :if={@live_action != :general}
+        tab={@live_action}
+        base_path={@base_path}
+        period={@period}
+        summary={@summary}
+        metrics={@metrics}
+        series={@series}
+      />
 
       <%= if @live_action == :general do %>
         <div class="max-w-lg space-y-4">
@@ -119,13 +112,9 @@ defmodule BlackboexWeb.OrgSettingsLive do
     """
   end
 
-  defp tab_active(action) when action in [:dashboard, :apis, :flows, :llm],
-    do: "dashboard"
+  defp tab_active(action) when action in @dashboard_actions, do: "dashboard"
 
   defp tab_active(:general), do: "general"
-
-  defp nav_key(:dashboard), do: :overview
-  defp nav_key(action), do: action
 
   @doc """
   Shared tab navigation for org settings pages.

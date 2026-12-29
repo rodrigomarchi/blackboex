@@ -5,6 +5,8 @@ defmodule BlackboexWeb.PageLive.Edit do
   """
   use BlackboexWeb, :live_view
 
+  on_mount BlackboexWeb.Hooks.PlanReview
+
   require Logger
 
   import BlackboexWeb.Components.Badge
@@ -14,13 +16,11 @@ defmodule BlackboexWeb.PageLive.Edit do
   import BlackboexWeb.Components.Shared.TiptapEditorField
 
   alias Blackboex.AgentConversations
-  alias Blackboex.Agents.Engine
   alias Blackboex.Agents.Topics
   alias Blackboex.ArtifactProposals
   alias Blackboex.LLM
   alias Blackboex.PageAgent
   alias Blackboex.Pages
-  alias Blackboex.Plans
   alias BlackboexWeb.Helpers.AgentChat
 
   @max_chat_messages 200
@@ -250,41 +250,6 @@ defmodule BlackboexWeb.PageLive.Edit do
   end
 
   @impl true
-  def handle_event("toggle_plan_first", _params, socket) do
-    {:noreply, assign(socket, plan_first: not socket.assigns.plan_first)}
-  end
-
-  @impl true
-  def handle_event("approve_plan", _params, socket) do
-    case socket.assigns.pending_plan do
-      %{id: plan_id} ->
-        scope = socket.assigns.current_scope
-
-        case Engine.approve_and_execute(Plans.get_plan!(plan_id), scope, scope.user) do
-          {:ok, _approved, _job} ->
-            {:noreply, assign(socket, pending_plan: nil, plan_first: false, chat_loading: true)}
-
-          {:error, reason} ->
-            Logger.warning("Page approve_and_execute failed: #{inspect(reason)}")
-            {:noreply, put_flash(socket, :error, "Could not start the build. Try again.")}
-        end
-
-      _ ->
-        {:noreply, socket}
-    end
-  end
-
-  @impl true
-  def handle_event("discard_plan", _params, socket) do
-    case socket.assigns.pending_plan do
-      %{id: plan_id} -> Plans.discard_plan(plan_id)
-      _ -> :ok
-    end
-
-    {:noreply, assign(socket, pending_plan: nil)}
-  end
-
-  @impl true
   def handle_event("accept_proposal", _params, socket) do
     case socket.assigns.pending_proposal do
       %{proposal_id: proposal_id} ->
@@ -336,51 +301,12 @@ defmodule BlackboexWeb.PageLive.Edit do
 
   @impl true
   def handle_event("new_chat", _params, socket) do
-    if socket.assigns.chat_loading do
-      {:noreply,
-       put_flash(socket, :error, "Wait for the agent response before starting a new chat.")}
-    else
-      page = socket.assigns.page
-
-      case AgentConversations.start_new_conversation(page_subject(page)) do
-        {:ok, _new_conv} ->
-          {:noreply,
-           socket
-           |> assign(chat_messages: [], chat_input: "", current_stream: nil, current_run_id: nil)
-           |> put_flash(:info, "New chat started.")}
-
-        {:error, reason} ->
-          Logger.warning("AgentConversations.start_new_conversation failed: #{inspect(reason)}")
-          {:noreply, put_flash(socket, :error, "Could not start a new chat.")}
-      end
-    end
+    {:noreply, AgentChat.new_chat(socket, page_subject(socket.assigns.page))}
   end
 
   @impl true
   def handle_event("cancel_chat", _params, socket) do
-    case AgentChat.cancel_run(socket.assigns.current_run_id) do
-      {:ok, _run} ->
-        AgentChat.cancel_slow_timer(socket)
-        AgentChat.unsubscribe_run(socket.assigns.current_run_id)
-
-        {:noreply,
-         socket
-         |> assign_cancelled_chat()
-         |> put_flash(:info, "Agent run canceled.")}
-
-      {:error, :terminal_run} ->
-        AgentChat.cancel_slow_timer(socket)
-        AgentChat.unsubscribe_run(socket.assigns.current_run_id)
-
-        {:noreply,
-         socket
-         |> AgentChat.finish()
-         |> put_flash(:info, "Agent run already finished.")}
-
-      {:error, reason} ->
-        Logger.warning("PageConversations.cancel_run failed: #{inspect(reason)}")
-        {:noreply, put_flash(socket, :error, "Could not cancel the agent run.")}
-    end
+    {:noreply, socket |> AgentChat.cancel_chat() |> update(:chat_messages, &cap_messages/1)}
   end
 
   # ── AI Agent PubSub ────────────────────────────────────────
@@ -576,18 +502,6 @@ defmodule BlackboexWeb.PageLive.Edit do
 
   defp page_with_pending_payload(page, proposal),
     do: %{page | content: proposal.payload["content"]}
-
-  defp assign_cancelled_chat(socket) do
-    canceled_msg = %{role: "system", content: "Agent run canceled."}
-
-    assign(socket,
-      chat_loading: false,
-      chat_slow_timer: nil,
-      current_run_id: nil,
-      current_stream: nil,
-      chat_messages: cap_messages(socket.assigns.chat_messages ++ [canceled_msg])
-    )
-  end
 
   defp dispatch_send_chat(socket, message) do
     opts = if socket.assigns.plan_first, do: [mode: :plan], else: []

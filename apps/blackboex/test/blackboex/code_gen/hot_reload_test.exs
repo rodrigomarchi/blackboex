@@ -43,7 +43,7 @@ defmodule Blackboex.CodeGen.HotReloadTest do
       # Compile v1
       source_v1 = Apis.get_source_for_compilation(api.id) |> Enum.map_join("\n\n", & &1.content)
       {:ok, module} = Compiler.compile(api, source_v1)
-      Registry.register(api.id, module, org_slug: org.slug, slug: api.slug)
+      Registry.register(api.id, module)
 
       # Verify v1 behavior
       conn =

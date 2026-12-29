@@ -294,11 +294,10 @@ Applied to `compiled` and non-published APIs — IP only, no API-key or global l
 - Tries `[org_slug, project_slug, slug | rest]` first, then the legacy `[org_slug, slug | rest]`. Any other shape returns HTTP 404.
 - Doc paths (`docs`, `openapi.json`, `openapi.yaml`) are intercepted before the execution pipeline and served by `ApiDocsPlug`.
 
-**API resolution (`resolve_api/3`, or `resolve_api/2` for legacy paths):**
-1. Attempts hot lookup via `Blackboex.Apis.Registry.lookup_by_path/3` or `/2` (ETS).
-2. On `:not_found`, falls back to compiling from the database: loads the org, project and API from PostgreSQL, compiles the source code via `CodeGen.Compiler`, registers the module in the Registry, and proceeds.
-3. Only APIs with `status in ["compiled", "published"]` are served. Draft or archived APIs return 404.
-   Compiled APIs, docs included, also return 404 to anyone that `DraftAccess` refuses.
+**API resolution (`resolve_api/2`):**
+1. `Apis.get_callable_api_by_path/1` finds the API: `status in ["compiled", "published"]`, others return 404. When the short path matches several projects, a published API comes first, then the oldest.
+2. `DraftAccess` refuses compiled APIs, docs included, with the same 404. This is before any compilation.
+3. `Apis.Registry.lookup/1` returns the module. If it is not loaded, the router compiles the source and registers it. Code that does not compile answers HTTP 500.
 4. If Registry is shutting down: HTTP 503.
 
 **Internal pipeline (run in order via `with/1`):**

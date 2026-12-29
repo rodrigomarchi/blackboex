@@ -49,8 +49,6 @@ defmodule BlackboexWeb.Plugs.ApiDocsPlugTest do
     {:ok, api} = Apis.update_api(api, %{status: "published", visibility: visibility})
 
     Registry.register(api.id, module,
-      org_slug: org.slug,
-      slug: api.slug,
       requires_auth: api.requires_auth,
       visibility: visibility
     )
@@ -99,10 +97,7 @@ defmodule BlackboexWeb.Plugs.ApiDocsPlugTest do
       {:ok, module} = Compiler.compile(api, draft_source)
       {:ok, _api} = Apis.update_api(api, %{status: "compiled"})
 
-      Registry.register(api.id, module,
-        org_slug: org.slug,
-        slug: api.slug
-      )
+      Registry.register(api.id, module)
 
       on_exit(fn -> Compiler.unload(module) end)
 
@@ -172,8 +167,6 @@ defmodule BlackboexWeb.Plugs.ApiDocsPlugTest do
       {:ok, _api} = Apis.update_api(api, %{status: "published", visibility: "public"})
 
       Registry.register(api.id, module,
-        org_slug: org.slug,
-        slug: api.slug,
         requires_auth: false,
         visibility: "public"
       )

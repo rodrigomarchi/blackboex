@@ -9,7 +9,34 @@ defmodule BlackboexWeb.DashboardLive.Content do
 
   import BlackboexWeb.Components.Shared.StatCard
 
+  import BlackboexWeb.Components.Shared.DashboardNav
+
   @valid_periods ~w(24h 7d 30d)
+
+  @doc "The tab of the dashboard that `DashboardLive.Loader` loaded, with the navigation."
+  attr :tab, :atom, required: true, values: [:dashboard, :apis, :flows, :llm]
+  attr :base_path, :string, required: true
+  attr :period, :string, required: true
+  attr :summary, :map, default: nil
+  attr :metrics, :map, default: nil
+  attr :series, :list, default: []
+
+  @spec dashboard(map()) :: Phoenix.LiveView.Rendered.t()
+  def dashboard(assigns) do
+    ~H"""
+    <.dashboard_nav active={if @tab == :dashboard, do: :overview, else: @tab} base_path={@base_path} />
+    <%= case @tab do %>
+      <% :dashboard -> %>
+        <.overview_content summary={@summary} />
+      <% :apis -> %>
+        <.apis_content metrics={@metrics} period={@period} base_path={@base_path} />
+      <% :flows -> %>
+        <.flows_content metrics={@metrics} period={@period} base_path={@base_path} />
+      <% :llm -> %>
+        <.llm_content metrics={@metrics} series={@series} period={@period} base_path={@base_path} />
+    <% end %>
+    """
+  end
 
   attr :summary, :map, required: true
 
@@ -361,116 +388,6 @@ defmodule BlackboexWeb.DashboardLive.Content do
     """
   end
 
-  attr :metrics, :map, required: true
-  attr :period, :string, required: true
-  attr :base_path, :string, required: true
-
-  @spec usage_content(map()) :: Phoenix.LiveView.Rendered.t()
-  def usage_content(assigns) do
-    assigns = assign(assigns, :valid_periods, @valid_periods)
-
-    ~H"""
-    <div class="flex items-center gap-2">
-      <span class="text-xs font-medium uppercase tracking-wide text-muted-foreground">Period</span>
-      <nav
-        class="inline-flex h-9 items-center justify-center rounded-md bg-muted p-1 text-muted-foreground"
-        aria-label="Period"
-      >
-        <.link
-          :for={p <- @valid_periods}
-          patch={"#{@base_path}/usage?period=#{p}"}
-          class={[
-            "inline-flex items-center justify-center rounded-sm px-3 py-1 text-xs font-medium transition-all",
-            if(@period == p,
-              do: "bg-background text-foreground shadow-sm",
-              else: "hover:bg-background/50"
-            )
-          ]}
-        >
-          {p}
-        </.link>
-      </nav>
-    </div>
-
-    <.stat_grid cols="4">
-      <.stat_card
-        label="API invocations"
-        value={@metrics.totals.api_invocations}
-        icon="hero-bolt"
-        icon_class="text-accent-emerald"
-      />
-      <.stat_card
-        label="LLM generations"
-        value={@metrics.totals.llm_generations}
-        icon="hero-sparkles"
-        icon_class="text-accent-violet"
-      />
-      <.stat_card
-        label="Tokens (in / out)"
-        value={format_token_pair(@metrics.totals)}
-        icon="hero-square-3-stack-3d"
-        icon_class="text-accent-amber"
-      />
-      <.stat_card
-        label="LLM cost"
-        value={format_cost(@metrics.totals.llm_cost_cents)}
-        icon="hero-currency-dollar"
-        icon_class="text-accent-emerald"
-      />
-    </.stat_grid>
-
-    <section class="rounded-lg border bg-card p-4 shadow-sm">
-      <h2 class="text-sm font-semibold mb-3">Daily series</h2>
-      <%= if @metrics.daily_series == [] do %>
-        <p class="text-sm text-muted-foreground">No usage in this period.</p>
-      <% else %>
-        <table class="w-full text-sm">
-          <thead>
-            <tr class="text-left text-xs uppercase text-muted-foreground border-b">
-              <th class="py-2 font-medium">Date</th>
-              <th class="py-2 font-medium text-right">Invocations</th>
-              <th class="py-2 font-medium text-right">Generations</th>
-              <th class="py-2 font-medium text-right">Tokens</th>
-              <th class="py-2 font-medium text-right">Cost</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y">
-            <tr :for={row <- @metrics.daily_series}>
-              <td class="py-2 font-mono text-xs">{format_date(row.date)}</td>
-              <td class="py-2 text-right tabular-nums">{row.api_invocations}</td>
-              <td class="py-2 text-right tabular-nums">{row.llm_generations}</td>
-              <td class="py-2 text-right tabular-nums">{row.tokens_input + row.tokens_output}</td>
-              <td class="py-2 text-right tabular-nums">{format_cost(row.llm_cost_cents)}</td>
-            </tr>
-          </tbody>
-        </table>
-      <% end %>
-    </section>
-
-    <section class="rounded-lg border bg-card p-4 shadow-sm">
-      <h2 class="text-sm font-semibold mb-3">By event type</h2>
-      <%= if @metrics.by_event_type == [] do %>
-        <p class="text-sm text-muted-foreground">No events recorded in this period.</p>
-      <% else %>
-        <table class="w-full text-sm">
-          <thead>
-            <tr class="text-left text-xs uppercase text-muted-foreground border-b">
-              <th class="py-2 font-medium">Event type</th>
-              <th class="py-2 font-medium text-right">Count</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y">
-            <tr :for={row <- @metrics.by_event_type}>
-              <td class="py-2 font-mono text-xs">{row.event_type}</td>
-              <td class="py-2 text-right tabular-nums">{row.count}</td>
-            </tr>
-          </tbody>
-        </table>
-      <% end %>
-    </section>
-    """
-  end
-
   defp status_badge_class(code) when is_integer(code) and code >= 500,
     do: "bg-destructive/15 text-destructive"
 
@@ -518,12 +435,4 @@ defmodule BlackboexWeb.DashboardLive.Content do
 
   defp avg_cost_cents(_cost, 0), do: 0
   defp avg_cost_cents(cost, generations), do: div(cost, generations)
-
-  defp format_token_pair(%{tokens_input: input, tokens_output: output}),
-    do: "#{input} / #{output}"
-
-  defp format_cost(cents) when is_integer(cents),
-    do: "$" <> :erlang.float_to_binary(cents / 100, decimals: 2)
-
-  defp format_date(%Date{} = date), do: Calendar.strftime(date, "%b %d")
 end

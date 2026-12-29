@@ -6,6 +6,7 @@ defmodule Blackboex.Pages.PageQueries do
   import Ecto.Query, warn: false
 
   alias Blackboex.Pages.Page
+  alias Blackboex.SearchPattern
 
   @spec list_for_project(Ecto.UUID.t()) :: Ecto.Query.t()
   def list_for_project(project_id) do
@@ -55,7 +56,7 @@ defmodule Blackboex.Pages.PageQueries do
 
   @spec search(Ecto.Query.t(), String.t()) :: Ecto.Query.t()
   def search(query, term) do
-    like = "%#{sanitize_like(term)}%"
+    like = SearchPattern.contains(term)
     where(query, [p], ilike(p.title, ^like) or ilike(p.content, ^like))
   end
 
@@ -95,12 +96,5 @@ defmodule Blackboex.Pages.PageQueries do
     Page
     |> where([p], p.id == ^page_id)
     |> select([p], {p.id, p.parent_id})
-  end
-
-  defp sanitize_like(term) do
-    term
-    |> String.replace("\\", "\\\\")
-    |> String.replace("%", "\\%")
-    |> String.replace("_", "\\_")
   end
 end

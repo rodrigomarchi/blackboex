@@ -95,10 +95,9 @@ Resume callbacks must include `execution_id` so the exact halted run is resumed.
 | `show_project/2` | GET | `/p/:org_slug/:project_slug/:api_slug` | None (public) |
 | `show/2` | GET | `/p/:org_slug/:api_slug` (legacy) | None (public) |
 
-Serves public documentation for a published API. Uses a `with` chain:
-1. Look up `Organization` by `org_slug` (and the project by `project_slug`, in `show_project/2`).
-2. Look up `Api` by `api_slug` + `organization_id` with `status: "published"` and `visibility: "public"` enforced in the query pattern match.
-3. On any miss → render `ErrorHTML` with status 404 (prevents leaking existence of unpublished/private APIs).
+Serves public documentation for a published API:
+1. `Apis.get_public_api_by_path/1` finds the API: published, with `visibility: "public"`.
+2. On a miss → render `ErrorHTML` with status 404 (prevents leaking existence of unpublished/private APIs).
 
 The "Public page" setting of the publish tab changes `visibility` and shows the link.
 

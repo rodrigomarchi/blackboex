@@ -27,8 +27,11 @@ defmodule Blackboex.Playgrounds.ExecutorTest do
     end
 
     test "handles timeout" do
-      assert {:error, msg} = Executor.execute(":timer.sleep(:infinity)")
-      assert msg =~ "timed out" or msg =~ "Execution"
+      Application.put_env(:blackboex, Executor, timeout_ms: 50)
+      on_exit(fn -> Application.delete_env(:blackboex, Executor) end)
+
+      assert Executor.execute("Enum.each(Stream.cycle([1]), & &1)") ==
+               {:error, "Execution timed out after 50ms"}
     end
   end
 

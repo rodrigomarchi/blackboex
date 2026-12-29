@@ -48,8 +48,6 @@ defmodule Blackboex.Apis.TemplateE2ETest do
 
     # Register in Registry so DynamicApiRouter can find it
     Registry.register(api.id, module,
-      org_slug: org.slug,
-      slug: api.slug,
       requires_auth: api.requires_auth,
       visibility: api.visibility
     )
@@ -161,8 +159,6 @@ defmodule Blackboex.Apis.TemplateE2ETest do
 
         # 5. PUBLISH — register in Registry
         Registry.register(api.id, module,
-          org_slug: org.slug,
-          slug: api.slug,
           requires_auth: api.requires_auth,
           visibility: api.visibility
         )

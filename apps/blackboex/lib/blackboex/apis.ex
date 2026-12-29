@@ -71,6 +71,16 @@ defmodule Blackboex.Apis do
     org_id |> ApiQueries.by_org_and_id_only(api_id) |> Repo.one()
   end
 
+  @doc "The API that a path calls, compiled or published. See `ApiQueries.by_path/1`."
+  @spec get_callable_api_by_path([String.t()]) :: Api.t() | nil
+  def get_callable_api_by_path(path),
+    do: path |> ApiQueries.by_path() |> ApiQueries.callable() |> Repo.one()
+
+  @doc "The API of a public page, by the slugs of its path."
+  @spec get_public_api_by_path([String.t()]) :: Api.t() | nil
+  def get_public_api_by_path(path),
+    do: path |> ApiQueries.by_path() |> ApiQueries.public() |> Repo.one()
+
   @spec update_api(Api.t(), map()) :: {:ok, Api.t()} | {:error, Ecto.Changeset.t()}
   def update_api(%Api{} = api, attrs) do
     api

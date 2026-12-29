@@ -26,7 +26,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterHttpTest do
     api = api_fixture(%{user: user, org: org})
     {:ok, module} = Compiler.compile(api, source)
     {:ok, api} = Apis.update_api(api, %{status: "published", requires_auth: false})
-    Registry.register(api.id, module, org_slug: org.slug, slug: api.slug, requires_auth: false)
+    Registry.register(api.id, module, requires_auth: false)
     on_exit(fn -> Compiler.unload(module) end)
     api
   end

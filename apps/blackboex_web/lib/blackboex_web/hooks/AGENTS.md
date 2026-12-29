@@ -4,7 +4,7 @@
 
 `on_mount` hooks are called once per LiveView mount (and once per live navigation between views within the same `live_session`). They run before `mount/3` on the LiveView itself, in the order declared in the `live_session` block. Each hook receives `(action, params, session, socket)` and must return either `{:cont, socket}` to continue mounting or `{:halt, socket}` to abort (e.g. redirect).
 
-Except `ConfirmDialog`, the hooks in this directory are registered exclusively via `live_session ... on_mount: [...]` in `router.ex`. Never call them directly from a LiveView's `mount/3`.
+Except `ConfirmDialog` and `PlanReview`, the hooks in this directory are registered exclusively via `live_session ... on_mount: [...]` in `router.ex`. Never call them directly from a LiveView's `mount/3`.
 
 ---
 
@@ -57,13 +57,21 @@ Except `ConfirmDialog`, the hooks in this directory are registered exclusively v
 
 ---
 
+### `PlanReview` (`hooks/plan_review.ex`)
+
+**Purpose:** Handles `toggle_plan_first`, `approve_plan` and `discard_plan` in the API, flow, page and playground editors. The hooks of the router run first, so `AuthorizeEvents` checks the policy before it.
+
+**Use when:** A LiveView renders `<.plan_review_card>`. Register it in the LiveView itself: `on_mount BlackboexWeb.Hooks.PlanReview`. Assigns: `:pending_plan`, `:plan_first`, `:chat_loading`.
+
+---
+
 ### `ConfirmDialog` (`hooks/confirm_dialog.ex`)
 
 **Purpose:** Asks before an action runs. Handles `request_confirm` and `dismiss_confirm`, and closes the dialog when the confirmed event arrives.
 
 **Sets assigns:** `confirm` — the open dialog, or `nil`.
 
-**Use when:** A LiveView renders `<.confirm_dialog>`. This is the one hook registered in the LiveView itself: `on_mount {BlackboexWeb.Hooks.ConfirmDialog, Module}`, where `Module` implements `build_confirm/2`.
+**Use when:** A LiveView renders `<.confirm_dialog>`. Register it in the LiveView itself: `on_mount {BlackboexWeb.Hooks.ConfirmDialog, Module}`, where `Module` implements `build_confirm/2`.
 
 **Notes:** The confirm button sends the real event (e.g. `"delete"`), so `AuthorizeEvents` checks it like any other event.
 

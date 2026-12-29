@@ -51,10 +51,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
     {:ok, module} = Compiler.compile(api, source_code)
     {:ok, api} = Apis.update_api(api, %{status: "compiled"})
 
-    Registry.register(api.id, module,
-      org_slug: org.slug,
-      slug: api.slug
-    )
+    Registry.register(api.id, module)
 
     on_exit(fn -> Compiler.unload(module) end)
 
@@ -479,11 +476,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       {:ok, module} = Compiler.compile(api, source_code)
       {:ok, api} = Apis.update_api(api, %{status: "published"})
 
-      Registry.register(api.id, module,
-        org_slug: org.slug,
-        slug: api.slug,
-        requires_auth: api.requires_auth
-      )
+      Registry.register(api.id, module, requires_auth: api.requires_auth)
 
       on_exit(fn -> Compiler.unload(module) end)
       api
@@ -524,7 +517,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       {api, module} = create_and_compile_api(org, user, %{slug: "limited", name: "Limited"})
       {:ok, api} = Apis.update_api(api, %{status: "published", requires_auth: true})
 
-      Registry.register(api.id, module, org_slug: org.slug, slug: api.slug, requires_auth: true)
+      Registry.register(api.id, module, requires_auth: true)
       {plain_key, _api_key} = api_key_fixture(api, %{rate_limit: 1})
 
       call = fn ->
@@ -672,7 +665,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       assert invoke_api(build_conn(), "/api/#{org.slug}/#{api.slug}") == %{"version" => 2}
 
       project = Blackboex.Projects.get_default_project(org.id)
-      assert {:ok, _module, _metadata} = Registry.lookup_by_path(org.slug, project.slug, api.slug)
+      assert {:ok, _module, _metadata} = Registry.lookup(api.id)
 
       assert invoke_api(build_conn(), "/api/#{org.slug}/#{project.slug}/#{api.slug}") == %{
                "version" => 2
@@ -836,7 +829,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
           }
         ])
 
-      Registry.register(api.id, module, org_slug: org.slug, slug: api.slug)
+      Registry.register(api.id, module)
       assert json_response(call_api(conn, "calculator"), 200) == %{"size" => 18}
     end
 
@@ -887,10 +880,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       # Re-register with project_slug so the triple-key lookup works
       Registry.register(
         api.id,
-        module,
-        org_slug: org.slug,
-        project_slug: project.slug,
-        slug: api.slug
+        module
       )
 
       conn =
@@ -922,6 +912,51 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
         |> post("/api/#{org.slug}/#{project.slug}/nonexistent-api", Jason.encode!(%{}))
 
       assert json_response(conn, 404) == %{"error" => "API not found"}
+    end
+  end
+
+  describe "APIs with problems" do
+    test "a published API that does not compile answers 500", %{conn: conn, org: org, user: user} do
+      {api, _module} = create_and_compile_api(org, user)
+      {:ok, _} = Apis.update_api(api, %{status: "published", requires_auth: false})
+
+      Apis.upsert_files(api, [
+        %{path: "/src/handler.ex", content: "def handle(", file_type: "source"}
+      ])
+
+      Registry.clear()
+      conn = get(conn, "/api/#{org.slug}/#{api.slug}")
+
+      assert %{"error" => "The code of this API does not compile"} = json_response(conn, 500)
+    end
+
+    test "the short path calls the published API when a draft of another project has its name", %{
+      org: org,
+      user: user
+    } do
+      {api, _module} = create_and_compile_api(org, user)
+      {:ok, _} = Apis.update_api(api, %{status: "published", requires_auth: false})
+
+      other = project_fixture(%{user: user, org: org})
+      draft = api_fixture(%{user: user, org: org, project: other, slug: api.slug})
+
+      Apis.upsert_files(draft, [
+        %{
+          path: "/src/handler.ex",
+          content: "def handle(_), do: %{draft: true}",
+          file_type: "source"
+        }
+      ])
+
+      {:ok, draft} = Apis.update_api(draft, %{status: "compiled"})
+
+      # The member runs the draft, which loads it after the published API
+      member = log_in_user(build_conn(), user)
+      path = "/api/#{org.slug}/#{other.slug}/#{draft.slug}"
+      assert member |> post(path) |> json_response(200) == %{"draft" => true}
+
+      body = build_conn() |> post("/api/#{org.slug}/#{api.slug}") |> json_response(200)
+      assert Map.has_key?(body, "result")
     end
   end
 end

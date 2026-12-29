@@ -17,15 +17,13 @@ defmodule Blackboex.Apis.Deployer do
 
   @spec deploy(Api.t(), Organization.t()) ::
           {:ok, Api.t()} | {:error, :not_published | :compilation_failed | :smoke_test_failed}
-  def deploy(%Api{status: "published"} = api, %Organization{} = org) do
+  def deploy(%Api{status: "published"} = api, %Organization{}) do
     source_files = Apis.get_source_for_compilation(api.id)
 
     with {:ok, module} <- Compiler.compile_files(api, source_files),
          :ok <- smoke_test(module, api) do
       # Update registry with new module
       Registry.register(api.id, module,
-        org_slug: org.slug,
-        slug: api.slug,
         requires_auth: api.requires_auth,
         visibility: api.visibility
       )
@@ -53,11 +51,7 @@ defmodule Blackboex.Apis.Deployer do
 
         case Compiler.compile_files(api, source_files) do
           {:ok, module} ->
-            api_preloaded = Blackboex.Repo.preload(api, :organization)
-
             Registry.register(api.id, module,
-              org_slug: api_preloaded.organization.slug,
-              slug: api.slug,
               requires_auth: api.requires_auth,
               visibility: api.visibility
             )

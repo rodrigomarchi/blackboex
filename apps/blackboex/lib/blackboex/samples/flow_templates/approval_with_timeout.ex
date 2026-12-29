@@ -78,6 +78,7 @@ defmodule Blackboex.Samples.FlowTemplates.ApprovalWithTimeout do
 
         new_state =
           state
+          |> Map.merge(Map.take(input, ["request_title", "approver_email"]))
           |> Map.put("request_url", request_url)
           |> Map.put("simulate_timeout", input["simulate_timeout"] == true)
 
@@ -128,7 +129,7 @@ defmodule Blackboex.Samples.FlowTemplates.ApprovalWithTimeout do
         "name" => "Process Decision",
         "code" => ~S"""
         decision = if input["approved"] == true, do: "approved", else: "rejected"
-        approved_by = input["approver"] || input["approver_email"] || "unknown"
+        approved_by = input["approver"] || state["approver_email"]
 
         new_state =
           state
@@ -171,7 +172,7 @@ defmodule Blackboex.Samples.FlowTemplates.ApprovalWithTimeout do
         "url" => "https://httpbin.org/post",
         "headers" => %{"content-type" => "application/json"},
         "body_template" =>
-          ~S|{"to": "{{input.approver_email}}", "subject": "REMINDER: {{input.request_title}} needs your approval", "reminder": true}|,
+          ~S|{"to": "{{state.approver_email}}", "subject": "REMINDER: {{state.request_title}} needs your approval", "reminder": true}|,
         "timeout_ms" => 10_000,
         "max_retries" => 1,
         "expected_status" => [200]
@@ -198,7 +199,7 @@ defmodule Blackboex.Samples.FlowTemplates.ApprovalWithTimeout do
         "name" => "Process Final Decision",
         "code" => ~S"""
         decision = if input["approved"] == true, do: "approved", else: "rejected"
-        approved_by = input["approver"] || input["approver_email"] || "unknown"
+        approved_by = input["approver"] || state["approver_email"]
 
         new_state =
           state

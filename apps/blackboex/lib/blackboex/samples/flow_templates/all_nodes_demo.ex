@@ -2,7 +2,7 @@ defmodule Blackboex.Samples.FlowTemplates.AllNodesDemo do
   @moduledoc """
   All Nodes Demo template.
 
-  A 10-node flow that exercises all 9 node types available in the flow executor:
+  An 11-node flow that exercises all 9 node types available in the flow executor:
   start, elixir_code, condition, end, http_request, delay, sub_flow, for_each, webhook_wait.
 
   ## Flow graph
@@ -13,8 +13,9 @@ defmodule Blackboex.Samples.FlowTemplates.AllNodesDemo do
 
       Branch 0 — Needs Approval:
         → n4: Wait for Approval (webhook_wait)
+        → n11: Read Answer (elixir_code)
         → n5: Process Items (for_each)
-        → n6: End (approved)
+        → n6: End (answered)
 
       Branch 1 — Auto Approve:
         → n7: Fetch External Data (http_request)
@@ -32,7 +33,7 @@ defmodule Blackboex.Samples.FlowTemplates.AllNodesDemo do
       id: "all_nodes_demo",
       name: "All Nodes Demo",
       description:
-        "A 10-node flow exercising all 9 node types: start, elixir_code, condition, end, http_request, delay, sub_flow, for_each, webhook_wait",
+        "An 11-node flow exercising all 9 node types: start, elixir_code, condition, end, http_request, delay, sub_flow, for_each, webhook_wait",
       category: "Getting Started",
       icon: "hero-squares-2x2",
       definition: definition()
@@ -74,8 +75,11 @@ defmodule Blackboex.Samples.FlowTemplates.AllNodesDemo do
         "name" => "Prepare Greeting",
         "code" => ~S"""
         greeting = "Hello, #{input["name"]}!"
+        approval_status = if input["needs_approval"], do: "pending", else: "auto_approved"
+
         new_state = state
           |> Map.put("greeting", greeting)
+          |> Map.put("approval_status", approval_status)
           |> Map.put("items", input["items"] || [])
         {input, new_state}
         """
@@ -100,8 +104,23 @@ defmodule Blackboex.Samples.FlowTemplates.AllNodesDemo do
         "timeout_ms" => 3_600_000
       }),
 
+      # ── n11: Read Answer (elixir_code) — Branch 0 ──
+      node("n11", "elixir_code", {1010, 150}, %{
+        "name" => "Read Answer",
+        "code" => ~S"""
+        status =
+          cond do
+            input["timed_out"] -> "timed_out"
+            input["approved"] == true -> "approved"
+            true -> "rejected"
+          end
+
+        {input, Map.put(state, "approval_status", status)}
+        """
+      }),
+
       # ── n5: Process Items (for_each) — Branch 0 ──
-      node("n5", "for_each", {1010, 150}, %{
+      node("n5", "for_each", {1240, 150}, %{
         "name" => "Process Items",
         "source_expression" => "Map.get(state, \"items\", input[\"items\"] || [])",
         "body_code" => "String.upcase(item)",
@@ -109,9 +128,9 @@ defmodule Blackboex.Samples.FlowTemplates.AllNodesDemo do
         "accumulator" => "processed_items"
       }),
 
-      # ── n6: End (Approved) — Branch 0 ──
-      node("n6", "end", {1240, 150}, %{
-        "name" => "End (Approved)",
+      # ── n6: End (Answered) — Branch 0 ──
+      node("n6", "end", {1470, 150}, %{
+        "name" => "End (Answered)",
         "response_schema" => [
           field("greeting", "string", true),
           field("processed_items", "array", false, %{"item_type" => "string"}),
@@ -182,8 +201,9 @@ defmodule Blackboex.Samples.FlowTemplates.AllNodesDemo do
       {"n2", "n3"},
       # n3 port 0 → n4 (Needs Approval branch)
       {"n3", "n4"},
-      # n4 → n5
-      {"n4", "n5"},
+      # n4 → n11 → n5
+      {"n4", "n11"},
+      {"n11", "n5"},
       # n5 → n6
       {"n5", "n6"},
       # n3 port 1 → n7 (Auto Approve branch)

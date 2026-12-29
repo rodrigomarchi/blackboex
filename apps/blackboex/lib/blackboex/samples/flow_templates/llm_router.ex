@@ -75,6 +75,7 @@ defmodule Blackboex.Samples.FlowTemplates.LlmRouter do
 
         new_state =
           state
+          |> Map.put("prompt", input["prompt"])
           |> Map.put("model_tier", tier)
           |> Map.put("tokens_estimated", tokens)
 
@@ -134,7 +135,7 @@ defmodule Blackboex.Samples.FlowTemplates.LlmRouter do
         "name" => "Extract Response (High)",
         "code" => ~S"""
         model = state["model_selected"]
-        prompt = input["prompt"]
+        prompt = state["prompt"]
         response = "[#{model} high-tier response for: #{prompt}]"
         {input, Map.put(state, "response", response)}
         """
@@ -183,7 +184,7 @@ defmodule Blackboex.Samples.FlowTemplates.LlmRouter do
         "name" => "Extract Response (Standard)",
         "code" => ~S"""
         model = state["model_selected"]
-        prompt = input["prompt"]
+        prompt = state["prompt"]
         response = "[#{model} standard response for: #{prompt}]"
         {input, Map.put(state, "response", response)}
         """
@@ -232,7 +233,7 @@ defmodule Blackboex.Samples.FlowTemplates.LlmRouter do
         "name" => "Extract Response (Low)",
         "code" => ~S"""
         model = state["model_selected"]
-        prompt = input["prompt"]
+        prompt = state["prompt"]
         response = "[#{model} low-tier response for: #{prompt}]"
         {input, Map.put(state, "response", response)}
         """

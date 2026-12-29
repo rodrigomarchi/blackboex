@@ -10,7 +10,7 @@
        e2e.browser.db.setup e2e.browser.db.reset \
        test test.unit test.integration sync.llm-fixtures test.liveview test.all test.cover test.cover.all \
        test.domain test.web test.failed test.file test.line test.seed test.js test.js.watch \
-       lint lint.js lint.js.fix lint.styles lint.bundle lint.dup lint.security audit.styles format format.check credo dialyzer precommit compile \
+       lint lint.js lint.js.fix lint.styles lint.bundle lint.dup lint.security audit.styles audit.deps format format.check credo dialyzer precommit compile \
        ci ci.quick \
        assets.setup assets.build assets.deploy \
        clean clean.deps clean.build clean.all \
@@ -257,9 +257,14 @@ credo: ## Run Credo linter (strict mode)
 lint.dup: ## Find duplicated Elixir code, tests included (ExDNA)
 	mix ex_dna $(DOMAIN_APP)/lib $(WEB_APP)/lib $(DOMAIN_APP)/test $(WEB_APP)/test
 
-lint.security: ## Find security problems (Sobelow); fails from medium confidence
+lint.security: ## Find security problems (Sobelow); .sobelow-baseline.json has the reviewed ones
 	@# --no-router: the domain app has none. The router of the web app is still checked
-	mix sobelow --workspace --no-router --compact --exit medium
+	mix sobelow --workspace --no-router --compact --strict --exit low \
+		--baseline .sobelow-baseline.json
+
+audit.deps: ## Find dependencies with known vulnerabilities (needs the network)
+	mix hex.audit
+	npm audit --prefix $(WEB_APP)/assets
 
 dialyzer: ## Run Dialyzer type checker
 	mix dialyzer

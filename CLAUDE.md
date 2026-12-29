@@ -20,7 +20,8 @@ make server                    # Dev server (localhost:4010)
 make test                      # Full test suite
 make lint                      # All static analysis (format + credo + duplication + security + dialyzer + js + inline-styles + bundle)
 make lint.dup                  # Duplicated Elixir code, tests included (ExDNA)
-make lint.security             # Security problems (Sobelow), fails from medium confidence
+make lint.security             # Security problems (Sobelow); .sobelow-baseline.json lists the reviewed ones
+make audit.deps                # Dependencies with known vulnerabilities (part of make ci, needs the network)
 make lint.styles               # Enforce inline-style allowlist (no stray static style= attrs)
 make audit.styles              # Advisory: report hardcoded styles worth moving to CSS/Tailwind
 make lint.bundle               # Enforce frontend JS bundle size budgets (gzip)
@@ -210,6 +211,8 @@ roll back a destructive migration manually via `bin/blackboex eval`.
 ### Security
 - `Blackboex.LLM.SecurityConfig` is the SINGLE source for allowed/prohibited modules
 - Never duplicate these lists. Always reference `SecurityConfig`
+- `.sobelow-baseline.json` and `hex/0` in `mix.exs` list reviewed findings, each with its reason. Fix a new
+  finding. Only add it there when the code is safe and cannot change, and ask first
 
 ## Test Standards — Mandatory Rules
 

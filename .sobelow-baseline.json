@@ -1,0 +1,83 @@
+{
+  "version": 2,
+  "entries": [
+    {
+      "evidence": {
+        "basis": "rule",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": null,
+      "file": "apps/blackboex/lib/blackboex/code_gen/user_code.ex",
+      "id": "v2:e861cb5252a62e97835fc9ef82cd43ae3cc0283ff4fb173d04187a3324fa0568",
+      "owner": "Blackboex maintainers",
+      "reason": "Compiling code of users is what the product does. UserCode.compile/1 gets the AST that ASTValidator accepted (allowlist of modules), and the result runs in the Sandbox with time and memory limits.",
+      "rule_id": "SBLW043"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": null,
+      "file": "apps/blackboex/lib/blackboex/code_gen/user_code.ex",
+      "id": "v2:34514e53013d126f41d8de0f5cfd1bd6d9fc47c0e2af32ea6be739c83921a3a9",
+      "owner": "Blackboex maintainers",
+      "reason": "Running code of users is what the product does. UserCode.eval/3 gets the AST that ASTValidator accepted (allowlist of modules), in a process with time and memory limits.",
+      "rule_id": "SBLW015"
+    },
+    {
+      "evidence": {
+        "basis": "rule",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": null,
+      "file": "apps/blackboex/lib/blackboex/flow_executor/schema_validator.ex",
+      "id": "v2:986202252545ceaaf7eb4f9fca03065c2165af057b0bca89e926354762823e45",
+      "owner": "Blackboex maintainers",
+      "reason": "The author of a flow writes the pattern of a field. Patterns are limited to 1000 bytes, and safe_regex_match/4 limits the time of each match.",
+      "rule_id": "SBLW051"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": null,
+      "file": "apps/blackboex_web/lib/blackboex_web/components/shared/markdown.ex",
+      "id": "v2:681c6b1ece1bae2ee4026efcef0e1eb94817cc699d8c5b0d28e7a68535c5470a",
+      "owner": "Blackboex maintainers",
+      "reason": "MDEx escapes the HTML of the source and drops links that run code (unsafe: false). The Content Security Policy blocks inline scripts.",
+      "rule_id": "SBLW030"
+    },
+    {
+      "evidence": {
+        "basis": "configuration",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": null,
+      "file": "apps/blackboex_web/lib/blackboex_web/endpoint.ex",
+      "id": "v2:9f40e586ef144db218d5ee6b89071f9bbf3cc055114268b25c95ec9aba3fea58",
+      "owner": "Blackboex maintainers",
+      "reason": "config/runtime.exs sets check_origin for this socket from APP_URL or CHECK_ORIGIN, never to false. Sobelow cannot read a value that is known only at boot.",
+      "rule_id": "SBLW006"
+    },
+    {
+      "evidence": {
+        "basis": "configuration",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": null,
+      "file": "apps/blackboex_web/lib/blackboex_web/endpoint.ex",
+      "id": "v2:d9dde3d48f2ea64c81de04bc28f4ff4e9674d943fa84ba925ab537831d09d313",
+      "owner": "Blackboex maintainers",
+      "reason": "Live reload exists only when code reloading is on (development), and uses the check_origin of the endpoint.",
+      "rule_id": "SBLW006"
+    }
+  ]
+}

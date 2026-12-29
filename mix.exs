@@ -12,12 +12,25 @@ defmodule Blackboex.Umbrella.MixProject do
       start_permanent: Mix.env() == :prod,
       deps: deps(),
       aliases: aliases(),
+      hex: hex(),
       listeners: [Phoenix.CodeReloader],
       releases: releases(),
       dialyzer: [
         plt_local_path: "priv/plts",
         plt_core_path: "priv/plts",
         plt_add_apps: [:mix, :ex_unit]
+      ]
+    ]
+  end
+
+  # Reviewed advisories that have no fixed version yet. Remove each one when it has.
+  defp hex do
+    [
+      ignore_advisories: [
+        # cloak: AES-CTR has no authentication. The vault uses only AES-GCM, which has it
+        "CVE-2026-95105",
+        # cloak_ecto: PBKDF2 fields ignore the iteration count. No schema has such a field
+        "CVE-2026-94206"
       ]
     ]
   end

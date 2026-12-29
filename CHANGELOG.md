@@ -20,7 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Pages send a Content Security Policy that blocks inline scripts and scripts from other sites
 - API responses are always JSON and cannot be read by a browser as a page of this site
 - Names in flows and in user code no longer create atoms, which could stop the server
-- `make lint` and `make ci` look for security problems (Sobelow) and duplicated code (ExDNA)
+- `make lint` and `make ci` look for security problems (Sobelow) and duplicated code (ExDNA),
+  and `make ci` for dependencies with known vulnerabilities
 
 ### Added
 - LLM providers: each project chooses among more than 50, such as Anthropic, OpenAI, DeepSeek,

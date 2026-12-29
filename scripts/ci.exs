@@ -6,7 +6,7 @@
 # No compilation needed — this is a standalone .exs script.
 #
 # Pipeline:
-#   Stage 1 (parallel): compile + JS lint + JS tests (independent)
+#   Stage 1 (parallel): compile + JS lint + JS tests + dependency audit (independent)
 #   Stage 2 (parallel, after compile): format + credo + duplication + security + styles + tests
 #   Stage 3 (isolated, after stage 2): dialyzer (runs alone to avoid protocol consolidation races)
 #
@@ -19,7 +19,7 @@
 
 defmodule CI do
   @compile_check "compile"
-  @stage1_independent ["lint_js", "js_tests", "lint_bundle"]
+  @stage1_independent ["lint_js", "js_tests", "lint_bundle", "audit_deps"]
   @stage2_after_compile ["format", "credo", "lint_dup", "lint_security", "lint_styles", "test"]
   @stage3_isolated ["dialyzer"]
 
@@ -34,6 +34,7 @@ defmodule CI do
       args: ["test", "--prefix", "apps/blackboex_web/assets"]
     },
     "lint_bundle" => %{label: "Bundle Budget", cmd: "make", args: ["lint.bundle"]},
+    "audit_deps" => %{label: "Vulnerabilities", cmd: "make", args: ["audit.deps"]},
     "format" => %{label: "Format", cmd: "mix", args: ["format", "--check-formatted"]},
     "credo" => %{label: "Credo", cmd: "mix", args: ["credo", "--strict"]},
     "lint_dup" => %{label: "Duplication", cmd: "make", args: ["lint.dup"]},

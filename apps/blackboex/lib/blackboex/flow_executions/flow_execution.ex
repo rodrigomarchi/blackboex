@@ -1,6 +1,11 @@
 defmodule Blackboex.FlowExecutions.FlowExecution do
   @moduledoc """
   Schema for flow executions. Tracks individual runs of a flow.
+
+  - `definition` is the flow as it was when the execution started. It is not loaded by default.
+  - `lease_until`: while it is in the future, one process is running the execution.
+  - `recoveries` counts the times that process died and another one had to continue.
+  - `parent_execution_id` and `parent_node_id` are the sub-flow node that started it.
   """
 
   use Ecto.Schema
@@ -13,11 +18,14 @@ defmodule Blackboex.FlowExecutions.FlowExecution do
   @foreign_key_type :binary_id
   schema "flow_executions" do
     field :status, :string, default: "pending"
-    field :input, :map, default: %{}
-    field :output, :map
+    field :input, Blackboex.FlowExecutions.Json, default: %{}
+    field :output, Blackboex.FlowExecutions.Json
     field :shared_state, :map, default: %{}
     field :error, :string
-    field :halted_state, :binary
+    field :definition, :map, load_in_query: false
+    field :lease_until, :utc_datetime_usec
+    field :recoveries, :integer, default: 0
+    field :parent_node_id, :string
     field :wait_event_type, :string
     field :started_at, :utc_datetime_usec
     field :finished_at, :utc_datetime_usec
@@ -26,6 +34,7 @@ defmodule Blackboex.FlowExecutions.FlowExecution do
     belongs_to :flow, Blackboex.Flows.Flow
     belongs_to :organization, Blackboex.Organizations.Organization
     belongs_to :project, Blackboex.Projects.Project
+    belongs_to :parent_execution, __MODULE__
 
     has_many :node_executions, Blackboex.FlowExecutions.NodeExecution
 
@@ -44,7 +53,9 @@ defmodule Blackboex.FlowExecutions.FlowExecution do
       :output,
       :shared_state,
       :error,
-      :halted_state,
+      :definition,
+      :parent_execution_id,
+      :parent_node_id,
       :wait_event_type,
       :started_at,
       :finished_at,
@@ -54,5 +65,6 @@ defmodule Blackboex.FlowExecutions.FlowExecution do
     |> validate_inclusion(:status, @valid_statuses)
     |> foreign_key_constraint(:flow_id)
     |> foreign_key_constraint(:organization_id)
+    |> unique_constraint([:parent_execution_id, :parent_node_id])
   end
 end

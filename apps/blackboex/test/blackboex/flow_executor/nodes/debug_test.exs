@@ -7,7 +7,7 @@ defmodule Blackboex.FlowExecutor.Nodes.DebugTest do
 
   describe "run/3" do
     test "passes input through unchanged (pass-through)" do
-      args = %{prev_result: %{output: %{"data" => "hello"}, state: %{"count" => 1}}}
+      args = %{input: %{"data" => "hello"}, state: %{"count" => 1}}
       opts = [timeout_ms: 5_000]
 
       assert {:ok, result} = Debug.run(args, %{}, opts)
@@ -16,7 +16,7 @@ defmodule Blackboex.FlowExecutor.Nodes.DebugTest do
     end
 
     test "evaluates expression and stores in state under state_key" do
-      args = %{prev_result: %{output: %{"x" => 42}, state: %{}}}
+      args = %{input: %{"x" => 42}, state: %{}}
 
       opts = [
         expression: ~s|%{"input_x" => input["x"], "at" => "checkpoint"}|,
@@ -31,7 +31,7 @@ defmodule Blackboex.FlowExecutor.Nodes.DebugTest do
     end
 
     test "logs at warning level when configured" do
-      args = %{prev_result: %{output: "test", state: %{}}}
+      args = %{input: "test", state: %{}}
       opts = [expression: ~s|"warn msg"|, log_level: :warning, timeout_ms: 5_000]
 
       log =
@@ -43,7 +43,7 @@ defmodule Blackboex.FlowExecutor.Nodes.DebugTest do
     end
 
     test "uses default state_key 'debug' when not specified" do
-      args = %{prev_result: %{output: %{}, state: %{}}}
+      args = %{input: %{}, state: %{}}
       opts = [expression: ~s|"val"|, timeout_ms: 5_000]
 
       assert {:ok, result} = Debug.run(args, %{}, opts)
@@ -51,7 +51,7 @@ defmodule Blackboex.FlowExecutor.Nodes.DebugTest do
     end
 
     test "without expression, passes input through and does not modify state" do
-      args = %{prev_result: %{output: %{"a" => 1}, state: %{"existing" => true}}}
+      args = %{input: %{"a" => 1}, state: %{"existing" => true}}
       opts = [timeout_ms: 5_000]
 
       assert {:ok, result} = Debug.run(args, %{}, opts)
@@ -60,7 +60,7 @@ defmodule Blackboex.FlowExecutor.Nodes.DebugTest do
     end
 
     test "handles expression evaluation error gracefully" do
-      args = %{prev_result: %{output: %{}, state: %{}}}
+      args = %{input: %{}, state: %{}}
       opts = [expression: "raise \"boom\"", timeout_ms: 5_000]
 
       assert {:ok, result} = Debug.run(args, %{}, opts)

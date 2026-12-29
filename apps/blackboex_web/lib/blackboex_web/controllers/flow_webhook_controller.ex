@@ -32,30 +32,30 @@ defmodule BlackboexWeb.FlowWebhookController do
     end
   end
 
-  defp execute_sync(conn, flow, input) do
-    case FlowExecutor.execute_sync(flow, input) do
-      {:ok, %{output: output, execution_id: exec_id, duration_ms: dur}} ->
-        conn
-        |> put_status(200)
-        |> json(%{output: output, execution_id: exec_id, duration_ms: dur})
+  defp execute_sync(conn, flow, input),
+    do: render_outcome(conn, flow, FlowExecutor.execute_sync(flow, input))
 
-      {:ok, %{halted: true, execution_id: exec_id}} ->
-        conn
-        |> put_status(200)
-        |> json(%{
-          status: "halted",
-          execution_id: exec_id,
-          resume_url: halted_resume_url(flow, exec_id)
-        })
+  defp render_outcome(conn, _flow, {:ok, %{output: _} = outcome}), do: json(conn, outcome)
 
-      {:error, %{error: error_msg, execution_id: exec_id}} ->
-        conn |> put_status(422) |> json(%{error: error_msg, execution_id: exec_id})
+  defp render_outcome(
+         conn,
+         flow,
+         {:ok, %{halted: true, execution_id: id, event_type: event_type}}
+       ) do
+    resume_url =
+      "#{execution_status_url(flow, id)}/resume/#{encode_path_segment(event_type || "")}"
 
-      {:error, reason} ->
-        Logger.warning("Flow sync execution failed: #{inspect(reason)}")
-        conn |> put_status(500) |> json(%{error: "execution failed"})
-    end
+    json(conn, %{status: "halted", execution_id: id, resume_url: resume_url})
   end
+
+  defp render_outcome(conn, flow, {:ok, %{running: true, execution_id: id}}) do
+    conn
+    |> put_status(202)
+    |> json(%{execution_id: id, status_url: execution_status_url(flow, id)})
+  end
+
+  defp render_outcome(conn, _flow, {:error, %{error: _} = error}),
+    do: conn |> put_status(422) |> json(error)
 
   defp execute_async(conn, flow, input) do
     case FlowExecutor.execute_async(flow, input) do
@@ -89,41 +89,16 @@ defmodule BlackboexWeb.FlowWebhookController do
     with {:ok, flow} <- fetch_flow(params),
          {:ok, execution_id} <- Ecto.UUID.cast(execution_id),
          execution when not is_nil(execution) <-
-           FlowExecutions.get_halted_execution_for_flow(flow.id, execution_id, event_type) do
-      payload = conn.body_params || %{}
-      do_resume(conn, execution, payload)
+           FlowExecutions.get_execution_for_flow(flow.id, execution_id) do
+      case FlowExecutor.resume(execution.id, event_type, conn.body_params) do
+        {:error, :not_waiting} ->
+          conn |> put_status(404) |> json(%{error: "no halted execution found for this event"})
+
+        outcome ->
+          render_outcome(conn, flow, outcome)
+      end
     else
-      {:error, :not_found} ->
-        not_found(conn)
-
-      :error ->
-        not_found(conn)
-
-      nil ->
-        conn |> put_status(404) |> json(%{error: "no halted execution found for this event"})
-    end
-  end
-
-  defp do_resume(conn, execution, payload) do
-    case FlowExecutions.update_execution_status(execution, "running") do
-      {:ok, updated} ->
-        run_resumed_flow(conn, execution.flow, updated, payload)
-
-      {:error, _} ->
-        conn |> put_status(500) |> json(%{error: "failed to resume execution"})
-    end
-  end
-
-  defp run_resumed_flow(conn, flow, execution, payload) do
-    case FlowExecutor.execute(flow, payload, execution.id) do
-      {:ok, %{halted: true}} ->
-        conn |> put_status(200) |> json(%{status: "halted", execution_id: execution.id})
-
-      {:ok, outcome} ->
-        conn |> put_status(200) |> json(outcome)
-
-      {:error, error} ->
-        conn |> put_status(500) |> json(error)
+      _not_found -> not_found(conn)
     end
   end
 
@@ -145,16 +120,6 @@ defmodule BlackboexWeb.FlowWebhookController do
 
   defp not_found(conn) do
     conn |> put_status(404) |> json(%{error: "not found"})
-  end
-
-  defp halted_resume_url(flow, execution_id) do
-    event_type =
-      case FlowExecutions.get_execution_for_flow(flow.id, execution_id) do
-        %{wait_event_type: wait_event_type} when is_binary(wait_event_type) -> wait_event_type
-        _ -> "<event_type>"
-      end
-
-    "#{execution_status_url(flow, execution_id)}/resume/#{encode_path_segment(event_type)}"
   end
 
   defp execution_status_url(flow, execution_id) do

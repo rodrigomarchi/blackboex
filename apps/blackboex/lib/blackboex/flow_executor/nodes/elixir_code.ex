@@ -1,6 +1,6 @@
 defmodule Blackboex.FlowExecutor.Nodes.ElixirCode do
   @moduledoc """
-  Reactor step for Elixir Code nodes.
+  Runs Elixir Code nodes.
   Evaluates user-provided Elixir code with `input`, `state`, and `env` bindings.
 
   `FlowExecutor.CodeEvaluator` validates the code first. Code that uses anything outside
@@ -11,21 +11,21 @@ defmodule Blackboex.FlowExecutor.Nodes.ElixirCode do
   - A `{output, new_state}` tuple where new_state is a map → output + state updated
   """
 
-  use Reactor.Step
+  @behaviour Blackboex.FlowExecutor.Node
 
   alias Blackboex.FlowExecutor.CodeEvaluator
   alias Blackboex.FlowExecutor.EnvResolver
+  alias Blackboex.FlowExecutor.Node
   alias Blackboex.FlowExecutor.Nodes.Helpers
-  alias Blackboex.FlowExecutor.Nodes.TimeoutRetry
 
   @impl true
-  @spec run(Reactor.inputs(), Reactor.context(), keyword()) ::
+  @spec run(Node.arguments(), Node.context(), keyword()) ::
           {:ok, map()} | {:error, {:security_violation, [String.t()]} | String.t()}
   def run(arguments, context, options) do
     code = Keyword.fetch!(options, :code)
     timeout_ms = Keyword.get(options, :timeout_ms, 5_000)
     env = extract_env(context)
-    {input, state} = Helpers.extract_input_and_state(arguments)
+    %{input: input, state: state} = arguments
 
     case CodeEvaluator.validate(code) do
       {:ok, ast} ->
@@ -57,7 +57,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ElixirCode do
   defp extract_env(_context), do: %{}
 
   @impl true
-  @spec undo(any(), Reactor.inputs(), Reactor.context(), keyword()) :: :ok | {:error, any()}
+  @spec undo(any(), Node.arguments(), Node.context(), keyword()) :: :ok
   def undo(value, arguments, context, options) do
     case Keyword.get(options, :undo_code) do
       nil ->
@@ -67,7 +67,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ElixirCode do
         :ok
 
       undo_code ->
-        {input, state} = Helpers.extract_input_and_state(arguments)
+        %{input: input, state: state} = arguments
         env = extract_env(context)
         timeout_ms = Keyword.get(options, :timeout_ms, 5_000)
 
@@ -80,10 +80,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ElixirCode do
   end
 
   @impl true
-  defdelegate compensate(reason, arguments, context, options), to: TimeoutRetry
-
-  @impl true
-  defdelegate backoff(reason, arguments, context, options), to: TimeoutRetry
+  defdelegate retry?(reason), to: Helpers, as: :timeout?
 
   @spec execute_undo(Macro.t(), any(), map(), map(), any(), pos_integer()) :: :ok
   defp execute_undo(ast, input, state, env, result, timeout_ms) do

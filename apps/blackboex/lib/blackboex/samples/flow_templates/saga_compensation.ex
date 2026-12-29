@@ -74,6 +74,9 @@ defmodule Blackboex.Samples.FlowTemplates.SagaCompensation do
       node("n2", "elixir_code", {270, 300}, %{
         "name" => "Step 1: Reserve Inventory",
         "code" => ~S"""
+        # The API calls below replace the input, so what they need goes in the state
+        state = Map.merge(state, Map.take(input, ["order_id", "amount"]))
+
         if input["simulate_failure_at"] == "inventory" do
           {input, Map.put(state, "failed_step", "Inventory")}
         else
@@ -172,7 +175,7 @@ defmodule Blackboex.Samples.FlowTemplates.SagaCompensation do
         "method" => "POST",
         "url" => "https://httpbin.org/post",
         "headers" => %{"content-type" => "application/json"},
-        "body_template" => ~S|{"action": "cancel_shipment", "order_id": "{{input.order_id}}"}|,
+        "body_template" => ~S|{"action": "cancel_shipment", "order_id": "{{state.order_id}}"}|,
         "timeout_ms" => 10_000,
         "max_retries" => 2,
         "expected_status" => [200]
@@ -193,7 +196,7 @@ defmodule Blackboex.Samples.FlowTemplates.SagaCompensation do
         "url" => "https://httpbin.org/post",
         "headers" => %{"content-type" => "application/json"},
         "body_template" =>
-          ~S|{"action": "refund_payment", "order_id": "{{input.order_id}}", "amount": {{input.amount}}}|,
+          ~S|{"action": "refund_payment", "order_id": "{{state.order_id}}", "amount": {{state.amount}}}|,
         "timeout_ms" => 10_000,
         "max_retries" => 2,
         "expected_status" => [200]
@@ -213,7 +216,7 @@ defmodule Blackboex.Samples.FlowTemplates.SagaCompensation do
         "method" => "POST",
         "url" => "https://httpbin.org/post",
         "headers" => %{"content-type" => "application/json"},
-        "body_template" => ~S|{"action": "release_inventory", "order_id": "{{input.order_id}}"}|,
+        "body_template" => ~S|{"action": "release_inventory", "order_id": "{{state.order_id}}"}|,
         "timeout_ms" => 10_000,
         "max_retries" => 2,
         "expected_status" => [200]
@@ -236,7 +239,7 @@ defmodule Blackboex.Samples.FlowTemplates.SagaCompensation do
       node("n17", "fail", {2990, 200}, %{
         "name" => "Saga Failed",
         "message" =>
-          ~S|"Saga failed at step: #{state["failed_step"]} for order #{input["order_id"]}"|
+          ~S|"Saga failed at step: #{state["failed_step"]} for order #{state["order_id"]}"|
       }),
 
       # ── n18: Compensate: Refund Only (payment charged, shipment not created) ──
@@ -254,7 +257,7 @@ defmodule Blackboex.Samples.FlowTemplates.SagaCompensation do
         "url" => "https://httpbin.org/post",
         "headers" => %{"content-type" => "application/json"},
         "body_template" =>
-          ~S|{"action": "refund_payment", "order_id": "{{input.order_id}}", "amount": {{input.amount}}, "shipment_existed": false}|,
+          ~S|{"action": "refund_payment", "order_id": "{{state.order_id}}", "amount": {{state.amount}}, "shipment_existed": false}|,
         "timeout_ms" => 10_000,
         "max_retries" => 2,
         "expected_status" => [200]
@@ -277,7 +280,7 @@ defmodule Blackboex.Samples.FlowTemplates.SagaCompensation do
       node("n21", "fail", {1790, 300}, %{
         "name" => "Saga Failed (Payment Step)",
         "message" =>
-          ~S|"Saga failed at step: #{state["failed_step"]} for order #{input["order_id"]}"|
+          ~S|"Saga failed at step: #{state["failed_step"]} for order #{state["order_id"]}"|
       }),
 
       # ── n22: Mark Saga Failed (Inventory Step) ──
@@ -297,7 +300,7 @@ defmodule Blackboex.Samples.FlowTemplates.SagaCompensation do
       node("n23", "fail", {930, 450}, %{
         "name" => "Saga Failed (Inventory Step)",
         "message" =>
-          ~S|"Saga failed at step: #{state["failed_step"]} for order #{input["order_id"]}"|
+          ~S|"Saga failed at step: #{state["failed_step"]} for order #{state["order_id"]}"|
       })
     ]
   end

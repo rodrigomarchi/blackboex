@@ -7,24 +7,44 @@ defmodule Blackboex.FlowExecutions do
 
   alias Blackboex.FlowExecutions.FlowExecution
   alias Blackboex.FlowExecutions.FlowExecutionQueries
+  alias Blackboex.FlowExecutions.Lifecycle
   alias Blackboex.FlowExecutions.NodeExecution
   alias Blackboex.Repo
 
   # ── FlowExecution ─────────────────────────────────────────
 
-  @spec create_execution(Blackboex.Flows.Flow.t(), map()) ::
+  @doc "`parent` is `%{parent_execution_id: _, parent_node_id: _}` when a sub-flow node starts it."
+  @spec create_execution(Blackboex.Flows.Flow.t(), term(), map()) ::
           {:ok, FlowExecution.t()} | {:error, Ecto.Changeset.t()}
-  def create_execution(flow, input \\ %{}) do
+  def create_execution(flow, input \\ %{}, parent \\ %{}) do
     %FlowExecution{}
     |> FlowExecution.changeset(%{
       flow_id: flow.id,
       organization_id: flow.organization_id,
       project_id: flow.project_id,
+      definition: flow.definition,
       input: input,
-      status: "pending"
+      status: "pending",
+      parent_execution_id: parent[:parent_execution_id],
+      parent_node_id: parent[:parent_node_id]
     })
     |> Repo.insert()
   end
+
+  # ── Lifecycle ─────────────────────────────────────────────
+
+  defdelegate claim(id), to: Lifecycle
+  defdelegate renew_lease(id), to: Lifecycle
+  defdelegate load_plan(execution), to: Lifecycle
+  defdelegate depth(execution), to: Lifecycle
+  defdelegate halt(id, node_ids), to: Lifecycle
+  defdelegate resume(id, match, payload), to: Lifecycle
+  defdelegate finish(id, fun), to: Lifecycle
+  defdelegate cancel(id, reason), to: Lifecycle
+  defdelegate cancel_children(id, reason), to: Lifecycle
+  defdelegate child(flow, input, parent_id, node_id), to: Lifecycle
+  defdelegate waiting_children(id), to: Lifecycle
+  defdelegate list_interrupted(), to: Lifecycle
 
   @spec get_execution(Ecto.UUID.t()) :: FlowExecution.t() | nil
   def get_execution(id) do
@@ -55,21 +75,7 @@ defmodule Blackboex.FlowExecutions do
     flow_id |> FlowExecutionQueries.list_for_flow() |> Repo.all()
   end
 
-  @spec update_execution_status(FlowExecution.t(), String.t()) ::
-          {:ok, FlowExecution.t()} | {:error, Ecto.Changeset.t()}
-  def update_execution_status(%FlowExecution{} = execution, status) do
-    attrs =
-      case status do
-        "running" -> %{status: status, started_at: DateTime.utc_now()}
-        _ -> %{status: status}
-      end
-
-    execution
-    |> FlowExecution.changeset(attrs)
-    |> Repo.update()
-  end
-
-  @spec complete_execution(FlowExecution.t(), map(), integer()) ::
+  @spec complete_execution(FlowExecution.t(), term(), integer()) ::
           {:ok, FlowExecution.t()} | {:error, Ecto.Changeset.t()}
   def complete_execution(%FlowExecution{} = execution, output, duration_ms) do
     execution
@@ -94,28 +100,6 @@ defmodule Blackboex.FlowExecutions do
     |> Repo.update()
   end
 
-  @spec halt_execution(FlowExecution.t(), String.t()) ::
-          {:ok, FlowExecution.t()} | {:error, Ecto.Changeset.t()}
-  def halt_execution(%FlowExecution{} = execution, event_type) do
-    execution
-    |> FlowExecution.changeset(%{status: "halted", wait_event_type: event_type})
-    |> Repo.update()
-  end
-
-  @spec get_halted_execution_for_flow(Ecto.UUID.t(), Ecto.UUID.t(), String.t()) ::
-          FlowExecution.t() | nil
-  def get_halted_execution_for_flow(flow_id, execution_id, event_type) do
-    from(e in FlowExecution,
-      where: e.flow_id == ^flow_id,
-      where: e.id == ^execution_id,
-      where: e.status == "halted",
-      where: e.wait_event_type == ^event_type,
-      limit: 1,
-      preload: [:flow]
-    )
-    |> Repo.one()
-  end
-
   @spec merge_shared_state(Ecto.UUID.t(), map()) :: :ok | {:error, any()}
   def merge_shared_state(execution_id, new_state) when is_map(new_state) do
     from(e in FlowExecution,
@@ -134,12 +118,61 @@ defmodule Blackboex.FlowExecutions do
 
   # ── NodeExecution ─────────────────────────────────────────
 
-  @spec create_node_execution(map()) ::
-          {:ok, NodeExecution.t()} | {:error, Ecto.Changeset.t()}
-  def create_node_execution(attrs) do
+  @doc "Records that a node is running. A node that was interrupted starts again."
+  @spec start_node_execution(Ecto.UUID.t(), String.t(), atom() | String.t()) :: NodeExecution.t()
+  def start_node_execution(execution_id, node_id, node_type) do
     %NodeExecution{}
-    |> NodeExecution.changeset(attrs)
-    |> Repo.insert()
+    |> NodeExecution.changeset(%{
+      flow_execution_id: execution_id,
+      node_id: node_id,
+      node_type: to_string(node_type),
+      status: "running",
+      started_at: DateTime.utc_now()
+    })
+    |> Repo.insert!(
+      on_conflict: {:replace, [:status, :started_at, :updated_at]},
+      conflict_target: [:flow_execution_id, :node_id],
+      returning: true
+    )
+  end
+
+  @doc "Records the nodes of a branch that was not taken."
+  @spec skip_nodes(Ecto.UUID.t(), [{String.t(), atom()}]) :: :ok
+  def skip_nodes(execution_id, nodes) do
+    now = DateTime.utc_now()
+    timestamp = now |> DateTime.to_naive() |> NaiveDateTime.truncate(:second)
+
+    rows =
+      for {node_id, type} <- nodes do
+        %{
+          id: Ecto.UUID.generate(),
+          flow_execution_id: execution_id,
+          node_id: node_id,
+          node_type: Atom.to_string(type),
+          status: "skipped",
+          started_at: now,
+          finished_at: now,
+          duration_ms: 0,
+          inserted_at: timestamp,
+          updated_at: timestamp
+        }
+      end
+
+    Repo.insert_all(NodeExecution, rows, on_conflict: :nothing)
+    :ok
+  end
+
+  @doc "Records that a node waits for an event. `state` is kept for when it arrives."
+  @spec halt_node_execution(NodeExecution.t(), String.t() | nil, map()) ::
+          {:ok, NodeExecution.t()} | {:error, Ecto.Changeset.t()}
+  def halt_node_execution(%NodeExecution{} = node_exec, event_type, state) do
+    node_exec
+    |> NodeExecution.changeset(%{
+      status: "halted",
+      wait_event_type: event_type,
+      output: %{"state" => state}
+    })
+    |> Repo.update()
   end
 
   @spec complete_node_execution(NodeExecution.t(), map(), integer()) ::
@@ -149,19 +182,6 @@ defmodule Blackboex.FlowExecutions do
     |> NodeExecution.changeset(%{
       status: "completed",
       output: output,
-      finished_at: DateTime.utc_now(),
-      duration_ms: duration_ms
-    })
-    |> Repo.update()
-  end
-
-  @spec skip_node_execution(NodeExecution.t(), integer()) ::
-          {:ok, NodeExecution.t()} | {:error, Ecto.Changeset.t()}
-  def skip_node_execution(%NodeExecution{} = node_exec, duration_ms) do
-    node_exec
-    |> NodeExecution.changeset(%{
-      status: "skipped",
-      output: nil,
       finished_at: DateTime.utc_now(),
       duration_ms: duration_ms
     })

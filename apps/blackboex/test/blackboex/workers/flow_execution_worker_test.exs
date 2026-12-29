@@ -12,7 +12,7 @@ defmodule Blackboex.Workers.FlowExecutionWorkerTest do
   defp create_execution(flow, steps) do
     flow = set_definition!(flow, linear_definition(steps))
     {:ok, execution} = FlowExecutions.create_execution(flow, %{"n" => 1})
-    {%{execution_id: execution.id, flow_id: flow.id}, execution.id}
+    {%{execution_id: execution.id}, execution.id}
   end
 
   test "saves the output of the flow", %{flow: flow} do
@@ -22,7 +22,7 @@ defmodule Blackboex.Workers.FlowExecutionWorkerTest do
 
     execution = FlowExecutions.get_execution(id)
     assert execution.status == "completed"
-    assert execution.output == %{"value" => 2}
+    assert execution.output == 2
   end
 
   test "stops at a node that waits for a webhook, and does not start again", %{flow: flow} do
@@ -42,7 +42,7 @@ defmodule Blackboex.Workers.FlowExecutionWorkerTest do
   test "saves why the flow failed", %{flow: flow} do
     {args, id} = create_execution(flow, [{"elixir_code", %{"code" => ~s|raise "no stock"|}}])
 
-    assert {:error, message} = perform_job(FlowExecutionWorker, args)
+    assert {:cancel, message} = perform_job(FlowExecutionWorker, args)
     assert message =~ "no stock"
 
     execution = FlowExecutions.get_execution(id)

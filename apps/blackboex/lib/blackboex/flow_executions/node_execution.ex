@@ -1,13 +1,16 @@
 defmodule Blackboex.FlowExecutions.NodeExecution do
   @moduledoc """
   Schema for node executions. Tracks individual node runs within a flow execution.
+
+  `output` is what the node returned: `"output"`, `"state"` and, for a condition, `"branch"`.
+  An execution that stopped continues from it.
   """
 
   use Ecto.Schema
   import Ecto.Changeset
 
   @type t :: %__MODULE__{}
-  @valid_statuses ~w(pending running completed failed skipped)
+  @valid_statuses ~w(pending running completed failed skipped halted)
 
   @primary_key {:id, :binary_id, autogenerate: true}
   @foreign_key_type :binary_id
@@ -15,8 +18,8 @@ defmodule Blackboex.FlowExecutions.NodeExecution do
     field :node_id, :string
     field :node_type, :string
     field :status, :string, default: "pending"
-    field :input, :map
-    field :output, :map
+    field :output, Blackboex.FlowExecutions.Json
+    field :wait_event_type, :string
     field :error, :string
     field :started_at, :utc_datetime_usec
     field :finished_at, :utc_datetime_usec
@@ -35,8 +38,8 @@ defmodule Blackboex.FlowExecutions.NodeExecution do
       :node_id,
       :node_type,
       :status,
-      :input,
       :output,
+      :wait_event_type,
       :error,
       :started_at,
       :finished_at,

@@ -63,12 +63,12 @@ defmodule Blackboex.FlowExecutorTest do
     flow
   end
 
-  describe "run/3" do
+  describe "the result" do
     test "executes a linear flow correctly", %{user: user, org: org} do
       flow = create_flow_with_definition(user, org, @linear_definition)
 
-      assert {:ok, result} = FlowExecutor.run(flow, %{"name" => "hello"})
-      assert %{output: "HELLO", state: _} = result
+      assert {:ok, result} = FlowExecutor.execute_sync(flow, %{"name" => "hello"})
+      assert %{output: "HELLO"} = result
     end
 
     test "returns error for invalid definition", %{user: user, org: org} do
@@ -80,7 +80,7 @@ defmodule Blackboex.FlowExecutorTest do
           user_id: user.id
         })
 
-      assert {:error, _reason} = FlowExecutor.run(flow, %{"value" => "test"})
+      assert {:error, _reason} = FlowExecutor.execute_sync(flow, %{"value" => "test"})
     end
 
     test "returns error when code raises", %{user: user, org: org} do
@@ -97,7 +97,7 @@ defmodule Blackboex.FlowExecutorTest do
         ])
 
       flow = create_flow_with_definition(user, org, definition)
-      assert {:error, _reason} = FlowExecutor.run(flow, %{"value" => "test"})
+      assert {:error, _reason} = FlowExecutor.execute_sync(flow, %{"value" => "test"})
     end
   end
 
@@ -261,7 +261,8 @@ defmodule Blackboex.FlowExecutorTest do
       flow = create_flow_with_definition(user, org, definition)
 
       # env vars are resolved pre-parse by EnvResolver — missing ones abort run/3
-      assert {:error, {:missing_env, "MISSING"}} = FlowExecutor.run(flow, %{})
+      assert {:error, %{error: error}} = FlowExecutor.execute_sync(flow, %{})
+      assert error =~ "MISSING"
     end
 
     test "flow without any env vars runs with empty env binding", %{user: user, org: org} do

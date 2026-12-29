@@ -46,9 +46,6 @@ defmodule Blackboex.FlowExecutor.AllNodesE2eTest do
         definition: definition
       })
 
-    # Inject test HTTP plug in-memory (tuples can't be stored as JSON).
-    flow = inject_test_plug(flow)
-
     %{user: user, org: org, flow: flow, notification_flow: notification_flow}
   end
 
@@ -254,7 +251,7 @@ defmodule Blackboex.FlowExecutor.AllNodesE2eTest do
   # ── Helpers ─────────────────────────────────────────────────
 
   defp stub_http_response do
-    Req.Test.stub(:all_nodes_e2e, fn conn ->
+    Req.Test.stub(Blackboex.FlowHttpStub, fn conn ->
       body = Jason.encode!(%{"origin" => "test", "url" => conn.request_path})
 
       conn
@@ -287,20 +284,5 @@ defmodule Blackboex.FlowExecutor.AllNodesE2eTest do
       end)
 
     Map.put(base, "nodes", nodes)
-  end
-
-  # Injects {Req.Test, :all_nodes_e2e} plug into the http_request node
-  # in-memory only (tuples can't be stored as JSON in Postgres).
-  defp inject_test_plug(flow) do
-    nodes =
-      Enum.map(flow.definition["nodes"], fn node ->
-        case node["type"] do
-          "http_request" -> put_in(node, ["data", "plug"], {Req.Test, :all_nodes_e2e})
-          _ -> node
-        end
-      end)
-
-    definition = Map.put(flow.definition, "nodes", nodes)
-    %{flow | definition: definition}
   end
 end

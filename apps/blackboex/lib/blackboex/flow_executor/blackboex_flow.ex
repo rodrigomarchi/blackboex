@@ -225,16 +225,12 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
   end
 
   defp validate_no_fan_in(%{"edges" => edges}) do
-    # Each node input port can receive at most one incoming edge
-    target_ports = Enum.map(edges, fn e -> {e["target"], e["target_port"]} end)
+    # A flow is a tree: each node has one input
+    targets = Enum.map(edges, & &1["target"])
 
-    case target_ports -- Enum.uniq(target_ports) do
-      [] ->
-        :ok
-
-      [dup | _] ->
-        {:error,
-         "node #{elem(dup, 0)} port #{elem(dup, 1)}: multiple incoming edges (fan-in not supported)"}
+    case targets -- Enum.uniq(targets) do
+      [] -> :ok
+      [id | _] -> {:error, "node #{id}: multiple incoming edges (fan-in not supported)"}
     end
   end
 
@@ -314,9 +310,7 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
 
   defp validate_single_node_schema(%{"id" => id, "type" => "webhook_wait", "data" => data}) do
     with :ok <- validate_required_string(data, "event_type", id),
-         :ok <- validate_optional_positive_integer(data, "timeout_ms", id) do
-      validate_optional_string(data, "resume_path", id)
-    end
+         do: validate_optional_positive_integer(data, "timeout_ms", id)
   end
 
   defp validate_single_node_schema(%{"id" => id, "type" => "sub_flow", "data" => data}) do

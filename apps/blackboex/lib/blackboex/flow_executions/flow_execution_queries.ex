@@ -6,6 +6,7 @@ defmodule Blackboex.FlowExecutions.FlowExecutionQueries do
   import Ecto.Query, warn: false
 
   alias Blackboex.FlowExecutions.FlowExecution
+  alias Blackboex.FlowExecutions.NodeExecution
 
   @spec list_for_flow(Ecto.UUID.t()) :: Ecto.Query.t()
   def list_for_flow(flow_id) do
@@ -35,5 +36,53 @@ defmodule Blackboex.FlowExecutions.FlowExecutionQueries do
   @spec with_node_executions(Ecto.Query.t()) :: Ecto.Query.t()
   def with_node_executions(query) do
     preload(query, :node_executions)
+  end
+
+  @doc "The execution, when it can run and no process is running it."
+  @spec claimable(Ecto.UUID.t(), DateTime.t()) :: Ecto.Query.t()
+  def claimable(id, now) do
+    from e in FlowExecution,
+      where: e.id == ^id and e.status in ["pending", "running"],
+      where: is_nil(e.lease_until) or e.lease_until < ^now
+  end
+
+  @doc "Locks the execution until the transaction ends."
+  @spec locked(Ecto.UUID.t()) :: Ecto.Query.t()
+  def locked(id), do: from(e in FlowExecution, where: e.id == ^id, lock: "FOR UPDATE")
+
+  @doc """
+  Executions whose process died. One that a running parent started is left out: the parent
+  continues it. So are the ones from before `definition` existed.
+  """
+  @spec interrupted(DateTime.t()) :: Ecto.Query.t()
+  def interrupted(now) do
+    from e in FlowExecution,
+      left_join: p in assoc(e, :parent_execution),
+      where: e.status == "running" and not is_nil(e.definition),
+      where: is_nil(e.lease_until) or e.lease_until < ^now,
+      where: is_nil(p.id) or p.status != "running"
+  end
+
+  @doc "Executions that the sub-flow nodes of an execution started."
+  @spec children(Ecto.UUID.t(), [String.t()]) :: Ecto.Query.t()
+  def children(id, statuses) do
+    from e in FlowExecution,
+      where: e.parent_execution_id == ^id and e.status in ^statuses,
+      order_by: e.inserted_at
+  end
+
+  @doc "Nodes that wait, chosen by the event they wait for or by their id."
+  @spec waiting_nodes(Ecto.UUID.t(), {:event, String.t()} | {:node, String.t()}) :: Ecto.Query.t()
+  def waiting_nodes(id, {:event, event_type}),
+    do: from(n in waiting_nodes(id), where: n.wait_event_type == ^event_type)
+
+  def waiting_nodes(id, {:node, node_id}),
+    do: from(n in waiting_nodes(id), where: n.node_id == ^node_id)
+
+  # A sub-flow node also waits, but only the execution it started can receive the event
+  defp waiting_nodes(id) do
+    from n in NodeExecution,
+      where: n.flow_execution_id == ^id and n.status == "halted",
+      where: n.node_type == "webhook_wait"
   end
 end

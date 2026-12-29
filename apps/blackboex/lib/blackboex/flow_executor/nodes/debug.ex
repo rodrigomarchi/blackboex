@@ -1,17 +1,18 @@
 defmodule Blackboex.FlowExecutor.Nodes.Debug do
   @moduledoc "Debug node — evaluates an expression, logs it, and passes input through unchanged."
 
-  use Reactor.Step
+  @behaviour Blackboex.FlowExecutor.Node
 
   alias Blackboex.FlowExecutor.CodeEvaluator
+  alias Blackboex.FlowExecutor.Node
   alias Blackboex.FlowExecutor.Nodes.Helpers
 
   require Logger
 
   @impl true
-  @spec run(Reactor.inputs(), Reactor.context(), keyword()) :: {:ok, map()}
+  @spec run(Node.arguments(), Node.context(), keyword()) :: {:ok, map()}
   def run(arguments, _context, options) do
-    {input, state} = Helpers.extract_input_and_state(arguments)
+    %{input: input, state: state} = arguments
 
     expression = Keyword.get(options, :expression)
     log_level = Keyword.get(options, :log_level, :info)
@@ -28,7 +29,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Debug do
         Map.put(state, state_key, debug_value)
       end
 
-    {:ok, Helpers.wrap_output(input, new_state)}
+    {:ok, %{output: input, state: new_state}}
   end
 
   @spec evaluate_expression(String.t() | nil, any(), map(), pos_integer()) :: any()

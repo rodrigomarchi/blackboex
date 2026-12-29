@@ -71,7 +71,6 @@ defmodule Blackboex.MixProject do
       # `lib/blackboex/credo_checks/`) can compile in this app. Credo is
       # also declared at the umbrella root for the `mix credo` task.
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
-      {:reactor, "~> 1.0"},
       {:nanoid, "~> 2.1"},
       {:cloak_ecto, "~> 1.3"}
     ]

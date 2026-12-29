@@ -246,7 +246,8 @@ Every schema that needs to be inserted in a test MUST use a fixture function —
 | `MockDefaults` | `stub_llm_client/1` | — |
 
 **Other test helpers:** `Blackboex.SchemaFields` (fields of a payload schema, import it),
-`Blackboex.FailingLLMClient` (a provider that never answers) and `webhook_post/3` in `ConnCase`.
+`Blackboex.FailingLLMClient` (a provider that never answers), `Blackboex.FlowHttpStub` (answers the
+HTTP nodes of flows, stub it with `Req.Test.stub/2`) and `webhook_post/3` in `ConnCase`.
 
 ### LLM Providers
 

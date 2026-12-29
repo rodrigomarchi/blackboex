@@ -41,13 +41,10 @@ defmodule Blackboex.FlowExecutionsFixtures do
     execution =
       attrs[:flow_execution] || flow_execution_fixture(Map.take(attrs, [:user, :org, :flow]))
 
-    {:ok, node_exec} =
-      FlowExecutions.create_node_execution(%{
-        flow_execution_id: execution.id,
-        node_id: attrs[:node_id] || "n1",
-        node_type: attrs[:node_type] || "http_request"
-      })
-
-    node_exec
+    FlowExecutions.start_node_execution(
+      execution.id,
+      attrs[:node_id] || "n1",
+      attrs[:node_type] || "http_request"
+    )
   end
 end

@@ -792,8 +792,7 @@ defmodule Blackboex.FlowExecutor.BlackboexFlowTest do
     test "accepts valid webhook_wait node with all optional fields" do
       data = %{
         "event_type" => "payment.confirmed",
-        "timeout_ms" => 60_000,
-        "resume_path" => "/webhooks/resume"
+        "timeout_ms" => 60_000
       }
 
       flow = webhook_wait_flow(data)

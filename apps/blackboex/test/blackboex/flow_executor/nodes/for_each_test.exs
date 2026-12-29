@@ -5,7 +5,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ForEachTest do
 
   describe "run/3 — happy path" do
     test "doubles each number in a list" do
-      args = %{prev_result: %{output: [1, 2, 3], state: %{}}}
+      args = %{input: [1, 2, 3], state: %{}}
 
       opts = [
         source_expression: "input",
@@ -17,7 +17,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ForEachTest do
     end
 
     test "empty list returns empty results" do
-      args = %{prev_result: %{output: [], state: %{}}}
+      args = %{input: [], state: %{}}
 
       opts = [
         source_expression: "input",
@@ -29,7 +29,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ForEachTest do
     end
 
     test "preserves existing state keys and adds accumulator" do
-      args = %{prev_result: %{output: [1, 2], state: %{"existing_key" => "preserved"}}}
+      args = %{input: [1, 2], state: %{"existing_key" => "preserved"}}
 
       opts = [
         source_expression: "input",
@@ -42,7 +42,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ForEachTest do
     end
 
     test "custom item variable name" do
-      args = %{prev_result: %{output: ["a", "b"], state: %{}}}
+      args = %{input: ["a", "b"], state: %{}}
 
       opts = [
         source_expression: "input",
@@ -55,7 +55,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ForEachTest do
     end
 
     test "custom accumulator key stores results under that key" do
-      args = %{prev_result: %{output: [1, 2, 3], state: %{}}}
+      args = %{input: [1, 2, 3], state: %{}}
 
       opts = [
         source_expression: "input",
@@ -68,7 +68,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ForEachTest do
     end
 
     test "source_expression extracts list from state" do
-      args = %{prev_result: %{output: nil, state: %{"numbers" => [10, 20, 30]}}}
+      args = %{input: nil, state: %{"numbers" => [10, 20, 30]}}
 
       opts = [
         source_expression: ~s|state["numbers"]|,
@@ -80,7 +80,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ForEachTest do
     end
 
     test "body_code has access to index binding" do
-      args = %{prev_result: %{output: ["a", "b", "c"], state: %{}}}
+      args = %{input: ["a", "b", "c"], state: %{}}
 
       opts = [
         source_expression: "input",
@@ -94,7 +94,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ForEachTest do
 
   describe "run/3 — error cases" do
     test "error in item body returns error tuple" do
-      args = %{prev_result: %{output: ["not_a_number"], state: %{}}}
+      args = %{input: ["not_a_number"], state: %{}}
 
       opts = [
         source_expression: "input",
@@ -106,7 +106,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ForEachTest do
     end
 
     test "source_expression that raises returns error" do
-      args = %{prev_result: %{output: nil, state: %{}}}
+      args = %{input: nil, state: %{}}
 
       opts = [
         source_expression: "String.to_integer(nil)",
@@ -118,7 +118,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ForEachTest do
     end
 
     test "source_expression returning non-list returns error" do
-      args = %{prev_result: %{output: 42, state: %{}}}
+      args = %{input: 42, state: %{}}
 
       opts = [
         source_expression: "input",
@@ -132,7 +132,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ForEachTest do
 
   describe "run/3 — timeout" do
     test "slow item triggers timeout error" do
-      args = %{prev_result: %{output: [1], state: %{}}}
+      args = %{input: [1], state: %{}}
 
       opts = [
         source_expression: "input",
@@ -147,7 +147,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ForEachTest do
 
   describe "run/3 — batch_size option" do
     test "batch_size option is accepted and processing completes" do
-      args = %{prev_result: %{output: [1, 2, 3, 4, 5], state: %{}}}
+      args = %{input: [1, 2, 3, 4, 5], state: %{}}
 
       opts = [
         source_expression: "input",
@@ -161,7 +161,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ForEachTest do
 
   describe "run/3 — input argument shapes" do
     test "accepts input key shape (first node)" do
-      args = %{input: [1, 2]}
+      args = %{input: [1, 2], state: %{}}
 
       opts = [
         source_expression: "input",

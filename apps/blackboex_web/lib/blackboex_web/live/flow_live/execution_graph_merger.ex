@@ -186,6 +186,5 @@ defmodule BlackboexWeb.FlowLive.ExecutionGraphMerger do
   end
 
   defp skipped?(%{status: "skipped"}), do: true
-  defp skipped?(%{output: %{"output" => "__branch_skipped__"}}), do: true
   defp skipped?(_), do: false
 end

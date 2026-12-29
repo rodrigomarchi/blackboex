@@ -172,7 +172,7 @@ defmodule Blackboex.FlowExecutor.NewNodesE2eTest do
       alias Blackboex.FlowExecutor.Nodes.ElixirCode
 
       value = %{output: "created", state: %{"id" => "123"}}
-      args = %{prev_result: %{output: "input", state: %{"id" => "123"}}}
+      args = %{input: "input", state: %{"id" => "123"}}
       opts = [undo_code: ~s|{input, state, result}|, timeout_ms: 5_000]
 
       assert :ok = ElixirCode.undo(value, args, %{}, opts)
@@ -181,14 +181,14 @@ defmodule Blackboex.FlowExecutor.NewNodesE2eTest do
     test "ElixirCode.undo/4 returns :ok when no undo_code" do
       alias Blackboex.FlowExecutor.Nodes.ElixirCode
 
-      args = %{prev_result: %{output: "input", state: %{}}}
+      args = %{input: "input", state: %{}}
       assert :ok = ElixirCode.undo(%{}, args, %{}, [])
     end
 
     test "HttpRequest.undo/4 returns :ok without undo_config" do
       alias Blackboex.FlowExecutor.Nodes.HttpRequest
 
-      args = %{prev_result: %{output: %{}, state: %{}}}
+      args = %{input: %{}, state: %{}}
       assert :ok = HttpRequest.undo(%{}, args, %{}, [])
     end
   end

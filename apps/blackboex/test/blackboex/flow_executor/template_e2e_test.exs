@@ -203,7 +203,7 @@ defmodule Blackboex.FlowExecutor.TemplateE2eTest do
   end
 
   describe "state accumulation" do
-    # Note: shared_state in DB is persisted via ExecutionMiddleware which stores
+    # Note: shared_state in DB is persisted via the Runner which stores
     # the state from the last completed node's result. The state map has string keys
     # because it's built from Code.eval_string results with string-keyed maps.
 
@@ -259,7 +259,7 @@ defmodule Blackboex.FlowExecutor.TemplateE2eTest do
       # Oban job was enqueued
       assert_enqueued(
         worker: Blackboex.Workers.FlowExecutionWorker,
-        args: %{execution_id: result.execution_id, flow_id: flow.id}
+        args: %{execution_id: result.execution_id}
       )
     end
 
@@ -270,8 +270,7 @@ defmodule Blackboex.FlowExecutor.TemplateE2eTest do
       # Execute the worker inline
       assert :ok =
                perform_job(Blackboex.Workers.FlowExecutionWorker, %{
-                 execution_id: result.execution_id,
-                 flow_id: flow.id
+                 execution_id: result.execution_id
                })
 
       # Verify execution completed
@@ -288,10 +287,9 @@ defmodule Blackboex.FlowExecutor.TemplateE2eTest do
       {:ok, result} = FlowExecutor.execute_async(flow, input)
 
       # Execute the worker inline — returns error tuple
-      assert {:error, _} =
+      assert {:cancel, _} =
                perform_job(Blackboex.Workers.FlowExecutionWorker, %{
-                 execution_id: result.execution_id,
-                 flow_id: flow.id
+                 execution_id: result.execution_id
                })
 
       # Verify execution failed

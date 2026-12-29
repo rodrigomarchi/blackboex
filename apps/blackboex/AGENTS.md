@@ -137,7 +137,7 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 |--------|-------|----------|---------|
 | `Agents.KickoffWorker` | agents (10) | On-demand | Start a unified agent run (api/flow/page/playground) |
 | `Apis.MetricRollupWorker` | analytics (5) | Hourly | Rollup API metrics |
-| `Workers.FlowExecutionWorker` | flows (5) | On-demand | Run a flow execution asynchronously |
+| `Workers.FlowExecutionWorker` | flows (5) | On-demand + each minute | Run a flow, end a wait that timed out, continue the flows a deploy interrupted |
 
 ## Invariants
 

@@ -62,10 +62,6 @@ config :blackboex, Blackboex.PromEx,
 # OpenTelemetry: disable export in tests
 config :opentelemetry, traces_exporter: :none
 
-# Flow executor: run steps synchronously in tests so Ecto sandbox ownership
-# is respected (async steps run in separate processes without sandbox access).
-config :blackboex, :flow_executor_async, false
-
 # Registry: shorten the shutdown drain so the shutdown lifecycle tests don't
 # burn ~30s each waiting for unrelated sandbox tasks to finish.
 config :blackboex, Blackboex.Apis.Registry,
@@ -85,3 +81,4 @@ config :req_llm, finch_request_adapter: Blackboex.ReqLLMFixtures.Redirect
 
 # No test reaches the network
 config :req, default_options: [adapter: Blackboex.NetworkGuard]
+config :blackboex, :flow_http_options, plug: Blackboex.FlowHttpStub

@@ -6,19 +6,23 @@ defmodule Blackboex.FlowExecutor.Nodes.StartTest do
   describe "run/3" do
     test "passes payload through with initial state" do
       payload = %{"name" => "test", "value" => 42}
-      assert {:ok, %{output: ^payload, state: %{}}} = Start.run(%{payload: payload}, %{}, [])
+
+      assert {:ok, %{output: ^payload, state: %{}}} =
+               Start.run(%{input: payload, state: %{}}, %{}, [])
     end
 
     test "handles empty payload" do
-      assert {:ok, %{output: %{}, state: %{}}} = Start.run(%{payload: %{}}, %{}, [])
+      assert {:ok, %{output: %{}, state: %{}}} = Start.run(%{input: %{}, state: %{}}, %{}, [])
     end
 
     test "handles list payload" do
-      assert {:ok, %{output: [1, 2, 3], state: %{}}} = Start.run(%{payload: [1, 2, 3]}, %{}, [])
+      assert {:ok, %{output: [1, 2, 3], state: %{}}} =
+               Start.run(%{input: [1, 2, 3], state: %{}}, %{}, [])
     end
 
     test "handles string payload" do
-      assert {:ok, %{output: "hello", state: %{}}} = Start.run(%{payload: "hello"}, %{}, [])
+      assert {:ok, %{output: "hello", state: %{}}} =
+               Start.run(%{input: "hello", state: %{}}, %{}, [])
     end
   end
 
@@ -37,14 +41,14 @@ defmodule Blackboex.FlowExecutor.Nodes.StartTest do
       payload = %{"name" => "Ana", "age" => 30}
 
       assert {:ok, %{output: ^payload, state: %{}}} =
-               Start.run(%{payload: payload}, %{}, payload_schema: @payload_schema)
+               Start.run(%{input: payload, state: %{}}, %{}, payload_schema: @payload_schema)
     end
 
     test "returns error when required payload field is missing" do
       payload = %{"age" => 30}
 
       assert {:error, msg} =
-               Start.run(%{payload: payload}, %{}, payload_schema: @payload_schema)
+               Start.run(%{input: payload, state: %{}}, %{}, payload_schema: @payload_schema)
 
       assert msg =~ "name"
       assert msg =~ "required"
@@ -54,7 +58,7 @@ defmodule Blackboex.FlowExecutor.Nodes.StartTest do
       payload = %{"name" => 42}
 
       assert {:error, msg} =
-               Start.run(%{payload: payload}, %{}, payload_schema: @payload_schema)
+               Start.run(%{input: payload, state: %{}}, %{}, payload_schema: @payload_schema)
 
       assert msg =~ "name"
       assert msg =~ "string"
@@ -64,7 +68,7 @@ defmodule Blackboex.FlowExecutor.Nodes.StartTest do
       payload = %{"name" => ""}
 
       assert {:error, msg} =
-               Start.run(%{payload: payload}, %{}, payload_schema: @payload_schema)
+               Start.run(%{input: payload, state: %{}}, %{}, payload_schema: @payload_schema)
 
       assert msg =~ "name"
     end
@@ -73,7 +77,7 @@ defmodule Blackboex.FlowExecutor.Nodes.StartTest do
       payload = %{"name" => "Ana", "age" => -1}
 
       assert {:error, msg} =
-               Start.run(%{payload: payload}, %{}, payload_schema: @payload_schema)
+               Start.run(%{input: payload, state: %{}}, %{}, payload_schema: @payload_schema)
 
       assert msg =~ "age"
     end
@@ -82,7 +86,7 @@ defmodule Blackboex.FlowExecutor.Nodes.StartTest do
       payload = %{}
 
       assert {:error, msg} =
-               Start.run(%{payload: payload}, %{}, payload_schema: @payload_schema)
+               Start.run(%{input: payload, state: %{}}, %{}, payload_schema: @payload_schema)
 
       assert msg =~ "Payload validation failed"
       assert msg =~ "name"
@@ -92,14 +96,14 @@ defmodule Blackboex.FlowExecutor.Nodes.StartTest do
       payload = %{"anything" => "goes"}
 
       assert {:ok, %{output: ^payload, state: %{}}} =
-               Start.run(%{payload: payload}, %{}, payload_schema: nil)
+               Start.run(%{input: payload, state: %{}}, %{}, payload_schema: nil)
     end
 
     test "skips validation when payload_schema is empty list" do
       payload = %{"anything" => "goes"}
 
       assert {:ok, %{output: ^payload, state: %{}}} =
-               Start.run(%{payload: payload}, %{}, payload_schema: [])
+               Start.run(%{input: payload, state: %{}}, %{}, payload_schema: [])
     end
   end
 
@@ -115,7 +119,7 @@ defmodule Blackboex.FlowExecutor.Nodes.StartTest do
       payload = %{"x" => 1}
 
       assert {:ok, %{output: ^payload, state: state}} =
-               Start.run(%{payload: payload}, %{}, state_schema: @state_schema)
+               Start.run(%{input: payload, state: %{}}, %{}, state_schema: @state_schema)
 
       assert state["counter"] == 0
       assert state["label"] == "start"
@@ -125,7 +129,7 @@ defmodule Blackboex.FlowExecutor.Nodes.StartTest do
 
     test "initializes state with mixed types" do
       assert {:ok, %{state: state}} =
-               Start.run(%{payload: %{}}, %{}, state_schema: @state_schema)
+               Start.run(%{input: %{}, state: %{}}, %{}, state_schema: @state_schema)
 
       assert is_integer(state["counter"])
       assert is_binary(state["label"])
@@ -134,11 +138,11 @@ defmodule Blackboex.FlowExecutor.Nodes.StartTest do
     end
 
     test "initializes empty state when state_schema is nil (backward compatible)" do
-      assert {:ok, %{state: %{}}} = Start.run(%{payload: %{}}, %{}, state_schema: nil)
+      assert {:ok, %{state: %{}}} = Start.run(%{input: %{}, state: %{}}, %{}, state_schema: nil)
     end
 
     test "initializes empty state when state_schema is empty list" do
-      assert {:ok, %{state: %{}}} = Start.run(%{payload: %{}}, %{}, state_schema: [])
+      assert {:ok, %{state: %{}}} = Start.run(%{input: %{}, state: %{}}, %{}, state_schema: [])
     end
 
     test "handles 0 and false as valid initial values (not nil)" do
@@ -147,7 +151,9 @@ defmodule Blackboex.FlowExecutor.Nodes.StartTest do
         %{"name" => "flag", "type" => "boolean", "initial_value" => false}
       ]
 
-      assert {:ok, %{state: state}} = Start.run(%{payload: %{}}, %{}, state_schema: schema)
+      assert {:ok, %{state: state}} =
+               Start.run(%{input: %{}, state: %{}}, %{}, state_schema: schema)
+
       assert state["count"] === 0
       assert state["flag"] === false
     end
@@ -166,7 +172,7 @@ defmodule Blackboex.FlowExecutor.Nodes.StartTest do
       payload = %{"name" => "Ana"}
 
       assert {:ok, %{output: ^payload, state: state}} =
-               Start.run(%{payload: payload}, %{},
+               Start.run(%{input: payload, state: %{}}, %{},
                  payload_schema: payload_schema,
                  state_schema: state_schema
                )
@@ -184,7 +190,7 @@ defmodule Blackboex.FlowExecutor.Nodes.StartTest do
       ]
 
       assert {:error, msg} =
-               Start.run(%{payload: %{}}, %{},
+               Start.run(%{input: %{}, state: %{}}, %{},
                  payload_schema: payload_schema,
                  state_schema: state_schema
                )

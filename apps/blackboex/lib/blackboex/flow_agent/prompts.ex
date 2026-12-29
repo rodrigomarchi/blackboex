@@ -55,7 +55,8 @@ defmodule Blackboex.FlowAgent.Prompts do
   - for_each: source_expression (Elixir that returns a list), body_code (Elixir),
     item_variable ("item"), accumulator (state field name).
 
-  - webhook_wait: event_type (string), timeout_ms, resume_path (optional).
+  - webhook_wait: event_type (string), timeout_ms. The next node gets the webhook payload
+    as input, or %{"timed_out" => true} if it does not arrive in time. State is kept.
 
   - sub_flow: flow_id (UUID of another active flow), input_mapping {...},
     timeout_ms (optional).

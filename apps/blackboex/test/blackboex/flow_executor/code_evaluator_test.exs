@@ -4,7 +4,8 @@ defmodule Blackboex.FlowExecutor.CodeEvaluatorTest do
   @moduletag :unit
 
   alias Blackboex.FlowExecutor.CodeEvaluator
-  alias Blackboex.FlowExecutor.Nodes.{Condition, Debug, Fail, ForEach, SkipCondition}
+  alias Blackboex.FlowExecutor.{NodeRunner, ParsedNode}
+  alias Blackboex.FlowExecutor.Nodes.{Condition, Debug, Fail, ForEach}
 
   @escape ~S|System.put_env("BLACKBOEX_ESCAPED", "1")|
 
@@ -19,14 +20,22 @@ defmodule Blackboex.FlowExecutor.CodeEvaluatorTest do
   end
 
   test "no node runs code outside the allowlist" do
-    args = %{prev_result: %{output: %{}, state: %{}}}
+    args = %{input: %{}, state: %{}}
 
     Condition.run(args, %{}, expression: @escape)
     Debug.run(args, %{}, expression: @escape)
     Fail.run(args, %{}, message: @escape)
     ForEach.run(args, %{}, source_expression: @escape, body_code: "1")
     ForEach.run(args, %{}, source_expression: "[1]", body_code: @escape)
-    SkipCondition.run(args, %{}, skip_expression: @escape, impl: Debug)
+
+    skipped = %ParsedNode{
+      id: "n1",
+      type: :debug,
+      position: nil,
+      data: %{"skip_condition" => @escape}
+    }
+
+    NodeRunner.run(skipped, args, %{})
 
     assert System.get_env("BLACKBOEX_ESCAPED") == nil
   end

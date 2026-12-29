@@ -20,7 +20,10 @@ Ecto schema representing a single flow run.
 | `output` | `map` | Final output after completion |
 | `shared_state` | `map` | Mutable key-value store merged across nodes |
 | `error` | `string` | Error message when status is `failed` |
-| `halted_state` | `binary` | Serialized state when halted waiting for event |
+| `definition` | `map` | The flow as it was when the execution started. Not loaded by default |
+| `lease_until` | `utc_datetime_usec` | One process runs the execution until then |
+| `recoveries` | `integer` | Times another process had to continue it |
+| `parent_execution_id` / `parent_node_id` | FK / `string` | The sub-flow node that started it |
 | `wait_event_type` | `string` | Event type the execution is waiting for (halted only) |
 | `started_at` | `utc_datetime_usec` | Set when status transitions to `running` |
 | `finished_at` | `utc_datetime_usec` | Set on `completed`, `failed`, or `halted` |
@@ -38,14 +41,20 @@ Ecto schema representing the execution of a single node within a `FlowExecution`
 | `node_id` | `string` | Node identifier from the flow definition |
 | `node_type` | `string` | Node type (e.g. `"http"`, `"llm"`, `"code"`) |
 | `status` | `string` | State machine value (see below) |
-| `input` | `map` | Input passed to the node |
-| `output` | `map` | Output produced by the node |
+| `output` | `Json` | What the node returned: `output`, `state` and, for a condition, `branch` |
+| `wait_event_type` | `string` | Event a halted node waits for |
 | `error` | `string` | Error message when status is `failed` |
 | `started_at` / `finished_at` | `utc_datetime_usec` | Timing fields |
 | `duration_ms` | `integer` | Execution time in milliseconds |
 | `flow_execution_id` | `binary_id` FK | Parent flow execution |
 
-Unique constraint: `(flow_execution_id, node_id)` — each node runs at most once per execution.
+Unique constraint: `(flow_execution_id, node_id)` — one record per node. A node that was interrupted uses it again.
+
+### `Blackboex.FlowExecutions.Lifecycle` (`lib/blackboex/flow_executions/lifecycle.ex`)
+Who runs an execution, and how it waits, continues and ends: claims, leases, halts and wake-ups.
+
+### `Blackboex.FlowExecutions.Json` (`lib/blackboex/flow_executions/json.ex`)
+Ecto type for any JSON value. `normalize/1` gives a value as it comes back from the database.
 
 ### `Blackboex.FlowExecutions.FlowExecutionQueries` (`lib/blackboex/flow_executions/flow_execution_queries.ex`)
 Query builders only — no `Repo` calls, no side effects.
@@ -56,6 +65,10 @@ Query builders only — no `Repo` calls, no side effects.
 | `by_id/1` | Single execution by ID |
 | `by_org_and_id/2` | Single execution scoped to org (prevents IDOR) |
 | `with_node_executions/1` | Preloads `node_executions` association |
+| `claimable/2`, `locked/1` | The execution when it is free to run; the execution with a row lock |
+| `interrupted/1` | Executions whose process died |
+| `children/2` | Executions that the sub-flow nodes started |
+| `waiting_nodes/2` | Nodes that wait, by event or by node id |
 
 ## Status State Machines
 
@@ -63,36 +76,45 @@ Query builders only — no `Repo` calls, no side effects.
 ```
 pending → running → completed
                  → failed
-                 → halted   (waiting for external webhook event)
+                 ⇄ halted   (waits for an event, or for a sub-flow that waits)
 ```
-`halted` executions store `wait_event_type` and can be resumed via
-`get_halted_execution_for_flow/3`.
+`halted` executions store `wait_event_type`. `resume/3` makes them `running` again.
 
 ### NodeExecution statuses
 ```
 pending → running → completed
                  → failed
-                 → skipped
+                 → halted → completed
+skipped   (branch not taken)
 ```
 
 ## Public API
 
 | Function | Signature | Returns | Description |
 |----------|-----------|---------|-------------|
-| `create_execution/2` | `(Flow.t(), map())` | `{:ok, FlowExecution.t()}` | Creates a `pending` execution for the given flow and input |
+| `create_execution/3` | `(Flow.t(), input, parent)` | `{:ok, FlowExecution.t()}` | Creates a `pending` execution for the given flow and input |
 | `get_execution/1` | `(id)` | `FlowExecution.t() \| nil` | Loads by ID with node_executions preloaded |
 | `get_execution_for_org/2` | `(org_id, id)` | `FlowExecution.t() \| nil` | Org-scoped fetch (use this from web layer) |
 | `get_execution_for_flow/2` | `(flow_id, id)` | `FlowExecution.t() \| nil` | Flow-scoped fetch for public status URLs |
 | `list_executions_for_flow/1` | `(flow_id)` | `[FlowExecution.t()]` | All executions for a flow |
-| `update_execution_status/2` | `(execution, status)` | `{:ok, FlowExecution.t()}` | Generic status update; also sets `started_at` when transitioning to `running` |
 | `complete_execution/3` | `(execution, output, duration_ms)` | `{:ok, FlowExecution.t()}` | Sets status `completed`, output, `finished_at`, and duration |
 | `fail_execution/2` | `(execution, error)` | `{:ok, FlowExecution.t()}` | Sets status `failed` with error message |
-| `halt_execution/2` | `(execution, event_type)` | `{:ok, FlowExecution.t()}` | Sets status `halted` and stores `wait_event_type` |
-| `get_halted_execution_for_flow/3` | `(flow_id, execution_id, event_type)` | `FlowExecution.t() \| nil` | Finds the exact halted execution for a flow resume callback |
 | `merge_shared_state/2` | `(execution_id, map())` | `:ok` | Atomically merges new key-value pairs into `shared_state` via Postgres JSONB merge |
-| `create_node_execution/1` | `(attrs)` | `{:ok, NodeExecution.t()}` | Creates a node execution record |
+| `claim/1` | `(id)` | `{:ok, FlowExecution.t()} \| :busy` | Takes an execution to run it. One process at a time |
+| `renew_lease/1` | `(id)` | `:ok` | Keeps it |
+| `load_plan/1` | `(execution)` | `FlowExecution.t()` | Loads its definition and saved nodes |
+| `depth/1` | `(execution)` | `integer` | How many executions are above it |
+| `halt/2` | `(id, node_ids)` | `:halted \| :continue` | Stops it, unless a node already got its answer |
+| `resume/3` | `(id, {:event, type} \| {:node, id}, payload)` | `:ok \| {:error, :not_waiting}` | Answers the nodes that wait |
+| `finish/2` | `(id, fun)` | `FlowExecution.t() \| nil` | Ends it and returns the parent that must run |
+| `cancel/2`, `cancel_children/2` | `(id, reason)` | `:ok` | Fails what did not end |
+| `child/4` | `(flow, input, parent_id, node_id)` | `FlowExecution.t()` | Finds or creates the execution of a sub-flow node |
+| `waiting_children/1` | `(id)` | `[FlowExecution.t()]` | Sub-flows that did not end |
+| `list_interrupted/0` | `()` | `[FlowExecution.t()]` | Executions whose process died |
+| `start_node_execution/3` | `(execution_id, node_id, type)` | `NodeExecution.t()` | Records that a node runs, also the second time |
+| `skip_nodes/2` | `(execution_id, [{node_id, type}])` | `:ok` | Records a branch not taken |
+| `halt_node_execution/3` | `(node_exec, event_type, state)` | `{:ok, NodeExecution.t()}` | Records that a node waits |
 | `complete_node_execution/3` | `(node_exec, output, duration_ms)` | `{:ok, NodeExecution.t()}` | Marks node completed |
-| `skip_node_execution/2` | `(node_exec, duration_ms)` | `{:ok, NodeExecution.t()}` | Marks node skipped |
 | `fail_node_execution/2` | `(node_exec, error)` | `{:ok, NodeExecution.t()}` | Marks node failed |
 
 ## Invariants
@@ -101,4 +123,4 @@ pending → running → completed
 - `get_execution_for_org/2` must be used from web/HTTP layers to prevent IDOR — raw `get_execution/1` is for internal worker use only
 - `merge_shared_state/2` uses a Postgres JSONB merge (`||`) — it is non-transactional relative to other execution updates; callers must tolerate last-write-wins semantics
 - A `FlowExecution` in `completed` or `failed` status is terminal — `FlowExecutionWorker` skips re-execution on retry for idempotency
-- Node executions have a unique constraint on `(flow_execution_id, node_id)` — each node runs at most once per execution instance
+- Node executions have a unique constraint on `(flow_execution_id, node_id)` — one record per node

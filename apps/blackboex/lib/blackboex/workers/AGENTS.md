@@ -8,39 +8,28 @@
 
 ### `Blackboex.Workers.FlowExecutionWorker` (`lib/blackboex/workers/flow_execution_worker.ex`)
 
-Runs a flow execution asynchronously after it has been created and enqueued.
+Runs flows in the background.
 
-| Attribute | Value |
-|-----------|-------|
-| Queue | `:flows` |
-| Max attempts | `3` |
-| Args | `%{"execution_id" => uuid, "flow_id" => uuid}` |
+| Args | When | What it does |
+|------|------|--------------|
+| `execution_id` | On demand | `FlowExecutor.execute/1` |
+| `execution_id`, `timed_out_node` | When a wait times out | Continues the flow without the event |
+| none | Each minute (cron) | `FlowExecutor.recover_interrupted/0` |
 
-**What it does:**
-1. Loads the `FlowExecution` record via `FlowExecutions.get_execution/1`
-2. Loads the `Flow` record via `Repo.get/2`
-3. If the execution is already `completed`, `failed` or `halted`, returns `:ok`. A halted flow continues by its webhook, never from the start
-4. Otherwise calls `FlowExecutor.execute/3`, which runs the flow and saves the result
-
-**Error handling:**
-- If the execution record is not found: logs an error, returns `{:error, "execution not found"}`
-- If the flow record is not found: marks the execution as failed, returns `{:error, "flow not found"}`
-- Retried up to 3 times by Oban on `{:error, _}` returns
+Queue `:flows`, 3 attempts. A flow that failed returns `{:cancel, message}`: running the job again
+would not help. A job that waits is unique for its args.
 
 ## How to Enqueue
 
 ```elixir
-# Enqueue a flow execution job
-%{"execution_id" => execution.id, "flow_id" => flow.id}
-|> Blackboex.Workers.FlowExecutionWorker.new()
-|> Oban.insert()
+FlowExecutionWorker.enqueue(execution.id)
 ```
 
 ## Invariants
 
 - Workers are **thin shells** — all business logic lives in domain contexts (`FlowExecutions`, `FlowExecutor`)
 - Worker module names must **never be renamed** — Oban persists the module atom in the database
-- Workers must be idempotent — `FlowExecutionWorker` skips completed, failed and halted executions on retry
+- Workers must be idempotent — `FlowExecutor.execute/1` does nothing for an execution that ended, waits or already runs
 - Use `Oban.Testing.assert_enqueued/2` in tests — never call `perform/1` directly in integration tests
 - All new workers must be added to this AGENTS.md
 

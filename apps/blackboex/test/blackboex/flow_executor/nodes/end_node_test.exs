@@ -5,21 +5,21 @@ defmodule Blackboex.FlowExecutor.Nodes.EndNodeTest do
 
   describe "run/3" do
     test "returns output and state from prev_result" do
-      args = %{prev_result: %{output: "final_result", state: %{"accumulated" => true}}}
+      args = %{input: "final_result", state: %{"accumulated" => true}}
 
       assert {:ok, %{output: "final_result", state: %{"accumulated" => true}}} =
                EndNode.run(args, %{}, [])
     end
 
     test "handles empty state" do
-      args = %{prev_result: %{output: %{"data" => [1, 2, 3]}, state: %{}}}
+      args = %{input: %{"data" => [1, 2, 3]}, state: %{}}
 
       assert {:ok, %{output: %{"data" => [1, 2, 3]}, state: %{}}} =
                EndNode.run(args, %{}, [])
     end
 
     test "falls back to input key" do
-      assert {:ok, %{output: nil, state: %{}}} = EndNode.run(%{input: nil}, %{}, [])
+      assert {:ok, %{output: nil, state: %{}}} = EndNode.run(%{input: nil, state: %{}}, %{}, [])
     end
   end
 
@@ -41,10 +41,8 @@ defmodule Blackboex.FlowExecutor.Nodes.EndNodeTest do
 
     test "builds response from state mapping" do
       args = %{
-        prev_result: %{
-          output: "ignored",
-          state: %{"counter" => 42, "collected" => ["a", "b"]}
-        }
+        input: "ignored",
+        state: %{"counter" => 42, "collected" => ["a", "b"]}
       }
 
       assert {:ok, %{output: response, state: _}} =
@@ -58,10 +56,8 @@ defmodule Blackboex.FlowExecutor.Nodes.EndNodeTest do
 
     test "maps state variable to differently-named response field" do
       args = %{
-        prev_result: %{
-          output: "ignored",
-          state: %{"internal_count" => 99}
-        }
+        input: "ignored",
+        state: %{"internal_count" => 99}
       }
 
       mapping = [%{"response_field" => "public_count", "state_variable" => "internal_count"}]
@@ -76,10 +72,8 @@ defmodule Blackboex.FlowExecutor.Nodes.EndNodeTest do
 
     test "maps multiple fields from state" do
       args = %{
-        prev_result: %{
-          output: "ignored",
-          state: %{"a" => 1, "b" => "two", "c" => [3]}
-        }
+        input: "ignored",
+        state: %{"a" => 1, "b" => "two", "c" => [3]}
       }
 
       mapping = [
@@ -101,7 +95,7 @@ defmodule Blackboex.FlowExecutor.Nodes.EndNodeTest do
     end
 
     test "returns error when mapped state variable missing" do
-      args = %{prev_result: %{output: "x", state: %{}}}
+      args = %{input: "x", state: %{}}
 
       assert {:error, msg} =
                EndNode.run(args, %{},
@@ -114,12 +108,12 @@ defmodule Blackboex.FlowExecutor.Nodes.EndNodeTest do
     end
 
     test "passes through last output when no mapping defined (backward compatible)" do
-      args = %{prev_result: %{output: "pass_through", state: %{"a" => 1}}}
+      args = %{input: "pass_through", state: %{"a" => 1}}
       assert {:ok, %{output: "pass_through"}} = EndNode.run(args, %{}, [])
     end
 
     test "passes through last output when mapping is empty list" do
-      args = %{prev_result: %{output: "pass_through", state: %{}}}
+      args = %{input: "pass_through", state: %{}}
 
       assert {:ok, %{output: "pass_through"}} =
                EndNode.run(args, %{}, response_schema: [], response_mapping: [])
@@ -127,10 +121,8 @@ defmodule Blackboex.FlowExecutor.Nodes.EndNodeTest do
 
     test "preserves nil, 0, false values through mapping" do
       args = %{
-        prev_result: %{
-          output: "ignored",
-          state: %{"a" => nil, "b" => 0, "c" => false}
-        }
+        input: "ignored",
+        state: %{"a" => nil, "b" => 0, "c" => false}
       }
 
       mapping = [

@@ -8,10 +8,10 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
   # ---------------------------------------------------------------------------
 
   defp args_with(input, state \\ %{}),
-    do: %{prev_result: %{output: input, state: state}}
+    do: %{input: input, state: state}
 
   defp stub_response(status, body, headers \\ []) do
-    Req.Test.stub(:http_request_test, fn conn ->
+    Req.Test.stub(Blackboex.FlowHttpStub, fn conn ->
       conn_with_headers =
         conn
         |> Plug.Conn.put_resp_header("content-type", "application/json")
@@ -26,9 +26,7 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
   defp test_plug_opts do
     [
       url: "http://example.com/api",
-      method: "GET",
-      plug: {Req.Test, :http_request_test},
-      retry: false
+      method: "GET"
     ]
   end
 
@@ -43,8 +41,8 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
       opts = test_plug_opts()
 
       assert {:ok, %{output: output, state: state}} = HttpRequest.run(args, %{}, opts)
-      assert output.status == 200
-      assert output.body == %{"result" => "ok"}
+      assert output["status"] == 200
+      assert output["body"] == %{"result" => "ok"}
       assert Map.has_key?(state, "http_response")
     end
 
@@ -63,18 +61,18 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
           ]
 
       assert {:ok, %{output: output, state: state}} = HttpRequest.run(args, %{}, opts)
-      assert output.status == 201
-      assert output.body == %{"created" => true}
-      assert state["http_response"].status == 201
+      assert output["status"] == 201
+      assert output["body"] == %{"created" => true}
+      assert state["http_response"]["status"] == 201
     end
 
     test "returns first argument when prev_result has input key" do
       stub_response(200, %{"ok" => true})
-      args = %{input: "payload"}
+      args = %{input: "payload", state: %{}}
       opts = test_plug_opts()
 
       assert {:ok, %{output: output}} = HttpRequest.run(args, %{}, opts)
-      assert output.status == 200
+      assert output["status"] == 200
     end
 
     test "duration_ms is non-negative integer in result" do
@@ -83,8 +81,8 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
       opts = test_plug_opts()
 
       assert {:ok, %{output: output}} = HttpRequest.run(args, %{}, opts)
-      assert is_integer(output.duration_ms)
-      assert output.duration_ms >= 0
+      assert is_integer(output["duration_ms"])
+      assert output["duration_ms"] >= 0
     end
   end
 
@@ -118,79 +116,65 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # run/3 — timeout (simulated via low timeout_ms with slow plug)
-  # ---------------------------------------------------------------------------
+  describe "retry?/1" do
+    test "a timeout, a lost connection or a busy server can work later" do
+      for reason <- [
+            "HTTP request timed out after 10000ms",
+            "HTTP request failed: %Req.TransportError{reason: :econnrefused}",
+            "HTTP 408: unexpected status",
+            "HTTP 429: unexpected status",
+            "HTTP 500: unexpected status",
+            "HTTP 503: unexpected status"
+          ],
+          do: assert(HttpRequest.retry?(reason))
+    end
 
-  describe "run/3 — timeout" do
-    test "returns timeout error message for transport timeout" do
-      # Req.Test plug adapter raises Req.TransportError when the plug raises it,
-      # but Req re-raises it rather than returning {:error, ...} in test mode.
-      # We verify the timeout error branch via compensate/4 which is the retry gate.
-      # The timeout_ms option is wired through receive_timeout in production.
-      assert :retry =
-               HttpRequest.compensate(
-                 "HTTP request timed out after 10000ms",
-                 %{},
-                 %{},
-                 []
-               )
+    test "a refused request would fail again" do
+      for reason <- ["HTTP 400: bad request", "HTTP 404: not found", "some other error"],
+          do: refute(HttpRequest.retry?(reason))
+    end
+
+    test "a transport timeout gives the error that is tried again" do
+      Req.Test.stub(Blackboex.FlowHttpStub, &Req.Test.transport_error(&1, :timeout))
+
+      assert {:error, "HTTP request timed out" <> _ = reason} =
+               HttpRequest.run(args_with("x"), %{}, test_plug_opts())
+
+      assert HttpRequest.retry?(reason)
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # compensate/4
-  # ---------------------------------------------------------------------------
+  describe "idempotency key" do
+    @context %{execution_id: "exec", node_id: "n2"}
 
-  describe "compensate/4" do
-    test "returns :retry for timeout error" do
-      assert :retry = HttpRequest.compensate("HTTP request timed out after 10000ms", %{}, %{}, [])
+    setup do
+      test_pid = self()
+
+      Req.Test.stub(Blackboex.FlowHttpStub, fn conn ->
+        send(test_pid, {:key, Plug.Conn.get_req_header(conn, "idempotency-key")})
+        Req.Test.json(conn, %{})
+      end)
     end
 
-    test "returns :retry for 500 error" do
-      assert :retry = HttpRequest.compensate("HTTP 500: unexpected status", %{}, %{}, [])
+    defp key(method, headers \\ %{}) do
+      options = [url: "http://example.com", method: method, headers: headers]
+      assert {:ok, _result} = HttpRequest.run(args_with("x"), @context, options)
+      assert_received {:key, key}
+      key
     end
 
-    test "returns :retry for 503 error" do
-      assert :retry = HttpRequest.compensate("HTTP 503: service unavailable", %{}, %{}, [])
+    test "POST and PATCH have one that is the same each time the node runs" do
+      assert key("POST") == ["exec-n2"]
+      assert key("POST") == ["exec-n2"]
+      assert key("PATCH") == ["exec-n2"]
     end
 
-    test "returns :ok for 400 error (client error, not retryable)" do
-      assert :ok = HttpRequest.compensate("HTTP 400: bad request", %{}, %{}, [])
+    test "the other methods are safe to repeat and have none" do
+      for method <- ["GET", "PUT", "DELETE"], do: assert(key(method) == [])
     end
 
-    test "returns :ok for 404 error" do
-      assert :ok = HttpRequest.compensate("HTTP 404: not found", %{}, %{}, [])
-    end
-
-    test "returns :ok for generic error" do
-      assert :ok = HttpRequest.compensate("some other error", %{}, %{}, [])
-    end
-  end
-
-  # ---------------------------------------------------------------------------
-  # backoff/4
-  # ---------------------------------------------------------------------------
-
-  describe "backoff/4" do
-    test "first retry (count 0) returns value in 500..1000 range" do
-      result = HttpRequest.backoff(:timeout, %{}, %{}, [])
-      assert result >= 500 and result <= 1_000
-    end
-
-    test "second retry (count 1) returns value in 1000..1500 range" do
-      result = HttpRequest.backoff(:timeout, %{}, %{current_try: 1}, [])
-      assert result >= 1_000 and result <= 1_500
-    end
-
-    test "third retry (count 2) returns value in 2000..2500 range" do
-      result = HttpRequest.backoff(:timeout, %{}, %{current_try: 2}, [])
-      assert result >= 2_000 and result <= 2_500
-    end
-
-    test "caps at 15000 + jitter for large retry_count" do
-      result = HttpRequest.backoff(:timeout, %{}, %{current_try: 20}, [])
-      assert result >= 15_000 and result <= 15_500
+    test "the one of the user stays" do
+      assert key("POST", %{"Idempotency-Key" => "mine"}) == ["mine"]
     end
   end
 
@@ -200,7 +184,7 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
 
   describe "auth — bearer token" do
     test "adds Authorization: Bearer header" do
-      Req.Test.stub(:http_request_test, fn conn ->
+      Req.Test.stub(Blackboex.FlowHttpStub, fn conn ->
         auth = Plug.Conn.get_req_header(conn, "authorization")
         body = Jason.encode!(%{"auth" => auth})
         Plug.Conn.send_resp(conn, 200, body)
@@ -216,14 +200,14 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
           ]
 
       assert {:ok, %{output: output}} = HttpRequest.run(args, %{}, opts)
-      decoded = Jason.decode!(output.body)
+      decoded = Jason.decode!(output["body"])
       assert decoded["auth"] == ["Bearer my-secret-token"]
     end
   end
 
   describe "auth — basic" do
     test "adds Authorization: Basic header" do
-      Req.Test.stub(:http_request_test, fn conn ->
+      Req.Test.stub(Blackboex.FlowHttpStub, fn conn ->
         auth = Plug.Conn.get_req_header(conn, "authorization")
         body = Jason.encode!(%{"auth" => auth})
         Plug.Conn.send_resp(conn, 200, body)
@@ -239,7 +223,7 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
           ]
 
       assert {:ok, %{output: output}} = HttpRequest.run(args, %{}, opts)
-      decoded = Jason.decode!(output.body)
+      decoded = Jason.decode!(output["body"])
       expected = Base.encode64("user:pass")
       assert decoded["auth"] == ["Basic #{expected}"]
     end
@@ -247,7 +231,7 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
 
   describe "auth — api_key" do
     test "adds custom key header" do
-      Req.Test.stub(:http_request_test, fn conn ->
+      Req.Test.stub(Blackboex.FlowHttpStub, fn conn ->
         key_val = Plug.Conn.get_req_header(conn, "x-api-key")
         body = Jason.encode!(%{"key" => key_val})
         Plug.Conn.send_resp(conn, 200, body)
@@ -263,14 +247,14 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
           ]
 
       assert {:ok, %{output: output}} = HttpRequest.run(args, %{}, opts)
-      decoded = Jason.decode!(output.body)
+      decoded = Jason.decode!(output["body"])
       assert decoded["key"] == ["secret"]
     end
   end
 
   describe "auth — none" do
     test "no Authorization header added" do
-      Req.Test.stub(:http_request_test, fn conn ->
+      Req.Test.stub(Blackboex.FlowHttpStub, fn conn ->
         auth = Plug.Conn.get_req_header(conn, "authorization")
         body = Jason.encode!(%{"auth" => auth})
         Plug.Conn.send_resp(conn, 200, body)
@@ -280,7 +264,7 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
       opts = test_plug_opts() ++ [auth_type: "none"]
 
       assert {:ok, %{output: output}} = HttpRequest.run(args, %{}, opts)
-      decoded = Jason.decode!(output.body)
+      decoded = Jason.decode!(output["body"])
       assert decoded["auth"] == []
     end
   end
@@ -291,7 +275,7 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
 
   describe "interpolation" do
     test "replaces {{state.var}} and {{input.field}} in URL" do
-      Req.Test.stub(:http_request_test, fn conn ->
+      Req.Test.stub(Blackboex.FlowHttpStub, fn conn ->
         # Capture the actual path that was requested
         body = Jason.encode!(%{"path" => conn.request_path})
         Plug.Conn.send_resp(conn, 200, body)
@@ -301,12 +285,11 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
 
       opts = [
         url: "http://example.com/{{state.org}}/users/{{input.user_id}}",
-        method: "GET",
-        plug: {Req.Test, :http_request_test}
+        method: "GET"
       ]
 
       assert {:ok, %{output: output}} = HttpRequest.run(args, %{}, opts)
-      decoded = Jason.decode!(output.body)
+      decoded = Jason.decode!(output["body"])
       assert decoded["path"] == "/acme/users/42"
     end
 
@@ -338,7 +321,7 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
     # run/3 is called.
 
     test "resolved {{env.TOKEN}} in Authorization header is sent as-is" do
-      Req.Test.stub(:http_request_test, fn conn ->
+      Req.Test.stub(Blackboex.FlowHttpStub, fn conn ->
         auth = Plug.Conn.get_req_header(conn, "authorization")
         body = Jason.encode!(%{"auth" => auth})
         Plug.Conn.send_resp(conn, 200, body)
@@ -352,12 +335,12 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
           [headers: %{"authorization" => "Bearer super-secret-token"}]
 
       assert {:ok, %{output: output}} = HttpRequest.run(args, %{}, opts)
-      decoded = Jason.decode!(output.body)
+      decoded = Jason.decode!(output["body"])
       assert decoded["auth"] == ["Bearer super-secret-token"]
     end
 
     test "resolved env value in URL path reaches server intact" do
-      Req.Test.stub(:http_request_test, fn conn ->
+      Req.Test.stub(Blackboex.FlowHttpStub, fn conn ->
         body = Jason.encode!(%{"path" => conn.request_path})
         Plug.Conn.send_resp(conn, 200, body)
       end)
@@ -367,17 +350,16 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
       # URL after EnvResolver: {{env.BASE}} -> "/resolved"
       opts = [
         method: "GET",
-        url: "http://example.com/resolved/items",
-        plug: {Req.Test, :http_request_test}
+        url: "http://example.com/resolved/items"
       ]
 
       assert {:ok, %{output: output}} = HttpRequest.run(args, %{}, opts)
-      decoded = Jason.decode!(output.body)
+      decoded = Jason.decode!(output["body"])
       assert decoded["path"] == "/resolved/items"
     end
 
     test "mixed resolved env + runtime state/input interpolation" do
-      Req.Test.stub(:http_request_test, fn conn ->
+      Req.Test.stub(Blackboex.FlowHttpStub, fn conn ->
         {:ok, body, _conn} = Plug.Conn.read_body(conn)
         Plug.Conn.send_resp(conn, 200, body)
       end)
@@ -397,7 +379,7 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
 
       assert {:ok, %{output: output}} = HttpRequest.run(args, %{}, opts)
 
-      decoded = Jason.decode!(output.body)
+      decoded = Jason.decode!(output["body"])
       assert decoded["token"] == "TOKEN-abc"
       assert decoded["id"] == "42"
       assert decoded["org"] == "acme"
@@ -406,29 +388,27 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
 
   describe "undo/4" do
     test "returns :ok when no undo_config provided" do
-      args = %{prev_result: %{output: %{}, state: %{}}}
+      args = %{input: %{}, state: %{}}
 
       assert :ok = HttpRequest.undo(%{}, args, %{}, [])
     end
 
     test "returns :ok for empty undo_config" do
-      args = %{prev_result: %{output: %{}, state: %{}}}
+      args = %{input: %{}, state: %{}}
 
       assert :ok = HttpRequest.undo(%{}, args, %{}, undo_config: %{})
     end
 
     test "makes undo HTTP request when config provided" do
-      Req.Test.stub(:undo_test, fn conn ->
+      Req.Test.stub(Blackboex.FlowHttpStub, fn conn ->
         assert conn.method == "DELETE"
         Plug.Conn.send_resp(conn, 204, "")
       end)
 
-      args = %{prev_result: %{output: %{}, state: %{}}}
+      args = %{input: %{}, state: %{}}
 
       opts = [
-        undo_config: %{"method" => "DELETE", "url" => "http://example.com/resource/123"},
-        plug: {Req.Test, :undo_test},
-        retry: false
+        undo_config: %{"method" => "DELETE", "url" => "http://example.com/resource/123"}
       ]
 
       assert :ok = HttpRequest.undo(%{}, args, %{}, opts)

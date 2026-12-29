@@ -124,7 +124,15 @@ POST /webhooks/flows/:org_id/:project_id/:flow_slug
   ├─ sync flow  → FlowExecutor.execute_sync/2 → response in the same request
   ├─ async flow → FlowExecutor.execute_async/2 → Oban: Workers.FlowExecutionWorker
   └─ halted flow → POST .../executions/:execution_id/resume/:event_type
+
+All of them: FlowExecutor.execute/1 → claim (lease) → Runner → each node is saved → end or halt
+Deploy or crash: the lease expires → FlowExecutionWorker (each minute) → execute/1 again
 ```
+
+A flow is a tree, and `execute/1` only runs the nodes that are not saved yet. So a new flow,
+one that got its webhook and one that a deploy interrupted follow the same path. The node that
+was running when the process died runs again: POST and PATCH requests carry an
+`Idempotency-Key` that does not change.
 
 ## Supervision Tree
 
@@ -161,7 +169,7 @@ BlackboexWeb.Application
 | Worker | Queue (concurrency) | Schedule | Max attempts |
 |--------|---------------------|----------|--------------|
 | `Blackboex.Agents.KickoffWorker` | agents (10) | On demand | 1 |
-| `Blackboex.Workers.FlowExecutionWorker` | flows (5) | On demand | 3 |
+| `Blackboex.Workers.FlowExecutionWorker` | flows (5) | On demand, and each minute (`* * * * *`) to continue interrupted flows | 3 |
 | `Blackboex.Apis.MetricRollupWorker` | analytics (5) | Hourly (`0 * * * *`) | 3 |
 
 ## System Invariants
@@ -174,4 +182,5 @@ BlackboexWeb.Application
 6. **Circuit breaker** — per LLM integration: 5 failures in 60 s open it; it retries after 30 s and closes after 2 successes
 7. **Sandbox isolation** — user code runs in its own process, with heap and time limits
 8. **Constant-time comparison** — `Plug.Crypto.secure_compare/2` for every secret
-9. **Tenant coherence** — composite foreign keys keep `project_id` and `organization_id` consistent
+9. **Flows always end** — an execution runs under a lease, and any other process continues it when the lease expires
+10. **Tenant coherence** — composite foreign keys keep `project_id` and `organization_id` consistent

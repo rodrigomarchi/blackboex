@@ -1,46 +1,49 @@
 defmodule Blackboex.Workers.FlowExecutionWorker do
   @moduledoc """
-  Oban worker for async flow execution.
-  Loads the FlowExecution record and flow, then runs the executor.
+  Oban worker that runs flows in the background. It has three kinds of job:
+
+  - with an `execution_id`: runs that execution
+  - with a `timed_out_node` too: the event did not arrive in time, so the flow continues
+  - with no args, each minute: continues the executions that a deploy or a crash interrupted
   """
 
-  use Oban.Worker, queue: :flows, max_attempts: 3
+  # A job that runs does not count: after a crash it stays in this state for an hour
+  use Oban.Worker,
+    queue: :flows,
+    max_attempts: 3,
+    unique: [period: :infinity, states: [:available, :scheduled, :retryable]]
 
   alias Blackboex.FlowExecutions
+  alias Blackboex.FlowExecutions.NodeExecution
   alias Blackboex.FlowExecutor
-  alias Blackboex.Flows
 
-  require Logger
+  @spec enqueue(Ecto.UUID.t()) :: {:ok, Oban.Job.t()} | {:error, Ecto.Changeset.t()}
+  def enqueue(execution_id), do: %{execution_id: execution_id} |> new() |> Oban.insert()
+
+  @spec schedule_timeout(NodeExecution.t(), pos_integer()) :: Oban.Job.t()
+  def schedule_timeout(%NodeExecution{} = node, timeout_ms) do
+    %{execution_id: node.flow_execution_id, timed_out_node: node.node_id}
+    |> new(scheduled_at: DateTime.add(DateTime.utc_now(), timeout_ms, :millisecond))
+    |> Oban.insert!()
+  end
 
   @impl Oban.Worker
-  @spec perform(Oban.Job.t()) :: :ok | {:error, any()}
-  def perform(%Oban.Job{args: %{"execution_id" => execution_id, "flow_id" => flow_id}}) do
-    with {:execution, execution} when not is_nil(execution) <-
-           {:execution, FlowExecutions.get_execution(execution_id)},
-         {:flow, flow} when not is_nil(flow) <-
-           {:flow, Blackboex.Repo.get(Flows.Flow, flow_id)} do
-      # A repeated job must not run the steps again. A halted flow continues by its webhook.
-      if execution.status in ["completed", "failed", "halted"] do
-        :ok
-      else
-        execute(flow, execution)
-      end
-    else
-      {:execution, nil} ->
-        Logger.error("FlowExecutionWorker: execution #{execution_id} not found")
-        {:error, "execution not found"}
-
-      {:flow, nil} ->
-        execution = FlowExecutions.get_execution(execution_id)
-        if execution, do: FlowExecutions.fail_execution(execution, "flow not found")
-        {:error, "flow not found"}
+  @spec perform(Oban.Job.t()) :: :ok | {:cancel, String.t()}
+  def perform(%Oban.Job{args: %{"execution_id" => id, "timed_out_node" => node_id}}) do
+    case FlowExecutions.resume(id, {:node, node_id}, %{"timed_out" => true}) do
+      :ok -> execute(id)
+      {:error, :not_waiting} -> :ok
     end
   end
 
-  defp execute(flow, execution) do
-    case FlowExecutor.execute(flow, execution.input, execution.id) do
+  def perform(%Oban.Job{args: %{"execution_id" => id}}), do: execute(id)
+  def perform(%Oban.Job{args: args}) when args == %{}, do: FlowExecutor.recover_interrupted()
+
+  # A flow that failed is not a job to try again
+  defp execute(id) do
+    case FlowExecutor.execute(id) do
       {:ok, _outcome} -> :ok
-      {:error, %{error: message}} -> {:error, message}
+      {:error, %{error: message}} -> {:cancel, message}
     end
   end
 end

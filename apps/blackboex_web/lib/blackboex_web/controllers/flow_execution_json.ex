@@ -39,7 +39,6 @@ defmodule BlackboexWeb.FlowExecutionJSON do
       node_id: ne.node_id,
       node_type: ne.node_type,
       status: ne.status,
-      input: ne.input,
       output: ne.output,
       error: ne.error,
       duration_ms: ne.duration_ms,

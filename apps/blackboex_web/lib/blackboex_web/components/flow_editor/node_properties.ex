@@ -665,14 +665,6 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
         icon="hero-clock"
         icon_color="text-accent-orange"
       />
-      <.prop_field
-        label="Resume Path"
-        field="resume_path"
-        value={@data["resume_path"] || ""}
-        placeholder="e.g. data.approved"
-        icon="hero-arrow-right-circle"
-        icon_color="text-accent-emerald"
-      />
       <div>
         <.field_label icon="hero-link" icon_color="text-accent-blue">Callback URL</.field_label>
         <p class="rounded-lg border bg-muted/50 px-3 py-2 text-muted-caption font-mono">

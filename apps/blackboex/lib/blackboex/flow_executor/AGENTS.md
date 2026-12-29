@@ -1,109 +1,93 @@
 # AGENTS.md — Flow Executor
 
-The flow executor parses, validates, builds, and runs BlackboexFlow definitions using the Reactor library.
+Parses, validates and runs flow definitions. A flow is a tree: one start node, one input per
+node, no fan-in.
 
 ## Architecture
 
 ```
 FlowExecutor (facade)
-  ├── BlackboexFlow        — Validates canonical JSON format (9 node types)
-  ├── DefinitionParser     — Parses JSON into ParsedFlow/ParsedNode structs
-  ├── CodeValidator        — Syntax and security checks of the code in nodes
-  ├── CodeEvaluator        — The only place that evaluates user code
-  ├── EnvResolver          — Replaces {{env.X}} / legacy {{secrets.X}} placeholders
-  │                          (lookup via ProjectEnvVars by flow.project_id)
-  ├── ReactorBuilder       — Builds Reactor DAG from ParsedFlow
-  │   └── Collector        — Picks first non-skipped result from multiple end nodes
-  ├── ExecutionMiddleware  — Persists NodeExecution records, shared_state, PubSub
-  └── Nodes/               — Reactor.Step implementations (one per node type)
-
-## Reactor Context
-
-`FlowExecutor.run/3` passes a context map to `Reactor.run/3` with:
-
-| Key | Purpose |
-|-----|---------|
-| `:execution_id`    | UUID for per-run DB persistence / PubSub topic |
-| `:node_map`        | `%{step_name => %{id, type}}` used by `ExecutionMiddleware` |
-| `:organization_id` | Owning org (for audit + authorization) |
-| `:project_id`      | Owning project (used by nodes that need scoped lookups) |
-| `:env`             | `%{String.t() => String.t()}` env vars for the project (`ProjectEnvVars.load_runtime_map/1`) |
-
-Nodes that need env values read `context[:env]` in their `run/3`. The
-`ElixirCode` node exposes `env` as an additional binding alongside `input`
-and `state`.
+  ├── BlackboexFlow     — Validates the canonical JSON format (11 node types)
+  ├── EnvResolver       — Replaces {{env.X}} / legacy {{secrets.X}} placeholders
+  ├── DefinitionParser  — JSON to ParsedFlow / ParsedNode
+  ├── CodeValidator     — Syntax and security checks of the code in nodes
+  ├── Runner            — Walks the tree, saves each node, undoes them on failure
+  │   └── NodeRunner    — One node: skip condition, run, retries, undo
+  │       └── Nodes     — Module and options of each node type
+  ├── Node              — Behaviour of the node modules (`nodes/*.ex`)
+  └── CodeEvaluator     — The only place that evaluates user code
 ```
 
-## Node Types (9)
+## Public API
 
-| Type | Module | File | Inputs | Outputs | Key Features |
-|------|--------|------|--------|---------|-------------|
-| `start` | `Nodes.Start` | `nodes/start.ex` | 0 | 1 | Payload validation, state initialization |
-| `elixir_code` | `Nodes.ElixirCode` | `nodes/elixir_code.ex` | 1 | 1 | Code.eval_string, compensate/backoff |
-| `condition` | `Nodes.Condition` | `nodes/condition.ex` | 1 | N | Branch index routing, compensate/backoff |
-| `end` | `Nodes.EndNode` | `nodes/end_node.ex` | 1 | 0 | Response mapping, schema validation |
-| `http_request` | `Nodes.HttpRequest` | `nodes/http_request.ex` | 1 | 1 | Req client, interpolation, 4 auth modes, retry |
-| `delay` | `Nodes.Delay` | `nodes/delay.ex` | 1 | 1 | Process.sleep, 3-layer safety cap |
-| `sub_flow` | `Nodes.SubFlow` | `nodes/sub_flow.ex` | 1 | 1 | Nested flow execution, depth limit (5), IDOR-safe |
-| `for_each` | `Nodes.ForEach` | `nodes/for_each.ex` | 1 | 1 | Task.async_stream, batching, accumulator |
-| `webhook_wait` | `Nodes.WebhookWait` | `nodes/webhook_wait.ex` | 1 | 1 | Halts reactor, sets execution to "halted" |
+| Function | Purpose |
+|----------|---------|
+| `execute_sync(flow, input)` | Creates an execution and runs it |
+| `execute_async(flow, input)` | Creates an execution and leaves it to `FlowExecutionWorker` |
+| `execute(execution_id)` | Runs what is missing of an execution. The only way anything runs |
+| `resume(execution_id, event_type, payload)` | Answers the node that waits, also in a sub-flow, and continues |
+| `recover_interrupted()` | Enqueues the executions whose process died |
 
-## Shared Infrastructure
+All but `execute_async` and `recover_interrupted` return an outcome: `{:ok, %{output: _}}`,
+`{:ok, %{halted: true, event_type: _}}`, `{:ok, %{running: true}}` or `{:error, %{error: _}}`.
+`resume/3` can also return `{:error, :not_waiting}`.
 
-| Module | Purpose | File |
-|--------|---------|------|
-| `Nodes.Helpers` | `extract_input_and_state`, `execute_with_timeout`, `wrap_output` | `nodes/helpers.ex` |
-| `Nodes.BranchGate` | Wraps condition-reachable nodes, handles `__branch_skipped__` sentinel | `nodes/branch_gate.ex` |
-| `Nodes.Delegate` | `use` it in a step that wraps another node: failure callbacks go to the wrapped node | `nodes/delegate.ex` |
-| `Nodes.TimeoutRetry` | `compensate/4` and `backoff/4` of nodes that run code: retry only after a timeout | `nodes/timeout_retry.ex` |
+## How a flow continues
 
-## Branch Gating
+`execute/1` claims the execution, loads the saved nodes and gives them to `Runner`. A saved node
+does not run again. So these are the same case:
 
-Condition nodes output `%{branch: index, value: input, state: state}`. Downstream nodes are wrapped in `BranchGate` which checks for the `__branch_skipped__` sentinel. Non-matching branches get early return. The `Collector` step picks the first non-skipped result from multiple end nodes.
+- **New**: nothing is saved
+- **Webhook**: `FlowExecutions.resume/3` saves the payload as the output of the `webhook_wait` node
+- **Wait that timed out**: the same, with `%{"timed_out" => true}`
+- **Deploy or crash**: the lease (60 s, renewed every 20 s) expires, and the job that runs each
+  minute enqueues the execution. The node that was running starts again
+- **Sub-flow that ended**: it wakes its parent, whose `sub_flow` node runs again and finds it
 
-**Condition-after-skipped-branch**: when a `condition` node sits transitively downstream of another condition's non-taken branch, it receives `:__branch_skipped__` as its input. `Nodes.Condition.run/3` detects this and short-circuits to `%{branch: :__branch_skipped__, value: :__branch_skipped__, state: state}` without evaluating the user's expression. Because no edge's `source_port` can equal `:__branch_skipped__`, the `branch_gate/2` transform in `ReactorBuilder` fans the skip out to every downstream port. Template authors never need to guard expressions against the sentinel.
+An execution keeps the definition it started with. After 20 interruptions it is given up.
 
-## Async Execution
+## Nodes
 
-- `config :blackboex, :flow_executor_async, false` in test.exs (Ecto sandbox safety)
-- Production default: `true` — steps run in parallel where the DAG allows
-- Start node and Collector always run synchronously
+A node module implements `Node`: `run/3`, and optionally `retry?/1` and `undo/4`. Its arguments
+are `%{input: _, state: _}`.
 
-## Running and Saving
+| Type | Module | Notes |
+|------|--------|-------|
+| `start` | `Start` | Validates the payload, creates the state |
+| `elixir_code` | `ElixirCode` | `{output, state}` or a value. `env` binding. Undo code |
+| `condition` | `Condition` | Returns `:branch`, the port to follow |
+| `http_request` | `HttpRequest` | Interpolation, auth, undo request. POST and PATCH send an `Idempotency-Key` |
+| `delay` | `Delay` | At most 5 minutes |
+| `sub_flow` | `SubFlow` | Runs a child execution, linked by `parent_execution_id`. At most 5 levels |
+| `for_each` | `ForEach` | Runs code for each item, in batches |
+| `webhook_wait` | `WebhookWait` | Returns `{:wait, _}`: the branch stops until its event |
+| `debug` | `Debug` | Logs an expression |
+| `fail` | `Fail` | Ends the flow with a message |
+| `end` | `EndNode` | Maps the state to the response |
 
-`FlowExecutor.execute(flow, input, execution_id)` runs a flow and saves how it ended:
-completed, failed or halted. `execute_sync`, `FlowExecutionWorker` and the resume webhook all
-use it. `run/3` only runs.
+To add a type: its module, a clause in `Nodes.fetch/1`, `BlackboexFlow` and `DefinitionParser`.
 
-## Step Names
+## Invariants
 
-Steps are named `{:node, id}` and collectors `{:collector, step}`, so a definition never
-creates atoms. The last collector is `:__flow_collector__`.
+- **Data between nodes is JSON** (`FlowExecutions.Json`): text keys, no atoms. A value that is not
+  JSON fails its node. That is why a flow behaves the same live and after a deploy
+- **Branches run at the same time**, each node in its own process. Only the Runner saves
+- **Branch not taken**: its nodes are saved as `skipped` and never run
+- **Several end nodes**: the first one that ran, in the order of the definition, gives the output
+- **Failure**: no other node starts, the running ones finish, and the completed ones are undone,
+  last first
+- **Retries**: `max_retries` (3 by default), 500 ms then twice as long, up to 10 s
+- **Limits**: 100 nodes, 500 edges
+- **Code**: `CodeEvaluator` validates and evaluates it (allowlist from `LLM.SecurityConfig`)
 
-## Halt/Resume (webhook_wait)
-
-- `webhook_wait` returns `{:halt, info}` — Reactor halts, FlowExecutor returns `{:halted, _}`
-- Execution status set to `"halted"` in DB before halt
-- Migration: `halted_state` (binary) + `wait_event_type` (string) columns on `flow_executions`
-
-## Key Invariants
-
-- **Shared state**: Atomic jsonb merge via `COALESCE(shared_state, '{}'::jsonb) || ?::jsonb`
-- **Node limit**: Max 100 nodes, 500 edges per flow
-- **Atom safety**: Node IDs match `/^n\d+$/`, item_variable validated with regex + length cap
-- **Sub-flow depth**: Max 5 levels, tracked via process dictionary
-- **Code sandboxing**: `CodeEvaluator` validates and evaluates the code of every node (allowlist from `LLM.SecurityConfig`, no `defmodule`). `CodeValidator` runs the same checks before activation and execution
-
-## Test Files
+## Tests
 
 | Test | Coverage |
 |------|----------|
-| `blackboex_flow_test.exs` | Validation for all 9 types |
-| `definition_parser_test.exs` | Parsing, cycles, orphans |
-| `code_validator_test.exs` | AST validation |
-| `reactor_builder_test.exs` | DAG construction, branching |
-| `execution_middleware_test.exs` | NodeExecution persistence, state merge |
-| `e2e_test.exs` | Linear + branching flows |
-| `template_e2e_test.exs` | Hello World template full pipeline |
-| `all_nodes_e2e_test.exs` | All 9 types, both branches |
-| `nodes/*_test.exs` | Unit tests per node type |
+| `runner_test.exs` | Branches, failures, retries, undo |
+| `resume_test.exs` | Webhooks, timeouts, sub-flows, deploys, leases |
+| `flow_webhook_resume_test.exs` (web) | Start and resume over HTTP |
+| `*_e2e_test.exs` | Templates |
+| `nodes/*_test.exs` | Each node type |
+
+HTTP nodes never reach the network: `Req.Test.stub(Blackboex.FlowHttpStub, fun)`.

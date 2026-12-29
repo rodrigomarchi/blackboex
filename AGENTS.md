@@ -74,7 +74,7 @@ scripts/              — CI and deploy scripts
 - `apps/blackboex/lib/blackboex/playground_agent/AGENTS.md` — AI chat agent for Playgrounds (facade, CodePipeline, Prompts)
 - `apps/blackboex/lib/blackboex/page_agent/AGENTS.md` — AI chat agent for Pages (facade, ContentPipeline, Prompts)
 - `apps/blackboex/lib/blackboex/flow_agent/AGENTS.md` — AI chat agent for Flows (facade, DefinitionPipeline, Prompts)
-- `apps/blackboex/lib/blackboex/flow_executor/AGENTS.md` — Parses, validates and runs flow definitions with Reactor
+- `apps/blackboex/lib/blackboex/flow_executor/AGENTS.md` — Parses, validates and runs flow definitions, and continues the ones that stopped
 - `apps/blackboex/lib/blackboex/eval/AGENTS.md` — Deterministic regression checks for the agent harness (`mix blackboex.eval`)
 - `apps/blackboex/lib/blackboex/flow_executions/AGENTS.md` — FlowExecution + NodeExecution schemas, status state machine, execution lifecycle API
 - `apps/blackboex/lib/blackboex/project_env_vars/AGENTS.md` — Project-scoped env vars and LLM integration keys (replaces FlowSecrets)
@@ -152,7 +152,7 @@ abstraction only to silence the tool.
 | Parse, compile or run user code | `Blackboex.CodeGen.UserCode`, after `AstValidator` |
 | User message, LLM call or streamed block of an agent | `Agents.UserPrompt`, `Agents.SingleCall`, `Agents.FenceStream` |
 | Type and foreign key of what an agent works on | `Agents.Subject` |
-| Run a flow and save its result | `FlowExecutor.execute/3` |
+| Run a flow, new or stopped, and save its result | `FlowExecutor.execute/1` |
 | Nodes and edges of a sample flow | `Samples.FlowTemplates.Builder` |
 | Confirmation dialog | `BlackboexWeb.Hooks.ConfirmDialog` with `<.confirm_dialog>` |
 | Review, cancel and end of an agent run in an editor | `BlackboexWeb.Helpers.AgentChat` |

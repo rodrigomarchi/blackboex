@@ -82,7 +82,9 @@ Consumes a token issued by `BlackboexWeb.SetupTokens` (setup wizard or invitatio
 
 Flow webhook URLs are deterministic and resolved by organization id, project id,
 and flow slug. Do not add token-based flow webhook routes or token rotation UI.
-Resume callbacks must include `execution_id` so the exact halted run is resumed.
+Resume callbacks must include `execution_id` so the exact halted run is resumed. The payload is
+the input of the next node. `execute/2` and `resume/2` answer the same way: 200 with the output,
+200 `halted` with a `resume_url`, 202 when another process is running it, 422 when it failed.
 
 ---
 

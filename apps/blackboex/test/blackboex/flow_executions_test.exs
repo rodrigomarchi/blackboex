@@ -29,12 +29,7 @@ defmodule Blackboex.FlowExecutionsTest do
     test "returns execution with preloaded node_executions", %{flow: flow} do
       {:ok, exec} = FlowExecutions.create_execution(flow)
 
-      {:ok, _node} =
-        FlowExecutions.create_node_execution(%{
-          flow_execution_id: exec.id,
-          node_id: "n1",
-          node_type: "http_request"
-        })
+      _node = FlowExecutions.start_node_execution(exec.id, "n1", :http_request)
 
       found = FlowExecutions.get_execution(exec.id)
       assert found.id == exec.id
@@ -86,46 +81,18 @@ defmodule Blackboex.FlowExecutionsTest do
     end
   end
 
-  describe "create_node_execution/1" do
-    test "creates a node execution", %{flow: flow} do
+  describe "start_node_execution/3" do
+    test "records a node that runs", %{flow: flow} do
       {:ok, exec} = FlowExecutions.create_execution(flow)
 
-      attrs = %{flow_execution_id: exec.id, node_id: "n1", node_type: "http_request"}
-      assert {:ok, %NodeExecution{} = node_exec} = FlowExecutions.create_node_execution(attrs)
-      assert node_exec.node_id == "n1"
-      assert node_exec.node_type == "http_request"
-      assert node_exec.status == "pending"
+      assert %NodeExecution{node_id: "n1", node_type: "http_request", status: "running"} =
+               FlowExecutions.start_node_execution(exec.id, "n1", :http_request)
     end
 
-    test "enforces unique node_id per execution", %{flow: flow} do
+    test "uses the same record when the node starts again", %{flow: flow} do
       {:ok, exec} = FlowExecutions.create_execution(flow)
-
-      attrs = %{flow_execution_id: exec.id, node_id: "n1", node_type: "http_request"}
-      assert {:ok, _} = FlowExecutions.create_node_execution(attrs)
-      assert {:error, changeset} = FlowExecutions.create_node_execution(attrs)
-      assert %{flow_execution_id: _} = errors_on(changeset)
-    end
-
-    test "rejects missing required fields" do
-      assert {:error, changeset} = FlowExecutions.create_node_execution(%{})
-      errors = errors_on(changeset)
-      assert Map.has_key?(errors, :flow_execution_id)
-      assert Map.has_key?(errors, :node_id)
-      assert Map.has_key?(errors, :node_type)
-    end
-
-    test "rejects invalid status", %{flow: flow} do
-      {:ok, exec} = FlowExecutions.create_execution(flow)
-
-      attrs = %{
-        flow_execution_id: exec.id,
-        node_id: "n1",
-        node_type: "http_request",
-        status: "bogus"
-      }
-
-      assert {:error, changeset} = FlowExecutions.create_node_execution(attrs)
-      assert %{status: _} = errors_on(changeset)
+      first = FlowExecutions.start_node_execution(exec.id, "n1", :delay)
+      assert FlowExecutions.start_node_execution(exec.id, "n1", :delay).id == first.id
     end
   end
 
@@ -133,12 +100,7 @@ defmodule Blackboex.FlowExecutionsTest do
     test "marks node as completed", %{flow: flow} do
       {:ok, exec} = FlowExecutions.create_execution(flow)
 
-      {:ok, node_exec} =
-        FlowExecutions.create_node_execution(%{
-          flow_execution_id: exec.id,
-          node_id: "n1",
-          node_type: "http_request"
-        })
+      node_exec = FlowExecutions.start_node_execution(exec.id, "n1", :http_request)
 
       output = %{"body" => "ok"}
       assert {:ok, completed} = FlowExecutions.complete_node_execution(node_exec, output, 42)
@@ -153,12 +115,7 @@ defmodule Blackboex.FlowExecutionsTest do
     test "marks node as failed", %{flow: flow} do
       {:ok, exec} = FlowExecutions.create_execution(flow)
 
-      {:ok, node_exec} =
-        FlowExecutions.create_node_execution(%{
-          flow_execution_id: exec.id,
-          node_id: "n1",
-          node_type: "http_request"
-        })
+      node_exec = FlowExecutions.start_node_execution(exec.id, "n1", :http_request)
 
       assert {:ok, failed} = FlowExecutions.fail_node_execution(node_exec, "connection refused")
       assert failed.status == "failed"

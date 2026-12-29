@@ -1,22 +1,22 @@
 defmodule Blackboex.FlowExecutor.Nodes.EndNode do
   @moduledoc """
-  Reactor step for the End node.
+  The End node.
   Receives the final input and state, produces the flow output.
 
-  Options (from node data via ReactorBuilder):
+  Options (from node data via Nodes):
     - `response_schema` — defines expected response fields
     - `response_mapping` — maps state variables to response fields
   """
 
-  use Reactor.Step
+  @behaviour Blackboex.FlowExecutor.Node
 
-  alias Blackboex.FlowExecutor.Nodes.Helpers
+  alias Blackboex.FlowExecutor.Node
   alias Blackboex.FlowExecutor.SchemaValidator
 
   @impl true
-  @spec run(Reactor.inputs(), Reactor.context(), keyword()) :: {:ok, map()} | {:error, String.t()}
+  @spec run(Node.arguments(), Node.context(), keyword()) :: {:ok, map()} | {:error, String.t()}
   def run(arguments, _context, options) do
-    {input, state} = Helpers.extract_input_and_state(arguments)
+    %{input: input, state: state} = arguments
     build_output(input, state, options)
   end
 

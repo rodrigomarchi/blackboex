@@ -34,9 +34,9 @@ defmodule Blackboex.FlowExecutor.SkipConditionTest do
         })
 
       # skip=true → code node should be skipped, input passes through
-      assert {:ok, result} = FlowExecutor.run(flow, %{"name" => "test", "skip" => true})
+      assert {:ok, result} = FlowExecutor.execute_sync(flow, %{"name" => "test", "skip" => true})
       # The output should be the raw input (not upcased), since the node was skipped
-      output = extract_output(result)
+      output = result.output
       refute output == "TEST"
     end
 
@@ -57,8 +57,8 @@ defmodule Blackboex.FlowExecutor.SkipConditionTest do
         })
 
       # skip=false → code node executes normally
-      assert {:ok, result} = FlowExecutor.run(flow, %{"name" => "test", "skip" => false})
-      output = extract_output(result)
+      assert {:ok, result} = FlowExecutor.execute_sync(flow, %{"name" => "test", "skip" => false})
+      output = result.output
       assert output == "TEST"
     end
   end
@@ -77,8 +77,8 @@ defmodule Blackboex.FlowExecutor.SkipConditionTest do
           definition: definition
         })
 
-      assert {:ok, result} = FlowExecutor.run(flow, %{"name" => "test"})
-      output = extract_output(result)
+      assert {:ok, result} = FlowExecutor.execute_sync(flow, %{"name" => "test"})
+      output = result.output
       assert output == "TEST"
     end
   end
@@ -95,39 +95,4 @@ defmodule Blackboex.FlowExecutor.SkipConditionTest do
       assert msg =~ "skip_condition"
     end
   end
-
-  describe "undo/4 delegation" do
-    test "delegates undo to inner impl" do
-      alias Blackboex.FlowExecutor.Nodes.SkipCondition
-
-      value = %{output: "result", state: %{}}
-      args = %{prev_result: %{output: "input", state: %{}}}
-
-      opts = [
-        impl: Blackboex.FlowExecutor.Nodes.ElixirCode,
-        impl_options: [undo_code: ~s|{input, state}|, timeout_ms: 5_000],
-        skip_expression: "false"
-      ]
-
-      assert :ok = SkipCondition.undo(value, args, %{}, opts)
-    end
-
-    test "returns :ok when impl has no undo" do
-      alias Blackboex.FlowExecutor.Nodes.SkipCondition
-
-      value = %{output: "result", state: %{}}
-      args = %{prev_result: %{output: "input", state: %{}}}
-
-      opts = [
-        impl: Blackboex.FlowExecutor.Nodes.Start,
-        impl_options: [],
-        skip_expression: "false"
-      ]
-
-      assert :ok = SkipCondition.undo(value, args, %{}, opts)
-    end
-  end
-
-  defp extract_output(%{output: output}), do: output
-  defp extract_output(result) when is_map(result), do: result
 end

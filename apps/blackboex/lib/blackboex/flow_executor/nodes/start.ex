@@ -1,21 +1,22 @@
 defmodule Blackboex.FlowExecutor.Nodes.Start do
   @moduledoc """
-  Reactor step for the Start node.
+  The Start node.
   Receives the flow payload and passes it through as the first output.
 
-  Options (from node data via ReactorBuilder):
+  Options (from node data via Nodes):
     - `payload_schema` — validates incoming payload against schema
     - `state_schema` — initializes state variables from schema initial values
   """
 
-  use Reactor.Step
+  @behaviour Blackboex.FlowExecutor.Node
 
+  alias Blackboex.FlowExecutor.Node
   alias Blackboex.FlowExecutor.SchemaValidator
 
   @impl true
-  @spec run(Reactor.inputs(), Reactor.context(), keyword()) :: {:ok, map()} | {:error, String.t()}
+  @spec run(Node.arguments(), Node.context(), keyword()) :: {:ok, map()} | {:error, String.t()}
   def run(arguments, _context, options) do
-    payload = arguments.payload
+    payload = arguments.input
     payload_schema = Keyword.get(options, :payload_schema)
     state_schema = Keyword.get(options, :state_schema)
 

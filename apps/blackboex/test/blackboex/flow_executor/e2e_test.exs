@@ -22,8 +22,7 @@ defmodule Blackboex.FlowExecutor.E2eTest do
       assert exec.status == "completed"
       assert exec.duration_ms > 0
       assert exec.input == %{"name" => "rodrigo"}
-      # Non-map outputs are wrapped as %{"value" => output} for DB storage
-      assert exec.output == %{"value" => "RODRIGO"}
+      assert exec.output == "RODRIGO"
 
       # Verify NodeExecution records (start, elixir_code, end)
       assert length(exec.node_executions) == 3
@@ -112,7 +111,7 @@ defmodule Blackboex.FlowExecutor.E2eTest do
   describe "branching flow e2e" do
     test "condition routes to correct branch", %{flow: flow} do
       # Condition: if input["x"] > 0, branch 0 (positive), else branch 1 (negative)
-      # Branch 0 feeds into the FIRST end node (n5) which is the Reactor return.
+      # Branch 0 feeds into the FIRST end node (n5).
       definition = %{
         "version" => "1.0",
         "nodes" => [
@@ -204,7 +203,7 @@ defmodule Blackboex.FlowExecutor.E2eTest do
 
       exec = FlowExecutions.get_execution(result.execution_id)
       assert exec.status == "completed"
-      # Both branches execute (Reactor runs all reachable steps), so we get 6 node executions
+      # The nodes of the branch not taken are saved as skipped
       assert length(exec.node_executions) == 6
     end
 
@@ -214,15 +213,9 @@ defmodule Blackboex.FlowExecutor.E2eTest do
       #   n1 start → n2 condition (outer)
       #     branch 0 → n3 elixir_code → n4 condition (inner) → branch 0 → n5 end
       #                                                     → branch 1 → n6 end
-      #     branch 1 → n7 elixir_code → n8 end  (first end = Reactor return)
+      #     branch 1 → n7 elixir_code → n8 end
       #
-      # We feed input that takes the OUTER branch 1 (→ "outer-1"). The inner
-      # condition (n4) still runs because Reactor walks every reachable step,
-      # but it receives :__branch_skipped__ as input. Before the fix this
-      # crashed with "no function clause matching in Access.get/3". The fix
-      # makes the Condition step return a sentinel branch that no source_port
-      # can match, so both n5 and n6 propagate the skip and only n8 produces
-      # the final result.
+      # The input takes the outer branch 1, so the inner condition must not run.
       definition = %{
         "version" => "1.0",
         "nodes" => [
@@ -330,9 +323,7 @@ defmodule Blackboex.FlowExecutor.E2eTest do
 
       # Every node runs — including n4 (inner condition) in skipped mode.
       n4_exec = Enum.find(exec.node_executions, &(&1.node_id == "n4"))
-      assert n4_exec, "inner condition must produce a NodeExecution record"
-      assert n4_exec.status == "completed"
-      refute n4_exec.error, "inner condition must not error on skipped input"
+      assert n4_exec.status == "skipped"
     end
 
     test "condition taking inner branch 0 still routes correctly", %{flow: flow} do

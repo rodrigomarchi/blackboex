@@ -1,36 +1,22 @@
 defmodule Blackboex.FlowExecutor.Nodes.WebhookWait do
-  @moduledoc "Webhook wait node — halts flow execution until external callback arrives."
+  @moduledoc """
+  Stops the flow until a webhook with its `event_type` arrives.
 
-  use Reactor.Step
+  The next node gets the payload of the webhook as `input`. When it does not arrive in time,
+  the next node gets `%{"timed_out" => true}`. The state is kept.
+  """
 
-  alias Blackboex.FlowExecutor.Nodes.Helpers
+  @behaviour Blackboex.FlowExecutor.Node
+
+  alias Blackboex.FlowExecutor.Node
 
   @impl true
-  @spec run(Reactor.inputs(), Reactor.context(), keyword()) ::
-          {:halt, map()} | {:ok, map()}
-  def run(arguments, context, options) do
-    {input, state} = Helpers.extract_input_and_state(arguments)
-
-    event_type = Keyword.fetch!(options, :event_type)
-    _timeout_ms = Keyword.get(options, :timeout_ms, 3_600_000)
-    resume_path = Keyword.get(options, :resume_path, "")
-
-    execution_id = Map.get(context, :execution_id)
-
-    if execution_id do
-      case Blackboex.FlowExecutions.get_execution(execution_id) do
-        nil -> :ok
-        execution -> Blackboex.FlowExecutions.halt_execution(execution, event_type)
-      end
-    end
-
-    {:halt,
+  @spec run(Node.arguments(), Node.context(), keyword()) :: {:wait, map()}
+  def run(_arguments, _context, options) do
+    {:wait,
      %{
-       event_type: event_type,
-       resume_path: resume_path,
-       input: input,
-       state: state,
-       execution_id: execution_id
+       event_type: Keyword.fetch!(options, :event_type),
+       timeout_ms: Keyword.fetch!(options, :timeout_ms)
      }}
   end
 end

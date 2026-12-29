@@ -1,0 +1,268 @@
+defmodule Blackboex.FlowExecutor.RunnerTest do
+  @moduledoc "How a flow walks its nodes: branches, failures, retries and undo."
+  use Blackboex.DataCase, async: true
+
+  @moduletag :integration
+
+  import Blackboex.Samples.FlowTemplates.Builder, only: [definition: 2, edges: 1, node: 4]
+
+  alias Blackboex.FlowExecutions
+  alias Blackboex.FlowExecutor
+  alias Blackboex.FlowHttpStub
+
+  setup [:create_user_and_org, :create_flow]
+
+  defp n(id, type, data \\ %{}), do: node(id, type, {0, 0}, data)
+  defp code(id, code, data \\ %{}), do: n(id, "elixir_code", Map.put(data, "code", code))
+
+  defp http(data), do: Map.merge(%{"method" => "POST", "url" => "http://api.test/do"}, data)
+
+  defp run(flow, definition, input \\ %{}) do
+    outcome = flow |> set_definition!(definition) |> FlowExecutor.execute_sync(input)
+    {_ok, %{execution_id: id}} = outcome
+    {outcome, FlowExecutions.get_execution(id)}
+  end
+
+  defp statuses(execution), do: Map.new(execution.node_executions, &{&1.node_id, &1.status})
+
+  # Tells the test about each request, and answers with the status `fun` returns
+  defp stub_http(fun) do
+    test_pid = self()
+
+    Req.Test.stub(FlowHttpStub, fn conn ->
+      send(test_pid, {:request, conn.method, conn.request_path})
+      Plug.Conn.send_resp(conn, fun.(conn), "")
+    end)
+  end
+
+  defp requests(acc \\ []) do
+    receive do
+      {:request, method, path} -> requests([{method, path} | acc])
+    after
+      0 -> Enum.reverse(acc)
+    end
+  end
+
+  describe "branches" do
+    test "only the nodes of the branch taken run", %{flow: flow} do
+      definition =
+        definition(
+          [
+            n("n1", "start"),
+            n("n2", "condition", %{"expression" => "input[\"port\"]"}),
+            code("n3", ~s|"zero"|),
+            n("n4", "end"),
+            code("n5", ~s|raise "must not run"|),
+            code("n6", ~s|raise "must not run"|),
+            n("n7", "end")
+          ],
+          edges([
+            {"n1", "n2"},
+            {"n2", "n3"},
+            {"n3", "n4"},
+            {"n2", 1, "n5"},
+            {"n5", "n6"},
+            {"n6", "n7"}
+          ])
+        )
+
+      assert {{:ok, %{output: "zero"}}, execution} = run(flow, definition, %{"port" => 0})
+
+      assert statuses(execution) == %{
+               "n1" => "completed",
+               "n2" => "completed",
+               "n3" => "completed",
+               "n4" => "completed",
+               "n5" => "skipped",
+               "n6" => "skipped",
+               "n7" => "skipped"
+             }
+    end
+
+    test "a condition that matches no port fails the flow", %{flow: flow} do
+      definition =
+        definition(
+          [n("n1", "start"), n("n2", "condition", %{"expression" => "7"}), n("n3", "end")],
+          edges([{"n1", "n2"}, {"n2", "n3"}])
+        )
+
+      assert {{:error, %{error: error}}, %{status: "failed"}} = run(flow, definition)
+      assert error =~ "no branch produced a result"
+    end
+
+    test "nodes after the same node run at the same time", %{flow: flow} do
+      sleep = ":timer.sleep(400); input"
+
+      definition =
+        definition(
+          [
+            n("n1", "start"),
+            code("n2", sleep),
+            code("n3", sleep),
+            code("n4", sleep),
+            n("n5", "end"),
+            n("n6", "end"),
+            n("n7", "end")
+          ],
+          edges([
+            {"n1", "n2"},
+            {"n1", "n3"},
+            {"n1", "n4"},
+            {"n2", "n5"},
+            {"n3", "n6"},
+            {"n4", "n7"}
+          ])
+        )
+
+      assert {{:ok, %{duration_ms: duration_ms}}, _execution} = run(flow, definition)
+      assert duration_ms < 1_000
+    end
+
+    test "a flow with too many nodes does not run", %{flow: flow} do
+      steps = List.duplicate({"elixir_code", %{"code" => "input"}}, 99)
+      assert {{:error, %{error: error}}, execution} = run(flow, linear_definition(steps))
+      assert error =~ "exceeds maximum of 100 nodes"
+      assert execution.node_executions == []
+    end
+  end
+
+  describe "data between nodes" do
+    test "is always JSON, so it is the same live and from the database", %{flow: flow} do
+      steps = [
+        {"elixir_code", %{"code" => "{%{status: :ok}, Map.put(state, :when, ~D[2026-01-02])}"}},
+        {"elixir_code", %{"code" => ~s|[input["status"], state["when"]]|}}
+      ]
+
+      assert {{:ok, %{output: ["ok", "2026-01-02"]}}, _execution} =
+               run(flow, linear_definition(steps))
+    end
+
+    test "a value that is not JSON fails its node", %{flow: flow} do
+      steps = [{"elixir_code", %{"code" => "{1, 2, 3}"}}]
+      assert {{:error, %{error: error}}, execution} = run(flow, linear_definition(steps))
+      assert error =~ "cannot be saved as JSON"
+      assert statuses(execution)["n2"] == "failed"
+    end
+
+    @tag :capture_log
+    test "a node whose process dies fails the flow and not the server", %{flow: flow} do
+      stub_http(fn _conn -> exit(:out) end)
+
+      assert {{:error, %{error: "node crashed: :out"}}, %{status: "failed"}} =
+               run(flow, linear_definition([{"http_request", http(%{})}]))
+    end
+
+    test "a skip condition that fails does not skip the node", %{flow: flow} do
+      steps = [
+        {"elixir_code", %{"code" => "1", "skip_condition" => ~s|String.length(input["a"]) > 0|}}
+      ]
+
+      assert {{:ok, %{output: 1}}, _execution} = run(flow, linear_definition(steps))
+    end
+  end
+
+  describe "retries" do
+    @tag :capture_log
+    test "stop after max_retries", %{flow: flow} do
+      stub_http(fn _conn -> 503 end)
+      steps = [{"http_request", http(%{"max_retries" => 1})}]
+
+      assert {{:error, %{error: "HTTP 503" <> _rest}}, execution} =
+               run(flow, linear_definition(steps))
+
+      assert length(requests()) == 2
+      assert statuses(execution)["n2"] == "failed"
+    end
+
+    test "do not happen with max_retries 0, or with an error that would repeat", %{flow: flow} do
+      stub_http(fn _conn -> 503 end)
+      run(flow, linear_definition([{"http_request", http(%{"max_retries" => 0})}]))
+      assert length(requests()) == 1
+
+      stub_http(fn _conn -> 404 end)
+      run(flow, linear_definition([{"http_request", http(%{"max_retries" => 3})}]))
+      assert length(requests()) == 1
+    end
+
+    test "continue the flow when one works", %{flow: flow} do
+      {:ok, counter} = Agent.start_link(fn -> 0 end)
+
+      stub_http(fn _conn ->
+        if Agent.get_and_update(counter, &{&1, &1 + 1}) == 0, do: 503, else: 200
+      end)
+
+      steps = [{"http_request", http(%{"max_retries" => 2})}]
+      assert {{:ok, %{output: %{"status" => 200}}}, _} = run(flow, linear_definition(steps))
+      assert length(requests()) == 2
+    end
+  end
+
+  describe "undo" do
+    defp with_undo(path) do
+      http(%{
+        "url" => "http://api.test/#{path}",
+        "undo_config" => %{"method" => "DELETE", "url" => "http://api.test/#{path}"}
+      })
+    end
+
+    test "reverts the completed nodes, last first, when a later one fails", %{flow: flow} do
+      stub_http(fn _conn -> 200 end)
+
+      steps = [
+        {"http_request", with_undo("a")},
+        {"http_request", with_undo("b")},
+        {"elixir_code", %{"code" => ~s|raise "boom"|}}
+      ]
+
+      assert {{:error, %{error: "boom"}}, _execution} = run(flow, linear_definition(steps))
+
+      assert requests() == [
+               {"POST", "/a"},
+               {"POST", "/b"},
+               {"DELETE", "/b"},
+               {"DELETE", "/a"}
+             ]
+    end
+
+    test "leaves out a node that its skip condition skipped", %{flow: flow} do
+      stub_http(fn _conn -> 200 end)
+
+      steps = [
+        {"http_request", Map.put(with_undo("a"), "skip_condition", "true")},
+        {"elixir_code", %{"code" => ~s|raise "stop"|}}
+      ]
+
+      assert {{:error, %{error: "stop"}}, _execution} = run(flow, linear_definition(steps))
+      assert requests() == []
+    end
+
+    test "does not happen when the flow completes", %{flow: flow} do
+      stub_http(fn _conn -> 200 end)
+      assert {{:ok, _}, _} = run(flow, linear_definition([{"http_request", with_undo("a")}]))
+      assert requests() == [{"POST", "/a"}]
+    end
+
+    test "includes a branch that completes after the other one failed", %{flow: flow} do
+      stub_http(fn _conn ->
+        Process.sleep(300)
+        200
+      end)
+
+      definition =
+        definition(
+          [
+            n("n1", "start"),
+            n("n2", "http_request", with_undo("a")),
+            code("n3", ~s|raise "boom"|),
+            code("n4", ~s|raise "must not run"|),
+            n("n5", "end")
+          ],
+          edges([{"n1", "n2"}, {"n1", "n3"}, {"n2", "n4"}, {"n4", "n5"}])
+        )
+
+      assert {{:error, %{error: "boom"}}, execution} = run(flow, definition)
+      assert requests() == [{"POST", "/a"}, {"DELETE", "/a"}]
+      refute Map.has_key?(statuses(execution), "n4")
+    end
+  end
+end

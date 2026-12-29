@@ -1,41 +1,30 @@
 defmodule Blackboex.FlowExecutor.Nodes.Condition do
   @moduledoc """
-  Reactor step for Condition nodes.
+  Runs Condition nodes.
   Evaluates an expression that returns a branch index (0-based integer).
   The output includes the branch index, the input value, and the current state.
 
   Wrapped in a Task with timeout to prevent infinite loops.
   """
 
-  use Reactor.Step
+  @behaviour Blackboex.FlowExecutor.Node
 
   alias Blackboex.FlowExecutor.CodeEvaluator
+  alias Blackboex.FlowExecutor.Node
   alias Blackboex.FlowExecutor.Nodes.Helpers
-  alias Blackboex.FlowExecutor.Nodes.TimeoutRetry
 
   @impl true
-  @spec run(Reactor.inputs(), Reactor.context(), keyword()) :: {:ok, map()} | {:error, any()}
+  @spec run(Node.arguments(), Node.context(), keyword()) :: {:ok, map()} | {:error, any()}
   def run(arguments, _context, options) do
     expression = Keyword.fetch!(options, :expression)
     timeout_ms = Keyword.get(options, :timeout_ms, 5_000)
-    {input, state} = Helpers.extract_input_and_state(arguments)
+    %{input: input, state: state} = arguments
 
-    if input == :__branch_skipped__ do
-      # This condition sits on an already-skipped branch. Propagate the skip to
-      # every downstream port by returning a branch index that cannot match any
-      # edge's source_port (branch_gate/2 in ReactorBuilder treats a mismatch
-      # as :__branch_skipped__).
-      {:ok, %{branch: :__branch_skipped__, value: :__branch_skipped__, state: state}}
-    else
-      execute_with_timeout(expression, input, state, timeout_ms)
-    end
+    execute_with_timeout(expression, input, state, timeout_ms)
   end
 
   @impl true
-  defdelegate compensate(reason, arguments, context, options), to: TimeoutRetry
-
-  @impl true
-  defdelegate backoff(reason, arguments, context, options), to: TimeoutRetry
+  defdelegate retry?(reason), to: Helpers, as: :timeout?
 
   defp execute_with_timeout(expression, input, state, timeout_ms) do
     Helpers.execute_with_timeout(
@@ -45,7 +34,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Condition do
 
           case CodeEvaluator.eval!(expression, bindings) do
             index when is_integer(index) and index >= 0 ->
-              {:ok, %{branch: index, value: input, state: state}}
+              {:ok, %{branch: index, output: input, state: state}}
 
             other ->
               {:error,

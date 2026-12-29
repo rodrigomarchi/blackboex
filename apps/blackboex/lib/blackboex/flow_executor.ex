@@ -2,150 +2,163 @@ defmodule Blackboex.FlowExecutor do
   @moduledoc """
   Public facade for executing flows.
 
-  Parses a flow's BlackboexFlow definition, validates code, resolves project
-  env vars (`{{env.X}}` / legacy `{{secrets.X}}`), builds a Reactor, and
-  executes it. Supports both sync and async execution modes.
+  Everything goes through `execute/1`: it takes an execution from the database and runs the
+  nodes that are not saved yet. A new execution, one that got its event and one that a deploy
+  interrupted are the same to it.
   """
 
   alias Blackboex.FlowExecutions
+  alias Blackboex.FlowExecutions.FlowExecution
 
   alias Blackboex.FlowExecutor.{
     BlackboexFlow,
     CodeValidator,
     DefinitionParser,
     EnvResolver,
-    ReactorBuilder
+    Runner
   }
 
   alias Blackboex.Flows.Flow
   alias Blackboex.ProjectEnvVars
+  alias Blackboex.Repo
   alias Blackboex.Workers.FlowExecutionWorker
 
-  @spec run(Flow.t(), map(), Ecto.UUID.t() | nil) ::
-          {:ok, map()} | {:halted, map()} | {:error, any()}
-  def run(%Flow{} = flow, input, execution_id \\ nil) do
-    with :ok <- BlackboexFlow.validate(flow.definition || %{}),
-         {:ok, resolved_def} <- resolve_env(flow),
-         {:ok, parsed} <- DefinitionParser.parse(resolved_def),
-         :ok <- CodeValidator.validate_flow(parsed),
-         {:ok, reactor} <- ReactorBuilder.build(parsed) do
-      env_map = load_env_map(flow.project_id)
-
-      context =
-        build_context(parsed, execution_id, flow.organization_id, flow.project_id, env_map)
-
-      case Reactor.run(reactor, %{payload: input}, context) do
-        {:ok, result} ->
-          {:ok, result}
-
-        {:halted, _reactor} ->
-          {:halted, %{execution_id: execution_id}}
-
-        {:error, reason} ->
-          {:error, format_error(reason)}
-      end
-    end
-  end
+  # A flow that kills the server each time it runs must not do it forever
+  @max_recoveries 20
 
   @type outcome ::
-          {:ok, %{output: any(), execution_id: Ecto.UUID.t(), duration_ms: non_neg_integer()}}
-          | {:ok, %{halted: true, execution_id: Ecto.UUID.t()}}
+          {:ok, %{output: term(), execution_id: Ecto.UUID.t(), duration_ms: non_neg_integer()}}
+          | {:ok, %{halted: true, execution_id: Ecto.UUID.t(), event_type: String.t() | nil}}
+          | {:ok, %{running: true, execution_id: Ecto.UUID.t()}}
           | {:error, %{error: String.t(), execution_id: Ecto.UUID.t()}}
 
-  @spec execute_sync(Flow.t(), map()) :: outcome() | {:error, any()}
+  @doc "Runs a flow and waits for it to end, or to stop at a node that waits."
+  @spec execute_sync(Flow.t(), term()) :: outcome() | {:error, Ecto.Changeset.t()}
   def execute_sync(%Flow{} = flow, input) do
-    with {:ok, execution} <- FlowExecutions.create_execution(flow, input) do
-      execute(flow, input, execution.id)
-    end
+    with {:ok, execution} <- FlowExecutions.create_execution(flow, input),
+         do: execute(execution.id)
   end
 
-  @doc "Runs a flow for an execution that already exists, and saves how it ended."
-  @spec execute(Flow.t(), map(), Ecto.UUID.t()) :: outcome()
-  def execute(%Flow{} = flow, input, execution_id) do
-    case run(flow, input, execution_id) do
-      {:ok, result} ->
-        output = extract_output(result)
-        # The middleware changed the execution while the flow ran
-        execution = FlowExecutions.get_execution(execution_id)
-        duration_ms = compute_duration(execution)
-        FlowExecutions.complete_execution(execution, wrap_for_db(output), duration_ms)
-        {:ok, %{output: output, execution_id: execution_id, duration_ms: duration_ms}}
-
-      {:halted, _info} ->
-        # The webhook_wait node already changed the status to "halted"
-        {:ok, %{halted: true, execution_id: execution_id}}
-
-      {:error, reason} ->
-        message = format_error(reason)
-        execution_id |> FlowExecutions.get_execution() |> FlowExecutions.fail_execution(message)
-        {:error, %{error: message, execution_id: execution_id}}
-    end
-  end
-
-  @spec execute_async(Flow.t(), map()) ::
-          {:ok, map()} | {:error, any()}
+  @doc "Leaves a flow to run in the background."
+  @spec execute_async(Flow.t(), term()) ::
+          {:ok, %{execution_id: Ecto.UUID.t()}} | {:error, term()}
   def execute_async(%Flow{} = flow, input) do
-    with {:ok, execution} <- FlowExecutions.create_execution(flow, input) do
-      %{execution_id: execution.id, flow_id: flow.id}
-      |> FlowExecutionWorker.new()
-      |> Oban.insert()
+    Repo.transact(fn ->
+      with {:ok, execution} <- FlowExecutions.create_execution(flow, input),
+           {:ok, _job} <- FlowExecutionWorker.enqueue(execution.id),
+           do: {:ok, %{execution_id: execution.id}}
+    end)
+  end
 
-      {:ok, %{execution_id: execution.id}}
+  @doc """
+  Runs an execution until it ends or waits. Does nothing when it already ended, waits, or
+  another process is running it. Returns how the execution is now.
+  """
+  @spec execute(Ecto.UUID.t()) :: outcome()
+  def execute(execution_id) do
+    with {:ok, execution} <- FlowExecutions.claim(execution_id), do: run(execution)
+    execution_id |> FlowExecutions.get_execution() |> outcome()
+  end
+
+  @doc """
+  Gives a payload to the node that waits for an event, and continues the flow. The node can
+  also be in a sub-flow.
+  """
+  @spec resume(Ecto.UUID.t(), String.t(), map()) :: outcome() | {:error, :not_waiting}
+  def resume(execution_id, event_type, payload) do
+    with {:error, :not_waiting} <-
+           FlowExecutions.resume(execution_id, {:event, event_type}, payload),
+         {:error, :not_waiting} <- resume_child(execution_id, event_type, payload) do
+      {:error, :not_waiting}
+    else
+      :ok -> execute(execution_id)
     end
+  end
+
+  @doc "Continues the executions whose process died."
+  @spec recover_interrupted() :: :ok
+  def recover_interrupted do
+    for execution <- FlowExecutions.list_interrupted(),
+        do: {:ok, _job} = FlowExecutionWorker.enqueue(execution.id)
+
+    :ok
   end
 
   # ── Private ──────────────────────────────────────────────────
 
-  defp resolve_env(%Flow{definition: nil}), do: {:ok, %{}}
-  defp resolve_env(%Flow{definition: def_map}) when def_map == %{}, do: {:ok, def_map}
-
-  defp resolve_env(%Flow{definition: definition, project_id: project_id}) do
-    EnvResolver.resolve(definition, project_id)
+  defp resume_child(execution_id, event_type, payload) do
+    execution_id
+    |> FlowExecutions.waiting_children()
+    |> Enum.find_value({:error, :not_waiting}, fn child ->
+      if resume(child.id, event_type, payload) != {:error, :not_waiting}, do: :ok
+    end)
   end
 
-  defp load_env_map(nil), do: %{}
-  defp load_env_map(project_id), do: ProjectEnvVars.load_runtime_map(project_id)
+  defp run(%FlowExecution{recoveries: recoveries} = execution) when recoveries > @max_recoveries,
+    do: fail(execution, "the server stopped #{recoveries} times while this flow ran")
 
-  defp build_context(parsed, execution_id, organization_id, project_id, env_map) do
-    node_map =
-      Map.new(parsed.nodes, fn node ->
-        {{:node, node.id}, %{id: node.id, type: node.type}}
-      end)
-
-    %{
-      execution_id: execution_id,
-      node_map: node_map,
-      organization_id: organization_id,
-      project_id: project_id,
-      env: env_map
-    }
+  defp run(%FlowExecution{} = execution) do
+    case run_nodes(FlowExecutions.load_plan(execution)) do
+      {:ok, output} -> complete(execution, output)
+      {:halted, node_ids} -> halt(execution, node_ids)
+      {:error, reason} -> fail(execution, format_error(reason))
+    end
   end
 
-  defp compute_duration(%{started_at: %DateTime{} = started_at}) do
-    DateTime.diff(DateTime.utc_now(), started_at, :millisecond)
+  defp run_nodes(execution) do
+    definition = execution.definition || %{}
+
+    with :ok <- BlackboexFlow.validate(definition),
+         {:ok, resolved} <- EnvResolver.resolve(definition, execution.project_id),
+         {:ok, flow} <- DefinitionParser.parse(resolved),
+         :ok <- CodeValidator.validate_flow(flow) do
+      Runner.run(flow, execution.input, execution.node_executions, %{
+        execution_id: execution.id,
+        organization_id: execution.organization_id,
+        project_id: execution.project_id,
+        env: ProjectEnvVars.load_runtime_map(execution.project_id),
+        depth: FlowExecutions.depth(execution)
+      })
+    end
   end
 
-  defp compute_duration(%{inserted_at: %NaiveDateTime{} = inserted_at}) do
-    NaiveDateTime.diff(DateTime.to_naive(DateTime.utc_now()), inserted_at, :millisecond)
+  defp complete(execution, output) do
+    finish(execution, fn execution ->
+      duration_ms = DateTime.diff(DateTime.utc_now(), execution.started_at, :millisecond)
+      FlowExecutions.complete_execution(execution, output, duration_ms)
+    end)
   end
 
-  defp compute_duration(_), do: 0
-
-  # EndNode returns %{output: value, state: state} — extract just the output.
-  defp extract_output(%{output: output}), do: output
-  defp extract_output(result), do: result
-
-  # FlowExecution.output is a :map field — wrap non-map values for DB storage.
-  defp wrap_for_db(output) when is_map(output), do: output
-  defp wrap_for_db(output), do: %{"value" => output}
-
-  defp format_error(%{errors: errors}) when is_list(errors) do
-    errors
-    |> Enum.map_join("; ", &format_error/1)
+  defp fail(execution, message) do
+    finish(execution, &FlowExecutions.fail_execution(&1, message))
+    FlowExecutions.cancel_children(execution.id, "the flow that started this one failed")
   end
 
-  defp format_error(%{error: error}), do: format_error(error)
-  defp format_error(%{message: msg}) when is_binary(msg), do: msg
+  defp finish(execution, fun) do
+    parent = FlowExecutions.finish(execution.id, fun)
+    if parent, do: {:ok, _job} = FlowExecutionWorker.enqueue(parent.id)
+    :ok
+  end
+
+  defp halt(execution, node_ids) do
+    case FlowExecutions.halt(execution.id, node_ids) do
+      :halted -> :ok
+      # An event arrived while other nodes were running
+      :continue -> run(execution)
+    end
+  end
+
+  defp outcome(%FlowExecution{id: id, status: "completed"} = execution),
+    do: {:ok, %{output: execution.output, execution_id: id, duration_ms: execution.duration_ms}}
+
+  defp outcome(%FlowExecution{id: id, status: "failed", error: error}),
+    do: {:error, %{error: error, execution_id: id}}
+
+  defp outcome(%FlowExecution{id: id, status: "halted", wait_event_type: event_type}),
+    do: {:ok, %{halted: true, execution_id: id, event_type: event_type}}
+
+  defp outcome(%FlowExecution{id: id}), do: {:ok, %{running: true, execution_id: id}}
+
   defp format_error(error) when is_binary(error), do: error
   defp format_error(error), do: inspect(error)
 end

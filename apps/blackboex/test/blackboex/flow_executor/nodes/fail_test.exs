@@ -5,7 +5,7 @@ defmodule Blackboex.FlowExecutor.Nodes.FailTest do
 
   describe "run/3" do
     test "returns error with evaluated message" do
-      args = %{prev_result: %{output: %{"reason" => "bad input"}, state: %{}}}
+      args = %{input: %{"reason" => "bad input"}, state: %{}}
       opts = [message: ~S|"Error: #{input["reason"]}"|, timeout_ms: 5_000]
 
       assert {:error, msg} = Fail.run(args, %{}, opts)
@@ -13,14 +13,14 @@ defmodule Blackboex.FlowExecutor.Nodes.FailTest do
     end
 
     test "returns error with static message" do
-      args = %{prev_result: %{output: %{}, state: %{}}}
+      args = %{input: %{}, state: %{}}
       opts = [message: ~s|"Something went wrong"|, timeout_ms: 5_000]
 
       assert {:error, "Something went wrong"} = Fail.run(args, %{}, opts)
     end
 
     test "includes state snapshot when include_state is true" do
-      args = %{prev_result: %{output: %{}, state: %{"user_id" => "123"}}}
+      args = %{input: %{}, state: %{"user_id" => "123"}}
       opts = [message: ~s|"fail"|, include_state: true, timeout_ms: 5_000]
 
       assert {:error, msg} = Fail.run(args, %{}, opts)
@@ -29,14 +29,14 @@ defmodule Blackboex.FlowExecutor.Nodes.FailTest do
     end
 
     test "does not include state when include_state is false" do
-      args = %{prev_result: %{output: %{}, state: %{"secret" => "x"}}}
+      args = %{input: %{}, state: %{"secret" => "x"}}
       opts = [message: ~s|"fail"|, include_state: false, timeout_ms: 5_000]
 
       assert {:error, "fail"} = Fail.run(args, %{}, opts)
     end
 
     test "has access to input and state bindings" do
-      args = %{prev_result: %{output: %{"x" => 42}, state: %{"y" => 10}}}
+      args = %{input: %{"x" => 42}, state: %{"y" => 10}}
       opts = [message: ~S|"x=#{input["x"]}, y=#{state["y"]}"|, timeout_ms: 5_000]
 
       assert {:error, msg} = Fail.run(args, %{}, opts)
@@ -44,7 +44,7 @@ defmodule Blackboex.FlowExecutor.Nodes.FailTest do
     end
 
     test "returns error on expression evaluation failure" do
-      args = %{prev_result: %{output: %{}, state: %{}}}
+      args = %{input: %{}, state: %{}}
       opts = [message: "raise \"boom\"", timeout_ms: 5_000]
 
       assert {:error, msg} = Fail.run(args, %{}, opts)
@@ -52,7 +52,7 @@ defmodule Blackboex.FlowExecutor.Nodes.FailTest do
     end
 
     test "returns error on timeout" do
-      args = %{prev_result: %{output: %{}, state: %{}}}
+      args = %{input: %{}, state: %{}}
       opts = [message: ~s|:timer.sleep(10_000); "late"|, timeout_ms: 50]
 
       assert {:error, msg} = Fail.run(args, %{}, opts)

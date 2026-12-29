@@ -1,13 +1,13 @@
 defmodule Blackboex.FlowExecutor.Nodes.ForEach do
   @moduledoc "For-each node — iterates over a collection, processing each item with code."
-  use Reactor.Step
+  @behaviour Blackboex.FlowExecutor.Node
   alias Blackboex.FlowExecutor.CodeEvaluator
-  alias Blackboex.FlowExecutor.Nodes.Helpers
+  alias Blackboex.FlowExecutor.Node
 
   @impl true
-  @spec run(Reactor.inputs(), Reactor.context(), keyword()) :: {:ok, map()} | {:error, any()}
+  @spec run(Node.arguments(), Node.context(), keyword()) :: {:ok, map()} | {:error, any()}
   def run(arguments, _context, options) do
-    {input, state} = Helpers.extract_input_and_state(arguments)
+    %{input: input, state: state} = arguments
 
     source_expression = Keyword.fetch!(options, :source_expression)
     body_code = Keyword.fetch!(options, :body_code)
@@ -21,7 +21,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ForEach do
          {:ok, results} <-
            process_items(items, body_code, item_variable, state, batch_size, timeout_ms) do
       new_state = Map.put(state, accumulator, results)
-      {:ok, Helpers.wrap_output(results, new_state)}
+      {:ok, %{output: results, state: new_state}}
     end
   end
 

@@ -1,14 +1,14 @@
 defmodule Blackboex.FlowExecutor.Nodes.Delay do
   @moduledoc "Delay node — pauses execution for a configured duration."
-  use Reactor.Step
-  alias Blackboex.FlowExecutor.Nodes.Helpers
+  @behaviour Blackboex.FlowExecutor.Node
+  alias Blackboex.FlowExecutor.Node
 
   @max_allowed_duration_ms 300_000
 
   @impl true
-  @spec run(Reactor.inputs(), Reactor.context(), keyword()) :: {:ok, map()}
+  @spec run(Node.arguments(), Node.context(), keyword()) :: {:ok, map()}
   def run(arguments, _context, options) do
-    {input, state} = Helpers.extract_input_and_state(arguments)
+    %{input: input, state: state} = arguments
 
     duration_ms = Keyword.fetch!(options, :duration_ms)
     max_duration_ms = Keyword.get(options, :max_duration_ms, 60_000)
@@ -23,6 +23,6 @@ defmodule Blackboex.FlowExecutor.Nodes.Delay do
     Process.sleep(actual_duration)
 
     new_state = Map.put(state, "delayed_ms", actual_duration)
-    {:ok, Helpers.wrap_output(input, new_state)}
+    {:ok, %{output: input, state: new_state}}
   end
 end

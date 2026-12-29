@@ -218,13 +218,6 @@ defmodule BlackboexWeb.FlowLive.ExecutionGraphMergerTest do
           ]
         )
 
-      # Real execution data from DB — skipped nodes have output with
-      # "__branch_skipped__" sentinel string (serialized from atom via JSONB)
-      skipped_output = %{
-        "output" => "__branch_skipped__",
-        "state" => %{"job_id" => "job_8073"}
-      }
-
       executions = [
         exec_node("n1", "completed", %{"output" => %{"job_type" => "ml_inference"}}),
         exec_node("n2", "completed", %{"output" => %{"job_id" => "job_8073"}}),
@@ -235,8 +228,8 @@ defmodule BlackboexWeb.FlowLive.ExecutionGraphMergerTest do
         exec_node("n7", "completed", %{"output" => %{"status" => 200}}),
         exec_node("n8", "completed", %{"branch" => 1, "value" => %{"status" => 200}}),
         # n8 branch 0: SKIPPED
-        exec_node("n9", "completed", skipped_output),
-        exec_node("n10", "completed", skipped_output),
+        exec_node("n9", "skipped", nil),
+        exec_node("n10", "skipped", nil),
         # n8 branch 1: TAKEN
         exec_node("n11", "completed", %{"output" => %{"status" => 200}}),
         exec_node("n12", "completed", %{"output" => %{"status" => 200}}),
@@ -246,12 +239,12 @@ defmodule BlackboexWeb.FlowLive.ExecutionGraphMergerTest do
         exec_node("n15", "completed", %{"output" => %{"result_url" => "https://example.com"}}),
         exec_node("n16", "completed", %{"output" => %{"done" => true}}),
         # n14 branch 1: SKIPPED
-        exec_node("n17", "completed", skipped_output),
-        exec_node("n18", "completed", skipped_output),
+        exec_node("n17", "skipped", nil),
+        exec_node("n18", "skipped", nil),
         # n8 branch 2: SKIPPED
-        exec_node("n19", "completed", skipped_output),
+        exec_node("n19", "skipped", nil),
         # n14 branch 2: SKIPPED
-        exec_node("n20", "completed", skipped_output)
+        exec_node("n20", "skipped", nil)
       ]
 
       %{definition: definition, executions: executions}

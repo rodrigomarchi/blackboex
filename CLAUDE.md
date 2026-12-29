@@ -74,7 +74,7 @@ setting is required, and that must stay true: a new setting needs a default that
 - `docker-compose.dev.yml` is only for the dev/test databases (`make docker.up`)
 - `rel/env.sh.eex` generates `SECRET_KEY_BASE`, `CLOAK_KEY` and the release cookie once, in `/data`
 - `APP_URL` is the public URL. `force_ssl` (`config/prod.exs`) acts only when it is https,
-  through `BlackboexWeb.PublicUrl.http?/1`
+  through `BlackboexWeb.PublicURL.http?/1`
 - Email is optional (`SMTP_HOST`). Any flow that sends a link must also work without it
 - `.env.example` lists every setting
 

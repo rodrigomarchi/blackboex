@@ -10,7 +10,7 @@ The plug stack is split across two layers:
 
 2. **Router pipelines** (`BlackboexWeb.Router`) — named plug pipelines composed per scope. The router selects which pipelines run based on the matched route scope.
 
-3. **Inline plug functions** — `DynamicApiRouter` calls `RateLimiter` and `ApiAuth` as plain functions (not via `plug/2`) so it can short-circuit with structured error tuples rather than halted conns.
+3. **Inline plug functions** — `DynamicApiRouter` calls `DraftAccess`, `RateLimiter` and `ApiAuth` as plain functions (not via `plug/2`) so it can short-circuit with structured error tuples rather than halted conns.
 
 All custom plugs live in `BlackboexWeb.Plugs.*`.
 
@@ -204,7 +204,7 @@ plug Plug.Parsers,
 
 **Auth skip conditions (either is sufficient):**
 - `metadata.requires_auth == false`
-- `api.status != "published"` (drafts/compiled APIs bypass auth)
+- `api.status != "published"` (compiled APIs need no key: `DraftAccess` already checked the user)
 
 **Key extraction precedence (first match wins):**
 1. `Authorization: Bearer <key>` header
@@ -268,6 +268,17 @@ Applied to `compiled` and non-published APIs — IP only, no API-key or global l
 
 ---
 
+### `BlackboexWeb.Plugs.DraftAccess`
+
+**File:** `draft_access.ex`
+
+**Purpose:** Only users with access to the project can call an API that is not published. Called inline by `DynamicApiRouter`.
+
+- `allowed?/2` — `true` for published APIs; otherwise the user must be logged in and have access to the project (`Projects.user_has_project_access?/4`).
+- `preview/2` — calls the endpoint in the same process, on behalf of a user. The Run tab uses it. The user goes in `conn.private`, which no request from the network can fill.
+
+---
+
 ### `BlackboexWeb.Plugs.DynamicApiRouter`
 
 **File:** `dynamic_api_router.ex`
@@ -287,6 +298,7 @@ Applied to `compiled` and non-published APIs — IP only, no API-key or global l
 1. Attempts hot lookup via `Blackboex.Apis.Registry.lookup_by_path/3` or `/2` (ETS).
 2. On `:not_found`, falls back to compiling from the database: loads the org, project and API from PostgreSQL, compiles the source code via `CodeGen.Compiler`, registers the module in the Registry, and proceeds.
 3. Only APIs with `status in ["compiled", "published"]` are served. Draft or archived APIs return 404.
+   Compiled APIs, docs included, also return 404 to anyone that `DraftAccess` refuses.
 4. If Registry is shutting down: HTTP 503.
 
 **Internal pipeline (run in order via `with/1`):**

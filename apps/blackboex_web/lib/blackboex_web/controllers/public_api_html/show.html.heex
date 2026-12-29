@@ -42,11 +42,11 @@
   </div>
 
   <%= if @api.documentation_md do %>
-    <div class="mb-8 bg-white rounded-lg border p-6">
+    <div class="mb-8 bg-card rounded-lg border p-6">
       <h2 class="flex items-center gap-2 text-lg font-semibold text-foreground mb-3">
         <.icon name="hero-book-open" class="size-4 text-violet-400" /> Documentation
       </h2>
-      <pre class="text-sm text-muted-foreground whitespace-pre-wrap font-mono">{@api.documentation_md}</pre>
+      <.markdown content={@api.documentation_md} class="chat-markdown text-sm leading-relaxed" />
     </div>
   <% end %>
 

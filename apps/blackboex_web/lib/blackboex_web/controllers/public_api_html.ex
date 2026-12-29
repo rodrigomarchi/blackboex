@@ -4,5 +4,7 @@ defmodule BlackboexWeb.PublicApiHTML do
   """
   use BlackboexWeb, :html
 
+  import BlackboexWeb.Components.Shared.Markdown
+
   embed_templates "public_api_html/*"
 end

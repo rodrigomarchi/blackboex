@@ -2,10 +2,10 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouter do
   @moduledoc """
   Plug that routes dynamic API requests to compiled user modules.
 
-  Pipeline: resolve → rate_limit → auth → key_rate_limit → execute → log
+  Pipeline: resolve → draft access → rate_limit → auth → key_rate_limit → execute → log
 
-  Rate limiting and auth only apply to published APIs.
-  Compiled (non-published) APIs are served for internal testing only.
+  Compiled APIs that are not published need no API key, but answer only to users with access
+  to the project (`DraftAccess`). For everyone else they do not exist.
   """
 
   @behaviour Plug
@@ -19,6 +19,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouter do
   alias Blackboex.Telemetry.Events
   alias BlackboexWeb.Plugs.ApiAuth
   alias BlackboexWeb.Plugs.ApiDocsPlug
+  alias BlackboexWeb.Plugs.DraftAccess
   alias BlackboexWeb.Plugs.RateLimiter
 
   @doc_paths ~w(docs openapi.json openapi.yaml)
@@ -49,7 +50,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouter do
   # Falls back to legacy 2-part dispatch when the triple-key lookup fails,
   # preserving backward compat for /api/:org/:api/:sub-path URLs.
   defp dispatch(conn, org_slug, project_slug, slug, rest) do
-    case {resolve_api(org_slug, project_slug, slug), rest} do
+    case {visible(conn, resolve_api(org_slug, project_slug, slug)), rest} do
       {{:ok, _mod, _meta, api}, [doc_path]}
       when doc_path in @doc_paths ->
         serve_docs(conn, api, org_slug, slug, doc_path)
@@ -68,7 +69,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouter do
 
   # Legacy 2-part path: /api/:org_slug/:api_slug/*rest (backward compat)
   defp dispatch_legacy(conn, org_slug, slug, rest) do
-    case {resolve_api(org_slug, slug), rest} do
+    case {visible(conn, resolve_api(org_slug, slug)), rest} do
       {{:ok, _mod, _meta, api}, [doc_path]}
       when doc_path in @doc_paths ->
         serve_docs(conn, api, org_slug, slug, doc_path)
@@ -83,6 +84,12 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouter do
         send_json(conn, 404, %{error: "API not found"})
     end
   end
+
+  defp visible(conn, {:ok, _module, _metadata, api} = found) do
+    if DraftAccess.allowed?(conn, api), do: found, else: {:error, :not_found}
+  end
+
+  defp visible(_conn, error), do: error
 
   defp serve_docs(conn, api, org_slug, slug, "docs") do
     ApiDocsPlug.serve_swagger_ui(conn, api, org_slug, slug)

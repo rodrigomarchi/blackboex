@@ -124,6 +124,28 @@ defmodule BlackboexWeb.ApiLive.PublishFlowTest do
     end
   end
 
+  describe "public page" do
+    test "the setting opens the page, and the tab links to it", ctx do
+      compile_directly(ctx.api)
+      {:ok, _api} = ctx.org.id |> Apis.get_api(ctx.api.id) |> Apis.publish(ctx.org)
+      project = Blackboex.Projects.get_project(ctx.org.id, ctx.api.project_id)
+      page = ~p"/p/#{ctx.org.slug}/#{project.slug}/#{ctx.api.slug}"
+
+      {:ok, lv, _html} = live(ctx.conn, ~p"/apis/#{ctx.api.id}/edit/publish?org=#{ctx.org.id}")
+      refute_has(lv, "a[href='#{page}']")
+      assert build_conn() |> get(page) |> html_response(404)
+
+      form = "form[phx-submit='save_publish_settings']"
+      lv |> form(form, public_page: "true") |> render_submit()
+      assert_has(lv, "a[href='#{page}']")
+      assert build_conn() |> get(page) |> html_response(200) =~ ctx.api.name
+
+      lv |> form(form, public_page: "false") |> render_submit()
+      refute_has(lv, "a[href='#{page}']")
+      assert build_conn() |> get(page) |> html_response(404)
+    end
+  end
+
   describe "copy_url" do
     test "copy_url pushes copy_to_clipboard event", %{conn: conn, org: org, api: api} do
       {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/publish?org=#{org.id}")

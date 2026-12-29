@@ -9,7 +9,8 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
   alias Blackboex.ArtifactProposals
   alias Blackboex.CodeGen.Compiler
 
-  setup do
+  # An API that is not published answers only to who has access to its project
+  setup %{conn: conn} do
     Registry.clear()
 
     user = user_fixture()
@@ -17,7 +18,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
     {:ok, %{organization: org}} =
       Blackboex.Organizations.create_organization(user, %{name: "Test Org", slug: "testorg"})
 
-    %{user: user, org: org}
+    %{conn: log_in_user(conn, user), user: user, org: org}
   end
 
   defp create_and_compile_api(org, user, attrs \\ %{}) do
@@ -210,6 +211,42 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
 
   # ── docs paths ───────────────────────────────────────────────
 
+  describe "an API that is not published" do
+    setup %{org: org, user: user} do
+      {api, _module} = create_and_compile_api(org, user)
+      %{api: api}
+    end
+
+    test "does not exist for who is not logged in" do
+      for path <- ["", "/docs", "/openapi.json", "/openapi.yaml"] do
+        conn = get(build_conn(), "/api/testorg/calculator" <> path)
+        assert json_response(conn, 404) == %{"error" => "API not found"}
+      end
+    end
+
+    test "does not exist for users of other organizations" do
+      {other_user, _org} = user_and_org_fixture()
+      conn = build_conn() |> log_in_user(other_user) |> get("/api/testorg/calculator")
+      assert json_response(conn, 404)
+    end
+
+    test "answers to a member only with access to the project", %{org: org, api: api} do
+      member = user_fixture()
+      org_member_fixture(%{org: org, user: member, role: :member})
+      path = "/api/testorg/calculator"
+      assert build_conn() |> log_in_user(member) |> get(path) |> json_response(404)
+
+      project = Blackboex.Projects.get_project(org.id, api.project_id)
+      project_membership_fixture(%{project: project, user: member, role: :viewer})
+      assert build_conn() |> log_in_user(member) |> get(path) |> json_response(200)
+    end
+
+    test "answers to everyone once it is published", %{api: api} do
+      {:ok, _api} = Apis.update_api(api, %{status: "published", requires_auth: false})
+      assert build_conn() |> get("/api/testorg/calculator") |> json_response(200)
+    end
+  end
+
   describe "docs paths" do
     test "GET /api/:org/:slug/docs serves Swagger UI", %{conn: conn, org: org, user: user} do
       {api, _module} = create_and_compile_api(org, user)
@@ -373,8 +410,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
 
       # Exhaust the draft IP limit (20 req/min)
       for _ <- 1..20 do
-        c = %{build_conn(:get, "/api/testorg/calculator") | remote_ip: ip}
-        get(c, "/api/testorg/calculator")
+        get(%{conn | remote_ip: ip}, "/api/testorg/calculator")
       end
 
       conn = %{conn | remote_ip: ip}
@@ -394,8 +430,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
 
       # Exhaust draft limit
       for _ <- 1..20 do
-        c = %{build_conn(:get, "/api/testorg/calculator") | remote_ip: ip}
-        get(c, "/api/testorg/calculator")
+        get(%{conn | remote_ip: ip}, "/api/testorg/calculator")
       end
 
       conn = %{conn | remote_ip: ip}
@@ -830,6 +865,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
 
       conn =
         conn
+        |> log_in_user(other_user)
         |> put_req_header("content-type", "application/json")
         |> post("/api/otherorg/calculator", "{}")
 

@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Roles are checked on the server for every event that changes data. Before, any member could
   make themselves an owner, and a project viewer could change settings, keys and content
 - "Require API key" applies at once. Before, a published API stayed open until the next restart
+- An API that is not published answers only to logged-in members of its project. Before, anyone
+  with the address could call it. Playgrounds need the API to be published
 - Only owners manage members, and the last owner cannot be demoted
 - Pages send a Content Security Policy that blocks inline scripts and scripts from other sites
 - API responses are always JSON and cannot be read by a browser as a page of this site
@@ -26,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   vLLM or any OpenAI-compatible address), with any model. A project can keep several and switch
 - LLM integrations accept every generation, provider and connection option of ReqLLM, extra
   headers, and the limits and prices of a model that the catalog does not know
+- A public page for each API, with its documentation, that you turn on in the Publish tab
 - API code reads project env vars with `env("NAME")`. Their values are removed from error messages
 - Initial open-source release
 - Visual flow editor with Drawflow-based drag-and-drop interface

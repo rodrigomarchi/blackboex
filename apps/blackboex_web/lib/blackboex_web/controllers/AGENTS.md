@@ -100,6 +100,8 @@ Serves public documentation for a published API. Uses a `with` chain:
 2. Look up `Api` by `api_slug` + `organization_id` with `status: "published"` and `visibility: "public"` enforced in the query pattern match.
 3. On any miss → render `ErrorHTML` with status 404 (prevents leaking existence of unpublished/private APIs).
 
+The "Public page" setting of the publish tab changes `visibility` and shows the link.
+
 Renders `public_api_html/show.html.heex` with `api`, `org`, and `api_url`.
 
 ---

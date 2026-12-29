@@ -41,7 +41,8 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLive do
 
         <%= if @api.status == "compiled" do %>
           <p class="text-muted-description">
-            Ready to publish. A default API key will be created automatically.
+            Ready to publish. Until then, only members of the project can call it.
+            A default API key will be created automatically.
           </p>
         <% end %>
 
@@ -58,7 +59,7 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLive do
         <.auth_section api={@api} keys_summary={@keys_summary} org={@org} project={@project} />
 
         <%= if @api.status in ["compiled", "published"] do %>
-          <.docs_section org={@org} api={@api} />
+          <.docs_section org={@org} project={@project} api={@api} />
         <% end %>
       </.editor_tab_panel>
 
@@ -171,7 +172,10 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLive do
   end
 
   def handle_event("save_publish_settings", params, socket) do
-    attrs = %{requires_auth: params["requires_auth"] == "true"}
+    attrs = %{
+      requires_auth: params["requires_auth"] == "true",
+      visibility: if(params["public_page"] == "true", do: "public", else: "private")
+    }
 
     case Apis.update_api(socket.assigns.api, attrs) do
       {:ok, api} ->

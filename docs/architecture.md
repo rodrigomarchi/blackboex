@@ -100,7 +100,8 @@ HTTP /api/:org_slug/:project_slug/:api_slug/*     (legacy: /api/:org_slug/:api_s
   │    ├─ docs | openapi.json | openapi.yaml → ApiDocsPlug, stops here
   │    │
   │    ├─ Rate limit before auth: 100/min per IP, 1000/min per API → 429
-  │    │    (compiled but not published: 20/min per IP only, and no auth)
+  │    │    (compiled but not published: 20/min per IP, no key, and
+  │    │     404 for anyone without access to the project)
   │    ├─ ApiAuth: Authorization: Bearer or X-API-Key → 401
   │    ├─ Rate limit per API key: api_key.rate_limit, default 60/min → 429
   │    │

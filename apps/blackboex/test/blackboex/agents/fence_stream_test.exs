@@ -41,10 +41,10 @@ defmodule Blackboex.Agents.FenceStreamTest do
   end
 
   test "a character split between two tokens arrives whole" do
-    <<first::binary-size(1), rest::binary>> = "é"
+    <<first::binary-size(1), rest::binary>> = "λ"
     tokens = ["~~~\n", "caf" <> first, rest <> "\n", "~~~"]
 
-    assert stream(tokens) == [code: "café\n"]
+    assert stream(tokens) == [code: "cafλ\n"]
     assert Enum.all?(stream(tokens), fn {_kind, text} -> String.valid?(text) end)
   end
 

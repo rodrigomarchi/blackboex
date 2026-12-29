@@ -6,6 +6,7 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
   @moduletag :capture_log
 
   alias Blackboex.Apis
+  alias Blackboex.CodeGen.Compiler
   alias Blackboex.Testing
 
   setup :register_and_log_in_user
@@ -35,6 +36,20 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
     ])
 
     %{org: org, api: api, user: user}
+  end
+
+  defp wait_for_response(lv, tries \\ 100) do
+    case :sys.get_state(lv.pid).socket.assigns do
+      %{test_response: %{} = response} ->
+        response
+
+      %{test_error: nil} when tries > 0 ->
+        Process.sleep(20)
+        wait_for_response(lv, tries - 1)
+
+      %{test_error: error} ->
+        flunk("no response: #{inspect(error)}")
+    end
   end
 
   defp insert_test_request(api, user, attrs \\ %{}) do
@@ -480,6 +495,25 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
   end
 
   describe "send_request" do
+    test "calls an API that is not published yet", %{conn: conn, org: org, api: api} do
+      {:ok, _module} =
+        Compiler.compile(api, "def handle(_), do: %{preview: 42}")
+
+      Apis.upsert_files(api, [
+        %{
+          path: "/src/handler.ex",
+          content: "def handle(_), do: %{preview: 42}",
+          file_type: "source"
+        }
+      ])
+
+      {:ok, _api} = Apis.update_api(api, %{status: "compiled"})
+      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+
+      render_click(lv, "send_request", %{})
+      assert wait_for_response(lv).body =~ "42"
+    end
+
     test "send_request starts loading and second click is guarded", %{
       conn: conn,
       org: org,

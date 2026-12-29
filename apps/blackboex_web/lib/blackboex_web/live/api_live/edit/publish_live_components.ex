@@ -242,6 +242,18 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLiveComponents do
                 Require API key
               </.field_label>
             </div>
+            <div class="flex items-center gap-2">
+              <.input
+                type="checkbox"
+                id="public_page"
+                name="public_page"
+                value={@api.visibility == "public"}
+                class="rounded border"
+              />
+              <.field_label for="public_page" class="mb-0">
+                Public page
+              </.field_label>
+            </div>
             <.button
               type="submit"
               variant="primary"
@@ -284,6 +296,7 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLiveComponents do
   # ── Documentation Section ─────────────────────────────────────────────
 
   attr :org, :map, required: true
+  attr :project, :map, required: true
   attr :api, :map, required: true
 
   @spec docs_section(map()) :: Phoenix.LiveView.Rendered.t()
@@ -292,6 +305,22 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLiveComponents do
     <div>
       <.section_heading level="h3" variant="label">Documentation</.section_heading>
       <div class="space-y-2">
+        <.list_row
+          :if={@project && @api.status == "published" && @api.visibility == "public"}
+          class="p-3"
+        >
+          <div class="flex items-center gap-2">
+            <.icon name="hero-globe-alt" class="size-4 text-accent-blue" />
+            <span class="text-sm">Public page</span>
+          </div>
+          <.link
+            href={~p"/p/#{@org.slug}/#{@project.slug}/#{@api.slug}"}
+            target="_blank"
+            class="link-primary"
+          >
+            Open
+          </.link>
+        </.list_row>
         <.list_row class="p-3">
           <div class="flex items-center gap-2">
             <.icon name="hero-document-text" class="size-4 text-accent-blue" />

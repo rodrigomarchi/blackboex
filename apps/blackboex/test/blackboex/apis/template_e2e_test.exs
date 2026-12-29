@@ -256,6 +256,7 @@ defmodule Blackboex.Apis.TemplateE2ETest do
       # Sending empty params triggers validation error (not 404)
       conn =
         conn
+        |> log_in_user(user)
         |> put_req_header("content-type", "application/json")
         |> post("/api/#{org.slug}/#{api.slug}", Jason.encode!(%{}))
 

@@ -17,6 +17,7 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLive do
   alias Blackboex.Testing.SnippetGenerator
   alias BlackboexWeb.ApiLive.Edit.Helpers, as: EditHelpers
   alias BlackboexWeb.ApiLive.Edit.Shared
+  alias BlackboexWeb.Plugs.DraftAccess
 
   @valid_methods ~w(GET POST PUT PATCH DELETE)
   @valid_request_tabs ~w(params headers body auth)
@@ -214,14 +215,7 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLive do
   end
 
   def handle_event("send_request", _params, socket) do
-    request = build_request(socket.assigns)
-
-    task =
-      Task.async(fn ->
-        RequestExecutor.execute(request, plug: BlackboexWeb.Endpoint)
-      end)
-
-    {:noreply, assign(socket, test_loading: true, test_error: nil, test_ref: task.ref)}
+    {:noreply, run_request(socket)}
   end
 
   @impl true
@@ -240,14 +234,7 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLive do
       end
 
     socket = assign(socket, test_method: method, test_body_json: body)
-    request = build_request(socket.assigns)
-
-    task =
-      Task.async(fn ->
-        RequestExecutor.execute(request, plug: BlackboexWeb.Endpoint)
-      end)
-
-    {:noreply, assign(socket, test_loading: true, test_error: nil, test_ref: task.ref)}
+    {:noreply, run_request(socket)}
   end
 
   @impl true
@@ -402,6 +389,18 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLive do
   def handle_info(_msg, socket), do: {:noreply, socket}
 
   # ── Private Helpers ───────────────────────────────────────────────────
+
+  defp run_request(socket) do
+    request = build_request(socket.assigns)
+    user = socket.assigns.current_scope.user
+
+    task =
+      Task.async(fn ->
+        RequestExecutor.execute(request, plug: &DraftAccess.preview(&1, user))
+      end)
+
+    assign(socket, test_loading: true, test_error: nil, test_ref: task.ref)
+  end
 
   defp init_assigns(socket) do
     api = socket.assigns.api

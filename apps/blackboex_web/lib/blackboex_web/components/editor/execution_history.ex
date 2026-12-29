@@ -8,6 +8,8 @@ defmodule BlackboexWeb.Components.Editor.ExecutionHistory do
 
   use Phoenix.Component
 
+  import BlackboexWeb.Components.Shared.DashboardHelpers, only: [format_duration: 1]
+
   @doc """
   Renders execution history sidebar.
   """
@@ -93,7 +95,4 @@ defmodule BlackboexWeb.Components.Editor.ExecutionHistory do
       true -> "#{div(diff, 86_400)}d ago"
     end
   end
-
-  defp format_duration(ms) when ms < 1000, do: "#{ms}ms"
-  defp format_duration(ms), do: "#{Float.round(ms / 1000, 1)}s"
 end

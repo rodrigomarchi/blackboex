@@ -25,6 +25,7 @@ get_organization!(uuid) :: Organization.t()
 get_organization(uuid) :: Organization.t() | nil
 add_member(Organization.t(), User.t(), atom()) :: {:ok, Membership.t()} | {:error, Ecto.Changeset.t()}
 get_user_membership(Organization.t(), User.t()) :: Membership.t() | nil
+put_in_scope(Scope.t() | nil, uuid | nil) :: Scope.t() | nil  # that organization, or the first one of the user
 invite_member(Organization.t(), User.t(), attrs) :: {:ok, %{invitation: Invitation.t(), raw_token: String.t()}} | {:error, Changeset.t()}
 deliver_invitation(Invitation.t(), accept_url) :: {:ok, Swoosh.Email.t()} | {:error, term()}  # the caller builds the link
 accept_invitation(token :: String.t(), attrs :: map()) :: {:ok, %{user, membership}} | {:error, ...}

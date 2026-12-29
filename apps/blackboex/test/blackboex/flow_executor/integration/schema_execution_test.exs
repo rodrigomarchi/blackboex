@@ -8,22 +8,8 @@ defmodule Blackboex.FlowExecutor.Integration.SchemaExecutionTest do
 
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutor
-  alias Blackboex.Flows
 
-  # Ensure node type atoms exist for DefinitionParser
-  _ = :elixir_code
-  _ = :condition
-
-  setup do
-    {user, org} = user_and_org_fixture()
-    flow = flow_fixture(%{user: user, org: org})
-    %{user: user, org: org, flow: flow}
-  end
-
-  defp set_definition!(flow, definition) do
-    {:ok, flow} = Flows.update_definition(flow, definition)
-    flow
-  end
+  setup [:create_user_and_org, :create_flow]
 
   defp schema_flow_definition do
     %{
@@ -160,35 +146,7 @@ defmodule Blackboex.FlowExecutor.Integration.SchemaExecutionTest do
 
     @tag :integration
     test "backward compatible: flow without schemas executes as before", %{flow: flow} do
-      definition = %{
-        "version" => "1.0",
-        "nodes" => [
-          %{"id" => "n1", "type" => "start", "position" => %{"x" => 0, "y" => 0}, "data" => %{}},
-          %{
-            "id" => "n2",
-            "type" => "elixir_code",
-            "position" => %{"x" => 200, "y" => 0},
-            "data" => %{"code" => ~S|input["value"]|}
-          },
-          %{"id" => "n3", "type" => "end", "position" => %{"x" => 400, "y" => 0}, "data" => %{}}
-        ],
-        "edges" => [
-          %{
-            "id" => "e1",
-            "source" => "n1",
-            "source_port" => 0,
-            "target" => "n2",
-            "target_port" => 0
-          },
-          %{
-            "id" => "e2",
-            "source" => "n2",
-            "source_port" => 0,
-            "target" => "n3",
-            "target_port" => 0
-          }
-        ]
-      }
+      definition = linear_definition([{"elixir_code", %{"code" => ~S|input["value"]|}}])
 
       flow = set_definition!(flow, definition)
       assert {:ok, result} = FlowExecutor.execute_sync(flow, %{"value" => "hello"})

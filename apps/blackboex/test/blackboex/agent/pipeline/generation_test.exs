@@ -5,7 +5,6 @@ defmodule Blackboex.Agent.Pipeline.GenerationTest do
   import Mox
 
   alias Blackboex.Agent.Pipeline.Generation
-  alias Blackboex.Apis
 
   @moduletag :unit
   @moduletag :capture_log
@@ -13,64 +12,14 @@ defmodule Blackboex.Agent.Pipeline.GenerationTest do
   setup do
     {user, org} = user_and_org_fixture()
 
-    {:ok, api} =
-      Apis.create_api(%{
-        name: "generation-test-api",
-        organization_id: org.id,
-        project_id: Blackboex.Projects.get_default_project(org.id).id,
-        user_id: user.id
-      })
+    api = api_fixture(%{user: user, org: org, name: "generation-test-api"})
 
     %{api: api, org: org, user: user}
   end
 
   describe "step_generate_test_files/5" do
     test "validates generated tests against all multi-file source modules", ctx do
-      source_files = [
-        %{
-          path: "/src/handler.ex",
-          content: """
-          def handle(params) do
-            changeset = Request.changeset(params)
-
-            if changeset.valid? do
-              %{result: Helpers.double(params["x"])}
-            else
-              %{error: "invalid"}
-            end
-          end
-          """,
-          file_type: "source"
-        },
-        %{
-          path: "/src/request_schema.ex",
-          content: """
-          defmodule Request do
-            use Blackboex.Schema
-
-            embedded_schema do
-              field :x, :integer
-            end
-
-            def changeset(params) do
-              %__MODULE__{}
-              |> cast(params, [:x])
-              |> validate_required([:x])
-            end
-          end
-          """,
-          file_type: "source"
-        },
-        %{
-          path: "/src/helpers.ex",
-          content: """
-          defmodule Helpers do
-            def double(value), do: value * 2
-          end
-          """,
-          file_type: "source"
-        }
-      ]
+      source_files = source_files_with_helpers()
 
       test_code = """
       ```elixir

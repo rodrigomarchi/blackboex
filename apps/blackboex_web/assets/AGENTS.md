@@ -26,6 +26,7 @@ browser adapters, and JavaScript tests.
 assets/
 ├── js/
 │   ├── app.js                 # user-facing LiveSocket bootstrap
+│   ├── api_docs.js            # Swagger UI of the public API docs, with css/api_docs.css
 │   ├── hooks/                 # LiveView hook wiring
 │   └── lib/                   # testable logic and adapters
 └── test/

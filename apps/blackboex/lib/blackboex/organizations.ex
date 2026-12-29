@@ -6,6 +6,7 @@ defmodule Blackboex.Organizations do
   import Ecto.Query, warn: false
 
   alias Blackboex.Accounts
+  alias Blackboex.Accounts.Scope
   alias Blackboex.Accounts.User
   alias Blackboex.Audit
 
@@ -151,6 +152,38 @@ defmodule Blackboex.Organizations do
   @spec get_user_membership(Organization.t(), User.t()) :: Membership.t() | nil
   def get_user_membership(%Organization{} = org, %User{} = user) do
     Repo.get_by(Membership, user_id: user.id, organization_id: org.id)
+  end
+
+  @doc """
+  Puts an organization of the user in the scope: the one with the given id or, when the user
+  is not a member of it, the first one.
+  """
+  @spec put_in_scope(Scope.t() | nil, Ecto.UUID.t() | nil) :: Scope.t() | nil
+  def put_in_scope(%Scope{user: %User{} = user} = scope, organization_id) do
+    case member_organization(user, organization_id) || first_organization(user) do
+      {organization, membership} -> Scope.with_organization(scope, organization, membership)
+      nil -> scope
+    end
+  end
+
+  def put_in_scope(scope, _organization_id), do: scope
+
+  defp member_organization(_user, nil), do: nil
+
+  defp member_organization(user, organization_id) do
+    with %Organization{} = organization <- get_organization(organization_id),
+         %Membership{} = membership <- get_user_membership(organization, user) do
+      {organization, membership}
+    end
+  end
+
+  defp first_organization(user) do
+    with [organization | _rest] <- list_user_organizations(user),
+         %Membership{} = membership <- get_user_membership(organization, user) do
+      {organization, membership}
+    else
+      _no_organization -> nil
+    end
   end
 
   @spec list_memberships(Organization.t()) :: [Membership.t()]

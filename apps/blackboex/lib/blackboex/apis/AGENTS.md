@@ -86,6 +86,7 @@ get_file(Api.t(), path) :: ApiFile.t() | nil
 create_file(Api.t(), map()) :: {:ok, ApiFile.t()} | {:error, Ecto.Changeset.t()}
 update_file_content(ApiFile.t(), content, user_id) :: {:ok, ApiFile.t()} | {:error, ...}
 upsert_files(Api.t(), [map()], user_id) :: {:ok, [ApiFile.t()]} | {:error, ...}
+infer_file_type(path) :: "source" | "test" | "doc"
 
 # Templates (delegated to Apis.Templates)
 create_api_from_template(template_type, org_id, user_id) :: {:ok, Api.t()} | {:error, ...}

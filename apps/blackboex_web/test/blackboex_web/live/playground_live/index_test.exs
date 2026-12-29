@@ -11,13 +11,7 @@ defmodule BlackboexWeb.PlaygroundLive.IndexTest do
   end
 
   describe "authenticated" do
-    setup :register_and_log_in_user
-
-    setup %{user: user} do
-      org = org_fixture(%{user: user})
-      project = project_fixture(%{user: user, org: org})
-      %{org: org, project: project}
-    end
+    setup [:register_and_log_in_user, :create_org, :create_project]
 
     defp playgrounds_path(org, project),
       do: ~p"/orgs/#{org.slug}/projects/#{project.slug}/playgrounds"

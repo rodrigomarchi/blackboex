@@ -170,8 +170,7 @@ defmodule BlackboexWeb.ApiLive.PanelsTest do
       assert html =~ "Publish API"
 
       on_exit(fn ->
-        module = Compiler.module_name_for(api)
-        Compiler.unload(module)
+        Compiler.unload(api)
       end)
     end
   end
@@ -207,8 +206,7 @@ defmodule BlackboexWeb.ApiLive.PanelsTest do
       assert html =~ "compiled"
 
       on_exit(fn ->
-        module = Compiler.module_name_for(api)
-        Compiler.unload(module)
+        Compiler.unload(api)
       end)
     end
   end

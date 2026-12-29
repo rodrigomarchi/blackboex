@@ -58,8 +58,7 @@ defmodule Blackboex.Apis.Lifecycle do
       {:ok, updated_api} ->
         Registry.unregister(api.id)
 
-        module_name = Compiler.module_name_for(api)
-        Compiler.unload(module_name)
+        Compiler.unload(api)
 
         Audit.log_async("api.unpublished", %{
           resource_type: "api",
@@ -94,7 +93,7 @@ defmodule Blackboex.Apis.Lifecycle do
   end
 
   defp register_published_api(api, org) do
-    Registry.register(api.id, Compiler.module_name_for(api),
+    Registry.register(api.id, Compiler.loaded_module(api),
       org_slug: org.slug,
       slug: api.slug,
       requires_auth: api.requires_auth,

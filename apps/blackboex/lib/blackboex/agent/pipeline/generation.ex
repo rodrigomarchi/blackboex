@@ -14,6 +14,7 @@ defmodule Blackboex.Agent.Pipeline.Generation do
   alias Blackboex.Agent.Pipeline.CodeParser
   alias Blackboex.Apis.Api
   alias Blackboex.CodeGen.DiffEngine
+  alias Blackboex.CodeGen.UserCode
   alias Blackboex.Docs.DocGenerator
   alias Blackboex.LLM.EditPrompts
   alias Blackboex.LLM.PromptFragments
@@ -575,7 +576,7 @@ defmodule Blackboex.Agent.Pipeline.Generation do
     replacement = String.trim(replacement)
 
     with false <- replacement == "",
-         {:ok, _ast} <- Code.string_to_quoted(replacement),
+         {:ok, _ast} <- UserCode.parse(replacement),
          false <- CodeParser.code_looks_corrupted?(file.content, replacement) do
       {:ok, %{file | content: replacement}}
     else

@@ -23,13 +23,16 @@ const OUTDIR = fs.mkdtempSync(
 );
 const METAFILE = path.join(OUTDIR, "meta.json");
 
-// Entrypoint built by `config :esbuild`.
-const ENTRYPOINTS = ["js/app.js"];
-const ENTRY_FILES = new Set(["app.js"]);
+// Entrypoints built by `config :esbuild`.
+const ENTRYPOINTS = ["js/app.js", "js/api_docs.js"];
 
 const BUDGETS = {
-  // Critical path: entrypoint + its static imports, must stay lean.
-  firstLoadGzip: 80 * KIB,
+  // Critical path: each entrypoint + its static imports, must stay lean.
+  firstLoadGzip: {
+    "app.js": 80 * KIB,
+    // Swagger UI, only in the public API documentation page
+    "api_docs.js": 480 * KIB,
+  },
   // Any single lazily-loaded chunk (editors, katex, mermaid diagrams, ...).
   chunkGzip: 320 * KIB,
 };
@@ -47,7 +50,7 @@ function errorLine(message) {
 }
 
 function isEntry(filename) {
-  return ENTRY_FILES.has(filename);
+  return filename in BUDGETS.firstLoadGzip;
 }
 
 function gzipSize(file) {
@@ -138,7 +141,9 @@ function outputRows(meta) {
             0,
           )
         : gzipSize(file);
-      const budget = entry ? BUDGETS.firstLoadGzip : BUDGETS.chunkGzip;
+      const budget = entry
+        ? BUDGETS.firstLoadGzip[filename]
+        : BUDGETS.chunkGzip;
 
       return {
         filename,
@@ -155,7 +160,7 @@ function outputRows(meta) {
 function checkBudget(rows) {
   const failures = [];
 
-  for (const entryFile of ENTRY_FILES) {
+  for (const entryFile of Object.keys(BUDGETS.firstLoadGzip)) {
     if (!rows.some((row) => row.filename === entryFile)) {
       failures.push(`${entryFile} was not emitted by esbuild`);
     }

@@ -3,7 +3,6 @@ defmodule BlackboexWeb.Components.Editor.RequestBuilderTest do
 
   @moduletag :liveview
 
-  alias Blackboex.Apis
   alias Blackboex.Testing
 
   setup [:register_and_log_in_user, :create_org_and_api]
@@ -53,15 +52,7 @@ defmodule BlackboexWeb.Components.Editor.RequestBuilderTest do
       user: user
     } do
       # Create a second API
-      {:ok, other_api} =
-        Apis.create_api(%{
-          name: "Other API",
-          slug: "other-api-#{System.unique_integer([:positive])}",
-          template_type: "computation",
-          organization_id: org.id,
-          project_id: Blackboex.Projects.get_default_project(org.id).id,
-          user_id: user.id
-        })
+      other_api = api_fixture(%{user: user, org: org, name: "Other API"})
 
       # Create a test request for the OTHER api
       {:ok, other_request} =

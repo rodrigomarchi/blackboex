@@ -16,6 +16,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ElixirCode do
   alias Blackboex.FlowExecutor.CodeEvaluator
   alias Blackboex.FlowExecutor.EnvResolver
   alias Blackboex.FlowExecutor.Nodes.Helpers
+  alias Blackboex.FlowExecutor.Nodes.TimeoutRetry
 
   @impl true
   @spec run(Reactor.inputs(), Reactor.context(), keyword()) ::
@@ -79,21 +80,10 @@ defmodule Blackboex.FlowExecutor.Nodes.ElixirCode do
   end
 
   @impl true
-  @spec compensate(any(), Reactor.inputs(), Reactor.context(), keyword()) :: :ok | :retry
-  def compensate(reason, _arguments, _context, _options) do
-    case reason do
-      %ErlangError{original: :timeout} -> :retry
-      "execution timed out" <> _ -> :retry
-      _ -> :ok
-    end
-  end
+  defdelegate compensate(reason, arguments, context, options), to: TimeoutRetry
 
   @impl true
-  @spec backoff(any(), Reactor.inputs(), Reactor.context(), keyword()) :: non_neg_integer()
-  def backoff(_reason, _arguments, context, _options) do
-    retry_count = Map.get(context, :current_try, 0)
-    min(round(:math.pow(2, retry_count) * 500), 10_000)
-  end
+  defdelegate backoff(reason, arguments, context, options), to: TimeoutRetry
 
   @spec execute_undo(Macro.t(), any(), map(), map(), any(), pos_integer()) :: :ok
   defp execute_undo(ast, input, state, env, result, timeout_ms) do

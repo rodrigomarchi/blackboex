@@ -13,9 +13,8 @@ defmodule Blackboex.CodeGen.ASTValidator do
   """
 
   alias Blackboex.CodeGen.ASTHardener
+  alias Blackboex.CodeGen.UserCode
   alias Blackboex.LLM.SecurityConfig
-
-  @max_atoms 1000
 
   # Module attributes that make the compiler call functions or change how it compiles.
   @blocked_attributes [
@@ -64,33 +63,11 @@ defmodule Blackboex.CodeGen.ASTValidator do
   # ── Parsing ────────────────────────────────────────────────
 
   defp parse(code) do
-    counter = :counters.new(1, [:atomics])
-
-    case Code.string_to_quoted(code,
-           static_atoms_encoder: &encode_atom(&1, &2, counter),
-           columns: true
-         ) do
-      {:ok, ast} ->
-        {:ok, ast}
-
-      {:error, {_meta, message, token}} ->
-        {:error, ["parse error: #{text(message)}#{text(token)}"]}
+    case UserCode.parse(code) do
+      {:ok, ast} -> {:ok, ast}
+      {:error, message} -> {:error, ["parse error: #{message}"]}
     end
   end
-
-  # Atoms are never garbage collected, so one source can only create a limited number.
-  defp encode_atom(token, _meta, counter) do
-    if :counters.get(counter, 1) >= @max_atoms do
-      {:error, "too many unique atoms (limit: #{@max_atoms})"}
-    else
-      :counters.add(counter, 1, 1)
-      {:ok, String.to_atom(token)}
-    end
-  end
-
-  # The parser returns some messages as `{before, after}` instead of a string.
-  defp text({before, rest}), do: "#{text(before)}#{text(rest)}"
-  defp text(message), do: message
 
   # ── Names known before the walk ────────────────────────────
 

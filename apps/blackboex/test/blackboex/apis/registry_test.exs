@@ -669,7 +669,7 @@ defmodule Blackboex.Apis.RegistryTest do
       # Manually pre-load the module that Compiler.module_name_for(api) would generate.
       # This ensures Code.ensure_loaded?(module_name) returns true in reload_from_db,
       # exercising the `if loaded -> {:ok, module_name}` branch (L199-200).
-      module_name = Compiler.module_name_for(api)
+      module_name = Module.concat([Compiler.module_name_for(api)])
 
       unless Code.ensure_loaded?(module_name) do
         {:module, ^module_name, _, _} =

@@ -17,6 +17,8 @@ defmodule Blackboex.Samples.FlowTemplates.LlmRouter do
           → Port 2 (low):      Prepare Low  → Call LLM → Extract → End (Low Tier)
   """
 
+  import Blackboex.Samples.FlowTemplates.Builder
+
   @doc "Returns the LLM Router flow template definition."
   @spec template() :: map()
   def template do
@@ -33,466 +35,248 @@ defmodule Blackboex.Samples.FlowTemplates.LlmRouter do
 
   @doc false
   @spec definition() :: map()
-  def definition do
-    %{
-      "version" => "1.0",
-      "nodes" => nodes(),
-      "edges" => edges()
-    }
-  end
+  def definition, do: definition(nodes(), edges(connections()))
 
   defp nodes do
     [
       # ── n1: Start ──
-      %{
-        "id" => "n1",
-        "type" => "start",
-        "position" => %{"x" => 50, "y" => 250},
-        "data" => %{
-          "name" => "Start",
-          "execution_mode" => "sync",
-          "timeout" => 30_000,
-          "payload_schema" => [
-            %{
-              "name" => "prompt",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{"min_length" => 1}
-            },
-            %{
-              "name" => "task_type",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "budget_tier",
-              "type" => "string",
-              "required" => false,
-              "constraints" => %{}
-            }
-          ],
-          "state_schema" => [
-            %{
-              "name" => "model_selected",
-              "type" => "string",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => ""
-            },
-            %{
-              "name" => "model_tier",
-              "type" => "string",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => ""
-            },
-            %{
-              "name" => "tokens_estimated",
-              "type" => "integer",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => 0
-            },
-            %{
-              "name" => "response",
-              "type" => "string",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => ""
-            },
-            %{
-              "name" => "debug_routing",
-              "type" => "string",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => nil
-            }
-          ]
-        }
-      },
+      node("n1", "start", {50, 250}, %{
+        "name" => "Start",
+        "execution_mode" => "sync",
+        "timeout" => 30_000,
+        "payload_schema" => [
+          field("prompt", "string", true, %{"min_length" => 1}),
+          field("task_type", "string", true),
+          field("budget_tier", "string", false)
+        ],
+        "state_schema" => [
+          variable("model_selected", "string", ""),
+          variable("model_tier", "string", ""),
+          variable("tokens_estimated", "integer", 0),
+          variable("response", "string", ""),
+          variable("debug_routing", "string", nil)
+        ]
+      }),
 
       # ── n2: Classify & Estimate ──
-      %{
-        "id" => "n2",
-        "type" => "elixir_code",
-        "position" => %{"x" => 270, "y" => 250},
-        "data" => %{
-          "name" => "Classify & Estimate",
-          "code" => ~S"""
-          budget = input["budget_tier"] || "standard"
-          task = input["task_type"]
-          tokens = div(byte_size(input["prompt"]), 4) + 10
+      node("n2", "elixir_code", {270, 250}, %{
+        "name" => "Classify & Estimate",
+        "code" => ~S"""
+        budget = input["budget_tier"] || "standard"
+        task = input["task_type"]
+        tokens = div(byte_size(input["prompt"]), 4) + 10
 
-          tier =
-            cond do
-              budget == "high" or task == "analysis" -> "high"
-              budget == "low" or task == "classification" -> "low"
-              true -> "standard"
-            end
+        tier =
+          cond do
+            budget == "high" or task == "analysis" -> "high"
+            budget == "low" or task == "classification" -> "low"
+            true -> "standard"
+          end
 
-          new_state =
-            state
-            |> Map.put("model_tier", tier)
-            |> Map.put("tokens_estimated", tokens)
+        new_state =
+          state
+          |> Map.put("model_tier", tier)
+          |> Map.put("tokens_estimated", tokens)
 
-          {input, new_state}
-          """
-        }
-      },
+        {input, new_state}
+        """
+      }),
 
       # ── n3: Debug: Log Routing ──
-      %{
-        "id" => "n3",
-        "type" => "debug",
-        "position" => %{"x" => 490, "y" => 250},
-        "data" => %{
-          "name" => "Debug: Log Routing",
-          "expression" =>
-            ~S|%{"task" => input["task_type"], "budget" => input["budget_tier"], "tier" => state["model_tier"], "tokens" => state["tokens_estimated"]}|,
-          "log_level" => "info",
-          "state_key" => "debug_routing"
-        }
-      },
+      node("n3", "debug", {490, 250}, %{
+        "name" => "Debug: Log Routing",
+        "expression" =>
+          ~S|%{"task" => input["task_type"], "budget" => input["budget_tier"], "tier" => state["model_tier"], "tokens" => state["tokens_estimated"]}|,
+        "log_level" => "info",
+        "state_key" => "debug_routing"
+      }),
 
       # ── n4: Select Model (3-way condition) ──
-      %{
-        "id" => "n4",
-        "type" => "condition",
-        "position" => %{"x" => 710, "y" => 250},
-        "data" => %{
-          "name" => "Select Model",
-          "expression" => ~S"""
-          case state["model_tier"] do
-            "high" -> 0
-            "low" -> 2
-            _ -> 1
-          end
-          """,
-          "branch_labels" => %{
-            "0" => "High Tier",
-            "1" => "Standard",
-            "2" => "Low Tier"
-          }
+      node("n4", "condition", {710, 250}, %{
+        "name" => "Select Model",
+        "expression" => ~S"""
+        case state["model_tier"] do
+          "high" -> 0
+          "low" -> 2
+          _ -> 1
+        end
+        """,
+        "branch_labels" => %{
+          "0" => "High Tier",
+          "1" => "Standard",
+          "2" => "Low Tier"
         }
-      },
+      }),
 
       # ── n5: Prepare High-Tier Request ──
-      %{
-        "id" => "n5",
-        "type" => "elixir_code",
-        "position" => %{"x" => 960, "y" => 50},
-        "data" => %{
-          "name" => "Prepare High-Tier Request",
-          "code" => ~S"""
-          {input, Map.put(state, "model_selected", "claude-opus-4-6")}
-          """
-        }
-      },
+      node("n5", "elixir_code", {960, 50}, %{
+        "name" => "Prepare High-Tier Request",
+        "code" => ~S"""
+        {input, Map.put(state, "model_selected", "claude-opus-4-6")}
+        """
+      }),
 
       # ── n6: Call High-Tier LLM ──
-      %{
-        "id" => "n6",
-        "type" => "http_request",
-        "position" => %{"x" => 1160, "y" => 50},
-        "data" => %{
-          "name" => "Call High-Tier LLM",
-          "method" => "POST",
-          "url" => "https://httpbin.org/post",
-          "headers" => %{"content-type" => "application/json"},
-          "body_template" =>
-            ~S|{"model": "{{state.model_selected}}", "task": "{{input.task_type}}", "prompt": "{{input.prompt}}"}|,
-          "timeout_ms" => 30_000,
-          "max_retries" => 2,
-          "expected_status" => [200]
-        }
-      },
+      node("n6", "http_request", {1160, 50}, %{
+        "name" => "Call High-Tier LLM",
+        "method" => "POST",
+        "url" => "https://httpbin.org/post",
+        "headers" => %{"content-type" => "application/json"},
+        "body_template" =>
+          ~S|{"model": "{{state.model_selected}}", "task": "{{input.task_type}}", "prompt": "{{input.prompt}}"}|,
+        "timeout_ms" => 30_000,
+        "max_retries" => 2,
+        "expected_status" => [200]
+      }),
 
       # ── n7: Extract Response (High) ──
-      %{
-        "id" => "n7",
-        "type" => "elixir_code",
-        "position" => %{"x" => 1360, "y" => 50},
-        "data" => %{
-          "name" => "Extract Response (High)",
-          "code" => ~S"""
-          model = state["model_selected"]
-          prompt = input["prompt"]
-          response = "[#{model} high-tier response for: #{prompt}]"
-          {input, Map.put(state, "response", response)}
-          """
-        }
-      },
+      node("n7", "elixir_code", {1360, 50}, %{
+        "name" => "Extract Response (High)",
+        "code" => ~S"""
+        model = state["model_selected"]
+        prompt = input["prompt"]
+        response = "[#{model} high-tier response for: #{prompt}]"
+        {input, Map.put(state, "response", response)}
+        """
+      }),
 
       # ── n8: End (High Tier) ──
-      %{
-        "id" => "n8",
-        "type" => "end",
-        "position" => %{"x" => 1560, "y" => 50},
-        "data" => %{
-          "name" => "End (High Tier)",
-          "response_schema" => [
-            %{
-              "name" => "model_selected",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "model_tier",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "tokens_estimated",
-              "type" => "integer",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{"name" => "response", "type" => "string", "required" => true, "constraints" => %{}}
-          ],
-          "response_mapping" => [
-            %{"response_field" => "model_selected", "state_variable" => "model_selected"},
-            %{"response_field" => "model_tier", "state_variable" => "model_tier"},
-            %{"response_field" => "tokens_estimated", "state_variable" => "tokens_estimated"},
-            %{"response_field" => "response", "state_variable" => "response"}
-          ]
-        }
-      },
+      node("n8", "end", {1560, 50}, %{
+        "name" => "End (High Tier)",
+        "response_schema" => [
+          field("model_selected", "string", true),
+          field("model_tier", "string", true),
+          field("tokens_estimated", "integer", true),
+          field("response", "string", true)
+        ],
+        "response_mapping" => [
+          mapping("model_selected"),
+          mapping("model_tier"),
+          mapping("tokens_estimated"),
+          mapping("response")
+        ]
+      }),
 
       # ── n9: Prepare Standard Request ──
-      %{
-        "id" => "n9",
-        "type" => "elixir_code",
-        "position" => %{"x" => 960, "y" => 250},
-        "data" => %{
-          "name" => "Prepare Standard Request",
-          "code" => ~S"""
-          {input, Map.put(state, "model_selected", "claude-sonnet-4-6")}
-          """
-        }
-      },
+      node("n9", "elixir_code", {960, 250}, %{
+        "name" => "Prepare Standard Request",
+        "code" => ~S"""
+        {input, Map.put(state, "model_selected", "claude-sonnet-4-6")}
+        """
+      }),
 
       # ── n10: Call Standard LLM ──
-      %{
-        "id" => "n10",
-        "type" => "http_request",
-        "position" => %{"x" => 1160, "y" => 250},
-        "data" => %{
-          "name" => "Call Standard LLM",
-          "method" => "POST",
-          "url" => "https://httpbin.org/post",
-          "headers" => %{"content-type" => "application/json"},
-          "body_template" =>
-            ~S|{"model": "{{state.model_selected}}", "task": "{{input.task_type}}", "prompt": "{{input.prompt}}"}|,
-          "timeout_ms" => 20_000,
-          "max_retries" => 1,
-          "expected_status" => [200]
-        }
-      },
+      node("n10", "http_request", {1160, 250}, %{
+        "name" => "Call Standard LLM",
+        "method" => "POST",
+        "url" => "https://httpbin.org/post",
+        "headers" => %{"content-type" => "application/json"},
+        "body_template" =>
+          ~S|{"model": "{{state.model_selected}}", "task": "{{input.task_type}}", "prompt": "{{input.prompt}}"}|,
+        "timeout_ms" => 20_000,
+        "max_retries" => 1,
+        "expected_status" => [200]
+      }),
 
       # ── n11: Extract Response (Standard) ──
-      %{
-        "id" => "n11",
-        "type" => "elixir_code",
-        "position" => %{"x" => 1360, "y" => 250},
-        "data" => %{
-          "name" => "Extract Response (Standard)",
-          "code" => ~S"""
-          model = state["model_selected"]
-          prompt = input["prompt"]
-          response = "[#{model} standard response for: #{prompt}]"
-          {input, Map.put(state, "response", response)}
-          """
-        }
-      },
+      node("n11", "elixir_code", {1360, 250}, %{
+        "name" => "Extract Response (Standard)",
+        "code" => ~S"""
+        model = state["model_selected"]
+        prompt = input["prompt"]
+        response = "[#{model} standard response for: #{prompt}]"
+        {input, Map.put(state, "response", response)}
+        """
+      }),
 
       # ── n12: End (Standard Tier) ──
-      %{
-        "id" => "n12",
-        "type" => "end",
-        "position" => %{"x" => 1560, "y" => 250},
-        "data" => %{
-          "name" => "End (Standard Tier)",
-          "response_schema" => [
-            %{
-              "name" => "model_selected",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "model_tier",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "tokens_estimated",
-              "type" => "integer",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{"name" => "response", "type" => "string", "required" => true, "constraints" => %{}}
-          ],
-          "response_mapping" => [
-            %{"response_field" => "model_selected", "state_variable" => "model_selected"},
-            %{"response_field" => "model_tier", "state_variable" => "model_tier"},
-            %{"response_field" => "tokens_estimated", "state_variable" => "tokens_estimated"},
-            %{"response_field" => "response", "state_variable" => "response"}
-          ]
-        }
-      },
+      node("n12", "end", {1560, 250}, %{
+        "name" => "End (Standard Tier)",
+        "response_schema" => [
+          field("model_selected", "string", true),
+          field("model_tier", "string", true),
+          field("tokens_estimated", "integer", true),
+          field("response", "string", true)
+        ],
+        "response_mapping" => [
+          mapping("model_selected"),
+          mapping("model_tier"),
+          mapping("tokens_estimated"),
+          mapping("response")
+        ]
+      }),
 
       # ── n13: Prepare Low-Tier Request ──
-      %{
-        "id" => "n13",
-        "type" => "elixir_code",
-        "position" => %{"x" => 960, "y" => 450},
-        "data" => %{
-          "name" => "Prepare Low-Tier Request",
-          "code" => ~S"""
-          {input, Map.put(state, "model_selected", "claude-haiku-4-5")}
-          """
-        }
-      },
+      node("n13", "elixir_code", {960, 450}, %{
+        "name" => "Prepare Low-Tier Request",
+        "code" => ~S"""
+        {input, Map.put(state, "model_selected", "claude-haiku-4-5")}
+        """
+      }),
 
       # ── n14: Call Low-Tier LLM ──
-      %{
-        "id" => "n14",
-        "type" => "http_request",
-        "position" => %{"x" => 1160, "y" => 450},
-        "data" => %{
-          "name" => "Call Low-Tier LLM",
-          "method" => "POST",
-          "url" => "https://httpbin.org/post",
-          "headers" => %{"content-type" => "application/json"},
-          "body_template" =>
-            ~S|{"model": "{{state.model_selected}}", "task": "{{input.task_type}}", "prompt": "{{input.prompt}}"}|,
-          "timeout_ms" => 10_000,
-          "max_retries" => 0,
-          "expected_status" => [200]
-        }
-      },
+      node("n14", "http_request", {1160, 450}, %{
+        "name" => "Call Low-Tier LLM",
+        "method" => "POST",
+        "url" => "https://httpbin.org/post",
+        "headers" => %{"content-type" => "application/json"},
+        "body_template" =>
+          ~S|{"model": "{{state.model_selected}}", "task": "{{input.task_type}}", "prompt": "{{input.prompt}}"}|,
+        "timeout_ms" => 10_000,
+        "max_retries" => 0,
+        "expected_status" => [200]
+      }),
 
       # ── n15: Extract Response (Low) ──
-      %{
-        "id" => "n15",
-        "type" => "elixir_code",
-        "position" => %{"x" => 1360, "y" => 450},
-        "data" => %{
-          "name" => "Extract Response (Low)",
-          "code" => ~S"""
-          model = state["model_selected"]
-          prompt = input["prompt"]
-          response = "[#{model} low-tier response for: #{prompt}]"
-          {input, Map.put(state, "response", response)}
-          """
-        }
-      },
+      node("n15", "elixir_code", {1360, 450}, %{
+        "name" => "Extract Response (Low)",
+        "code" => ~S"""
+        model = state["model_selected"]
+        prompt = input["prompt"]
+        response = "[#{model} low-tier response for: #{prompt}]"
+        {input, Map.put(state, "response", response)}
+        """
+      }),
 
       # ── n16: End (Low Tier) ──
-      %{
-        "id" => "n16",
-        "type" => "end",
-        "position" => %{"x" => 1560, "y" => 450},
-        "data" => %{
-          "name" => "End (Low Tier)",
-          "response_schema" => [
-            %{
-              "name" => "model_selected",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "model_tier",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "tokens_estimated",
-              "type" => "integer",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{"name" => "response", "type" => "string", "required" => true, "constraints" => %{}}
-          ],
-          "response_mapping" => [
-            %{"response_field" => "model_selected", "state_variable" => "model_selected"},
-            %{"response_field" => "model_tier", "state_variable" => "model_tier"},
-            %{"response_field" => "tokens_estimated", "state_variable" => "tokens_estimated"},
-            %{"response_field" => "response", "state_variable" => "response"}
-          ]
-        }
-      }
+      node("n16", "end", {1560, 450}, %{
+        "name" => "End (Low Tier)",
+        "response_schema" => [
+          field("model_selected", "string", true),
+          field("model_tier", "string", true),
+          field("tokens_estimated", "integer", true),
+          field("response", "string", true)
+        ],
+        "response_mapping" => [
+          mapping("model_selected"),
+          mapping("model_tier"),
+          mapping("tokens_estimated"),
+          mapping("response")
+        ]
+      })
     ]
   end
 
-  defp edges do
+  defp connections do
     [
-      %{"id" => "e1", "source" => "n1", "source_port" => 0, "target" => "n2", "target_port" => 0},
-      %{"id" => "e2", "source" => "n2", "source_port" => 0, "target" => "n3", "target_port" => 0},
-      %{"id" => "e3", "source" => "n3", "source_port" => 0, "target" => "n4", "target_port" => 0},
+      {"n1", "n2"},
+      {"n2", "n3"},
+      {"n3", "n4"},
       # High tier branch
-      %{"id" => "e4", "source" => "n4", "source_port" => 0, "target" => "n5", "target_port" => 0},
-      %{"id" => "e5", "source" => "n5", "source_port" => 0, "target" => "n6", "target_port" => 0},
-      %{"id" => "e6", "source" => "n6", "source_port" => 0, "target" => "n7", "target_port" => 0},
-      %{"id" => "e7", "source" => "n7", "source_port" => 0, "target" => "n8", "target_port" => 0},
+      {"n4", "n5"},
+      {"n5", "n6"},
+      {"n6", "n7"},
+      {"n7", "n8"},
       # Standard branch
-      %{"id" => "e8", "source" => "n4", "source_port" => 1, "target" => "n9", "target_port" => 0},
-      %{
-        "id" => "e9",
-        "source" => "n9",
-        "source_port" => 0,
-        "target" => "n10",
-        "target_port" => 0
-      },
-      %{
-        "id" => "e10",
-        "source" => "n10",
-        "source_port" => 0,
-        "target" => "n11",
-        "target_port" => 0
-      },
-      %{
-        "id" => "e11",
-        "source" => "n11",
-        "source_port" => 0,
-        "target" => "n12",
-        "target_port" => 0
-      },
+      {"n4", 1, "n9"},
+      {"n9", "n10"},
+      {"n10", "n11"},
+      {"n11", "n12"},
       # Low tier branch
-      %{
-        "id" => "e12",
-        "source" => "n4",
-        "source_port" => 2,
-        "target" => "n13",
-        "target_port" => 0
-      },
-      %{
-        "id" => "e13",
-        "source" => "n13",
-        "source_port" => 0,
-        "target" => "n14",
-        "target_port" => 0
-      },
-      %{
-        "id" => "e14",
-        "source" => "n14",
-        "source_port" => 0,
-        "target" => "n15",
-        "target_port" => 0
-      },
-      %{
-        "id" => "e15",
-        "source" => "n15",
-        "source_port" => 0,
-        "target" => "n16",
-        "target_port" => 0
-      }
+      {"n4", 2, "n13"},
+      {"n13", "n14"},
+      {"n14", "n15"},
+      {"n15", "n16"}
     ]
   end
 end

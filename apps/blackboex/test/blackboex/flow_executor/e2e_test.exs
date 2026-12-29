@@ -3,59 +3,13 @@ defmodule Blackboex.FlowExecutor.E2eTest do
 
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutor
-  alias Blackboex.Flows
 
-  # Ensure node type atoms exist for DefinitionParser.safe_to_atom/1
-  _ = :elixir_code
-  _ = :condition
-
-  setup do
-    {user, org} = user_and_org_fixture()
-    flow = flow_fixture(%{user: user, org: org})
-    %{user: user, org: org, flow: flow}
-  end
-
-  defp set_definition!(flow, definition) do
-    {:ok, flow} = Flows.update_definition(flow, definition)
-    flow
-  end
-
-  defp linear_definition(code) do
-    %{
-      "version" => "1.0",
-      "nodes" => [
-        %{"id" => "n1", "type" => "start", "position" => %{"x" => 0, "y" => 0}, "data" => %{}},
-        %{
-          "id" => "n2",
-          "type" => "elixir_code",
-          "position" => %{"x" => 200, "y" => 0},
-          "data" => %{"code" => code}
-        },
-        %{"id" => "n3", "type" => "end", "position" => %{"x" => 400, "y" => 0}, "data" => %{}}
-      ],
-      "edges" => [
-        %{
-          "id" => "e1",
-          "source" => "n1",
-          "source_port" => 0,
-          "target" => "n2",
-          "target_port" => 0
-        },
-        %{
-          "id" => "e2",
-          "source" => "n2",
-          "source_port" => 0,
-          "target" => "n3",
-          "target_port" => 0
-        }
-      ]
-    }
-  end
+  setup [:create_user_and_org, :create_flow]
 
   describe "linear flow e2e" do
     test "Start -> ElixirCode(upcase name) -> End", %{flow: flow} do
       code = ~s|String.upcase(input["name"])|
-      flow = set_definition!(flow, linear_definition(code))
+      flow = set_definition!(flow, linear_definition([{"elixir_code", %{"code" => code}}]))
 
       assert {:ok, result} = FlowExecutor.execute_sync(flow, %{"name" => "rodrigo"})
 
@@ -141,7 +95,7 @@ defmodule Blackboex.FlowExecutor.E2eTest do
 
     test "error in code node creates failed execution", %{flow: flow} do
       code = ~s|raise "boom"|
-      flow = set_definition!(flow, linear_definition(code))
+      flow = set_definition!(flow, linear_definition([{"elixir_code", %{"code" => code}}]))
 
       assert {:error, result} = FlowExecutor.execute_sync(flow, %{})
 
@@ -502,32 +456,7 @@ defmodule Blackboex.FlowExecutor.E2eTest do
 
   describe "empty/edge cases" do
     test "minimal flow: start -> end with empty input", %{flow: flow} do
-      definition = %{
-        "version" => "1.0",
-        "nodes" => [
-          %{
-            "id" => "n1",
-            "type" => "start",
-            "position" => %{"x" => 0, "y" => 0},
-            "data" => %{}
-          },
-          %{
-            "id" => "n2",
-            "type" => "end",
-            "position" => %{"x" => 200, "y" => 0},
-            "data" => %{}
-          }
-        ],
-        "edges" => [
-          %{
-            "id" => "e1",
-            "source" => "n1",
-            "source_port" => 0,
-            "target" => "n2",
-            "target_port" => 0
-          }
-        ]
-      }
+      definition = linear_definition()
 
       flow = set_definition!(flow, definition)
       assert {:ok, result} = FlowExecutor.execute_sync(flow, %{})

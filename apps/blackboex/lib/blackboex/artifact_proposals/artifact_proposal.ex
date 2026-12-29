@@ -14,10 +14,20 @@ defmodule Blackboex.ArtifactProposals.ArtifactProposal do
   use Ecto.Schema
   import Ecto.Changeset
 
+  alias Blackboex.Agents.Subject
+
   @type t :: %__MODULE__{}
 
   @valid_statuses ~w(pending accepted rejected superseded)
-  @subject_types [:api, :flow, :page, :playground]
+  @subject_types Subject.types()
+  @payload_keys %{
+    "api_attrs" => :api_attrs,
+    "code_before" => :code_before,
+    "code" => :code,
+    "content" => :content,
+    "definition" => :definition,
+    "files" => :files
+  }
 
   @max_summary_chars 10_000
   @max_payload_bytes 1_048_576
@@ -53,13 +63,6 @@ defmodule Blackboex.ArtifactProposals.ArtifactProposal do
     timestamps(type: :utc_datetime_usec)
   end
 
-  @subject_fk %{
-    api: :api_id,
-    flow: :flow_id,
-    page: :page_id,
-    playground: :playground_id
-  }
-
   @spec changeset(t(), map()) :: Ecto.Changeset.t()
   def changeset(proposal, attrs) do
     proposal
@@ -90,7 +93,7 @@ defmodule Blackboex.ArtifactProposals.ArtifactProposal do
     |> validate_inclusion(:status, @valid_statuses)
     |> validate_length(:summary, max: @max_summary_chars)
     |> validate_payload_size()
-    |> validate_subject()
+    |> Subject.validate()
     |> validate_payload()
     |> unique_constraint(:run_id)
     |> check_constraint(:subject_type, name: :artifact_proposals_subject_match)
@@ -137,32 +140,6 @@ defmodule Blackboex.ArtifactProposals.ArtifactProposal do
 
   @spec subject_types() :: [atom()]
   def subject_types, do: @subject_types
-
-  defp validate_subject(changeset) do
-    case get_field(changeset, :subject_type) do
-      type when is_map_key(@subject_fk, type) -> require_one_artifact_fk(changeset, type)
-      _ -> changeset
-    end
-  end
-
-  defp require_one_artifact_fk(changeset, type) do
-    expected = Map.fetch!(@subject_fk, type)
-    others = @subject_fk |> Map.values() |> List.delete(expected)
-
-    changeset
-    |> validate_required([expected])
-    |> require_artifact_fks_absent(others)
-  end
-
-  defp require_artifact_fks_absent(changeset, fields) do
-    Enum.reduce(fields, changeset, fn field, acc ->
-      if is_nil(get_field(acc, field)) do
-        acc
-      else
-        add_error(acc, field, "must be empty for subject_type #{get_field(acc, :subject_type)}")
-      end
-    end)
-  end
 
   defp validate_payload_size(changeset) do
     validate_change(changeset, :payload, fn :payload, payload ->
@@ -225,16 +202,10 @@ defmodule Blackboex.ArtifactProposals.ArtifactProposal do
     end
   end
 
-  defp payload_value(payload, key),
-    do: Map.get(payload, key) || Map.get(payload, payload_atom_key(key))
-
-  defp payload_atom_key("api_attrs"), do: :api_attrs
-  defp payload_atom_key("code_before"), do: :code_before
-  defp payload_atom_key("code"), do: :code
-  defp payload_atom_key("content"), do: :content
-  defp payload_atom_key("definition"), do: :definition
-  defp payload_atom_key("files"), do: :files
-  defp payload_atom_key(_key), do: nil
+  @doc "Reads a payload key. The payload has atoms before it is saved and strings after."
+  @spec payload_value(map(), String.t()) :: term()
+  def payload_value(payload, key) when is_map_key(@payload_keys, key),
+    do: payload[key] || payload[Map.fetch!(@payload_keys, key)]
 
   defp valid_file_entry?(file) when is_map(file) do
     path = file[:path] || file["path"]

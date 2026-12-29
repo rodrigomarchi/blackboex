@@ -53,6 +53,24 @@ defmodule Blackboex.OrganizationsFixtures do
   end
 
   @doc """
+  The user, organization and project that own a new entity: the ones in `attrs` (`:user`,
+  `:org`, `:project`), or new ones for what is missing.
+  """
+  @spec owner_fixture(map()) ::
+          {Blackboex.Accounts.User.t(), Blackboex.Organizations.Organization.t(),
+           Blackboex.Projects.Project.t()}
+  def owner_fixture(attrs) do
+    user = attrs[:user] || Blackboex.AccountsFixtures.user_fixture()
+    org = attrs[:org] || org_fixture(%{user: user})
+
+    project =
+      attrs[:project] || Blackboex.Projects.get_default_project(org.id) ||
+        Blackboex.ProjectsFixtures.project_fixture(%{user: user, org: org})
+
+    {user, org, project}
+  end
+
+  @doc """
   Named setup: creates a user and org, merges into test context.
 
   Usage: `setup :create_user_and_org`

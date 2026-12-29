@@ -261,7 +261,7 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
     parent_id = params["parent_id"]
     project = find_project(socket.assigns.projects, project_id)
 
-    with :ok <- authorize_create(type, scope),
+    with :ok <- authorize(@create_actions, type, scope),
          {:ok, resource} <- do_create(type, scope, project_id, parent_id, name) do
       url = canonical_url_for_create(type, scope, project, resource)
       {:noreply, socket |> assign(:create_modal, nil) |> push_navigate(to: url)}
@@ -905,19 +905,13 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
 
   # ── Private helpers ────────────────────────────────────────────────────────
 
-  @spec authorize_create(String.t(), term()) :: :ok | {:error, :forbidden}
-  defp authorize_create(type, scope) do
-    case Map.get(@create_actions, type) do
-      nil ->
-        {:error, :forbidden}
-
-      action ->
-        org = scope && scope.organization
-
-        case Policy.authorize_and_track(action, scope, org) do
-          :ok -> :ok
-          {:error, _} -> {:error, :forbidden}
-        end
+  @spec authorize(%{String.t() => atom()}, String.t(), term()) :: :ok | {:error, :forbidden}
+  defp authorize(actions, type, scope) do
+    with action when not is_nil(action) <- actions[type],
+         :ok <- Policy.authorize_and_track(action, scope, scope && scope.organization) do
+      :ok
+    else
+      _missing_or_denied -> {:error, :forbidden}
     end
   end
 
@@ -997,13 +991,6 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
       nil -> nil
       %{project: p} -> p
     end
-  end
-
-  @spec format_changeset_errors(Ecto.Changeset.t()) :: String.t()
-  defp format_changeset_errors(changeset) do
-    changeset.errors
-    |> Enum.map(fn {field, {msg, _opts}} -> "#{field} #{msg}" end)
-    |> Enum.join(", ")
   end
 
   @spec modal_title(map()) :: String.t()
@@ -1245,7 +1232,7 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
   defp do_confirmed_delete(socket, type, id) do
     scope = socket.assigns.current_scope
 
-    with :ok <- authorize_delete(type, scope),
+    with :ok <- authorize(@delete_actions, type, scope),
          {:ok, item} <- fetch_owned_item(type, scope, id),
          {:ok, _} <- do_delete(type, item) do
       socket =
@@ -1269,7 +1256,7 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
   defp do_submit_rename(socket, type, id, new_name) do
     scope = socket.assigns.current_scope
 
-    with :ok <- authorize_update(type, scope),
+    with :ok <- authorize(@update_actions, type, scope),
          {:ok, item} <- fetch_owned_item(type, scope, id),
          {:ok, _updated} <- do_update(type, item, new_name) do
       {:noreply,
@@ -1289,38 +1276,6 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
   @spec display_name(String.t(), map()) :: String.t()
   defp display_name("page", item), do: item.title
   defp display_name(_type, item), do: item.name
-
-  @spec authorize_update(String.t(), term()) :: :ok | {:error, :forbidden}
-  defp authorize_update(type, scope) do
-    case Map.get(@update_actions, type) do
-      nil ->
-        {:error, :forbidden}
-
-      action ->
-        org = scope && scope.organization
-
-        case Policy.authorize_and_track(action, scope, org) do
-          :ok -> :ok
-          {:error, _} -> {:error, :forbidden}
-        end
-    end
-  end
-
-  @spec authorize_delete(String.t(), term()) :: :ok | {:error, :forbidden}
-  defp authorize_delete(type, scope) do
-    case Map.get(@delete_actions, type) do
-      nil ->
-        {:error, :forbidden}
-
-      action ->
-        org = scope && scope.organization
-
-        case Policy.authorize_and_track(action, scope, org) do
-          :ok -> :ok
-          {:error, _} -> {:error, :forbidden}
-        end
-    end
-  end
 
   # Fetches an item from the DB and verifies ownership via org scope.
   # Uses facade functions — no direct Repo/Ecto.Query in component.
@@ -1448,7 +1403,7 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
        ) do
     with {:ok, resource} <- fetch_owned_item(nt, scope, node_id),
          :ok <- check_destination_scope(nt, pt, parent_id, resource, scope),
-         :ok <- authorize_update_policy(nt, scope) do
+         :ok <- authorize(@update_actions, nt, scope) do
       {:ok, resource}
     end
   end
@@ -1470,20 +1425,6 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
 
   defp check_destination_scope(_nt, _pt, _parent_id, _resource, _scope),
     do: {:error, :forbidden}
-
-  @spec authorize_update_policy(String.t(), term()) :: :ok | {:error, atom()}
-  defp authorize_update_policy(nt, scope) do
-    case Map.get(@update_actions, nt) do
-      nil ->
-        {:error, :forbidden}
-
-      action ->
-        case Policy.authorize_and_track(action, scope, scope.organization) do
-          :ok -> :ok
-          {:error, _} -> {:error, :forbidden}
-        end
-    end
-  end
 
   # Checks whether the destination project is in the current scope's org.
   @spec destination_in_same_org?(String.t(), term()) :: boolean()

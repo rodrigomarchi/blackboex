@@ -16,13 +16,12 @@ defmodule Blackboex.Agents.Adapters.Page do
 
   @behaviour Blackboex.Agents.Adapter
 
+  alias Blackboex.Agents.FenceStream
   alias Blackboex.Agents.PlanGenerator
   alias Blackboex.ArtifactProposals
   alias Blackboex.PageAgent.ContentPipeline
   alias Blackboex.Pages
   alias Blackboex.Pages.Page
-
-  @min_flush_chars 20
 
   @impl true
   def subject_type, do: :page
@@ -112,133 +111,17 @@ defmodule Blackboex.Agents.Adapters.Page do
     })
   end
 
-  # ── Streaming fence parser (relocated from the old StreamManager) ──────
-  #
-  # State machine over accumulated tokens. Accepts either tilde fences
-  # (preferred — they allow nested ```` ``` ```` code blocks inside the page
-  # content) or backtick fences. The opener must be at line start.
-  #   :before_fence — looking for the opening ~~~markdown / ``` line.
-  #   :inside_fence — emitting content as `kind: :content` until the close.
-  #   :after_fence  — closing fence seen; further tokens (e.g. Summary:) ignored.
+  # ── Streaming ─────────────────────────────────────────────
 
-  @open_fence ~r/(?:^|\n)(~~~|```)(?:markdown|md)?\s*\n/
-  @close_fences %{
-    "~~~" => ~r/(?:^|\n)~~~(?:$|\n)/,
-    "```" => ~r/(?:^|\n)```(?:$|\n)/
-  }
+  # Tildes are preferred: the content can have its own blocks with backticks
+  defp stream_config, do: %{kind: :content, open: ~r/(?:^|\n)(~~~|```)(?:markdown|md)?\s*\n/}
 
   @impl true
-  def initial_stream_state,
-    do: %{accum: "", mode: :before_fence, flush: "", emitted: 0, fence: nil}
+  def initial_stream_state, do: FenceStream.new()
 
   @impl true
-  def parse_stream_chunk(state, token) do
-    state = %{state | accum: state.accum <> token}
-
-    case state.mode do
-      :before_fence -> try_open_fence(state)
-      :inside_fence -> try_continue_or_close(state)
-      :after_fence -> {[], state}
-    end
-  end
+  def parse_stream_chunk(state, token), do: FenceStream.push(state, token, stream_config())
 
   @impl true
-  def flush_stream(%{flush: buf, mode: :inside_fence} = state) when buf != "" do
-    {[%{kind: :content, delta: buf}], %{state | flush: ""}}
-  end
-
-  def flush_stream(state), do: {[], %{state | flush: ""}}
-
-  defp try_open_fence(state) do
-    case Regex.run(@open_fence, state.accum, return: :index) do
-      [{start, len}, {fence_start, fence_len}] ->
-        content_start = start + len
-        fence = binary_slice_safe(state.accum, fence_start, fence_len)
-
-        # Re-enter inside-fence handling so a close fence arriving in the same
-        # token transitions to :after_fence instead of leaking later tokens.
-        try_continue_or_close(%{
-          state
-          | mode: :inside_fence,
-            emitted: content_start,
-            fence: fence
-        })
-
-      nil ->
-        {[], state}
-    end
-  end
-
-  defp try_continue_or_close(state) do
-    rest = binary_slice_safe(state.accum, state.emitted)
-
-    case find_close_fence(rest, state.fence) do
-      nil ->
-        emit_pending(state)
-
-      {close_start, _close_len} ->
-        to_emit = binary_slice_safe(rest, 0, close_start)
-        {messages, state} = flush_with(state, to_emit, force: true)
-        {messages, %{state | emitted: state.emitted + close_start, mode: :after_fence}}
-    end
-  end
-
-  defp find_close_fence(rest, fence) do
-    case Regex.run(Map.fetch!(@close_fences, fence), rest, return: :index) do
-      [{pos, _len}] ->
-        newline_offset = if binary_slice_safe(rest, pos, 1) == "\n", do: 1, else: 0
-        {pos + newline_offset, 3}
-
-      nil ->
-        nil
-    end
-  end
-
-  defp emit_pending(state) do
-    new_chunk = binary_slice_safe(state.accum, state.emitted)
-
-    if new_chunk == "" do
-      {[], state}
-    else
-      flush_with(%{state | emitted: state.emitted + byte_size(new_chunk)}, new_chunk, [])
-    end
-  end
-
-  defp flush_with(state, "", _opts), do: {[], state}
-
-  defp flush_with(state, chunk, opts) do
-    buf = state.flush <> chunk
-    force? = Keyword.get(opts, :force, false)
-
-    cond do
-      buf == "" ->
-        {[], state}
-
-      force? or String.length(buf) >= @min_flush_chars or String.contains?(chunk, "\n") ->
-        {[%{kind: :content, delta: buf}], %{state | flush: ""}}
-
-      true ->
-        {[], %{state | flush: buf}}
-    end
-  end
-
-  defp binary_slice_safe(str, start) when is_binary(str) do
-    size = byte_size(str)
-
-    cond do
-      start >= size -> ""
-      start <= 0 -> str
-      true -> binary_part(str, start, size - start)
-    end
-  end
-
-  defp binary_slice_safe(str, start, len) when is_binary(str) do
-    total = byte_size(str)
-
-    cond do
-      start >= total -> ""
-      start + len > total -> binary_part(str, start, total - start)
-      true -> binary_part(str, start, len)
-    end
-  end
+  def flush_stream(state), do: FenceStream.flush(state, stream_config())
 end

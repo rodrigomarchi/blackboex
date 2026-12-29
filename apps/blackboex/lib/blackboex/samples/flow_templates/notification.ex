@@ -10,6 +10,8 @@ defmodule Blackboex.Samples.FlowTemplates.Notification do
       Start (message, channel) → Format Notification → End (formatted message)
   """
 
+  import Blackboex.Samples.FlowTemplates.Builder
+
   @doc "Returns the Notification sub-flow template definition."
   @spec template() :: map()
   def template do
@@ -26,96 +28,54 @@ defmodule Blackboex.Samples.FlowTemplates.Notification do
 
   @doc "Returns the raw BlackboexFlow definition map."
   @spec definition() :: map()
-  def definition do
-    %{
-      "version" => "1.0",
-      "nodes" => nodes(),
-      "edges" => edges()
-    }
-  end
+  def definition, do: definition(nodes(), edges(connections()))
 
   defp nodes do
     [
       # ── Start ──
-      %{
-        "id" => "n1",
-        "type" => "start",
-        "position" => %{"x" => 50, "y" => 200},
-        "data" => %{
-          "name" => "Start",
-          "execution_mode" => "sync",
-          "timeout" => 10_000,
-          "payload_schema" => [
-            %{
-              "name" => "message",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{"min_length" => 1}
-            },
-            %{
-              "name" => "channel",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{"min_length" => 1}
-            }
-          ],
-          "state_schema" => [
-            %{
-              "name" => "formatted",
-              "type" => "string",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => ""
-            }
-          ]
-        }
-      },
+      node("n1", "start", {50, 200}, %{
+        "name" => "Start",
+        "execution_mode" => "sync",
+        "timeout" => 10_000,
+        "payload_schema" => [
+          field("message", "string", true, %{"min_length" => 1}),
+          field("channel", "string", true, %{"min_length" => 1})
+        ],
+        "state_schema" => [
+          variable("formatted", "string", "")
+        ]
+      }),
 
       # ── Format Notification ──
-      %{
-        "id" => "n2",
-        "type" => "elixir_code",
-        "position" => %{"x" => 300, "y" => 200},
-        "data" => %{
-          "name" => "Format Notification",
-          "code" => ~S"""
-          channel = input["channel"]
-          message = input["message"]
-          formatted = "Notification via #{channel}: #{message}"
-          {formatted, Map.put(state, "formatted", formatted)}
-          """
-        }
-      },
+      node("n2", "elixir_code", {300, 200}, %{
+        "name" => "Format Notification",
+        "code" => ~S"""
+        channel = input["channel"]
+        message = input["message"]
+        formatted = "Notification via #{channel}: #{message}"
+        {formatted, Map.put(state, "formatted", formatted)}
+        """
+      }),
 
       # ── End ──
-      %{
-        "id" => "n3",
-        "type" => "end",
-        "position" => %{"x" => 550, "y" => 200},
-        "data" => %{
-          "name" => "End",
-          "response_schema" => [
-            %{
-              "name" => "formatted",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{}
-            }
-          ],
-          "response_mapping" => [
-            %{"response_field" => "formatted", "state_variable" => "formatted"}
-          ]
-        }
-      }
+      node("n3", "end", {550, 200}, %{
+        "name" => "End",
+        "response_schema" => [
+          field("formatted", "string", true)
+        ],
+        "response_mapping" => [
+          mapping("formatted")
+        ]
+      })
     ]
   end
 
-  defp edges do
+  defp connections do
     [
       # Start → Format Notification
-      %{"id" => "e1", "source" => "n1", "source_port" => 0, "target" => "n2", "target_port" => 0},
+      {"n1", "n2"},
       # Format Notification → End
-      %{"id" => "e2", "source" => "n2", "source_port" => 0, "target" => "n3", "target_port" => 0}
+      {"n2", "n3"}
     ]
   end
 end

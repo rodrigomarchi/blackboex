@@ -4,22 +4,11 @@ defmodule BlackboexWeb.Components.ConfirmDialog do
 
   ## Usage
 
-  Add to your LiveView assigns:
+  `BlackboexWeb.Hooks.ConfirmDialog` keeps the dialog in `@confirm`:
 
-      assign(socket, confirm: nil)
-
-  Show the dialog by setting `confirm` to a map:
-
-      assign(socket, confirm: %{
-        title: "Delete flow?",
-        description: "This action cannot be undone.",
-        variant: :danger,
-        confirm_label: "Delete",
-        event: "delete",
-        meta: %{"id" => flow_id}
-      })
-
-  In your template:
+      <.button phx-click="request_confirm" phx-value-action="delete" phx-value-id={flow.id}>
+        Delete
+      </.button>
 
       <.confirm_dialog
         :if={@confirm}
@@ -27,25 +16,17 @@ defmodule BlackboexWeb.Components.ConfirmDialog do
         description={@confirm.description}
         variant={@confirm[:variant] || :warning}
         confirm_label={@confirm[:confirm_label] || "Confirm"}
+        on_confirm={JS.push(@confirm.event, value: @confirm.meta)}
       />
 
-  The component emits `"execute_confirm"` when confirmed and `"dismiss_confirm"` when cancelled.
-  Handle them in your LiveView:
-
-      def handle_event("execute_confirm", _params, socket) do
-        %{event: event, meta: meta} = socket.assigns.confirm
-        # Dispatch to the original handler
-        handle_event(event, meta, assign(socket, confirm: nil))
-      end
-
-      def handle_event("dismiss_confirm", _params, socket) do
-        {:noreply, assign(socket, confirm: nil)}
-      end
+  The confirm button runs `on_confirm`. The other ways out send `"dismiss_confirm"`.
   """
   use BlackboexWeb.Component
 
   import BlackboexWeb.Components.Icon
   import BlackboexWeb.Components.Button
+
+  alias Phoenix.LiveView.JS
 
   @type variant :: :danger | :warning | :info
 
@@ -54,6 +35,7 @@ defmodule BlackboexWeb.Components.ConfirmDialog do
   attr :variant, :atom, default: :warning, values: [:danger, :warning, :info]
   attr :confirm_label, :string, default: "Confirm"
   attr :cancel_label, :string, default: "Cancel"
+  attr :on_confirm, JS, required: true, doc: "what the confirm button does"
 
   @spec confirm_dialog(map()) :: Phoenix.LiveView.Rendered.t()
   def confirm_dialog(assigns) do
@@ -98,9 +80,10 @@ defmodule BlackboexWeb.Components.ConfirmDialog do
             {@cancel_label}
           </.button>
           <.button
+            id="confirm-dialog-accept"
             variant={variant_button(@variant)}
             size="sm"
-            phx-click="execute_confirm"
+            phx-click={@on_confirm}
             class="min-w-[5rem]"
           >
             <.icon name={variant_confirm_icon(@variant)} class="mr-1.5 size-3.5" />

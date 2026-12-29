@@ -29,14 +29,9 @@ defmodule BlackboexWeb.Components.Shared.PlaygroundEditorField do
       phx-update="ignore"
       data-language="elixir"
       data-value={@value}
-      style={style_attr(@height, @style)}
+      style={height_style(@height, @style)}
       class={classes(["rounded-md overflow-hidden border", "[&_.cm-editor]:#{@max_height}", @class])}
     />
     """
   end
-
-  defp style_attr(nil, nil), do: nil
-  defp style_attr(nil, style), do: style
-  defp style_attr(height, nil), do: "height: #{height};"
-  defp style_attr(height, style), do: "height: #{height}; #{style}"
 end

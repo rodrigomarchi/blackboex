@@ -51,15 +51,7 @@ defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
           slug: "other-org-#{System.unique_integer([:positive])}"
         })
 
-      {:ok, other_api} =
-        Apis.create_api(%{
-          name: "Other API",
-          slug: "other-api-#{System.unique_integer([:positive])}",
-          template_type: "computation",
-          organization_id: other_org.id,
-          project_id: Blackboex.Projects.get_default_project(other_org.id).id,
-          user_id: other_user.id
-        })
+      other_api = api_fixture(%{user: other_user, org: other_org, name: "Other API"})
 
       assert {:error, {:live_redirect, %{to: "/apis", flash: %{"error" => "API not found"}}}} =
                live(conn, ~p"/apis/#{other_api.id}/edit/validation?org=#{other_org.id}")

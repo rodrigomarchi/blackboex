@@ -7,6 +7,8 @@ defmodule Blackboex.Projects.Project do
 
   import Ecto.Changeset
 
+  alias Blackboex.Slug
+
   @type t :: %__MODULE__{}
 
   @primary_key {:id, :binary_id, autogenerate: true}
@@ -42,11 +44,7 @@ defmodule Blackboex.Projects.Project do
       :organization_id
     ])
     |> validate_required([:name, :organization_id])
-    |> maybe_generate_slug()
-    |> validate_required([:slug])
-    |> validate_format(:slug, ~r/^[a-z0-9][a-z0-9-]*[a-z0-9]$/,
-      message: "must contain only lowercase letters, numbers, and hyphens"
-    )
+    |> Slug.put(:name, unique: true)
     |> unique_constraint(:slug, name: :projects_organization_id_slug_index)
   end
 
@@ -64,30 +62,5 @@ defmodule Blackboex.Projects.Project do
       :sample_synced_at
     ])
     |> validate_required([:name])
-  end
-
-  defp maybe_generate_slug(changeset) do
-    case get_change(changeset, :slug) do
-      nil ->
-        case get_change(changeset, :name) do
-          nil -> changeset
-          name -> put_change(changeset, :slug, generate_slug(name))
-        end
-
-      _slug ->
-        changeset
-    end
-  end
-
-  defp generate_slug(name) do
-    base =
-      name
-      |> String.downcase()
-      |> String.replace(~r/[^a-z0-9\s-]/, "")
-      |> String.replace(~r/[\s]+/, "-")
-      |> String.trim("-")
-
-    hash = Nanoid.generate(6, "abcdefghijklmnopqrstuvwxyz0123456789")
-    "#{base}-#{hash}"
   end
 end

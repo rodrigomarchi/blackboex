@@ -15,61 +15,20 @@ defmodule Blackboex.FlowExecutor.Nodes.BranchGate do
     - `:impl_options` — keyword list of options forwarded to the impl's `run/3`
   """
 
-  use Reactor.Step
+  use Blackboex.FlowExecutor.Nodes.Delegate
 
+  alias Blackboex.FlowExecutor.Nodes.Delegate
   alias Blackboex.FlowExecutor.Nodes.Helpers
 
   @impl true
   @spec run(Reactor.inputs(), Reactor.context(), keyword()) :: {:ok, map()} | {:error, any()}
   def run(arguments, context, options) do
-    impl = Keyword.fetch!(options, :impl)
-    impl_options = Keyword.get(options, :impl_options, [])
-
     {input, state} = Helpers.extract_input_and_state(arguments)
 
     if input == :__branch_skipped__ do
       {:ok, %{output: :__branch_skipped__, state: state}}
     else
-      impl.run(arguments, context, impl_options)
-    end
-  end
-
-  @impl true
-  @spec compensate(any(), Reactor.inputs(), Reactor.context(), keyword()) :: :ok | :retry
-  def compensate(reason, arguments, context, options) do
-    impl = Keyword.fetch!(options, :impl)
-    impl_options = Keyword.get(options, :impl_options, [])
-
-    if function_exported?(impl, :compensate, 4) do
-      impl.compensate(reason, arguments, context, impl_options)
-    else
-      :ok
-    end
-  end
-
-  @impl true
-  @spec backoff(any(), Reactor.inputs(), Reactor.context(), keyword()) :: :now | pos_integer()
-  def backoff(reason, arguments, context, options) do
-    impl = Keyword.fetch!(options, :impl)
-    impl_options = Keyword.get(options, :impl_options, [])
-
-    if function_exported?(impl, :backoff, 4) do
-      impl.backoff(reason, arguments, context, impl_options)
-    else
-      :now
-    end
-  end
-
-  @impl true
-  @spec undo(any(), Reactor.inputs(), Reactor.context(), keyword()) :: :ok | {:error, any()}
-  def undo(value, arguments, context, options) do
-    impl = Keyword.fetch!(options, :impl)
-    impl_options = Keyword.get(options, :impl_options, [])
-
-    if function_exported?(impl, :undo, 4) do
-      impl.undo(value, arguments, context, impl_options)
-    else
-      :ok
+      Delegate.run(arguments, context, options)
     end
   end
 end

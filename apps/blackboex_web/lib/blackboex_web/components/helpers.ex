@@ -43,6 +43,14 @@ defmodule BlackboexWeb.Components.Helpers do
     for {^field, {msg, opts}} <- errors, do: translate_error({msg, opts})
   end
 
+  @doc "All the errors of a changeset in one line."
+  @spec format_changeset_errors(Ecto.Changeset.t()) :: String.t()
+  def format_changeset_errors(changeset) do
+    changeset
+    |> Ecto.Changeset.traverse_errors(&translate_error/1)
+    |> Enum.map_join("; ", fn {field, messages} -> "#{field}: #{Enum.join(messages, ", ")}" end)
+  end
+
   # Scoped path helpers for org/project-aware navigation
 
   @doc "Builds an org-scoped path from the current scope."

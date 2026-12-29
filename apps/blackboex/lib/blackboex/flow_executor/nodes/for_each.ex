@@ -38,32 +38,35 @@ defmodule Blackboex.FlowExecutor.Nodes.ForEach do
   defp validate_list(other),
     do: {:error, "source_expression must return a list, got: #{inspect(other)}"}
 
-  # item_variable is validated by BlackboexFlow (validate_optional_identifier: /^\w+$/)
-  # and flows are capped at @max_nodes=100, so atom table growth is bounded.
-  @max_var_length 32
-
   @spec process_items(list(), String.t(), String.t(), map(), pos_integer(), pos_integer()) ::
           {:ok, list()} | {:error, String.t()}
   defp process_items(items, body_code, item_variable, state, batch_size, timeout_ms) do
-    item_var_atom = safe_to_atom(item_variable)
+    with {:ok, ast} <- validate_body(body_code) do
+      item_name = binding_name(item_variable)
 
-    items
-    |> Enum.with_index()
-    |> Task.async_stream(
-      fn {item, index} ->
-        bindings = [{item_var_atom, item}, {:state, state}, {:index, index}]
-        eval_body(body_code, bindings)
-      end,
-      max_concurrency: batch_size,
-      timeout: timeout_ms,
-      on_timeout: :kill_task
-    )
-    |> Enum.reduce_while({:ok, []}, &collect_result(&1, &2, timeout_ms))
+      items
+      |> Enum.with_index()
+      |> Task.async_stream(
+        fn {item, index} ->
+          eval_body(ast, [{item_name, item}, {:state, state}, {:index, index}])
+        end,
+        max_concurrency: batch_size,
+        timeout: timeout_ms,
+        on_timeout: :kill_task
+      )
+      |> Enum.reduce_while({:ok, []}, &collect_result(&1, &2, timeout_ms))
+    end
   end
 
-  @spec eval_body(String.t(), keyword()) :: {:ok, any()} | {:error, String.t()}
-  defp eval_body(body_code, bindings) do
-    {:ok, CodeEvaluator.eval!(body_code, bindings)}
+  @spec validate_body(String.t()) :: {:ok, Macro.t()} | {:error, String.t()}
+  defp validate_body(code) do
+    with {:error, reasons} <- CodeEvaluator.validate(code),
+         do: {:error, "item processing failed: #{Enum.join(reasons, "; ")}"}
+  end
+
+  @spec eval_body(Macro.t(), keyword()) :: {:ok, any()} | {:error, String.t()}
+  defp eval_body(ast, bindings) do
+    {:ok, CodeEvaluator.eval_ast(ast, bindings)}
   rescue
     e -> {:error, Exception.message(e)}
   end
@@ -89,14 +92,11 @@ defmodule Blackboex.FlowExecutor.Nodes.ForEach do
     {:halt, {:error, "item processing failed: #{inspect(reason)}"}}
   end
 
-  @spec safe_to_atom(String.t()) :: atom()
-  defp safe_to_atom(name) when is_binary(name) and byte_size(name) <= @max_var_length do
-    if Regex.match?(~r/^\w+$/, name) do
-      String.to_atom(name)
-    else
-      :item
-    end
+  # When the code reads the item by this name, parsing the code already created the atom
+  @spec binding_name(String.t()) :: atom()
+  defp binding_name(name) do
+    String.to_existing_atom(name)
+  rescue
+    ArgumentError -> :item
   end
-
-  defp safe_to_atom(_), do: :item
 end

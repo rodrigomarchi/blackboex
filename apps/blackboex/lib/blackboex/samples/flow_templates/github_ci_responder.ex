@@ -19,6 +19,8 @@ defmodule Blackboex.Samples.FlowTemplates.GithubCiResponder do
           → Port 3 (pr_opened):          Acknowledge PR → End (PR Opened)
   """
 
+  import Blackboex.Samples.FlowTemplates.Builder
+
   @doc "Returns the GitHub CI Responder flow template definition."
   @spec template() :: map()
   def template do
@@ -35,500 +37,251 @@ defmodule Blackboex.Samples.FlowTemplates.GithubCiResponder do
 
   @doc false
   @spec definition() :: map()
-  def definition do
-    %{
-      "version" => "1.0",
-      "nodes" => nodes(),
-      "edges" => edges()
-    }
-  end
+  def definition, do: definition(nodes(), edges(connections()))
 
   defp nodes do
     [
       # ── n1: Start ──
-      %{
-        "id" => "n1",
-        "type" => "start",
-        "position" => %{"x" => 50, "y" => 250},
-        "data" => %{
-          "name" => "Start",
-          "execution_mode" => "sync",
-          "timeout" => 30_000,
-          "payload_schema" => [
-            %{
-              "name" => "event_type",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{"min_length" => 1}
-            },
-            %{
-              "name" => "repository",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{"min_length" => 1}
-            },
-            %{
-              "name" => "branch",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{"min_length" => 1}
-            },
-            %{
-              "name" => "actor",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{"min_length" => 1}
-            },
-            %{
-              "name" => "commit_sha",
-              "type" => "string",
-              "required" => false,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "build_url",
-              "type" => "string",
-              "required" => false,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "pr_number",
-              "type" => "integer",
-              "required" => false,
-              "constraints" => %{}
-            }
-          ],
-          "state_schema" => [
-            %{
-              "name" => "action_taken",
-              "type" => "string",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => ""
-            },
-            %{
-              "name" => "ticket_id",
-              "type" => "string",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => ""
-            },
-            %{
-              "name" => "notification_sent",
-              "type" => "boolean",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => false
-            },
-            %{
-              "name" => "deploy_triggered",
-              "type" => "boolean",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => false
-            },
-            %{
-              "name" => "debug_event",
-              "type" => "string",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => nil
-            }
-          ]
-        }
-      },
+      node("n1", "start", {50, 250}, %{
+        "name" => "Start",
+        "execution_mode" => "sync",
+        "timeout" => 30_000,
+        "payload_schema" => [
+          field("event_type", "string", true, %{"min_length" => 1}),
+          field("repository", "string", true, %{"min_length" => 1}),
+          field("branch", "string", true, %{"min_length" => 1}),
+          field("actor", "string", true, %{"min_length" => 1}),
+          field("commit_sha", "string", false),
+          field("build_url", "string", false),
+          field("pr_number", "integer", false)
+        ],
+        "state_schema" => [
+          variable("action_taken", "string", ""),
+          variable("ticket_id", "string", ""),
+          variable("notification_sent", "boolean", false),
+          variable("deploy_triggered", "boolean", false),
+          variable("debug_event", "string", nil)
+        ]
+      }),
 
       # ── n2: Debug: Log CI Event ──
-      %{
-        "id" => "n2",
-        "type" => "debug",
-        "position" => %{"x" => 270, "y" => 250},
-        "data" => %{
-          "name" => "Debug: Log CI Event",
-          "expression" =>
-            ~S|%{"event" => input["event_type"], "repo" => input["repository"], "branch" => input["branch"], "actor" => input["actor"]}|,
-          "log_level" => "info",
-          "state_key" => "debug_event"
-        }
-      },
+      node("n2", "debug", {270, 250}, %{
+        "name" => "Debug: Log CI Event",
+        "expression" =>
+          ~S|%{"event" => input["event_type"], "repo" => input["repository"], "branch" => input["branch"], "actor" => input["actor"]}|,
+        "log_level" => "info",
+        "state_key" => "debug_event"
+      }),
 
       # ── n3: Validate Event ──
-      %{
-        "id" => "n3",
-        "type" => "elixir_code",
-        "position" => %{"x" => 490, "y" => 250},
-        "data" => %{
-          "name" => "Validate Event",
-          "code" => ~S"""
-          summary = "#{input["event_type"]} on #{input["repository"]}@#{input["branch"]} by #{input["actor"]}"
-          result = Map.put(input, "summary", summary)
-          {result, state}
-          """
-        }
-      },
+      node("n3", "elixir_code", {490, 250}, %{
+        "name" => "Validate Event",
+        "code" => ~S"""
+        summary = "#{input["event_type"]} on #{input["repository"]}@#{input["branch"]} by #{input["actor"]}"
+        result = Map.put(input, "summary", summary)
+        {result, state}
+        """
+      }),
 
       # ── n4: Route CI Event (4-way condition) ──
-      %{
-        "id" => "n4",
-        "type" => "condition",
-        "position" => %{"x" => 710, "y" => 250},
-        "data" => %{
-          "name" => "Route CI Event",
-          "expression" => ~S"""
-          case input["event_type"] do
-            "build_failed" -> 0
-            "pr_merged" -> 1
-            "deployment_success" -> 2
-            _ -> 3
-          end
-          """,
-          "branch_labels" => %{
-            "0" => "Build Failed",
-            "1" => "PR Merged",
-            "2" => "Deployment",
-            "3" => "PR Opened"
-          }
+      node("n4", "condition", {710, 250}, %{
+        "name" => "Route CI Event",
+        "expression" => ~S"""
+        case input["event_type"] do
+          "build_failed" -> 0
+          "pr_merged" -> 1
+          "deployment_success" -> 2
+          _ -> 3
+        end
+        """,
+        "branch_labels" => %{
+          "0" => "Build Failed",
+          "1" => "PR Merged",
+          "2" => "Deployment",
+          "3" => "PR Opened"
         }
-      },
+      }),
 
       # ── n5: Prepare Failure Ticket ──
-      %{
-        "id" => "n5",
-        "type" => "elixir_code",
-        "position" => %{"x" => 960, "y" => 50},
-        "data" => %{
-          "name" => "Prepare Failure Ticket",
-          "code" => ~S"""
-          ticket_id = "BUG-" <> (Ecto.UUID.generate() |> String.slice(0, 8))
-          new_state = Map.put(state, "ticket_id", ticket_id)
-          {input, new_state}
-          """
-        }
-      },
+      node("n5", "elixir_code", {960, 50}, %{
+        "name" => "Prepare Failure Ticket",
+        "code" => ~S"""
+        ticket_id = "BUG-" <> (Ecto.UUID.generate() |> String.slice(0, 8))
+        new_state = Map.put(state, "ticket_id", ticket_id)
+        {input, new_state}
+        """
+      }),
 
       # ── n6: Create Failure Ticket ──
-      %{
-        "id" => "n6",
-        "type" => "http_request",
-        "position" => %{"x" => 1160, "y" => 50},
-        "data" => %{
-          "name" => "Create Failure Ticket",
-          "method" => "POST",
-          "url" => "https://httpbin.org/post",
-          "headers" => %{"content-type" => "application/json"},
-          "body_template" =>
-            ~S|{"ticket_id": "{{state.ticket_id}}", "title": "Build failed: {{input.repository}}@{{input.branch}}", "build_url": "{{input.build_url}}"}|,
-          "timeout_ms" => 10_000,
-          "max_retries" => 1,
-          "expected_status" => [200]
-        }
-      },
+      node("n6", "http_request", {1160, 50}, %{
+        "name" => "Create Failure Ticket",
+        "method" => "POST",
+        "url" => "https://httpbin.org/post",
+        "headers" => %{"content-type" => "application/json"},
+        "body_template" =>
+          ~S|{"ticket_id": "{{state.ticket_id}}", "title": "Build failed: {{input.repository}}@{{input.branch}}", "build_url": "{{input.build_url}}"}|,
+        "timeout_ms" => 10_000,
+        "max_retries" => 1,
+        "expected_status" => [200]
+      }),
 
       # ── n7: Record Failure ──
-      %{
-        "id" => "n7",
-        "type" => "elixir_code",
-        "position" => %{"x" => 1360, "y" => 50},
-        "data" => %{
-          "name" => "Record Failure",
-          "code" => ~S"""
-          new_state =
-            state
-            |> Map.put("action_taken", "ticket_created")
-            |> Map.put("notification_sent", true)
-          {input, new_state}
-          """
-        }
-      },
+      node("n7", "elixir_code", {1360, 50}, %{
+        "name" => "Record Failure",
+        "code" => ~S"""
+        new_state =
+          state
+          |> Map.put("action_taken", "ticket_created")
+          |> Map.put("notification_sent", true)
+        {input, new_state}
+        """
+      }),
 
       # ── n8: End (Build Failed) ──
-      %{
-        "id" => "n8",
-        "type" => "end",
-        "position" => %{"x" => 1560, "y" => 50},
-        "data" => %{
-          "name" => "End (Build Failed)",
-          "response_schema" => [
-            %{
-              "name" => "action_taken",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "ticket_id",
-              "type" => "string",
-              "required" => false,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "notification_sent",
-              "type" => "boolean",
-              "required" => true,
-              "constraints" => %{}
-            }
-          ],
-          "response_mapping" => [
-            %{"response_field" => "action_taken", "state_variable" => "action_taken"},
-            %{"response_field" => "ticket_id", "state_variable" => "ticket_id"},
-            %{"response_field" => "notification_sent", "state_variable" => "notification_sent"}
-          ]
-        }
-      },
+      node("n8", "end", {1560, 50}, %{
+        "name" => "End (Build Failed)",
+        "response_schema" => [
+          field("action_taken", "string", true),
+          field("ticket_id", "string", false),
+          field("notification_sent", "boolean", true)
+        ],
+        "response_mapping" => [
+          mapping("action_taken"),
+          mapping("ticket_id"),
+          mapping("notification_sent")
+        ]
+      }),
 
       # ── n9: Format Merge Notification ──
-      %{
-        "id" => "n9",
-        "type" => "elixir_code",
-        "position" => %{"x" => 960, "y" => 200},
-        "data" => %{
-          "name" => "Format Merge Notification",
-          "code" => ~S"""
-          new_state = Map.put(state, "action_taken", "merge_notified")
-          {input, new_state}
-          """
-        }
-      },
+      node("n9", "elixir_code", {960, 200}, %{
+        "name" => "Format Merge Notification",
+        "code" => ~S"""
+        new_state = Map.put(state, "action_taken", "merge_notified")
+        {input, new_state}
+        """
+      }),
 
       # ── n10: Notify Merge to Slack ──
-      %{
-        "id" => "n10",
-        "type" => "http_request",
-        "position" => %{"x" => 1160, "y" => 200},
-        "data" => %{
-          "name" => "Notify Merge to Slack",
-          "method" => "POST",
-          "url" => "https://httpbin.org/post",
-          "headers" => %{"content-type" => "application/json"},
-          "body_template" =>
-            ~S|{"channel": "#deploys", "text": "PR #{{input.pr_number}} merged into {{input.repository}}@{{input.branch}} by {{input.actor}}"}|,
-          "timeout_ms" => 10_000,
-          "max_retries" => 1,
-          "expected_status" => [200]
-        }
-      },
+      node("n10", "http_request", {1160, 200}, %{
+        "name" => "Notify Merge to Slack",
+        "method" => "POST",
+        "url" => "https://httpbin.org/post",
+        "headers" => %{"content-type" => "application/json"},
+        "body_template" =>
+          ~S|{"channel": "#deploys", "text": "PR #{{input.pr_number}} merged into {{input.repository}}@{{input.branch}} by {{input.actor}}"}|,
+        "timeout_ms" => 10_000,
+        "max_retries" => 1,
+        "expected_status" => [200]
+      }),
 
       # ── n11: Record Merge ──
-      %{
-        "id" => "n11",
-        "type" => "elixir_code",
-        "position" => %{"x" => 1360, "y" => 200},
-        "data" => %{
-          "name" => "Record Merge",
-          "code" => ~S"""
-          {input, Map.put(state, "notification_sent", true)}
-          """
-        }
-      },
+      node("n11", "elixir_code", {1360, 200}, %{
+        "name" => "Record Merge",
+        "code" => ~S"""
+        {input, Map.put(state, "notification_sent", true)}
+        """
+      }),
 
       # ── n12: End (PR Merged) ──
-      %{
-        "id" => "n12",
-        "type" => "end",
-        "position" => %{"x" => 1560, "y" => 200},
-        "data" => %{
-          "name" => "End (PR Merged)",
-          "response_schema" => [
-            %{
-              "name" => "action_taken",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "notification_sent",
-              "type" => "boolean",
-              "required" => true,
-              "constraints" => %{}
-            }
-          ],
-          "response_mapping" => [
-            %{"response_field" => "action_taken", "state_variable" => "action_taken"},
-            %{"response_field" => "notification_sent", "state_variable" => "notification_sent"}
-          ]
-        }
-      },
+      node("n12", "end", {1560, 200}, %{
+        "name" => "End (PR Merged)",
+        "response_schema" => [
+          field("action_taken", "string", true),
+          field("notification_sent", "boolean", true)
+        ],
+        "response_mapping" => [
+          mapping("action_taken"),
+          mapping("notification_sent")
+        ]
+      }),
 
       # ── n13: Prepare Deploy Trigger ──
-      %{
-        "id" => "n13",
-        "type" => "elixir_code",
-        "position" => %{"x" => 960, "y" => 350},
-        "data" => %{
-          "name" => "Prepare Deploy Trigger",
-          "code" => ~S"""
-          new_state =
-            state
-            |> Map.put("action_taken", "deploy_triggered")
-            |> Map.put("deploy_triggered", true)
-          {input, new_state}
-          """
-        }
-      },
+      node("n13", "elixir_code", {960, 350}, %{
+        "name" => "Prepare Deploy Trigger",
+        "code" => ~S"""
+        new_state =
+          state
+          |> Map.put("action_taken", "deploy_triggered")
+          |> Map.put("deploy_triggered", true)
+        {input, new_state}
+        """
+      }),
 
       # ── n14: Trigger Downstream Deploy ──
-      %{
-        "id" => "n14",
-        "type" => "http_request",
-        "position" => %{"x" => 1160, "y" => 350},
-        "data" => %{
-          "name" => "Trigger Downstream Deploy",
-          "method" => "POST",
-          "url" => "https://httpbin.org/post",
-          "headers" => %{"content-type" => "application/json"},
-          "body_template" =>
-            ~S|{"trigger": "deploy", "repository": "{{input.repository}}", "branch": "{{input.branch}}", "sha": "{{input.commit_sha}}"}|,
-          "timeout_ms" => 10_000,
-          "max_retries" => 1,
-          "expected_status" => [200]
-        }
-      },
+      node("n14", "http_request", {1160, 350}, %{
+        "name" => "Trigger Downstream Deploy",
+        "method" => "POST",
+        "url" => "https://httpbin.org/post",
+        "headers" => %{"content-type" => "application/json"},
+        "body_template" =>
+          ~S|{"trigger": "deploy", "repository": "{{input.repository}}", "branch": "{{input.branch}}", "sha": "{{input.commit_sha}}"}|,
+        "timeout_ms" => 10_000,
+        "max_retries" => 1,
+        "expected_status" => [200]
+      }),
 
       # ── n15: End (Deployment Success) ──
-      %{
-        "id" => "n15",
-        "type" => "end",
-        "position" => %{"x" => 1360, "y" => 350},
-        "data" => %{
-          "name" => "End (Deployment Success)",
-          "response_schema" => [
-            %{
-              "name" => "action_taken",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "deploy_triggered",
-              "type" => "boolean",
-              "required" => true,
-              "constraints" => %{}
-            }
-          ],
-          "response_mapping" => [
-            %{"response_field" => "action_taken", "state_variable" => "action_taken"},
-            %{"response_field" => "deploy_triggered", "state_variable" => "deploy_triggered"}
-          ]
-        }
-      },
+      node("n15", "end", {1360, 350}, %{
+        "name" => "End (Deployment Success)",
+        "response_schema" => [
+          field("action_taken", "string", true),
+          field("deploy_triggered", "boolean", true)
+        ],
+        "response_mapping" => [
+          mapping("action_taken"),
+          mapping("deploy_triggered")
+        ]
+      }),
 
       # ── n16: Acknowledge PR ──
-      %{
-        "id" => "n16",
-        "type" => "elixir_code",
-        "position" => %{"x" => 960, "y" => 500},
-        "data" => %{
-          "name" => "Acknowledge PR",
-          "code" => ~S"""
-          new_state =
-            state
-            |> Map.put("action_taken", "pr_acknowledged")
-            |> Map.put("notification_sent", true)
-          {input, new_state}
-          """
-        }
-      },
+      node("n16", "elixir_code", {960, 500}, %{
+        "name" => "Acknowledge PR",
+        "code" => ~S"""
+        new_state =
+          state
+          |> Map.put("action_taken", "pr_acknowledged")
+          |> Map.put("notification_sent", true)
+        {input, new_state}
+        """
+      }),
 
       # ── n17: End (PR Opened) ──
-      %{
-        "id" => "n17",
-        "type" => "end",
-        "position" => %{"x" => 1160, "y" => 500},
-        "data" => %{
-          "name" => "End (PR Opened)",
-          "response_schema" => [
-            %{
-              "name" => "action_taken",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "notification_sent",
-              "type" => "boolean",
-              "required" => true,
-              "constraints" => %{}
-            }
-          ],
-          "response_mapping" => [
-            %{"response_field" => "action_taken", "state_variable" => "action_taken"},
-            %{"response_field" => "notification_sent", "state_variable" => "notification_sent"}
-          ]
-        }
-      }
+      node("n17", "end", {1160, 500}, %{
+        "name" => "End (PR Opened)",
+        "response_schema" => [
+          field("action_taken", "string", true),
+          field("notification_sent", "boolean", true)
+        ],
+        "response_mapping" => [
+          mapping("action_taken"),
+          mapping("notification_sent")
+        ]
+      })
     ]
   end
 
-  defp edges do
+  defp connections do
     [
-      %{"id" => "e1", "source" => "n1", "source_port" => 0, "target" => "n2", "target_port" => 0},
-      %{"id" => "e2", "source" => "n2", "source_port" => 0, "target" => "n3", "target_port" => 0},
-      %{"id" => "e3", "source" => "n3", "source_port" => 0, "target" => "n4", "target_port" => 0},
+      {"n1", "n2"},
+      {"n2", "n3"},
+      {"n3", "n4"},
       # Build failed branch
-      %{"id" => "e4", "source" => "n4", "source_port" => 0, "target" => "n5", "target_port" => 0},
-      %{"id" => "e5", "source" => "n5", "source_port" => 0, "target" => "n6", "target_port" => 0},
-      %{"id" => "e6", "source" => "n6", "source_port" => 0, "target" => "n7", "target_port" => 0},
-      %{"id" => "e7", "source" => "n7", "source_port" => 0, "target" => "n8", "target_port" => 0},
+      {"n4", "n5"},
+      {"n5", "n6"},
+      {"n6", "n7"},
+      {"n7", "n8"},
       # PR merged branch
-      %{"id" => "e8", "source" => "n4", "source_port" => 1, "target" => "n9", "target_port" => 0},
-      %{
-        "id" => "e9",
-        "source" => "n9",
-        "source_port" => 0,
-        "target" => "n10",
-        "target_port" => 0
-      },
-      %{
-        "id" => "e10",
-        "source" => "n10",
-        "source_port" => 0,
-        "target" => "n11",
-        "target_port" => 0
-      },
-      %{
-        "id" => "e11",
-        "source" => "n11",
-        "source_port" => 0,
-        "target" => "n12",
-        "target_port" => 0
-      },
+      {"n4", 1, "n9"},
+      {"n9", "n10"},
+      {"n10", "n11"},
+      {"n11", "n12"},
       # Deployment success branch
-      %{
-        "id" => "e12",
-        "source" => "n4",
-        "source_port" => 2,
-        "target" => "n13",
-        "target_port" => 0
-      },
-      %{
-        "id" => "e13",
-        "source" => "n13",
-        "source_port" => 0,
-        "target" => "n14",
-        "target_port" => 0
-      },
-      %{
-        "id" => "e14",
-        "source" => "n14",
-        "source_port" => 0,
-        "target" => "n15",
-        "target_port" => 0
-      },
+      {"n4", 2, "n13"},
+      {"n13", "n14"},
+      {"n14", "n15"},
       # PR opened branch
-      %{
-        "id" => "e15",
-        "source" => "n4",
-        "source_port" => 3,
-        "target" => "n16",
-        "target_port" => 0
-      },
-      %{
-        "id" => "e16",
-        "source" => "n16",
-        "source_port" => 0,
-        "target" => "n17",
-        "target_port" => 0
-      }
+      {"n4", 3, "n16"},
+      {"n16", "n17"}
     ]
   end
 end

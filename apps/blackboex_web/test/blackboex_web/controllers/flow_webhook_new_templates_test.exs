@@ -15,39 +15,12 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
   use Oban.Testing, repo: Blackboex.Repo
 
   alias Blackboex.FlowExecutions
-  alias Blackboex.Flows
-
-  # ── Helpers ─────────────────────────────────────────────────
-
-  defp create_active_flow(template_id) do
-    {user, org} = user_and_org_fixture()
-
-    {:ok, flow} =
-      Flows.create_flow_from_template(
-        %{
-          name: "Test #{template_id}",
-          organization_id: org.id,
-          project_id: Blackboex.Projects.get_default_project(org.id).id,
-          user_id: user.id
-        },
-        template_id
-      )
-
-    {:ok, flow} = Flows.activate_flow(flow)
-    flow
-  end
-
-  defp webhook_post(conn, flow, payload) do
-    conn
-    |> put_req_header("content-type", "application/json")
-    |> post("/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}", payload)
-  end
 
   # ── Support Ticket Router ───────────────────────────────────
 
   describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — support_ticket_router" do
     setup do
-      %{flow: create_active_flow("support_ticket_router")}
+      %{flow: active_flow_fixture("support_ticket_router")}
     end
 
     test "critical bug report → escalated", %{flow: flow} do
@@ -127,7 +100,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
   describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — escalation_approval" do
     setup do
-      %{flow: create_active_flow("escalation_approval")}
+      %{flow: active_flow_fixture("escalation_approval")}
     end
 
     test "below threshold → auto_approved", %{flow: flow} do
@@ -188,7 +161,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
   describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — data_enrichment_chain" do
     setup do
-      %{flow: create_active_flow("data_enrichment_chain")}
+      %{flow: active_flow_fixture("data_enrichment_chain")}
     end
 
     @tag :external_http
@@ -232,7 +205,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
   describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — incident_alert_pipeline" do
     setup do
-      %{flow: create_active_flow("incident_alert_pipeline")}
+      %{flow: active_flow_fixture("incident_alert_pipeline")}
     end
 
     @tag :external_http
@@ -318,7 +291,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
   describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — customer_onboarding" do
     setup do
-      %{flow: create_active_flow("customer_onboarding")}
+      %{flow: active_flow_fixture("customer_onboarding")}
     end
 
     test "enterprise customer completes onboarding", %{flow: flow} do
@@ -381,7 +354,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
   describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — webhook_idempotent" do
     setup do
-      %{flow: create_active_flow("webhook_idempotent")}
+      %{flow: active_flow_fixture("webhook_idempotent")}
     end
 
     test "valid signature + new event → processed", %{flow: flow} do
@@ -450,7 +423,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
 
   describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — abandoned_cart_recovery" do
     setup do
-      %{flow: create_active_flow("abandoned_cart_recovery")}
+      %{flow: active_flow_fixture("abandoned_cart_recovery")}
     end
 
     test "large cart → 15% discount and full recovery sequence", %{flow: flow} do

@@ -19,7 +19,8 @@ Source code
 | Module | Purpose | File |
 |--------|---------|------|
 | `CodeGen` | Facade: `compile/2`, `compile_files/2`, `extract_schema_attrs/1`, sandbox/validation helpers | `code_gen.ex` |
-| `Compiler` | `compile/2`, `compile_files/2`, `unload/1`, `module_name_for/1` | `compiler.ex` |
+| `Compiler` | `compile/2`, `compile_files/2`, `unload/1` (API, module or `nil`), `loaded_module/1`, `module_name_for/1` (a string: names do not become atoms until the code is accepted) | `compiler.ex` |
+| `UserCode` | `parse/1`, `compile/1`, `eval/3`: the only place that turns user text into code | `user_code.ex` |
 | `AstValidator` | Security validation on parsed AST | `ast_validator.ex` |
 | `AstHardener` | Rewrites `data.field` so that it only reads maps | `ast_hardener.ex` |
 | `Linter` | Credo + auto-format | `linter.ex` |

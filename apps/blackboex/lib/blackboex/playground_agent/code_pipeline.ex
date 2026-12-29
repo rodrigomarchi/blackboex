@@ -10,8 +10,7 @@ defmodule Blackboex.PlaygroundAgent.CodePipeline do
 
   require Logger
 
-  alias Blackboex.Agents.StreamManager
-  alias Blackboex.LLM
+  alias Blackboex.Agents.SingleCall
   alias Blackboex.LogSanitizer
   alias Blackboex.PlaygroundAgent.CodeParser
   alias Blackboex.PlaygroundAgent.Prompts
@@ -28,33 +27,15 @@ defmodule Blackboex.PlaygroundAgent.CodePipeline do
           cost_cents: non_neg_integer()
         }
 
-  @type opts :: [
-          run_id: String.t() | nil,
-          token_callback: (String.t() -> :ok) | nil,
-          client: module() | nil,
-          history: [%{role: String.t(), content: String.t()}] | nil,
-          project_id: Ecto.UUID.t() | nil,
-          organization_id: Ecto.UUID.t() | nil,
-          user_id: integer() | String.t() | nil,
-          api_key: String.t() | nil
-        ]
-
-  @spec run(run_type(), String.t(), String.t() | nil, opts()) ::
+  @spec run(run_type(), String.t(), String.t() | nil, SingleCall.opts()) ::
           {:ok, result()} | {:error, :not_configured | String.t()}
   def run(run_type, message, code_before, opts \\ []) when run_type in [:generate, :edit] do
-    token_callback = opts[:token_callback]
-    run_id = opts[:run_id]
-    history = opts[:history] || []
-
     system = Prompts.system_prompt(run_type)
-    prompt = Prompts.user_message(run_type, message, code_before, history: history)
+    prompt = Prompts.user_message(run_type, message, code_before, history: opts[:history] || [])
 
-    with {:ok, %{content: content, usage: usage}} <-
-           call_llm(prompt, system, token_callback, opts),
-         :ok <- maybe_flush(run_id),
+    with {:ok, content, usage} <- SingleCall.run("playground_agent", system, prompt, opts),
          {:ok, code} <- CodeParser.extract_code(content) do
-      summary = CodeParser.extract_summary(content)
-      {:ok, build_result(code, summary, usage)}
+      {:ok, Map.merge(usage, %{code: code, summary: CodeParser.extract_summary(content)})}
     else
       {:error, :not_configured} ->
         {:error, :not_configured}
@@ -69,74 +50,5 @@ defmodule Blackboex.PlaygroundAgent.CodePipeline do
         Logger.warning("PlaygroundAgent LLM failure: #{LogSanitizer.sanitize(reason)}")
         {:error, @llm_user_error}
     end
-  end
-
-  # ── LLM invocation ───────────────────────────────────────────────
-
-  defp call_llm(prompt, system, nil, opts) do
-    case LLM.generate_text(prompt, operation_opts(opts, system)) do
-      {:ok, %{content: content} = result} ->
-        {:ok, %{content: content, usage: usage_from_operation(result)}}
-
-      {:error, reason} ->
-        {:error, reason}
-    end
-  end
-
-  defp call_llm(prompt, system, token_callback, opts)
-       when is_function(token_callback, 1) do
-    case LLM.stream_text(prompt, operation_opts(opts, system, token_callback: token_callback)) do
-      {:ok, %{content: content} = result} ->
-        {:ok, %{content: content, usage: usage_from_operation(result)}}
-
-      {:error, reason} ->
-        {:error, reason}
-    end
-  rescue
-    e ->
-      Logger.debug("Playground stream failed, falling back to sync: #{Exception.message(e)}")
-      call_llm(prompt, system, nil, opts)
-  end
-
-  defp operation_opts(opts, system, extra \\ []) do
-    opts
-    |> Keyword.take([
-      :api_key,
-      :base_url,
-      :client,
-      :model,
-      :organization_id,
-      :project_id,
-      :provider,
-      :provider_options,
-      :user_id
-    ])
-    |> Keyword.merge(system: system, operation: "playground_agent")
-    |> Keyword.merge(extra)
-  end
-
-  defp maybe_flush(nil), do: :ok
-
-  defp maybe_flush(run_id) when is_binary(run_id) do
-    StreamManager.flush_remaining(run_id)
-    :ok
-  end
-
-  defp build_result(code, summary, usage) do
-    %{
-      code: code,
-      summary: summary,
-      input_tokens: Map.get(usage, :input_tokens, 0) || 0,
-      output_tokens: Map.get(usage, :output_tokens, 0) || 0,
-      cost_cents: Map.get(usage, :cost_cents, 0) || 0
-    }
-  end
-
-  defp usage_from_operation(result) do
-    %{
-      input_tokens: result.input_tokens,
-      output_tokens: result.output_tokens,
-      cost_cents: result.cost_cents
-    }
   end
 end

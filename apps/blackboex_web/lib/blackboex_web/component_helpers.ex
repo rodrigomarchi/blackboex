@@ -109,9 +109,8 @@ defmodule BlackboexWeb.ComponentHelpers do
     Enum.join([properties <> ";" | Enum.reverse(raw)], "; ")
   end
 
-  @doc "Returns inline JS that runs the `JS` command stored in `attribute` of the closest ancestor."
-  @spec exec_closest(String.t(), String.t()) :: String.t()
-  def exec_closest(attribute, ancestor_selector) do
-    ~s|var el = this.closest("#{ancestor_selector}"); liveSocket.execJS(el, el.getAttribute("#{attribute}"));|
-  end
+  @doc "The inline style of an element that can have a fixed height."
+  @spec height_style(String.t() | nil, String.t() | nil) :: String.t() | nil
+  def height_style(nil, style), do: style
+  def height_style(height, style), do: String.trim_trailing("height: #{height}; #{style}")
 end

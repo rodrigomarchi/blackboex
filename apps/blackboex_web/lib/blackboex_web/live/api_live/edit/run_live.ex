@@ -3,6 +3,8 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLive do
 
   use BlackboexWeb, :live_view
 
+  on_mount {BlackboexWeb.Hooks.ConfirmDialog, BlackboexWeb.ApiLive.Edit.RunLiveHelpers}
+
   require Logger
 
   import BlackboexWeb.ApiLive.Edit.EditorShell
@@ -90,6 +92,7 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLive do
         description={@confirm.description}
         variant={@confirm[:variant] || :warning}
         confirm_label={@confirm[:confirm_label] || "Confirm"}
+        on_confirm={JS.push(@confirm.event, value: @confirm.meta)}
       />
     </.editor_shell>
     """
@@ -100,30 +103,6 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLive do
   @impl true
   def handle_event(event, params, socket) when event in @command_palette_events do
     Shared.handle_command_palette(event, params, socket)
-  end
-
-  # ── Confirm Dialog ────────────────────────────────────────────────────
-
-  @impl true
-  def handle_event("request_confirm", params, socket) do
-    confirm = build_confirm(params["action"], params)
-    {:noreply, assign(socket, confirm: confirm)}
-  end
-
-  @impl true
-  def handle_event("dismiss_confirm", _params, socket) do
-    {:noreply, assign(socket, confirm: nil)}
-  end
-
-  @impl true
-  def handle_event("execute_confirm", _params, socket) do
-    case socket.assigns.confirm do
-      nil ->
-        {:noreply, socket}
-
-      %{event: event, meta: meta} ->
-        handle_event(event, meta, assign(socket, confirm: nil))
-    end
   end
 
   # ── handle_event: run tab ─────────────────────────────────────────────
@@ -446,8 +425,7 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLive do
       history_loaded: false,
       request_tab: "body",
       response_tab: "body",
-      test_ref: nil,
-      confirm: nil
+      test_ref: nil
     )
   end
 

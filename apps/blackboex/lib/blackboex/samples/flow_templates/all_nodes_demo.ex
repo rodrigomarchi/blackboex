@@ -23,6 +23,8 @@ defmodule Blackboex.Samples.FlowTemplates.AllNodesDemo do
         → n10: End (auto-approved)
   """
 
+  import Blackboex.Samples.FlowTemplates.Builder
+
   @doc "Returns the All Nodes Demo flow template definition."
   @spec template() :: map()
   def template do
@@ -39,197 +41,104 @@ defmodule Blackboex.Samples.FlowTemplates.AllNodesDemo do
 
   @doc "Returns the raw BlackboexFlow definition map."
   @spec definition() :: map()
-  def definition do
-    %{
-      "version" => "1.0",
-      "nodes" => nodes(),
-      "edges" => edges()
-    }
-  end
+  def definition, do: definition(nodes(), edges(connections()))
 
   defp nodes do
     [
       # ── n1: Start ──
-      %{
-        "id" => "n1",
-        "type" => "start",
-        "position" => %{"x" => 50, "y" => 350},
-        "data" => %{
-          "name" => "Start",
-          "execution_mode" => "sync",
-          "timeout" => 60_000,
-          "payload_schema" => [
-            %{
-              "name" => "name",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{"min_length" => 1}
-            },
-            %{
-              "name" => "email",
-              "type" => "string",
-              "required" => false,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "items",
-              "type" => "array",
-              "required" => false,
-              "constraints" => %{"item_type" => "string"}
-            },
-            %{
-              "name" => "needs_approval",
-              "type" => "boolean",
-              "required" => true,
-              "constraints" => %{}
-            }
-          ],
-          "state_schema" => [
-            %{
-              "name" => "greeting",
-              "type" => "string",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => ""
-            },
-            %{
-              "name" => "processed_items",
-              "type" => "array",
-              "required" => false,
-              "constraints" => %{"item_type" => "string"},
-              "initial_value" => []
-            },
-            %{
-              "name" => "approval_status",
-              "type" => "string",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => "pending"
-            }
-          ]
-        }
-      },
+      node("n1", "start", {50, 350}, %{
+        "name" => "Start",
+        "execution_mode" => "sync",
+        "timeout" => 60_000,
+        "payload_schema" => [
+          field("name", "string", true, %{"min_length" => 1}),
+          field("email", "string", false),
+          field("items", "array", false, %{"item_type" => "string"}),
+          field("needs_approval", "boolean", true)
+        ],
+        "state_schema" => [
+          variable("greeting", "string", ""),
+          %{
+            "name" => "processed_items",
+            "type" => "array",
+            "required" => false,
+            "constraints" => %{"item_type" => "string"},
+            "initial_value" => []
+          },
+          variable("approval_status", "string", "pending")
+        ]
+      }),
 
       # ── n2: Prepare Greeting (elixir_code) ──
-      %{
-        "id" => "n2",
-        "type" => "elixir_code",
-        "position" => %{"x" => 280, "y" => 350},
-        "data" => %{
-          "name" => "Prepare Greeting",
-          "code" => ~S"""
-          greeting = "Hello, #{input["name"]}!"
-          new_state = state
-            |> Map.put("greeting", greeting)
-            |> Map.put("items", input["items"] || [])
-          {input, new_state}
-          """
-        }
-      },
+      node("n2", "elixir_code", {280, 350}, %{
+        "name" => "Prepare Greeting",
+        "code" => ~S"""
+        greeting = "Hello, #{input["name"]}!"
+        new_state = state
+          |> Map.put("greeting", greeting)
+          |> Map.put("items", input["items"] || [])
+        {input, new_state}
+        """
+      }),
 
       # ── n3: Condition — Needs Approval? ──
-      %{
-        "id" => "n3",
-        "type" => "condition",
-        "position" => %{"x" => 510, "y" => 350},
-        "data" => %{
-          "name" => "Needs Approval?",
-          "expression" => ~S"""
-          if input["needs_approval"] == true, do: 0, else: 1
-          """,
-          "branch_labels" => %{
-            "0" => "Needs Approval",
-            "1" => "Auto Approve"
-          }
+      node("n3", "condition", {510, 350}, %{
+        "name" => "Needs Approval?",
+        "expression" => ~S"""
+        if input["needs_approval"] == true, do: 0, else: 1
+        """,
+        "branch_labels" => %{
+          "0" => "Needs Approval",
+          "1" => "Auto Approve"
         }
-      },
+      }),
 
       # ── n4: Wait for Approval (webhook_wait) — Branch 0 ──
-      %{
-        "id" => "n4",
-        "type" => "webhook_wait",
-        "position" => %{"x" => 780, "y" => 150},
-        "data" => %{
-          "name" => "Wait for Approval",
-          "event_type" => "approval",
-          "timeout_ms" => 3_600_000
-        }
-      },
+      node("n4", "webhook_wait", {780, 150}, %{
+        "name" => "Wait for Approval",
+        "event_type" => "approval",
+        "timeout_ms" => 3_600_000
+      }),
 
       # ── n5: Process Items (for_each) — Branch 0 ──
-      %{
-        "id" => "n5",
-        "type" => "for_each",
-        "position" => %{"x" => 1010, "y" => 150},
-        "data" => %{
-          "name" => "Process Items",
-          "source_expression" => "Map.get(state, \"items\", input[\"items\"] || [])",
-          "body_code" => "String.upcase(item)",
-          "item_variable" => "item",
-          "accumulator" => "processed_items"
-        }
-      },
+      node("n5", "for_each", {1010, 150}, %{
+        "name" => "Process Items",
+        "source_expression" => "Map.get(state, \"items\", input[\"items\"] || [])",
+        "body_code" => "String.upcase(item)",
+        "item_variable" => "item",
+        "accumulator" => "processed_items"
+      }),
 
       # ── n6: End (Approved) — Branch 0 ──
-      %{
-        "id" => "n6",
-        "type" => "end",
-        "position" => %{"x" => 1240, "y" => 150},
-        "data" => %{
-          "name" => "End (Approved)",
-          "response_schema" => [
-            %{
-              "name" => "greeting",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "processed_items",
-              "type" => "array",
-              "required" => false,
-              "constraints" => %{"item_type" => "string"}
-            },
-            %{
-              "name" => "approval_status",
-              "type" => "string",
-              "required" => false,
-              "constraints" => %{}
-            }
-          ],
-          "response_mapping" => [
-            %{"response_field" => "greeting", "state_variable" => "greeting"},
-            %{"response_field" => "processed_items", "state_variable" => "processed_items"},
-            %{"response_field" => "approval_status", "state_variable" => "approval_status"}
-          ]
-        }
-      },
+      node("n6", "end", {1240, 150}, %{
+        "name" => "End (Approved)",
+        "response_schema" => [
+          field("greeting", "string", true),
+          field("processed_items", "array", false, %{"item_type" => "string"}),
+          field("approval_status", "string", false)
+        ],
+        "response_mapping" => [
+          mapping("greeting"),
+          mapping("processed_items"),
+          mapping("approval_status")
+        ]
+      }),
 
       # ── n7: Fetch External Data (http_request) — Branch 1 ──
-      %{
-        "id" => "n7",
-        "type" => "http_request",
-        "position" => %{"x" => 780, "y" => 550},
-        "data" => %{
-          "name" => "Fetch External Data",
-          "method" => "GET",
-          "url" => "https://httpbin.org/get",
-          "timeout_ms" => 5_000,
-          "max_retries" => 1
-        }
-      },
+      node("n7", "http_request", {780, 550}, %{
+        "name" => "Fetch External Data",
+        "method" => "GET",
+        "url" => "https://httpbin.org/get",
+        "timeout_ms" => 5_000,
+        "max_retries" => 1
+      }),
 
       # ── n8: Brief Delay (delay) — Branch 1 ──
-      %{
-        "id" => "n8",
-        "type" => "delay",
-        "position" => %{"x" => 1010, "y" => 550},
-        "data" => %{
-          "name" => "Brief Delay",
-          "duration_ms" => 500,
-          "max_duration_ms" => 5_000
-        }
-      },
+      node("n8", "delay", {1010, 550}, %{
+        "name" => "Brief Delay",
+        "duration_ms" => 500,
+        "max_duration_ms" => 5_000
+      }),
 
       # ── n9: Send Notification (sub_flow) — Branch 1 ──
       %{
@@ -249,62 +158,42 @@ defmodule Blackboex.Samples.FlowTemplates.AllNodesDemo do
       },
 
       # ── n10: End (Auto-Approved) — Branch 1 ──
-      %{
-        "id" => "n10",
-        "type" => "end",
-        "position" => %{"x" => 1470, "y" => 550},
-        "data" => %{
-          "name" => "End (Auto-Approved)",
-          "response_schema" => [
-            %{
-              "name" => "greeting",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "processed_items",
-              "type" => "array",
-              "required" => false,
-              "constraints" => %{"item_type" => "string"}
-            },
-            %{
-              "name" => "approval_status",
-              "type" => "string",
-              "required" => false,
-              "constraints" => %{}
-            }
-          ],
-          "response_mapping" => [
-            %{"response_field" => "greeting", "state_variable" => "greeting"},
-            %{"response_field" => "processed_items", "state_variable" => "processed_items"},
-            %{"response_field" => "approval_status", "state_variable" => "approval_status"}
-          ]
-        }
-      }
+      node("n10", "end", {1470, 550}, %{
+        "name" => "End (Auto-Approved)",
+        "response_schema" => [
+          field("greeting", "string", true),
+          field("processed_items", "array", false, %{"item_type" => "string"}),
+          field("approval_status", "string", false)
+        ],
+        "response_mapping" => [
+          mapping("greeting"),
+          mapping("processed_items"),
+          mapping("approval_status")
+        ]
+      })
     ]
   end
 
-  defp edges do
+  defp connections do
     [
       # n1 → n2
-      %{"id" => "e1", "source" => "n1", "source_port" => 0, "target" => "n2", "target_port" => 0},
+      {"n1", "n2"},
       # n2 → n3
-      %{"id" => "e2", "source" => "n2", "source_port" => 0, "target" => "n3", "target_port" => 0},
+      {"n2", "n3"},
       # n3 port 0 → n4 (Needs Approval branch)
-      %{"id" => "e3", "source" => "n3", "source_port" => 0, "target" => "n4", "target_port" => 0},
+      {"n3", "n4"},
       # n4 → n5
-      %{"id" => "e4", "source" => "n4", "source_port" => 0, "target" => "n5", "target_port" => 0},
+      {"n4", "n5"},
       # n5 → n6
-      %{"id" => "e5", "source" => "n5", "source_port" => 0, "target" => "n6", "target_port" => 0},
+      {"n5", "n6"},
       # n3 port 1 → n7 (Auto Approve branch)
-      %{"id" => "e6", "source" => "n3", "source_port" => 1, "target" => "n7", "target_port" => 0},
+      {"n3", 1, "n7"},
       # n7 → n8
-      %{"id" => "e7", "source" => "n7", "source_port" => 0, "target" => "n8", "target_port" => 0},
+      {"n7", "n8"},
       # n8 → n9
-      %{"id" => "e8", "source" => "n8", "source_port" => 0, "target" => "n9", "target_port" => 0},
+      {"n8", "n9"},
       # n9 → n10
-      %{"id" => "e9", "source" => "n9", "source_port" => 0, "target" => "n10", "target_port" => 0}
+      {"n9", "n10"}
     ]
   end
 end

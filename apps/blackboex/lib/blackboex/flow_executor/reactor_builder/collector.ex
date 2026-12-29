@@ -1,32 +1,29 @@
 defmodule Blackboex.FlowExecutor.ReactorBuilder.Collector do
   @moduledoc """
-  Reactor step that collects results from multiple end nodes in a branching flow.
-  Returns the first non-skipped end node result.
+  Reactor step that keeps the result of the branch that ran, in a flow with several end nodes.
+
+  The last one has `final: true`, and fails when no branch produced a result.
   """
 
   use Reactor.Step
 
-  @doc false
+  @skipped %{output: :__branch_skipped__}
+
   @impl true
   @spec run(Reactor.inputs(), Reactor.context(), keyword()) :: {:ok, map()} | {:error, any()}
-  def run(arguments, _context, _options) do
-    result =
-      arguments
-      |> Map.values()
-      |> Enum.find(fn
-        %{output: :__branch_skipped__} -> false
-        _ -> true
-      end)
+  def run(arguments, _context, options) do
+    results = [arguments.previous | List.wrap(arguments[:current])]
 
-    case result do
-      nil ->
-        {:error,
-         "no branch produced a result — all end nodes were skipped. " <>
-           "Check that the condition expression returns a valid branch index (0-based) " <>
-           "matching the connected output ports."}
-
-      value ->
-        {:ok, value}
+    case Enum.find(results, &(not match?(%{output: :__branch_skipped__}, &1))) do
+      nil when options != [] -> {:error, no_result()}
+      nil -> {:ok, @skipped}
+      result -> {:ok, result}
     end
+  end
+
+  defp no_result do
+    "no branch produced a result — all end nodes were skipped. " <>
+      "Check that the condition expression returns a valid branch index (0-based) " <>
+      "matching the connected output ports."
   end
 end

@@ -5,31 +5,6 @@ defmodule BlackboexWeb.ApiLive.Edit.Helpers do
 
   @edit_tabs ~w(chat validation run metrics publish info)
 
-  # ── Markdown ─────────────────────────────────────────────────────────
-
-  @spec render_markdown(String.t() | nil) :: String.t()
-  def render_markdown(nil), do: ""
-
-  def render_markdown(markdown) do
-    case MDEx.to_html(markdown,
-           extension: [
-             table: true,
-             strikethrough: true,
-             autolink: true,
-             tasklist: true,
-             footnotes: true
-           ],
-           render: [unsafe: false],
-           syntax_highlight: [
-             engine: :lumis,
-             opts: [formatter: {:html_inline, theme: "github_dark"}]
-           ]
-         ) do
-      {:ok, html} -> html
-      _ -> markdown |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
-    end
-  end
-
   # ── Time Formatting ──────────────────────────────────────────────────
 
   @spec time_ago(NaiveDateTime.t() | nil | term()) :: String.t()

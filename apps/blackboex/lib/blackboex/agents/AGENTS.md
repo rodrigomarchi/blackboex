@@ -16,6 +16,10 @@ session+kickoff+chain+stream). Persists exclusively through
 | `Agents.ChainRunner` | Runs `adapter.run_pipeline`, then `adapter.apply_result`; persists completion/failure + stats; broadcasts terminals. |
 | `Agents.StreamManager` | Generic token buffering → `:agent_delta`; fence parsing delegated to `adapter.parse_stream_chunk/2`. |
 | `Agents.PlanGenerator` | Shared single-artifact planner. Typed emission (`LLM.generate_object`, title + steps) → `plan_result` (title + editable markdown + steps). Used by every leaf adapter's `plan_pipeline/3`. Test seam `:agent_plan_client`. |
+| `Agents.UserPrompt` | User message of every agent: `build/2` (history, current content, request) and `current/4`. |
+| `Agents.SingleCall` | `run/4`: the one LLM call of the flow, page and playground agents. Streams, and tries once more without streaming when the stream breaks. |
+| `Agents.FenceStream` | `new/0`, `push/3`, `flush/2`: returns the content of the fenced block as it arrives. |
+| `Agents.Subject` | `types/0`, `put_foreign_key/3`, `validate/1`: type and foreign key of what an agent works on. |
 | `Agents.Topics` | Unified PubSub vocabulary. |
 
 ## Planning mode (plan → approve → execute)

@@ -65,6 +65,7 @@ Query builders only — no `Repo` calls, no side effects.
 | `list_user_projects/2` | `(organization_id, user_id)` | `[Project.t()]` | Projects visible to the user (respects access rules) |
 | `count_projects_for_org/1` | `(organization_id)` | `non_neg_integer()` | Count of projects in an org |
 | `get_project/2` | `(organization_id, project_id)` | `Project.t() \| nil` | Org-scoped fetch by ID |
+| `ensure_in_org/2` | `(project_id, organization_id)` | `:ok \| {:error, :forbidden}` | Checks that a project belongs to an org. `nil` ids pass: the changeset requires them |
 | `get_project_by_slug/2` | `(organization_id, slug)` | `Project.t() \| nil` | Org-scoped fetch by slug |
 | `get_default_project/1` | `(organization_id)` | `Project.t() \| nil` | Oldest project for an org (used as fallback) |
 | `update_project/2` | `(project, attrs)` | `{:ok, Project.t()}` | Updates `name` and `description` only; slug is immutable |

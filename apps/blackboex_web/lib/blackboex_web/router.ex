@@ -3,13 +3,22 @@ defmodule BlackboexWeb.Router do
 
   import BlackboexWeb.UserAuth
 
+  # Scripts come only from our own files, so injected markup cannot run code. Components
+  # need inline styles, and pages can show images from any https address.
+  @security_headers %{
+    "content-security-policy" =>
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; \
+      img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; \
+      object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+  }
+
   pipeline :browser do
     plug :accepts, ["html"]
     plug :fetch_session
     plug :fetch_live_flash
     plug :put_root_layout, html: {BlackboexWeb.Layouts, :root}
     plug :protect_from_forgery
-    plug :put_secure_browser_headers
+    plug :put_secure_browser_headers, @security_headers
     plug :fetch_current_scope_for_user
     plug BlackboexWeb.Plugs.RequireSetup
   end
@@ -76,10 +85,18 @@ defmodule BlackboexWeb.Router do
     # as long as you are also using SSL (which you should anyway).
     import Phoenix.LiveDashboard.Router
 
-    scope "/dev" do
-      pipe_through :browser
+    # These pages have inline scripts, which run only with the nonce of the response
+    pipeline :dev_tools do
+      plug BlackboexWeb.Plugs.ScriptNonce
+    end
 
-      live_dashboard "/dashboard", metrics: BlackboexWeb.Telemetry
+    scope "/dev" do
+      pipe_through [:browser, :dev_tools]
+
+      live_dashboard "/dashboard",
+        metrics: BlackboexWeb.Telemetry,
+        csp_nonce_assign_key: :script_csp_nonce
+
       forward "/mailbox", Plug.Swoosh.MailboxPreview
     end
 

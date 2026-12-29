@@ -44,11 +44,5 @@ defmodule Blackboex.Flows.Templates do
 
   @doc "Returns flow templates grouped by category, in canonical order."
   @spec list_by_category() :: [{String.t(), [template()]}]
-  def list_by_category do
-    grouped = Enum.group_by(list(), & &1.category)
-
-    @category_order
-    |> Enum.filter(&Map.has_key?(grouped, &1))
-    |> Enum.map(fn cat -> {cat, Map.fetch!(grouped, cat)} end)
-  end
+  def list_by_category, do: Manifest.group_by_category(:flow, @category_order)
 end

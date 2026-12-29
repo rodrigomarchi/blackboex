@@ -20,24 +20,7 @@ defmodule Blackboex.PagesFixtures do
   """
   @spec page_fixture(map()) :: Blackboex.Pages.Page.t()
   def page_fixture(attrs \\ %{}) do
-    {user, org} =
-      case {attrs[:user], attrs[:org]} do
-        {nil, nil} ->
-          Blackboex.OrganizationsFixtures.user_and_org_fixture()
-
-        {user, nil} ->
-          {user, Blackboex.OrganizationsFixtures.org_fixture(%{user: user})}
-
-        {nil, org} ->
-          {Blackboex.AccountsFixtures.user_fixture(), org}
-
-        {user, org} ->
-          {user, org}
-      end
-
-    project =
-      attrs[:project] || Blackboex.Projects.get_default_project(org.id) ||
-        Blackboex.ProjectsFixtures.project_fixture(%{user: user, org: org})
+    {user, org, project} = Blackboex.OrganizationsFixtures.owner_fixture(attrs)
 
     known_keys = [:user, :org, :project, :title, :parent_id]
     extra = Map.drop(attrs, known_keys)

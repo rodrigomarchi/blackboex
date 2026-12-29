@@ -5,11 +5,13 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveHelpers do
   and history item utilities.
   """
 
+  @behaviour BlackboexWeb.Hooks.ConfirmDialog
+
   alias Blackboex.Testing.ResponseValidator
 
   # ── Confirm Dialog ─────────────────────────────────────────────────────
 
-  @spec build_confirm(String.t() | nil, map()) :: map() | nil
+  @impl BlackboexWeb.Hooks.ConfirmDialog
   def build_confirm("clear_history", _params) do
     %{
       title: "Clear request history?",

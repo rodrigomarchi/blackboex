@@ -179,22 +179,7 @@ defmodule Blackboex.FlowsTest do
     test "saves a valid definition", %{user: user, org: org} do
       flow = flow_fixture(%{user: user, org: org})
 
-      definition = %{
-        "version" => "1.0",
-        "nodes" => [
-          %{"id" => "n1", "type" => "start", "position" => %{"x" => 0, "y" => 0}, "data" => %{}},
-          %{"id" => "n2", "type" => "end", "position" => %{"x" => 200, "y" => 0}, "data" => %{}}
-        ],
-        "edges" => [
-          %{
-            "id" => "e1",
-            "source" => "n1",
-            "source_port" => 0,
-            "target" => "n2",
-            "target_port" => 0
-          }
-        ]
-      }
+      definition = linear_definition()
 
       assert {:ok, updated} = Flows.update_definition(flow, definition)
       assert updated.definition["version"] == "1.0"
@@ -216,22 +201,7 @@ defmodule Blackboex.FlowsTest do
     end
 
     test "updates the flow definition when scope org matches", %{flow: flow, scope: scope} do
-      definition = %{
-        "version" => "1.0",
-        "nodes" => [
-          %{"id" => "n1", "type" => "start", "position" => %{"x" => 0, "y" => 0}, "data" => %{}},
-          %{"id" => "n2", "type" => "end", "position" => %{"x" => 200, "y" => 0}, "data" => %{}}
-        ],
-        "edges" => [
-          %{
-            "id" => "e1",
-            "source" => "n1",
-            "source_port" => 0,
-            "target" => "n2",
-            "target_port" => 0
-          }
-        ]
-      }
+      definition = linear_definition()
 
       assert {:ok, updated} = Flows.record_ai_edit(flow, definition, scope)
       assert updated.definition["version"] == "1.0"
@@ -242,22 +212,7 @@ defmodule Blackboex.FlowsTest do
       other_org = org_fixture(%{user: user})
       scope = %{organization: %{id: other_org.id}}
 
-      definition = %{
-        "version" => "1.0",
-        "nodes" => [
-          %{"id" => "n1", "type" => "start", "position" => %{"x" => 0, "y" => 0}, "data" => %{}},
-          %{"id" => "n2", "type" => "end", "position" => %{"x" => 200, "y" => 0}, "data" => %{}}
-        ],
-        "edges" => [
-          %{
-            "id" => "e1",
-            "source" => "n1",
-            "source_port" => 0,
-            "target" => "n2",
-            "target_port" => 0
-          }
-        ]
-      }
+      definition = linear_definition()
 
       assert {:error, :unauthorized} = Flows.record_ai_edit(flow, definition, scope)
     end

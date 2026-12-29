@@ -7,6 +7,8 @@ defmodule Blackboex.Playgrounds.Playground do
   use Ecto.Schema
   import Ecto.Changeset
 
+  alias Blackboex.Slug
+
   @type t :: %__MODULE__{}
 
   @max_code_length 262_144
@@ -50,13 +52,7 @@ defmodule Blackboex.Playgrounds.Playground do
     |> validate_length(:name, min: 1, max: 255)
     |> validate_length(:description, max: 500)
     |> validate_length(:code, max: @max_code_length)
-    |> maybe_generate_slug_with_hash()
-    |> validate_required([:slug])
-    |> validate_length(:slug, min: 1, max: 100)
-    |> validate_format(:slug, ~r/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/,
-      message:
-        "must contain only lowercase letters, numbers, and hyphens, and not start/end with a hyphen"
-    )
+    |> Slug.put(:name, unique: true)
     |> unique_constraint([:project_id, :slug], error_key: :slug)
     |> foreign_key_constraint(:project_id)
   end
@@ -90,30 +86,5 @@ defmodule Blackboex.Playgrounds.Playground do
     playground
     |> cast(attrs, [:project_id])
     |> validate_required([:project_id])
-  end
-
-  defp maybe_generate_slug_with_hash(changeset) do
-    case get_change(changeset, :slug) do
-      nil ->
-        case get_change(changeset, :name) do
-          nil -> changeset
-          name -> put_change(changeset, :slug, generate_slug_with_hash(name))
-        end
-
-      _slug ->
-        changeset
-    end
-  end
-
-  defp generate_slug_with_hash(name) do
-    base =
-      name
-      |> String.downcase()
-      |> String.replace(~r/[^a-z0-9\s-]/, "")
-      |> String.replace(~r/[\s]+/, "-")
-      |> String.trim("-")
-
-    hash = Nanoid.generate(6, "abcdefghijklmnopqrstuvwxyz0123456789")
-    "#{base}-#{hash}"
   end
 end

@@ -5,6 +5,10 @@ defmodule BlackboexWeb.ProjectLive.ApiKeyShow do
   """
   use BlackboexWeb, :live_view
 
+  @behaviour BlackboexWeb.Hooks.ConfirmDialog
+
+  on_mount {BlackboexWeb.Hooks.ConfirmDialog, __MODULE__}
+
   import BlackboexWeb.Components.Badge
   import BlackboexWeb.Components.Card
   import BlackboexWeb.Components.ConfirmDialog
@@ -49,8 +53,7 @@ defmodule BlackboexWeb.ProjectLive.ApiKeyShow do
            key: key,
            metrics: metrics,
            period: "7d",
-           plain_key_flash: nil,
-           confirm: nil
+           plain_key_flash: nil
          )}
     end
   end
@@ -166,33 +169,10 @@ defmodule BlackboexWeb.ProjectLive.ApiKeyShow do
         description={@confirm.description}
         variant={@confirm[:variant] || :warning}
         confirm_label={@confirm[:confirm_label] || "Confirm"}
+        on_confirm={JS.push(@confirm.event, value: @confirm.meta)}
       />
     </.page>
     """
-  end
-
-  # ── Confirm Dialog ───────────────────────────────────────────────────────
-
-  @impl true
-  def handle_event("request_confirm", params, socket) do
-    confirm = build_confirm(params["action"], params)
-    {:noreply, assign(socket, confirm: confirm)}
-  end
-
-  @impl true
-  def handle_event("dismiss_confirm", _params, socket) do
-    {:noreply, assign(socket, confirm: nil)}
-  end
-
-  @impl true
-  def handle_event("execute_confirm", _params, socket) do
-    case socket.assigns.confirm do
-      nil ->
-        {:noreply, socket}
-
-      %{event: event, meta: meta} ->
-        handle_event(event, meta, assign(socket, confirm: nil))
-    end
   end
 
   @impl true
@@ -259,7 +239,8 @@ defmodule BlackboexWeb.ProjectLive.ApiKeyShow do
   defp keys_index_path(org, project),
     do: "/orgs/#{org.slug}/projects/#{project.slug}/api-keys"
 
-  defp build_confirm("revoke", _params) do
+  @impl BlackboexWeb.Hooks.ConfirmDialog
+  def build_confirm("revoke", _params) do
     %{
       title: "Revoke this API key?",
       description:
@@ -271,7 +252,7 @@ defmodule BlackboexWeb.ProjectLive.ApiKeyShow do
     }
   end
 
-  defp build_confirm(_, _), do: nil
+  def build_confirm(_action, _params), do: nil
 
   defp status_label(%{revoked_at: r}) when not is_nil(r), do: "Revoked"
 

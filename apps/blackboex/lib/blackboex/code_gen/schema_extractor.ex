@@ -20,17 +20,21 @@ defmodule Blackboex.CodeGen.SchemaExtractor do
 
   @spec extract(module()) :: {:ok, map()} | {:error, :no_schema}
   def extract(compiled_module) do
-    request_mod = Module.concat(compiled_module, :Request)
-    response_mod = Module.concat(compiled_module, :Response)
-
-    request_schema = extract_embedded_schema(request_mod)
-    response_schema = extract_embedded_schema(response_mod)
+    request_schema = nested_schema(compiled_module, :Request)
+    response_schema = nested_schema(compiled_module, :Response)
 
     if request_schema || response_schema do
       {:ok, %{request: request_schema, response: response_schema}}
     else
       {:error, :no_schema}
     end
+  end
+
+  # The name exists only when the code defines the module
+  defp nested_schema(module, name) do
+    module |> Module.safe_concat(name) |> extract_embedded_schema()
+  rescue
+    ArgumentError -> nil
   end
 
   @spec to_param_schema(map()) :: map()

@@ -144,19 +144,16 @@ defmodule Blackboex.Apis.DashboardQueries do
   def get_dashboard_metrics(org_id, period \\ "24h") do
     {start_date, group_by} = period_config(period)
 
-    rollups =
+    org_rollups =
       MetricRollup
       |> join(:inner, [r], a in Api, on: r.api_id == a.id)
       |> where([r, a], a.organization_id == ^org_id)
       |> where([r], r.date >= ^start_date)
-      |> select_series(group_by)
-      |> Repo.all()
+
+    rollups = org_rollups |> select_series(group_by) |> Repo.all()
 
     top_apis =
-      MetricRollup
-      |> join(:inner, [r], a in Api, on: r.api_id == a.id)
-      |> where([r, a], a.organization_id == ^org_id)
-      |> where([r], r.date >= ^start_date)
+      org_rollups
       |> group_by([r, a], [a.id, a.name])
       |> select([r, a], %{
         name: a.name,

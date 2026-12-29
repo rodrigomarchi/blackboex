@@ -26,6 +26,51 @@ defmodule Blackboex.CodeGen.CompilerTest do
     struct(Api, Map.merge(defaults, attrs))
   end
 
+  defp factorial_files(handler) do
+    request = """
+    defmodule Request do
+      @moduledoc "Input."
+      use Blackboex.Schema
+      embedded_schema do
+        field :number, :integer
+      end
+      @spec changeset(map()) :: Ecto.Changeset.t()
+      def changeset(params) do
+        %__MODULE__{}
+        |> cast(params, [:number])
+        |> validate_required([:number])
+        |> validate_number(:number, greater_than_or_equal_to: 0)
+      end
+    end
+    """
+
+    response = """
+    defmodule Response do
+      @moduledoc "Output."
+      use Blackboex.Schema
+      embedded_schema do
+        field :result, :integer
+      end
+    end
+    """
+
+    helpers = """
+    defmodule Helpers do
+      @moduledoc "Math."
+      @spec factorial(non_neg_integer()) :: pos_integer()
+      def factorial(0), do: 1
+      def factorial(n) when n > 0, do: Enum.reduce(1..n, 1, &*/2)
+    end
+    """
+
+    [
+      %{path: "/src/handler.ex", content: handler},
+      %{path: "/src/request_schema.ex", content: request},
+      %{path: "/src/response_schema.ex", content: response},
+      %{path: "/src/helpers.ex", content: helpers}
+    ]
+  end
+
   describe "compile/2" do
     test "compiles valid code and returns {:ok, module}" do
       api = build_api()
@@ -214,48 +259,7 @@ defmodule Blackboex.CodeGen.CompilerTest do
       end
       """
 
-      request = """
-      defmodule Request do
-        @moduledoc "Input."
-        use Blackboex.Schema
-        embedded_schema do
-          field :number, :integer
-        end
-        @spec changeset(map()) :: Ecto.Changeset.t()
-        def changeset(params) do
-          %__MODULE__{}
-          |> cast(params, [:number])
-          |> validate_required([:number])
-          |> validate_number(:number, greater_than_or_equal_to: 0)
-        end
-      end
-      """
-
-      response = """
-      defmodule Response do
-        @moduledoc "Output."
-        use Blackboex.Schema
-        embedded_schema do
-          field :result, :integer
-        end
-      end
-      """
-
-      helpers = """
-      defmodule Helpers do
-        @moduledoc "Math."
-        @spec factorial(non_neg_integer()) :: pos_integer()
-        def factorial(0), do: 1
-        def factorial(n) when n > 0, do: Enum.reduce(1..n, 1, &*/2)
-      end
-      """
-
-      files = [
-        %{path: "/src/handler.ex", content: handler},
-        %{path: "/src/request_schema.ex", content: request},
-        %{path: "/src/response_schema.ex", content: response},
-        %{path: "/src/helpers.ex", content: helpers}
-      ]
+      files = factorial_files(handler)
 
       assert {:ok, module} = Compiler.compile_files(api, files)
       assert function_exported?(module, :call, 2)
@@ -305,48 +309,7 @@ defmodule Blackboex.CodeGen.CompilerTest do
       end
       """
 
-      request = """
-      defmodule Request do
-        @moduledoc "Input."
-        use Blackboex.Schema
-        embedded_schema do
-          field :number, :integer
-        end
-        @spec changeset(map()) :: Ecto.Changeset.t()
-        def changeset(params) do
-          %__MODULE__{}
-          |> cast(params, [:number])
-          |> validate_required([:number])
-          |> validate_number(:number, greater_than_or_equal_to: 0)
-        end
-      end
-      """
-
-      response = """
-      defmodule Response do
-        @moduledoc "Output."
-        use Blackboex.Schema
-        embedded_schema do
-          field :result, :integer
-        end
-      end
-      """
-
-      helpers = """
-      defmodule Helpers do
-        @moduledoc "Math helpers."
-        @spec factorial(non_neg_integer()) :: pos_integer()
-        def factorial(0), do: 1
-        def factorial(n) when n > 0, do: Enum.reduce(1..n, 1, &*/2)
-      end
-      """
-
-      files = [
-        %{path: "/src/handler.ex", content: handler},
-        %{path: "/src/request_schema.ex", content: request},
-        %{path: "/src/response_schema.ex", content: response},
-        %{path: "/src/helpers.ex", content: helpers}
-      ]
+      files = factorial_files(handler)
 
       assert {:ok, module} = Compiler.compile_files(api, files)
       assert function_exported?(module, :call, 2)

@@ -5,11 +5,7 @@ defmodule Blackboex.FlowExecutionsTest do
   alias Blackboex.FlowExecutions.FlowExecution
   alias Blackboex.FlowExecutions.NodeExecution
 
-  setup do
-    {user, org} = user_and_org_fixture()
-    flow = flow_fixture(%{user: user, org: org})
-    %{user: user, org: org, flow: flow}
-  end
+  setup [:create_user_and_org, :create_flow]
 
   describe "create_execution/2" do
     test "creates a pending execution for a flow", %{flow: flow} do

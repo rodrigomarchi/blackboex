@@ -5,6 +5,8 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveHelpers do
   streaming content helpers, and validation report restoration.
   """
 
+  @behaviour BlackboexWeb.Hooks.ConfirmDialog
+
   # ── Event display conversion ───────────────────────────────────────────
 
   @spec event_to_display(map()) :: map() | nil
@@ -116,50 +118,9 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveHelpers do
   defp streaming_target_for(:generating_docs, :doc), do: :streaming_doc
   defp streaming_target_for(_status, file_type), do: file_type
 
-  # ── Validation report helpers ──────────────────────────────────────────
-
-  @spec restore_validation_report(map() | nil) :: map() | nil
-  def restore_validation_report(nil), do: nil
-
-  def restore_validation_report(report) when is_map(report) do
-    %{
-      compilation: safe_to_atom(report["compilation"]),
-      compilation_errors: report["compilation_errors"] || [],
-      format: safe_to_atom(report["format"]),
-      format_issues: report["format_issues"] || [],
-      credo: safe_to_atom(report["credo"]),
-      credo_issues: report["credo_issues"] || [],
-      tests: safe_to_atom(report["tests"]),
-      test_results: report["test_results"] || [],
-      overall: safe_to_atom(report["overall"])
-    }
-  end
-
-  @spec derive_test_summary(map() | nil) :: String.t() | nil
-  def derive_test_summary(nil), do: nil
-
-  def derive_test_summary(report) when is_map(report) do
-    test_results = report["test_results"] || []
-
-    if test_results != [] do
-      passed =
-        Enum.count(test_results, fn item -> (item[:status] || item["status"]) == "passed" end)
-
-      total = length(test_results)
-      "#{passed}/#{total}"
-    else
-      nil
-    end
-  end
-
-  defp safe_to_atom(nil), do: :pass
-  defp safe_to_atom(val) when is_atom(val), do: val
-  defp safe_to_atom(val) when val in ["pass", "fail", "skipped"], do: String.to_existing_atom(val)
-  defp safe_to_atom(_), do: :pass
-
   # ── Confirm dialog ─────────────────────────────────────────────────────
 
-  @spec build_confirm(String.t() | nil, map()) :: map() | nil
+  @impl BlackboexWeb.Hooks.ConfirmDialog
   def build_confirm("clear_conversation", _params) do
     %{
       title: "Clear conversation?",

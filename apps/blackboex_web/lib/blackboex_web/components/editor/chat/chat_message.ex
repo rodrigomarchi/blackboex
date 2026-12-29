@@ -5,8 +5,8 @@ defmodule BlackboexWeb.Components.Editor.Chat.ChatMessage do
 
   use BlackboexWeb, :html
 
-  import BlackboexWeb.Components.Editor.ChatPanelHelpers,
-    only: [format_timestamp: 1, render_markdown: 1]
+  import BlackboexWeb.Components.Editor.ChatPanelHelpers, only: [format_timestamp: 1]
+  import BlackboexWeb.Components.Shared.Markdown
 
   import BlackboexWeb.Components.Editor.CodeLabel
 
@@ -48,9 +48,7 @@ defmodule BlackboexWeb.Components.Editor.Chat.ChatMessage do
           </span>
         </div>
         <%= if @event.role == "assistant" do %>
-          <div class="chat-markdown text-xs leading-relaxed">
-            {Phoenix.HTML.raw(render_markdown(@event.content || ""))}
-          </div>
+          <.markdown content={@event.content} />
         <% else %>
           <p class="whitespace-pre-wrap text-xs leading-relaxed">{@event.content || ""}</p>
         <% end %>

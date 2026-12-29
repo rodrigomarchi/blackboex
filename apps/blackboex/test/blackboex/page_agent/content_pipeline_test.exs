@@ -67,14 +67,6 @@ defmodule Blackboex.PageAgent.ContentPipelineTest do
     def stream_text(_p, _o), do: {:ok, ["only prose, no block"]}
   end
 
-  defmodule FailingClient do
-    @behaviour Blackboex.LLM.ClientBehaviour
-    @impl true
-    def generate_text(_p, _o), do: {:error, :timeout}
-    @impl true
-    def stream_text(_p, _o), do: {:error, :timeout}
-  end
-
   describe "run/4 without streaming" do
     test ":generate returns content + summary + token usage", ctx do
       assert {:ok, result} =
@@ -129,7 +121,7 @@ defmodule Blackboex.PageAgent.ContentPipelineTest do
                  :generate,
                  "x",
                  nil,
-                 operation_opts(ctx, client: __MODULE__.FailingClient)
+                 operation_opts(ctx, client: Blackboex.FailingLLMClient)
                )
 
       assert msg == "LLM request failed. Please try again."

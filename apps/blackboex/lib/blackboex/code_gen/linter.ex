@@ -6,6 +6,8 @@ defmodule Blackboex.CodeGen.Linter do
   rather than invoking Credo on temp files, ensuring reliability and speed.
   """
 
+  alias Blackboex.CodeGen.UserCode
+
   @type check_result :: %{
           check: :format | :credo,
           status: :pass | :warn | :error,
@@ -89,7 +91,7 @@ defmodule Blackboex.CodeGen.Linter do
 
   @spec check_missing_specs([String.t()], String.t()) :: [String.t()]
   defp check_missing_specs(acc, code) do
-    case Code.string_to_quoted(code, columns: true) do
+    case UserCode.parse(code) do
       {:ok, ast} ->
         public_fns = extract_public_functions(ast)
         spec_names = extract_spec_names(ast)
@@ -228,7 +230,7 @@ defmodule Blackboex.CodeGen.Linter do
 
   @spec check_nesting_depth([String.t()], String.t()) :: [String.t()]
   defp check_nesting_depth(acc, code) do
-    case Code.string_to_quoted(code, columns: true) do
+    case UserCode.parse(code) do
       {:ok, ast} ->
         check_ast_nesting(ast, 0, acc)
 

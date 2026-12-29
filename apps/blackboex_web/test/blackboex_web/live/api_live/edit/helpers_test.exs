@@ -3,53 +3,6 @@ defmodule BlackboexWeb.ApiLive.Edit.HelpersTest do
 
   alias BlackboexWeb.ApiLive.Edit.Helpers
 
-  # ── render_markdown ───────────────────────────────────────────────────
-
-  describe "render_markdown/1" do
-    test "returns empty string for nil" do
-      assert Helpers.render_markdown(nil) == ""
-    end
-
-    test "converts simple markdown to HTML" do
-      result = Helpers.render_markdown("# Hello")
-      assert result =~ "<h1"
-      assert result =~ "Hello"
-    end
-
-    test "converts bold markdown" do
-      result = Helpers.render_markdown("**bold**")
-      assert result =~ "<strong>" or result =~ "<b>"
-    end
-
-    test "highlights fenced Elixir code" do
-      result = Helpers.render_markdown("```elixir\nx = 1\n```")
-      assert result =~ "language-elixir"
-      assert result =~ ~r/<span style="color: #[0-9a-f]{6};">/
-    end
-
-    test "escapes raw HTML in code of an unknown language" do
-      result = Helpers.render_markdown("```nosuchlang\n<script>\n```")
-      refute result =~ "<script>"
-    end
-
-    test "converts a markdown table" do
-      md = "| a | b |\n|---|---|\n| 1 | 2 |"
-      result = Helpers.render_markdown(md)
-      assert result =~ "<table"
-    end
-
-    test "returns the original markdown when conversion fails" do
-      # An empty string is valid markdown, returns ""
-      result = Helpers.render_markdown("")
-      assert is_binary(result)
-    end
-
-    test "handles plain text without markup" do
-      result = Helpers.render_markdown("just plain text")
-      assert result =~ "just plain text"
-    end
-  end
-
   # ── time_ago ─────────────────────────────────────────────────────────
 
   describe "time_ago/1" do

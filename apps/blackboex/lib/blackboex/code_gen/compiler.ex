@@ -10,6 +10,7 @@ defmodule Blackboex.CodeGen.Compiler do
   alias Blackboex.CodeGen.ASTHardener
   alias Blackboex.CodeGen.ASTValidator
   alias Blackboex.CodeGen.ModuleBuilder
+  alias Blackboex.CodeGen.UserCode
   alias Blackboex.Telemetry.Events
 
   require Logger
@@ -200,7 +201,7 @@ defmodule Blackboex.CodeGen.Compiler do
 
       namespaced =
         Regex.replace(~r/\bdefmodule\s+([A-Z]\w+(?:\.[A-Z]\w+)*)\b/, content, fn _, name ->
-          "defmodule #{inspect(base_module)}.#{name}"
+          "defmodule #{base_module}.#{name}"
         end)
 
       namespaced
@@ -210,7 +211,7 @@ defmodule Blackboex.CodeGen.Compiler do
   # A helper file runs at the top level, so everything in it must be a module inside the
   # namespace of the API. Otherwise it could define a module for the whole system.
   defp check_namespaces(base_module, namespaced_helpers) do
-    base = base_module |> Module.split() |> Enum.map(&String.to_atom/1)
+    base = String.split(base_module, ".")
 
     if Enum.all?(namespaced_helpers, &only_modules_of?(&1, base)) do
       :ok
@@ -221,7 +222,7 @@ defmodule Blackboex.CodeGen.Compiler do
   end
 
   defp only_modules_of?(code, base) do
-    case Code.string_to_quoted(code) do
+    case UserCode.parse(code) do
       {:ok, {:__block__, _, forms}} -> Enum.all?(forms, &module_of?(&1, base))
       {:ok, form} -> module_of?(form, base)
       {:error, _reason} -> false
@@ -229,22 +230,39 @@ defmodule Blackboex.CodeGen.Compiler do
   end
 
   defp module_of?({:defmodule, _, [{:__aliases__, _, parts} | _]}, base) do
-    List.starts_with?(parts, base) and length(parts) > length(base)
+    names = Enum.map(parts, &(is_atom(&1) && Atom.to_string(&1)))
+    List.starts_with?(names, base) and length(names) > length(base)
   end
 
   defp module_of?(_form, _base), do: false
 
-  @spec unload(module()) :: :ok
+  @doc "Removes a compiled module, or the one of an API."
+  @spec unload(Api.t() | module() | nil) :: :ok
+  def unload(%Api{} = api), do: api |> module_name_for() |> existing_module() |> unload()
+  def unload(nil), do: :ok
+
   def unload(module) when is_atom(module) do
     :code.purge(module)
     :code.delete(module)
     :ok
   end
 
-  @spec module_name_for(Api.t()) :: atom()
-  def module_name_for(%Api{id: id}) do
-    safe_id = String.replace(id, "-", "_")
-    Module.concat([Blackboex.DynamicApi, "Api_#{safe_id}"])
+  @doc "The compiled module of an API, or `nil` when it is not loaded."
+  @spec loaded_module(Api.t()) :: module() | nil
+  def loaded_module(%Api{} = api) do
+    module = api |> module_name_for() |> existing_module()
+    if module && Code.ensure_loaded?(module), do: module
+  end
+
+  @spec module_name_for(Api.t()) :: String.t()
+  def module_name_for(%Api{id: id}),
+    do: "Blackboex.DynamicApi.Api_#{String.replace(id, "-", "_")}"
+
+  # Only the compiler creates the name
+  defp existing_module(module_name) do
+    Module.safe_concat([module_name])
+  rescue
+    ArgumentError -> nil
   end
 
   # These module names are always allowed; additional modules are allowed
@@ -388,25 +406,18 @@ defmodule Blackboex.CodeGen.Compiler do
   defp validate_full(full_code) do
     # The user code was already validated and the template is trusted, but the code that
     # runs is this one: harden it.
-    case Code.string_to_quoted(full_code) do
+    case UserCode.parse(full_code) do
       {:ok, ast} -> {:ok, ASTHardener.harden(ast)}
-      {:error, {_meta, msg, token}} -> {:error, {:compilation, "#{msg}#{token}"}}
+      {:error, message} -> {:error, {:compilation, message}}
     end
   end
 
   defp do_compile(module_name, ast) do
     # Purge old version if it exists (hot reload)
-    :code.purge(module_name)
-    :code.delete(module_name)
+    module_name |> existing_module() |> unload()
 
     # Capture compiler diagnostics for better error messages.
-    # Inline DTOs (Request/Response/Params) intentionally share short names
-    # across APIs; the compiler would otherwise emit "redefining module" warnings
-    # every time a different API's code is compiled in the same VM (i.e. tests).
-    {result, diagnostics} =
-      capture_diagnostics(fn ->
-        with_ignore_module_conflict(fn -> Code.compile_quoted(ast) end)
-      end)
+    {result, diagnostics} = capture_diagnostics(fn -> UserCode.compile(ast) end)
 
     case result do
       {:ok, compiled_modules} when is_list(compiled_modules) ->
@@ -420,10 +431,9 @@ defmodule Blackboex.CodeGen.Compiler do
   end
 
   defp verify_module_compiled(compiled_modules, module_name) do
-    if Enum.any?(compiled_modules, fn {mod, _} -> mod == module_name end) do
-      {:ok, module_name}
-    else
-      {:error, {:compilation, "Main module #{inspect(module_name)} not found in compiled output"}}
+    case Enum.find(compiled_modules, fn {module, _binary} -> inspect(module) == module_name end) do
+      {module, _binary} -> {:ok, module}
+      nil -> {:error, {:compilation, "Main module #{module_name} not found in compiled output"}}
     end
   end
 
@@ -435,17 +445,6 @@ defmodule Blackboex.CodeGen.Compiler do
         error -> {:error, error}
       end
     end)
-  end
-
-  defp with_ignore_module_conflict(fun) do
-    previous = Code.get_compiler_option(:ignore_module_conflict)
-    Code.put_compiler_option(:ignore_module_conflict, true)
-
-    try do
-      fun.()
-    after
-      Code.put_compiler_option(:ignore_module_conflict, previous || false)
-    end
   end
 
   defp format_compile_errors(diagnostics, error) do

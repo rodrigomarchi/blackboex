@@ -5,6 +5,10 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   """
   use BlackboexWeb, :live_view
 
+  @behaviour BlackboexWeb.Hooks.ConfirmDialog
+
+  on_mount {BlackboexWeb.Hooks.ConfirmDialog, __MODULE__}
+
   import BlackboexWeb.Components.Editor.ArtifactReviewBar
   import BlackboexWeb.Components.Editor.AgentChat
   import BlackboexWeb.Components.Editor.ExecutionHistory
@@ -24,6 +28,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   alias Blackboex.Playgrounds
   alias Blackboex.Playgrounds.Completer
   alias Blackboex.Policy
+  alias BlackboexWeb.Helpers.AgentChat
 
   @impl true
   def mount(%{"playground_slug" => slug}, _session, socket) do
@@ -39,7 +44,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
          |> push_navigate(to: project_path(socket.assigns.current_scope, "/playgrounds"))}
 
       playground ->
-        pending_proposal = load_pending_proposal(playground)
+        pending_proposal = AgentChat.pending_review(playground)
         playground = playground_with_pending_payload(playground, pending_proposal)
         executions = Playgrounds.list_executions(playground.id)
         {selected, selected_id} = select_latest(executions)
@@ -62,7 +67,6 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
            executions: executions,
            selected_execution_id: selected_id,
            selected_execution: selected,
-           confirm: nil,
            active_bottom_tab: "output",
            chat_messages: chat_messages,
            chat_input: "",
@@ -194,38 +198,6 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
     {:noreply, assign(socket, form: to_form(changeset))}
   end
 
-  # ── Confirm Dialog ────────────────────────────────────────
-
-  @impl true
-  def handle_event("request_confirm", %{"action" => "delete"} = params, socket) do
-    name = params["name"] || "this playground"
-
-    confirm = %{
-      title: "Delete playground?",
-      description:
-        "\"#{name}\" and its execution history will be permanently removed. This action cannot be undone.",
-      variant: :danger,
-      confirm_label: "Delete",
-      event: "delete",
-      meta: Map.take(params, ["id", "slug"])
-    }
-
-    {:noreply, assign(socket, confirm: confirm)}
-  end
-
-  @impl true
-  def handle_event("dismiss_confirm", _params, socket) do
-    {:noreply, assign(socket, confirm: nil)}
-  end
-
-  @impl true
-  def handle_event("execute_confirm", _params, socket) do
-    case socket.assigns.confirm do
-      nil -> {:noreply, socket}
-      %{event: event, meta: meta} -> handle_event(event, meta, assign(socket, confirm: nil))
-    end
-  end
-
   @impl true
   def handle_event("delete", %{"id" => id} = params, socket) do
     scope = socket.assigns.current_scope
@@ -306,10 +278,10 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
 
   @impl true
   def handle_event("cancel_chat", _params, socket) do
-    case cancel_playground_run(socket.assigns.current_run_id) do
+    case AgentChat.cancel_run(socket.assigns.current_run_id) do
       {:ok, _run} ->
-        cancel_chat_slow_timer(socket)
-        unsubscribe_run(socket.assigns.current_run_id)
+        AgentChat.cancel_slow_timer(socket)
+        AgentChat.unsubscribe_run(socket.assigns.current_run_id)
 
         {:noreply,
          socket
@@ -317,12 +289,12 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
          |> put_flash(:info, "Agent run canceled.")}
 
       {:error, :terminal_run} ->
-        cancel_chat_slow_timer(socket)
-        unsubscribe_run(socket.assigns.current_run_id)
+        AgentChat.cancel_slow_timer(socket)
+        AgentChat.unsubscribe_run(socket.assigns.current_run_id)
 
         {:noreply,
          socket
-         |> assign_finished_chat()
+         |> AgentChat.finish()
          |> put_flash(:info, "Agent run already finished.")}
 
       {:error, reason} ->
@@ -546,7 +518,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
          socket
          |> assign(
            playground: %{socket.assigns.playground | code: code},
-           pending_proposal: proposal_to_review(proposal),
+           pending_proposal: AgentChat.review(proposal),
            current_code: code
          )
          |> put_flash(:info, "Draft saved.")}
@@ -639,7 +611,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
         socket
       ) do
     if socket.assigns.current_run_id == run_id do
-      cancel_chat_slow_timer(socket)
+      AgentChat.cancel_slow_timer(socket)
 
       pending_plan = %{
         id: result.plan_id,
@@ -668,7 +640,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
         socket
       ) do
     if socket.assigns.current_run_id == run_id do
-      cancel_chat_slow_timer(socket)
+      AgentChat.cancel_slow_timer(socket)
       project = socket.assigns.current_scope.project
 
       playground =
@@ -676,7 +648,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
           socket.assigns.playground
 
       assistant_msg = %{role: "assistant", content: summary, run_id: run_id}
-      pending_proposal = completed_proposal(socket, result)
+      pending_proposal = AgentChat.completed_review(socket, result)
 
       {:noreply,
        socket
@@ -698,7 +670,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   @impl true
   def handle_info({:agent_run_failed, %{reason: reason, run_id: run_id}}, socket) do
     if socket.assigns.current_run_id == run_id do
-      cancel_chat_slow_timer(socket)
+      AgentChat.cancel_slow_timer(socket)
       failure_msg = %{role: "system", content: "Agent failed: #{reason}"}
 
       {:noreply,
@@ -739,7 +711,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   @impl true
   def handle_info({:agent_run_completed, %{run_id: run_id}}, socket) do
     if socket.assigns.current_run_id == run_id do
-      cancel_chat_slow_timer(socket)
+      AgentChat.cancel_slow_timer(socket)
 
       {:noreply,
        assign(socket,
@@ -756,6 +728,23 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   # Catch-all: never crash the LiveView on an unrelated/unexpected message.
   @impl true
   def handle_info(_msg, socket), do: {:noreply, socket}
+
+  # ── Confirm Dialog ────────────────────────────────────────
+
+  @impl BlackboexWeb.Hooks.ConfirmDialog
+  def build_confirm("delete", params) do
+    %{
+      title: "Delete playground?",
+      description:
+        "\"#{params["name"] || "this playground"}\" and its execution history will be permanently removed. This action cannot be undone.",
+      variant: :danger,
+      confirm_label: "Delete",
+      event: "delete",
+      meta: Map.take(params, ["id", "slug"])
+    }
+  end
+
+  def build_confirm(_action, _params), do: nil
 
   # ── Helpers ───────────────────────────────────────────────
 
@@ -785,57 +774,10 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
 
   defp event_to_message(_), do: []
 
-  defp load_pending_proposal(playground) do
-    playground
-    |> ArtifactProposals.list_pending_proposals()
-    |> List.first()
-    |> case do
-      nil -> nil
-      proposal -> proposal_to_review(proposal)
-    end
-  end
-
-  defp completed_proposal(socket, result) do
-    proposal_id = result[:proposal_id] || result["proposal_id"]
-
-    case proposal_id &&
-           ArtifactProposals.get_proposal(
-             socket.assigns.current_scope.organization.id,
-             proposal_id
-           ) do
-      %{status: "pending"} = proposal -> proposal_to_review(proposal)
-      _ -> nil
-    end
-  end
-
   defp playground_with_pending_payload(playground, nil), do: playground
 
   defp playground_with_pending_payload(playground, proposal) do
     %{playground | code: proposal.payload["code"] || playground.code}
-  end
-
-  defp proposal_to_review(proposal) do
-    %{
-      proposal_id: proposal.id,
-      summary: proposal.summary,
-      payload: proposal.payload
-    }
-  end
-
-  defp cancel_chat_slow_timer(socket) do
-    case socket.assigns[:chat_slow_timer] do
-      nil -> :ok
-      ref -> Process.cancel_timer(ref)
-    end
-  end
-
-  defp cancel_playground_run(nil), do: {:error, :missing_run}
-
-  defp cancel_playground_run(run_id) do
-    case AgentConversations.get_run(run_id) do
-      nil -> {:error, :missing_run}
-      run -> AgentConversations.cancel_run(run)
-    end
   end
 
   defp assign_cancelled_chat(socket) do
@@ -848,19 +790,6 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
       current_stream: nil,
       chat_messages: socket.assigns.chat_messages ++ [canceled_msg]
     )
-  end
-
-  defp assign_finished_chat(socket) do
-    assign(socket,
-      chat_loading: false,
-      chat_slow_timer: nil,
-      current_run_id: nil,
-      current_stream: nil
-    )
-  end
-
-  defp unsubscribe_run(run_id) do
-    Phoenix.PubSub.unsubscribe(Blackboex.PubSub, Topics.run_topic(run_id))
   end
 
   defp ensure_code_synced(playground, nil), do: playground
@@ -1020,6 +949,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
         description={@confirm.description}
         variant={@confirm[:variant] || :warning}
         confirm_label={@confirm[:confirm_label] || "Confirm"}
+        on_confirm={JS.push(@confirm.event, value: @confirm.meta)}
       />
     </div>
     """

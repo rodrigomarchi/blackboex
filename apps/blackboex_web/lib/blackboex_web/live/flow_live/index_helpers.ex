@@ -4,6 +4,8 @@ defmodule BlackboexWeb.FlowLive.IndexHelpers do
   No socket access — safe to call from both LiveView and components.
   """
 
+  @behaviour BlackboexWeb.Hooks.ConfirmDialog
+
   alias Blackboex.Flows.Templates
 
   @spec get_first_category() :: String.t() | nil
@@ -14,7 +16,7 @@ defmodule BlackboexWeb.FlowLive.IndexHelpers do
     end
   end
 
-  @spec build_confirm(String.t(), map()) :: map() | nil
+  @impl BlackboexWeb.Hooks.ConfirmDialog
   def build_confirm("delete", params) do
     %{
       title: "Delete flow?",
@@ -39,15 +41,4 @@ defmodule BlackboexWeb.FlowLive.IndexHelpers do
     do: "bg-status-archived/15 text-status-archived-foreground"
 
   def flow_status_classes(_), do: "bg-muted text-muted-foreground"
-
-  @spec format_changeset_errors(Ecto.Changeset.t()) :: String.t()
-  def format_changeset_errors(changeset) do
-    Ecto.Changeset.traverse_errors(changeset, fn {msg, opts} ->
-      Regex.replace(~r"%{(\w+)}", msg, fn _, key ->
-        opts |> Keyword.get(String.to_existing_atom(key), key) |> to_string()
-      end)
-    end)
-    |> Enum.map(fn {field, msgs} -> "#{field}: #{Enum.join(msgs, ", ")}" end)
-    |> Enum.join("; ")
-  end
 end

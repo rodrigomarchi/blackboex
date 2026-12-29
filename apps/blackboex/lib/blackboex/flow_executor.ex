@@ -47,31 +47,38 @@ defmodule Blackboex.FlowExecutor do
     end
   end
 
-  @spec execute_sync(Flow.t(), map()) ::
-          {:ok, map()} | {:error, any()}
+  @type outcome ::
+          {:ok, %{output: any(), execution_id: Ecto.UUID.t(), duration_ms: non_neg_integer()}}
+          | {:ok, %{halted: true, execution_id: Ecto.UUID.t()}}
+          | {:error, %{error: String.t(), execution_id: Ecto.UUID.t()}}
+
+  @spec execute_sync(Flow.t(), map()) :: outcome() | {:error, any()}
   def execute_sync(%Flow{} = flow, input) do
     with {:ok, execution} <- FlowExecutions.create_execution(flow, input) do
-      case run(flow, input, execution.id) do
-        {:ok, result} ->
-          # Middleware handles NodeExecution persistence and PubSub.
-          # We only update the top-level FlowExecution completion here.
-          # Extract the output from the EndNode result (%{output: X, state: Y}).
-          output = extract_output(result)
-          execution = FlowExecutions.get_execution(execution.id)
-          duration_ms = compute_duration(execution)
-          FlowExecutions.complete_execution(execution, wrap_for_db(output), duration_ms)
-          {:ok, %{output: output, execution_id: execution.id, duration_ms: duration_ms}}
+      execute(flow, input, execution.id)
+    end
+  end
 
-        {:halted, _halt_info} ->
-          # webhook_wait node already set the execution to "waiting" status.
-          {:ok, %{halted: true, execution_id: execution.id}}
+  @doc "Runs a flow for an execution that already exists, and saves how it ended."
+  @spec execute(Flow.t(), map(), Ecto.UUID.t()) :: outcome()
+  def execute(%Flow{} = flow, input, execution_id) do
+    case run(flow, input, execution_id) do
+      {:ok, result} ->
+        output = extract_output(result)
+        # The middleware changed the execution while the flow ran
+        execution = FlowExecutions.get_execution(execution_id)
+        duration_ms = compute_duration(execution)
+        FlowExecutions.complete_execution(execution, wrap_for_db(output), duration_ms)
+        {:ok, %{output: output, execution_id: execution_id, duration_ms: duration_ms}}
 
-        {:error, reason} ->
-          error_msg = format_error(reason)
-          execution = FlowExecutions.get_execution(execution.id)
-          FlowExecutions.fail_execution(execution, error_msg)
-          {:error, %{error: error_msg, execution_id: execution.id}}
-      end
+      {:halted, _info} ->
+        # The webhook_wait node already changed the status to "halted"
+        {:ok, %{halted: true, execution_id: execution_id}}
+
+      {:error, reason} ->
+        message = format_error(reason)
+        execution_id |> FlowExecutions.get_execution() |> FlowExecutions.fail_execution(message)
+        {:error, %{error: message, execution_id: execution_id}}
     end
   end
 
@@ -102,7 +109,7 @@ defmodule Blackboex.FlowExecutor do
   defp build_context(parsed, execution_id, organization_id, project_id, env_map) do
     node_map =
       Map.new(parsed.nodes, fn node ->
-        {String.to_atom("node_#{node.id}"), %{id: node.id, type: node.type}}
+        {{:node, node.id}, %{id: node.id, type: node.type}}
       end)
 
     %{

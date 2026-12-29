@@ -103,6 +103,18 @@ defmodule BlackboexWeb.ConnCase do
     |> Plug.Conn.put_session(:user_token, token)
   end
 
+  @doc "Calls the webhook of an active flow."
+  def webhook_post(conn, flow, payload) do
+    conn
+    |> Plug.Conn.put_req_header("content-type", "application/json")
+    |> Phoenix.ConnTest.dispatch(
+      BlackboexWeb.Endpoint,
+      :post,
+      "/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}",
+      payload
+    )
+  end
+
   defp maybe_set_token_authenticated_at(_token, nil), do: nil
 
   defp maybe_set_token_authenticated_at(token, authenticated_at) do

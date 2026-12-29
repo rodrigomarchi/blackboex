@@ -14,10 +14,9 @@ config :blackboex, Blackboex.Repo,
 
 config :blackboex_web, BlackboexWeb.Endpoint,
   http: [ip: {127, 0, 0, 1}, port: String.to_integer(System.get_env("PORT", "4003"))],
-  secret_key_base:
-    "e2e_only_secret_key_base_not_for_production_run_mix_phx_gen_secret_to_replace",
+  secret_key_base: Base.encode64(:crypto.strong_rand_bytes(48)),
   server: true,
-  check_origin: false,
+  check_origin: ["//localhost", "//127.0.0.1"],
   debug_errors: true
 
 config :logger, level: String.to_atom(System.get_env("LOG_LEVEL", "warning"))

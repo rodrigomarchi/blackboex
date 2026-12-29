@@ -6,6 +6,8 @@ defmodule BlackboexWeb.ApiLive.Index do
 
   use BlackboexWeb, :live_view
 
+  on_mount {BlackboexWeb.Hooks.ConfirmDialog, BlackboexWeb.ApiLive.IndexHelpers}
+
   import BlackboexWeb.ApiLive.IndexComponents
 
   alias Blackboex.Apis
@@ -13,7 +15,6 @@ defmodule BlackboexWeb.ApiLive.Index do
   alias Blackboex.Apis.Templates
   alias Blackboex.Policy
   alias BlackboexWeb.ApiLive.Edit.Helpers, as: EditHelpers
-  alias BlackboexWeb.ApiLive.IndexHelpers
 
   @max_description_length 10_000
 
@@ -46,33 +47,8 @@ defmodule BlackboexWeb.ApiLive.Index do
        selected_template: nil,
        template_categories: [],
        active_category: nil,
-       creation_mode: :template,
-       confirm: nil
+       creation_mode: :template
      )}
-  end
-
-  # ── Confirm Dialog ───────────────────────────────────────────────────────
-
-  @impl true
-  def handle_event("request_confirm", params, socket) do
-    confirm = IndexHelpers.build_confirm(params["action"], params)
-    {:noreply, assign(socket, confirm: confirm)}
-  end
-
-  @impl true
-  def handle_event("dismiss_confirm", _params, socket) do
-    {:noreply, assign(socket, confirm: nil)}
-  end
-
-  @impl true
-  def handle_event("execute_confirm", _params, socket) do
-    case socket.assigns.confirm do
-      nil ->
-        {:noreply, socket}
-
-      %{event: event, meta: meta} ->
-        handle_event(event, meta, assign(socket, confirm: nil))
-    end
   end
 
   # ── Search ───────────────────────────────────────────────────────────────
@@ -264,7 +240,7 @@ defmodule BlackboexWeb.ApiLive.Index do
         {:noreply, push_navigate(socket, to: edit_path(socket, api))}
 
       {:error, changeset} ->
-        {:noreply, assign(socket, create_error: IndexHelpers.format_changeset_errors(changeset))}
+        {:noreply, assign(socket, create_error: format_changeset_errors(changeset))}
     end
   end
 
@@ -294,7 +270,7 @@ defmodule BlackboexWeb.ApiLive.Index do
         {:noreply, assign(socket, create_error: "Template not found.")}
 
       {:error, changeset} ->
-        {:noreply, assign(socket, create_error: IndexHelpers.format_changeset_errors(changeset))}
+        {:noreply, assign(socket, create_error: format_changeset_errors(changeset))}
     end
   end
 
@@ -367,6 +343,7 @@ defmodule BlackboexWeb.ApiLive.Index do
         description={@confirm.description}
         variant={@confirm[:variant] || :warning}
         confirm_label={@confirm[:confirm_label] || "Confirm"}
+        on_confirm={JS.push(@confirm.event, value: @confirm.meta)}
       />
     </.page>
     """

@@ -231,40 +231,10 @@ defmodule Blackboex.FlowExecutorTest do
 
       # ElixirCode does not interpolate {{env.X}} at runtime; it reads via the
       # `env` binding. Assert the binding path.
-      definition = %{
-        "version" => "1.0",
-        "nodes" => [
-          %{
-            "id" => "n1",
-            "type" => "start",
-            "position" => %{"x" => 0, "y" => 0},
-            "data" => %{}
-          },
-          %{
-            "id" => "n2",
-            "type" => "elixir_code",
-            "position" => %{"x" => 200, "y" => 0},
-            "data" => %{"code" => ~s|env["FLOW_NAME"]|, "timeout_ms" => 5000}
-          },
-          %{"id" => "n3", "type" => "end", "position" => %{"x" => 400, "y" => 0}, "data" => %{}}
-        ],
-        "edges" => [
-          %{
-            "id" => "e1",
-            "source" => "n1",
-            "source_port" => 0,
-            "target" => "n2",
-            "target_port" => 0
-          },
-          %{
-            "id" => "e2",
-            "source" => "n2",
-            "source_port" => 0,
-            "target" => "n3",
-            "target_port" => 0
-          }
-        ]
-      }
+      definition =
+        linear_definition([
+          {"elixir_code", %{"code" => ~s|env["FLOW_NAME"]|, "timeout_ms" => 5000}}
+        ])
 
       flow = create_flow_with_definition(user, org, definition)
 
@@ -295,35 +265,8 @@ defmodule Blackboex.FlowExecutorTest do
     end
 
     test "flow without any env vars runs with empty env binding", %{user: user, org: org} do
-      definition = %{
-        "version" => "1.0",
-        "nodes" => [
-          %{"id" => "n1", "type" => "start", "position" => %{"x" => 0, "y" => 0}, "data" => %{}},
-          %{
-            "id" => "n2",
-            "type" => "elixir_code",
-            "position" => %{"x" => 200, "y" => 0},
-            "data" => %{"code" => ~s|map_size(env)|, "timeout_ms" => 5000}
-          },
-          %{"id" => "n3", "type" => "end", "position" => %{"x" => 400, "y" => 0}, "data" => %{}}
-        ],
-        "edges" => [
-          %{
-            "id" => "e1",
-            "source" => "n1",
-            "source_port" => 0,
-            "target" => "n2",
-            "target_port" => 0
-          },
-          %{
-            "id" => "e2",
-            "source" => "n2",
-            "source_port" => 0,
-            "target" => "n3",
-            "target_port" => 0
-          }
-        ]
-      }
+      definition =
+        linear_definition([{"elixir_code", %{"code" => ~s|map_size(env)|, "timeout_ms" => 5000}}])
 
       flow = create_flow_with_definition(user, org, definition)
       assert {:ok, %{output: 0}} = FlowExecutor.execute_sync(flow, %{})

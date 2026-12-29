@@ -11,6 +11,7 @@ defmodule Blackboex.Playgrounds do
   alias Blackboex.Playgrounds.Playground
   alias Blackboex.Playgrounds.PlaygroundExecution
   alias Blackboex.Playgrounds.PlaygroundQueries
+  alias Blackboex.Projects
   alias Blackboex.Repo
 
   # ── Playground CRUD ────────────────────────────────────────
@@ -21,7 +22,7 @@ defmodule Blackboex.Playgrounds do
     org_id = attrs[:organization_id] || attrs["organization_id"]
     project_id = attrs[:project_id] || attrs["project_id"]
 
-    with :ok <- ensure_project_in_org(project_id, org_id) do
+    with :ok <- Projects.ensure_in_org(project_id, org_id) do
       %Playground{}
       |> Playground.changeset(attrs)
       |> Repo.insert()
@@ -87,7 +88,7 @@ defmodule Blackboex.Playgrounds do
   @spec move_playground(Playground.t(), Ecto.UUID.t()) ::
           {:ok, Playground.t()} | {:error, Ecto.Changeset.t()} | {:error, :forbidden}
   def move_playground(%Playground{} = playground, new_project_id) do
-    with :ok <- ensure_project_in_org(new_project_id, playground.organization_id) do
+    with :ok <- Projects.ensure_in_org(new_project_id, playground.organization_id) do
       playground
       |> Playground.move_project_changeset(%{project_id: new_project_id})
       |> Repo.update()
@@ -180,20 +181,6 @@ defmodule Blackboex.Playgrounds do
   @spec cleanup_old_executions(Ecto.UUID.t()) :: {non_neg_integer(), nil | [term()]}
   def cleanup_old_executions(playground_id) do
     playground_id |> ExecutionQueries.beyond_retention() |> Repo.delete_all()
-  end
-
-  # ── Private ───────────────────────────────────────────────
-
-  defp ensure_project_in_org(nil, _org_id), do: :ok
-  defp ensure_project_in_org(_project_id, nil), do: :ok
-
-  defp ensure_project_in_org(project_id, org_id) do
-    query =
-      from p in Blackboex.Projects.Project,
-        where: p.id == ^project_id and p.organization_id == ^org_id,
-        select: 1
-
-    if Repo.exists?(query), do: :ok, else: {:error, :forbidden}
   end
 
   # ── AI edits ──────────────────────────────────────────────

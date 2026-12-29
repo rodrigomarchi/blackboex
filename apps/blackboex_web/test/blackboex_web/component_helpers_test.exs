@@ -87,11 +87,5 @@ defmodule BlackboexWeb.ComponentHelpersTest do
     end
   end
 
-  test "exec_closest/2 runs the stored command on the ancestor" do
-    js = exec_closest("phx-toggle", ".root")
-    assert js =~ ~s|this.closest(".root")|
-    assert js =~ ~s|el.getAttribute("phx-toggle")|
-  end
-
   defp shout(assigns), do: ~H"<b>{@text}</b>"
 end

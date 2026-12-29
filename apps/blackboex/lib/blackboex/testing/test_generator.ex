@@ -8,6 +8,7 @@ defmodule Blackboex.Testing.TestGenerator do
   require Logger
 
   alias Blackboex.Apis.Api
+  alias Blackboex.CodeGen.UserCode
   alias Blackboex.Docs.OpenApiGenerator
   alias Blackboex.LLM
   alias Blackboex.Testing.{TestPrompts, TestRunner}
@@ -122,10 +123,7 @@ defmodule Blackboex.Testing.TestGenerator do
   end
 
   defp validate_syntax(code) do
-    case Code.string_to_quoted(code) do
-      {:ok, ast} -> {:ok, ast}
-      {:error, {_meta, message, token}} -> {:error, "#{message}#{token}"}
-    end
+    UserCode.parse(code)
   end
 
   defp validate_handler_call_boundaries(_test_ast, source_code)
@@ -157,7 +155,7 @@ defmodule Blackboex.Testing.TestGenerator do
   end
 
   defp handler_function_index(source_code) do
-    case Code.string_to_quoted(source_code) do
+    case UserCode.parse(source_code) do
       {:ok, ast} ->
         {_ast, index} =
           Macro.prewalk(ast, %{public: MapSet.new(), private: MapSet.new()}, fn

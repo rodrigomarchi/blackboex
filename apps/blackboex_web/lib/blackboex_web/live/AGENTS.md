@@ -464,7 +464,7 @@ end
 | `ApiLive.Edit.PublishLive` | editor | Unified deployment tab: publish/unpublish, version timeline with LIVE badge, publish-specific-version, keys summary with link to /api-keys, 24h metrics, auth settings, docs links. | `publish`, `unpublish`, `publish_version`, `view_version`, `clear_version_view`, `save_publish_settings`, `copy_url` |
 | `ApiLive.Edit.InfoLive` | editor | Edit API name/description, code stats, param schema, examples, archive. | `update_info`, `archive_api`, `copy_url` |
 | `ProjectLive.ApiKeys` | app | Project-scoped API key list with 'API Keys' tab active. Create modal, plain-key banner shown once after creation. Cross-project API IDs are rejected. Replaces the removed org-wide `ApiKeyLive.Index`. Key assigns: `keys`, `apis`, `show_create_modal`, `plain_key_flash`, `org`, `project`. | `toggle_create_modal`, `create_key`, `dismiss_flash` |
-| `ProjectLive.ApiKeyShow` | app | Project-scoped API key detail view with usage metrics, period switching. Rotate and revoke actions. Ownership enforced (key must belong to the URL project + org). Back link returns to `ProjectLive.ApiKeys`. Key assigns: `key`, `metrics`, `period`, `plain_key_flash`, `confirm`, `org`, `project`. | `set_period`, `revoke`, `rotate`, `dismiss_flash`, `request_confirm`, `dismiss_confirm`, `execute_confirm` |
+| `ProjectLive.ApiKeyShow` | app | Project-scoped API key detail view with usage metrics, period switching. Rotate and revoke actions. Ownership enforced (key must belong to the URL project + org). Back link returns to `ProjectLive.ApiKeys`. Key assigns: `key`, `metrics`, `period`, `plain_key_flash`, `confirm`, `org`, `project`. | `set_period`, `revoke`, `rotate`, `dismiss_flash`, `request_confirm`, `dismiss_confirm` |
 | `ProjectLive.EnvVars` | app | Project env vars CRUD (`kind="env"` only). Values are always masked (`••••••••`) after save — plaintext only shown in create/update inputs. Name is immutable after creation. Delete requires confirmation. Key assigns: `env_vars`, `show_create_modal`, `edit_id`, `edit_form`, `delete_id`, `create_form`, `org`, `project`. | `open_create_modal`, `close_create_modal`, `validate_create`, `create_env_var`, `open_edit_modal`, `close_edit_modal`, `validate_update`, `update_env_var`, `open_delete_modal`, `close_delete_modal`, `confirm_delete_env_var` |
 | `ProjectLive.LlmIntegrations` | app | LLM integrations of the project: several, also of the same provider, with one active. The form is generic: `LLM.list_providers/0` gives the credentials and every ReqLLM option of each provider, shown in `<.disclosure>` groups. Events use the integration `id`. Secrets never reach the assigns: `stored_secrets` only names them. | `select_provider`, `edit`, `cancel`, `save`, `activate`, `delete`, `test_connection` |
 | `OrgSettingsLive` | app | Organization home (`/orgs/:org_slug`) and settings. Dashboard sub-tabs (overview, APIs, flows, LLM) render `DashboardLive.Content`; General edits the organization. | `validate`, `save` |
@@ -536,34 +536,19 @@ These patterns appear in multiple LiveViews. Copy them verbatim — do not inven
 **When to use:** Any destructive action (delete, archive, revoke) that requires a user
 confirmation step before executing — replaces inline `window.confirm`.
 
-**Files using this:** `ApiLive.Index`, `FlowLive.Index`
+**Files using this:** `ApiLive.Index`, `FlowLive.Index`, `ApiLive.Edit.{Chat,Info,Publish,Run}Live`,
+`PlaygroundLive.Edit`, `ProjectLive.ApiKeyShow`
 
 ```elixir
-# In mount assigns:
-confirm: nil
+# In the LiveView (the module has the dialogs; it can be the LiveView itself):
+on_mount {BlackboexWeb.Hooks.ConfirmDialog, BlackboexWeb.FlowLive.IndexHelpers}
 
-# Event handlers:
-@impl true
-def handle_event("request_confirm", params, socket) do
-  confirm = IndexHelpers.build_confirm(params["action"], params)
-  {:noreply, assign(socket, confirm: confirm)}
-end
+# In that module:
+@behaviour BlackboexWeb.Hooks.ConfirmDialog
 
-@impl true
-def handle_event("dismiss_confirm", _params, socket) do
-  {:noreply, assign(socket, confirm: nil)}
-end
-
-@impl true
-def handle_event("execute_confirm", _params, socket) do
-  case socket.assigns.confirm do
-    nil ->
-      {:noreply, socket}
-
-    %{event: event, meta: meta} ->
-      handle_event(event, meta, assign(socket, confirm: nil))
-  end
-end
+@impl BlackboexWeb.Hooks.ConfirmDialog
+def build_confirm("delete", params), do: %{title: ..., description: ..., event: "delete", meta: Map.take(params, ["id"])}
+def build_confirm(_action, _params), do: nil
 
 # Trigger from a button (passes the real event name + resource id as phx-value-*):
 <.button
@@ -587,10 +572,9 @@ end
 />
 ```
 
-The `execute_confirm` handler re-dispatches to the real event handler (e.g. `"delete"`)
-with the stored `meta` map as params, so the real handler needs no changes.
-`IndexHelpers.build_confirm/2` lives in the LiveView's own `index_helpers.ex` module and
-returns a map with at minimum `%{event:, meta:, title:, description:}`.
+The hook handles `request_confirm` and `dismiss_confirm`. The confirm button sends the real
+event (e.g. `"delete"`) with `meta` as params, so `AuthorizeEvents` checks it like any other
+event, and the LiveView handles it in its normal `handle_event/3`.
 
 ---
 
@@ -599,7 +583,8 @@ returns a map with at minimum `%{event:, meta:, title:, description:}`.
 **When to use:** Index pages where items can be created either from a curated template
 library or from a blank/description form — a two-mode creation flow inside a modal.
 
-**Files using this:** `ApiLive.Index`, `FlowLive.Index`
+**Files using this:** `ApiLive.Index`, `FlowLive.Index`, `ApiLive.Edit.{Chat,Info,Publish,Run}Live`,
+`PlaygroundLive.Edit`, `ProjectLive.ApiKeyShow`
 
 ```elixir
 # In mount assigns:
@@ -705,7 +690,8 @@ assigns to it; keep event logic in the LiveView.
 re-fetched from the database (not filtered client-side), with results scoped differently
 depending on whether the current scope has a project or only an org.
 
-**Files using this:** `ApiLive.Index`, `FlowLive.Index`
+**Files using this:** `ApiLive.Index`, `FlowLive.Index`, `ApiLive.Edit.{Chat,Info,Publish,Run}Live`,
+`PlaygroundLive.Edit`, `ProjectLive.ApiKeyShow`
 
 ```elixir
 # In mount assigns:

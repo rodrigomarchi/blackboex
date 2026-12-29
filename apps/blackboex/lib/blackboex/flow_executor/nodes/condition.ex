@@ -11,6 +11,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Condition do
 
   alias Blackboex.FlowExecutor.CodeEvaluator
   alias Blackboex.FlowExecutor.Nodes.Helpers
+  alias Blackboex.FlowExecutor.Nodes.TimeoutRetry
 
   @impl true
   @spec run(Reactor.inputs(), Reactor.context(), keyword()) :: {:ok, map()} | {:error, any()}
@@ -31,21 +32,10 @@ defmodule Blackboex.FlowExecutor.Nodes.Condition do
   end
 
   @impl true
-  @spec compensate(any(), Reactor.inputs(), Reactor.context(), keyword()) :: :ok | :retry
-  def compensate(reason, _arguments, _context, _options) do
-    case reason do
-      %ErlangError{original: :timeout} -> :retry
-      "execution timed out" <> _ -> :retry
-      _ -> :ok
-    end
-  end
+  defdelegate compensate(reason, arguments, context, options), to: TimeoutRetry
 
   @impl true
-  @spec backoff(any(), Reactor.inputs(), Reactor.context(), keyword()) :: non_neg_integer()
-  def backoff(_reason, _arguments, context, _options) do
-    retry_count = Map.get(context, :current_try, 0)
-    min(round(:math.pow(2, retry_count) * 500), 10_000)
-  end
+  defdelegate backoff(reason, arguments, context, options), to: TimeoutRetry
 
   defp execute_with_timeout(expression, input, state, timeout_ms) do
     Helpers.execute_with_timeout(

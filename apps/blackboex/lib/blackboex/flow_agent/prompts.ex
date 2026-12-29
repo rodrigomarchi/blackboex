@@ -13,14 +13,11 @@ defmodule Blackboex.FlowAgent.Prompts do
   Optionally followed by a single `Summary:` line.
   """
 
+  alias Blackboex.Agents.UserPrompt
   alias Blackboex.FlowAgent.Prompts.Examples
   alias Blackboex.LLM.PromptFragments
-  alias Blackboex.LLM.PromptSanitizer
 
   @type run_type :: :generate | :edit
-
-  @max_history_chars 500
-  @max_message_chars 10_000
 
   @structural_contract """
   STRUCTURAL CONTRACT (validated before saving):
@@ -168,67 +165,26 @@ defmodule Blackboex.FlowAgent.Prompts do
   def user_message(run_type, message, definition_before, opts \\ [])
 
   def user_message(run_type, message, definition_before, opts) when is_list(opts) do
-    history = Keyword.get(opts, :history, [])
-    build_user_message(run_type, message, definition_before, history)
+    UserPrompt.build(message,
+      history: opts[:history],
+      current: current(run_type, definition_before)
+    )
   end
 
   def user_message(run_type, message, definition_before, %{} = attrs) do
     user_message(run_type, message, definition_before, Enum.into(attrs, []))
   end
 
-  defp build_user_message(:generate, message, _definition_before, history) do
-    """
-    #{render_history(history)}User request:
-    #{sanitize_message(message)}
-    """
-  end
+  defp current(:generate, _definition), do: nil
 
-  defp build_user_message(:edit, message, definition_before, history) do
-    current_json = serialize_definition(definition_before)
-
+  defp current(:edit, definition) do
     """
-    #{render_history(history)}Current flow definition:
+    Current flow definition:
     ~~~json
-    #{current_json}
+    #{serialize_definition(definition)}
     ~~~
 
-    User request:
-    #{sanitize_message(message)}
     """
-  end
-
-  defp render_history([]), do: ""
-
-  defp render_history(history) do
-    lines =
-      history
-      |> Enum.map(fn
-        %{role: "user", content: c} -> "- User: #{sanitize_history(c)}"
-        %{role: "assistant", content: c} -> "- Assistant: #{sanitize_history(c)}"
-        _ -> nil
-      end)
-      |> Enum.reject(&is_nil/1)
-
-    case lines do
-      [] ->
-        ""
-
-      _ ->
-        wrapped =
-          PromptFragments.untrusted_data_wrapper(Enum.join(lines, "\n"), "conversation history")
-
-        "Conversation history (previous messages):\n" <> wrapped <> "\n"
-    end
-  end
-
-  defp sanitize_history(text) do
-    PromptSanitizer.sanitize(text, max_chars: @max_history_chars, truncation: :ellipsis)
-  end
-
-  defp sanitize_message(text) do
-    text
-    |> PromptSanitizer.sanitize(max_chars: @max_message_chars)
-    |> PromptFragments.untrusted_data_wrapper("user request")
   end
 
   defp serialize_definition(nil), do: "{}"

@@ -6,7 +6,18 @@ import Config
 # which you should run after static files are built and
 # before starting your production server.
 config :blackboex_web, BlackboexWeb.Endpoint,
-  cache_static_manifest: "priv/static/cache_manifest.json"
+  cache_static_manifest: "priv/static/cache_manifest.json",
+  # Redirects to HTTPS and sends HSTS, except when the public URL (`APP_URL`) is http.
+  # Blackboex does not terminate TLS, so a reverse proxy says which protocol it received.
+  force_ssl: [
+    host: nil,
+    rewrite_on: [:x_forwarded_proto],
+    exclude: [
+      hosts: ["localhost", "127.0.0.1"],
+      paths: ["/health/live", "/health/ready", "/health/startup", "/metrics"],
+      conn: {BlackboexWeb.PublicURL, :http?, []}
+    ]
+  ]
 
 # Do not print debug messages in production
 config :logger, level: :info

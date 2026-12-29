@@ -8,14 +8,10 @@ defmodule Blackboex.PlaygroundAgent.Prompts do
   execution model — different from the multi-file API generation prompts.
   """
 
+  alias Blackboex.Agents.UserPrompt
   alias Blackboex.LLM.PromptFragments
-  alias Blackboex.LLM.PromptSanitizer
 
   @type run_type :: :generate | :edit
-  @max_code_before 30_000
-  @max_history_chars 500
-  @max_message_chars 10_000
-
   @environment_rules """
   EXECUTION ENVIRONMENT (strict sandbox):
   - Elixir 1.15+ running with a 15s timeout and max 10MB heap
@@ -95,62 +91,9 @@ defmodule Blackboex.PlaygroundAgent.Prompts do
         ) ::
           String.t()
   def user_message(run_type, message, code_before, opts \\ []) do
-    history = Keyword.get(opts, :history, [])
-    history_block = render_history(history)
+    current =
+      if run_type == :edit, do: UserPrompt.current("code", "```", "elixir", code_before)
 
-    case run_type do
-      :generate ->
-        """
-        #{history_block}User request:
-        #{sanitize_message(message)}
-        """
-
-      :edit ->
-        current = PromptSanitizer.sanitize(code_before || "", max_chars: @max_code_before)
-
-        """
-        #{history_block}Current code:
-        ```elixir
-        #{current}
-        ```
-
-        User request:
-        #{sanitize_message(message)}
-        """
-    end
-  end
-
-  defp render_history([]), do: ""
-
-  defp render_history(history) do
-    lines =
-      history
-      |> Enum.map(fn
-        %{role: "user", content: c} -> "- User: #{sanitize_history(c)}"
-        %{role: "assistant", content: c} -> "- Assistant: #{sanitize_history(c)}"
-        _ -> nil
-      end)
-      |> Enum.reject(&is_nil/1)
-
-    case lines do
-      [] ->
-        ""
-
-      _ ->
-        wrapped =
-          PromptFragments.untrusted_data_wrapper(Enum.join(lines, "\n"), "conversation history")
-
-        "Conversation history (previous messages):\n" <> wrapped <> "\n"
-    end
-  end
-
-  defp sanitize_history(text) do
-    PromptSanitizer.sanitize(text, max_chars: @max_history_chars, truncation: :ellipsis)
-  end
-
-  defp sanitize_message(text) do
-    text
-    |> PromptSanitizer.sanitize(max_chars: @max_message_chars)
-    |> PromptFragments.untrusted_data_wrapper("user request")
+    UserPrompt.build(message, history: opts[:history], current: current)
   end
 end

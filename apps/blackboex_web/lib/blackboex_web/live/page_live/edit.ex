@@ -21,6 +21,7 @@ defmodule BlackboexWeb.PageLive.Edit do
   alias Blackboex.PageAgent
   alias Blackboex.Pages
   alias Blackboex.Plans
+  alias BlackboexWeb.Helpers.AgentChat
 
   @max_chat_messages 200
 
@@ -38,7 +39,7 @@ defmodule BlackboexWeb.PageLive.Edit do
          |> push_navigate(to: project_path(socket.assigns.current_scope, "/pages"))}
 
       page ->
-        pending_proposal = load_pending_proposal(page)
+        pending_proposal = AgentChat.pending_review(page)
         page = page_with_pending_payload(page, pending_proposal)
         chat_messages = load_chat_messages(page.id)
 
@@ -357,10 +358,10 @@ defmodule BlackboexWeb.PageLive.Edit do
 
   @impl true
   def handle_event("cancel_chat", _params, socket) do
-    case cancel_page_run(socket.assigns.current_run_id) do
+    case AgentChat.cancel_run(socket.assigns.current_run_id) do
       {:ok, _run} ->
-        cancel_chat_slow_timer(socket)
-        unsubscribe_run(socket.assigns.current_run_id)
+        AgentChat.cancel_slow_timer(socket)
+        AgentChat.unsubscribe_run(socket.assigns.current_run_id)
 
         {:noreply,
          socket
@@ -368,12 +369,12 @@ defmodule BlackboexWeb.PageLive.Edit do
          |> put_flash(:info, "Agent run canceled.")}
 
       {:error, :terminal_run} ->
-        cancel_chat_slow_timer(socket)
-        unsubscribe_run(socket.assigns.current_run_id)
+        AgentChat.cancel_slow_timer(socket)
+        AgentChat.unsubscribe_run(socket.assigns.current_run_id)
 
         {:noreply,
          socket
-         |> assign_finished_chat()
+         |> AgentChat.finish()
          |> put_flash(:info, "Agent run already finished.")}
 
       {:error, reason} ->
@@ -417,7 +418,7 @@ defmodule BlackboexWeb.PageLive.Edit do
         socket
       ) do
     if socket.assigns.current_run_id == run_id do
-      cancel_chat_slow_timer(socket)
+      AgentChat.cancel_slow_timer(socket)
 
       {:noreply,
        assign(socket,
@@ -444,12 +445,12 @@ defmodule BlackboexWeb.PageLive.Edit do
         socket
       ) do
     if socket.assigns.current_run_id == run_id do
-      cancel_chat_slow_timer(socket)
+      AgentChat.cancel_slow_timer(socket)
       project = socket.assigns.current_scope.project
       page = Pages.get_page(project.id, socket.assigns.page.id) || socket.assigns.page
       page = %{page | content: content}
       assistant_msg = %{role: "assistant", content: summary, run_id: run_id}
-      pending_proposal = completed_proposal(socket, result)
+      pending_proposal = AgentChat.completed_review(socket, result)
 
       {:noreply,
        assign(socket,
@@ -469,7 +470,7 @@ defmodule BlackboexWeb.PageLive.Edit do
   @impl true
   def handle_info({:agent_run_failed, %{reason: reason, run_id: run_id}}, socket) do
     if socket.assigns.current_run_id == run_id do
-      cancel_chat_slow_timer(socket)
+      AgentChat.cancel_slow_timer(socket)
       Logger.warning("PageAgent run #{run_id} failed: #{reason}")
       failure_msg = %{role: "system", content: "Agent failed. Try again."}
 
@@ -539,7 +540,7 @@ defmodule BlackboexWeb.PageLive.Edit do
         {:noreply,
          assign(socket,
            page: %{socket.assigns.page | content: content},
-           pending_proposal: proposal_to_review(proposal),
+           pending_proposal: AgentChat.review(proposal),
            save_status: :saved
          )}
 
@@ -571,53 +572,10 @@ defmodule BlackboexWeb.PageLive.Edit do
 
   defp event_to_message(_), do: []
 
-  defp load_pending_proposal(page) do
-    page
-    |> ArtifactProposals.list_pending_proposals()
-    |> List.first()
-    |> case do
-      nil -> nil
-      proposal -> proposal_to_review(proposal)
-    end
-  end
-
-  defp completed_proposal(socket, result) do
-    proposal_id = result[:proposal_id] || result["proposal_id"]
-
-    case proposal_id &&
-           ArtifactProposals.get_proposal(
-             socket.assigns.current_scope.organization.id,
-             proposal_id
-           ) do
-      %{status: "pending"} = proposal -> proposal_to_review(proposal)
-      _ -> nil
-    end
-  end
-
   defp page_with_pending_payload(page, nil), do: page
 
   defp page_with_pending_payload(page, proposal),
     do: %{page | content: proposal.payload["content"]}
-
-  defp proposal_to_review(proposal) do
-    %{
-      proposal_id: proposal.id,
-      summary: proposal.summary,
-      payload: proposal.payload
-    }
-  end
-
-  defp cancel_chat_slow_timer(%{assigns: %{chat_slow_timer: nil}}), do: :ok
-  defp cancel_chat_slow_timer(%{assigns: %{chat_slow_timer: ref}}), do: Process.cancel_timer(ref)
-
-  defp cancel_page_run(nil), do: {:error, :missing_run}
-
-  defp cancel_page_run(run_id) do
-    case AgentConversations.get_run(run_id) do
-      nil -> {:error, :missing_run}
-      run -> AgentConversations.cancel_run(run)
-    end
-  end
 
   defp assign_cancelled_chat(socket) do
     canceled_msg = %{role: "system", content: "Agent run canceled."}
@@ -629,19 +587,6 @@ defmodule BlackboexWeb.PageLive.Edit do
       current_stream: nil,
       chat_messages: cap_messages(socket.assigns.chat_messages ++ [canceled_msg])
     )
-  end
-
-  defp assign_finished_chat(socket) do
-    assign(socket,
-      chat_loading: false,
-      chat_slow_timer: nil,
-      current_run_id: nil,
-      current_stream: nil
-    )
-  end
-
-  defp unsubscribe_run(run_id) do
-    Phoenix.PubSub.unsubscribe(Blackboex.PubSub, Topics.run_topic(run_id))
   end
 
   defp dispatch_send_chat(socket, message) do

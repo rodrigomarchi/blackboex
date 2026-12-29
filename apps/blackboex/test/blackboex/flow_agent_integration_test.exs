@@ -24,28 +24,10 @@ defmodule Blackboex.FlowAgentIntegrationTest do
   alias Blackboex.FlowAgent
   alias Blackboex.Flows
   alias Blackboex.LLM.Usage
-  alias ReqLLM.StreamChunk
-  alias ReqLLM.StreamResponse
-  alias ReqLLM.StreamResponse.MetadataHandle
-
-  @minimal_flow %{
-    "version" => "1.0",
-    "nodes" => [
-      %{"id" => "n1", "type" => "start", "position" => %{"x" => 50, "y" => 250}, "data" => %{}},
-      %{"id" => "n2", "type" => "end", "position" => %{"x" => 250, "y" => 250}, "data" => %{}}
-    ],
-    "edges" => [
-      %{"id" => "e1", "source" => "n1", "source_port" => 0, "target" => "n2", "target_port" => 0}
-    ]
-  }
 
   @usage %{input_tokens: 10, output_tokens: 20, cost_cents: 4}
 
   setup :set_mox_global
-
-  setup do
-    :ok
-  end
 
   defp flow_subject(flow) do
     %{
@@ -83,18 +65,6 @@ defmodule Blackboex.FlowAgentIntegrationTest do
 
   defp session(run), do: %Session{run_id: run.id, adapter: FlowAdapter}
 
-  defp stream_response(content, usage) do
-    {:ok, metadata_handle} = MetadataHandle.start_link(fn -> %{usage: usage} end)
-
-    %StreamResponse{
-      stream: [StreamChunk.text(content)],
-      metadata_handle: metadata_handle,
-      cancel: fn -> :ok end,
-      model: nil,
-      context: nil
-    }
-  end
-
   describe "FlowAgent.start/3" do
     setup [:create_user_and_org]
 
@@ -115,7 +85,7 @@ defmodule Blackboex.FlowAgentIntegrationTest do
 
     test "picks edit when the flow already has a definition", %{user: user, org: org} do
       flow = flow_fixture(%{user: user, org: org})
-      {:ok, flow} = Flows.update_definition(flow, @minimal_flow)
+      {:ok, flow} = Flows.update_definition(flow, linear_definition())
       scope = %{user: %{id: user.id}, organization: %{id: org.id}}
 
       assert {:ok, %Oban.Job{args: args}} = FlowAgent.start(flow, scope, "add a delay")
@@ -175,7 +145,7 @@ defmodule Blackboex.FlowAgentIntegrationTest do
       flow = flow_fixture(%{user: user, org: org})
       scope = %{user: %{id: user.id}, organization: %{id: org.id}}
       test_pid = self()
-      canned = "~~~json\n#{Jason.encode!(@minimal_flow)}\n~~~\n\nSummary: initial draft"
+      canned = "~~~json\n#{Jason.encode!(linear_definition())}\n~~~\n\nSummary: initial draft"
 
       stub(Blackboex.LLM.ClientMock, :stream_text, fn _prompt, _opts ->
         send(test_pid, {:llm_reached, self()})
@@ -186,7 +156,7 @@ defmodule Blackboex.FlowAgentIntegrationTest do
           5_000 -> :ok
         end
 
-        {:ok, stream_response(canned, @usage)}
+        {:ok, stream_response_fixture(canned, @usage)}
       end)
 
       Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.subject_topic(:flow, flow.id))
@@ -244,13 +214,13 @@ defmodule Blackboex.FlowAgentIntegrationTest do
     test "explain result completes the run without touching flow.definition",
          %{user: user, org: org} do
       flow = flow_fixture(%{user: user, org: org})
-      {:ok, flow} = Flows.update_definition(flow, @minimal_flow)
+      {:ok, flow} = Flows.update_definition(flow, linear_definition())
       scope = %{user: %{id: user.id}, organization: %{id: org.id}}
 
       answer = "Answer: This flow starts and ends — it is a minimal passthrough."
 
       stub(Blackboex.LLM.ClientMock, :stream_text, fn _p, _o ->
-        {:ok, stream_response(answer, @usage)}
+        {:ok, stream_response_fixture(answer, @usage)}
       end)
 
       Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.subject_topic(:flow, flow.id))
@@ -268,7 +238,7 @@ defmodule Blackboex.FlowAgentIntegrationTest do
       assert got =~ "minimal passthrough"
 
       # The definition is unchanged — explain applies no artifact.
-      assert Flows.get_flow(org.id, flow.id).definition == @minimal_flow
+      assert Flows.get_flow(org.id, flow.id).definition == linear_definition()
 
       completed = AgentConversations.get_run!(run_id)
       assert completed.status == :completed
@@ -287,7 +257,7 @@ defmodule Blackboex.FlowAgentIntegrationTest do
       Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run.id))
 
       stub(Blackboex.LLM.ClientMock, :stream_text, fn _p, _o ->
-        {:ok, stream_response("", @usage)}
+        {:ok, stream_response_fixture("", @usage)}
       end)
 
       assert {:error, _reason} = ChainRunner.run_chain(session(run))
@@ -311,7 +281,7 @@ defmodule Blackboex.FlowAgentIntegrationTest do
       :ok =
         ChainRunner.handle_chain_success(session(run), %{
           kind: :edit,
-          definition: @minimal_flow,
+          definition: linear_definition(),
           summary: "changed",
           input_tokens: 1,
           output_tokens: 1,

@@ -8,6 +8,7 @@ defmodule Blackboex.Pages do
 
   alias Blackboex.Pages.Page
   alias Blackboex.Pages.PageQueries
+  alias Blackboex.Projects
   alias Blackboex.Repo
 
   @max_depth 5
@@ -20,7 +21,7 @@ defmodule Blackboex.Pages do
     org_id = attrs[:organization_id] || attrs["organization_id"]
     project_id = attrs[:project_id] || attrs["project_id"]
 
-    with :ok <- ensure_project_in_org(project_id, org_id) do
+    with :ok <- Projects.ensure_in_org(project_id, org_id) do
       attrs = auto_assign_position(attrs)
 
       %Page{}
@@ -144,18 +145,6 @@ defmodule Blackboex.Pages do
   end
 
   # ── Private ────────────────────────────────────────────────
-
-  defp ensure_project_in_org(nil, _org_id), do: :ok
-  defp ensure_project_in_org(_project_id, nil), do: :ok
-
-  defp ensure_project_in_org(project_id, org_id) do
-    query =
-      from p in Blackboex.Projects.Project,
-        where: p.id == ^project_id and p.organization_id == ^org_id,
-        select: 1
-
-    if Repo.exists?(query), do: :ok, else: {:error, :forbidden}
-  end
 
   defp auto_assign_position(attrs) do
     cond do

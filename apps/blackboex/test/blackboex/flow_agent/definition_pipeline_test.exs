@@ -5,45 +5,15 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
 
   alias Blackboex.FlowAgent.DefinitionPipeline
   alias Blackboex.LLM.Usage
-  alias ReqLLM.StreamChunk
-  alias ReqLLM.StreamResponse
-  alias ReqLLM.StreamResponse.MetadataHandle
 
   setup :set_mox_from_context
   setup :create_user_and_org
-
-  @minimal_flow %{
-    "version" => "1.0",
-    "nodes" => [
-      %{
-        "id" => "n1",
-        "type" => "start",
-        "position" => %{"x" => 50, "y" => 250},
-        "data" => %{}
-      },
-      %{
-        "id" => "n2",
-        "type" => "end",
-        "position" => %{"x" => 250, "y" => 250},
-        "data" => %{}
-      }
-    ],
-    "edges" => [
-      %{
-        "id" => "e1",
-        "source" => "n1",
-        "source_port" => 0,
-        "target" => "n2",
-        "target_port" => 0
-      }
-    ]
-  }
 
   defp fenced(flow), do: "~~~json\n#{Jason.encode!(flow)}\n~~~\n\nSummary: ready."
 
   defp stub_llm_generate(content, usage \\ %{input_tokens: 10, output_tokens: 20, cost_cents: 4}) do
     stub(Blackboex.LLM.ClientMock, :stream_text, fn _prompt, _opts ->
-      {:ok, stream_response(content, usage)}
+      {:ok, stream_response_fixture(content, usage)}
     end)
 
     stub(Blackboex.LLM.ClientMock, :generate_text, fn _prompt, _opts ->
@@ -51,24 +21,9 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
     end)
   end
 
-  defp stream_response(content, usage) do
-    {:ok, metadata_handle} =
-      MetadataHandle.start_link(fn ->
-        %{usage: usage}
-      end)
-
-    %StreamResponse{
-      stream: [StreamChunk.text(content)],
-      metadata_handle: metadata_handle,
-      cancel: fn -> :ok end,
-      model: nil,
-      context: nil
-    }
-  end
-
   describe "run/4 happy path — edit mode" do
     test "returns {:ok, %{kind: :edit, definition, summary}} when LLM yields valid JSON", ctx do
-      stub_llm_generate(fenced(@minimal_flow))
+      stub_llm_generate(fenced(linear_definition()))
 
       token_cb = fn _ -> :ok end
 
@@ -86,7 +41,7 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
                )
 
       assert result.kind == :edit
-      assert result.definition == @minimal_flow
+      assert result.definition == linear_definition()
       assert result.summary == "ready."
       assert result.input_tokens == 10
       assert result.output_tokens == 20

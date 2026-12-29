@@ -6,6 +6,8 @@ defmodule Blackboex.Organizations.Organization do
 
   import Ecto.Changeset
 
+  alias Blackboex.Slug
+
   @type t :: %__MODULE__{}
 
   @primary_key {:id, :binary_id, autogenerate: true}
@@ -26,39 +28,15 @@ defmodule Blackboex.Organizations.Organization do
     organization
     |> cast(attrs, [:name, :slug])
     |> validate_required([:name])
-    |> maybe_generate_slug()
-    |> validate_required([:slug])
-    |> validate_length(:slug, min: 1, max: 100)
-    |> validate_format(:slug, ~r/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/,
-      message:
-        "must contain only lowercase letters, numbers, and hyphens, and not start/end with a hyphen"
-    )
+    |> keep_slug()
+    |> Slug.put(:name)
     |> unique_constraint(:slug)
   end
 
-  defp maybe_generate_slug(%Ecto.Changeset{data: %__MODULE__{slug: slug}} = changeset)
-       when is_binary(slug) and slug != "" do
-    delete_change(changeset, :slug)
-  end
+  # The slug is in the URLs that people saved, so it never changes
+  defp keep_slug(%Ecto.Changeset{data: %__MODULE__{slug: slug}} = changeset)
+       when is_binary(slug) and slug != "",
+       do: delete_change(changeset, :slug)
 
-  defp maybe_generate_slug(changeset) do
-    case get_change(changeset, :slug) do
-      nil ->
-        case get_change(changeset, :name) do
-          nil -> changeset
-          name -> put_change(changeset, :slug, slugify(name))
-        end
-
-      _slug ->
-        changeset
-    end
-  end
-
-  defp slugify(name) do
-    name
-    |> String.downcase()
-    |> String.replace(~r/[^a-z0-9\s-]/, "")
-    |> String.replace(~r/[\s]+/, "-")
-    |> String.trim("-")
-  end
+  defp keep_slug(changeset), do: changeset
 end

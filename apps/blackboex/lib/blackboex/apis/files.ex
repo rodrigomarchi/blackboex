@@ -156,13 +156,13 @@ defmodule Blackboex.Apis.Files do
   end
 
   @doc """
-  Infers file type from path prefix.
+  The type of a file, from its path.
   """
   @spec infer_file_type(String.t()) :: String.t()
   def infer_file_type(path) when is_binary(path) do
     cond do
       String.starts_with?(path, "/test") -> "test"
-      String.starts_with?(path, "/src") -> "source"
+      String.ends_with?(path, ".md") -> "doc"
       true -> "source"
     end
   end

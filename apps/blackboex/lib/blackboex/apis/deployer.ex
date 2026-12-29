@@ -8,6 +8,7 @@ defmodule Blackboex.Apis.Deployer do
 
   alias Blackboex.Apis
   alias Blackboex.Apis.Api
+  alias Blackboex.Apis.Files
   alias Blackboex.Apis.Registry
   alias Blackboex.CodeGen.Compiler
   alias Blackboex.Organizations.Organization
@@ -47,7 +48,7 @@ defmodule Blackboex.Apis.Deployer do
       {:ok, version} ->
         source_files =
           version.file_snapshots
-          |> Enum.filter(&(infer_file_type(&1) == "source"))
+          |> Enum.filter(&(Files.infer_file_type(&1["path"] || &1[:path] || "") == "source"))
           |> Enum.map(&%{path: &1["path"] || &1[:path], content: &1["content"] || &1[:content]})
 
         case Compiler.compile_files(api, source_files) do
@@ -70,11 +71,6 @@ defmodule Blackboex.Apis.Deployer do
       {:error, _} = error ->
         error
     end
-  end
-
-  defp infer_file_type(snapshot) do
-    path = snapshot["path"] || snapshot[:path] || ""
-    if String.starts_with?(path, "/test"), do: "test", else: "source"
   end
 
   defp smoke_test(module, api) do

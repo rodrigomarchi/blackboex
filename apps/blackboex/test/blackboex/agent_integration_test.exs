@@ -29,6 +29,15 @@ defmodule Blackboex.AgentIntegrationTest do
   alias Blackboex.Apis
   alias Blackboex.ArtifactProposals
 
+  @edit_result %{
+    summary: "edited",
+    code: "def handle(p), do: p",
+    files: [%{path: "/src/handler.ex", content: "def handle(p), do: p", file_type: "source"}],
+    input_tokens: 1,
+    output_tokens: 1,
+    cost_cents: 0
+  }
+
   setup :set_mox_global
 
   setup do
@@ -202,16 +211,7 @@ defmodule Blackboex.AgentIntegrationTest do
       Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run.id))
 
       :ok =
-        ChainRunner.handle_chain_success(session(run), %{
-          summary: "edited",
-          code: "def handle(p), do: p",
-          files: [
-            %{path: "/src/handler.ex", content: "def handle(p), do: p", file_type: "source"}
-          ],
-          input_tokens: 1,
-          output_tokens: 1,
-          cost_cents: 0
-        })
+        ChainRunner.handle_chain_success(session(run), @edit_result)
 
       assert AgentConversations.get_run!(run.id).status == :cancelled
       assert ArtifactProposals.list_pending_proposals(api) == []
@@ -231,16 +231,7 @@ defmodule Blackboex.AgentIntegrationTest do
       Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run.id))
 
       :ok =
-        ChainRunner.handle_chain_success(session(run), %{
-          summary: "edited",
-          code: "def handle(p), do: p",
-          files: [
-            %{path: "/src/handler.ex", content: "def handle(p), do: p", file_type: "source"}
-          ],
-          input_tokens: 1,
-          output_tokens: 1,
-          cost_cents: 0
-        })
+        ChainRunner.handle_chain_success(session(run), @edit_result)
 
       proposal = ArtifactProposals.get_proposal_by_run(org.id, run.id)
       assert proposal.validation_metadata["compilation"] == "pass"

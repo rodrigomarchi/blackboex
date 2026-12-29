@@ -12,6 +12,7 @@ defmodule Blackboex.Playgrounds.Executor do
   """
 
   alias Blackboex.CodeGen.ASTValidator
+  alias Blackboex.CodeGen.UserCode
 
   @max_heap_size 10_485_760
   @timeout 15_000
@@ -95,10 +96,7 @@ defmodule Blackboex.Playgrounds.Executor do
             original_gl = Process.group_leader()
             Process.group_leader(self(), string_io)
 
-            # `env: env_map` is a binding (2nd arg is the bindings list). Pass
-            # an explicit __ENV__ to make the positional form unambiguous and
-            # prevent accidental reinterpretation as a `Macro.Env` option bag.
-            {result, _bindings} = Code.eval_quoted(ast, [env: env_map], __ENV__)
+            result = UserCode.eval(ast, [env: env_map], __ENV__)
 
             Process.group_leader(self(), original_gl)
             {_input, io_output} = StringIO.contents(string_io)

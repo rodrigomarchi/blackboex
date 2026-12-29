@@ -34,6 +34,14 @@ defmodule Blackboex.LLM.Operation do
           required(:user_id) => integer() | String.t()
         }
 
+  @missing %{
+    project_id: :missing_project_id,
+    organization_id: :missing_organization_id,
+    user_id: :missing_user_id,
+    model: :missing_model,
+    provider: :missing_provider
+  }
+
   @internal_opts [
     :api_id,
     :client,
@@ -148,8 +156,7 @@ defmodule Blackboex.LLM.Operation do
   @spec required_opt(keyword(), atom()) :: {:ok, term()} | {:error, atom()}
   defp required_opt(opts, key) do
     case Keyword.get(opts, key) do
-      nil -> {:error, :"missing_#{key}"}
-      "" -> {:error, :"missing_#{key}"}
+      value when value in [nil, ""] -> {:error, Map.fetch!(@missing, key)}
       value -> {:ok, value}
     end
   end

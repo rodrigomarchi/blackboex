@@ -8,7 +8,7 @@ defmodule Blackboex.CodeGen.ModuleBuilder do
 
   alias Blackboex.CodeGen.HandlerRuntime
 
-  @spec build_module(atom(), String.t(), atom()) :: {:ok, String.t()}
+  @spec build_module(String.t(), String.t(), atom()) :: {:ok, String.t()}
   def build_module(module_name, handler_code, template_type) do
     code = build_template(module_name, handler_code, template_type)
     {:ok, HandlerRuntime.with_import(code)}
@@ -20,7 +20,7 @@ defmodule Blackboex.CodeGen.ModuleBuilder do
   Helper modules are prepended before the main module. Aliases for each helper
   are injected into the handler module so user code can reference them by short name.
   """
-  @spec build_module_with_helpers(atom(), String.t(), atom(), [String.t()], [String.t()]) ::
+  @spec build_module_with_helpers(String.t(), String.t(), atom(), [String.t()], [String.t()]) ::
           {:ok, String.t()}
   def build_module_with_helpers(
         module_name,
@@ -31,7 +31,7 @@ defmodule Blackboex.CodeGen.ModuleBuilder do
       ) do
     alias_block =
       helper_module_names
-      |> Enum.map(fn name -> "  alias #{inspect(module_name)}.#{name}" end)
+      |> Enum.map(fn name -> "  alias #{module_name}.#{name}" end)
       |> Enum.join("\n")
 
     handler_with_aliases =
@@ -57,7 +57,7 @@ defmodule Blackboex.CodeGen.ModuleBuilder do
 
   defp build_template(module_name, handler_code, :computation) do
     """
-    defmodule #{inspect(module_name)} do
+    defmodule #{module_name} do
       use Plug.Router
 
       plug :match
@@ -98,7 +98,7 @@ defmodule Blackboex.CodeGen.ModuleBuilder do
 
   defp build_template(module_name, handler_code, :crud) do
     """
-    defmodule #{inspect(module_name)} do
+    defmodule #{module_name} do
       use Plug.Router
 
       plug :match
@@ -168,7 +168,7 @@ defmodule Blackboex.CodeGen.ModuleBuilder do
 
   defp build_template(module_name, handler_code, :webhook) do
     """
-    defmodule #{inspect(module_name)} do
+    defmodule #{module_name} do
       use Plug.Router
 
       plug :match

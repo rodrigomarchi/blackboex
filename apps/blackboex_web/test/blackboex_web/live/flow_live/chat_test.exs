@@ -367,27 +367,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
 
       :timer.sleep(50)
 
-      new_definition = %{
-        "version" => "1.0",
-        "nodes" => [
-          %{
-            "id" => "n1",
-            "type" => "start",
-            "position" => %{"x" => 50, "y" => 250},
-            "data" => %{}
-          },
-          %{"id" => "n2", "type" => "end", "position" => %{"x" => 250, "y" => 250}, "data" => %{}}
-        ],
-        "edges" => [
-          %{
-            "id" => "e1",
-            "source" => "n1",
-            "source_port" => 0,
-            "target" => "n2",
-            "target_port" => 0
-          }
-        ]
-      }
+      new_definition = linear_definition()
 
       Phoenix.PubSub.broadcast(
         Blackboex.PubSub,

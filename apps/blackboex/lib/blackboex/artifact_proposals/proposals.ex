@@ -10,6 +10,7 @@ defmodule Blackboex.ArtifactProposals.Proposals do
 
   alias Blackboex.AgentConversations
   alias Blackboex.AgentConversations.AgentRun
+  alias Blackboex.Agents.Subject
   alias Blackboex.Apis
   alias Blackboex.Apis.Api
   alias Blackboex.Apis.Registry
@@ -33,7 +34,7 @@ defmodule Blackboex.ArtifactProposals.Proposals do
     param_schema
   )a
 
-  @subject_types [:api, :flow, :page, :playground]
+  @subject_types Subject.types()
 
   @type subject :: Api.t() | Flow.t() | Page.t() | Playground.t()
   @type proposal_error ::
@@ -62,7 +63,7 @@ defmodule Blackboex.ArtifactProposals.Proposals do
         organization_id: meta.organization_id,
         project_id: meta.project_id
       })
-      |> put_subject_fk(meta.type, meta.id)
+      |> Subject.put_foreign_key(meta.type, meta.id)
 
     with :ok <- ensure_run_scope(meta, attrs.run_id) do
       %ArtifactProposal{}
@@ -520,7 +521,7 @@ defmodule Blackboex.ArtifactProposals.Proposals do
       %{
         "path" => path,
         "content" => file[:content] || file["content"] || "",
-        "file_type" => file[:file_type] || file["file_type"] || infer_file_type(path)
+        "file_type" => file[:file_type] || file["file_type"] || Apis.infer_file_type(path || "")
       }
     end)
   end
@@ -534,22 +535,12 @@ defmodule Blackboex.ArtifactProposals.Proposals do
       %{
         path: path,
         content: file[:content] || file["content"] || "",
-        file_type: file[:file_type] || file["file_type"] || infer_file_type(path)
+        file_type: file[:file_type] || file["file_type"] || Apis.infer_file_type(path || "")
       }
     end)
   end
 
   defp normalize_files(_files), do: []
-
-  defp infer_file_type(path) when is_binary(path) do
-    cond do
-      String.starts_with?(path, "/test") -> "test"
-      String.ends_with?(path, ".md") -> "doc"
-      true -> "source"
-    end
-  end
-
-  defp infer_file_type(_path), do: "source"
 
   defp safe_api_attrs(attrs) when is_map(attrs) do
     Enum.reduce(@safe_api_attrs, %{}, fn key, acc ->
@@ -562,17 +553,8 @@ defmodule Blackboex.ArtifactProposals.Proposals do
 
   defp safe_api_attrs(_attrs), do: %{}
 
-  defp payload_value(%ArtifactProposal{payload: payload}, key) do
-    Map.get(payload, key) || Map.get(payload, payload_atom_key(key))
-  end
-
-  defp payload_atom_key("api_attrs"), do: :api_attrs
-  defp payload_atom_key("code_before"), do: :code_before
-  defp payload_atom_key("code"), do: :code
-  defp payload_atom_key("content"), do: :content
-  defp payload_atom_key("definition"), do: :definition
-  defp payload_atom_key("files"), do: :files
-  defp payload_atom_key(_key), do: nil
+  defp payload_value(%ArtifactProposal{payload: payload}, key),
+    do: ArtifactProposal.payload_value(payload, key)
 
   defp compilation_status(%{"compilation" => "pass"}), do: "success"
   defp compilation_status(%{compilation: "pass"}), do: "success"
@@ -626,11 +608,6 @@ defmodule Blackboex.ArtifactProposals.Proposals do
       project_id: playground.project_id
     }
   end
-
-  defp put_subject_fk(attrs, :api, id), do: Map.put(attrs, :api_id, id)
-  defp put_subject_fk(attrs, :flow, id), do: Map.put(attrs, :flow_id, id)
-  defp put_subject_fk(attrs, :page, id), do: Map.put(attrs, :page_id, id)
-  defp put_subject_fk(attrs, :playground, id), do: Map.put(attrs, :playground_id, id)
 
   defp ensure_run_scope(_meta, nil), do: :ok
 

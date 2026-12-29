@@ -36,6 +36,8 @@ defmodule Blackboex.Samples.FlowTemplates.SubFlowOrchestrator do
           → Port 1 (failed): Payment Failed (elixir_code) → Fail (Payment Validation)
   """
 
+  import Blackboex.Samples.FlowTemplates.Builder
+
   @doc "Returns the Sub-flow Orchestrator flow template definition."
   @spec template() :: map()
   def template do
@@ -52,352 +54,187 @@ defmodule Blackboex.Samples.FlowTemplates.SubFlowOrchestrator do
 
   @doc false
   @spec definition() :: map()
-  def definition do
-    %{"version" => "1.0", "nodes" => nodes(), "edges" => edges()}
-  end
+  def definition, do: definition(nodes(), edges(connections()))
 
   defp nodes do
     [
       # ── n1: Start ──
-      %{
-        "id" => "n1",
-        "type" => "start",
-        "position" => %{"x" => 50, "y" => 250},
-        "data" => %{
-          "name" => "Start",
-          "execution_mode" => "sync",
-          "timeout" => 30_000,
-          "payload_schema" => [
-            %{
-              "name" => "order_id",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{"min_length" => 1}
-            },
-            %{
-              "name" => "customer_id",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "items",
-              "type" => "array",
-              "required" => true,
-              "constraints" => %{"item_type" => "object"}
-            },
-            %{
-              "name" => "total_amount",
-              "type" => "integer",
-              "required" => true,
-              "constraints" => %{}
-            }
-          ],
-          "state_schema" => [
-            %{
-              "name" => "payment_valid",
-              "type" => "boolean",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => false
-            },
-            %{
-              "name" => "inventory_available",
-              "type" => "boolean",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => false
-            },
-            %{
-              "name" => "order_status",
-              "type" => "string",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => "pending"
-            },
-            %{
-              "name" => "payment_result",
-              "type" => "object",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => %{}
-            },
-            %{
-              "name" => "inventory_result",
-              "type" => "object",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => %{}
-            }
-          ]
-        }
-      },
+      node("n1", "start", {50, 250}, %{
+        "name" => "Start",
+        "execution_mode" => "sync",
+        "timeout" => 30_000,
+        "payload_schema" => [
+          field("order_id", "string", true, %{"min_length" => 1}),
+          field("customer_id", "string", true),
+          field("items", "array", true, %{"item_type" => "object"}),
+          field("total_amount", "integer", true)
+        ],
+        "state_schema" => [
+          variable("payment_valid", "boolean", false),
+          variable("inventory_available", "boolean", false),
+          variable("order_status", "string", "pending"),
+          variable("payment_result", "object", %{}),
+          variable("inventory_result", "object", %{})
+        ]
+      }),
 
       # ── n2: Invoke: Validate Payment (Sub-flow simulation) ──
       # In production: replace with sub_flow node pointing to "payment_validator" flow.
       # The child flow would receive: customer_id, amount → returns: valid (bool), reason (str)
-      %{
-        "id" => "n2",
-        "type" => "elixir_code",
-        "position" => %{"x" => 270, "y" => 250},
-        "data" => %{
-          "name" => "Invoke: Validate Payment (Sub-flow)",
-          "code" => ~S"""
-          # Simulates: sub_flow "payment_validator"
-          # Child flow input: customer_id, amount
-          # Child flow output: valid, reason
-          valid = input["total_amount"] > 0 and input["customer_id"] != nil and
-                  input["customer_id"] != ""
+      node("n2", "elixir_code", {270, 250}, %{
+        "name" => "Invoke: Validate Payment (Sub-flow)",
+        "code" => ~S"""
+        # Simulates: sub_flow "payment_validator"
+        # Child flow input: customer_id, amount
+        # Child flow output: valid, reason
+        valid = input["total_amount"] > 0 and input["customer_id"] != nil and
+                input["customer_id"] != ""
 
-          payment_result = %{
-            "valid" => valid,
-            "reason" => if(valid, do: "Payment authorized", else: "Invalid amount or customer"),
-            "provider" => "stripe",
-            "simulated" => true
-          }
-
-          new_state =
-            state
-            |> Map.put("payment_valid", valid)
-            |> Map.put("payment_result", payment_result)
-
-          {input, new_state}
-          """
+        payment_result = %{
+          "valid" => valid,
+          "reason" => if(valid, do: "Payment authorized", else: "Invalid amount or customer"),
+          "provider" => "stripe",
+          "simulated" => true
         }
-      },
+
+        new_state =
+          state
+          |> Map.put("payment_valid", valid)
+          |> Map.put("payment_result", payment_result)
+
+        {input, new_state}
+        """
+      }),
 
       # ── n3: Payment Valid? ──
-      %{
-        "id" => "n3",
-        "type" => "condition",
-        "position" => %{"x" => 490, "y" => 250},
-        "data" => %{
-          "name" => "Payment Valid?",
-          "expression" => ~S"""
-          if state["payment_valid"] == true, do: 0, else: 1
-          """,
-          "branch_labels" => %{"0" => "Valid", "1" => "Failed"}
-        }
-      },
+      node("n3", "condition", {490, 250}, %{
+        "name" => "Payment Valid?",
+        "expression" => ~S"""
+        if state["payment_valid"] == true, do: 0, else: 1
+        """,
+        "branch_labels" => %{"0" => "Valid", "1" => "Failed"}
+      }),
 
       # ── n4: Invoke: Check Inventory (Sub-flow simulation) ──
       # In production: replace with sub_flow node pointing to "inventory_checker" flow.
       # The child flow would receive: items → returns: available (bool), shortage_items (list)
-      %{
-        "id" => "n4",
-        "type" => "elixir_code",
-        "position" => %{"x" => 710, "y" => 150},
-        "data" => %{
-          "name" => "Invoke: Check Inventory (Sub-flow)",
-          "code" => ~S"""
-          # Simulates: sub_flow "inventory_checker"
-          # Child flow input: items
-          # Child flow output: available, shortage_items
-          items = input["items"] || []
-          available = length(items) > 0
+      node("n4", "elixir_code", {710, 150}, %{
+        "name" => "Invoke: Check Inventory (Sub-flow)",
+        "code" => ~S"""
+        # Simulates: sub_flow "inventory_checker"
+        # Child flow input: items
+        # Child flow output: available, shortage_items
+        items = input["items"] || []
+        available = length(items) > 0
 
-          inventory_result = %{
-            "available" => available,
-            "shortage_items" => if(available, do: [], else: ["no_items"]),
-            "warehouse" => "wh-us-east-1",
-            "simulated" => true
-          }
-
-          new_state =
-            state
-            |> Map.put("inventory_available", available)
-            |> Map.put("inventory_result", inventory_result)
-
-          {input, new_state}
-          """
+        inventory_result = %{
+          "available" => available,
+          "shortage_items" => if(available, do: [], else: ["no_items"]),
+          "warehouse" => "wh-us-east-1",
+          "simulated" => true
         }
-      },
+
+        new_state =
+          state
+          |> Map.put("inventory_available", available)
+          |> Map.put("inventory_result", inventory_result)
+
+        {input, new_state}
+        """
+      }),
 
       # ── n5: Inventory Available? ──
-      %{
-        "id" => "n5",
-        "type" => "condition",
-        "position" => %{"x" => 930, "y" => 150},
-        "data" => %{
-          "name" => "Inventory Available?",
-          "expression" => ~S"""
-          if state["inventory_available"] == true, do: 0, else: 1
-          """,
-          "branch_labels" => %{"0" => "Available", "1" => "Hold"}
-        }
-      },
+      node("n5", "condition", {930, 150}, %{
+        "name" => "Inventory Available?",
+        "expression" => ~S"""
+        if state["inventory_available"] == true, do: 0, else: 1
+        """,
+        "branch_labels" => %{"0" => "Available", "1" => "Hold"}
+      }),
 
       # ── n6: Aggregate Results ──
-      %{
-        "id" => "n6",
-        "type" => "elixir_code",
-        "position" => %{"x" => 1150, "y" => 80},
-        "data" => %{
-          "name" => "Aggregate Results",
-          "code" => ~S"""
-          new_state = Map.put(state, "order_status", "confirmed")
-          {input, new_state}
-          """
-        }
-      },
+      node("n6", "elixir_code", {1150, 80}, %{
+        "name" => "Aggregate Results",
+        "code" => ~S"""
+        new_state = Map.put(state, "order_status", "confirmed")
+        {input, new_state}
+        """
+      }),
 
       # ── n7: End (Order Confirmed) ──
-      %{
-        "id" => "n7",
-        "type" => "end",
-        "position" => %{"x" => 1370, "y" => 80},
-        "data" => %{
-          "name" => "End (Order Confirmed)",
-          "response_schema" => [
-            %{
-              "name" => "order_status",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "payment_valid",
-              "type" => "boolean",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "inventory_available",
-              "type" => "boolean",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "payment_result",
-              "type" => "object",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "inventory_result",
-              "type" => "object",
-              "required" => true,
-              "constraints" => %{}
-            }
-          ],
-          "response_mapping" => [
-            %{"response_field" => "order_status", "state_variable" => "order_status"},
-            %{"response_field" => "payment_valid", "state_variable" => "payment_valid"},
-            %{
-              "response_field" => "inventory_available",
-              "state_variable" => "inventory_available"
-            },
-            %{"response_field" => "payment_result", "state_variable" => "payment_result"},
-            %{"response_field" => "inventory_result", "state_variable" => "inventory_result"}
-          ]
-        }
-      },
+      node("n7", "end", {1370, 80}, %{
+        "name" => "End (Order Confirmed)",
+        "response_schema" => [
+          field("order_status", "string", true),
+          field("payment_valid", "boolean", true),
+          field("inventory_available", "boolean", true),
+          field("payment_result", "object", true),
+          field("inventory_result", "object", true)
+        ],
+        "response_mapping" => [
+          mapping("order_status"),
+          mapping("payment_valid"),
+          mapping("inventory_available"),
+          mapping("payment_result"),
+          mapping("inventory_result")
+        ]
+      }),
 
       # ── n8: Inventory Unavailable ──
-      %{
-        "id" => "n8",
-        "type" => "elixir_code",
-        "position" => %{"x" => 1150, "y" => 230},
-        "data" => %{
-          "name" => "Inventory Unavailable",
-          "code" => ~S"""
-          {input, Map.put(state, "order_status", "inventory_hold")}
-          """
-        }
-      },
+      node("n8", "elixir_code", {1150, 230}, %{
+        "name" => "Inventory Unavailable",
+        "code" => ~S"""
+        {input, Map.put(state, "order_status", "inventory_hold")}
+        """
+      }),
 
       # ── n9: End (Inventory Hold) ──
-      %{
-        "id" => "n9",
-        "type" => "end",
-        "position" => %{"x" => 1370, "y" => 230},
-        "data" => %{
-          "name" => "End (Inventory Hold)",
-          "response_schema" => [
-            %{
-              "name" => "order_status",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "payment_valid",
-              "type" => "boolean",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "inventory_available",
-              "type" => "boolean",
-              "required" => true,
-              "constraints" => %{}
-            }
-          ],
-          "response_mapping" => [
-            %{"response_field" => "order_status", "state_variable" => "order_status"},
-            %{"response_field" => "payment_valid", "state_variable" => "payment_valid"},
-            %{
-              "response_field" => "inventory_available",
-              "state_variable" => "inventory_available"
-            }
-          ]
-        }
-      },
+      node("n9", "end", {1370, 230}, %{
+        "name" => "End (Inventory Hold)",
+        "response_schema" => [
+          field("order_status", "string", true),
+          field("payment_valid", "boolean", true),
+          field("inventory_available", "boolean", true)
+        ],
+        "response_mapping" => [
+          mapping("order_status"),
+          mapping("payment_valid"),
+          mapping("inventory_available")
+        ]
+      }),
 
       # ── n10: Payment Failed ──
-      %{
-        "id" => "n10",
-        "type" => "elixir_code",
-        "position" => %{"x" => 710, "y" => 380},
-        "data" => %{
-          "name" => "Payment Failed",
-          "code" => ~S"""
-          {input, Map.put(state, "order_status", "payment_failed")}
-          """
-        }
-      },
+      node("n10", "elixir_code", {710, 380}, %{
+        "name" => "Payment Failed",
+        "code" => ~S"""
+        {input, Map.put(state, "order_status", "payment_failed")}
+        """
+      }),
 
       # ── n11: Fail (Payment Validation) ──
-      %{
-        "id" => "n11",
-        "type" => "fail",
-        "position" => %{"x" => 930, "y" => 380},
-        "data" => %{
-          "name" => "Payment Validation Failed",
-          "message" => ~S|"Payment validation failed for order #{input["order_id"]}"|
-        }
-      }
+      node("n11", "fail", {930, 380}, %{
+        "name" => "Payment Validation Failed",
+        "message" => ~S|"Payment validation failed for order #{input["order_id"]}"|
+      })
     ]
   end
 
-  defp edges do
+  defp connections do
     [
-      %{"id" => "e1", "source" => "n1", "source_port" => 0, "target" => "n2", "target_port" => 0},
-      %{"id" => "e2", "source" => "n2", "source_port" => 0, "target" => "n3", "target_port" => 0},
+      {"n1", "n2"},
+      {"n2", "n3"},
       # Payment valid → check inventory
-      %{"id" => "e3", "source" => "n3", "source_port" => 0, "target" => "n4", "target_port" => 0},
-      %{"id" => "e4", "source" => "n4", "source_port" => 0, "target" => "n5", "target_port" => 0},
+      {"n3", "n4"},
+      {"n4", "n5"},
       # Inventory available → confirmed
-      %{"id" => "e5", "source" => "n5", "source_port" => 0, "target" => "n6", "target_port" => 0},
-      %{"id" => "e6", "source" => "n6", "source_port" => 0, "target" => "n7", "target_port" => 0},
+      {"n5", "n6"},
+      {"n6", "n7"},
       # Inventory hold
-      %{"id" => "e7", "source" => "n5", "source_port" => 1, "target" => "n8", "target_port" => 0},
-      %{"id" => "e8", "source" => "n8", "source_port" => 0, "target" => "n9", "target_port" => 0},
+      {"n5", 1, "n8"},
+      {"n8", "n9"},
       # Payment failed
-      %{
-        "id" => "e9",
-        "source" => "n3",
-        "source_port" => 1,
-        "target" => "n10",
-        "target_port" => 0
-      },
-      %{
-        "id" => "e10",
-        "source" => "n10",
-        "source_port" => 0,
-        "target" => "n11",
-        "target_port" => 0
-      }
+      {"n3", 1, "n10"},
+      {"n10", "n11"}
     ]
   end
 end

@@ -2,6 +2,9 @@
   "name": "blackboex-assets",
   "version": "1.0.0",
   "type": "commonjs",
+  "scarfSettings": {
+    "enabled": false
+  },
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
@@ -58,6 +61,7 @@
     "codemirror-lang-elixir": "^4.0.1",
     "lowlight": "^3.3.0",
     "mermaid": "^13.0.0",
+    "swagger-ui-dist": "^5.36.0",
     "tiptap-markdown": "^0.8.10"
   },
   "overrides": {

@@ -10,18 +10,7 @@ defmodule Blackboex.LLMTest do
   describe "record_usage/1" do
     test "records LLM usage", %{user: user, org: org} do
       assert {:ok, usage} =
-               LLM.record_usage(%{
-                 user_id: user.id,
-                 organization_id: org.id,
-                 project_id: Blackboex.Projects.get_default_project(org.id).id,
-                 provider: "anthropic",
-                 model: "anthropic:claude-sonnet-5-6",
-                 input_tokens: 100,
-                 output_tokens: 200,
-                 cost_cents: 5,
-                 operation: "code_generation",
-                 duration_ms: 1500
-               })
+               LLM.record_usage(usage_attrs(%{user: user, org: org}))
 
       assert usage.provider == "anthropic"
       assert usage.input_tokens == 100

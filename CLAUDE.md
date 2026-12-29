@@ -18,7 +18,9 @@ NEVER commit unless the user explicitly asks for it. Always wait for an instruct
 make setup                     # First-time setup (docker + deps + db)
 make server                    # Dev server (localhost:4010)
 make test                      # Full test suite
-make lint                      # All static analysis (format + credo + dialyzer + js + inline-styles + bundle)
+make lint                      # All static analysis (format + credo + duplication + security + dialyzer + js + inline-styles + bundle)
+make lint.dup                  # Duplicated Elixir code, tests included (ExDNA)
+make lint.security             # Security problems (Sobelow), fails from medium confidence
 make lint.styles               # Enforce inline-style allowlist (no stray static style= attrs)
 make audit.styles              # Advisory: report hardcoded styles worth moving to CSS/Tailwind
 make lint.bundle               # Enforce frontend JS bundle size budgets (gzip)
@@ -43,7 +45,7 @@ make db.gen.migration NAME=x   # Generate migration
 make db.reset                  # Drop + create + migrate + seed
 
 # CI + Deploy (matches retro_hex_chat pattern; see Deployment section below)
-make ci                        # Parallel CI: compile + lint + credo + tests + dialyzer
+make ci                        # Parallel CI: compile + lint + credo + duplication + security + tests + dialyzer
 make ci.quick                  # CI without dialyzer
 make deploy REF=main           # CI gate + parallel deploy to sun + moon
 make deploy.sun  REF=main      # CI gate + deploy to production only
@@ -71,7 +73,8 @@ setting is required, and that must stay true: a new setting needs a default that
 
 - `docker-compose.dev.yml` is only for the dev/test databases (`make docker.up`)
 - `rel/env.sh.eex` generates `SECRET_KEY_BASE`, `CLOAK_KEY` and the release cookie once, in `/data`
-- `APP_URL` is the public URL. `BlackboexWeb.Plugs.ForceSSL` acts only when it is https
+- `APP_URL` is the public URL. `force_ssl` (`config/prod.exs`) acts only when it is https,
+  through `BlackboexWeb.PublicUrl.http?/1`
 - Email is optional (`SMTP_HOST`). Any flow that sends a link must also work without it
 - `.env.example` lists every setting
 
@@ -219,17 +222,17 @@ Every schema that needs to be inserted in a test MUST use a fixture function —
 | Module | Functions | Schemas |
 |--------|-----------|---------|
 | `AccountsFixtures` | `user_fixture/1`, `unconfirmed_user_fixture/1`, `user_scope_fixture/0,1` | User |
-| `OrganizationsFixtures` | `org_fixture/1`, `user_and_org_fixture/1`, `org_member_fixture/1`, `create_user_and_org/1`, `create_org/1` | Organization, Membership |
+| `OrganizationsFixtures` | `org_fixture/1`, `user_and_org_fixture/1`, `owner_fixture/1`, `org_member_fixture/1`, `create_user_and_org/1`, `create_org/1` | Organization, Membership |
 | `OrgInvitationsFixtures` | `org_invitation_fixture/1`, `expired_org_invitation_fixture/1` | Invitation |
 | `InstanceSettingsFixtures` | `instance_setting_fixture/0` | InstanceSetting |
 | `ProjectsFixtures` | `project_fixture/1`, `project_membership_fixture/1`, `create_project/1` | Project, ProjectMembership |
 | `ApisFixtures` | `api_fixture/1`, `api_key_fixture/2`, `invocation_log_fixture/1`, `metric_rollup_fixture/1`, `create_api/1`, `create_org_and_api/1` | Api, ApiKey, InvocationLog, MetricRollup |
-| `ApiFilesFixtures` | `api_file_fixture/1`, `default_files_fixture/2`, `latest_revision/1` | ApiFile, ApiFileRevision |
-| `FlowsFixtures` | `flow_fixture/1`, `flow_from_template_fixture/1`, `create_flow/1`, `create_org_and_flow/1` | Flow |
+| `ApiFilesFixtures` | `api_file_fixture/1`, `default_files_fixture/2`, `source_files_with_helpers/0`, `latest_revision/1` | ApiFile, ApiFileRevision |
+| `FlowsFixtures` | `flow_fixture/1`, `flow_from_template_fixture/1`, `active_flow_fixture/1`, `linear_definition/2`, `set_definition!/2`, `create_flow/1`, `create_org_and_flow/1` | Flow |
 | `FlowExecutionsFixtures` | `flow_execution_fixture/1`, `node_execution_fixture/1` | FlowExecution, NodeExecution |
 | `ProjectEnvVarsFixtures` | `project_env_var_fixture/1` | ProjectEnvVar |
 | `LlmIntegrationsFixtures` | `llm_integration_fixture/1` | LLM.Integrations.Integration |
-| `LlmFixtures` | `llm_usage_fixture/1` | LLM.Usage |
+| `LlmFixtures` | `llm_usage_fixture/1`, `usage_attrs/1`, `stream_response_fixture/2` | LLM.Usage |
 | `PagesFixtures` | `page_fixture/1`, `create_page/1`, `create_page_tree/1` | Page |
 | `PlaygroundsFixtures` | `playground_fixture/1`, `create_playground/1` | Playground |
 | `PlaygroundExecutionsFixtures` | `execution_fixture/1` | PlaygroundExecution |
@@ -237,6 +240,9 @@ Every schema that needs to be inserted in a test MUST use a fixture function —
 | `PlansFixtures` | `plan_fixture/1`, `plan_task_fixture/1`, `approved_plan_fixture/1` | Plan, PlanTask |
 | `TestingFixtures` | `test_suite_fixture/1` | TestSuite |
 | `MockDefaults` | `stub_llm_client/1` | — |
+
+**Other test helpers:** `Blackboex.SchemaFields` (fields of a payload schema, import it),
+`Blackboex.FailingLLMClient` (a provider that never answers) and `webhook_post/3` in `ConnCase`.
 
 ### LLM Providers
 

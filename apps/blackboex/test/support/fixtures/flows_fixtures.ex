@@ -4,6 +4,7 @@ defmodule Blackboex.FlowsFixtures do
   """
 
   alias Blackboex.Flows
+  alias Blackboex.Samples.FlowTemplates.Builder
 
   @doc """
   Creates a flow for the given user and organization.
@@ -19,24 +20,7 @@ defmodule Blackboex.FlowsFixtures do
   """
   @spec flow_fixture(map()) :: Blackboex.Flows.Flow.t()
   def flow_fixture(attrs \\ %{}) do
-    {user, org} =
-      case {attrs[:user], attrs[:org]} do
-        {nil, nil} ->
-          Blackboex.OrganizationsFixtures.user_and_org_fixture()
-
-        {user, nil} ->
-          {user, Blackboex.OrganizationsFixtures.org_fixture(%{user: user})}
-
-        {nil, org} ->
-          {Blackboex.AccountsFixtures.user_fixture(), org}
-
-        {user, org} ->
-          {user, org}
-      end
-
-    project =
-      attrs[:project] || Blackboex.Projects.get_default_project(org.id) ||
-        Blackboex.ProjectsFixtures.project_fixture(%{user: user, org: org})
+    {user, org, project} = Blackboex.OrganizationsFixtures.owner_fixture(attrs)
 
     known_keys = [:user, :org, :project, :name]
     extra = Map.drop(attrs, known_keys)
@@ -71,24 +55,7 @@ defmodule Blackboex.FlowsFixtures do
   """
   @spec flow_from_template_fixture(map()) :: Blackboex.Flows.Flow.t()
   def flow_from_template_fixture(attrs \\ %{}) do
-    {user, org} =
-      case {attrs[:user], attrs[:org]} do
-        {nil, nil} ->
-          Blackboex.OrganizationsFixtures.user_and_org_fixture()
-
-        {user, nil} ->
-          {user, Blackboex.OrganizationsFixtures.org_fixture(%{user: user})}
-
-        {nil, org} ->
-          {Blackboex.AccountsFixtures.user_fixture(), org}
-
-        {user, org} ->
-          {user, org}
-      end
-
-    project =
-      attrs[:project] || Blackboex.Projects.get_default_project(org.id) ||
-        Blackboex.ProjectsFixtures.project_fixture(%{user: user, org: org})
+    {user, org, project} = Blackboex.OrganizationsFixtures.owner_fixture(attrs)
 
     template_id = attrs[:template_id] || "hello_world"
 
@@ -103,6 +70,35 @@ defmodule Blackboex.FlowsFixtures do
         template_id
       )
 
+    flow
+  end
+
+  @doc "Creates a flow from a template and activates it, so that its webhook answers."
+  @spec active_flow_fixture(String.t()) :: Blackboex.Flows.Flow.t()
+  def active_flow_fixture(template_id) do
+    {:ok, flow} = Flows.activate_flow(flow_from_template_fixture(%{template_id: template_id}))
+    flow
+  end
+
+  @doc """
+  A definition with the nodes in a line: a start node, the given `{type, data}` ones and an end
+  node. Their ids are `n1`, `n2`… `:start` and `:end` are the data of the first and last nodes.
+  """
+  @spec linear_definition([{String.t(), map()}], start: map(), end: map()) :: map()
+  def linear_definition(steps \\ [], opts \\ []) do
+    steps = [{"start", opts[:start] || %{}}] ++ steps ++ [{"end", opts[:end] || %{}}]
+
+    nodes =
+      for {{type, data}, index} <- Enum.with_index(steps),
+          do: Builder.node("n#{index + 1}", type, {index * 200, 0}, data)
+
+    %{"version" => "1.0", "nodes" => nodes, "edges" => Builder.linear_edges(length(nodes))}
+  end
+
+  @doc "Saves a definition in a flow and returns the flow."
+  @spec set_definition!(Blackboex.Flows.Flow.t(), map()) :: Blackboex.Flows.Flow.t()
+  def set_definition!(flow, definition) do
+    {:ok, flow} = Flows.update_definition(flow, definition)
     flow
   end
 

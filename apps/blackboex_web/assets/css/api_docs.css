@@ -1,0 +1,15 @@
+/* Swagger UI has light colors only */
+:root {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  background: #fafafa;
+}
+
+.swagger-ui {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px;
+}

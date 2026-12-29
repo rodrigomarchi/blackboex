@@ -13,7 +13,7 @@ defmodule Blackboex.AgentConversations.AgentRun do
 
   @type t :: %__MODULE__{}
 
-  @subject_types ~w(api flow page playground)a
+  @subject_types Blackboex.Agents.Subject.types()
   @run_types ~w(generation edit test_only doc_only generate plan execute)a
   @statuses ~w(pending running completed failed cancelled partial)a
 

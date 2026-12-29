@@ -146,15 +146,7 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
       user: user
     } do
       # Create another API and a test request for it
-      {:ok, other_api} =
-        Apis.create_api(%{
-          name: "Other API",
-          slug: "other-api-#{System.unique_integer([:positive])}",
-          template_type: "computation",
-          organization_id: org.id,
-          project_id: Blackboex.Projects.get_default_project(org.id).id,
-          user_id: user.id
-        })
+      other_api = api_fixture(%{user: user, org: org, name: "Other API"})
 
       other_tr = insert_test_request(other_api, user)
 

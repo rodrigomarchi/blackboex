@@ -20,24 +20,7 @@ defmodule Blackboex.PlaygroundsFixtures do
   """
   @spec playground_fixture(map()) :: Blackboex.Playgrounds.Playground.t()
   def playground_fixture(attrs \\ %{}) do
-    {user, org} =
-      case {attrs[:user], attrs[:org]} do
-        {nil, nil} ->
-          Blackboex.OrganizationsFixtures.user_and_org_fixture()
-
-        {user, nil} ->
-          {user, Blackboex.OrganizationsFixtures.org_fixture(%{user: user})}
-
-        {nil, org} ->
-          {Blackboex.AccountsFixtures.user_fixture(), org}
-
-        {user, org} ->
-          {user, org}
-      end
-
-    project =
-      attrs[:project] || Blackboex.Projects.get_default_project(org.id) ||
-        Blackboex.ProjectsFixtures.project_fixture(%{user: user, org: org})
+    {user, org, project} = Blackboex.OrganizationsFixtures.owner_fixture(attrs)
 
     known_keys = [:user, :org, :project, :name]
     extra = Map.drop(attrs, known_keys)

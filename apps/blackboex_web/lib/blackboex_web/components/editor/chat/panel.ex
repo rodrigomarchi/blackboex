@@ -10,9 +10,9 @@ defmodule BlackboexWeb.Components.Editor.Chat.Panel do
 
   import BlackboexWeb.Components.Editor.Chat.ChatMessage, only: [render_message_step: 1]
   import BlackboexWeb.Components.Editor.Chat.CodeBlocks, only: [render_streaming_code: 1]
-  import BlackboexWeb.Components.Editor.ChatPanelHelpers, only: [render_markdown: 1]
   import BlackboexWeb.Components.Shared.EmptyState
   import BlackboexWeb.Components.Shared.LlmNotConfiguredBanner
+  import BlackboexWeb.Components.Shared.Markdown
   import BlackboexWeb.Components.UI.AlertBanner
   import BlackboexWeb.Components.UI.InlineInput
   import BlackboexWeb.Components.UI.SectionHeading
@@ -222,9 +222,7 @@ defmodule BlackboexWeb.Components.Editor.Chat.Panel do
       <div class="ml-2">
         <%= if @mode == :explain do %>
           <div class="rounded-md bg-muted/50 px-3 py-2 text-xs">
-            <div class="chat-markdown text-xs leading-relaxed">
-              {Phoenix.HTML.raw(render_markdown(@content || ""))}
-            </div>
+            <.markdown content={@content} />
           </div>
         <% else %>
           <.render_streaming_code code={@content || ""} />

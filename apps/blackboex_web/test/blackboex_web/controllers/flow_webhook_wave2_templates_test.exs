@@ -16,39 +16,12 @@ defmodule BlackboexWeb.FlowWebhookWave2TemplatesTest do
   use Oban.Testing, repo: Blackboex.Repo
 
   alias Blackboex.FlowExecutions
-  alias Blackboex.Flows
-
-  # ── Helpers ─────────────────────────────────────────────────
-
-  defp create_active_flow(template_id) do
-    {user, org} = user_and_org_fixture()
-
-    {:ok, flow} =
-      Flows.create_flow_from_template(
-        %{
-          name: "Test #{template_id}",
-          organization_id: org.id,
-          project_id: Blackboex.Projects.get_default_project(org.id).id,
-          user_id: user.id
-        },
-        template_id
-      )
-
-    {:ok, flow} = Flows.activate_flow(flow)
-    flow
-  end
-
-  defp webhook_post(conn, flow, payload) do
-    conn
-    |> put_req_header("content-type", "application/json")
-    |> post("/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}", payload)
-  end
 
   # ── LLM Router ──────────────────────────────────────────────
 
   describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — llm_router" do
     setup do
-      %{flow: create_active_flow("llm_router")}
+      %{flow: active_flow_fixture("llm_router")}
     end
 
     test "high budget + analysis → high tier model", %{flow: flow} do
@@ -134,7 +107,7 @@ defmodule BlackboexWeb.FlowWebhookWave2TemplatesTest do
 
   describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — approval_with_timeout" do
     setup do
-      %{flow: create_active_flow("approval_with_timeout")}
+      %{flow: active_flow_fixture("approval_with_timeout")}
     end
 
     test "simulate_timeout=true → escalated immediately", %{flow: flow} do
@@ -199,7 +172,7 @@ defmodule BlackboexWeb.FlowWebhookWave2TemplatesTest do
 
   describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — saga_compensation" do
     setup do
-      %{flow: create_active_flow("saga_compensation")}
+      %{flow: active_flow_fixture("saga_compensation")}
     end
 
     test "all steps succeed → saga_status=completed", %{flow: flow} do
@@ -283,7 +256,7 @@ defmodule BlackboexWeb.FlowWebhookWave2TemplatesTest do
 
   describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — notification_fanout" do
     setup do
-      %{flow: create_active_flow("notification_fanout")}
+      %{flow: active_flow_fixture("notification_fanout")}
     end
 
     test "critical severity → 3 channels notified", %{flow: flow} do
@@ -374,7 +347,7 @@ defmodule BlackboexWeb.FlowWebhookWave2TemplatesTest do
 
   describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — sla_monitor" do
     setup do
-      %{flow: create_active_flow("sla_monitor")}
+      %{flow: active_flow_fixture("sla_monitor")}
     end
 
     test "critical ticket breached → breached_count=1", %{flow: flow} do
@@ -483,7 +456,7 @@ defmodule BlackboexWeb.FlowWebhookWave2TemplatesTest do
 
   describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — async_job_poller" do
     setup do
-      %{flow: create_active_flow("async_job_poller")}
+      %{flow: active_flow_fixture("async_job_poller")}
     end
 
     test "complete_immediately → completed after 1 poll", %{flow: flow} do
@@ -567,7 +540,7 @@ defmodule BlackboexWeb.FlowWebhookWave2TemplatesTest do
 
   describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — github_ci_responder" do
     setup do
-      %{flow: create_active_flow("github_ci_responder")}
+      %{flow: active_flow_fixture("github_ci_responder")}
     end
 
     test "build_failed → ticket_created", %{flow: flow} do
@@ -663,7 +636,7 @@ defmodule BlackboexWeb.FlowWebhookWave2TemplatesTest do
 
   describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — sub_flow_orchestrator" do
     setup do
-      %{flow: create_active_flow("sub_flow_orchestrator")}
+      %{flow: active_flow_fixture("sub_flow_orchestrator")}
     end
 
     test "valid order with items → order_status=confirmed", %{flow: flow} do

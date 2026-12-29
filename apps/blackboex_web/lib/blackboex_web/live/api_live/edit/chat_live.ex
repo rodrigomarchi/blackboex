@@ -3,6 +3,8 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
 
   use BlackboexWeb, :live_view
 
+  on_mount {BlackboexWeb.Hooks.ConfirmDialog, BlackboexWeb.ApiLive.Edit.ChatLiveHelpers}
+
   import BlackboexWeb.ApiLive.Edit.EditorShell
   import BlackboexWeb.Components.Editor.ArtifactReviewBar
   import BlackboexWeb.Components.Editor.FileTree
@@ -23,6 +25,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   alias BlackboexWeb.ApiLive.Edit.ChatLiveHelpers, as: H
   alias BlackboexWeb.ApiLive.Edit.Helpers, as: EditHelpers
   alias BlackboexWeb.ApiLive.Edit.Shared
+  alias BlackboexWeb.Helpers.AgentChat
 
   @command_palette_events ~w(toggle_command_palette close_panels command_palette_search
     command_palette_navigate command_palette_exec command_palette_exec_first)
@@ -65,7 +68,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
             files: files,
             selected_file: Enum.find(files, &(&1.path == "/src/handler.ex")),
             editor_live_content: nil,
-            confirm: nil,
             llm_configured?: llm_configured?,
             configure_url: configure_url
           )
@@ -130,6 +132,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
         description={@confirm.description}
         variant={@confirm[:variant] || :warning}
         confirm_label={@confirm[:confirm_label] || "Confirm"}
+        on_confirm={JS.push(@confirm.event, value: @confirm.meta)}
       />
     </.editor_shell>
     """
@@ -143,30 +146,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   @impl true
   def handle_event(event, params, socket) when event in @command_palette_events do
     Shared.handle_command_palette(event, params, socket)
-  end
-
-  # ── Confirm Dialog ────────────────────────────────────────────────────
-
-  @impl true
-  def handle_event("request_confirm", params, socket) do
-    confirm = H.build_confirm(params["action"], params)
-    {:noreply, assign(socket, confirm: confirm)}
-  end
-
-  @impl true
-  def handle_event("dismiss_confirm", _params, socket) do
-    {:noreply, assign(socket, confirm: nil)}
-  end
-
-  @impl true
-  def handle_event("execute_confirm", _params, socket) do
-    case socket.assigns.confirm do
-      nil ->
-        {:noreply, socket}
-
-      %{event: event, meta: meta} ->
-        handle_event(event, meta, assign(socket, confirm: nil))
-    end
   end
 
   # ── File Tree Events ──────────────────────────────────────────────────
@@ -287,9 +266,9 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   end
 
   def handle_event("cancel_pipeline", _params, socket) do
-    case cancel_agent_run(socket.assigns.current_run_id) do
+    case AgentChat.cancel_run(socket.assigns.current_run_id) do
       {:ok, canceled_run} ->
-        unsubscribe_run(socket.assigns.current_run_id)
+        AgentChat.unsubscribe_run(socket.assigns.current_run_id)
 
         {:noreply,
          socket
@@ -297,7 +276,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
          |> put_flash(:info, "Agent run canceled.")}
 
       {:error, :terminal_run} ->
-        unsubscribe_run(socket.assigns.current_run_id)
+        AgentChat.unsubscribe_run(socket.assigns.current_run_id)
 
         {:noreply,
          socket
@@ -555,8 +534,8 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
         pipeline_status: nil,
         generation_status: terminal_generation_status(refreshed_api, "completed"),
         versions: Apis.list_versions(refreshed_api.id),
-        validation_report: H.restore_validation_report(refreshed_api.validation_report),
-        test_summary: H.derive_test_summary(refreshed_api.validation_report),
+        validation_report: EditHelpers.restore_validation_report(refreshed_api.validation_report),
+        test_summary: EditHelpers.derive_test_summary(refreshed_api.validation_report),
         files: files,
         selected_file: selected_file
       )
@@ -662,8 +641,9 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
            files: files,
            selected_file: selected_file,
            versions: Apis.list_versions(refreshed_api.id),
-           validation_report: H.restore_validation_report(refreshed_api.validation_report),
-           test_summary: H.derive_test_summary(refreshed_api.validation_report)
+           validation_report:
+             EditHelpers.restore_validation_report(refreshed_api.validation_report),
+           test_summary: EditHelpers.derive_test_summary(refreshed_api.validation_report)
          )
          |> put_flash(:info, "Proposal applied")}
 
@@ -823,7 +803,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
       summary: proposal.summary || "Agent completed",
       explanation: proposal.summary || "Agent completed",
       instruction: proposal.summary,
-      validation: H.restore_validation_report(proposal.validation_metadata)
+      validation: EditHelpers.restore_validation_report(proposal.validation_metadata)
     }
   end
 
@@ -850,7 +830,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     %{
       path: path,
       content: file[:content] || file["content"] || "",
-      file_type: file[:file_type] || file["file_type"] || infer_file_type(path)
+      file_type: file[:file_type] || file["file_type"] || Apis.infer_file_type(path)
     }
   end
 
@@ -879,16 +859,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   defp file_content(%{content: content}) when is_binary(content), do: content
   defp file_content(_file), do: ""
 
-  defp infer_file_type(path) when is_binary(path) do
-    cond do
-      String.starts_with?(path, "/test") -> "test"
-      String.ends_with?(path, ".md") -> "doc"
-      true -> "source"
-    end
-  end
-
-  defp infer_file_type(_path), do: "source"
-
   defp merge_virtual_manifest_files(files, manifest_files) do
     Enum.reduce(manifest_files, files, fn manifest_file, acc ->
       case manifest_path(manifest_file) do
@@ -915,7 +885,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     %{
       path: path,
       content: "# Generating...\n",
-      file_type: infer_file_type(path),
+      file_type: Apis.infer_file_type(path),
       read_only: true
     }
   end
@@ -1059,15 +1029,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     end
   end
 
-  defp cancel_agent_run(nil), do: {:error, :missing_run}
-
-  defp cancel_agent_run(run_id) do
-    case AgentConversations.get_run(run_id) do
-      nil -> {:error, :missing_run}
-      run -> AgentConversations.cancel_run(run)
-    end
-  end
-
   defp active_run_id?(socket, run_id) do
     not is_nil(run_id) and socket.assigns.current_run_id == run_id
   end
@@ -1098,10 +1059,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
       current_run_id: nil,
       current_run: canceled_run
     )
-  end
-
-  defp unsubscribe_run(run_id) do
-    Phoenix.PubSub.unsubscribe(Blackboex.PubSub, Topics.run_topic(run_id))
   end
 
   @spec resolve_llm_context(map() | nil, map()) :: {boolean(), String.t() | nil}

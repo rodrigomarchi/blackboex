@@ -88,7 +88,7 @@ Login → UserSessionController.create
 | `RateLimiter` | Per-IP, per-API and per-key limits for dynamic APIs |
 | `TraceContext` | Adds the OpenTelemetry trace ID to Logger metadata |
 | `AuditContext` | Injects user_id + IP into ExAudit process tracking |
-| `ForceSSL` | In the endpoint. HTTPS redirect + HSTS, only when `APP_URL` is https. |
+| `ScriptNonce` | Lets inline scripts of the development tools run with a nonce |
 | `RequireSetup` | Mounted in `:browser` pipeline. Redirects to `/setup` until first-run setup is complete; 404s `/setup*` afterwards. |
 | `CacheBodyReader` | Keeps the raw body, used to log the request size |
 | `HealthCheck` | Health check endpoint (bypass before router) |
@@ -104,6 +104,12 @@ Published APIs, enforced in `DynamicApiRouter`:
 Compiled but unpublished APIs: 20 req/min per IP.
 
 Backend: `RateLimiterBackend` (ETS-based GenServer, cleanup every 10 min)
+
+## Content Security Policy
+
+`router.ex` sends a policy that allows only scripts of this server, with no inline scripts or
+`on*=` attributes. Use `phx-*`, `JS` commands or a hook. The Swagger page has its own bundle
+(`assets/js/api_docs.js`) and policy (`ApiDocsPlug`).
 
 ## LiveView Patterns
 
@@ -187,6 +193,8 @@ Use `make test.js` for Vitest and `make lint.js` for ESLint plus Prettier checks
 | `BeamMonitor` | BEAM VM monitoring (process counts, memory, run queues) |
 | `RateLimiterBackend` | ETS-based rate limiting backend with periodic cleanup |
 | `LastVisited` | Chooses the org and project a user lands on after login |
+| `PublicUrl` | `http?/1`: `force_ssl` (`config/prod.exs`) redirects to HTTPS and sends HSTS only when `APP_URL` is https |
+| `Helpers.AgentChat` | Review, cancel and end of a run, for the chats of all the editors |
 | `SetupTokens` | One-time tokens that turn the setup wizard and invitations into a session |
 
 ## Gotchas

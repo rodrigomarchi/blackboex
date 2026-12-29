@@ -41,6 +41,12 @@ defmodule Blackboex.AgentConversationsTest do
     )
   end
 
+  defp create_conversation_run(%{subject: subject, user: user}) do
+    {:ok, conv} = AgentConversations.get_or_create_active_conversation(subject)
+    {:ok, run} = AgentConversations.create_run(run_attrs(conv, user))
+    %{conv: conv, run: run}
+  end
+
   describe "get_or_create_active_conversation/1" do
     test "creates a new active conversation when none exists", %{subject: subject} do
       assert {:ok, conv} = AgentConversations.get_or_create_active_conversation(subject)
@@ -105,11 +111,7 @@ defmodule Blackboex.AgentConversationsTest do
   end
 
   describe "run lifecycle" do
-    setup %{subject: subject, user: user} do
-      {:ok, conv} = AgentConversations.get_or_create_active_conversation(subject)
-      {:ok, run} = AgentConversations.create_run(run_attrs(conv, user))
-      %{conv: conv, run: run}
-    end
+    setup :create_conversation_run
 
     test "mark_run_running sets status + started_at", %{run: run} do
       assert {:ok, running} = AgentConversations.mark_run_running(run)
@@ -215,11 +217,7 @@ defmodule Blackboex.AgentConversationsTest do
   end
 
   describe "append_event/2 and sequencing" do
-    setup %{subject: subject, user: user} do
-      {:ok, conv} = AgentConversations.get_or_create_active_conversation(subject)
-      {:ok, run} = AgentConversations.create_run(run_attrs(conv, user))
-      %{conv: conv, run: run}
-    end
+    setup :create_conversation_run
 
     test "auto-increments sequence starting at 0", %{run: run} do
       assert {:ok, e0} =
@@ -284,11 +282,7 @@ defmodule Blackboex.AgentConversationsTest do
   end
 
   describe "list_events / thread_history" do
-    setup %{subject: subject, user: user} do
-      {:ok, conv} = AgentConversations.get_or_create_active_conversation(subject)
-      {:ok, run} = AgentConversations.create_run(run_attrs(conv, user))
-      %{conv: conv, run: run}
-    end
+    setup :create_conversation_run
 
     test "thread_history returns user/assistant pairs from the active conversation",
          %{subject: subject, run: run} do

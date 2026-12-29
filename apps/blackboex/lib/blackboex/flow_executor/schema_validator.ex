@@ -182,11 +182,22 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
         []
 
       pattern ->
-        case Regex.compile(pattern) do
-          {:ok, _} -> []
-          {:error, _} -> ["pattern '#{pattern}' is not a valid regex"]
+        case compile_pattern(pattern) do
+          {:ok, _regex} -> []
+          {:error, message} -> ["pattern '#{pattern}' #{message}"]
         end
     end
+  end
+
+  @max_pattern_bytes 1000
+
+  # The author of the flow writes the pattern. A short one is cheap to compile, and
+  # `safe_regex_match/4` limits the time of each match.
+  defp compile_pattern(pattern) when byte_size(pattern) > @max_pattern_bytes,
+    do: {:error, "is longer than #{@max_pattern_bytes} bytes"}
+
+  defp compile_pattern(pattern) do
+    with {:error, _reason} <- Regex.compile(pattern), do: {:error, "is not a valid regex"}
   end
 
   defp validate_enum(constraints) do
@@ -375,12 +386,9 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
   @regex_timeout_ms 100
 
   defp check_pattern(value, %{"pattern" => pattern}, path) when is_binary(pattern) do
-    case Regex.compile(pattern) do
-      {:ok, regex} ->
-        safe_regex_match(regex, value, pattern, path)
-
-      _ ->
-        []
+    case compile_pattern(pattern) do
+      {:ok, regex} -> safe_regex_match(regex, value, pattern, path)
+      {:error, message} -> [%{field: path, message: "pattern '#{pattern}' #{message}"}]
     end
   end
 

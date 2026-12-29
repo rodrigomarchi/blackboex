@@ -15,6 +15,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   make themselves an owner, and a project viewer could change settings, keys and content
 - "Require API key" applies at once. Before, a published API stayed open until the next restart
 - Only owners manage members, and the last owner cannot be demoted
+- Pages send a Content Security Policy that blocks inline scripts and scripts from other sites
+- API responses are always JSON and cannot be read by a browser as a page of this site
+- Names in flows and in user code no longer create atoms, which could stop the server
+- `make lint` and `make ci` look for security problems (Sobelow) and duplicated code (ExDNA)
 
 ### Added
 - LLM providers: each project chooses among more than 50, such as Anthropic, OpenAI, DeepSeek,
@@ -45,6 +49,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- A flow that waits for a webhook works when it runs in the background, and a repeated job no
+  longer starts it again
+- Agent chats no longer show the end of an answer as code when it arrives all at once
+- Long names get a shorter address instead of an error
+- The API docs page works without access to the internet
 - An invited member without a project lands on the organization instead of a 403 page
 - The Revoke button of an API key works
 - Playground Run and Save use the code on the screen, also right after typing

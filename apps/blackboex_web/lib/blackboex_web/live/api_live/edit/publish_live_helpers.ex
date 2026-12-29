@@ -4,9 +4,11 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLiveHelpers do
   No socket access — safe to call from templates and event handlers alike.
   """
 
+  @behaviour BlackboexWeb.Hooks.ConfirmDialog
+
   # ── Confirm dialog ────────────────────────────────────────────────────
 
-  @spec build_confirm(String.t() | nil, map()) :: map() | nil
+  @impl BlackboexWeb.Hooks.ConfirmDialog
   def build_confirm("unpublish", _params) do
     %{
       title: "Unpublish API?",

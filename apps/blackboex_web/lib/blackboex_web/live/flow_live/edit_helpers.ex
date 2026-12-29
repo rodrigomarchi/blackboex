@@ -372,9 +372,4 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
   defp extract_variable_names(schema) do
     schema |> Enum.map(& &1["name"]) |> Enum.filter(&is_binary/1)
   end
-
-  # ── Confirm dialog helpers ─────────────────────────────────────────────
-
-  @spec build_confirm(String.t() | nil, map()) :: map() | nil
-  def build_confirm(_, _), do: nil
 end

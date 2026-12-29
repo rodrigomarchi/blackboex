@@ -1,6 +1,8 @@
 defmodule Blackboex.FlowExecutor.ReactorBuilderTest do
   use Blackboex.DataCase, async: true
 
+  import Blackboex.SchemaFields
+
   alias Blackboex.FlowExecutor.{DefinitionParser, ReactorBuilder}
 
   @linear_flow %{
@@ -106,29 +108,8 @@ defmodule Blackboex.FlowExecutor.ReactorBuilderTest do
     end
 
     test "linear flow with state update" do
-      flow =
-        put_in(@linear_flow["nodes"], [
-          %{
-            "id" => "n1",
-            "type" => "start",
-            "position" => %{"x" => 0, "y" => 0},
-            "data" => %{}
-          },
-          %{
-            "id" => "n2",
-            "type" => "elixir_code",
-            "position" => %{"x" => 200, "y" => 0},
-            "data" => %{
-              "code" => ~s[{String.upcase(input), Map.put(state, "processed", true)}]
-            }
-          },
-          %{
-            "id" => "n3",
-            "type" => "end",
-            "position" => %{"x" => 400, "y" => 0},
-            "data" => %{}
-          }
-        ])
+      code = ~s[{String.upcase(input), Map.put(state, "processed", true)}]
+      flow = linear_definition([{"elixir_code", %{"code" => code}}])
 
       {:ok, parsed} = DefinitionParser.parse(flow)
       {:ok, reactor} = ReactorBuilder.build(parsed)
@@ -150,41 +131,19 @@ defmodule Blackboex.FlowExecutor.ReactorBuilderTest do
     end
 
     test "passes payload_schema and state_schema to start step via options" do
+      code = ~S|{input, Map.put(state, "greeting", "Hello, " <> input["name"] <> "!")}|
+
       flow =
-        put_in(@linear_flow["nodes"], [
-          %{
-            "id" => "n1",
-            "type" => "start",
-            "position" => %{"x" => 0, "y" => 0},
-            "data" => %{
-              "payload_schema" => [
-                %{
-                  "name" => "name",
-                  "type" => "string",
-                  "required" => true,
-                  "constraints" => %{"min_length" => 1}
-                }
-              ],
-              "state_schema" => [
-                %{"name" => "greeting", "type" => "string", "initial_value" => ""}
-              ]
-            }
-          },
-          %{
-            "id" => "n2",
-            "type" => "elixir_code",
-            "position" => %{"x" => 200, "y" => 0},
-            "data" => %{
-              "code" => ~S|{input, Map.put(state, "greeting", "Hello, " <> input["name"] <> "!")}|
-            }
-          },
-          %{
-            "id" => "n3",
-            "type" => "end",
-            "position" => %{"x" => 400, "y" => 0},
-            "data" => %{}
+        linear_definition([{"elixir_code", %{"code" => code}}],
+          start: %{
+            "payload_schema" => [
+              string_field("name", %{"required" => true, "constraints" => %{"min_length" => 1}})
+            ],
+            "state_schema" => [
+              %{"name" => "greeting", "type" => "string", "initial_value" => ""}
+            ]
           }
-        ])
+        )
 
       {:ok, parsed} = DefinitionParser.parse(flow)
       {:ok, reactor} = ReactorBuilder.build(parsed)
@@ -198,30 +157,9 @@ defmodule Blackboex.FlowExecutor.ReactorBuilderTest do
 
     test "start step rejects invalid payload via schema" do
       flow =
-        put_in(@linear_flow["nodes"], [
-          %{
-            "id" => "n1",
-            "type" => "start",
-            "position" => %{"x" => 0, "y" => 0},
-            "data" => %{
-              "payload_schema" => [
-                %{"name" => "name", "type" => "string", "required" => true, "constraints" => %{}}
-              ]
-            }
-          },
-          %{
-            "id" => "n2",
-            "type" => "elixir_code",
-            "position" => %{"x" => 200, "y" => 0},
-            "data" => %{"code" => "input"}
-          },
-          %{
-            "id" => "n3",
-            "type" => "end",
-            "position" => %{"x" => 400, "y" => 0},
-            "data" => %{}
-          }
-        ])
+        linear_definition([{"elixir_code", %{"code" => "input"}}],
+          start: %{"payload_schema" => [string_field("name", %{"required" => true})]}
+        )
 
       {:ok, parsed} = DefinitionParser.parse(flow)
       {:ok, reactor} = ReactorBuilder.build(parsed)
@@ -232,45 +170,20 @@ defmodule Blackboex.FlowExecutor.ReactorBuilderTest do
     end
 
     test "passes response_schema and response_mapping to end step via options" do
+      code = ~s[{input, Map.put(state, "result", "done")}]
+
       flow =
-        put_in(@linear_flow["nodes"], [
-          %{
-            "id" => "n1",
-            "type" => "start",
-            "position" => %{"x" => 0, "y" => 0},
-            "data" => %{
-              "state_schema" => [
-                %{"name" => "result", "type" => "string", "initial_value" => ""}
-              ]
-            }
+        linear_definition([{"elixir_code", %{"code" => code}}],
+          start: %{
+            "state_schema" => [%{"name" => "result", "type" => "string", "initial_value" => ""}]
           },
-          %{
-            "id" => "n2",
-            "type" => "elixir_code",
-            "position" => %{"x" => 200, "y" => 0},
-            "data" => %{
-              "code" => ~s[{input, Map.put(state, "result", "done")}]
-            }
-          },
-          %{
-            "id" => "n3",
-            "type" => "end",
-            "position" => %{"x" => 400, "y" => 0},
-            "data" => %{
-              "response_schema" => [
-                %{
-                  "name" => "status",
-                  "type" => "string",
-                  "required" => true,
-                  "constraints" => %{}
-                }
-              ],
-              "response_mapping" => [
-                %{"response_field" => "status", "state_variable" => "result"}
-              ]
-            }
+          end: %{
+            "response_schema" => [string_field("status", %{"required" => true})],
+            "response_mapping" => [
+              %{"response_field" => "status", "state_variable" => "result"}
+            ]
           }
-        ])
+        )
 
       {:ok, parsed} = DefinitionParser.parse(flow)
       {:ok, reactor} = ReactorBuilder.build(parsed)
@@ -291,27 +204,7 @@ defmodule Blackboex.FlowExecutor.ReactorBuilderTest do
     end
 
     test "error in code node propagates" do
-      flow =
-        put_in(@linear_flow["nodes"], [
-          %{
-            "id" => "n1",
-            "type" => "start",
-            "position" => %{"x" => 0, "y" => 0},
-            "data" => %{}
-          },
-          %{
-            "id" => "n2",
-            "type" => "elixir_code",
-            "position" => %{"x" => 200, "y" => 0},
-            "data" => %{"code" => "raise \"boom\""}
-          },
-          %{
-            "id" => "n3",
-            "type" => "end",
-            "position" => %{"x" => 400, "y" => 0},
-            "data" => %{}
-          }
-        ])
+      flow = linear_definition([{"elixir_code", %{"code" => ~s|raise "boom"|}}])
 
       {:ok, parsed} = DefinitionParser.parse(flow)
       {:ok, reactor} = ReactorBuilder.build(parsed)
@@ -377,45 +270,7 @@ defmodule Blackboex.FlowExecutor.ReactorBuilderTest do
     end
 
     test "builds reactor with delay node" do
-      flow = %{
-        "version" => "1.0",
-        "nodes" => [
-          %{
-            "id" => "n1",
-            "type" => "start",
-            "position" => %{"x" => 0, "y" => 0},
-            "data" => %{}
-          },
-          %{
-            "id" => "n2",
-            "type" => "delay",
-            "position" => %{"x" => 200, "y" => 0},
-            "data" => %{"duration_ms" => 0, "max_duration_ms" => 60_000}
-          },
-          %{
-            "id" => "n3",
-            "type" => "end",
-            "position" => %{"x" => 400, "y" => 0},
-            "data" => %{}
-          }
-        ],
-        "edges" => [
-          %{
-            "id" => "e1",
-            "source" => "n1",
-            "source_port" => 0,
-            "target" => "n2",
-            "target_port" => 0
-          },
-          %{
-            "id" => "e2",
-            "source" => "n2",
-            "source_port" => 0,
-            "target" => "n3",
-            "target_port" => 0
-          }
-        ]
-      }
+      flow = linear_definition([{"delay", %{"duration_ms" => 0, "max_duration_ms" => 60_000}}])
 
       {:ok, parsed} = DefinitionParser.parse(flow)
       assert {:ok, reactor} = ReactorBuilder.build(parsed)
@@ -424,45 +279,7 @@ defmodule Blackboex.FlowExecutor.ReactorBuilderTest do
     end
 
     test "delay node executes and records delay in state" do
-      flow = %{
-        "version" => "1.0",
-        "nodes" => [
-          %{
-            "id" => "n1",
-            "type" => "start",
-            "position" => %{"x" => 0, "y" => 0},
-            "data" => %{}
-          },
-          %{
-            "id" => "n2",
-            "type" => "delay",
-            "position" => %{"x" => 200, "y" => 0},
-            "data" => %{"duration_ms" => 1}
-          },
-          %{
-            "id" => "n3",
-            "type" => "end",
-            "position" => %{"x" => 400, "y" => 0},
-            "data" => %{}
-          }
-        ],
-        "edges" => [
-          %{
-            "id" => "e1",
-            "source" => "n1",
-            "source_port" => 0,
-            "target" => "n2",
-            "target_port" => 0
-          },
-          %{
-            "id" => "e2",
-            "source" => "n2",
-            "source_port" => 0,
-            "target" => "n3",
-            "target_port" => 0
-          }
-        ]
-      }
+      flow = linear_definition([{"delay", %{"duration_ms" => 1}}])
 
       {:ok, parsed} = DefinitionParser.parse(flow)
       {:ok, reactor} = ReactorBuilder.build(parsed)
@@ -472,52 +289,18 @@ defmodule Blackboex.FlowExecutor.ReactorBuilderTest do
     end
 
     test "builds reactor with for_each node" do
-      flow = %{
-        "version" => "1.0",
-        "nodes" => [
-          %{
-            "id" => "n1",
-            "type" => "start",
-            "position" => %{"x" => 0, "y" => 0},
-            "data" => %{}
-          },
-          %{
-            "id" => "n2",
-            "type" => "for_each",
-            "position" => %{"x" => 200, "y" => 0},
-            "data" => %{
-              "source_expression" => "[1, 2, 3]",
-              "body_code" => "item * 2",
-              "item_variable" => "item",
-              "accumulator" => "results",
-              "batch_size" => 5,
-              "timeout_ms" => 5_000
-            }
-          },
-          %{
-            "id" => "n3",
-            "type" => "end",
-            "position" => %{"x" => 400, "y" => 0},
-            "data" => %{}
-          }
-        ],
-        "edges" => [
-          %{
-            "id" => "e1",
-            "source" => "n1",
-            "source_port" => 0,
-            "target" => "n2",
-            "target_port" => 0
-          },
-          %{
-            "id" => "e2",
-            "source" => "n2",
-            "source_port" => 0,
-            "target" => "n3",
-            "target_port" => 0
-          }
-        ]
-      }
+      flow =
+        linear_definition([
+          {"for_each",
+           %{
+             "source_expression" => "[1, 2, 3]",
+             "body_code" => "item * 2",
+             "item_variable" => "item",
+             "accumulator" => "results",
+             "batch_size" => 5,
+             "timeout_ms" => 5_000
+           }}
+        ])
 
       {:ok, parsed} = DefinitionParser.parse(flow)
       assert {:ok, reactor} = ReactorBuilder.build(parsed)
@@ -526,50 +309,16 @@ defmodule Blackboex.FlowExecutor.ReactorBuilderTest do
     end
 
     test "for_each node executes and accumulates results" do
-      flow = %{
-        "version" => "1.0",
-        "nodes" => [
-          %{
-            "id" => "n1",
-            "type" => "start",
-            "position" => %{"x" => 0, "y" => 0},
-            "data" => %{}
-          },
-          %{
-            "id" => "n2",
-            "type" => "for_each",
-            "position" => %{"x" => 200, "y" => 0},
-            "data" => %{
-              "source_expression" => "[1, 2, 3]",
-              "body_code" => "item * 2",
-              "item_variable" => "item",
-              "accumulator" => "results"
-            }
-          },
-          %{
-            "id" => "n3",
-            "type" => "end",
-            "position" => %{"x" => 400, "y" => 0},
-            "data" => %{}
-          }
-        ],
-        "edges" => [
-          %{
-            "id" => "e1",
-            "source" => "n1",
-            "source_port" => 0,
-            "target" => "n2",
-            "target_port" => 0
-          },
-          %{
-            "id" => "e2",
-            "source" => "n2",
-            "source_port" => 0,
-            "target" => "n3",
-            "target_port" => 0
-          }
-        ]
-      }
+      flow =
+        linear_definition([
+          {"for_each",
+           %{
+             "source_expression" => "[1, 2, 3]",
+             "body_code" => "item * 2",
+             "item_variable" => "item",
+             "accumulator" => "results"
+           }}
+        ])
 
       {:ok, parsed} = DefinitionParser.parse(flow)
       {:ok, reactor} = ReactorBuilder.build(parsed)
@@ -579,49 +328,15 @@ defmodule Blackboex.FlowExecutor.ReactorBuilderTest do
     end
 
     test "builds reactor with webhook_wait node" do
-      flow = %{
-        "version" => "1.0",
-        "nodes" => [
-          %{
-            "id" => "n1",
-            "type" => "start",
-            "position" => %{"x" => 0, "y" => 0},
-            "data" => %{}
-          },
-          %{
-            "id" => "n2",
-            "type" => "webhook_wait",
-            "position" => %{"x" => 200, "y" => 0},
-            "data" => %{
-              "event_type" => "payment.confirmed",
-              "timeout_ms" => 3_600_000,
-              "resume_path" => "/webhooks/resume"
-            }
-          },
-          %{
-            "id" => "n3",
-            "type" => "end",
-            "position" => %{"x" => 400, "y" => 0},
-            "data" => %{}
-          }
-        ],
-        "edges" => [
-          %{
-            "id" => "e1",
-            "source" => "n1",
-            "source_port" => 0,
-            "target" => "n2",
-            "target_port" => 0
-          },
-          %{
-            "id" => "e2",
-            "source" => "n2",
-            "source_port" => 0,
-            "target" => "n3",
-            "target_port" => 0
-          }
-        ]
-      }
+      flow =
+        linear_definition([
+          {"webhook_wait",
+           %{
+             "event_type" => "payment.confirmed",
+             "timeout_ms" => 3_600_000,
+             "resume_path" => "/webhooks/resume"
+           }}
+        ])
 
       {:ok, parsed} = DefinitionParser.parse(flow)
       assert {:ok, reactor} = ReactorBuilder.build(parsed)
@@ -630,45 +345,7 @@ defmodule Blackboex.FlowExecutor.ReactorBuilderTest do
     end
 
     test "webhook_wait node halts the reactor" do
-      flow = %{
-        "version" => "1.0",
-        "nodes" => [
-          %{
-            "id" => "n1",
-            "type" => "start",
-            "position" => %{"x" => 0, "y" => 0},
-            "data" => %{}
-          },
-          %{
-            "id" => "n2",
-            "type" => "webhook_wait",
-            "position" => %{"x" => 200, "y" => 0},
-            "data" => %{"event_type" => "order.paid"}
-          },
-          %{
-            "id" => "n3",
-            "type" => "end",
-            "position" => %{"x" => 400, "y" => 0},
-            "data" => %{}
-          }
-        ],
-        "edges" => [
-          %{
-            "id" => "e1",
-            "source" => "n1",
-            "source_port" => 0,
-            "target" => "n2",
-            "target_port" => 0
-          },
-          %{
-            "id" => "e2",
-            "source" => "n2",
-            "source_port" => 0,
-            "target" => "n3",
-            "target_port" => 0
-          }
-        ]
-      }
+      flow = linear_definition([{"webhook_wait", %{"event_type" => "order.paid"}}])
 
       {:ok, parsed} = DefinitionParser.parse(flow)
       {:ok, reactor} = ReactorBuilder.build(parsed)

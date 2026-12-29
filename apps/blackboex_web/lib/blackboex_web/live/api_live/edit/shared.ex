@@ -15,7 +15,7 @@ defmodule BlackboexWeb.ApiLive.Edit.Shared do
   @spec load_api(Phoenix.LiveView.Socket.t(), map()) ::
           {:ok, Phoenix.LiveView.Socket.t()} | {:error, Phoenix.LiveView.Socket.t()}
   def load_api(socket, params) do
-    org = resolve_organization(socket, params)
+    org = Helpers.resolve_organization(socket, params)
     scope = socket.assigns.current_scope
 
     api =
@@ -46,8 +46,8 @@ defmodule BlackboexWeb.ApiLive.Edit.Shared do
            versions: Apis.list_versions(api.id),
            selected_version: nil,
            generation_status: api.generation_status,
-           validation_report: restore_validation_report(api.validation_report),
-           test_summary: derive_test_summary(api.validation_report),
+           validation_report: Helpers.restore_validation_report(api.validation_report),
+           test_summary: Helpers.derive_test_summary(api.validation_report),
            command_palette_open: false,
            command_palette_query: "",
            command_palette_selected: 0
@@ -130,57 +130,9 @@ defmodule BlackboexWeb.ApiLive.Edit.Shared do
   defp command_to_path(socket, "switch_tab_" <> tab), do: edit_tab_path(socket, tab)
   defp command_to_path(socket, _), do: edit_tab_path(socket, "chat")
 
-  defp resolve_organization(socket, params) do
-    scope = socket.assigns.current_scope
-
-    case params["org"] do
-      nil ->
-        scope.organization
-
-      org_id ->
-        org = Blackboex.Organizations.get_organization(org_id)
-
-        if org && Blackboex.Organizations.get_user_membership(org, scope.user) do
-          org
-        else
-          nil
-        end
-    end
-  end
-
-  defp restore_validation_report(nil), do: nil
-
-  defp restore_validation_report(report) when is_map(report) do
-    %{
-      compilation: safe_to_atom(report["compilation"]),
-      compilation_errors: report["compilation_errors"] || [],
-      format: safe_to_atom(report["format"]),
-      format_issues: report["format_issues"] || [],
-      credo: safe_to_atom(report["credo"]),
-      credo_issues: report["credo_issues"] || [],
-      tests: safe_to_atom(report["tests"]),
-      test_results: report["test_results"] || [],
-      overall: safe_to_atom(report["overall"])
-    }
-  end
-
-  defp safe_to_atom(nil), do: :pass
-  defp safe_to_atom(val) when is_atom(val), do: val
-  defp safe_to_atom(val) when val in ["pass", "fail", "skipped"], do: String.to_existing_atom(val)
-  defp safe_to_atom(_), do: :pass
-
-  defp derive_test_summary(nil), do: nil
-
-  defp derive_test_summary(report) when is_map(report) do
-    test_results = report["test_results"] || []
-
-    if test_results != [] do
-      passed =
-        Enum.count(test_results, fn item -> (item[:status] || item["status"]) == "passed" end)
-
-      "#{passed}/#{length(test_results)}"
-    else
-      nil
-    end
+  @doc "Copies the URL of the API to the clipboard."
+  @spec copy_url(Phoenix.LiveView.Socket.t()) :: {:noreply, Phoenix.LiveView.Socket.t()}
+  def copy_url(%{assigns: %{org: org, api: api}} = socket) do
+    {:noreply, push_event(socket, "copy_to_clipboard", %{text: "/api/#{org.slug}/#{api.slug}"})}
   end
 end

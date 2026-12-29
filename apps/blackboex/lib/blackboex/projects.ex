@@ -97,6 +97,22 @@ defmodule Blackboex.Projects do
     |> Repo.one()
   end
 
+  @doc """
+  Checks that a project belongs to an organization. Missing ids pass: the changeset is what
+  requires them.
+  """
+  @spec ensure_in_org(Ecto.UUID.t() | nil, Ecto.UUID.t() | nil) :: :ok | {:error, :forbidden}
+  def ensure_in_org(project_id, organization_id)
+      when is_nil(project_id) or is_nil(organization_id),
+      do: :ok
+
+  def ensure_in_org(project_id, organization_id) do
+    case get_project(organization_id, project_id) do
+      %Project{} -> :ok
+      nil -> {:error, :forbidden}
+    end
+  end
+
   @spec get_project_by_slug(Ecto.UUID.t(), String.t()) :: Project.t() | nil
   def get_project_by_slug(organization_id, slug) do
     organization_id

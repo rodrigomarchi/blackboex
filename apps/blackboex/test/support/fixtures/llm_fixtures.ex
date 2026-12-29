@@ -5,6 +5,9 @@ defmodule Blackboex.LlmFixtures do
 
   alias Blackboex.LLM.Usage, as: LlmUsage
   alias Blackboex.Repo
+  alias ReqLLM.StreamChunk
+  alias ReqLLM.StreamResponse
+  alias ReqLLM.StreamResponse.MetadataHandle
 
   @doc """
   Inserts an LLM usage row.
@@ -67,5 +70,37 @@ defmodule Blackboex.LlmFixtures do
         |> Ecto.Changeset.change(%{inserted_at: naive})
         |> Repo.update!()
     end
+  end
+
+  @doc "Valid attributes of an LLM usage, for `:user` and `:org`."
+  @spec usage_attrs(map()) :: map()
+  def usage_attrs(%{user: user, org: org}) do
+    %{
+      user_id: user.id,
+      organization_id: org.id,
+      project_id: Blackboex.Projects.get_default_project(org.id).id,
+      provider: "anthropic",
+      model: "anthropic:claude-sonnet-5-6",
+      input_tokens: 100,
+      output_tokens: 200,
+      cost_cents: 5,
+      operation: "code_generation",
+      duration_ms: 1500
+    }
+  end
+
+  @doc "The answer of a provider that streams `text` in one piece."
+  @spec stream_response_fixture(String.t(), map()) :: StreamResponse.t()
+  def stream_response_fixture(text, usage) do
+    {:ok, metadata_handle} =
+      MetadataHandle.start_link(fn -> %{usage: usage} end)
+
+    %StreamResponse{
+      stream: [StreamChunk.text(text)],
+      metadata_handle: metadata_handle,
+      cancel: fn -> :ok end,
+      model: nil,
+      context: nil
+    }
   end
 end

@@ -20,7 +20,7 @@ defmodule Blackboex.Flows do
     org_id = attrs[:organization_id] || attrs["organization_id"]
     project_id = attrs[:project_id] || attrs["project_id"]
 
-    with :ok <- ensure_project_in_org(project_id, org_id) do
+    with :ok <- Projects.ensure_in_org(project_id, org_id) do
       if org_id do
         create_flow_with_lock(attrs, org_id)
       else
@@ -80,7 +80,7 @@ defmodule Blackboex.Flows do
   @spec move_flow(Flow.t(), Ecto.UUID.t()) ::
           {:ok, Flow.t()} | {:error, Ecto.Changeset.t()} | {:error, :forbidden}
   def move_flow(%Flow{} = flow, new_project_id) do
-    with :ok <- ensure_project_in_org(new_project_id, flow.organization_id) do
+    with :ok <- Projects.ensure_in_org(new_project_id, flow.organization_id) do
       flow
       |> Flow.move_project_changeset(%{project_id: new_project_id})
       |> Repo.update()
@@ -226,15 +226,5 @@ defmodule Blackboex.Flows do
     %Flow{}
     |> Flow.changeset(attrs)
     |> Repo.insert!()
-  end
-
-  defp ensure_project_in_org(nil, _org_id), do: :ok
-  defp ensure_project_in_org(_project_id, nil), do: :ok
-
-  defp ensure_project_in_org(project_id, org_id) do
-    case Projects.get_project(org_id, project_id) do
-      nil -> {:error, :forbidden}
-      _project -> :ok
-    end
   end
 end

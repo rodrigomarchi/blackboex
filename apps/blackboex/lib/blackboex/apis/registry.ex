@@ -217,17 +217,12 @@ defmodule Blackboex.Apis.Registry do
   defp maybe_register_api(api) do
     alias Blackboex.CodeGen.Compiler
 
-    module_name = Compiler.module_name_for(api)
-
     # If module is already loaded, just register it.
     # Otherwise, recompile from source files (modules are lost on restart).
-    loaded = Code.ensure_loaded?(module_name)
-
     result =
-      if loaded do
-        {:ok, module_name}
-      else
-        recompile_api(api)
+      case Compiler.loaded_module(api) do
+        nil -> recompile_api(api)
+        module -> {:ok, module}
       end
 
     case result do

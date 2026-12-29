@@ -63,8 +63,7 @@ defmodule BlackboexWeb.ApiLive.PublishFlowTest do
       assert html =~ "/api/puborg/pub-api"
 
       on_exit(fn ->
-        module = Compiler.module_name_for(api)
-        Compiler.unload(module)
+        Compiler.unload(api)
       end)
     end
   end
@@ -181,8 +180,7 @@ defmodule BlackboexWeb.ApiLive.PublishFlowTest do
       assert Registry.lookup(api.id) == {:error, :not_found}
 
       on_exit(fn ->
-        module = Compiler.module_name_for(api)
-        Compiler.unload(module)
+        Compiler.unload(api)
       end)
     end
   end

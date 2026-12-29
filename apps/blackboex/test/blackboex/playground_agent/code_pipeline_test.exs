@@ -9,10 +9,6 @@ defmodule Blackboex.PlaygroundAgent.CodePipelineTest do
   defmodule StubClient do
     @behaviour Blackboex.LLM.ClientBehaviour
 
-    alias ReqLLM.StreamChunk
-    alias ReqLLM.StreamResponse
-    alias ReqLLM.StreamResponse.MetadataHandle
-
     @canned """
     Here it is:
     ```elixir
@@ -28,19 +24,8 @@ defmodule Blackboex.PlaygroundAgent.CodePipelineTest do
 
     @impl true
     def stream_text(_prompt, _opts) do
-      {:ok, metadata_handle} =
-        MetadataHandle.start_link(fn ->
-          %{usage: %{input_tokens: 42, output_tokens: 17, cost_cents: 6}}
-        end)
-
-      {:ok,
-       %StreamResponse{
-         stream: [StreamChunk.text(@canned)],
-         metadata_handle: metadata_handle,
-         cancel: fn -> :ok end,
-         model: nil,
-         context: nil
-       }}
+      usage = %{input_tokens: 42, output_tokens: 17, cost_cents: 6}
+      {:ok, Blackboex.LlmFixtures.stream_response_fixture(@canned, usage)}
     end
   end
 
@@ -50,14 +35,6 @@ defmodule Blackboex.PlaygroundAgent.CodePipelineTest do
     def generate_text(_p, _o), do: {:ok, %{content: "only prose", usage: %{}}}
     @impl true
     def stream_text(_p, _o), do: {:ok, ["only prose"]}
-  end
-
-  defmodule FailingClient do
-    @behaviour Blackboex.LLM.ClientBehaviour
-    @impl true
-    def generate_text(_p, _o), do: {:error, :timeout}
-    @impl true
-    def stream_text(_p, _o), do: {:error, :timeout}
   end
 
   describe "run/4 without streaming" do
@@ -108,7 +85,7 @@ defmodule Blackboex.PlaygroundAgent.CodePipelineTest do
                  :generate,
                  "do something",
                  nil,
-                 operation_opts(ctx, client: FailingClient)
+                 operation_opts(ctx, client: Blackboex.FailingLLMClient)
                )
 
       assert msg == "LLM request failed. Please try again."

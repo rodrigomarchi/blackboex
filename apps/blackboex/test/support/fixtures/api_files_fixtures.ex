@@ -83,6 +83,56 @@ defmodule Blackboex.ApiFilesFixtures do
     |> Repo.one()
   end
 
+  @doc "A handler that needs its two other files: a request schema and a helper module."
+  @spec source_files_with_helpers() :: [map()]
+  def source_files_with_helpers do
+    [
+      %{
+        path: "/src/handler.ex",
+        content: """
+        def handle(params) do
+          changeset = Request.changeset(params)
+
+          if changeset.valid? do
+            %{result: Helpers.double(params["x"])}
+          else
+            %{error: "invalid"}
+          end
+        end
+        """,
+        file_type: "source"
+      },
+      %{
+        path: "/src/request_schema.ex",
+        content: """
+        defmodule Request do
+          use Blackboex.Schema
+
+          embedded_schema do
+            field :x, :integer
+          end
+
+          def changeset(params) do
+            %__MODULE__{}
+            |> cast(params, [:x])
+            |> validate_required([:x])
+          end
+        end
+        """,
+        file_type: "source"
+      },
+      %{
+        path: "/src/helpers.ex",
+        content: """
+        defmodule Helpers do
+          def double(value), do: value * 2
+        end
+        """,
+        file_type: "source"
+      }
+    ]
+  end
+
   defp default_content("/src/handler.ex"), do: default_handler_code()
   defp default_content("/test/handler_test.ex"), do: default_test_code()
   defp default_content(_path), do: ""

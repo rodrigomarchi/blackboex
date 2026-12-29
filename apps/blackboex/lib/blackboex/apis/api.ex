@@ -4,9 +4,10 @@ defmodule Blackboex.Apis.Api do
   """
 
   use Ecto.Schema
+  import Blackboex.ChangesetHelpers, only: [validate_json_size: 2]
   import Ecto.Changeset
 
-  import Blackboex.ChangesetHelpers, only: [validate_json_size: 2]
+  alias Blackboex.Slug
 
   @type t :: %__MODULE__{}
 
@@ -77,13 +78,7 @@ defmodule Blackboex.Apis.Api do
     |> validate_required([:name, :project_id])
     |> validate_length(:name, min: 1, max: 200)
     |> validate_length(:description, max: 10_000)
-    |> maybe_generate_slug_with_hash()
-    |> validate_required([:slug])
-    |> validate_length(:slug, min: 1, max: 100)
-    |> validate_format(:slug, ~r/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/,
-      message:
-        "must contain only lowercase letters, numbers, and hyphens, and not start/end with a hyphen"
-    )
+    |> Slug.put(:name, unique: true)
     |> validate_inclusion(:template_type, @valid_template_types)
     |> validate_inclusion(:method, @valid_methods)
     |> validate_inclusion(:status, @valid_statuses)
@@ -141,30 +136,5 @@ defmodule Blackboex.Apis.Api do
     api
     |> cast(attrs, [:project_id])
     |> validate_required([:project_id])
-  end
-
-  defp maybe_generate_slug_with_hash(changeset) do
-    case get_change(changeset, :slug) do
-      nil ->
-        case get_change(changeset, :name) do
-          nil -> changeset
-          name -> put_change(changeset, :slug, generate_slug_with_hash(name))
-        end
-
-      _slug ->
-        changeset
-    end
-  end
-
-  defp generate_slug_with_hash(name) do
-    base =
-      name
-      |> String.downcase()
-      |> String.replace(~r/[^a-z0-9\s-]/, "")
-      |> String.replace(~r/[\s]+/, "-")
-      |> String.trim("-")
-
-    hash = Nanoid.generate(6, "abcdefghijklmnopqrstuvwxyz0123456789")
-    "#{base}-#{hash}"
   end
 end

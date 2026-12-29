@@ -24,7 +24,7 @@ FlowExecutor (facade)
 | Key | Purpose |
 |-----|---------|
 | `:execution_id`    | UUID for per-run DB persistence / PubSub topic |
-| `:node_map`        | `%{step_atom => %{id, type}}` used by `ExecutionMiddleware` |
+| `:node_map`        | `%{step_name => %{id, type}}` used by `ExecutionMiddleware` |
 | `:organization_id` | Owning org (for audit + authorization) |
 | `:project_id`      | Owning project (used by nodes that need scoped lookups) |
 | `:env`             | `%{String.t() => String.t()}` env vars for the project (`ProjectEnvVars.load_runtime_map/1`) |
@@ -54,6 +54,8 @@ and `state`.
 |--------|---------|------|
 | `Nodes.Helpers` | `extract_input_and_state`, `execute_with_timeout`, `wrap_output` | `nodes/helpers.ex` |
 | `Nodes.BranchGate` | Wraps condition-reachable nodes, handles `__branch_skipped__` sentinel | `nodes/branch_gate.ex` |
+| `Nodes.Delegate` | `use` it in a step that wraps another node: failure callbacks go to the wrapped node | `nodes/delegate.ex` |
+| `Nodes.TimeoutRetry` | `compensate/4` and `backoff/4` of nodes that run code: retry only after a timeout | `nodes/timeout_retry.ex` |
 
 ## Branch Gating
 
@@ -66,6 +68,17 @@ Condition nodes output `%{branch: index, value: input, state: state}`. Downstrea
 - `config :blackboex, :flow_executor_async, false` in test.exs (Ecto sandbox safety)
 - Production default: `true` — steps run in parallel where the DAG allows
 - Start node and Collector always run synchronously
+
+## Running and Saving
+
+`FlowExecutor.execute(flow, input, execution_id)` runs a flow and saves how it ended:
+completed, failed or halted. `execute_sync`, `FlowExecutionWorker` and the resume webhook all
+use it. `run/3` only runs.
+
+## Step Names
+
+Steps are named `{:node, id}` and collectors `{:collector, step}`, so a definition never
+creates atoms. The last collector is `:__flow_collector__`.
 
 ## Halt/Resume (webhook_wait)
 

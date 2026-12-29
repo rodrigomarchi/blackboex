@@ -23,6 +23,13 @@ defmodule Blackboex.Samples.Manifest do
     Enum.filter(list(), &(&1.kind == kind))
   end
 
+  @doc "The samples of a kind by category, in the given order. Empty categories are left out."
+  @spec group_by_category(kind(), [String.t()]) :: [{String.t(), [sample()]}]
+  def group_by_category(kind, order) do
+    grouped = kind |> list_by_kind() |> Enum.group_by(& &1.category)
+    for category <- order, samples = grouped[category], do: {category, samples}
+  end
+
   @spec get_by_uuid(Ecto.UUID.t()) :: sample() | nil
   def get_by_uuid(sample_uuid) when is_binary(sample_uuid) do
     Enum.find(list(), &(&1.sample_uuid == sample_uuid))

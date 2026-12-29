@@ -118,7 +118,7 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 
 ### CodeGen
 - `compile/2` :: `(Api.t(), String.t()) -> {:ok, module()} | {:error, ...}`
-- `unload/1`, `module_name_for/1`
+- `unload/1`, `loaded_module/1`, `module_name_for/1`
 - `compile_files/2`, `lint/1`, `auto_format/1`, `validate_ast/1`
 - `execute_plug/3` — runs a compiled module in the sandbox and sends its response from the calling process
 - `extract_schema_attrs/1` — facade helper used after runtime compilation to derive `param_schema`, `example_request`, and `example_response`

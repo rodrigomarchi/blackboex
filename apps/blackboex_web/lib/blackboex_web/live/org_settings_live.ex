@@ -11,13 +11,10 @@ defmodule BlackboexWeb.OrgSettingsLive do
   import BlackboexWeb.Components.Shared.DashboardNav
   import BlackboexWeb.DashboardLive.Content
 
-  alias Blackboex.Apis.DashboardQueries
   alias Blackboex.Organizations
-  alias BlackboexWeb.DashboardLive.Scope
+  alias BlackboexWeb.DashboardLive.Loader
 
   @dashboard_actions [:dashboard, :apis, :flows, :llm]
-  @valid_periods ~w(24h 7d 30d)
-  @default_period "24h"
 
   @impl true
   def mount(_params, _session, socket) do
@@ -28,12 +25,7 @@ defmodule BlackboexWeb.OrgSettingsLive do
      socket
      |> assign(:org, org)
      |> assign(:form, changeset && to_form(changeset))
-     |> assign(:scope, nil)
-     |> assign(:base_path, "")
-     |> assign(:period, @default_period)
-     |> assign(:summary, nil)
-     |> assign(:metrics, nil)
-     |> assign(:series, [])}
+     |> Loader.init()}
   end
 
   @impl true
@@ -41,45 +33,13 @@ defmodule BlackboexWeb.OrgSettingsLive do
     {:noreply, load_content(socket, socket.assigns.live_action, params)}
   end
 
-  defp load_content(socket, action, params) when action in @dashboard_actions do
-    scope = Scope.from_socket(socket, params)
-    org = socket.assigns.org
-    base_path = if scope, do: Scope.base_path(scope, org, nil), else: ""
-    period = normalize_period(params["period"])
-
-    data =
-      case action do
-        :dashboard ->
-          %{summary: DashboardQueries.overview_summary(scope)}
-
-        :apis ->
-          %{metrics: DashboardQueries.api_metrics(scope, period)}
-
-        :flows ->
-          %{metrics: DashboardQueries.flow_metrics(scope, period)}
-
-        :llm ->
-          %{
-            metrics: DashboardQueries.llm_metrics(scope, period),
-            series: DashboardQueries.llm_usage_series(scope, period)
-          }
-      end
-
-    socket
-    |> assign(:page_title, "Dashboard")
-    |> assign(:scope, scope)
-    |> assign(:base_path, base_path)
-    |> assign(:period, period)
-    |> assign(data)
-  end
+  defp load_content(socket, action, params) when action in @dashboard_actions,
+    do: Loader.load(socket, action, params)
 
   defp load_content(socket, :general, _params) do
     org = socket.assigns.org
     assign(socket, :page_title, "#{(org && org.name) || "Org"} Settings")
   end
-
-  defp normalize_period(p) when p in @valid_periods, do: p
-  defp normalize_period(_), do: @default_period
 
   @impl true
   def handle_event("validate", %{"organization" => params}, socket) do

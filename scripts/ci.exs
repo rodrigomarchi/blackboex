@@ -7,7 +7,7 @@
 #
 # Pipeline:
 #   Stage 1 (parallel): compile + JS lint + JS tests (independent)
-#   Stage 2 (parallel, after compile): format + credo + tests
+#   Stage 2 (parallel, after compile): format + credo + duplication + security + styles + tests
 #   Stage 3 (isolated, after stage 2): dialyzer (runs alone to avoid protocol consolidation races)
 #
 # Ecto SQL Sandbox ensures each process gets isolated DB transactions.
@@ -20,7 +20,7 @@
 defmodule CI do
   @compile_check "compile"
   @stage1_independent ["lint_js", "js_tests", "lint_bundle"]
-  @stage2_after_compile ["format", "credo", "lint_styles", "test"]
+  @stage2_after_compile ["format", "credo", "lint_dup", "lint_security", "lint_styles", "test"]
   @stage3_isolated ["dialyzer"]
 
   @all_checks [@compile_check | @stage1_independent] ++ @stage2_after_compile ++ @stage3_isolated
@@ -36,6 +36,8 @@ defmodule CI do
     "lint_bundle" => %{label: "Bundle Budget", cmd: "make", args: ["lint.bundle"]},
     "format" => %{label: "Format", cmd: "mix", args: ["format", "--check-formatted"]},
     "credo" => %{label: "Credo", cmd: "mix", args: ["credo", "--strict"]},
+    "lint_dup" => %{label: "Duplication", cmd: "make", args: ["lint.dup"]},
+    "lint_security" => %{label: "Security", cmd: "make", args: ["lint.security"]},
     "lint_styles" => %{label: "Inline Styles", cmd: "mix", args: ["lint.inline_styles"]},
     "test" => %{label: "Tests", cmd: "mix", args: ["test"]},
     "dialyzer" => %{label: "Dialyzer", cmd: "mix", args: ["dialyzer"]}

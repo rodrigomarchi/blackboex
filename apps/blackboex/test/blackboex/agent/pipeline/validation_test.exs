@@ -2,7 +2,6 @@ defmodule Blackboex.Agent.Pipeline.ValidationTest do
   use Blackboex.DataCase, async: false
 
   alias Blackboex.Agent.Pipeline.Validation
-  alias Blackboex.Apis
 
   @moduletag :unit
   @moduletag :capture_log
@@ -10,64 +9,14 @@ defmodule Blackboex.Agent.Pipeline.ValidationTest do
   setup do
     {user, org} = user_and_org_fixture()
 
-    {:ok, api} =
-      Apis.create_api(%{
-        name: "validation-test-api",
-        organization_id: org.id,
-        project_id: Blackboex.Projects.get_default_project(org.id).id,
-        user_id: user.id
-      })
+    api = api_fixture(%{user: user, org: org, name: "validation-test-api"})
 
     %{api: api}
   end
 
   describe "step_run_and_fix_test_files/6" do
     test "runs multi-file tests with helper modules available", %{api: api} do
-      source_files = [
-        %{
-          path: "/src/handler.ex",
-          content: """
-          def handle(params) do
-            changeset = Request.changeset(params)
-
-            if changeset.valid? do
-              %{result: Helpers.double(params["x"])}
-            else
-              %{error: "invalid"}
-            end
-          end
-          """,
-          file_type: "source"
-        },
-        %{
-          path: "/src/request_schema.ex",
-          content: """
-          defmodule Request do
-            use Blackboex.Schema
-
-            embedded_schema do
-              field :x, :integer
-            end
-
-            def changeset(params) do
-              %__MODULE__{}
-              |> cast(params, [:x])
-              |> validate_required([:x])
-            end
-          end
-          """,
-          file_type: "source"
-        },
-        %{
-          path: "/src/helpers.ex",
-          content: """
-          defmodule Helpers do
-            def double(value), do: value * 2
-          end
-          """,
-          file_type: "source"
-        }
-      ]
+      source_files = source_files_with_helpers()
 
       test_files = [
         %{

@@ -17,7 +17,7 @@ defmodule Blackboex.AgentConversations.AgentConversation do
 
   @type t :: %__MODULE__{}
 
-  @subject_types ~w(api flow page playground)a
+  @subject_types Blackboex.Agents.Subject.types()
   @statuses ~w(active archived)a
 
   @primary_key {:id, :binary_id, autogenerate: true}

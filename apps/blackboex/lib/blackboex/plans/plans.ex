@@ -8,6 +8,7 @@ defmodule Blackboex.Plans.Plans do
 
   import Ecto.Query, warn: false
 
+  alias Blackboex.Agents.Subject
   alias Blackboex.Plans.Plan
   alias Blackboex.Plans.PlanQueries
   alias Blackboex.Plans.PlanTask
@@ -15,7 +16,7 @@ defmodule Blackboex.Plans.Plans do
 
   @terminal_statuses ~w(done failed)
   @active_statuses ~w(approved running)
-  @subject_types [:api, :flow, :page, :playground]
+  @subject_types Subject.types()
   @uniq_active_idx "plans_one_active_per_subject_idx"
 
   @typedoc "An artifact subject the plan is for."
@@ -102,7 +103,7 @@ defmodule Blackboex.Plans.Plans do
         markdown_body: Map.fetch!(attrs, :markdown_body),
         run_id: Map.get(attrs, :run_id)
       }
-      |> put_subject_fk(type, id)
+      |> Subject.put_foreign_key(type, id)
 
     Repo.transaction(fn ->
       with {:ok, plan} <- insert_plan(plan_attrs),
@@ -113,11 +114,6 @@ defmodule Blackboex.Plans.Plans do
       end
     end)
   end
-
-  defp put_subject_fk(attrs, :api, id), do: Map.put(attrs, :api_id, id)
-  defp put_subject_fk(attrs, :flow, id), do: Map.put(attrs, :flow_id, id)
-  defp put_subject_fk(attrs, :page, id), do: Map.put(attrs, :page_id, id)
-  defp put_subject_fk(attrs, :playground, id), do: Map.put(attrs, :playground_id, id)
 
   defp insert_plan(attrs) do
     %Plan{}

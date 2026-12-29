@@ -233,35 +233,10 @@ defmodule Blackboex.FlowExecutor.DefinitionParserTest do
 
   describe "parse/1 with new node types" do
     test "parses flow containing http_request node" do
-      flow = %{
-        "version" => "1.0",
-        "nodes" => [
-          %{"id" => "n1", "type" => "start", "position" => %{"x" => 0, "y" => 0}, "data" => %{}},
-          %{
-            "id" => "n2",
-            "type" => "http_request",
-            "position" => %{"x" => 200, "y" => 0},
-            "data" => %{"method" => "GET", "url" => "https://example.com"}
-          },
-          %{"id" => "n3", "type" => "end", "position" => %{"x" => 400, "y" => 0}, "data" => %{}}
-        ],
-        "edges" => [
-          %{
-            "id" => "e1",
-            "source" => "n1",
-            "source_port" => 0,
-            "target" => "n2",
-            "target_port" => 0
-          },
-          %{
-            "id" => "e2",
-            "source" => "n2",
-            "source_port" => 0,
-            "target" => "n3",
-            "target_port" => 0
-          }
-        ]
-      }
+      flow =
+        linear_definition([
+          {"http_request", %{"method" => "GET", "url" => "https://example.com"}}
+        ])
 
       assert {:ok, %ParsedFlow{nodes: nodes}} = DefinitionParser.parse(flow)
       http_node = Enum.find(nodes, &(&1.id == "n2"))
@@ -269,35 +244,7 @@ defmodule Blackboex.FlowExecutor.DefinitionParserTest do
     end
 
     test "parses flow containing delay node" do
-      flow = %{
-        "version" => "1.0",
-        "nodes" => [
-          %{"id" => "n1", "type" => "start", "position" => %{"x" => 0, "y" => 0}, "data" => %{}},
-          %{
-            "id" => "n2",
-            "type" => "delay",
-            "position" => %{"x" => 200, "y" => 0},
-            "data" => %{"duration_ms" => 1000}
-          },
-          %{"id" => "n3", "type" => "end", "position" => %{"x" => 400, "y" => 0}, "data" => %{}}
-        ],
-        "edges" => [
-          %{
-            "id" => "e1",
-            "source" => "n1",
-            "source_port" => 0,
-            "target" => "n2",
-            "target_port" => 0
-          },
-          %{
-            "id" => "e2",
-            "source" => "n2",
-            "source_port" => 0,
-            "target" => "n3",
-            "target_port" => 0
-          }
-        ]
-      }
+      flow = linear_definition([{"delay", %{"duration_ms" => 1000}}])
 
       assert {:ok, %ParsedFlow{nodes: nodes}} = DefinitionParser.parse(flow)
       delay_node = Enum.find(nodes, &(&1.id == "n2"))
@@ -305,35 +252,10 @@ defmodule Blackboex.FlowExecutor.DefinitionParserTest do
     end
 
     test "parses flow containing for_each node" do
-      flow = %{
-        "version" => "1.0",
-        "nodes" => [
-          %{"id" => "n1", "type" => "start", "position" => %{"x" => 0, "y" => 0}, "data" => %{}},
-          %{
-            "id" => "n2",
-            "type" => "for_each",
-            "position" => %{"x" => 200, "y" => 0},
-            "data" => %{"source_expression" => "state.items", "body_code" => "item * 2"}
-          },
-          %{"id" => "n3", "type" => "end", "position" => %{"x" => 400, "y" => 0}, "data" => %{}}
-        ],
-        "edges" => [
-          %{
-            "id" => "e1",
-            "source" => "n1",
-            "source_port" => 0,
-            "target" => "n2",
-            "target_port" => 0
-          },
-          %{
-            "id" => "e2",
-            "source" => "n2",
-            "source_port" => 0,
-            "target" => "n3",
-            "target_port" => 0
-          }
-        ]
-      }
+      flow =
+        linear_definition([
+          {"for_each", %{"source_expression" => "state.items", "body_code" => "item * 2"}}
+        ])
 
       assert {:ok, %ParsedFlow{nodes: nodes}} = DefinitionParser.parse(flow)
       fe_node = Enum.find(nodes, &(&1.id == "n2"))
@@ -341,35 +263,7 @@ defmodule Blackboex.FlowExecutor.DefinitionParserTest do
     end
 
     test "parses flow containing webhook_wait node" do
-      flow = %{
-        "version" => "1.0",
-        "nodes" => [
-          %{"id" => "n1", "type" => "start", "position" => %{"x" => 0, "y" => 0}, "data" => %{}},
-          %{
-            "id" => "n2",
-            "type" => "webhook_wait",
-            "position" => %{"x" => 200, "y" => 0},
-            "data" => %{"event_type" => "payment.confirmed"}
-          },
-          %{"id" => "n3", "type" => "end", "position" => %{"x" => 400, "y" => 0}, "data" => %{}}
-        ],
-        "edges" => [
-          %{
-            "id" => "e1",
-            "source" => "n1",
-            "source_port" => 0,
-            "target" => "n2",
-            "target_port" => 0
-          },
-          %{
-            "id" => "e2",
-            "source" => "n2",
-            "source_port" => 0,
-            "target" => "n3",
-            "target_port" => 0
-          }
-        ]
-      }
+      flow = linear_definition([{"webhook_wait", %{"event_type" => "payment.confirmed"}}])
 
       assert {:ok, %ParsedFlow{nodes: nodes}} = DefinitionParser.parse(flow)
       ww_node = Enum.find(nodes, &(&1.id == "n2"))

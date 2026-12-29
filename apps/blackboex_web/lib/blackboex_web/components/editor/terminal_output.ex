@@ -8,6 +8,8 @@ defmodule BlackboexWeb.Components.Editor.TerminalOutput do
 
   use Phoenix.Component
 
+  import BlackboexWeb.Components.Shared.DashboardHelpers, only: [format_duration: 1]
+
   import BlackboexWeb.Components.Icon
 
   @doc """
@@ -75,7 +77,4 @@ defmodule BlackboexWeb.Components.Editor.TerminalOutput do
   defp status_label("error"), do: "Error"
   defp status_label("running"), do: "Running"
   defp status_label(_), do: ""
-
-  defp format_duration(ms) when ms < 1000, do: "#{ms}ms"
-  defp format_duration(ms), do: "#{Float.round(ms / 1000, 1)}s"
 end

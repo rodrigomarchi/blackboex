@@ -19,8 +19,8 @@ defmodule Blackboex.Workers.FlowExecutionWorker do
            {:execution, FlowExecutions.get_execution(execution_id)},
          {:flow, flow} when not is_nil(flow) <-
            {:flow, Blackboex.Repo.get(Flows.Flow, flow_id)} do
-      # Skip if already completed/failed (idempotent on retry)
-      if execution.status in ["completed", "failed"] do
+      # A repeated job must not run the steps again. A halted flow continues by its webhook.
+      if execution.status in ["completed", "failed", "halted"] do
         :ok
       else
         execute(flow, execution)
@@ -38,37 +38,9 @@ defmodule Blackboex.Workers.FlowExecutionWorker do
   end
 
   defp execute(flow, execution) do
-    case FlowExecutor.run(flow, execution.input, execution.id) do
-      {:ok, result} ->
-        # Reload to get started_at set by middleware
-        # Extract output from EndNode result (%{output: X, state: Y})
-        output = extract_output(result)
-        execution = FlowExecutions.get_execution(execution.id)
-        duration_ms = compute_duration(execution)
-        FlowExecutions.complete_execution(execution, wrap_for_db(output), duration_ms)
-        :ok
-
-      {:error, reason} ->
-        error_msg = if is_binary(reason), do: reason, else: inspect(reason)
-        execution = FlowExecutions.get_execution(execution.id)
-        FlowExecutions.fail_execution(execution, error_msg)
-        {:error, error_msg}
+    case FlowExecutor.execute(flow, execution.input, execution.id) do
+      {:ok, _outcome} -> :ok
+      {:error, %{error: message}} -> {:error, message}
     end
   end
-
-  defp extract_output(%{output: output}), do: output
-  defp extract_output(result), do: result
-
-  defp wrap_for_db(output) when is_map(output), do: output
-  defp wrap_for_db(output), do: %{"value" => output}
-
-  defp compute_duration(%{started_at: %DateTime{} = started}) do
-    DateTime.diff(DateTime.utc_now(), started, :millisecond)
-  end
-
-  defp compute_duration(%{inserted_at: %NaiveDateTime{} = inserted}) do
-    NaiveDateTime.diff(DateTime.to_naive(DateTime.utc_now()), inserted, :millisecond)
-  end
-
-  defp compute_duration(_), do: 0
 end

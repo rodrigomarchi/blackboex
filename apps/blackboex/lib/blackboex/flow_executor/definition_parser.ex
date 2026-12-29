@@ -6,7 +6,10 @@ defmodule Blackboex.FlowExecutor.DefinitionParser do
 
   alias Blackboex.FlowExecutor.{ParsedFlow, ParsedNode}
 
-  @known_types ~w(start elixir_code condition end http_request delay sub_flow for_each webhook_wait fail debug)a
+  @known_types Map.new(
+                 ~w(start elixir_code condition end http_request delay sub_flow for_each webhook_wait fail debug)a,
+                 &{Atom.to_string(&1), &1}
+               )
 
   @spec parse(map()) :: {:ok, ParsedFlow.t()} | {:error, term()}
   def parse(definition) when is_map(definition) do
@@ -47,30 +50,22 @@ defmodule Blackboex.FlowExecutor.DefinitionParser do
   defp parse_nodes(_), do: {:error, :invalid_definition}
 
   defp to_parsed_node(%{"id" => id, "type" => type, "position" => pos, "data" => data}) do
-    case safe_to_atom(type) do
-      {:error, _} = err ->
-        err
-
-      atom_type ->
-        {:ok,
-         %ParsedNode{
-           id: id,
-           type: atom_type,
-           position: %{x: pos["x"], y: pos["y"]},
-           data: data
-         }}
+    with {:ok, known_type} <- node_type(type) do
+      {:ok,
+       %ParsedNode{
+         id: id,
+         type: known_type,
+         position: %{x: pos["x"], y: pos["y"]},
+         data: data
+       }}
     end
   end
 
-  @known_type_strings Enum.map(@known_types, &Atom.to_string/1)
-
-  defp safe_to_atom(type) when type in @known_type_strings do
-    # Safe: guard guarantees type is one of the known types from @known_types
-    String.to_atom(type)
-  end
-
-  defp safe_to_atom(type) when is_binary(type) do
-    {:error, {:unknown_node_type, type}}
+  defp node_type(name) do
+    case @known_types do
+      %{^name => type} -> {:ok, type}
+      _types -> {:error, {:unknown_node_type, name}}
+    end
   end
 
   # ── Edges ──────────────────────────────────────────────────────

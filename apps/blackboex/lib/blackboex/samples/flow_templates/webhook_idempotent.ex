@@ -15,6 +15,8 @@ defmodule Blackboex.Samples.FlowTemplates.WebhookIdempotent do
             → 1: End (Already Processed)
   """
 
+  import Blackboex.Samples.FlowTemplates.Builder
+
   @doc "Returns the Webhook Idempotent flow template definition."
   @spec template() :: map()
   def template do
@@ -30,268 +32,133 @@ defmodule Blackboex.Samples.FlowTemplates.WebhookIdempotent do
 
   @doc false
   @spec definition() :: map()
-  def definition do
-    %{
-      "version" => "1.0",
-      "nodes" => nodes(),
-      "edges" => edges()
-    }
-  end
+  def definition,
+    do:
+      definition(
+        nodes(),
+        edges([
+          {"n1", "n2"},
+          {"n2", "n3"},
+          {"n3", "n4"},
+          {"n4", "n5"},
+          {"n5", "n6"},
+          {"n6", "n7"},
+          {"n7", "n8"},
+          {"n5", 1, "n9"},
+          {"n3", 1, "n10"}
+        ])
+      )
 
   defp nodes do
     [
-      %{
-        "id" => "n1",
-        "type" => "start",
-        "position" => %{"x" => 50, "y" => 300},
-        "data" => %{
-          "name" => "Start",
-          "execution_mode" => "sync",
-          "timeout" => 30_000,
-          "payload_schema" => [
-            %{
-              "name" => "event_id",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{"min_length" => 1}
-            },
-            %{
-              "name" => "event_type",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{"min_length" => 1}
-            },
-            %{
-              "name" => "payload",
-              "type" => "object",
-              "required" => false,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "signature",
-              "type" => "string",
-              "required" => false,
-              "constraints" => %{}
-            }
-          ],
-          "state_schema" => [
-            %{
-              "name" => "signature_valid",
-              "type" => "boolean",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => false
-            },
-            %{
-              "name" => "is_duplicate",
-              "type" => "boolean",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => false
-            },
-            %{
-              "name" => "processed_at",
-              "type" => "string",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => ""
-            },
-            %{
-              "name" => "processing_result",
-              "type" => "string",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => ""
-            }
-          ]
-        }
-      },
-      %{
-        "id" => "n2",
-        "type" => "elixir_code",
-        "position" => %{"x" => 260, "y" => 300},
-        "data" => %{
-          "name" => "Verify Signature",
-          "code" => ~S"""
-          signature = input["signature"]
+      node("n1", "start", {50, 300}, %{
+        "name" => "Start",
+        "execution_mode" => "sync",
+        "timeout" => 30_000,
+        "payload_schema" => [
+          field("event_id", "string", true, %{"min_length" => 1}),
+          field("event_type", "string", true, %{"min_length" => 1}),
+          field("payload", "object", false),
+          field("signature", "string", false)
+        ],
+        "state_schema" => [
+          variable("signature_valid", "boolean", false),
+          variable("is_duplicate", "boolean", false),
+          variable("processed_at", "string", ""),
+          variable("processing_result", "string", "")
+        ]
+      }),
+      node("n2", "elixir_code", {260, 300}, %{
+        "name" => "Verify Signature",
+        "code" => ~S"""
+        signature = input["signature"]
 
-          valid =
-            cond do
-              is_nil(signature) -> true
-              is_binary(signature) and String.starts_with?(signature, "valid_") -> true
-              is_binary(signature) and String.starts_with?(signature, "invalid_") -> false
-              true -> false
-            end
+        valid =
+          cond do
+            is_nil(signature) -> true
+            is_binary(signature) and String.starts_with?(signature, "valid_") -> true
+            is_binary(signature) and String.starts_with?(signature, "invalid_") -> false
+            true -> false
+          end
 
-          new_state = Map.put(state, "signature_valid", valid)
-          result = Map.put(input, "signature_valid", valid)
-          {result, new_state}
-          """
+        new_state = Map.put(state, "signature_valid", valid)
+        result = Map.put(input, "signature_valid", valid)
+        {result, new_state}
+        """
+      }),
+      node("n3", "condition", {470, 300}, %{
+        "name" => "Is Valid?",
+        "expression" => ~S|if input["signature_valid"] == true, do: 0, else: 1|,
+        "branch_labels" => %{
+          "0" => "Valid",
+          "1" => "Invalid"
         }
-      },
-      %{
-        "id" => "n3",
-        "type" => "condition",
-        "position" => %{"x" => 470, "y" => 300},
-        "data" => %{
-          "name" => "Is Valid?",
-          "expression" => ~S|if input["signature_valid"] == true, do: 0, else: 1|,
-          "branch_labels" => %{
-            "0" => "Valid",
-            "1" => "Invalid"
-          }
+      }),
+      node("n4", "elixir_code", {700, 180}, %{
+        "name" => "Check Idempotency",
+        "code" => ~S"""
+        event_id = input["event_id"] || ""
+        is_dup = String.starts_with?(event_id, "dup_")
+        new_state = Map.put(state, "is_duplicate", is_dup)
+        result = Map.put(input, "is_duplicate", is_dup)
+        {result, new_state}
+        """
+      }),
+      node("n5", "condition", {910, 180}, %{
+        "name" => "Already Processed?",
+        "expression" => ~S|if input["is_duplicate"] == true, do: 1, else: 0|,
+        "branch_labels" => %{
+          "0" => "New",
+          "1" => "Duplicate"
         }
-      },
-      %{
-        "id" => "n4",
-        "type" => "elixir_code",
-        "position" => %{"x" => 700, "y" => 180},
-        "data" => %{
-          "name" => "Check Idempotency",
-          "code" => ~S"""
-          event_id = input["event_id"] || ""
-          is_dup = String.starts_with?(event_id, "dup_")
-          new_state = Map.put(state, "is_duplicate", is_dup)
-          result = Map.put(input, "is_duplicate", is_dup)
-          {result, new_state}
-          """
-        }
-      },
-      %{
-        "id" => "n5",
-        "type" => "condition",
-        "position" => %{"x" => 910, "y" => 180},
-        "data" => %{
-          "name" => "Already Processed?",
-          "expression" => ~S|if input["is_duplicate"] == true, do: 1, else: 0|,
-          "branch_labels" => %{
-            "0" => "New",
-            "1" => "Duplicate"
-          }
-        }
-      },
-      %{
-        "id" => "n6",
-        "type" => "elixir_code",
-        "position" => %{"x" => 1130, "y" => 80},
-        "data" => %{
-          "name" => "Process Event",
-          "code" => ~S"""
-          event_type = input["event_type"] || ""
-          result_msg = "processed:" <> event_type
-          new_state = Map.put(state, "processing_result", result_msg)
-          {input, new_state}
-          """
-        }
-      },
-      %{
-        "id" => "n7",
-        "type" => "elixir_code",
-        "position" => %{"x" => 1340, "y" => 80},
-        "data" => %{
-          "name" => "Mark Processed",
-          "code" => ~S"""
-          new_state = Map.put(state, "processed_at", "2026-04-10T00:00:00Z")
-          {input, new_state}
-          """
-        }
-      },
-      %{
-        "id" => "n8",
-        "type" => "end",
-        "position" => %{"x" => 1560, "y" => 80},
-        "data" => %{
-          "name" => "End (Processed)",
-          "response_schema" => [
-            %{
-              "name" => "signature_valid",
-              "type" => "boolean",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "is_duplicate",
-              "type" => "boolean",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "processed_at",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "processing_result",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{}
-            }
-          ],
-          "response_mapping" => [
-            %{"response_field" => "signature_valid", "state_variable" => "signature_valid"},
-            %{"response_field" => "is_duplicate", "state_variable" => "is_duplicate"},
-            %{"response_field" => "processed_at", "state_variable" => "processed_at"},
-            %{"response_field" => "processing_result", "state_variable" => "processing_result"}
-          ]
-        }
-      },
-      %{
-        "id" => "n9",
-        "type" => "end",
-        "position" => %{"x" => 1130, "y" => 280},
-        "data" => %{
-          "name" => "End (Already Processed)",
-          "response_schema" => [
-            %{
-              "name" => "signature_valid",
-              "type" => "boolean",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "is_duplicate",
-              "type" => "boolean",
-              "required" => true,
-              "constraints" => %{}
-            }
-          ],
-          "response_mapping" => [
-            %{"response_field" => "signature_valid", "state_variable" => "signature_valid"},
-            %{"response_field" => "is_duplicate", "state_variable" => "is_duplicate"}
-          ]
-        }
-      },
-      %{
-        "id" => "n10",
-        "type" => "fail",
-        "position" => %{"x" => 700, "y" => 460},
-        "data" => %{
-          "name" => "Invalid Signature",
-          "message" => ~S|"Invalid webhook signature for event #{input["event_id"]}"|,
-          "include_state" => false
-        }
-      }
-    ]
-  end
-
-  defp edges do
-    [
-      %{"id" => "e1", "source" => "n1", "source_port" => 0, "target" => "n2", "target_port" => 0},
-      %{"id" => "e2", "source" => "n2", "source_port" => 0, "target" => "n3", "target_port" => 0},
-      %{"id" => "e3", "source" => "n3", "source_port" => 0, "target" => "n4", "target_port" => 0},
-      %{"id" => "e4", "source" => "n4", "source_port" => 0, "target" => "n5", "target_port" => 0},
-      %{"id" => "e5", "source" => "n5", "source_port" => 0, "target" => "n6", "target_port" => 0},
-      %{"id" => "e6", "source" => "n6", "source_port" => 0, "target" => "n7", "target_port" => 0},
-      %{"id" => "e7", "source" => "n7", "source_port" => 0, "target" => "n8", "target_port" => 0},
-      %{"id" => "e8", "source" => "n5", "source_port" => 1, "target" => "n9", "target_port" => 0},
-      %{
-        "id" => "e9",
-        "source" => "n3",
-        "source_port" => 1,
-        "target" => "n10",
-        "target_port" => 0
-      }
+      }),
+      node("n6", "elixir_code", {1130, 80}, %{
+        "name" => "Process Event",
+        "code" => ~S"""
+        event_type = input["event_type"] || ""
+        result_msg = "processed:" <> event_type
+        new_state = Map.put(state, "processing_result", result_msg)
+        {input, new_state}
+        """
+      }),
+      node("n7", "elixir_code", {1340, 80}, %{
+        "name" => "Mark Processed",
+        "code" => ~S"""
+        new_state = Map.put(state, "processed_at", "2026-04-10T00:00:00Z")
+        {input, new_state}
+        """
+      }),
+      node("n8", "end", {1560, 80}, %{
+        "name" => "End (Processed)",
+        "response_schema" => [
+          field("signature_valid", "boolean", true),
+          field("is_duplicate", "boolean", true),
+          field("processed_at", "string", true),
+          field("processing_result", "string", true)
+        ],
+        "response_mapping" => [
+          mapping("signature_valid"),
+          mapping("is_duplicate"),
+          mapping("processed_at"),
+          mapping("processing_result")
+        ]
+      }),
+      node("n9", "end", {1130, 280}, %{
+        "name" => "End (Already Processed)",
+        "response_schema" => [
+          field("signature_valid", "boolean", true),
+          field("is_duplicate", "boolean", true)
+        ],
+        "response_mapping" => [
+          mapping("signature_valid"),
+          mapping("is_duplicate")
+        ]
+      }),
+      node("n10", "fail", {700, 460}, %{
+        "name" => "Invalid Signature",
+        "message" => ~S|"Invalid webhook signature for event #{input["event_id"]}"|,
+        "include_state" => false
+      })
     ]
   end
 end

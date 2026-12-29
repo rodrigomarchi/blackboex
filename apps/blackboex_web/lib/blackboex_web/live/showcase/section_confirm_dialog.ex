@@ -9,6 +9,7 @@ defmodule BlackboexWeb.Showcase.Sections.ConfirmDialogShowcase do
     title="Discard changes?"
     description="Any unsaved changes will be lost. This action cannot be undone."
     variant={:warning}
+    on_confirm={JS.push("confirmed")}
   />
   """
 
@@ -18,6 +19,7 @@ defmodule BlackboexWeb.Showcase.Sections.ConfirmDialogShowcase do
     description="This will permanently delete the API and all its versions. This action cannot be undone."
     variant={:danger}
     confirm_label="Delete"
+    on_confirm={JS.push("confirmed")}
   />
   """
 
@@ -27,6 +29,7 @@ defmodule BlackboexWeb.Showcase.Sections.ConfirmDialogShowcase do
     description="This will make the API publicly accessible. You can unpublish it at any time."
     variant={:info}
     confirm_label="Publish"
+    on_confirm={JS.push("confirmed")}
   />
   """
 
@@ -37,41 +40,47 @@ defmodule BlackboexWeb.Showcase.Sections.ConfirmDialogShowcase do
     variant={:danger}
     confirm_label="Yes, delete"
     cancel_label="Keep it"
+    on_confirm={JS.push("confirmed")}
   />
   """
 
   @code_usage_pattern ~S"""
-  # 1. In mount/2, initialize the assign:
-  {:ok, assign(socket, confirm: nil)}
+  # 1. In the LiveView, with the module that describes the dialogs:
+  on_mount {BlackboexWeb.Hooks.ConfirmDialog, MyLive.Helpers}
 
-  # 2. To trigger the dialog, set the confirm assign:
-  assign(socket, confirm: %{
-    title: "Delete flow?",
-    description: "This action cannot be undone.",
-    variant: :danger,
-    confirm_label: "Delete",
-    event: "delete",
-    meta: %{"id" => flow_id}
-  })
+  # 2. In that module:
+  @behaviour BlackboexWeb.Hooks.ConfirmDialog
 
-  # 3. In your template:
+  @impl BlackboexWeb.Hooks.ConfirmDialog
+  def build_confirm("delete", params) do
+    %{
+      title: "Delete flow?",
+      description: "This action cannot be undone.",
+      variant: :danger,
+      confirm_label: "Delete",
+      event: "delete",
+      meta: Map.take(params, ["id"])
+    }
+  end
+
+  def build_confirm(_action, _params), do: nil
+
+  # 3. In the template, the button that asks and the dialog:
+  <.button phx-click="request_confirm" phx-value-action="delete" phx-value-id={flow.id}>
+    Delete
+  </.button>
+
   <.confirm_dialog
     :if={@confirm}
     title={@confirm.title}
     description={@confirm.description}
     variant={@confirm[:variant] || :warning}
     confirm_label={@confirm[:confirm_label] || "Confirm"}
+    on_confirm={JS.push(@confirm.event, value: @confirm.meta)}
   />
 
-  # 4. Handle the emitted events in your LiveView:
-  def handle_event("execute_confirm", _params, socket) do
-    %{event: event, meta: meta} = socket.assigns.confirm
-    handle_event(event, meta, assign(socket, confirm: nil))
-  end
-
-  def handle_event("dismiss_confirm", _params, socket) do
-    {:noreply, assign(socket, confirm: nil)}
-  end
+  # 4. The LiveView handles the event of the dialog as any other:
+  def handle_event("delete", %{"id" => id}, socket)
   """
 
   def render(assigns) do

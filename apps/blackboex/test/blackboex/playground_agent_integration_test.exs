@@ -22,9 +22,6 @@ defmodule Blackboex.PlaygroundAgentIntegrationTest do
   alias Blackboex.LLM.Usage
   alias Blackboex.PlaygroundAgent
   alias Blackboex.Playgrounds
-  alias ReqLLM.StreamChunk
-  alias ReqLLM.StreamResponse
-  alias ReqLLM.StreamResponse.MetadataHandle
 
   setup :set_mox_global
 
@@ -64,18 +61,6 @@ defmodule Blackboex.PlaygroundAgentIntegrationTest do
   end
 
   defp session(run), do: %Session{run_id: run.id, adapter: PlaygroundAdapter}
-
-  defp stream_response(content, usage) do
-    {:ok, metadata_handle} = MetadataHandle.start_link(fn -> %{usage: usage} end)
-
-    %StreamResponse{
-      stream: [StreamChunk.text(content)],
-      metadata_handle: metadata_handle,
-      cancel: fn -> :ok end,
-      model: nil,
-      context: nil
-    }
-  end
 
   describe "PlaygroundAgent.start/3" do
     setup [:create_user_and_org]
@@ -167,7 +152,8 @@ defmodule Blackboex.PlaygroundAgentIntegrationTest do
           5_000 -> :ok
         end
 
-        {:ok, stream_response(canned, %{input_tokens: 30, output_tokens: 40, cost_cents: 11})}
+        {:ok,
+         stream_response_fixture(canned, %{input_tokens: 30, output_tokens: 40, cost_cents: 11})}
       end)
 
       Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.subject_topic(:playground, pg.id))
@@ -230,7 +216,7 @@ defmodule Blackboex.PlaygroundAgentIntegrationTest do
 
       stub(Blackboex.LLM.ClientMock, :stream_text, fn _p, _o ->
         {:ok,
-         stream_response("only prose, no fence", %{
+         stream_response_fixture("only prose, no fence", %{
            input_tokens: 1,
            output_tokens: 1,
            cost_cents: 0

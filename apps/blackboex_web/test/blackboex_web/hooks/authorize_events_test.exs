@@ -108,7 +108,7 @@ defmodule BlackboexWeb.Hooks.AuthorizeEventsTest do
       {:ok, lv, _html} = live(ctx.member_conn, ctx.project_path <> "/apis/#{api.slug}/edit/info")
 
       render_hook(lv, "request_confirm", %{action: "archive_api"})
-      assert render_hook(lv, "execute_confirm", %{}) =~ "Not authorized."
+      assert lv |> element("#confirm-dialog-accept") |> render_click() =~ "Not authorized."
       refute Blackboex.Repo.reload!(api).status == "archived"
     end
   end

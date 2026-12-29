@@ -6,8 +6,6 @@ defmodule BlackboexWeb.Hooks.AuthorizeEvents do
   maps each protected event to its `Blackboex.Policy` action. A denied event never
   reaches the LiveView. The membership is read again on each check, so a role change
   applies to pages that are already open.
-
-  `execute_confirm` is checked as the event that waits for confirmation.
   """
 
   import Phoenix.LiveView, only: [attach_hook: 4, put_flash: 3]
@@ -87,14 +85,11 @@ defmodule BlackboexWeb.Hooks.AuthorizeEvents do
   end
 
   defp check(actions, event, _params, socket) do
-    case actions[target_event(event, socket)] do
+    case actions[event] do
       nil -> {:cont, socket}
       action -> authorize(action, socket)
     end
   end
-
-  defp target_event("execute_confirm", %{assigns: %{confirm: %{event: event}}}), do: event
-  defp target_event(event, _socket), do: event
 
   defp authorize(action, socket) do
     scope = refresh_membership(socket.assigns.current_scope)

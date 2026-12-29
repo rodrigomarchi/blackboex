@@ -49,6 +49,9 @@ defmodule Blackboex.CodeGen.Sandbox do
     sent =
       conn
       |> Map.merge(Map.take(result, [:assigns, :resp_headers, :resp_cookies]))
+      # APIs answer JSON. The code cannot make the browser run a page on our own origin.
+      |> Plug.Conn.put_resp_content_type("application/json")
+      |> Plug.Conn.put_resp_header("x-content-type-options", "nosniff")
       |> Plug.Conn.send_resp(result.status, result.resp_body)
 
     # Servers drop the body once it is sent; callers log its size and error detail.

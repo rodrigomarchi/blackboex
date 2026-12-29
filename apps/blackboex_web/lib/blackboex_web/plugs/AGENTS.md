@@ -48,6 +48,16 @@ Readiness sub-checks:
 
 ---
 
+### `BlackboexWeb.Plugs.ScriptNonce`
+
+**File:** `script_nonce.ex`
+
+**Purpose:** Adds a nonce to `script-src`, for pages with inline scripts that are not ours: the development tools.
+
+**Conn assigns added:** `script_csp_nonce`.
+
+---
+
 ### `BlackboexWeb.Plugs.TraceContext`
 
 **File:** `trace_context.ex`

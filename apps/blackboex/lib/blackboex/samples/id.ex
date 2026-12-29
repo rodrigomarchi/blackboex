@@ -10,8 +10,8 @@ defmodule Blackboex.Samples.Id do
 
   @spec uuid(atom(), String.t()) :: Ecto.UUID.t()
   def uuid(kind, id) when is_atom(kind) and is_binary(id) do
-    <<a::32, b::16, c::16, d::16, e::48>> =
-      :crypto.hash(:md5, "#{@namespace}:#{kind}:#{id}")
+    <<a::32, b::16, c::16, d::16, e::48, _rest::binary>> =
+      :crypto.hash(:sha256, "#{@namespace}:#{kind}:#{id}")
 
     "#{hex(a, 8)}-#{hex(b, 4)}-#{hex(c, 4)}-#{hex(d, 4)}-#{hex(e, 12)}"
   end

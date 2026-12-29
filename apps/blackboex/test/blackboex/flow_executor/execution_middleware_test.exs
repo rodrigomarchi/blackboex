@@ -4,59 +4,13 @@ defmodule Blackboex.FlowExecutor.ExecutionMiddlewareTest do
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutor
   alias Blackboex.FlowExecutor.ExecutionMiddleware
-  alias Blackboex.Flows
 
-  # Ensure node type atoms exist for DefinitionParser.safe_to_atom/1
-  _ = :elixir_code
-  _ = :condition
-
-  setup do
-    {user, org} = user_and_org_fixture()
-    flow = flow_fixture(%{user: user, org: org})
-    %{user: user, org: org, flow: flow}
-  end
-
-  defp set_definition!(flow, definition) do
-    {:ok, flow} = Flows.update_definition(flow, definition)
-    flow
-  end
-
-  defp linear_definition(code) do
-    %{
-      "version" => "1.0",
-      "nodes" => [
-        %{"id" => "n1", "type" => "start", "position" => %{"x" => 0, "y" => 0}, "data" => %{}},
-        %{
-          "id" => "n2",
-          "type" => "elixir_code",
-          "position" => %{"x" => 200, "y" => 0},
-          "data" => %{"code" => code}
-        },
-        %{"id" => "n3", "type" => "end", "position" => %{"x" => 400, "y" => 0}, "data" => %{}}
-      ],
-      "edges" => [
-        %{
-          "id" => "e1",
-          "source" => "n1",
-          "source_port" => 0,
-          "target" => "n2",
-          "target_port" => 0
-        },
-        %{
-          "id" => "e2",
-          "source" => "n2",
-          "source_port" => 0,
-          "target" => "n3",
-          "target_port" => 0
-        }
-      ]
-    }
-  end
+  setup [:create_user_and_org, :create_flow]
 
   describe "NodeExecution persistence" do
     test "creates NodeExecution records for each node during execution", %{flow: flow} do
       code = ~s|String.upcase(input["name"])|
-      flow = set_definition!(flow, linear_definition(code))
+      flow = set_definition!(flow, linear_definition([{"elixir_code", %{"code" => code}}]))
 
       {:ok, execution} = FlowExecutions.create_execution(flow, %{"name" => "test"})
       assert {:ok, _result} = FlowExecutor.run(flow, %{"name" => "test"}, execution.id)
@@ -77,7 +31,7 @@ defmodule Blackboex.FlowExecutor.ExecutionMiddlewareTest do
 
     test "records failed node execution on error", %{flow: flow} do
       code = ~s|raise "middleware boom"|
-      flow = set_definition!(flow, linear_definition(code))
+      flow = set_definition!(flow, linear_definition([{"elixir_code", %{"code" => code}}]))
 
       {:ok, execution} = FlowExecutions.create_execution(flow, %{})
       assert {:error, _} = FlowExecutor.run(flow, %{}, execution.id)
@@ -94,7 +48,7 @@ defmodule Blackboex.FlowExecutor.ExecutionMiddlewareTest do
 
     test "updates shared_state on FlowExecution", %{flow: flow} do
       code = ~s|{input, Map.put(state, "updated", true)}|
-      flow = set_definition!(flow, linear_definition(code))
+      flow = set_definition!(flow, linear_definition([{"elixir_code", %{"code" => code}}]))
 
       {:ok, execution} = FlowExecutions.create_execution(flow, %{})
       assert {:ok, _} = FlowExecutor.run(flow, %{}, execution.id)
@@ -108,7 +62,7 @@ defmodule Blackboex.FlowExecutor.ExecutionMiddlewareTest do
     } do
       # Pre-seed shared_state with an existing key via direct merge
       code = ~s|{input, Map.put(state, "step_two", "done")}|
-      flow = set_definition!(flow, linear_definition(code))
+      flow = set_definition!(flow, linear_definition([{"elixir_code", %{"code" => code}}]))
 
       {:ok, execution} = FlowExecutions.create_execution(flow, %{})
       # Pre-seed a key that the flow code won't touch
@@ -126,7 +80,7 @@ defmodule Blackboex.FlowExecutor.ExecutionMiddlewareTest do
   describe "PubSub broadcasts" do
     test "broadcasts node_started, node_completed, flow_completed", %{flow: flow} do
       code = ~s|input|
-      flow = set_definition!(flow, linear_definition(code))
+      flow = set_definition!(flow, linear_definition([{"elixir_code", %{"code" => code}}]))
 
       {:ok, execution} = FlowExecutions.create_execution(flow, %{})
 
@@ -178,7 +132,7 @@ defmodule Blackboex.FlowExecutor.ExecutionMiddlewareTest do
   describe "execution status transitions" do
     test "middleware marks execution as running on init", %{flow: flow} do
       code = ~s|input|
-      flow = set_definition!(flow, linear_definition(code))
+      flow = set_definition!(flow, linear_definition([{"elixir_code", %{"code" => code}}]))
 
       {:ok, execution} = FlowExecutions.create_execution(flow, %{})
       assert execution.status == "pending"

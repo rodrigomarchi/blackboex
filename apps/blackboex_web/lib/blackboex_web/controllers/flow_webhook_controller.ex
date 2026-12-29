@@ -115,49 +115,17 @@ defmodule BlackboexWeb.FlowWebhookController do
   end
 
   defp run_resumed_flow(conn, flow, execution, payload) do
-    case FlowExecutor.run(flow, payload, execution.id) do
-      {:ok, result} ->
-        output = extract_output(result)
-        fresh = FlowExecutions.get_execution(execution.id)
-        duration_ms = compute_duration(fresh)
-        FlowExecutions.complete_execution(fresh, wrap_for_db(output), duration_ms)
-
-        conn
-        |> put_status(200)
-        |> json(%{output: output, execution_id: execution.id, duration_ms: duration_ms})
-
-      {:halted, _} ->
+    case FlowExecutor.execute(flow, payload, execution.id) do
+      {:ok, %{halted: true}} ->
         conn |> put_status(200) |> json(%{status: "halted", execution_id: execution.id})
 
-      {:error, reason} ->
-        error_msg = format_error(reason)
-        fresh = FlowExecutions.get_execution(execution.id)
-        FlowExecutions.fail_execution(fresh, error_msg)
-        conn |> put_status(500) |> json(%{error: error_msg, execution_id: execution.id})
+      {:ok, outcome} ->
+        conn |> put_status(200) |> json(outcome)
+
+      {:error, error} ->
+        conn |> put_status(500) |> json(error)
     end
   end
-
-  defp extract_output(%{output: output}), do: output
-  defp extract_output(result), do: result
-
-  defp wrap_for_db(output) when is_map(output), do: output
-  defp wrap_for_db(output), do: %{"value" => output}
-
-  defp compute_duration(%{started_at: %DateTime{} = started_at}),
-    do: DateTime.diff(DateTime.utc_now(), started_at, :millisecond)
-
-  defp compute_duration(%{inserted_at: %NaiveDateTime{} = inserted_at}),
-    do: NaiveDateTime.diff(DateTime.to_naive(DateTime.utc_now()), inserted_at, :millisecond)
-
-  defp compute_duration(_), do: 0
-
-  defp format_error(%{errors: errors}) when is_list(errors),
-    do: errors |> Enum.map(&format_error/1) |> Enum.join("; ")
-
-  defp format_error(%{error: error}), do: format_error(error)
-  defp format_error(%{message: msg}) when is_binary(msg), do: msg
-  defp format_error(error) when is_binary(error), do: error
-  defp format_error(error), do: inspect(error)
 
   defp get_execution_mode(flow) do
     nodes = flow.definition["nodes"] || []

@@ -13,6 +13,7 @@ defmodule Blackboex.Testing.TestRunner do
   alias Blackboex.CodeGen.ASTHardener
   alias Blackboex.CodeGen.ASTValidator
   alias Blackboex.CodeGen.HandlerRuntime
+  alias Blackboex.CodeGen.UserCode
   alias Blackboex.LLM.SecurityConfig
 
   require Logger
@@ -171,8 +172,10 @@ defmodule Blackboex.Testing.TestRunner do
   end
 
   defp compile(code) do
-    ast = code |> Code.string_to_quoted!() |> ASTHardener.harden()
-    with_ignore_module_conflict(fn -> Code.compile_quoted(ast) end)
+    case UserCode.parse(code) do
+      {:ok, ast} -> ast |> ASTHardener.harden() |> UserCode.compile()
+      {:error, message} -> raise ArgumentError, message
+    end
   end
 
   defp nested_helper_aliases(handler_code) do
@@ -186,17 +189,6 @@ defmodule Blackboex.Testing.TestRunner do
     |> Regex.scan(handler_code)
     |> Enum.map(fn [_full, name] -> name end)
     |> Enum.uniq()
-  end
-
-  defp with_ignore_module_conflict(fun) do
-    previous = Code.get_compiler_option(:ignore_module_conflict)
-    Code.put_compiler_option(:ignore_module_conflict, true)
-
-    try do
-      fun.()
-    after
-      Code.put_compiler_option(:ignore_module_conflict, previous || false)
-    end
   end
 
   defp purge_modules(module_names) do

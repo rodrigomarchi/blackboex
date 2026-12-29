@@ -28,6 +28,7 @@ defmodule Blackboex.Agents.Adapters.Flow do
 
   @behaviour Blackboex.Agents.Adapter
 
+  alias Blackboex.Agents.FenceStream
   alias Blackboex.Agents.PlanGenerator
   alias Blackboex.ArtifactProposals
   alias Blackboex.FlowAgent.DefinitionPipeline
@@ -35,13 +36,6 @@ defmodule Blackboex.Agents.Adapters.Flow do
   alias Blackboex.Flows.Flow
 
   @max_definition_bytes 100_000
-  @min_flush_chars 20
-  # Bytes accumulated without a fence before committing to explain (prose) mode.
-  @explain_threshold_bytes 40
-
-  @open_fence ~r/(?:~~~|```)(?:json)?\s*\n/
-  @close_fence ~r/(?:^|\n)(?:~~~|```)(?:$|\n)/
-  @answer_prefix ~r/^\s*Answer:\s*/s
 
   @impl true
   def subject_type, do: :flow
@@ -169,147 +163,23 @@ defmodule Blackboex.Agents.Adapters.Flow do
   defp empty_definition?(%{"nodes" => []}), do: true
   defp empty_definition?(_), do: false
 
-  # ── Streaming fence parser (relocated from the old StreamManager) ──────
-  #
-  # 4-state machine over accumulated tokens:
-  #   :before_fence — look for the ~~~json / ``` opener; if 40+ bytes accumulate
-  #                   without a fence, commit to explain mode (strip `Answer:`).
-  #   :inside_fence — emit JSON as `kind: :definition` until the close fence.
-  #   :in_explain   — emit conversational prose as `kind: :explain`.
-  #   :after_fence  — close fence seen; further tokens ignored.
+  # ── Streaming ─────────────────────────────────────────────
 
-  @impl true
-  def initial_stream_state, do: %{accum: "", mode: :before_fence, flush: "", emitted: 0}
-
-  @impl true
-  def parse_stream_chunk(state, token) do
-    state = %{state | accum: state.accum <> token}
-
-    case state.mode do
-      :before_fence -> try_open_or_explain(state)
-      :inside_fence -> try_continue_or_close(state)
-      :in_explain -> emit_pending(state, :explain)
-      :after_fence -> {[], state}
-    end
+  defp stream_config do
+    %{
+      kind: :definition,
+      open: ~r/(~~~|```)(?:json)?\s*\n/,
+      # An explanation has no JSON
+      prose: %{kind: :explain, after_bytes: 40, prefix: ~r/^\s*Answer:\s*/}
+    }
   end
 
   @impl true
-  def flush_stream(%{flush: buf, mode: :inside_fence} = state) when buf != "" do
-    {[%{kind: :definition, delta: buf}], %{state | flush: ""}}
-  end
+  def initial_stream_state, do: FenceStream.new()
 
-  def flush_stream(%{flush: buf, mode: :in_explain} = state) when buf != "" do
-    {[%{kind: :explain, delta: buf}], %{state | flush: ""}}
-  end
+  @impl true
+  def parse_stream_chunk(state, token), do: FenceStream.push(state, token, stream_config())
 
-  def flush_stream(state), do: {[], %{state | flush: ""}}
-
-  defp try_open_or_explain(state) do
-    case Regex.run(@open_fence, state.accum, return: :index) do
-      [{start, len}] ->
-        content_start = start + len
-
-        emit_pending(%{state | mode: :inside_fence, emitted: content_start}, :definition,
-          force: true
-        )
-
-      nil ->
-        maybe_switch_to_explain(state)
-    end
-  end
-
-  defp maybe_switch_to_explain(state) do
-    if byte_size(state.accum) >= @explain_threshold_bytes do
-      offset = explain_content_offset(state.accum)
-      emit_pending(%{state | mode: :in_explain, emitted: offset}, :explain)
-    else
-      {[], state}
-    end
-  end
-
-  defp explain_content_offset(accum) do
-    case Regex.run(@answer_prefix, accum, return: :index) do
-      [{_, len}] -> len
-      nil -> 0
-    end
-  end
-
-  defp try_continue_or_close(state) do
-    rest = binary_slice_safe(state.accum, state.emitted)
-
-    case find_close_fence(rest) do
-      nil ->
-        emit_pending(state, :definition)
-
-      {close_start, _close_len} ->
-        to_emit = binary_slice_safe(rest, 0, close_start)
-        {messages, state} = flush_with(state, to_emit, :definition, force: true)
-        {messages, %{state | emitted: state.emitted + close_start, mode: :after_fence}}
-    end
-  end
-
-  defp find_close_fence(rest) do
-    case Regex.run(@close_fence, rest, return: :index) do
-      [{pos, _len}] ->
-        newline_offset = if binary_slice_safe(rest, pos, 1) == "\n", do: 1, else: 0
-        {pos + newline_offset, 3}
-
-      nil ->
-        nil
-    end
-  end
-
-  defp emit_pending(state, kind, opts \\ []) do
-    new_chunk = binary_slice_safe(state.accum, state.emitted)
-
-    if new_chunk == "" do
-      {[], state}
-    else
-      flush_with(%{state | emitted: state.emitted + byte_size(new_chunk)}, new_chunk, kind, opts)
-    end
-  end
-
-  defp flush_with(state, "", _kind, _opts), do: {[], state}
-
-  defp flush_with(state, chunk, kind, opts) do
-    buf = state.flush <> chunk
-    force? = Keyword.get(opts, :force, false)
-
-    cond do
-      buf == "" ->
-        {[], state}
-
-      force? or String.length(buf) >= @min_flush_chars or String.contains?(chunk, "\n") ->
-        {[%{kind: kind, delta: buf}], %{state | flush: ""}}
-
-      true ->
-        {[], %{state | flush: buf}}
-    end
-  end
-
-  defp binary_slice_safe(str, start) when is_binary(str) do
-    size = byte_size(str)
-
-    cond do
-      start >= size -> ""
-      start <= 0 -> str
-      true -> safe_binary_part(str, start, size - start)
-    end
-  end
-
-  defp binary_slice_safe(str, start, len) when is_binary(str) do
-    total = byte_size(str)
-
-    cond do
-      start >= total -> ""
-      start + len > total -> safe_binary_part(str, start, total - start)
-      true -> safe_binary_part(str, start, len)
-    end
-  end
-
-  # Guard against codepoint splits: never emit invalid UTF-8; wait for more tokens.
-  defp safe_binary_part(str, start, len) do
-    slice = binary_part(str, start, len)
-    if String.valid?(slice), do: slice, else: ""
-  end
+  @impl true
+  def flush_stream(state), do: FenceStream.flush(state, stream_config())
 end

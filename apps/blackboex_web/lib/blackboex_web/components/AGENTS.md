@@ -15,7 +15,7 @@ Violation of this rule creates inconsistent UI, breaks dark mode, bypasses seman
 ### Writing a component in `ui/`
 
 `use BlackboexWeb.Component` gives it `classes/1` (Tailwind class merging) and `BlackboexWeb.ComponentHelpers`:
-`side_variant/2`, `variant_class/2`, `prepare_assign/1`, `style/1`, `exec_closest/2` and `<.dynamic tag={...}>`.
+`side_variant/2`, `variant_class/2`, `prepare_assign/1`, `style/1` and `<.dynamic tag={...}>`.
 Every form with `phx-change` needs an `id`; tests raise without one.
 
 ---
@@ -535,6 +535,21 @@ Slot: `:inner_block` (required). Handles: fixed backdrop, Escape key, backdrop c
 
 ---
 
+#### `<.confirm_dialog>`
+
+**File:** `ui/confirm_dialog.ex`
+
+Replaces `window.confirm`. Use it with `BlackboexWeb.Hooks.ConfirmDialog` (see `live/AGENTS.md`).
+
+| Attr | Type | Default |
+|------|------|---------|
+| `title`, `description` | string | required |
+| `on_confirm` | `JS` | required: `JS.push(@confirm.event, value: @confirm.meta)` |
+| `variant` | `:danger`, `:warning`, `:info` | `:warning` |
+| `confirm_label`, `cancel_label` | string | `"Confirm"`, `"Cancel"` |
+
+---
+
 #### `<.dropdown_menu>` and sub-components
 
 Module: `BlackboexWeb.Components.DropdownMenu`
@@ -1019,6 +1034,20 @@ Slot: `:inner_block` (required)
   </.list_row>
 </.panel>
 ```
+
+---
+
+#### `<.markdown>`
+
+**File:** `shared/markdown.ex`
+
+Markdown written by users or by AI, as safe HTML. Never call `raw/1` with
+Markdown somewhere else.
+
+| Attr | Type | Default |
+|------|------|---------|
+| `content` | string | `nil` |
+| `class` | string | `"chat-markdown text-xs leading-relaxed"` |
 
 ---
 

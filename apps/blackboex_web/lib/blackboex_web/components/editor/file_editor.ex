@@ -7,10 +7,9 @@ defmodule BlackboexWeb.Components.Editor.FileEditor do
 
   use Phoenix.Component
 
-  import Phoenix.HTML, only: [raw: 1]
   import BlackboexWeb.Components.Button
   import BlackboexWeb.Components.Editor.CodeViewer, only: [code_viewer: 1]
-  import BlackboexWeb.ApiLive.Edit.Helpers, only: [render_markdown: 1]
+  import BlackboexWeb.Components.Shared.Markdown
 
   attr :file, :map, default: nil
   attr :live_content, :string, default: nil
@@ -68,9 +67,7 @@ defmodule BlackboexWeb.Components.Editor.FileEditor do
         <div class="flex-1 min-h-0 relative" id="editor-scroll-region" phx-hook="EditorAutoScroll">
           <%= if @is_markdown do %>
             <div class="absolute inset-0 overflow-y-auto p-6">
-              <div class="prose prose-sm prose-invert max-w-none">
-                {raw(render_markdown(@display_content))}
-              </div>
+              <.markdown content={@display_content} class="prose prose-sm prose-invert max-w-none" />
             </div>
           <% else %>
             <.code_viewer code={@display_content} class="absolute inset-0" />

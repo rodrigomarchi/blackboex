@@ -1,6 +1,8 @@
 defmodule Blackboex.Flows.SampleInputTest do
   use Blackboex.DataCase, async: true
 
+  import Blackboex.SchemaFields
+
   alias Blackboex.FlowExecutor.SchemaValidator
   alias Blackboex.Flows.SampleInput
   alias Blackboex.Samples.FlowTemplates.AllNodesDemo
@@ -23,42 +25,6 @@ defmodule Blackboex.Flows.SampleInputTest do
         "edges" => []
       }
     }
-  end
-
-  defp string_field(name, opts \\ %{}) do
-    Map.merge(
-      %{"name" => name, "type" => "string", "required" => false, "constraints" => %{}},
-      opts
-    )
-  end
-
-  defp integer_field(name, opts \\ %{}) do
-    Map.merge(
-      %{"name" => name, "type" => "integer", "required" => false, "constraints" => %{}},
-      opts
-    )
-  end
-
-  defp float_field(name, opts \\ %{}) do
-    Map.merge(
-      %{"name" => name, "type" => "float", "required" => false, "constraints" => %{}},
-      opts
-    )
-  end
-
-  defp boolean_field(name) do
-    %{"name" => name, "type" => "boolean", "required" => false, "constraints" => %{}}
-  end
-
-  defp array_field(name, constraints \\ %{}) do
-    %{"name" => name, "type" => "array", "required" => false, "constraints" => constraints}
-  end
-
-  defp object_field(name, opts \\ %{}) do
-    Map.merge(
-      %{"name" => name, "type" => "object", "required" => false, "constraints" => %{}},
-      opts
-    )
   end
 
   # ── Boundary cases ──────────────────────────────────────────────────────
@@ -126,12 +92,12 @@ defmodule Blackboex.Flows.SampleInputTest do
     end
 
     test "generates example empty array when no constraints" do
-      flow = build_flow([array_field("tags")])
+      flow = build_flow([schema_field("tags", "array")])
       assert SampleInput.generate(flow) == %{"tags" => []}
     end
 
     test "generates example empty object when no nested fields" do
-      flow = build_flow([object_field("meta")])
+      flow = build_flow([schema_field("meta", "object")])
       assert SampleInput.generate(flow) == %{"meta" => %{}}
     end
 
@@ -171,7 +137,7 @@ defmodule Blackboex.Flows.SampleInputTest do
         build_flow([
           string_field("name", %{"required" => true, "constraints" => %{"min_length" => 1}}),
           string_field("email"),
-          array_field("items", %{"item_type" => "string"}),
+          schema_field("items", "array", %{"constraints" => %{"item_type" => "string"}}),
           boolean_field("needs_approval")
         ])
 
@@ -287,26 +253,40 @@ defmodule Blackboex.Flows.SampleInputTest do
 
   describe "generate/1 — array constraints" do
     test "generates array with one string item when item_type is string" do
-      flow = build_flow([array_field("tags", %{"item_type" => "string"})])
+      flow =
+        build_flow([
+          schema_field("tags", "array", %{"constraints" => %{"item_type" => "string"}})
+        ])
+
       assert SampleInput.generate(flow)["tags"] == ["example"]
     end
 
     test "generates array with one integer item when item_type is integer" do
-      flow = build_flow([array_field("ids", %{"item_type" => "integer"})])
+      flow =
+        build_flow([
+          schema_field("ids", "array", %{"constraints" => %{"item_type" => "integer"}})
+        ])
+
       assert SampleInput.generate(flow)["ids"] == [42]
     end
 
     test "generates array with one boolean item when item_type is boolean" do
-      flow = build_flow([array_field("flags", %{"item_type" => "boolean"})])
+      flow =
+        build_flow([
+          schema_field("flags", "array", %{"constraints" => %{"item_type" => "boolean"}})
+        ])
+
       assert SampleInput.generate(flow)["flags"] == [true]
     end
 
     test "generates array with one object item when item_type is object + item_fields" do
       flow =
         build_flow([
-          array_field("users", %{
-            "item_type" => "object",
-            "item_fields" => [string_field("name"), integer_field("age")]
+          schema_field("users", "array", %{
+            "constraints" => %{
+              "item_type" => "object",
+              "item_fields" => [string_field("name"), integer_field("age")]
+            }
           })
         ])
 
@@ -315,14 +295,16 @@ defmodule Blackboex.Flows.SampleInputTest do
     end
 
     test "generates empty array when no item_type constraint" do
-      flow = build_flow([array_field("misc", %{})])
+      flow = build_flow([schema_field("misc", "array", %{"constraints" => %{}})])
       assert SampleInput.generate(flow)["misc"] == []
     end
 
     test "respects min_items by generating that many items" do
       flow =
         build_flow([
-          array_field("items", %{"item_type" => "string", "min_items" => 2})
+          schema_field("items", "array", %{
+            "constraints" => %{"item_type" => "string", "min_items" => 2}
+          })
         ])
 
       result = SampleInput.generate(flow)["items"]
@@ -337,7 +319,7 @@ defmodule Blackboex.Flows.SampleInputTest do
     test "generates nested object from fields" do
       flow =
         build_flow([
-          object_field("address", %{
+          schema_field("address", "object", %{
             "fields" => [string_field("city"), integer_field("zip")]
           })
         ])
@@ -348,9 +330,9 @@ defmodule Blackboex.Flows.SampleInputTest do
     test "generates deeply nested objects (2 levels)" do
       flow =
         build_flow([
-          object_field("outer", %{
+          schema_field("outer", "object", %{
             "fields" => [
-              object_field("inner", %{
+              schema_field("inner", "object", %{
                 "fields" => [string_field("value")]
               })
             ]
@@ -363,7 +345,7 @@ defmodule Blackboex.Flows.SampleInputTest do
     end
 
     test "handles object with no fields key" do
-      flow = build_flow([object_field("empty")])
+      flow = build_flow([schema_field("empty", "object")])
       assert SampleInput.generate(flow)["empty"] == %{}
     end
   end

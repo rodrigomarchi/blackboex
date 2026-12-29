@@ -13,6 +13,8 @@ defmodule Blackboex.Samples.FlowTemplates.AbandonedCartRecovery do
         → 1: No Action Needed → End (No Action)
   """
 
+  import Blackboex.Samples.FlowTemplates.Builder
+
   @doc "Returns the Abandoned Cart Recovery flow template definition."
   @spec template() :: map()
   def template do
@@ -28,302 +30,145 @@ defmodule Blackboex.Samples.FlowTemplates.AbandonedCartRecovery do
 
   @doc false
   @spec definition() :: map()
-  def definition do
-    %{
-      "version" => "1.0",
-      "nodes" => nodes(),
-      "edges" => edges()
-    }
-  end
+  def definition,
+    do:
+      definition(
+        nodes(),
+        edges([
+          {"n1", "n2"},
+          {"n2", "n3"},
+          {"n3", "n4"},
+          {"n4", "n5"},
+          {"n5", "n6"},
+          {"n6", "n7"},
+          {"n7", "n8"},
+          {"n8", "n9"},
+          {"n5", 1, "n10"},
+          {"n10", "n11"}
+        ])
+      )
 
   defp nodes do
     [
-      %{
-        "id" => "n1",
-        "type" => "start",
-        "position" => %{"x" => 50, "y" => 250},
-        "data" => %{
-          "name" => "Start",
-          "execution_mode" => "sync",
-          "timeout" => 30_000,
-          "payload_schema" => [
-            %{
-              "name" => "customer_name",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{"min_length" => 1}
-            },
-            %{
-              "name" => "customer_email",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{"min_length" => 1}
-            },
-            %{
-              "name" => "cart_total",
-              "type" => "integer",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "cart_items",
-              "type" => "array",
-              "required" => false,
-              "constraints" => %{"item_type" => "string"}
-            },
-            %{
-              "name" => "already_purchased",
-              "type" => "boolean",
-              "required" => false,
-              "constraints" => %{}
-            }
-          ],
-          "state_schema" => [
-            %{
-              "name" => "discount_percent",
-              "type" => "integer",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => 0
-            },
-            %{
-              "name" => "reminder_sent",
-              "type" => "boolean",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => false
-            },
-            %{
-              "name" => "final_offer_sent",
-              "type" => "boolean",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => false
-            },
-            %{
-              "name" => "recovered",
-              "type" => "boolean",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => false
-            },
-            %{
-              "name" => "step",
-              "type" => "string",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => "start"
-            }
-          ]
-        }
-      },
-      %{
-        "id" => "n2",
-        "type" => "elixir_code",
-        "position" => %{"x" => 260, "y" => 250},
-        "data" => %{
-          "name" => "Calculate Discount",
-          "code" => ~S"""
-          total = input["cart_total"] || 0
+      node("n1", "start", {50, 250}, %{
+        "name" => "Start",
+        "execution_mode" => "sync",
+        "timeout" => 30_000,
+        "payload_schema" => [
+          field("customer_name", "string", true, %{"min_length" => 1}),
+          field("customer_email", "string", true, %{"min_length" => 1}),
+          field("cart_total", "integer", true),
+          field("cart_items", "array", false, %{"item_type" => "string"}),
+          field("already_purchased", "boolean", false)
+        ],
+        "state_schema" => [
+          variable("discount_percent", "integer", 0),
+          variable("reminder_sent", "boolean", false),
+          variable("final_offer_sent", "boolean", false),
+          variable("recovered", "boolean", false),
+          variable("step", "string", "start")
+        ]
+      }),
+      node("n2", "elixir_code", {260, 250}, %{
+        "name" => "Calculate Discount",
+        "code" => ~S"""
+        total = input["cart_total"] || 0
 
-          discount =
-            cond do
-              total >= 10_000 -> 15
-              total >= 5_000 -> 10
-              true -> 5
-            end
+        discount =
+          cond do
+            total >= 10_000 -> 15
+            total >= 5_000 -> 10
+            true -> 5
+          end
 
-          new_state = state
-            |> Map.put("discount_percent", discount)
-            |> Map.put("step", "calculated")
-          {input, new_state}
-          """
+        new_state = state
+          |> Map.put("discount_percent", discount)
+          |> Map.put("step", "calculated")
+        {input, new_state}
+        """
+      }),
+      node("n3", "delay", {470, 250}, %{
+        "name" => "Wait Before Reminder",
+        "duration_ms" => 10,
+        "max_duration_ms" => 1_000
+      }),
+      node("n4", "elixir_code", {680, 250}, %{
+        "name" => "Send Reminder",
+        "code" => ~S"""
+        new_state = state
+          |> Map.put("reminder_sent", true)
+          |> Map.put("step", "reminded")
+        {input, new_state}
+        """
+      }),
+      node("n5", "condition", {890, 250}, %{
+        "name" => "Already Purchased?",
+        "expression" => ~S|if input["already_purchased"] == true, do: 1, else: 0|,
+        "branch_labels" => %{
+          "0" => "Still Abandoned",
+          "1" => "Purchased"
         }
-      },
-      %{
-        "id" => "n3",
-        "type" => "delay",
-        "position" => %{"x" => 470, "y" => 250},
-        "data" => %{
-          "name" => "Wait Before Reminder",
-          "duration_ms" => 10,
-          "max_duration_ms" => 1_000
-        }
-      },
-      %{
-        "id" => "n4",
-        "type" => "elixir_code",
-        "position" => %{"x" => 680, "y" => 250},
-        "data" => %{
-          "name" => "Send Reminder",
-          "code" => ~S"""
-          new_state = state
-            |> Map.put("reminder_sent", true)
-            |> Map.put("step", "reminded")
-          {input, new_state}
-          """
-        }
-      },
-      %{
-        "id" => "n5",
-        "type" => "condition",
-        "position" => %{"x" => 890, "y" => 250},
-        "data" => %{
-          "name" => "Already Purchased?",
-          "expression" => ~S|if input["already_purchased"] == true, do: 1, else: 0|,
-          "branch_labels" => %{
-            "0" => "Still Abandoned",
-            "1" => "Purchased"
-          }
-        }
-      },
-      %{
-        "id" => "n6",
-        "type" => "elixir_code",
-        "position" => %{"x" => 1100, "y" => 120},
-        "data" => %{
-          "name" => "Apply Discount",
-          "code" => ~S"""
-          new_state = Map.put(state, "step", "discount_applied")
-          {input, new_state}
-          """
-        }
-      },
-      %{
-        "id" => "n7",
-        "type" => "delay",
-        "position" => %{"x" => 1310, "y" => 120},
-        "data" => %{
-          "name" => "Wait Before Final",
-          "duration_ms" => 10,
-          "max_duration_ms" => 1_000
-        }
-      },
-      %{
-        "id" => "n8",
-        "type" => "elixir_code",
-        "position" => %{"x" => 1520, "y" => 120},
-        "data" => %{
-          "name" => "Send Final Offer",
-          "code" => ~S"""
-          new_state = state
-            |> Map.put("final_offer_sent", true)
-            |> Map.put("step", "final_offer")
-          {input, new_state}
-          """
-        }
-      },
-      %{
-        "id" => "n9",
-        "type" => "end",
-        "position" => %{"x" => 1730, "y" => 120},
-        "data" => %{
-          "name" => "End (Recovery Sent)",
-          "response_schema" => [
-            %{
-              "name" => "discount_percent",
-              "type" => "integer",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "reminder_sent",
-              "type" => "boolean",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "final_offer_sent",
-              "type" => "boolean",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{"name" => "step", "type" => "string", "required" => true, "constraints" => %{}}
-          ],
-          "response_mapping" => [
-            %{"response_field" => "discount_percent", "state_variable" => "discount_percent"},
-            %{"response_field" => "reminder_sent", "state_variable" => "reminder_sent"},
-            %{"response_field" => "final_offer_sent", "state_variable" => "final_offer_sent"},
-            %{"response_field" => "step", "state_variable" => "step"}
-          ]
-        }
-      },
-      %{
-        "id" => "n10",
-        "type" => "elixir_code",
-        "position" => %{"x" => 1100, "y" => 400},
-        "data" => %{
-          "name" => "No Action Needed",
-          "code" => ~S"""
-          new_state = state
-            |> Map.put("recovered", true)
-            |> Map.put("step", "already_purchased")
-          {input, new_state}
-          """
-        }
-      },
-      %{
-        "id" => "n11",
-        "type" => "end",
-        "position" => %{"x" => 1310, "y" => 400},
-        "data" => %{
-          "name" => "End (No Action)",
-          "response_schema" => [
-            %{
-              "name" => "discount_percent",
-              "type" => "integer",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "reminder_sent",
-              "type" => "boolean",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "recovered",
-              "type" => "boolean",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{"name" => "step", "type" => "string", "required" => true, "constraints" => %{}}
-          ],
-          "response_mapping" => [
-            %{"response_field" => "discount_percent", "state_variable" => "discount_percent"},
-            %{"response_field" => "reminder_sent", "state_variable" => "reminder_sent"},
-            %{"response_field" => "recovered", "state_variable" => "recovered"},
-            %{"response_field" => "step", "state_variable" => "step"}
-          ]
-        }
-      }
-    ]
-  end
-
-  defp edges do
-    [
-      %{"id" => "e1", "source" => "n1", "source_port" => 0, "target" => "n2", "target_port" => 0},
-      %{"id" => "e2", "source" => "n2", "source_port" => 0, "target" => "n3", "target_port" => 0},
-      %{"id" => "e3", "source" => "n3", "source_port" => 0, "target" => "n4", "target_port" => 0},
-      %{"id" => "e4", "source" => "n4", "source_port" => 0, "target" => "n5", "target_port" => 0},
-      %{"id" => "e5", "source" => "n5", "source_port" => 0, "target" => "n6", "target_port" => 0},
-      %{"id" => "e6", "source" => "n6", "source_port" => 0, "target" => "n7", "target_port" => 0},
-      %{"id" => "e7", "source" => "n7", "source_port" => 0, "target" => "n8", "target_port" => 0},
-      %{"id" => "e8", "source" => "n8", "source_port" => 0, "target" => "n9", "target_port" => 0},
-      %{
-        "id" => "e9",
-        "source" => "n5",
-        "source_port" => 1,
-        "target" => "n10",
-        "target_port" => 0
-      },
-      %{
-        "id" => "e10",
-        "source" => "n10",
-        "source_port" => 0,
-        "target" => "n11",
-        "target_port" => 0
-      }
+      }),
+      node("n6", "elixir_code", {1100, 120}, %{
+        "name" => "Apply Discount",
+        "code" => ~S"""
+        new_state = Map.put(state, "step", "discount_applied")
+        {input, new_state}
+        """
+      }),
+      node("n7", "delay", {1310, 120}, %{
+        "name" => "Wait Before Final",
+        "duration_ms" => 10,
+        "max_duration_ms" => 1_000
+      }),
+      node("n8", "elixir_code", {1520, 120}, %{
+        "name" => "Send Final Offer",
+        "code" => ~S"""
+        new_state = state
+          |> Map.put("final_offer_sent", true)
+          |> Map.put("step", "final_offer")
+        {input, new_state}
+        """
+      }),
+      node("n9", "end", {1730, 120}, %{
+        "name" => "End (Recovery Sent)",
+        "response_schema" => [
+          field("discount_percent", "integer", true),
+          field("reminder_sent", "boolean", true),
+          field("final_offer_sent", "boolean", true),
+          field("step", "string", true)
+        ],
+        "response_mapping" => [
+          mapping("discount_percent"),
+          mapping("reminder_sent"),
+          mapping("final_offer_sent"),
+          mapping("step")
+        ]
+      }),
+      node("n10", "elixir_code", {1100, 400}, %{
+        "name" => "No Action Needed",
+        "code" => ~S"""
+        new_state = state
+          |> Map.put("recovered", true)
+          |> Map.put("step", "already_purchased")
+        {input, new_state}
+        """
+      }),
+      node("n11", "end", {1310, 400}, %{
+        "name" => "End (No Action)",
+        "response_schema" => [
+          field("discount_percent", "integer", true),
+          field("reminder_sent", "boolean", true),
+          field("recovered", "boolean", true),
+          field("step", "string", true)
+        ],
+        "response_mapping" => [
+          mapping("discount_percent"),
+          mapping("reminder_sent"),
+          mapping("recovered"),
+          mapping("step")
+        ]
+      })
     ]
   end
 end

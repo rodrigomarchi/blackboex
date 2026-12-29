@@ -99,9 +99,9 @@ scripts/              — CI and deploy scripts
 ```bash
 make setup        # First-time: docker + deps + db
 make server       # Dev server at localhost:4010
-make ci           # Default validation: compile + JS checks + format + credo + tests + dialyzer
+make ci           # Default validation: compile + JS checks + format + credo + duplication + security + tests + dialyzer
 make test         # Full test suite
-make lint         # format + credo --strict + dialyzer + JS + inline styles + bundle size
+make lint         # format + credo --strict + duplication + security + dialyzer + JS + inline styles + bundle size
 make precommit    # compile + format + test
 make test.domain  # Domain app only
 make test.web     # Web app only
@@ -123,6 +123,25 @@ make e2e.browser.headless  # Browser E2E (Playwright) on MIX_ENV=e2e
 9. **JavaScript hooks/libs MUST be tested** — hooks in `assets/test/hooks/**`, libs in `assets/test/lib/**`
 10. **Always run `make ci` after changes** — it runs the standard validation pipeline with parallel stages; also run targeted `make e2e.browser*` commands when browser E2E coverage is relevant
 11. **Keep AGENTS.md in sync** — update when adding/changing modules, functions, components, or patterns
+
+## One Home for Each Helper
+
+`make lint.dup` fails on duplicated code. Use these before writing a helper again. If two
+pieces of code only look alike, change one so that it says what it does. Do not add an
+abstraction only to silence the tool.
+
+| Need | Use |
+|------|-----|
+| Slug of a schema | `Blackboex.Slug.put/3` |
+| Parse, compile or run user code | `Blackboex.CodeGen.UserCode`, after `AstValidator` |
+| User message, LLM call or streamed block of an agent | `Agents.UserPrompt`, `Agents.SingleCall`, `Agents.FenceStream` |
+| Type and foreign key of what an agent works on | `Agents.Subject` |
+| Run a flow and save its result | `FlowExecutor.execute/3` |
+| Nodes and edges of a sample flow | `Samples.FlowTemplates.Builder` |
+| Confirmation dialog | `BlackboexWeb.Hooks.ConfirmDialog` with `<.confirm_dialog>` |
+| Review, cancel and end of an agent run in an editor | `BlackboexWeb.Helpers.AgentChat` |
+| Markdown as HTML | `<.markdown>` (`Components.Shared.Markdown`) |
+| Errors of a changeset in one line | `Components.Helpers.format_changeset_errors/1` |
 
 ## Inter-Context Dependencies
 

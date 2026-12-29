@@ -1,62 +1,20 @@
 defmodule Blackboex.FlowExecutor.SchemaValidatorTest do
   use Blackboex.DataCase, async: true
 
+  import Blackboex.SchemaFields
+
   alias Blackboex.FlowExecutor.SchemaValidator
 
-  # ── Helper builders ──
+  defp array_field(name, item_type, opts \\ %{}),
+    do:
+      schema_field(
+        name,
+        "array",
+        Map.merge(%{"constraints" => %{"item_type" => item_type}}, opts)
+      )
 
-  defp string_field(name, opts \\ %{}) do
-    Map.merge(
-      %{"name" => name, "type" => "string", "required" => false, "constraints" => %{}},
-      opts
-    )
-  end
-
-  defp integer_field(name, opts \\ %{}) do
-    Map.merge(
-      %{"name" => name, "type" => "integer", "required" => false, "constraints" => %{}},
-      opts
-    )
-  end
-
-  defp float_field(name, opts \\ %{}) do
-    Map.merge(
-      %{"name" => name, "type" => "float", "required" => false, "constraints" => %{}},
-      opts
-    )
-  end
-
-  defp boolean_field(name, opts \\ %{}) do
-    Map.merge(
-      %{"name" => name, "type" => "boolean", "required" => false, "constraints" => %{}},
-      opts
-    )
-  end
-
-  defp array_field(name, item_type, opts \\ %{}) do
-    Map.merge(
-      %{
-        "name" => name,
-        "type" => "array",
-        "required" => false,
-        "constraints" => %{"item_type" => item_type}
-      },
-      opts
-    )
-  end
-
-  defp object_field(name, fields, opts \\ %{}) do
-    Map.merge(
-      %{
-        "name" => name,
-        "type" => "object",
-        "required" => false,
-        "constraints" => %{},
-        "fields" => fields
-      },
-      opts
-    )
-  end
+  defp object_field(name, fields, opts \\ %{}),
+    do: schema_field(name, "object", Map.merge(%{"fields" => fields}, opts))
 
   # ═══════════════════════════════════════════════════════════════════════════
   # validate_schema_definition/1

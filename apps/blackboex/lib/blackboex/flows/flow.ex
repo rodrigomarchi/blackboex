@@ -7,6 +7,8 @@ defmodule Blackboex.Flows.Flow do
   use Ecto.Schema
   import Ecto.Changeset
 
+  alias Blackboex.Slug
+
   alias Blackboex.FlowExecutor.BlackboexFlow
 
   @type t :: %__MODULE__{}
@@ -49,13 +51,7 @@ defmodule Blackboex.Flows.Flow do
     |> validate_required([:name, :project_id])
     |> validate_length(:name, min: 1, max: 200)
     |> validate_length(:description, max: 10_000)
-    |> maybe_generate_slug_with_hash()
-    |> validate_required([:slug])
-    |> validate_length(:slug, min: 1, max: 100)
-    |> validate_format(:slug, ~r/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/,
-      message:
-        "must contain only lowercase letters, numbers, and hyphens, and not start/end with a hyphen"
-    )
+    |> Slug.put(:name, unique: true)
     |> validate_inclusion(:status, @valid_statuses)
     |> unique_constraint([:project_id, :slug])
     |> foreign_key_constraint(:project_id)
@@ -113,30 +109,5 @@ defmodule Blackboex.Flows.Flow do
           {:error, reason} -> add_error(changeset, :definition, reason)
         end
     end
-  end
-
-  defp maybe_generate_slug_with_hash(changeset) do
-    case get_change(changeset, :slug) do
-      nil ->
-        case get_change(changeset, :name) do
-          nil -> changeset
-          name -> put_change(changeset, :slug, generate_slug_with_hash(name))
-        end
-
-      _slug ->
-        changeset
-    end
-  end
-
-  defp generate_slug_with_hash(name) do
-    base =
-      name
-      |> String.downcase()
-      |> String.replace(~r/[^a-z0-9\s-]/, "")
-      |> String.replace(~r/[\s]+/, "-")
-      |> String.trim("-")
-
-    hash = Nanoid.generate(6, "abcdefghijklmnopqrstuvwxyz0123456789")
-    "#{base}-#{hash}"
   end
 end

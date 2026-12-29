@@ -4,60 +4,14 @@ defmodule Blackboex.FlowExecutor.Nodes.SubFlowTest do
   alias Blackboex.FlowExecutor.Nodes.SubFlow
   alias Blackboex.Flows
 
-  # Ensure node type atoms exist for DefinitionParser.safe_to_atom/1
-  _ = :sub_flow
-
   # Minimal flow definition: start → end (passes input through unchanged)
   defp passthrough_definition do
-    %{
-      "version" => "1.0",
-      "nodes" => [
-        %{"id" => "n1", "type" => "start", "position" => %{"x" => 0, "y" => 0}, "data" => %{}},
-        %{"id" => "n2", "type" => "end", "position" => %{"x" => 200, "y" => 0}, "data" => %{}}
-      ],
-      "edges" => [
-        %{
-          "id" => "e1",
-          "source" => "n1",
-          "source_port" => 0,
-          "target" => "n2",
-          "target_port" => 0
-        }
-      ]
-    }
+    linear_definition()
   end
 
   # Flow definition: start → elixir_code → end, uppercases a string input
   defp upcase_definition do
-    %{
-      "version" => "1.0",
-      "nodes" => [
-        %{"id" => "n1", "type" => "start", "position" => %{"x" => 0, "y" => 0}, "data" => %{}},
-        %{
-          "id" => "n2",
-          "type" => "elixir_code",
-          "position" => %{"x" => 200, "y" => 0},
-          "data" => %{"code" => "String.upcase(input)"}
-        },
-        %{"id" => "n3", "type" => "end", "position" => %{"x" => 400, "y" => 0}, "data" => %{}}
-      ],
-      "edges" => [
-        %{
-          "id" => "e1",
-          "source" => "n1",
-          "source_port" => 0,
-          "target" => "n2",
-          "target_port" => 0
-        },
-        %{
-          "id" => "e2",
-          "source" => "n2",
-          "source_port" => 0,
-          "target" => "n3",
-          "target_port" => 0
-        }
-      ]
-    }
+    linear_definition([{"elixir_code", %{"code" => "String.upcase(input)"}}])
   end
 
   setup do
@@ -221,35 +175,10 @@ defmodule Blackboex.FlowExecutor.Nodes.SubFlowTest do
   describe "run/3 — timeout" do
     test "returns error when sub-flow exceeds timeout_ms", _context do
       # Build a slow sub-flow with a sleep code node
-      slow_definition = %{
-        "version" => "1.0",
-        "nodes" => [
-          %{"id" => "n1", "type" => "start", "position" => %{"x" => 0, "y" => 0}, "data" => %{}},
-          %{
-            "id" => "n2",
-            "type" => "elixir_code",
-            "position" => %{"x" => 200, "y" => 0},
-            "data" => %{"code" => ":timer.sleep(5000); input", "timeout_ms" => 10_000}
-          },
-          %{"id" => "n3", "type" => "end", "position" => %{"x" => 400, "y" => 0}, "data" => %{}}
-        ],
-        "edges" => [
-          %{
-            "id" => "e1",
-            "source" => "n1",
-            "source_port" => 0,
-            "target" => "n2",
-            "target_port" => 0
-          },
-          %{
-            "id" => "e2",
-            "source" => "n2",
-            "source_port" => 0,
-            "target" => "n3",
-            "target_port" => 0
-          }
-        ]
-      }
+      slow_definition =
+        linear_definition([
+          {"elixir_code", %{"code" => ":timer.sleep(5000); input", "timeout_ms" => 10_000}}
+        ])
 
       {user, org} = user_and_org_fixture()
       slow_flow = flow_fixture(%{user: user, org: org, definition: slow_definition})

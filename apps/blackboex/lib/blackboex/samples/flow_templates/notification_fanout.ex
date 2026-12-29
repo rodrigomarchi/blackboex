@@ -16,6 +16,8 @@ defmodule Blackboex.Samples.FlowTemplates.NotificationFanout do
         → End (response mapping)
   """
 
+  import Blackboex.Samples.FlowTemplates.Builder
+
   @doc "Returns the Notification Fanout flow template definition."
   @spec template() :: map()
   def template do
@@ -32,205 +34,107 @@ defmodule Blackboex.Samples.FlowTemplates.NotificationFanout do
 
   @doc false
   @spec definition() :: map()
-  def definition do
-    %{
-      "version" => "1.0",
-      "nodes" => nodes(),
-      "edges" => edges()
-    }
-  end
+  def definition, do: definition(nodes(), linear_edges(6))
 
   defp nodes do
     [
       # ── n1: Start ──
-      %{
-        "id" => "n1",
-        "type" => "start",
-        "position" => %{"x" => 50, "y" => 250},
-        "data" => %{
-          "name" => "Start",
-          "execution_mode" => "sync",
-          "timeout" => 30_000,
-          "payload_schema" => [
-            %{
-              "name" => "event_type",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{"min_length" => 1}
-            },
-            %{
-              "name" => "title",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{"min_length" => 1}
-            },
-            %{
-              "name" => "message",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{"min_length" => 1}
-            },
-            %{
-              "name" => "severity",
-              "type" => "string",
-              "required" => true,
-              "constraints" => %{"min_length" => 1}
-            },
-            %{
-              "name" => "source_system",
-              "type" => "string",
-              "required" => false,
-              "constraints" => %{}
-            }
-          ],
-          "state_schema" => [
-            %{
-              "name" => "channels",
-              "type" => "array",
-              "required" => false,
-              "constraints" => %{"item_type" => "string"},
-              "initial_value" => []
-            },
-            %{
-              "name" => "notifications_sent",
-              "type" => "integer",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => 0
-            },
-            %{
-              "name" => "results",
-              "type" => "array",
-              "required" => false,
-              "constraints" => %{"item_type" => "object"},
-              "initial_value" => []
-            },
-            %{
-              "name" => "debug_event",
-              "type" => "string",
-              "required" => false,
-              "constraints" => %{},
-              "initial_value" => nil
-            }
-          ]
-        }
-      },
+      node("n1", "start", {50, 250}, %{
+        "name" => "Start",
+        "execution_mode" => "sync",
+        "timeout" => 30_000,
+        "payload_schema" => [
+          field("event_type", "string", true, %{"min_length" => 1}),
+          field("title", "string", true, %{"min_length" => 1}),
+          field("message", "string", true, %{"min_length" => 1}),
+          field("severity", "string", true, %{"min_length" => 1}),
+          field("source_system", "string", false)
+        ],
+        "state_schema" => [
+          %{
+            "name" => "channels",
+            "type" => "array",
+            "required" => false,
+            "constraints" => %{"item_type" => "string"},
+            "initial_value" => []
+          },
+          variable("notifications_sent", "integer", 0),
+          %{
+            "name" => "results",
+            "type" => "array",
+            "required" => false,
+            "constraints" => %{"item_type" => "object"},
+            "initial_value" => []
+          },
+          variable("debug_event", "string", nil)
+        ]
+      }),
 
       # ── n2: Debug: Log Event ──
-      %{
-        "id" => "n2",
-        "type" => "debug",
-        "position" => %{"x" => 270, "y" => 250},
-        "data" => %{
-          "name" => "Debug: Log Event",
-          "expression" =>
-            ~S|%{"event_type" => input["event_type"], "severity" => input["severity"], "title" => input["title"]}|,
-          "log_level" => "info",
-          "state_key" => "debug_event"
-        }
-      },
+      node("n2", "debug", {270, 250}, %{
+        "name" => "Debug: Log Event",
+        "expression" =>
+          ~S|%{"event_type" => input["event_type"], "severity" => input["severity"], "title" => input["title"]}|,
+        "log_level" => "info",
+        "state_key" => "debug_event"
+      }),
 
       # ── n3: Determine Channels ──
-      %{
-        "id" => "n3",
-        "type" => "elixir_code",
-        "position" => %{"x" => 490, "y" => 250},
-        "data" => %{
-          "name" => "Determine Channels",
-          "code" => ~S"""
-          channels =
-            case input["severity"] do
-              "critical" -> ["slack-ops", "pagerduty", "email-oncall"]
-              "high" -> ["slack-ops", "email-team"]
-              "medium" -> ["slack-general"]
-              _ -> ["slack-general"]
-            end
+      node("n3", "elixir_code", {490, 250}, %{
+        "name" => "Determine Channels",
+        "code" => ~S"""
+        channels =
+          case input["severity"] do
+            "critical" -> ["slack-ops", "pagerduty", "email-oncall"]
+            "high" -> ["slack-ops", "email-team"]
+            "medium" -> ["slack-general"]
+            _ -> ["slack-general"]
+          end
 
-          {input, Map.put(state, "channels", channels)}
-          """
-        }
-      },
+        {input, Map.put(state, "channels", channels)}
+        """
+      }),
 
       # ── n4: Send Notifications (for_each) ──
-      %{
-        "id" => "n4",
-        "type" => "for_each",
-        "position" => %{"x" => 710, "y" => 250},
-        "data" => %{
-          "name" => "Send Notifications",
-          "source_expression" => ~S'Map.get(state, "channels", [])',
-          "body_code" => ~S"""
-          %{
-            "channel" => item,
-            "status" => "sent",
-            "timestamp" => DateTime.utc_now() |> DateTime.to_iso8601()
-          }
-          """,
-          "item_variable" => "item",
-          "accumulator" => "results",
-          "batch_size" => 10
+      node("n4", "for_each", {710, 250}, %{
+        "name" => "Send Notifications",
+        "source_expression" => ~S'Map.get(state, "channels", [])',
+        "body_code" => ~S"""
+        %{
+          "channel" => item,
+          "status" => "sent",
+          "timestamp" => DateTime.utc_now() |> DateTime.to_iso8601()
         }
-      },
+        """,
+        "item_variable" => "item",
+        "accumulator" => "results",
+        "batch_size" => 10
+      }),
 
       # ── n5: Aggregate Results ──
-      %{
-        "id" => "n5",
-        "type" => "elixir_code",
-        "position" => %{"x" => 930, "y" => 250},
-        "data" => %{
-          "name" => "Aggregate Results",
-          "code" => ~S"""
-          results = state["results"] || []
-          sent = length(results)
-          {input, Map.put(state, "notifications_sent", sent)}
-          """
-        }
-      },
+      node("n5", "elixir_code", {930, 250}, %{
+        "name" => "Aggregate Results",
+        "code" => ~S"""
+        results = state["results"] || []
+        sent = length(results)
+        {input, Map.put(state, "notifications_sent", sent)}
+        """
+      }),
 
       # ── n6: End ──
-      %{
-        "id" => "n6",
-        "type" => "end",
-        "position" => %{"x" => 1150, "y" => 250},
-        "data" => %{
-          "name" => "End",
-          "response_schema" => [
-            %{
-              "name" => "channels",
-              "type" => "array",
-              "required" => true,
-              "constraints" => %{"item_type" => "string"}
-            },
-            %{
-              "name" => "notifications_sent",
-              "type" => "integer",
-              "required" => true,
-              "constraints" => %{}
-            },
-            %{
-              "name" => "results",
-              "type" => "array",
-              "required" => true,
-              "constraints" => %{"item_type" => "object"}
-            }
-          ],
-          "response_mapping" => [
-            %{"response_field" => "channels", "state_variable" => "channels"},
-            %{"response_field" => "notifications_sent", "state_variable" => "notifications_sent"},
-            %{"response_field" => "results", "state_variable" => "results"}
-          ]
-        }
-      }
-    ]
-  end
-
-  defp edges do
-    [
-      %{"id" => "e1", "source" => "n1", "source_port" => 0, "target" => "n2", "target_port" => 0},
-      %{"id" => "e2", "source" => "n2", "source_port" => 0, "target" => "n3", "target_port" => 0},
-      %{"id" => "e3", "source" => "n3", "source_port" => 0, "target" => "n4", "target_port" => 0},
-      %{"id" => "e4", "source" => "n4", "source_port" => 0, "target" => "n5", "target_port" => 0},
-      %{"id" => "e5", "source" => "n5", "source_port" => 0, "target" => "n6", "target_port" => 0}
+      node("n6", "end", {1150, 250}, %{
+        "name" => "End",
+        "response_schema" => [
+          field("channels", "array", true, %{"item_type" => "string"}),
+          field("notifications_sent", "integer", true),
+          field("results", "array", true, %{"item_type" => "object"})
+        ],
+        "response_mapping" => [
+          mapping("channels"),
+          mapping("notifications_sent"),
+          mapping("results")
+        ]
+      })
     ]
   end
 end

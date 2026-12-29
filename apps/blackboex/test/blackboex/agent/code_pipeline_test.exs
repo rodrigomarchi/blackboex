@@ -49,19 +49,19 @@ defmodule Blackboex.Agent.CodePipelineTest do
     %{api: api, run: run, org: org, user: user}
   end
 
+  defp stub_llm_error(reason) do
+    Blackboex.LLM.ClientMock
+    |> stub(:stream_text, fn _prompt, _opts -> {:error, reason} end)
+    |> stub(:generate_text, fn _prompt, _opts -> {:error, reason} end)
+  end
+
   # ── run_generation: LLM failure on first call ──────────────────
 
   describe "run_generation with LLM failure" do
     setup [:create_api_with_run]
 
     test "returns error when code generation LLM call fails", %{api: api, run: run} do
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts ->
-        {:error, "API rate limit exceeded"}
-      end)
-      |> stub(:generate_text, fn _prompt, _opts ->
-        {:error, "API rate limit exceeded"}
-      end)
+      stub_llm_error("API rate limit exceeded")
 
       result =
         CodePipeline.run_generation(api, "Create a handler",
@@ -76,13 +76,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
     test "calls broadcast_fn with step_started and step_failed", %{api: api, run: run} do
       test_pid = self()
 
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts ->
-        {:error, "API error"}
-      end)
-      |> stub(:generate_text, fn _prompt, _opts ->
-        {:error, "API error"}
-      end)
+      stub_llm_error("API error")
 
       broadcast = fn event -> send(test_pid, {:broadcast, event}) end
 
@@ -98,13 +92,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
     test "step_failed broadcast does not expose inspected LLM errors", %{api: api, run: run} do
       test_pid = self()
 
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts ->
-        {:error, %{provider: :anthropic, secret: "sk-test1234567890"}}
-      end)
-      |> stub(:generate_text, fn _prompt, _opts ->
-        {:error, %{provider: :anthropic, secret: "sk-test1234567890"}}
-      end)
+      stub_llm_error(%{provider: :anthropic, secret: "sk-test1234567890"})
 
       broadcast = fn event -> send(test_pid, {:broadcast, event}) end
 
@@ -259,13 +247,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
     test "broadcasts step_started for generating_code step", %{api: api, run: run} do
       test_pid = self()
 
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts ->
-        {:error, "fail fast"}
-      end)
-      |> stub(:generate_text, fn _prompt, _opts ->
-        {:error, "fail fast"}
-      end)
+      stub_llm_error("fail fast")
 
       broadcast = fn event -> send(test_pid, {:broadcast, event}) end
 
@@ -284,13 +266,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
     setup [:create_api_with_run]
 
     test "returns error when edit LLM call fails", %{api: api, run: run} do
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts ->
-        {:error, "LLM unavailable"}
-      end)
-      |> stub(:generate_text, fn _prompt, _opts ->
-        {:error, "LLM unavailable"}
-      end)
+      stub_llm_error("LLM unavailable")
 
       result =
         CodePipeline.run_edit(
@@ -309,13 +285,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
     test "broadcasts generating_code step for edit", %{api: api, run: run} do
       test_pid = self()
 
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts ->
-        {:error, "fail"}
-      end)
-      |> stub(:generate_text, fn _prompt, _opts ->
-        {:error, "fail"}
-      end)
+      stub_llm_error("fail")
 
       broadcast = fn event -> send(test_pid, {:broadcast, event}) end
 
@@ -338,13 +308,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
     setup [:create_api_with_run]
 
     test "run_generation works without explicit broadcast_fn", %{api: api, run: run} do
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts ->
-        {:error, "no LLM"}
-      end)
-      |> stub(:generate_text, fn _prompt, _opts ->
-        {:error, "no LLM"}
-      end)
+      stub_llm_error("no LLM")
 
       # Should not crash even without broadcast_fn
       result = CodePipeline.run_generation(api, "Create handler", run_id: run.id)
@@ -352,13 +316,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
     end
 
     test "run_edit works without explicit broadcast_fn", %{api: api, run: run} do
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts ->
-        {:error, "no LLM"}
-      end)
-      |> stub(:generate_text, fn _prompt, _opts ->
-        {:error, "no LLM"}
-      end)
+      stub_llm_error("no LLM")
 
       result = CodePipeline.run_edit(api, "edit", "code", "tests", run_id: run.id)
       assert {:error, _} = result
@@ -393,16 +351,17 @@ defmodule Blackboex.Agent.CodePipelineTest do
   ```
   """
 
-  # Stub helper: routes test-generation prompts to test response, everything else to handler code
-  defp stub_llm_for_happy_path do
+  # The provider answers without streaming: `:tests` for the prompts that ask for tests, and
+  # `:code` for all the others
+  defp stub_llm(answers \\ []) do
+    code = Keyword.get(answers, :code, @lint_clean_fenced)
+    tests = Keyword.get(answers, :tests, @valid_test_response)
+
     Blackboex.LLM.ClientMock
-    |> stub(:stream_text, fn _prompt, _opts -> {:error, "no streaming in happy path"} end)
+    |> stub(:stream_text, fn _prompt, _opts -> {:error, "no streaming"} end)
     |> stub(:generate_text, fn prompt, _opts ->
-      if test_gen_prompt?(prompt) do
-        {:ok, %{content: @valid_test_response, usage: %{input_tokens: 5, output_tokens: 10}}}
-      else
-        {:ok, %{content: @lint_clean_fenced, usage: %{input_tokens: 10, output_tokens: 20}}}
-      end
+      content = if test_gen_prompt?(prompt), do: tests, else: code
+      {:ok, %{content: content, usage: %{input_tokens: 10, output_tokens: 20}}}
     end)
   end
 
@@ -420,7 +379,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
 
     @tag :capture_log
     test "returns {:ok, map} with code, test_code, summary, usage", %{api: api, run: run} do
-      stub_llm_for_happy_path()
+      stub_llm()
 
       result =
         CodePipeline.run_generation(api, "Create a simple handler",
@@ -443,7 +402,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
       run: run
     } do
       test_pid = self()
-      stub_llm_for_happy_path()
+      stub_llm()
 
       broadcast = fn event -> send(test_pid, {:broadcast, event}) end
 
@@ -467,7 +426,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
 
     @tag :capture_log
     test "usage accumulates input_tokens and output_tokens > 0", %{api: api, run: run} do
-      stub_llm_for_happy_path()
+      stub_llm()
 
       assert {:ok, %{usage: usage}} =
                CodePipeline.run_generation(api, "Create a handler",
@@ -530,11 +489,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
       # Always return code with syntax error so every fix attempt fails
       fenced_bad = "```elixir\ndef handle(params), do: bad_func(params\n```"
 
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts -> {:error, "no streaming"} end)
-      |> stub(:generate_text, fn _prompt, _opts ->
-        {:ok, %{content: fenced_bad, usage: %{input_tokens: 10, output_tokens: 5}}}
-      end)
+      stub_llm(code: fenced_bad, tests: fenced_bad)
 
       result =
         CodePipeline.run_generation(api, "Create a handler",
@@ -609,16 +564,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
       search_replace_response =
         "<<<<<<< SEARCH\ndef handle(params), do: %{result: params}\n=======\ndef handle(params), do: %{result: params, ok: true}\n>>>>>>> REPLACE\n"
 
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts -> {:error, "no streaming"} end)
-      |> stub(:generate_text, fn prompt, _opts ->
-        if test_gen_prompt?(prompt) do
-          {:ok, %{content: @valid_test_response, usage: %{input_tokens: 5, output_tokens: 10}}}
-        else
-          {:ok,
-           %{content: search_replace_response, usage: %{input_tokens: 10, output_tokens: 20}}}
-        end
-      end)
+      stub_llm(code: search_replace_response)
 
       result =
         CodePipeline.run_edit(
@@ -640,15 +586,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
     test "returns {:ok, map} when LLM returns plain fenced code for edit", %{api: api, run: run} do
       current_code = String.trim(@lint_clean_handler)
 
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts -> {:error, "no streaming"} end)
-      |> stub(:generate_text, fn prompt, _opts ->
-        if test_gen_prompt?(prompt) do
-          {:ok, %{content: @valid_test_response, usage: %{input_tokens: 5, output_tokens: 10}}}
-        else
-          {:ok, %{content: @lint_clean_fenced, usage: %{input_tokens: 10, output_tokens: 20}}}
-        end
-      end)
+      stub_llm()
 
       result =
         CodePipeline.run_edit(
@@ -678,15 +616,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
       test_pid = self()
       current_code = String.trim(@lint_clean_handler)
 
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts -> {:error, "no streaming"} end)
-      |> stub(:generate_text, fn prompt, _opts ->
-        if test_gen_prompt?(prompt) do
-          {:ok, %{content: @valid_test_response, usage: %{input_tokens: 5, output_tokens: 10}}}
-        else
-          {:ok, %{content: @lint_clean_fenced, usage: %{input_tokens: 10, output_tokens: 20}}}
-        end
-      end)
+      stub_llm()
 
       broadcast = fn event -> send(test_pid, {:broadcast, event}) end
 
@@ -847,16 +777,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
       >>>>>>> REPLACE
       """
 
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts -> {:error, "no streaming"} end)
-      |> stub(:generate_text, fn prompt, _opts ->
-        if test_gen_prompt?(prompt) do
-          # This is the test-edit call — return a diff
-          {:ok, %{content: test_edit_response, usage: %{input_tokens: 5, output_tokens: 10}}}
-        else
-          {:ok, %{content: @lint_clean_fenced, usage: %{input_tokens: 10, output_tokens: 20}}}
-        end
-      end)
+      stub_llm(tests: test_edit_response)
 
       result =
         CodePipeline.run_edit(
@@ -892,16 +813,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
       end
       """
 
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts -> {:error, "no streaming"} end)
-      |> stub(:generate_text, fn prompt, _opts ->
-        if test_gen_prompt?(prompt) do
-          # Return "NO CHANGES NEEDED" to exercise that branch
-          {:ok, %{content: "NO CHANGES NEEDED", usage: %{input_tokens: 5, output_tokens: 10}}}
-        else
-          {:ok, %{content: @lint_clean_fenced, usage: %{input_tokens: 10, output_tokens: 20}}}
-        end
-      end)
+      stub_llm(tests: "NO CHANGES NEEDED")
 
       result =
         CodePipeline.run_edit(
@@ -983,11 +895,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
       # Update api template_type to crud
       crud_api = %{api | template_type: "crud"}
 
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts -> {:error, "no streaming"} end)
-      |> stub(:generate_text, fn _prompt, _opts ->
-        {:error, "fail fast"}
-      end)
+      stub_llm_error("fail fast")
 
       result =
         CodePipeline.run_generation(crud_api, "CRUD API",
@@ -1004,11 +912,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
     test "works with webhook template type", %{api: api, run: run} do
       webhook_api = %{api | template_type: "webhook"}
 
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts -> {:error, "no streaming"} end)
-      |> stub(:generate_text, fn _prompt, _opts ->
-        {:error, "fail fast"}
-      end)
+      stub_llm_error("fail fast")
 
       result =
         CodePipeline.run_generation(webhook_api, "Webhook handler",
@@ -1032,7 +936,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
       run: run
     } do
       test_pid = self()
-      stub_llm_for_happy_path()
+      stub_llm()
 
       broadcast = fn event -> send(test_pid, {:broadcast, event}) end
 
@@ -1079,15 +983,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
       """
 
       # After test failure, fix prompts return the same failing test (so it exhausts retries)
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts -> {:error, "no streaming"} end)
-      |> stub(:generate_text, fn prompt, _opts ->
-        if test_gen_prompt?(prompt) do
-          {:ok, %{content: failing_test_response, usage: %{input_tokens: 5, output_tokens: 10}}}
-        else
-          {:ok, %{content: @lint_clean_fenced, usage: %{input_tokens: 10, output_tokens: 20}}}
-        end
-      end)
+      stub_llm(tests: failing_test_response)
 
       broadcast = fn event -> send(test_pid, {:broadcast, event}) end
 
@@ -1136,11 +1032,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
       # The test verifies the pipeline tries to fix it.
       fenced_bad = "```elixir\ndef handle(params), do: bad_func(params\n```"
 
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts -> {:error, "no streaming"} end)
-      |> stub(:generate_text, fn _prompt, _opts ->
-        {:ok, %{content: fenced_bad, usage: %{input_tokens: 10, output_tokens: 5}}}
-      end)
+      stub_llm(code: fenced_bad, tests: fenced_bad)
 
       result =
         CodePipeline.run_generation(api, "Create a handler",
@@ -1339,11 +1231,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
         }
       ]
 
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts -> {:error, "no streaming"} end)
-      |> stub(:generate_text, fn _prompt, _opts ->
-        {:error, "stop"}
-      end)
+      stub_llm_error("stop")
 
       broadcast = fn event -> send(test_pid, {:broadcast, event}) end
 

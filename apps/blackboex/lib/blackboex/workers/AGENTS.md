@@ -19,17 +19,13 @@ Runs a flow execution asynchronously after it has been created and enqueued.
 **What it does:**
 1. Loads the `FlowExecution` record via `FlowExecutions.get_execution/1`
 2. Loads the `Flow` record via `Repo.get/2`
-3. If the execution is already `completed` or `failed`, returns `:ok` (idempotent on retry)
-4. Otherwise calls `FlowExecutor.run(flow, input, execution_id)`
-5. On success: calls `FlowExecutions.complete_execution/3` with extracted output and computed duration
-6. On error: calls `FlowExecutions.fail_execution/2` with the error message
+3. If the execution is already `completed`, `failed` or `halted`, returns `:ok`. A halted flow continues by its webhook, never from the start
+4. Otherwise calls `FlowExecutor.execute/3`, which runs the flow and saves the result
 
 **Error handling:**
 - If the execution record is not found: logs an error, returns `{:error, "execution not found"}`
 - If the flow record is not found: marks the execution as failed, returns `{:error, "flow not found"}`
 - Retried up to 3 times by Oban on `{:error, _}` returns
-
-**Duration computation:** Uses `started_at` (datetime set by middleware) if present, falls back to `inserted_at`, falls back to `0`.
 
 ## How to Enqueue
 
@@ -44,7 +40,7 @@ Runs a flow execution asynchronously after it has been created and enqueued.
 
 - Workers are **thin shells** — all business logic lives in domain contexts (`FlowExecutions`, `FlowExecutor`)
 - Worker module names must **never be renamed** — Oban persists the module atom in the database
-- Workers must be idempotent — `FlowExecutionWorker` skips already-terminal executions on retry
+- Workers must be idempotent — `FlowExecutionWorker` skips completed, failed and halted executions on retry
 - Use `Oban.Testing.assert_enqueued/2` in tests — never call `perform/1` directly in integration tests
 - All new workers must be added to this AGENTS.md
 

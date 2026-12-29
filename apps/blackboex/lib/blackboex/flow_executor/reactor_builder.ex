@@ -489,18 +489,27 @@ defmodule Blackboex.FlowExecutor.ReactorBuilder do
 
   defp set_return(reactor, %ParsedFlow{end_node_ids: end_ids}, _async?)
        when length(end_ids) > 1 do
-    # Multiple end nodes (branching flows): add a collector step that picks
-    # the first non-skipped result. Each end node feeds into the collector.
-    args =
-      Enum.map(end_ids, fn id ->
-        Argument.from_result(String.to_atom("end_#{id}"), step_name(id))
-      end)
+    # Branching flows have several end nodes and only one produces a result. Each collector
+    # keeps the result of the previous one, or takes the one of the next end node.
+    [first | rest] = Enum.map(end_ids, &step_name/1)
 
-    with {:ok, reactor} <-
-           Builder.add_step(reactor, :__flow_collector__, {__MODULE__.Collector, []}, args,
-             async?: false
-           ) do
-      Builder.return(reactor, :__flow_collector__)
+    rest
+    |> Enum.reduce_while({:ok, reactor, first}, fn step, {:ok, reactor, previous} ->
+      collector = {:collector, step}
+
+      args = [
+        Argument.from_result(:previous, previous),
+        Argument.from_result(:current, step)
+      ]
+
+      case Builder.add_step(reactor, collector, {__MODULE__.Collector, []}, args, async?: false) do
+        {:ok, reactor} -> {:cont, {:ok, reactor, collector}}
+        {:error, reason} -> {:halt, {:error, reason}}
+      end
+    end)
+    |> case do
+      {:ok, reactor, last} -> add_final_step(reactor, last)
+      {:error, reason} -> {:error, reason}
     end
   end
 
@@ -508,11 +517,20 @@ defmodule Blackboex.FlowExecutor.ReactorBuilder do
     {:error, "no end node found to set as return"}
   end
 
-  # Use a bounded set of atom names — node IDs are validated to match /^n\d+$/
-  # and capped at @max_nodes, so atom table growth is bounded.
-  defp step_name(node_id) when is_binary(node_id) do
-    String.to_atom("node_#{node_id}")
+  defp add_final_step(reactor, last) do
+    with {:ok, reactor} <-
+           Builder.add_step(
+             reactor,
+             :__flow_collector__,
+             {__MODULE__.Collector, [final: true]},
+             [Argument.from_result(:previous, last)],
+             async?: false
+           ) do
+      Builder.return(reactor, :__flow_collector__)
+    end
   end
+
+  defp step_name(node_id) when is_binary(node_id), do: {:node, node_id}
 
   defp parse_log_level(%{"log_level" => "debug"}), do: :debug
   defp parse_log_level(%{"log_level" => "warning"}), do: :warning

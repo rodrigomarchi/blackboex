@@ -5,6 +5,7 @@ defmodule Blackboex.FlowExecutor.CodeEvaluator do
   """
 
   alias Blackboex.CodeGen.ASTValidator
+  alias Blackboex.CodeGen.UserCode
 
   @doc "Checks code without running it."
   @spec validate(String.t()) :: {:ok, Macro.t()} | {:error, [String.t()]}
@@ -21,8 +22,5 @@ defmodule Blackboex.FlowExecutor.CodeEvaluator do
 
   @doc "Evaluates an AST returned by `validate/1`."
   @spec eval_ast(Macro.t(), keyword()) :: term()
-  def eval_ast(ast, bindings) do
-    {result, _bindings} = Code.eval_quoted(ast, bindings)
-    result
-  end
+  def eval_ast(ast, bindings), do: UserCode.eval(ast, bindings)
 end

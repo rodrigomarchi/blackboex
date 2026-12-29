@@ -22,9 +22,6 @@ defmodule Blackboex.PageAgentIntegrationTest do
   alias Blackboex.LLM.Usage
   alias Blackboex.PageAgent
   alias Blackboex.Pages
-  alias ReqLLM.StreamChunk
-  alias ReqLLM.StreamResponse
-  alias ReqLLM.StreamResponse.MetadataHandle
 
   setup :set_mox_global
 
@@ -64,18 +61,6 @@ defmodule Blackboex.PageAgentIntegrationTest do
   end
 
   defp session(run), do: %Session{run_id: run.id, adapter: PageAdapter}
-
-  defp stream_response(content, usage) do
-    {:ok, metadata_handle} = MetadataHandle.start_link(fn -> %{usage: usage} end)
-
-    %StreamResponse{
-      stream: [StreamChunk.text(content)],
-      metadata_handle: metadata_handle,
-      cancel: fn -> :ok end,
-      model: nil,
-      context: nil
-    }
-  end
 
   describe "PageAgent.start/3" do
     setup [:create_user_and_org]
@@ -164,7 +149,8 @@ defmodule Blackboex.PageAgentIntegrationTest do
           5_000 -> :ok
         end
 
-        {:ok, stream_response(canned, %{input_tokens: 12, output_tokens: 34, cost_cents: 7})}
+        {:ok,
+         stream_response_fixture(canned, %{input_tokens: 12, output_tokens: 34, cost_cents: 7})}
       end)
 
       Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.subject_topic(:page, page.id))
@@ -224,7 +210,7 @@ defmodule Blackboex.PageAgentIntegrationTest do
 
       stub(Blackboex.LLM.ClientMock, :stream_text, fn _p, _o ->
         {:ok,
-         stream_response("only prose, no fence", %{
+         stream_response_fixture("only prose, no fence", %{
            input_tokens: 1,
            output_tokens: 1,
            cost_cents: 0

@@ -22,40 +22,11 @@ defmodule BlackboexWeb.Plugs.SetOrganization do
   @spec call(Plug.Conn.t(), keyword()) :: Plug.Conn.t()
   def call(conn, _opts) do
     case conn.assigns[:current_scope] do
-      %Scope{user: user} = scope when not is_nil(user) ->
+      %Scope{} = scope ->
         org_id = get_session(conn, :organization_id)
-        set_organization(conn, scope, user, org_id)
+        assign(conn, :current_scope, Organizations.put_in_scope(scope, org_id))
 
-      _ ->
-        conn
-    end
-  end
-
-  defp set_organization(conn, scope, user, org_id) when is_binary(org_id) do
-    with %{} = org <- Organizations.get_organization(org_id),
-         %{} = membership <- Organizations.get_user_membership(org, user) do
-      assign(conn, :current_scope, Scope.with_organization(scope, org, membership))
-    else
-      _ -> fallback_to_first_org(conn, scope, user)
-    end
-  end
-
-  defp set_organization(conn, scope, user, _nil) do
-    fallback_to_first_org(conn, scope, user)
-  end
-
-  defp fallback_to_first_org(conn, scope, user) do
-    case Organizations.list_user_organizations(user) do
-      [org | _] ->
-        membership = Organizations.get_user_membership(org, user)
-
-        if membership do
-          assign(conn, :current_scope, Scope.with_organization(scope, org, membership))
-        else
-          conn
-        end
-
-      [] ->
+      nil ->
         conn
     end
   end

@@ -25,6 +25,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   alias Blackboex.Projects
   alias BlackboexWeb.FlowLive.EditHelpers
   alias BlackboexWeb.FlowLive.ExecutionGraphMerger
+  alias BlackboexWeb.Helpers.AgentChat
 
   import BlackboexWeb.Components.Editor.ArtifactReviewBar
   import BlackboexWeb.Components.FlowEditor.CanvasToolbar
@@ -54,7 +55,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
          |> push_navigate(to: flow_index_path(scope))}
 
       flow ->
-        pending_proposal = load_pending_proposal(flow)
+        pending_proposal = AgentChat.pending_review(flow)
         flow = flow_with_pending_payload(flow, pending_proposal)
 
         org_flows =
@@ -93,7 +94,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
            running: false,
            run_task_ref: nil,
            drawer_expanded: false,
-           confirm: nil,
            show_executions_drawer: false,
            executions: [],
            selected_execution: nil,
@@ -228,30 +228,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
        |> push_event("clear_execution_view", %{})}
     else
       {:noreply, socket}
-    end
-  end
-
-  # ── Confirm Dialog ───────────────────────────────────────────────────────
-
-  @impl true
-  def handle_event("request_confirm", params, socket) do
-    confirm = EditHelpers.build_confirm(params["action"], params)
-    {:noreply, assign(socket, confirm: confirm)}
-  end
-
-  @impl true
-  def handle_event("dismiss_confirm", _params, socket) do
-    {:noreply, assign(socket, confirm: nil)}
-  end
-
-  @impl true
-  def handle_event("execute_confirm", _params, socket) do
-    case socket.assigns.confirm do
-      nil ->
-        {:noreply, socket}
-
-      %{event: event, meta: meta} ->
-        handle_event(event, meta, assign(socket, confirm: nil))
     end
   end
 
@@ -420,10 +396,10 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   @impl true
   def handle_event("cancel_chat", _params, socket) do
-    case cancel_flow_run(socket.assigns.current_run_id) do
+    case AgentChat.cancel_run(socket.assigns.current_run_id) do
       {:ok, _run} ->
         cancel_timer(socket.assigns[:chat_timeout_ref])
-        unsubscribe_flow_run(socket.assigns.current_run_id)
+        AgentChat.unsubscribe_run(socket.assigns.current_run_id)
 
         {:noreply,
          socket
@@ -432,7 +408,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
       {:error, :terminal_run} ->
         cancel_timer(socket.assigns[:chat_timeout_ref])
-        unsubscribe_flow_run(socket.assigns.current_run_id)
+        AgentChat.unsubscribe_run(socket.assigns.current_run_id)
 
         {:noreply,
          socket
@@ -870,7 +846,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
          flow: %{socket.assigns.flow | definition: definition},
          saving: false,
          saved: true,
-         pending_proposal: proposal_to_review(proposal)
+         pending_proposal: AgentChat.review(proposal)
        )
        |> push_event("definition_saved", %{})}
     else
@@ -1134,7 +1110,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
       when is_map(definition) do
     if chat_run_match?(socket, run_id) do
       flow = %{socket.assigns.flow | definition: definition}
-      pending_proposal = completed_proposal(socket, result)
+      pending_proposal = AgentChat.completed_review(socket, result)
       assistant_msg = %{role: "assistant", content: summary, run_id: run_id}
       cancel_timer(socket.assigns[:chat_timeout_ref])
 
@@ -1294,24 +1270,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   defp cap_messages(messages), do: messages
 
-  defp load_pending_proposal(flow) do
-    flow
-    |> ArtifactProposals.list_pending_proposals()
-    |> List.first()
-    |> proposal_to_review()
-  end
-
-  defp completed_proposal(socket, %{proposal_id: proposal_id}) when is_binary(proposal_id) do
-    scope = socket.assigns.current_scope
-
-    case ArtifactProposals.get_proposal(scope.organization.id, proposal_id) do
-      nil -> nil
-      proposal -> proposal_to_review(proposal)
-    end
-  end
-
-  defp completed_proposal(_socket, _result), do: nil
-
   defp flow_with_pending_payload(flow, nil), do: flow
 
   defp flow_with_pending_payload(flow, proposal) do
@@ -1321,28 +1279,8 @@ defmodule BlackboexWeb.FlowLive.Edit do
     if is_map(definition), do: %{flow | definition: definition}, else: flow
   end
 
-  defp proposal_to_review(nil), do: nil
-
-  defp proposal_to_review(proposal) do
-    %{
-      proposal_id: proposal.id,
-      summary: proposal.summary,
-      payload: proposal.payload || %{},
-      status: proposal.status
-    }
-  end
-
   defp cancel_timer(nil), do: :ok
   defp cancel_timer(ref), do: Process.cancel_timer(ref)
-
-  defp cancel_flow_run(nil), do: {:error, :missing_run}
-
-  defp cancel_flow_run(run_id) do
-    case AgentConversations.get_run(run_id) do
-      nil -> {:error, :missing_run}
-      run -> AgentConversations.cancel_run(run)
-    end
-  end
 
   defp assign_cancelled_chat(socket) do
     canceled_msg = %{role: "system", content: "Agent run canceled."}
@@ -1365,10 +1303,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
       current_stream_mode: nil,
       chat_timeout_ref: nil
     )
-  end
-
-  defp unsubscribe_flow_run(run_id) do
-    Phoenix.PubSub.unsubscribe(Blackboex.PubSub, Topics.run_topic(run_id))
   end
 
   # Accept broadcasts both when current_run_id is known (normal path) and when
@@ -1466,14 +1400,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
       </div>
 
       <.json_preview_modal :if={@show_json_modal} flow={@flow} json_preview={@json_preview} />
-
-      <.confirm_dialog
-        :if={@confirm}
-        title={@confirm.title}
-        description={@confirm.description}
-        variant={@confirm[:variant] || :warning}
-        confirm_label={@confirm[:confirm_label] || "Confirm"}
-      />
     </div>
     """
   end

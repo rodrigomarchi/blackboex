@@ -26,8 +26,8 @@ defmodule Blackboex.Organizations.OrganizationEdgeCasesTest do
     test "very long name produces valid slug" do
       name = String.duplicate("a", 200)
       changeset = Organization.changeset(%Organization{}, %{name: name})
-      refute changeset.valid?
-      assert "should be at most 100 character(s)" in errors_on(changeset).slug
+      assert changeset.valid?
+      assert String.length(Ecto.Changeset.get_change(changeset, :slug)) <= 100
     end
 
     test "name with leading/trailing special chars" do

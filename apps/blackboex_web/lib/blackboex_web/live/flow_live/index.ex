@@ -6,6 +6,8 @@ defmodule BlackboexWeb.FlowLive.Index do
 
   use BlackboexWeb, :live_view
 
+  on_mount {BlackboexWeb.Hooks.ConfirmDialog, BlackboexWeb.FlowLive.IndexHelpers}
+
   import BlackboexWeb.Components.Badge
   import BlackboexWeb.Components.Shared.IconBadge
   import BlackboexWeb.FlowLive.Components.CreateFlowModal
@@ -31,33 +33,8 @@ defmodule BlackboexWeb.FlowLive.Index do
        template_categories: Templates.list_by_category(),
        active_category: IndexHelpers.get_first_category(),
        create_form: to_form(%{"name" => "", "description" => ""}),
-       create_error: nil,
-       confirm: nil
+       create_error: nil
      )}
-  end
-
-  # ── Confirm Dialog ───────────────────────────────────────────────────────
-
-  @impl true
-  def handle_event("request_confirm", params, socket) do
-    confirm = IndexHelpers.build_confirm(params["action"], params)
-    {:noreply, assign(socket, confirm: confirm)}
-  end
-
-  @impl true
-  def handle_event("dismiss_confirm", _params, socket) do
-    {:noreply, assign(socket, confirm: nil)}
-  end
-
-  @impl true
-  def handle_event("execute_confirm", _params, socket) do
-    case socket.assigns.confirm do
-      nil ->
-        {:noreply, socket}
-
-      %{event: event, meta: meta} ->
-        handle_event(event, meta, assign(socket, confirm: nil))
-    end
   end
 
   # ── Search ───────────────────────────────────────────────────────────────
@@ -180,8 +157,7 @@ defmodule BlackboexWeb.FlowLive.Index do
            )}
 
         {:error, changeset} ->
-          {:noreply,
-           assign(socket, create_error: IndexHelpers.format_changeset_errors(changeset))}
+          {:noreply, assign(socket, create_error: format_changeset_errors(changeset))}
       end
     else
       {:error, _reason} -> {:noreply, put_flash(socket, :error, "Not authorized.")}
@@ -282,6 +258,7 @@ defmodule BlackboexWeb.FlowLive.Index do
         description={@confirm.description}
         variant={@confirm[:variant] || :warning}
         confirm_label={@confirm[:confirm_label] || "Confirm"}
+        on_confirm={JS.push(@confirm.event, value: @confirm.meta)}
       />
 
       <.create_flow_modal

@@ -14,6 +14,7 @@ defmodule BlackboexWeb.Components.Separator do
   attr :class, :string, default: nil
   attr :rest, :global, include: ~w(disabled form name value)
 
+  @spec separator(map()) :: Phoenix.LiveView.Rendered.t()
   def separator(assigns) do
     ~H"""
     <div

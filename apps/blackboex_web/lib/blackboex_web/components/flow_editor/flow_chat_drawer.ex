@@ -23,6 +23,7 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowChatDrawer do
   attr :llm_configured?, :boolean, default: true
   attr :configure_url, :string, default: nil
 
+  @spec flow_chat_drawer(map()) :: Phoenix.LiveView.Rendered.t()
   def flow_chat_drawer(%{show: false} = assigns) do
     ~H"""
     """

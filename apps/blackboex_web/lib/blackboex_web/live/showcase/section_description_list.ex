@@ -6,6 +6,7 @@ defmodule BlackboexWeb.Showcase.Sections.DescriptionList do
   import BlackboexWeb.Components.Shared.DescriptionList
   import BlackboexWeb.Components.Badge
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     ~H"""
     <.section_header

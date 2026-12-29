@@ -83,6 +83,7 @@ defmodule BlackboexWeb.Showcase.Sections.ConfirmDialogShowcase do
   def handle_event("delete", %{"id" => id}, socket)
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

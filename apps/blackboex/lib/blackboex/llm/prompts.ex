@@ -93,11 +93,10 @@ defmodule Blackboex.LLM.Prompts do
   def handler_generation_prompt(description, manifest_files) do
     file_list =
       manifest_files
-      |> Enum.map(fn f ->
+      |> Enum.map_join("\n", fn f ->
         "- #{sanitize_path(f["path"])}: " <>
           PromptSanitizer.sanitize(f["description"], max_chars: @max_file_description_chars)
       end)
-      |> Enum.join("\n")
 
     safe_description = sanitize_description(description)
 
@@ -129,7 +128,7 @@ defmodule Blackboex.LLM.Prompts do
   def multi_file_edit_prompt(current_files, instruction) do
     files_section =
       current_files
-      |> Enum.map(fn file ->
+      |> Enum.map_join("\n", fn file ->
         safe_path = sanitize_path(file.path)
         safe_content = PromptSanitizer.sanitize(file.content, max_chars: @max_file_content_chars)
 
@@ -140,7 +139,6 @@ defmodule Blackboex.LLM.Prompts do
         ```
         """
       end)
-      |> Enum.join("\n")
 
     safe_instruction = PromptSanitizer.sanitize(instruction, max_chars: @max_description_chars)
 

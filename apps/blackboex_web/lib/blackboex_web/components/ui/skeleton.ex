@@ -8,6 +8,7 @@ defmodule BlackboexWeb.Components.Skeleton do
   attr :class, :string, default: nil
   attr :rest, :global
 
+  @spec skeleton(map()) :: Phoenix.LiveView.Rendered.t()
   def skeleton(assigns) do
     ~H"""
     <div

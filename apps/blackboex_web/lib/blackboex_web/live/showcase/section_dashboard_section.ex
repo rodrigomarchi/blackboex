@@ -33,6 +33,7 @@ defmodule BlackboexWeb.Showcase.Sections.DashboardSection do
   </div>
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

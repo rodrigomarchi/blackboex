@@ -6,7 +6,11 @@ defmodule BlackboexWeb.Components.Helpers do
 
   alias Phoenix.LiveView.JS
 
+  # The commands are `struct()` in the specs: `JS.t()` is opaque, and Dialyzer rejects it for
+  # functions that return what the untyped functions of `JS` do
+
   @doc "Shows an element with a fade-in transition."
+  @spec show(struct(), String.t()) :: struct()
   def show(js \\ %JS{}, selector) do
     JS.show(js,
       to: selector,
@@ -19,6 +23,7 @@ defmodule BlackboexWeb.Components.Helpers do
   end
 
   @doc "Hides an element with a fade-out transition."
+  @spec hide(struct(), String.t()) :: struct()
   def hide(js \\ %JS{}, selector) do
     JS.hide(js,
       to: selector,
@@ -30,6 +35,7 @@ defmodule BlackboexWeb.Components.Helpers do
   end
 
   @doc "Translates an error message using gettext."
+  @spec translate_error({String.t(), keyword()}) :: String.t()
   def translate_error({msg, opts}) do
     if count = opts[:count] do
       Gettext.dngettext(BlackboexWeb.Gettext, "errors", msg, msg, count, opts)
@@ -39,6 +45,7 @@ defmodule BlackboexWeb.Components.Helpers do
   end
 
   @doc "Translates the errors for a field from a keyword list of errors."
+  @spec translate_errors(keyword(), atom()) :: [String.t()]
   def translate_errors(errors, field) when is_list(errors) do
     for {^field, {msg, opts}} <- errors, do: translate_error({msg, opts})
   end

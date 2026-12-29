@@ -8,6 +8,7 @@ defmodule BlackboexWeb.Components.Shared.Breadcrumbs do
   attr :items, :list, required: true
   # Each item is %{label: "...", href: "..."} or %{label: "..."} for current
 
+  @spec breadcrumbs(map()) :: Phoenix.LiveView.Rendered.t()
   def breadcrumbs(assigns) do
     ~H"""
     <nav class="flex items-center gap-1.5 text-sm text-muted-foreground" aria-label="Breadcrumb">

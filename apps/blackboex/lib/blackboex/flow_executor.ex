@@ -141,8 +141,7 @@ defmodule Blackboex.FlowExecutor do
 
   defp format_error(%{errors: errors}) when is_list(errors) do
     errors
-    |> Enum.map(&format_error/1)
-    |> Enum.join("; ")
+    |> Enum.map_join("; ", &format_error/1)
   end
 
   defp format_error(%{error: error}), do: format_error(error)

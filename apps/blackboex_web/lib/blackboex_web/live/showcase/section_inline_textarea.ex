@@ -23,6 +23,7 @@ defmodule BlackboexWeb.Showcase.Sections.InlineTextarea do
   <.inline_textarea value={"This is some prefilled content.\nLine two of the content."} rows="4" />
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

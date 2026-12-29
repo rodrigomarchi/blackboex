@@ -7,6 +7,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodePalette do
 
   attr :node_types, :list, required: true
 
+  @spec node_palette(map()) :: Phoenix.LiveView.Rendered.t()
   def node_palette(assigns) do
     ~H"""
     <aside

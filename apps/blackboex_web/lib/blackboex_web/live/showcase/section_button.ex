@@ -51,6 +51,7 @@ defmodule BlackboexWeb.Showcase.Sections.Button do
   <.button type="reset" variant="ghost">Reset (type="reset")</.button>
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

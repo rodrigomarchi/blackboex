@@ -17,6 +17,7 @@ defmodule BlackboexWeb.Components.Editor.Chat.CodeBlocks do
   attr :label, :string, default: "Streaming"
   attr :streaming, :boolean, default: false
 
+  @spec render_code_block(map()) :: Phoenix.LiveView.Rendered.t()
   def render_code_block(assigns) do
     lines = String.split(assigns.code, "\n")
     line_count = length(lines)
@@ -53,6 +54,7 @@ defmodule BlackboexWeb.Components.Editor.Chat.CodeBlocks do
   @doc "Renders a streaming code block with animated cursor."
   attr :code, :string, required: true
 
+  @spec render_streaming_code(map()) :: Phoenix.LiveView.Rendered.t()
   def render_streaming_code(assigns) do
     assigns = assign(assigns, :label, "Streaming")
 
@@ -66,6 +68,7 @@ defmodule BlackboexWeb.Components.Editor.Chat.CodeBlocks do
   attr :success, :boolean, required: true
   attr :content, :string, required: true
 
+  @spec render_tool_output(map()) :: Phoenix.LiveView.Rendered.t()
   def render_tool_output(assigns) do
     assigns = assign(assigns, :is_code, looks_like_code?(assigns.content))
 

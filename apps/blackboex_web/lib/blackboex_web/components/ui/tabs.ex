@@ -33,6 +33,7 @@ defmodule BlackboexWeb.Components.Tabs do
   slot :inner_block, required: true
   attr :rest, :global
 
+  @spec tabs(map()) :: Phoenix.LiveView.Rendered.t()
   def tabs(assigns) do
     assigns = assign(assigns, :builder, %{default: assigns.default, id: assigns.id})
 
@@ -47,6 +48,7 @@ defmodule BlackboexWeb.Components.Tabs do
   slot :inner_block, required: true
   attr :rest, :global
 
+  @spec tabs_list(map()) :: Phoenix.LiveView.Rendered.t()
   def tabs_list(assigns) do
     ~H"""
     <div
@@ -69,6 +71,7 @@ defmodule BlackboexWeb.Components.Tabs do
   slot :inner_block, required: true
   attr :rest, :global
 
+  @spec tabs_trigger(map()) :: Phoenix.LiveView.Rendered.t()
   def tabs_trigger(assigns) do
     ~H"""
     <button
@@ -93,6 +96,7 @@ defmodule BlackboexWeb.Components.Tabs do
   slot :inner_block, required: true
   attr :rest, :global
 
+  @spec tabs_content(map()) :: Phoenix.LiveView.Rendered.t()
   def tabs_content(assigns) do
     ~H"""
     <div

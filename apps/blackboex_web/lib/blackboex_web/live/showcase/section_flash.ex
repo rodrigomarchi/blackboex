@@ -38,6 +38,7 @@ defmodule BlackboexWeb.Showcase.Sections.FlashShowcase do
   <.flash kind={:error} flash={@flash} />
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

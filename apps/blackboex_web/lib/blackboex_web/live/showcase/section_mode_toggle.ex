@@ -35,6 +35,7 @@ defmodule BlackboexWeb.Showcase.Sections.ModeToggle do
   <.mode_toggle options={@options} active="describe" click_event="set_mode" />
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

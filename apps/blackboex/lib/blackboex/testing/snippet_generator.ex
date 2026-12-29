@@ -85,8 +85,7 @@ defmodule Blackboex.Testing.SnippetGenerator do
 
   defp python_dict(map) do
     pairs =
-      Enum.map(map, fn {k, v} -> "#{python_string(k)}: #{python_string(v)}" end)
-      |> Enum.join(", ")
+      Enum.map_join(map, ", ", fn {k, v} -> "#{python_string(k)}: #{python_string(v)}" end)
 
     "{#{pairs}}"
   end
@@ -129,8 +128,7 @@ defmodule Blackboex.Testing.SnippetGenerator do
 
   defp js_object(map) do
     pairs =
-      Enum.map(map, fn {k, v} -> "#{js_string(k)}: #{js_string(v)}" end)
-      |> Enum.join(", ")
+      Enum.map_join(map, ", ", fn {k, v} -> "#{js_string(k)}: #{js_string(v)}" end)
 
     "{#{pairs}}"
   end
@@ -172,8 +170,9 @@ defmodule Blackboex.Testing.SnippetGenerator do
       end
 
     headers_lines =
-      Enum.map(headers, fn {k, v} -> "request[#{ruby_string(k)}] = #{ruby_string(v)}" end)
-      |> Enum.join("\n")
+      Enum.map_join(headers, "\n", fn {k, v} ->
+        "request[#{ruby_string(k)}] = #{ruby_string(v)}"
+      end)
 
     """
     require 'net/http'
@@ -219,10 +218,9 @@ defmodule Blackboex.Testing.SnippetGenerator do
     headers = build_headers_map(request)
 
     headers_lines =
-      Enum.map(headers, fn {k, v} ->
+      Enum.map_join(headers, "\n", fn {k, v} ->
         "\treq.Header.Set(#{go_string(k)}, #{go_string(v)})"
       end)
-      |> Enum.join("\n")
 
     imports =
       if has_body?(request) do
@@ -304,8 +302,7 @@ defmodule Blackboex.Testing.SnippetGenerator do
   defp format_header_key(key) do
     key
     |> String.split("-")
-    |> Enum.map(&String.capitalize/1)
-    |> Enum.join("-")
+    |> Enum.map_join("-", &String.capitalize/1)
   end
 
   defp ruby_method("GET"), do: "Get"

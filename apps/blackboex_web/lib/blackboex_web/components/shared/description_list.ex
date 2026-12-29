@@ -18,6 +18,7 @@ defmodule BlackboexWeb.Components.Shared.DescriptionList do
     attr :label, :string, required: true
   end
 
+  @spec description_list(map()) :: Phoenix.LiveView.Rendered.t()
   def description_list(assigns) do
     ~H"""
     <dl class={classes(["grid grid-cols-1 md:grid-cols-2 gap-4 text-sm", @class])}>

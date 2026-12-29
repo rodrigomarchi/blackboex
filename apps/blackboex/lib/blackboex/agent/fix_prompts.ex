@@ -176,8 +176,7 @@ defmodule Blackboex.Agent.FixPrompts do
   def fix_multi_file_compilation(files, error_text) when is_list(files) do
     all_code =
       files
-      |> Enum.map(&format_file_for_prompt/1)
-      |> Enum.join("\n\n")
+      |> Enum.map_join("\n\n", &format_file_for_prompt/1)
 
     safe_error_text = sanitize_error_text(error_text)
 

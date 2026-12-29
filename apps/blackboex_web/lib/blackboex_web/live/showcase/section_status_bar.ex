@@ -41,6 +41,7 @@ defmodule BlackboexWeb.Showcase.Sections.StatusBar do
 
   @selected_version %{version_number: "1.2.0"}
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

@@ -107,6 +107,7 @@ defmodule BlackboexWeb.Showcase.Sections.SheetShowcase do
   </.sheet_content>
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

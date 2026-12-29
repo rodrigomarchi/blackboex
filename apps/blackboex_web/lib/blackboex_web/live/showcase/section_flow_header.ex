@@ -68,6 +68,7 @@ defmodule BlackboexWeb.Showcase.Sections.FlowHeader do
     project_id: "00000000-0000-0000-0000-000000000002"
   }
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

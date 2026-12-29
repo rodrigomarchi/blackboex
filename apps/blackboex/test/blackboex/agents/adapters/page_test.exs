@@ -20,8 +20,7 @@ defmodule Blackboex.Agents.Adapters.PageTest do
     {flush_msgs, _} = Page.flush_stream(state)
 
     (msgs ++ flush_msgs)
-    |> Enum.map(fn %{kind: :content, delta: delta} -> delta end)
-    |> Enum.join()
+    |> Enum.map_join("", fn %{kind: :content, delta: delta} -> delta end)
   end
 
   test "emits nothing before an opening fence" do

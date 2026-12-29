@@ -40,9 +40,8 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
          :ok <- validate_no_duplicate_edges(definition),
          :ok <- validate_source_ports(definition),
          :ok <- validate_no_fan_in(definition),
-         :ok <- validate_node_schemas(definition),
-         :ok <- validate_skip_conditions(definition) do
-      :ok
+         :ok <- validate_node_schemas(definition) do
+      validate_skip_conditions(definition)
     end
   end
 
@@ -265,16 +264,14 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
   end
 
   defp validate_single_node_schema(%{"id" => id, "type" => "start", "data" => data}) do
-    with :ok <- validate_optional_schema(data, "payload_schema", id),
-         :ok <- validate_optional_schema(data, "state_schema", id) do
-      :ok
+    with :ok <- validate_optional_schema(data, "payload_schema", id) do
+      validate_optional_schema(data, "state_schema", id)
     end
   end
 
   defp validate_single_node_schema(%{"id" => id, "type" => "end", "data" => data}) do
-    with :ok <- validate_optional_schema(data, "response_schema", id),
-         :ok <- validate_response_mapping(data, id) do
-      :ok
+    with :ok <- validate_optional_schema(data, "response_schema", id) do
+      validate_response_mapping(data, id)
     end
   end
 
@@ -287,16 +284,14 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
          :ok <- validate_optional_non_negative_integer(data, "max_retries", id),
          :ok <- validate_optional_enum(data, "auth_type", ~w(none bearer basic api_key), id),
          :ok <- validate_optional_map(data, "auth_config", id),
-         :ok <- validate_optional_integer_list(data, "expected_status", id),
-         :ok <- validate_optional_map(data, "undo_config", id) do
-      :ok
+         :ok <- validate_optional_integer_list(data, "expected_status", id) do
+      validate_optional_map(data, "undo_config", id)
     end
   end
 
   defp validate_single_node_schema(%{"id" => id, "type" => "delay", "data" => data}) do
-    with :ok <- validate_required_positive_integer(data, "duration_ms", id),
-         :ok <- validate_optional_positive_integer(data, "max_duration_ms", id) do
-      :ok
+    with :ok <- validate_required_positive_integer(data, "duration_ms", id) do
+      validate_optional_positive_integer(data, "max_duration_ms", id)
     end
   end
 
@@ -305,48 +300,42 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
          :ok <- validate_required_string(data, "body_code", id),
          :ok <- validate_optional_identifier(data, "item_variable", id),
          :ok <- validate_optional_identifier(data, "accumulator", id),
-         :ok <- validate_optional_batch_size(data, "batch_size", id),
-         :ok <- validate_optional_positive_integer(data, "timeout_ms", id) do
-      :ok
+         :ok <- validate_optional_batch_size(data, "batch_size", id) do
+      validate_optional_positive_integer(data, "timeout_ms", id)
     end
   end
 
   defp validate_single_node_schema(%{"id" => id, "type" => "debug", "data" => data}) do
     with :ok <- validate_optional_string(data, "expression", id),
-         :ok <- validate_optional_enum(data, "log_level", ~w(debug info warning), id),
-         :ok <- validate_optional_identifier(data, "state_key", id) do
-      :ok
+         :ok <- validate_optional_enum(data, "log_level", ~w(debug info warning), id) do
+      validate_optional_identifier(data, "state_key", id)
     end
   end
 
   defp validate_single_node_schema(%{"id" => id, "type" => "webhook_wait", "data" => data}) do
     with :ok <- validate_required_string(data, "event_type", id),
-         :ok <- validate_optional_positive_integer(data, "timeout_ms", id),
-         :ok <- validate_optional_string(data, "resume_path", id) do
-      :ok
+         :ok <- validate_optional_positive_integer(data, "timeout_ms", id) do
+      validate_optional_string(data, "resume_path", id)
     end
   end
 
   defp validate_single_node_schema(%{"id" => id, "type" => "sub_flow", "data" => data}) do
     with :ok <- validate_optional_string(data, "flow_id", id),
-         :ok <- validate_optional_map(data, "input_mapping", id),
-         :ok <- validate_optional_positive_integer(data, "timeout_ms", id) do
-      :ok
+         :ok <- validate_optional_map(data, "input_mapping", id) do
+      validate_optional_positive_integer(data, "timeout_ms", id)
     end
   end
 
   defp validate_single_node_schema(%{"id" => id, "type" => "fail", "data" => data}) do
-    with :ok <- validate_required_string(data, "message", id),
-         :ok <- validate_optional_boolean(data, "include_state", id) do
-      :ok
+    with :ok <- validate_required_string(data, "message", id) do
+      validate_optional_boolean(data, "include_state", id)
     end
   end
 
   defp validate_single_node_schema(%{"id" => id, "type" => "elixir_code", "data" => data}) do
     with :ok <- validate_optional_string(data, "code", id),
-         :ok <- validate_optional_string(data, "undo_code", id),
-         :ok <- validate_optional_positive_integer(data, "timeout_ms", id) do
-      :ok
+         :ok <- validate_optional_string(data, "undo_code", id) do
+      validate_optional_positive_integer(data, "timeout_ms", id)
     end
   end
 

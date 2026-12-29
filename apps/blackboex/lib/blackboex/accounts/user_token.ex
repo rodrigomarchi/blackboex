@@ -46,7 +46,7 @@ defmodule Blackboex.Accounts.UserToken do
   and devices in the UI and allow users to explicitly expire any
   session they deem invalid.
   """
-  @spec build_session_token(Blackboex.Accounts.User.t()) :: {binary(), %UserToken{}}
+  @spec build_session_token(Blackboex.Accounts.User.t()) :: {binary(), t()}
   def build_session_token(user) do
     token = :crypto.strong_rand_bytes(@rand_size)
     dt = user.authenticated_at || DateTime.utc_now()
@@ -85,7 +85,7 @@ defmodule Blackboex.Accounts.UserToken do
   Users can easily adapt the existing code to provide other types of delivery methods,
   for example, by phone numbers.
   """
-  @spec build_email_token(Blackboex.Accounts.User.t(), String.t()) :: {String.t(), %UserToken{}}
+  @spec build_email_token(Blackboex.Accounts.User.t(), String.t()) :: {String.t(), t()}
   def build_email_token(user, context) do
     build_hashed_token(user, context, user.email)
   end

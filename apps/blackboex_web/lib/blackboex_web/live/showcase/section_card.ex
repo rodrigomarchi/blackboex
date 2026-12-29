@@ -31,6 +31,7 @@ defmodule BlackboexWeb.Showcase.Sections.Card do
   </.card>
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

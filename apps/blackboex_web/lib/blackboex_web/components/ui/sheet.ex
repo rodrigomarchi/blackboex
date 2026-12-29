@@ -45,6 +45,7 @@ defmodule BlackboexWeb.Components.Sheet do
   attr :class, :string, default: "inline-block"
   slot :inner_block, required: true
 
+  @spec sheet(map()) :: Phoenix.LiveView.Rendered.t()
   def sheet(assigns) do
     ~H"""
     <div class={classes([@class])}>
@@ -57,6 +58,7 @@ defmodule BlackboexWeb.Components.Sheet do
   attr :target, :string, required: true, doc: "The id of the sheet to open"
   slot :inner_block, required: true
 
+  @spec sheet_trigger(map()) :: Phoenix.LiveView.Rendered.t()
   def sheet_trigger(assigns) do
     ~H"""
     <div class={classes([@class])} phx-click={JS.exec("phx-show-sheet", to: "#" <> @target)}>
@@ -94,6 +96,7 @@ defmodule BlackboexWeb.Components.Sheet do
   slot :inner_block, required: true
   slot :custom_close_btn, required: false
 
+  @spec sheet_content(map()) :: Phoenix.LiveView.Rendered.t()
   def sheet_content(assigns) do
     variant_class =
       case assigns.side do
@@ -156,6 +159,7 @@ defmodule BlackboexWeb.Components.Sheet do
   attr :class, :string, default: nil
   slot :inner_block, required: true
 
+  @spec sheet_header(map()) :: Phoenix.LiveView.Rendered.t()
   def sheet_header(assigns) do
     ~H"""
     <div class={classes(["flex flex-col space-y-2 text-center sm:text-left", @class])}>
@@ -167,6 +171,7 @@ defmodule BlackboexWeb.Components.Sheet do
   attr :class, :string, default: nil
   slot :inner_block, required: true
 
+  @spec sheet_title(map()) :: Phoenix.LiveView.Rendered.t()
   def sheet_title(assigns) do
     ~H"""
     <h3 class={classes(["text-lg font-semibold text-foreground", @class])}>
@@ -178,6 +183,7 @@ defmodule BlackboexWeb.Components.Sheet do
   attr :class, :string, default: nil
   slot :inner_block, required: true
 
+  @spec sheet_description(map()) :: Phoenix.LiveView.Rendered.t()
   def sheet_description(assigns) do
     ~H"""
     <p class={classes(["text-sm text-muted-foreground", @class])}>
@@ -189,6 +195,7 @@ defmodule BlackboexWeb.Components.Sheet do
   attr :class, :string, default: nil
   slot :inner_block, required: true
 
+  @spec sheet_footer(map()) :: Phoenix.LiveView.Rendered.t()
   def sheet_footer(assigns) do
     ~H"""
     <div class={classes(["flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2", @class])}>
@@ -201,6 +208,7 @@ defmodule BlackboexWeb.Components.Sheet do
   attr :target, :string, required: true, doc: "The id of the sheet tag to close"
   slot :inner_block, required: true
 
+  @spec sheet_close(map()) :: Phoenix.LiveView.Rendered.t()
   def sheet_close(assigns) do
     ~H"""
     <div class={classes(["", @class])} phx-click={JS.exec("phx-hide-sheet", to: "#" <> @target)}>

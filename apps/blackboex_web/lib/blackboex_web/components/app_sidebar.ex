@@ -24,6 +24,7 @@ defmodule BlackboexWeb.Components.AppSidebar do
   attr :current_path, :string, default: nil
   attr :id, :string, default: "app-sidebar"
 
+  @spec sidebar(map()) :: Phoenix.LiveView.Rendered.t()
   def sidebar(assigns) do
     ~H"""
     <aside

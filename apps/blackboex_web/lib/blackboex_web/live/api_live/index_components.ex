@@ -19,6 +19,7 @@ defmodule BlackboexWeb.ApiLive.IndexComponents do
 
   attr :status, :string, required: true
 
+  @spec generation_badge(map()) :: Phoenix.LiveView.Rendered.t()
   def generation_badge(assigns) do
     ~H"""
     <.badge
@@ -36,6 +37,7 @@ defmodule BlackboexWeb.ApiLive.IndexComponents do
   attr :api_rows, :list, required: true
   attr :org_slug, :string, default: nil
 
+  @spec api_table(map()) :: Phoenix.LiveView.Rendered.t()
   def api_table(assigns) do
     ~H"""
     <.table id="apis" rows={@api_rows}>
@@ -130,6 +132,7 @@ defmodule BlackboexWeb.ApiLive.IndexComponents do
   attr :active_category, :string, default: nil
   attr :selected_template, :any, default: nil
 
+  @spec create_modal(map()) :: Phoenix.LiveView.Rendered.t()
   def create_modal(assigns) do
     ~H"""
     <.modal show={@show_create_modal} on_close="close_create_modal" title="Create API">

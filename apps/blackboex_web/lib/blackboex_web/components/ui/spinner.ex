@@ -11,6 +11,7 @@ defmodule BlackboexWeb.Components.Spinner do
 
   attr :class, :string, default: "size-4"
 
+  @spec spinner(map()) :: Phoenix.LiveView.Rendered.t()
   def spinner(assigns) do
     ~H"""
     <svg

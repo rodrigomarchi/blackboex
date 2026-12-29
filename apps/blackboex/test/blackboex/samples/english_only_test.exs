@@ -41,8 +41,7 @@ defmodule Blackboex.Samples.EnglishOnlyTest do
            "Portuguese text remains in tracked files:\n" <>
              (violations
               |> Enum.take(250)
-              |> Enum.map(&inspect(&1, binaries: :as_strings, printable_limit: 500))
-              |> Enum.join("\n"))
+              |> Enum.map_join("\n", &inspect(&1, binaries: :as_strings, printable_limit: 500)))
   end
 
   defp tracked_files do

@@ -32,6 +32,7 @@ defmodule BlackboexWeb.Components.Editor.Chat.PipelineStatus do
   @doc "Renders the run summary card at the end of the timeline."
   attr :run, :map, required: true
 
+  @spec render_run_summary(map()) :: Phoenix.LiveView.Rendered.t()
   def render_run_summary(assigns) do
     ~H"""
     <div class="relative pb-2 pt-1">
@@ -94,6 +95,7 @@ defmodule BlackboexWeb.Components.Editor.Chat.PipelineStatus do
 
   attr :streaming_tokens, :string, default: ""
 
+  @spec render_tool_step(map()) :: Phoenix.LiveView.Rendered.t()
   def render_tool_step(assigns) do
     step_id =
       "step-#{assigns.call[:id] || :erlang.phash2({assigns.call.tool, assigns.call[:timestamp]})}"
@@ -207,6 +209,7 @@ defmodule BlackboexWeb.Components.Editor.Chat.PipelineStatus do
   @doc "Renders a standalone tool result (orphaned result without a matching call)."
   attr :result, :map, required: true
 
+  @spec render_standalone_result(map()) :: Phoenix.LiveView.Rendered.t()
   def render_standalone_result(assigns) do
     ~H"""
     <div class="relative pb-1 pt-0.5">
@@ -236,6 +239,7 @@ defmodule BlackboexWeb.Components.Editor.Chat.PipelineStatus do
   @doc "Renders a status/info step in the timeline."
   attr :event, :map, required: true
 
+  @spec render_status_step(map()) :: Phoenix.LiveView.Rendered.t()
   def render_status_step(assigns) do
     ~H"""
     <div class="relative py-1">

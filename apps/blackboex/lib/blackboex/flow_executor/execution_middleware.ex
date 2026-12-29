@@ -195,7 +195,7 @@ defmodule Blackboex.FlowExecutor.ExecutionMiddleware do
   end
 
   defp format_errors(errors) when is_list(errors) do
-    errors |> Enum.map(&format_single_error/1) |> Enum.join("; ")
+    errors |> Enum.map_join("; ", &format_single_error/1)
   end
 
   defp format_errors(error), do: format_single_error(error)

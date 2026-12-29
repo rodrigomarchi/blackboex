@@ -58,6 +58,7 @@ defmodule BlackboexWeb.Showcase.Sections.FormFieldShowcase do
   <.input type="text" name="name" value="Read only plan" label="Plan" disabled />
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

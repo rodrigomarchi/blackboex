@@ -41,6 +41,7 @@ defmodule BlackboexWeb.Showcase.Sections.DataTable do
   </.table>
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

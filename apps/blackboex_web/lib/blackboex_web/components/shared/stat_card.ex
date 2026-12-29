@@ -19,6 +19,7 @@ defmodule BlackboexWeb.Components.Shared.StatCard do
   attr :icon_class, :string, default: nil
   attr :href, :string, default: nil
 
+  @spec stat_card(map()) :: Phoenix.LiveView.Rendered.t()
   def stat_card(assigns) do
     ~H"""
     <%= if @href do %>

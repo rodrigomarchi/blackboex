@@ -17,6 +17,7 @@ defmodule BlackboexWeb.Components.FlowEditor.RunDrawer do
   attr :running, :boolean, default: false
   attr :run_error, :any, default: nil
 
+  @spec run_drawer(map()) :: Phoenix.LiveView.Rendered.t()
   def run_drawer(%{show: false} = assigns) do
     ~H"""
     """

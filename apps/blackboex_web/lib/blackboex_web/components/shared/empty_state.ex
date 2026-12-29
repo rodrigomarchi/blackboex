@@ -24,6 +24,7 @@ defmodule BlackboexWeb.Components.Shared.EmptyState do
 
   slot :actions
 
+  @spec empty_state(map()) :: Phoenix.LiveView.Rendered.t()
   def empty_state(%{compact: true} = assigns) do
     ~H"""
     <div class={classes(["py-4 text-center text-sm text-muted-foreground", @class])}>

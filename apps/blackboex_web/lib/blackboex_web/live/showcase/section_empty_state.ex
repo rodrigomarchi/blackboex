@@ -4,6 +4,7 @@ defmodule BlackboexWeb.Showcase.Sections.EmptyState do
 
   import BlackboexWeb.Showcase.Helpers
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     ~H"""
     <.section_header

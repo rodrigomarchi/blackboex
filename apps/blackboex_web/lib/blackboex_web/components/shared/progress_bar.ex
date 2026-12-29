@@ -17,6 +17,7 @@ defmodule BlackboexWeb.Components.Shared.ProgressBar do
   attr :class, :string, default: nil
   attr :color, :string, default: "bg-primary"
 
+  @spec progress_bar(map()) :: Phoenix.LiveView.Rendered.t()
   def progress_bar(assigns) do
     assigns = assign(assigns, :fill_pct, min(assigns.percentage, 100.0))
 

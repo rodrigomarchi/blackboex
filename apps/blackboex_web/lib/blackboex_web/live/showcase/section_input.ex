@@ -33,6 +33,7 @@ defmodule BlackboexWeb.Showcase.Sections.Input do
     Input.input(assigns)
   end
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

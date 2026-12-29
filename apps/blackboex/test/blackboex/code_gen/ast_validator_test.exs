@@ -579,8 +579,7 @@ defmodule Blackboex.CodeGen.ASTValidatorTest do
       # Generate code with many unique atoms to exhaust atom table (limit: 1000)
       atoms =
         1..1100
-        |> Enum.map(fn i -> ":unique_atom_#{i}_#{:rand.uniform(999_999)}" end)
-        |> Enum.join(", ")
+        |> Enum.map_join(", ", fn i -> ":unique_atom_#{i}_#{:rand.uniform(999_999)}" end)
 
       code = """
       defmodule MyApi do

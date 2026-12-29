@@ -44,6 +44,7 @@ defmodule BlackboexWeb.Showcase.Sections.TemplateGrid do
   </.template_grid>
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

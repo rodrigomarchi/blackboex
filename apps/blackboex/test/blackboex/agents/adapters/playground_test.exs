@@ -19,8 +19,7 @@ defmodule Blackboex.Agents.Adapters.PlaygroundTest do
     {flush_msgs, _} = Playground.flush_stream(state)
 
     (msgs ++ flush_msgs)
-    |> Enum.map(fn %{kind: :code, delta: delta} -> delta end)
-    |> Enum.join()
+    |> Enum.map_join("", fn %{kind: :code, delta: delta} -> delta end)
   end
 
   test "emits nothing before an opening fence" do

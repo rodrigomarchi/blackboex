@@ -9,6 +9,7 @@ defmodule BlackboexWeb.Showcase.Sections.StatCard do
   <.stat_card label="APIs" value="8" icon="hero-cube" href={"/showcase/overview"} />
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns = assign(assigns, :code_href, @code_href)
 

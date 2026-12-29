@@ -62,6 +62,7 @@ defmodule BlackboexWeb.Showcase.Sections.Charts do
   <.line_chart data={@data} title="Monthly Trend" />
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

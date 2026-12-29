@@ -152,9 +152,8 @@ defmodule Blackboex.Playgrounds.Http do
   defp validate_url(url) when is_binary(url) do
     uri = URI.parse(url)
 
-    with :ok <- validate_scheme(uri),
-         :ok <- validate_host(uri) do
-      :ok
+    with :ok <- validate_scheme(uri) do
+      validate_host(uri)
     end
   end
 

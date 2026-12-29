@@ -233,4 +233,57 @@ defmodule Blackboex.Testing.TestRunnerTest do
       assert message =~ "Blackboex.Repo is not allowed"
     end
   end
+
+  describe "names of tests" do
+    test "run in the order of the code, and may repeat" do
+      code = """
+      defmodule NamesTest do
+        use ExUnit.Case
+
+        test "second letter first" do
+          assert 1 == 1
+        end
+
+        test "a" do
+          assert 1 == 1
+        end
+
+        test "a" do
+          assert 1 == 2
+        end
+      end
+      """
+
+      assert {:ok, results} = TestRunner.run(code)
+
+      assert Enum.map(results, &{&1.name, &1.status}) ==
+               [{"second letter first", "passed"}, {"a", "passed"}, {"a", "failed"}]
+    end
+
+    test "do not become atoms, which the VM never frees" do
+      name = "unique #{System.unique_integer([:positive])}"
+
+      code = """
+      defmodule AtomTest do
+        use ExUnit.Case
+
+        test "#{name}" do
+          assert 1 == 1
+        end
+      end
+      """
+
+      assert {:ok, [%{name: ^name}]} = TestRunner.run(code)
+      assert_raise ArgumentError, fn -> String.to_existing_atom("test " <> name) end
+      assert_raise ArgumentError, fn -> String.to_existing_atom(name) end
+    end
+
+    test "are limited in number" do
+      tests = Enum.map_join(1..501, "\n", &"test \"t#{&1}\", do: assert(1 == 1)")
+      code = "defmodule ManyTest do\n  use ExUnit.Case\n#{tests}\nend"
+
+      assert {:error, :compile_error, message} = TestRunner.run(code)
+      assert message =~ "at most 500 tests"
+    end
+  end
 end

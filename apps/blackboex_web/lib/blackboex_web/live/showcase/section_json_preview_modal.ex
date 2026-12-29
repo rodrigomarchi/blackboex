@@ -46,6 +46,7 @@ defmodule BlackboexWeb.Showcase.Sections.JsonPreviewModal do
 
   @flow %{name: "User Onboarding Flow", slug: "user-onboarding", status: "active", id: "flow-1"}
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

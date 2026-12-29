@@ -37,6 +37,7 @@ defmodule BlackboexWeb.Components.DropdownMenu do
   slot :inner_block, required: true
   attr :rest, :global
 
+  @spec dropdown_menu(map()) :: Phoenix.LiveView.Rendered.t()
   def dropdown_menu(assigns) do
     ~H"""
     <div class={classes(["relative group inline-block", @class])} {@rest}>
@@ -51,6 +52,7 @@ defmodule BlackboexWeb.Components.DropdownMenu do
 
   attr :rest, :global
 
+  @spec dropdown_menu_trigger(map()) :: Phoenix.LiveView.Rendered.t()
   def dropdown_menu_trigger(assigns) do
     ~H"""
     <.dynamic
@@ -72,6 +74,7 @@ defmodule BlackboexWeb.Components.DropdownMenu do
   slot :inner_block, required: true
   attr :rest, :global
 
+  @spec dropdown_menu_content(map()) :: Phoenix.LiveView.Rendered.t()
   def dropdown_menu_content(assigns) do
     assigns =
       assign(assigns, :variant_class, side_variant(assigns.side, assigns.align))
@@ -100,6 +103,7 @@ defmodule BlackboexWeb.Components.DropdownMenu do
   attr(:rest, :global)
   slot(:inner_block, required: true)
 
+  @spec dropdown_menu_shortcut(map()) :: Phoenix.LiveView.Rendered.t()
   def dropdown_menu_shortcut(assigns) do
     ~H"""
     <span

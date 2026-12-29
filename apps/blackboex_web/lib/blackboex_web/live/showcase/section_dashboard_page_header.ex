@@ -41,6 +41,7 @@ defmodule BlackboexWeb.Showcase.Sections.DashboardPageHeader do
   />
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

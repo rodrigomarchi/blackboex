@@ -55,9 +55,8 @@ defmodule Blackboex.FlowExecutor.ReactorBuilder do
 
       with {:ok, reactor} <- Builder.add_input(reactor, :payload),
            {:ok, reactor} <- add_all_steps(reactor, parsed_flow, condition_reachable, async?),
-           {:ok, reactor} <- set_return(reactor, parsed_flow, async?),
-           {:ok, reactor} <- Builder.add_middleware(reactor, ExecutionMiddleware) do
-        {:ok, reactor}
+           {:ok, reactor} <- set_return(reactor, parsed_flow, async?) do
+        Builder.add_middleware(reactor, ExecutionMiddleware)
       end
     end
   end

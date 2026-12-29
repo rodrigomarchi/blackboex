@@ -19,6 +19,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
   attr :expanded, :boolean, default: false
   attr :node_names, :map, default: %{}
 
+  @spec executions_drawer(map()) :: Phoenix.LiveView.Rendered.t()
   def executions_drawer(%{show: false} = assigns) do
     ~H"""
     """

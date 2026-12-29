@@ -30,6 +30,7 @@ defmodule BlackboexWeb.Showcase.Sections.CodeLabel do
   <.code_label class="text-xs text-accent-sky">handler.ex</.code_label>
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

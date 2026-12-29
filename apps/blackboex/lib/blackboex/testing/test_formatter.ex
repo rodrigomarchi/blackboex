@@ -81,7 +81,7 @@ defmodule Blackboex.Testing.TestFormatter do
 
   defp format_error({:failed, failures}) do
     failures
-    |> Enum.map(fn
+    |> Enum.map_join("\n\n", fn
       {_, %ExUnit.AssertionError{} = err} ->
         "Expected: #{inspect(err.left)}\nGot: #{inspect(err.right)}\n#{err.message}"
 
@@ -91,7 +91,6 @@ defmodule Blackboex.Testing.TestFormatter do
       {_, error} ->
         inspect(error)
     end)
-    |> Enum.join("\n\n")
   end
 
   defp format_error(_), do: nil

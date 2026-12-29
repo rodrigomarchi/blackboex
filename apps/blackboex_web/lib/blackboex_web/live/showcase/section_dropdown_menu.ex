@@ -36,6 +36,7 @@ defmodule BlackboexWeb.Showcase.Sections.DropdownMenu do
   </.dropdown_menu_trigger>
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

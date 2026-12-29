@@ -13,6 +13,7 @@ defmodule BlackboexWeb.Components.OrgProjectSwitcher do
   attr :current_scope, :map, required: true
   attr :orgs, :list, default: nil
 
+  @spec org_project_switcher(map()) :: Phoenix.LiveView.Rendered.t()
   def org_project_switcher(assigns) do
     user = assigns.current_scope && assigns.current_scope.user
     org = assigns.current_scope && assigns.current_scope.organization

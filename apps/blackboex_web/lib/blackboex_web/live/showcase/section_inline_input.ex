@@ -42,6 +42,7 @@ defmodule BlackboexWeb.Showcase.Sections.InlineInput do
   </div>
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

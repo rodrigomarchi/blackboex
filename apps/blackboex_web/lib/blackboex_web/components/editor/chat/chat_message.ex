@@ -13,6 +13,7 @@ defmodule BlackboexWeb.Components.Editor.Chat.ChatMessage do
   @doc "Renders a single user or agent message step in the timeline."
   attr :event, :map, required: true
 
+  @spec render_message_step(map()) :: Phoenix.LiveView.Rendered.t()
   def render_message_step(assigns) do
     ~H"""
     <div class="relative pb-3 pt-1">

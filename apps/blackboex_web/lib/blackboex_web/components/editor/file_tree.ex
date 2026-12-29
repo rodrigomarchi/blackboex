@@ -15,6 +15,7 @@ defmodule BlackboexWeb.Components.Editor.FileTree do
   attr :selected_path, :string, default: nil
   attr :generating, :boolean, default: false
 
+  @spec file_tree(map()) :: Phoenix.LiveView.Rendered.t()
   def file_tree(assigns) do
     tree = build_tree(assigns.files)
     assigns = assign(assigns, :tree, tree)

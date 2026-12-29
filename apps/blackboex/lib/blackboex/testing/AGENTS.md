@@ -58,7 +58,7 @@ clear_history(api_id) :: {:ok, non_neg_integer()}
 1. **Use the LLM wrapper** — TestGenerator calls must go through `Blackboex.LLM.generate_text/2` / `stream_text/2`; retry usage is merged and API pipeline callers accumulate it into run metrics.
 1. **Generated test validation is compile-focused** — TestGenerator parses generated ExUnit, rejects bare calls to handler functions such as `handle(...)`, rejects direct calls to private handler helpers, and uses `TestRunner` to ensure tests compile with the handler loaded as `Handler`. Assertion failures are accepted here and handled later by the API pipeline's run/fix loop.
 1. **Handler module name collision** — `TestRunner` always compiles handler as `Handler`. Concurrent runs for different APIs overwrite each other. Safe only with single-tenant execution.
-2. **Empty test module** — `TestRunner` errors if no `"test "/1` functions found. LLM may generate arity-2 tests that SandboxCase doesn't define.
+2. **Empty test module** — `TestRunner` errors if no module has tests. LLM may generate arity-2 tests that SandboxCase doesn't define.
 3. **Module leak on crash** — `purge_modules/1` only runs in success path. Leaked modules persist until node restart.
 4. **`ContractValidator` requires decoded body** — body must be a map, not binary. Use `ResponseValidator` for binary bodies.
 5. **`RequestExecutor` SSRF guard** — only allows relative paths `^/api/[^/]+/[^/]+`. Any URL with scheme or host is rejected.

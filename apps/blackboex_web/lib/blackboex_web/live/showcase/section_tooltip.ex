@@ -5,6 +5,7 @@ defmodule BlackboexWeb.Showcase.Sections.Tooltip do
   import BlackboexWeb.Showcase.Helpers
   import BlackboexWeb.Components.Tooltip
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     ~H"""
     <.section_header

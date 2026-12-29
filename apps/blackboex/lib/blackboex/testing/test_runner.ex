@@ -128,15 +128,14 @@ defmodule Blackboex.Testing.TestRunner do
 
     all_test_fns =
       Enum.flat_map(module_names, fn mod ->
-        extract_test_functions(mod)
-        |> Enum.map(fn fun_name -> {mod, fun_name} end)
+        for {name, fun_name} <- sandbox_tests(mod), do: {mod, name, fun_name}
       end)
 
     if all_test_fns == [] do
       purge_modules(module_names ++ handler_modules)
       {:error, :compile_error, "No test functions found in compiled code"}
     else
-      results = Enum.map(all_test_fns, fn {mod, fun_name} -> run_single_test(mod, fun_name) end)
+      results = Enum.map(all_test_fns, &run_single_test/1)
       purge_modules(module_names ++ handler_modules)
       {:ok, results}
     end
@@ -206,15 +205,12 @@ defmodule Blackboex.Testing.TestRunner do
     )
   end
 
-  defp extract_test_functions(mod) do
-    mod.__info__(:functions)
-    |> Enum.filter(fn {name, arity} ->
-      arity == 1 and String.starts_with?(Atom.to_string(name), "test ")
-    end)
-    |> Enum.map(fn {name, _arity} -> name end)
+  # Helper modules in the test code have no tests
+  defp sandbox_tests(mod) do
+    if function_exported?(mod, :__sandbox_tests__, 0), do: mod.__sandbox_tests__(), else: []
   end
 
-  defp run_single_test(mod, fun_name) do
+  defp run_single_test({mod, name, fun_name}) do
     start_time = System.monotonic_time(:microsecond)
     HandlerRuntime.put_all(%{})
 
@@ -233,13 +229,8 @@ defmodule Blackboex.Testing.TestRunner do
 
     elapsed = System.monotonic_time(:microsecond) - start_time
 
-    display_name =
-      fun_name
-      |> Atom.to_string()
-      |> String.replace_prefix("test ", "")
-
     %{
-      name: display_name,
+      name: name,
       status: status,
       duration_ms: div(elapsed, 1000),
       error: error

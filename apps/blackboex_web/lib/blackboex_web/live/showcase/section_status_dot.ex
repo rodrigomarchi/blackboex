@@ -12,6 +12,7 @@ defmodule BlackboexWeb.Showcase.Sections.StatusDot do
   <.status_dot status="unknown" tone="running" />
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns = assign(assigns, :code_tone, @code_tone)
 

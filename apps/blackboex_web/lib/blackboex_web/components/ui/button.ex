@@ -58,6 +58,7 @@ defmodule BlackboexWeb.Components.Button do
 
   slot :inner_block, required: true
 
+  @spec button(map()) :: Phoenix.LiveView.Rendered.t()
   def button(%{rest: rest} = assigns) do
     assigns =
       assign(

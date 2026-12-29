@@ -33,6 +33,7 @@ defmodule BlackboexWeb.Showcase.Sections.StatChip do
   <.stat_chip label="Highlighted" value="active" class="border-primary bg-primary/5 text-primary" />
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

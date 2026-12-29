@@ -19,6 +19,7 @@ defmodule BlackboexWeb.Components.Tooltip do
   attr :rest, :global
   slot :inner_block, required: true
 
+  @spec tooltip(map()) :: Phoenix.LiveView.Rendered.t()
   def tooltip(assigns) do
     ~H"""
     <div
@@ -40,6 +41,7 @@ defmodule BlackboexWeb.Components.Tooltip do
   """
   slot :inner_block, required: true
 
+  @spec tooltip_trigger(map()) :: Phoenix.LiveView.Rendered.t()
   def tooltip_trigger(assigns) do
     ~H"""
     {render_slot(@inner_block)}
@@ -54,6 +56,7 @@ defmodule BlackboexWeb.Components.Tooltip do
   attr :rest, :global
   slot :inner_block, required: true
 
+  @spec tooltip_content(map()) :: Phoenix.LiveView.Rendered.t()
   def tooltip_content(assigns) do
     assigns =
       assign(assigns, :variant_class, side_variant(assigns.side))

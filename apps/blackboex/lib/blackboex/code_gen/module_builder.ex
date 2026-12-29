@@ -31,8 +31,7 @@ defmodule Blackboex.CodeGen.ModuleBuilder do
       ) do
     alias_block =
       helper_module_names
-      |> Enum.map(fn name -> "  alias #{module_name}.#{name}" end)
-      |> Enum.join("\n")
+      |> Enum.map_join("\n", fn name -> "  alias #{module_name}.#{name}" end)
 
     handler_with_aliases =
       if alias_block == "" do

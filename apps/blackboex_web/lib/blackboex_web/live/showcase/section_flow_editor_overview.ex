@@ -49,6 +49,7 @@ defmodule BlackboexWeb.Showcase.Sections.FlowEditorOverview do
     }
   ]
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns = assign(assigns, :components, @components)
 

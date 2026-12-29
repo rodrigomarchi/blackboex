@@ -36,7 +36,6 @@ defmodule Blackboex.FlowAgent.Prompts.Examples do
   @spec few_shot_json() :: String.t()
   def few_shot_json do
     @serialized
-    |> Enum.map(fn {label, json} -> "#{label}:\n~~~json\n#{json}\n~~~" end)
-    |> Enum.join("\n\n")
+    |> Enum.map_join("\n\n", fn {label, json} -> "#{label}:\n~~~json\n#{json}\n~~~" end)
   end
 end

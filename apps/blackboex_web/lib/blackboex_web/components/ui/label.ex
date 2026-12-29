@@ -13,6 +13,7 @@ defmodule BlackboexWeb.Components.Label do
   attr :rest, :global, include: ~w(disabled form name value for)
   slot :inner_block, required: true
 
+  @spec label(map()) :: Phoenix.LiveView.Rendered.t()
   def label(assigns) do
     ~H"""
     <label

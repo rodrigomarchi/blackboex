@@ -5,6 +5,7 @@ defmodule BlackboexWeb.Showcase.Sections.ActionRow do
   import BlackboexWeb.Showcase.Helpers
   import BlackboexWeb.Components.UI.ActionRow
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     ~H"""
     <.section_header

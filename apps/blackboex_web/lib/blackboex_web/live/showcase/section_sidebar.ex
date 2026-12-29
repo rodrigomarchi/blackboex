@@ -137,6 +137,7 @@ defmodule BlackboexWeb.Showcase.Sections.SidebarShowcase do
   </.sidebar>
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

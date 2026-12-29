@@ -35,9 +35,8 @@ defmodule Blackboex.CodeGen.Compiler do
              {:ok, _ast} <- validate(source_code, []),
              {:ok, full_code} <-
                ModuleBuilder.build_module(module_name, source_code, template_type),
-             {:ok, full_ast} <- validate_full(full_code),
-             {:ok, module} <- do_compile(module_name, full_ast) do
-          {:ok, module}
+             {:ok, full_ast} <- validate_full(full_code) do
+          do_compile(module_name, full_ast)
         end
 
       duration_ms = System.monotonic_time(:millisecond) - start_time
@@ -118,9 +117,8 @@ defmodule Blackboex.CodeGen.Compiler do
                  namespaced_helpers,
                  helper_modules
                ),
-             {:ok, full_ast} <- validate_full(full_code),
-             {:ok, module} <- do_compile(module_name, full_ast) do
-          {:ok, module}
+             {:ok, full_ast} <- validate_full(full_code) do
+          do_compile(module_name, full_ast)
         end
 
       duration_ms = System.monotonic_time(:millisecond) - start_time

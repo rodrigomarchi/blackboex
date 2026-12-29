@@ -5,6 +5,7 @@ defmodule BlackboexWeb.Showcase.Sections.UnderlineTabs do
   import BlackboexWeb.Showcase.Helpers
   import BlackboexWeb.Components.Shared.UnderlineTabs
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     ~H"""
     <.section_header

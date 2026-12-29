@@ -6,6 +6,7 @@ defmodule BlackboexWeb.Components.Avatar do
   attr :rest, :global
   slot :inner_block, required: false
 
+  @spec avatar(map()) :: Phoenix.LiveView.Rendered.t()
   def avatar(assigns) do
     ~H"""
     <span
@@ -20,6 +21,7 @@ defmodule BlackboexWeb.Components.Avatar do
   attr :class, :string, default: nil
   attr :rest, :global, include: ~w(alt src)
 
+  @spec avatar_image(map()) :: Phoenix.LiveView.Rendered.t()
   def avatar_image(assigns) do
     ~H"""
     <img
@@ -35,6 +37,7 @@ defmodule BlackboexWeb.Components.Avatar do
   attr :rest, :global
   slot :inner_block, required: false
 
+  @spec avatar_fallback(map()) :: Phoenix.LiveView.Rendered.t()
   def avatar_fallback(assigns) do
     ~H"""
     <span

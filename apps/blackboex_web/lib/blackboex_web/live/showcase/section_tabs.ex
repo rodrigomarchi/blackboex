@@ -16,6 +16,7 @@ defmodule BlackboexWeb.Showcase.Sections.Tabs do
   </.tabs>
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns = assign(assigns, :code_tabs, @code_tabs)
 

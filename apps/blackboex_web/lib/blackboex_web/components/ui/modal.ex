@@ -20,6 +20,7 @@ defmodule BlackboexWeb.Components.Modal do
 
   slot :inner_block, required: true
 
+  @spec modal(map()) :: Phoenix.LiveView.Rendered.t()
   def modal(assigns) do
     ~H"""
     <div

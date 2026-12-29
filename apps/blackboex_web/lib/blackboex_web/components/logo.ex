@@ -24,6 +24,7 @@ defmodule BlackboexWeb.Logo do
   attr :class, :string, default: "size-6"
   attr :rest, :global
 
+  @spec logo_icon(map()) :: Phoenix.LiveView.Rendered.t()
   def logo_icon(assigns) do
     ~H"""
     <svg
@@ -54,6 +55,7 @@ defmodule BlackboexWeb.Logo do
   attr :class, :string, default: "h-7"
   attr :rest, :global
 
+  @spec logo_full(map()) :: Phoenix.LiveView.Rendered.t()
   def logo_full(assigns) do
     ~H"""
     <.link href="/" class={"flex items-center gap-2 #{@class}"} {@rest}>
@@ -88,6 +90,7 @@ defmodule BlackboexWeb.Logo do
   attr :class, :string, default: "text-lg"
   attr :rest, :global
 
+  @spec logo_wordmark(map()) :: Phoenix.LiveView.Rendered.t()
   def logo_wordmark(assigns) do
     ~H"""
     <span class={"font-normal tracking-tight #{@class}"} {@rest}>

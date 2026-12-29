@@ -30,6 +30,7 @@ defmodule BlackboexWeb.Components.Input do
     include: ~w(accept autocomplete capture cols disabled form list max maxlength min minlength
                 multiple pattern placeholder readonly required rows size step)
 
+  @spec input(map()) :: Phoenix.LiveView.Rendered.t()
   def input(assigns) do
     assigns = prepare_assign(assigns)
 

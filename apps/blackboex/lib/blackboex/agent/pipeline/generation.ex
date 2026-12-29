@@ -374,7 +374,7 @@ defmodule Blackboex.Agent.Pipeline.Generation do
 
     context =
       generated_so_far
-      |> Enum.map(fn f ->
+      |> Enum.map_join("\n\n", fn f ->
         safe_path = PromptSanitizer.sanitize(f["path"], max_chars: 200)
 
         safe_content =
@@ -382,7 +382,6 @@ defmodule Blackboex.Agent.Pipeline.Generation do
 
         "### #{safe_path}\n```elixir\n#{safe_content}\n```"
       end)
-      |> Enum.join("\n\n")
 
     system = Prompts.helper_file_system_prompt()
     user = Prompts.helper_file_user_message(description, context, path, file_desc)

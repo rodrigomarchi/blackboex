@@ -40,8 +40,7 @@ defmodule Blackboex.Flows.SampleInput do
 
   defp generate_example(fields) when is_list(fields) do
     fields
-    |> Enum.filter(&is_map/1)
-    |> Enum.filter(&Map.has_key?(&1, "name"))
+    |> Enum.filter(&match?(%{"name" => _}, &1))
     |> Map.new(fn field -> {field["name"], sample_value(field)} end)
   end
 

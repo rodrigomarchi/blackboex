@@ -27,6 +27,7 @@ defmodule BlackboexWeb.Components.Card do
   slot :inner_block, required: true
   attr :rest, :global
 
+  @spec card(map()) :: Phoenix.LiveView.Rendered.t()
   def card(assigns) do
     ~H"""
     <div class={classes(["rounded-xl border bg-card text-card-foreground shadow", @class])} {@rest}>
@@ -40,6 +41,7 @@ defmodule BlackboexWeb.Components.Card do
   slot :inner_block, required: true
   attr :rest, :global
 
+  @spec card_header(map()) :: Phoenix.LiveView.Rendered.t()
   def card_header(assigns) do
     size_class = if assigns.size == "compact", do: "px-4 py-2.5", else: "p-6"
     assigns = assign(assigns, :size_class, size_class)
@@ -56,6 +58,7 @@ defmodule BlackboexWeb.Components.Card do
   slot :inner_block, required: true
   attr :rest, :global
 
+  @spec card_title(map()) :: Phoenix.LiveView.Rendered.t()
   def card_title(assigns) do
     size_class =
       if assigns.size == "label",
@@ -75,6 +78,7 @@ defmodule BlackboexWeb.Components.Card do
   slot :inner_block, required: true
   attr :rest, :global
 
+  @spec card_description(map()) :: Phoenix.LiveView.Rendered.t()
   def card_description(assigns) do
     ~H"""
     <p class={classes(["text-sm text-muted-foreground", @class])} {@rest}>
@@ -93,6 +97,7 @@ defmodule BlackboexWeb.Components.Card do
   slot :inner_block, required: true
   attr :rest, :global
 
+  @spec card_content(map()) :: Phoenix.LiveView.Rendered.t()
   def card_content(assigns) do
     padding =
       case {assigns.standalone, assigns.size} do
@@ -114,6 +119,7 @@ defmodule BlackboexWeb.Components.Card do
   slot :inner_block, required: true
   attr :rest, :global
 
+  @spec card_footer(map()) :: Phoenix.LiveView.Rendered.t()
   def card_footer(assigns) do
     ~H"""
     <div class={classes(["flex items-center justify-between p-6 pt-0 ", @class])} {@rest}>

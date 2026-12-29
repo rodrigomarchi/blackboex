@@ -11,11 +11,10 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder do
   import BlackboexWeb.Components.UI.FieldLabel
   import BlackboexWeb.Components.UI.InlineSelect
 
-  alias BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents
-
-  import FieldComponents
+  import BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents
 
   alias Blackboex.Flows.SchemaUtils
+  alias BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents
 
   # Re-export constants so callers that do `import SchemaBuilder` still work.
   @doc false
@@ -35,6 +34,7 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder do
   attr :label, :string, default: "Fields"
 
   @doc "Renders a schema builder with a list of fields and an 'Add Field' button."
+  @spec schema_builder(map()) :: Phoenix.LiveView.Rendered.t()
   def schema_builder(assigns) do
     assigns = assign(assigns, :fields, assigns.fields || [])
 
@@ -81,6 +81,7 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder do
   attr :state_variables, :list, default: []
 
   @doc "Renders response field → state variable mapping dropdowns."
+  @spec response_mapping(map()) :: Phoenix.LiveView.Rendered.t()
   def response_mapping(assigns) do
     assigns = assign(assigns, :mapping, assigns.mapping || [])
 

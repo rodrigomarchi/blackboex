@@ -87,6 +87,7 @@ defmodule BlackboexWeb.Showcase.Sections.ValidationDashboard do
     test_results: []
   }
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

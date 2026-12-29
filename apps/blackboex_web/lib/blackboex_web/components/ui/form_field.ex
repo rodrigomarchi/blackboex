@@ -52,6 +52,7 @@ defmodule BlackboexWeb.Components.FormField do
     |> input()
   end
 
+  @spec input(map()) :: Phoenix.LiveView.Rendered.t()
   def input(%{type: "hidden"} = assigns) do
     ~H"""
     <input type="hidden" id={@id} name={@name} value={@value} {@rest} />

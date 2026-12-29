@@ -73,6 +73,7 @@ defmodule BlackboexWeb.Showcase.Sections.FileTree do
     %{path: "tests/request_test.exs", file_type: "test", read_only: false}
   ]
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

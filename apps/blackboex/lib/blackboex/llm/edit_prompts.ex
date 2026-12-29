@@ -72,7 +72,7 @@ defmodule Blackboex.LLM.EditPrompts do
 
     formatted =
       recent
-      |> Enum.map(fn msg ->
+      |> Enum.map_join("\n\n", fn msg ->
         role = msg |> Map.get("role", "") |> to_string() |> String.capitalize()
 
         content =
@@ -83,7 +83,6 @@ defmodule Blackboex.LLM.EditPrompts do
 
         "#{role}: #{content}"
       end)
-      |> Enum.join("\n\n")
 
     """
     ## Conversation History

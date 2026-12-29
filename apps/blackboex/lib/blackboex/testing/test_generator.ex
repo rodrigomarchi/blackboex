@@ -116,9 +116,8 @@ defmodule Blackboex.Testing.TestGenerator do
 
   defp validate_generated_test_code(code, source_code) do
     with {:ok, test_ast} <- validate_syntax(code),
-         :ok <- validate_handler_call_boundaries(test_ast, source_code),
-         :ok <- validate_runner_compilation(code, source_code) do
-      :ok
+         :ok <- validate_handler_call_boundaries(test_ast, source_code) do
+      validate_runner_compilation(code, source_code)
     end
   end
 

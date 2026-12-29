@@ -52,6 +52,7 @@ defmodule Blackboex.Samples.FlowTemplates.Builder do
 
   @doc "Copies a state variable to a field of the response. Both have the same name by default."
   @spec mapping(String.t(), String.t()) :: map()
+  @spec mapping(String.t()) :: map()
   def mapping(response_field), do: mapping(response_field, response_field)
 
   def mapping(response_field, state_variable) do

@@ -168,11 +168,10 @@ defmodule Blackboex.Flows do
 
   defp format_validation_errors(errors) when is_list(errors) do
     errors
-    |> Enum.map(fn
+    |> Enum.map_join("; ", fn
       {node_id, field, reason} -> "#{node_id}.#{field}: #{reason}"
       other -> inspect(other)
     end)
-    |> Enum.join("; ")
   end
 
   # ── Templates ──────────────────────────────────────────────

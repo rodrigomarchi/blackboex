@@ -39,8 +39,7 @@ defmodule BlackboexWeb.Components.TypographyContractTest do
     violations =
       @scan_roots
       |> Enum.flat_map(&Path.wildcard(Path.join([@root, &1, "**", "*"])))
-      |> Enum.reject(&File.dir?/1)
-      |> Enum.reject(&excluded?/1)
+      |> Enum.reject(&(File.dir?(&1) or excluded?(&1)))
       |> Enum.flat_map(&file_violations/1)
 
     assert violations == []

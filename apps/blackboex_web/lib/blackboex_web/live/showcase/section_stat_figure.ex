@@ -31,6 +31,7 @@ defmodule BlackboexWeb.Showcase.Sections.StatFigure do
   <.stat_figure label="Uptime" value="99.97%" color="text-status-completed" />
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

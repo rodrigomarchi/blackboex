@@ -27,6 +27,7 @@ defmodule BlackboexWeb.Showcase.Sections.PeriodSelector do
   <.period_selector period={@period} />
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

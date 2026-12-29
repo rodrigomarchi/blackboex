@@ -28,6 +28,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
   attr :org_flows, :list, default: []
   attr :sub_flow_schema, :list, default: []
 
+  @spec node_properties(map()) :: Phoenix.LiveView.Rendered.t()
   def node_properties(%{type: "start"} = assigns) do
     ~H"""
     <div class="space-y-4">
@@ -845,6 +846,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
   # ── Reusable property field components ───────────────────────────────────
 
   @doc false
+  @spec format_branch_labels(term()) :: String.t()
   def format_branch_labels(labels) when is_map(labels) do
     labels
     |> Enum.sort_by(fn {k, _v} -> String.to_integer(k) end)
@@ -855,6 +857,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
   def format_branch_labels(_), do: ""
 
   @doc false
+  @spec format_status_codes(term()) :: String.t()
   def format_status_codes(codes) when is_list(codes), do: Enum.join(codes, ", ")
   def format_status_codes(_), do: "200, 201"
 
@@ -866,6 +869,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
   attr :icon, :string, default: nil
   attr :icon_color, :string, default: "text-accent-blue"
 
+  @spec prop_field(map()) :: Phoenix.LiveView.Rendered.t()
   def prop_field(%{type: "textarea"} = assigns) do
     ~H"""
     <div>
@@ -907,6 +911,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
   attr :icon, :string, default: nil
   attr :icon_color, :string, default: "text-accent-blue"
 
+  @spec prop_select(map()) :: Phoenix.LiveView.Rendered.t()
   def prop_select(assigns) do
     ~H"""
     <form id={"flow-prop-form-#{@field}"} phx-change="update_node_data">
@@ -926,6 +931,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
   attr :tabs, :list, required: true
   attr :active, :string, required: true
 
+  @spec properties_tabs(map()) :: Phoenix.LiveView.Rendered.t()
   def properties_tabs(assigns) do
     assigns =
       assign(assigns, :normalized_tabs, Enum.map(assigns.tabs, fn {label, id} -> {id, label} end))

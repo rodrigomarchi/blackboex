@@ -14,6 +14,7 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
   attr :saved, :boolean, default: false
   attr :chat_open, :boolean, default: false
 
+  @spec flow_header(map()) :: Phoenix.LiveView.Rendered.t()
   def flow_header(assigns) do
     ~H"""
     <header class="flex h-12 shrink-0 items-center justify-between border-b bg-card px-4">

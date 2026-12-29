@@ -1,5 +1,5 @@
 defmodule Blackboex.AccountsTest do
-  use Blackboex.DataCase
+  use Blackboex.DataCase, async: true
 
   alias Blackboex.Accounts
 

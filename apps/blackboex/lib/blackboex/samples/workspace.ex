@@ -114,7 +114,7 @@ defmodule Blackboex.Samples.Workspace do
       organization_id: org.id,
       sample_workspace: true,
       sample_manifest_version: Manifest.version(),
-      sample_synced_at: DateTime.utc_now() |> DateTime.truncate(:second)
+      sample_synced_at: DateTime.utc_now(:second)
     })
     |> Repo.insert!()
   end
@@ -165,7 +165,7 @@ defmodule Blackboex.Samples.Workspace do
     |> Project.update_changeset(%{
       sample_workspace: true,
       sample_manifest_version: Manifest.version(),
-      sample_synced_at: DateTime.utc_now() |> DateTime.truncate(:second)
+      sample_synced_at: DateTime.utc_now(:second)
     })
     |> Repo.update!()
   end

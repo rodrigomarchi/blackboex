@@ -121,8 +121,7 @@ defmodule Mix.Tasks.Audit.Styles do
 
   defp list_files(dir, pattern) do
     Path.wildcard("#{dir}/#{pattern}")
-    |> Enum.reject(&String.contains?(&1, "mix/tasks/"))
-    |> Enum.reject(&String.contains?(&1, "node_modules"))
+    |> Enum.reject(&String.contains?(&1, ["mix/tasks/", "node_modules"]))
     |> Enum.sort()
   end
 

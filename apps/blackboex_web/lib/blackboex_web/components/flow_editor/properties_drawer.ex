@@ -16,6 +16,7 @@ defmodule BlackboexWeb.Components.FlowEditor.PropertiesDrawer do
   attr :org_flows, :list, default: []
   attr :sub_flow_schema, :list, default: []
 
+  @spec properties_drawer(map()) :: Phoenix.LiveView.Rendered.t()
   def properties_drawer(%{node: nil} = assigns) do
     ~H"""
     """

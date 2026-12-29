@@ -322,7 +322,7 @@ defmodule Blackboex.Agent.CodePipeline do
   @spec format_current_files([file_entry()]) :: String.t()
   defp format_current_files(files) do
     files
-    |> Enum.map(fn file ->
+    |> Enum.map_join("\n", fn file ->
       safe_path = PromptSanitizer.sanitize(file.path, max_chars: @max_current_path_chars)
       file_type = PromptSanitizer.sanitize(file.file_type, max_chars: 40)
 
@@ -338,7 +338,6 @@ defmodule Blackboex.Agent.CodePipeline do
       ```
       """
     end)
-    |> Enum.join("\n")
   end
 
   @spec run_edit(Api.t(), String.t(), String.t(), String.t(), pipeline_opts()) ::

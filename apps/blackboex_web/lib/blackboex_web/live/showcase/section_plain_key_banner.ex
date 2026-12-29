@@ -28,6 +28,7 @@ defmodule BlackboexWeb.Showcase.Sections.PlainKeyBanner do
   <.plain_key_banner :if={@plain_key} plain_key={@plain_key} />
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

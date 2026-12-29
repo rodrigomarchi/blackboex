@@ -182,7 +182,7 @@ roll back a destructive migration manually via `bin/blackboex eval`.
 
 - Every public function MUST have `@spec`
 - LiveViews MUST be thin — delegate to domain contexts
-- Credo strict mode enforced
+- Credo strict mode enforced. `.credo.exs` lists the checks: new ones must find problems, not only taste
 - Dialyzer from day one
 - One esbuild/tailwind target: `blackboex_web`
 - `use Blackboex.Schema` — use for ALL domain schemas (not `use Ecto.Schema` directly). Provides: `use Ecto.Schema`, `import Ecto.Changeset`, and `@primary_key false` (suitable for embedded/DTO schemas). Never use `use Ecto.Schema` directly in the domain app.

@@ -37,9 +37,8 @@ defmodule Blackboex.Agent.Pipeline.Validation do
         ) :: {:ok, String.t()} | {:error, String.t()}
   def step_validate_and_fix(api, code, llm_ctx, broadcast, run_id) do
     with {:ok, code} <- step_format(code, broadcast),
-         {:ok, code} <- step_compile_with_fix(api, code, llm_ctx, broadcast, run_id, 0),
-         {:ok, code} <- step_lint_with_fix(api, code, llm_ctx, broadcast, run_id, 0) do
-      {:ok, code}
+         {:ok, code} <- step_compile_with_fix(api, code, llm_ctx, broadcast, run_id, 0) do
+      step_lint_with_fix(api, code, llm_ctx, broadcast, run_id, 0)
     end
   end
 

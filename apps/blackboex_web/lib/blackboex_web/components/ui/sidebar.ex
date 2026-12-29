@@ -21,6 +21,7 @@ defmodule BlackboexWeb.Components.Sidebar do
   attr(:rest, :global)
   slot(:inner_block, required: true)
 
+  @spec sidebar_provider(map()) :: Phoenix.LiveView.Rendered.t()
   def sidebar_provider(assigns) do
     assigns =
       assign(assigns, %{sidebar_width: @sidebar_width, sidebar_width_icon: @sidebar_width_icon})
@@ -67,6 +68,7 @@ defmodule BlackboexWeb.Components.Sidebar do
   attr(:rest, :global)
   slot(:inner_block, required: true)
 
+  @spec sidebar(map()) :: Phoenix.LiveView.Rendered.t()
   def sidebar(%{collapsible: "none"} = assigns) do
     ~H"""
     <div
@@ -166,6 +168,7 @@ defmodule BlackboexWeb.Components.Sidebar do
   attr(:rest, :global)
   slot(:inner_block, required: true)
 
+  @spec sidebar_trigger(map()) :: Phoenix.LiveView.Rendered.t()
   def sidebar_trigger(assigns) do
     ~H"""
     <.dynamic
@@ -189,6 +192,7 @@ defmodule BlackboexWeb.Components.Sidebar do
   attr(:class, :string, default: nil)
   attr(:rest, :global)
 
+  @spec sidebar_rail(map()) :: Phoenix.LiveView.Rendered.t()
   def sidebar_rail(assigns) do
     ~H"""
     <.button
@@ -225,6 +229,7 @@ defmodule BlackboexWeb.Components.Sidebar do
   attr(:rest, :global)
   slot :inner_block, required: true
 
+  @spec sidebar_inset(map()) :: Phoenix.LiveView.Rendered.t()
   def sidebar_inset(assigns) do
     ~H"""
     <main
@@ -248,6 +253,7 @@ defmodule BlackboexWeb.Components.Sidebar do
   attr(:class, :string, default: nil)
   attr(:rest, :global, include: ~w(disabled name placeholder type value))
 
+  @spec sidebar_input(map()) :: Phoenix.LiveView.Rendered.t()
   def sidebar_input(assigns) do
     ~H"""
     <.input
@@ -270,6 +276,7 @@ defmodule BlackboexWeb.Components.Sidebar do
   attr(:rest, :global)
   slot(:inner_block, required: true)
 
+  @spec sidebar_header(map()) :: Phoenix.LiveView.Rendered.t()
   def sidebar_header(assigns) do
     ~H"""
     <div
@@ -294,6 +301,7 @@ defmodule BlackboexWeb.Components.Sidebar do
   attr(:rest, :global)
   slot :inner_block, required: true
 
+  @spec sidebar_footer(map()) :: Phoenix.LiveView.Rendered.t()
   def sidebar_footer(assigns) do
     ~H"""
     <div
@@ -317,6 +325,7 @@ defmodule BlackboexWeb.Components.Sidebar do
   attr(:class, :string, default: nil)
   attr(:rest, :global)
 
+  @spec sidebar_separator(map()) :: Phoenix.LiveView.Rendered.t()
   def sidebar_separator(assigns) do
     ~H"""
     <.separator
@@ -334,6 +343,7 @@ defmodule BlackboexWeb.Components.Sidebar do
   attr(:rest, :global)
   slot(:inner_block, required: true)
 
+  @spec sidebar_content(map()) :: Phoenix.LiveView.Rendered.t()
   def sidebar_content(assigns) do
     ~H"""
     <div
@@ -359,6 +369,7 @@ defmodule BlackboexWeb.Components.Sidebar do
   attr(:rest, :global)
   slot(:inner_block, required: true)
 
+  @spec sidebar_menu(map()) :: Phoenix.LiveView.Rendered.t()
   def sidebar_menu(assigns) do
     ~H"""
     <ul
@@ -383,6 +394,7 @@ defmodule BlackboexWeb.Components.Sidebar do
   attr(:rest, :global)
   slot(:inner_block, required: true)
 
+  @spec sidebar_menu_item(map()) :: Phoenix.LiveView.Rendered.t()
   def sidebar_menu_item(assigns) do
     ~H"""
     <div
@@ -414,6 +426,7 @@ defmodule BlackboexWeb.Components.Sidebar do
   slot(:inner_block, required: true)
   attr :tooltip, :string, required: false
 
+  @spec sidebar_menu_button(map()) :: Phoenix.LiveView.Rendered.t()
   def sidebar_menu_button(assigns) do
     button = ~H"""
     <.dynamic
@@ -454,6 +467,7 @@ defmodule BlackboexWeb.Components.Sidebar do
   attr(:rest, :global)
   slot(:inner_block, required: true)
 
+  @spec sidebar_menu_action(map()) :: Phoenix.LiveView.Rendered.t()
   def sidebar_menu_action(assigns) do
     ~H"""
     <.button
@@ -488,6 +502,7 @@ defmodule BlackboexWeb.Components.Sidebar do
   attr(:rest, :global)
   slot(:inner_block, required: true)
 
+  @spec sidebar_menu_badge(map()) :: Phoenix.LiveView.Rendered.t()
   def sidebar_menu_badge(assigns) do
     ~H"""
     <div
@@ -517,6 +532,7 @@ defmodule BlackboexWeb.Components.Sidebar do
   attr :show_icon, :boolean, default: false
   attr(:rest, :global)
 
+  @spec sidebar_menu_skeleton(map()) :: Phoenix.LiveView.Rendered.t()
   def sidebar_menu_skeleton(assigns) do
     width = :rand.uniform(40) + 50
     assigns = assign(assigns, :width, width)
@@ -550,6 +566,7 @@ defmodule BlackboexWeb.Components.Sidebar do
   attr(:rest, :global)
   slot(:inner_block, required: true)
 
+  @spec sidebar_menu_sub(map()) :: Phoenix.LiveView.Rendered.t()
   def sidebar_menu_sub(assigns) do
     ~H"""
     <ul
@@ -575,6 +592,7 @@ defmodule BlackboexWeb.Components.Sidebar do
   attr(:rest, :global)
   slot(:inner_block, required: true)
 
+  @spec sidebar_menu_sub_item(map()) :: Phoenix.LiveView.Rendered.t()
   def sidebar_menu_sub_item(assigns) do
     ~H"""
     <li
@@ -600,6 +618,7 @@ defmodule BlackboexWeb.Components.Sidebar do
   attr(:rest, :global)
   slot(:inner_block, required: true)
 
+  @spec sidebar_menu_sub_button(map()) :: Phoenix.LiveView.Rendered.t()
   def sidebar_menu_sub_button(assigns) do
     ~H"""
     <.dynamic
@@ -647,10 +666,7 @@ defmodule BlackboexWeb.Components.Sidebar do
     @shared_classes <> " " <> variant_class(@variant_config, input)
   end
 
-  @doc """
-  Toggle sidebar between collapsed and expanded state.
-  """
-  def toggle_sidebar({state1, state2} = _collapsible_states) do
+  defp toggle_sidebar({state1, state2} = _collapsible_states) do
     {"data-state", "collapsed", "expanded"}
     |> JS.toggle_attribute()
     |> JS.toggle_attribute({"data-collapsible", state1, state2})

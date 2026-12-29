@@ -21,6 +21,7 @@ defmodule BlackboexWeb.Showcase.Sections.RunModal do
   />
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

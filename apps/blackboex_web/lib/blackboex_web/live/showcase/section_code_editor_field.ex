@@ -65,6 +65,7 @@ defmodule BlackboexWeb.Showcase.Sections.CodeEditorField do
   <.code_editor_field id="vh-editor" value={@code} height="35vh" />
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
       assigns

@@ -16,6 +16,7 @@ defmodule BlackboexWeb.Showcase.Sections.Badge do
   <.badge variant="status">status</.badge>
   """
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns = assign(assigns, :code_variants, @code_variants)
 

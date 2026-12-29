@@ -11,6 +11,7 @@ defmodule BlackboexWeb.Components.FlowEditor.JsonPreviewModal do
   attr :flow, :map, required: true
   attr :json_preview, :string, required: true
 
+  @spec json_preview_modal(map()) :: Phoenix.LiveView.Rendered.t()
   def json_preview_modal(assigns) do
     ~H"""
     <div

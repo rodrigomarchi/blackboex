@@ -10,6 +10,7 @@ defmodule BlackboexWeb.Components.Shared.ProjectSwitcher do
   attr :project, :map, default: nil
   attr :projects, :list, default: []
 
+  @spec project_switcher(map()) :: Phoenix.LiveView.Rendered.t()
   def project_switcher(assigns) do
     ~H"""
     <div class="flex flex-col gap-1" data-role="project-switcher">

@@ -12,6 +12,7 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveComponents do
 
   attr :test_history, :list, required: true
 
+  @spec history_sidebar(map()) :: Phoenix.LiveView.Rendered.t()
   def history_sidebar(assigns) do
     ~H"""
     <div class="w-52 shrink-0 border-l pl-3 overflow-y-auto">

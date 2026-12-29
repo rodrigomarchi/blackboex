@@ -184,10 +184,10 @@ defmodule Blackboex.CodeGen.SchemaExtractor do
   defp type_sample_value(:time), do: Time.utc_now() |> Time.truncate(:second) |> Time.to_iso8601()
 
   defp type_sample_value(:utc_datetime),
-    do: DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+    do: DateTime.utc_now(:second) |> DateTime.to_iso8601()
 
   defp type_sample_value(:naive_datetime),
-    do: NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second) |> NaiveDateTime.to_iso8601()
+    do: NaiveDateTime.utc_now(:second) |> NaiveDateTime.to_iso8601()
 
   defp type_sample_value(:binary), do: ""
   defp type_sample_value(_), do: "value"

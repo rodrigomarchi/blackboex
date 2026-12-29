@@ -53,6 +53,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- The names of the tests that users write no longer use up memory that the server never frees
 - A flow that waits for a webhook works when it runs in the background, and a repeated job no
   longer starts it again
 - Agent chats no longer show the end of an answer as code when it arrives all at once

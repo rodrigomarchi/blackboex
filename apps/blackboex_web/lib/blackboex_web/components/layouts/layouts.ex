@@ -34,6 +34,7 @@ defmodule BlackboexWeb.Layouts do
     default: nil,
     doc: "the current URL path for sidebar active state"
 
+  @spec app(map()) :: Phoenix.LiveView.Rendered.t()
   def app(assigns) do
     ~H"""
     <div class="flex h-screen">
@@ -94,6 +95,7 @@ defmodule BlackboexWeb.Layouts do
     default: nil,
     doc: "the current scope"
 
+  @spec auth(map()) :: Phoenix.LiveView.Rendered.t()
   def auth(assigns) do
     ~H"""
     <div class="flex min-h-screen flex-col items-center justify-center bg-background px-4">
@@ -124,6 +126,7 @@ defmodule BlackboexWeb.Layouts do
     default: nil,
     doc: "the current URL path for sidebar active state"
 
+  @spec editor(map()) :: Phoenix.LiveView.Rendered.t()
   def editor(assigns) do
     assigns = assign(assigns, :hide_editor_sidebar, hide_editor_sidebar?(assigns))
 
@@ -171,6 +174,7 @@ defmodule BlackboexWeb.Layouts do
   attr :flash, :map, required: true, doc: "the map of flash messages"
   attr :id, :string, default: "flash-group", doc: "the optional id of flash container"
 
+  @spec flash_group(map()) :: Phoenix.LiveView.Rendered.t()
   def flash_group(assigns) do
     ~H"""
     <div id={@id} aria-live="polite">
@@ -208,6 +212,7 @@ defmodule BlackboexWeb.Layouts do
   attr :flash, :map, required: true
   attr :current_scope, :map, default: nil
 
+  @spec showcase(map()) :: Phoenix.LiveView.Rendered.t()
   def showcase(assigns) do
     ~H"""
     <div class="h-screen bg-background text-foreground overflow-hidden">

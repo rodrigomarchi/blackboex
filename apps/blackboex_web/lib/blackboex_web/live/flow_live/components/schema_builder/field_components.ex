@@ -31,6 +31,7 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
 
   # ── Type icon helpers ──
 
+  @spec type_icon(String.t() | nil) :: String.t()
   def type_icon("string"), do: "hero-language"
   def type_icon("integer"), do: "hero-hashtag"
   def type_icon("float"), do: "hero-hashtag"
@@ -39,6 +40,7 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
   def type_icon("object"), do: "hero-cube"
   def type_icon(_), do: "hero-question-mark-circle"
 
+  @spec type_color(String.t() | nil) :: String.t()
   def type_color("string"), do: "text-type-string-foreground"
   def type_color("integer"), do: "text-type-number-foreground"
   def type_color("float"), do: "text-type-number-foreground"
@@ -48,12 +50,15 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
   def type_color(_), do: "text-muted-foreground"
 
   @doc false
+  @spec type_options() :: [{String.t(), String.t()}]
   def type_options, do: @type_options
 
   @doc false
+  @spec item_type_options() :: [{String.t(), String.t()}]
   def item_type_options, do: @item_type_options
 
   @doc false
+  @spec max_depth() :: pos_integer()
   def max_depth, do: @max_depth
 
   # ── Single field row (compact) ──
@@ -65,6 +70,7 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
   attr :depth, :integer, required: true
   attr :show_initial_value, :boolean, default: false
 
+  @spec schema_field_row(map()) :: Phoenix.LiveView.Rendered.t()
   def schema_field_row(assigns) do
     field_path = SchemaUtils.build_path(assigns.path, assigns.index)
     field_type = assigns.field["type"] || "string"
@@ -210,6 +216,7 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
   attr :schema_id, :string, required: true
   attr :path, :string, required: true
 
+  @spec string_constraints(map()) :: Phoenix.LiveView.Rendered.t()
   def string_constraints(assigns) do
     constraints = assigns.field["constraints"] || %{}
     assigns = assign(assigns, :constraints, constraints)
@@ -260,6 +267,7 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
   attr :schema_id, :string, required: true
   attr :path, :string, required: true
 
+  @spec number_constraints(map()) :: Phoenix.LiveView.Rendered.t()
   def number_constraints(assigns) do
     constraints = assigns.field["constraints"] || %{}
     assigns = assign(assigns, :constraints, constraints)
@@ -294,6 +302,7 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
   attr :depth, :integer, required: true
   attr :show_initial_value, :boolean, default: false
 
+  @spec array_constraints(map()) :: Phoenix.LiveView.Rendered.t()
   def array_constraints(assigns) do
     constraints = assigns.field["constraints"] || %{}
     assigns = assign(assigns, :constraints, constraints)
@@ -352,6 +361,7 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
   attr :depth, :integer, required: true
   attr :show_initial_value, :boolean, default: false
 
+  @spec nested_object_fields(map()) :: Phoenix.LiveView.Rendered.t()
   def nested_object_fields(assigns) do
     nested_fields = assigns.field["fields"] || []
     assigns = assign(assigns, :nested_fields, nested_fields)
@@ -394,6 +404,7 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
   attr :depth, :integer, required: true
   attr :show_initial_value, :boolean, default: false
 
+  @spec nested_array_object_fields(map()) :: Phoenix.LiveView.Rendered.t()
   def nested_array_object_fields(assigns) do
     item_fields = get_in(assigns.field, ["constraints", "item_fields"]) || []
     assigns = assign(assigns, :item_fields, item_fields)
@@ -434,6 +445,7 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
   attr :schema_id, :string, required: true
   attr :path, :string, required: true
 
+  @spec initial_value_input(map()) :: Phoenix.LiveView.Rendered.t()
   def initial_value_input(assigns) do
     ~H"""
     <div class="flex items-center gap-1.5">
@@ -490,6 +502,7 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
   attr :path, :string, required: true
   attr :class, :string, default: ""
 
+  @spec inline_constraint(map()) :: Phoenix.LiveView.Rendered.t()
   def inline_constraint(assigns) do
     ~H"""
     <div class={"flex items-center gap-1 #{@class}"}>

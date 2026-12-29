@@ -8,6 +8,7 @@ defmodule BlackboexWeb.Components.Header do
   slot :subtitle
   slot :actions
 
+  @spec header(map()) :: Phoenix.LiveView.Rendered.t()
   def header(assigns) do
     ~H"""
     <header class="flex items-center justify-between gap-6 pb-4">

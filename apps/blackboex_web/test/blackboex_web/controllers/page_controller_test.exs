@@ -1,5 +1,5 @@
 defmodule BlackboexWeb.PageControllerTest do
-  use BlackboexWeb.ConnCase
+  use BlackboexWeb.ConnCase, async: true
 
   import Ecto.Query, only: [where: 2]
 

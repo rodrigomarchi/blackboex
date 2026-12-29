@@ -20,6 +20,7 @@ defmodule BlackboexWeb.FlowLive.Components.CreateFlowModal do
   attr :create_form, :map, required: true
   attr :create_error, :string, default: nil
 
+  @spec create_flow_modal(map()) :: Phoenix.LiveView.Rendered.t()
   def create_flow_modal(assigns) do
     ~H"""
     <.modal show={@show} on_close="close_create_modal" title="Create Flow">

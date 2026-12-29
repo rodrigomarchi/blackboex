@@ -17,6 +17,7 @@ defmodule BlackboexWeb.Components.Editor.FileEditor do
   attr :read_only, :boolean, default: false
   attr :class, :string, default: nil
 
+  @spec file_editor(map()) :: Phoenix.LiveView.Rendered.t()
   def file_editor(assigns) do
     content = assigns.live_content || (assigns.file && assigns.file.content) || ""
     is_markdown = assigns.file && String.ends_with?(assigns.file.path, ".md")

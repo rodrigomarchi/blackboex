@@ -5,6 +5,7 @@ defmodule BlackboexWeb.Showcase.Sections.SectionHeading do
   import BlackboexWeb.Showcase.Helpers
   import BlackboexWeb.Components.UI.SectionHeading
 
+  @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     ~H"""
     <.section_header

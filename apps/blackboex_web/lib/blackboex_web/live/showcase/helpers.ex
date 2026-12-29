@@ -12,6 +12,7 @@ defmodule BlackboexWeb.Showcase.Helpers do
   attr :code, :string, default: nil
   slot :inner_block, required: true
 
+  @spec showcase_block(map()) :: Phoenix.LiveView.Rendered.t()
   def showcase_block(assigns) do
     ~H"""
     <div class="space-y-2">
@@ -31,6 +32,7 @@ defmodule BlackboexWeb.Showcase.Helpers do
   attr :description, :string, required: true
   attr :module, :string, default: nil
 
+  @spec section_header(map()) :: Phoenix.LiveView.Rendered.t()
   def section_header(assigns) do
     ~H"""
     <div class="pb-8 mb-8 border-b space-y-2">

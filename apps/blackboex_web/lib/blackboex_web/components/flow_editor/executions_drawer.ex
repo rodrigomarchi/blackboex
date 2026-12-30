@@ -13,6 +13,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
   import BlackboexWeb.Components.FlowEditor.StepList, only: [step_icon: 1]
   import BlackboexWeb.Components.Shared.CodeEditorField
   import BlackboexWeb.Components.Shared.Drawer
+  import BlackboexWeb.Components.Shared.FileChip
   import BlackboexWeb.Components.Shared.FilterTabs
   import BlackboexWeb.Components.Shared.Pager
   import BlackboexWeb.Components.StatusHelpers
@@ -20,6 +21,8 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
   import BlackboexWeb.FlowLive.ExecutionHelpers
 
   alias BlackboexWeb.FlowLive.Debug
+
+  alias Blackboex.Files
 
   attr :show, :boolean, default: false
   attr :history, :map, default: nil, doc: "`filter`, `page`, `pages`, `counts` and `executions`"
@@ -321,6 +324,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
           max_height="max-h-[120px]"
           class="w-full rounded-lg"
         />
+        <.file_chips files={Files.references(@execution.input)} size="sm" class="mt-2" />
       </div>
 
       <%!-- Output --%>
@@ -337,6 +341,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
           max_height="max-h-[120px]"
           class="w-full rounded-lg"
         />
+        <.file_chips files={Files.references(@execution.output)} size="sm" class="mt-2" />
       </div>
 
       <%!-- Node timeline --%>
@@ -402,6 +407,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
                   max_height="max-h-[120px]"
                   class="w-full rounded"
                 />
+                <.file_chips files={Files.references(ne.output["output"])} size="sm" />
               </div>
               <div class="flex gap-3 text-2xs text-muted-foreground/70">
                 <span :if={ne.started_at}>Started: {format_time(ne.started_at)}</span>

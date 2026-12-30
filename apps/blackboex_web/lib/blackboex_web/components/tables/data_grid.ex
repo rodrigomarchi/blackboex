@@ -87,8 +87,21 @@ defmodule BlackboexWeb.Components.Tables.DataGrid do
                 index == 0 && "font-medium"
               ]}
             >
-              <%!-- The link of the first cell covers the row --%>
+              <%!-- The link of the first cell covers the row. A file has its own link --%>
+              <.link
+                :if={@row_path && index == 0 && column.type in ~w(file files)}
+                patch={@row_path.(row)}
+                class="absolute inset-0"
+              >
+                <span class="sr-only">Open the row</span>
+              </.link>
+              <.cell
+                :if={column.type in ~w(file files)}
+                column={column}
+                value={row.data[column.name]}
+              />
               <.maybe_link
+                :if={column.type not in ~w(file files)}
                 patch={if index == 0, do: @row_path && @row_path.(row)}
                 class={@row_path && index == 0 && "after:absolute after:inset-0"}
               >

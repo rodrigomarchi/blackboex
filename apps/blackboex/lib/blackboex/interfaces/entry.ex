@@ -7,6 +7,9 @@ defmodule Blackboex.Interfaces.Entry do
   import Ecto.Query, only: [preload: 2]
 
   alias Blackboex.Accounts.User
+  alias Blackboex.Files
+  alias Blackboex.Files.StoredFile
+  alias Blackboex.Files.Upload
   alias Blackboex.FlowExecutor
   alias Blackboex.Interfaces.Interface
   alias Blackboex.Interfaces.InterfaceQueries
@@ -46,6 +49,39 @@ defmodule Blackboex.Interfaces.Entry do
       with :ok <- check(current, user),
            {:ok, input, origin} <- prepare.(current),
            do: run(current, input, origin, user)
+    end)
+  end
+
+  @doc "What a person sent, as files of the project that are not saved yet."
+  @spec new_files(Interface.t(), [term()], User.t() | nil) ::
+          {:ok, [StoredFile.t()]} | {:error, String.t()}
+  def new_files(interface, uploads, user) do
+    attrs = %{source: interface.kind, created_by_id: user && user.id}
+
+    uploads
+    |> Enum.reduce_while({:ok, []}, fn upload, {:ok, files} ->
+      case new_file(interface.flow.project_id, upload, attrs) do
+        {:ok, file} -> {:cont, {:ok, [file | files]}}
+        error -> {:halt, error}
+      end
+    end)
+    |> then(fn result -> with {:ok, files} <- result, do: {:ok, Enum.reverse(files)} end)
+  end
+
+  defp new_file(project_id, %Upload{name: name} = upload, attrs) do
+    with {:error, problem} <- Files.new(project_id, upload, attrs),
+         do: {:error, "#{name} #{problem}"}
+  end
+
+  defp new_file(_project_id, _not_an_upload, _attrs), do: {:error, "must be a file"}
+
+  @spec save_files([StoredFile.t()]) :: :ok | {:error, String.t()}
+  def save_files(files) do
+    Enum.reduce_while(files, :ok, fn file, :ok ->
+      case Files.save(file) do
+        {:ok, _file} -> {:cont, :ok}
+        {:error, problem} -> {:halt, {:error, "#{file.name} #{problem}"}}
+      end
     end)
   end
 

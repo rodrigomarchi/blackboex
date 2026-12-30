@@ -5,7 +5,7 @@ A form is a page with fields. When somebody sends it, a flow starts with the ans
 This project has one of each starting point:
 
 - [Request with approval]({{form:request}}) is open, only for the project. It already has an answer that waits for a decision.
-- [Contact us]({{form:contact}}), [Event sign-up]({{form:event}}) and [Feedback]({{form:feedback}}) are closed. Open one, choose **Publish**, and copy the address.
+- [Contact us]({{form:contact}}), [Event sign-up]({{form:event}}) [Feedback]({{form:feedback}}) and [Expense receipts]({{form:expense}}) are closed. Open one, choose **Publish**, and copy the address.
 
 ## Create one
 
@@ -19,6 +19,8 @@ A flow has one form. You also find it in **Automation**, in the editor of the fl
 ## Where the fields come from
 
 The Start step of the flow says which fields exist, which ones are required, and their rules. In the form you choose how each one looks: its label, its help, its type, and if people see it. To add a field, add it to the flow.
+
+A field of the type `file` asks for a photo or a document. In the flow you choose which kinds it takes. For many files, use an `array` with items of the type `file`. The [files]({{page:files}}) go to the project.
 
 ## Who can open it
 

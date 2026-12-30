@@ -63,6 +63,20 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLiveTest do
       assert html =~ "Avg Latency"
     end
 
+    test "the days are in order, also from one month to the next", %{conn: conn, api: api} do
+      dates = for ago <- 29..0//-1, do: Date.add(Date.utc_today(), -ago)
+      for date <- dates, do: insert_rollup(api, %{date: date})
+
+      {:ok, lv, _html} = live(conn, api_editor(api, "metrics"))
+      html = render_click(lv, "change_metrics_period", %{"period" => "30d"})
+      shown = ~r{\b\d\d/\d\d\b} |> Regex.scan(html) |> List.flatten() |> Enum.uniq()
+
+      assert length(shown) > 1
+
+      assert shown ==
+               dates |> Enum.map(&Calendar.strftime(&1, "%m/%d")) |> Enum.filter(&(&1 in shown))
+    end
+
     test "shows no data message when no invocations exist", %{conn: conn, api: api} do
       {:ok, _lv, html} = live(conn, api_editor(api, "metrics"))
 

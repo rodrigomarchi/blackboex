@@ -30,6 +30,7 @@ defmodule Blackboex.DataCase do
       import Blackboex.ApprovalsFixtures
       import Blackboex.TablesFixtures
       import Blackboex.ApiFilesFixtures
+      import Blackboex.FilesFixtures
       import Blackboex.ProjectsFixtures
       import Blackboex.FlowsFixtures
       import Blackboex.FlowExecutionsFixtures

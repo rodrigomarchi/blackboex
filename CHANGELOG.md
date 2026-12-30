@@ -43,6 +43,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A flow reads the headers and the query of the webhook that started it
 - The history of a flow has pages and a filter by status
 - Each project chooses for how long to keep its history. The older runs and calls are deleted
+- Files: people send photos, PDF and documents in forms and chats, other systems send them to a flow,
+  the AI reads them, the HTTP step sends and receives them, and tables keep them. Each project has a
+  Files screen, where an address that expires can be created
 - A guide inside the product. It explains every screen, and links to examples that you can run
 - The Examples project has forms, chats, tables, a schedule, a failed run and a request that waits
   for approval. It updates itself with each version and keeps the examples that you changed

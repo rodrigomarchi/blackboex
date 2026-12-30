@@ -1,6 +1,7 @@
 defmodule Blackboex.FlowExecutor.Nodes.StartTest do
   use Blackboex.DataCase, async: true
 
+  alias Blackboex.Files
   alias Blackboex.FlowExecutor.Nodes.Start
 
   describe "run/3" do
@@ -196,6 +197,19 @@ defmodule Blackboex.FlowExecutor.Nodes.StartTest do
                )
 
       assert msg =~ "Payload validation failed"
+    end
+  end
+
+  describe "run/3 with files" do
+    test "refuses a file that is not in the project" do
+      file = file_fixture()
+      input = %{"doc" => Files.reference(file)}
+      options = [payload_schema: [%{"name" => "doc", "type" => "file", "required" => true}]]
+      run = &Start.run(%{input: input, state: %{}}, %{project_id: &1}, options)
+
+      assert {:ok, %{output: ^input}} = run.(file.project_id)
+      assert {:error, error} = run.(project_fixture().id)
+      assert error =~ "the file notes.txt is not in this project"
     end
   end
 end

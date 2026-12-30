@@ -9,6 +9,7 @@ defmodule Blackboex.Flows do
   alias Blackboex.Flows.FlowQueries
   alias Blackboex.Flows.Versions
   alias Blackboex.Flows.Webhook
+  alias Blackboex.Flows.WebhookForm
   alias Blackboex.Projects
   alias Blackboex.Repo
 
@@ -107,6 +108,10 @@ defmodule Blackboex.Flows do
 
   defdelegate webhook_allowed?(flow, headers, body), to: Webhook, as: :allowed?
   defdelegate webhook_request(method, headers, query), to: Webhook, as: :request
+
+  @doc "The input of the flow from a request with a form, whose files are `%Upload{}`."
+  @spec webhook_form(Flow.t(), map()) :: {:ok, map()} | {:error, String.t()}
+  defdelegate webhook_form(flow, params), to: WebhookForm, as: :input
 
   # ── Versions ───────────────────────────────────────────────
 

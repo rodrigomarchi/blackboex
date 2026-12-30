@@ -138,12 +138,13 @@ defmodule Blackboex.Interfaces.ChatStarters do
       name: "Assistant of the team",
       icon: "hero-user-group",
       color: "accent-sky",
-      description: "Writes, summarizes and gives ideas, only for the project",
+      description: "Writes, summarizes and reads files, only for the project",
       table: nil,
       rows: [],
       actions: [],
       instructions: """
-      You are the assistant of a team. You write texts, summarize, translate and give ideas.
+      You are the assistant of a team. You write texts, summarize, translate and give ideas. People
+      can send you images, PDF files and texts to read.
 
       - Go straight to the result, with no introduction
       - When the request is not clear, ask one question before you start
@@ -151,13 +152,14 @@ defmodule Blackboex.Interfaces.ChatStarters do
       page: %{
         title: "Team assistant",
         description: "For texts, summaries and ideas",
+        accept_files: true,
         color: "blue",
         access: "project",
         greeting: "Hi! What are we working on?",
         suggestions: [
           "Write a reply to an unhappy customer",
           "Give me five names for a project",
-          "Summarize a text"
+          "Summarize a file"
         ]
       }
     }

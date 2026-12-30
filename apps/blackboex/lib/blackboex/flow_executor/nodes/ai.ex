@@ -9,12 +9,17 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
   Each step is saved when it happens (`FlowExecutions.NodeStep`). The node always continues
   after its last step: after a retry, a deploy, or the approval of a person.
 
+  The model also reads the files of the input, and the ones that the instructions name: images and
+  PDF files as they are, and texts as text.
+
   When the flow answers a chat, the model knows that a person reads its answer.
   """
 
   @behaviour Blackboex.FlowExecutor.Node
 
   alias Blackboex.Approvals
+  alias Blackboex.Files
+  alias Blackboex.Files.ContentType
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutor.Ai.Tools
   alias Blackboex.FlowExecutor.Node
@@ -25,11 +30,15 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
   alias Blackboex.LLM.PromptFragments
   alias Blackboex.LogSanitizer
   alias ReqLLM.Context
+  alias ReqLLM.Message.ContentPart
   alias ReqLLM.ToolCall
 
   require Logger
 
   @timeout_ms 180_000
+  # What one question can have, so that a long conversation does not send all its files again
+  @max_files 10
+  @max_text 200_000
   @unavailable "the AI provider is not available"
 
   @impl true
@@ -41,6 +50,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
            context: context,
            tools: tools,
            task: task(options[:instructions], arguments),
+           files: files(options[:instructions], arguments, context),
            fields: options[:answer_fields],
            max_turns: options[:max_turns]
          },
@@ -83,7 +93,10 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
     if turns >= agent.max_turns do
       {:error, "the AI did not finish in #{agent.max_turns} turns"}
     else
-      messages = [Context.user(agent.task) | Enum.map(steps, &message/1)]
+      messages = [
+        Context.user([ContentPart.text(agent.task) | agent.files]) | Enum.map(steps, &message/1)
+      ]
+
       call = fn options -> LLM.generate_text(messages, options) end
 
       with {:ok, result} <-
@@ -219,7 +232,12 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
   defp fill_fields(agent, text) do
     result = if text, do: PromptFragments.untrusted_data_wrapper(text, "result of the work")
     prompt = Enum.join([agent.task, result, "Answer with the fields."], "\n\n")
-    messages = [Context.system(system_prompt(agent.context)), Context.user(prompt)]
+
+    messages = [
+      Context.system(system_prompt(agent.context)),
+      Context.user([ContentPart.text(prompt) | agent.files])
+    ]
+
     schema = JsonSchema.from_fields(agent.fields)
     call = fn options -> LLM.generate_object(messages, schema, options) end
 
@@ -259,7 +277,8 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
       )
       |> fun.()
 
-    with {:error, reason} <- result, do: {:error, failure(reason)}
+    with {:error, reason} <- result,
+         do: {:error, failure(reason) <> about_files(reason, agent.files)}
   end
 
   defp failure(:not_configured), do: "this project has no AI integration"
@@ -285,6 +304,11 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
     end
   end
 
+  defp about_files(%{status: status}, [_ | _]) when status in 400..499,
+    do: ". Check that the model of the integration can read images and PDF files"
+
+  defp about_files(_reason, _files), do: ""
+
   defp save(agent, steps) do
     steps = Enum.map(steps, &Map.put_new(&1, :status, "completed"))
     FlowExecutions.add_steps(agent.context.node_execution_id, steps)
@@ -292,6 +316,42 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
 
   defp usage(step, result),
     do: Map.merge(step, Map.take(result, [:input_tokens, :output_tokens, :cost_cents]))
+
+  # ── Files ────────────────────────────────────────────────────
+
+  # In a chat the message comes before the history, so the newest files are the ones that go
+  defp files(instructions, arguments, context) do
+    named = Template.values(instructions || "", arguments)
+
+    [named, message_first(arguments.input)]
+    |> Files.references()
+    |> Enum.take(@max_files)
+    |> Enum.flat_map(&content(Files.get(context.project_id, &1["file_id"])))
+  end
+
+  defp message_first(%{"files" => files, "history" => history}) when is_list(history),
+    do: [files | Enum.reverse(history)]
+
+  defp message_first(input), do: input
+
+  defp content(nil), do: []
+
+  defp content(file) do
+    kind = ContentType.kind(file.content_type)
+
+    case {kind, ContentType.text?(file.content_type), Files.read(file)} do
+      {_kind, _text?, {:error, _gone}} -> []
+      {"image", _text?, {:ok, data}} -> [ContentPart.image(data, file.content_type)]
+      {"pdf", _text?, {:ok, data}} -> [ContentPart.file(data, file.name, file.content_type)]
+      {_kind, true, {:ok, data}} -> [ContentPart.text(text_file(file, data))]
+      _the_model_cannot_read_it -> []
+    end
+  end
+
+  defp text_file(file, data) do
+    text = data |> String.replace_invalid() |> String.slice(0, @max_text)
+    PromptFragments.untrusted_data_wrapper(text, "file #{file.name}")
+  end
 
   # ── Prompt ───────────────────────────────────────────────────
 

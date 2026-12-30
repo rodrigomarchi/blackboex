@@ -6,7 +6,7 @@ defmodule Blackboex.Interfaces.FormStarters do
 
   import Blackboex.Samples.FlowTemplates.Builder
 
-  # `{name, type of the form, required, options}`
+  # `{name, type of the form, required, options}`. The options of a file are its kinds
   @starters [
     %{
       id: "contact",
@@ -69,6 +69,28 @@ defmodule Blackboex.Interfaces.FormStarters do
       ]
     },
     %{
+      id: "expense",
+      name: "Expense receipts",
+      icon: "hero-receipt-percent",
+      color: "accent-teal",
+      description: "What somebody paid, with a photo or a PDF of the receipt",
+      table: "Expenses",
+      form: %{
+        title: "Send a receipt",
+        description: "Take a photo of the receipt, or send its PDF.",
+        color: "teal",
+        access: "project",
+        submit_label: "Send receipt",
+        done_message: "Your receipt is saved."
+      },
+      fields: [
+        {"description", "text", true, []},
+        {"amount", "number", true, []},
+        {"day", "date", true, []},
+        {"receipt", "file", true, ["image", "pdf"]}
+      ]
+    },
+    %{
       id: "request",
       name: "Request with approval",
       icon: "hero-hand-raised",
@@ -119,6 +141,7 @@ defmodule Blackboex.Interfaces.FormStarters do
     columns =
       for {name, type, required, options} <- starter.fields do
         type = if type == "email", do: "text", else: type
+        options = if type == "choice", do: options, else: []
         %{name: name, type: type, required: required, options: options}
       end
 
@@ -168,6 +191,7 @@ defmodule Blackboex.Interfaces.FormStarters do
         case type do
           "number" -> field(name, "float", required, %{"min" => 0})
           "choice" -> field(name, "string", required, %{"enum" => options})
+          "file" -> field(name, "file", required, %{"kinds" => options})
           _text -> field(name, "string", required)
         end
       end

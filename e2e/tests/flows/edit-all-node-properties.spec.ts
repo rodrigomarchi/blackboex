@@ -68,9 +68,10 @@ test.describe('@feature:flows Flows', () => {
 
     await editor.selectCanvasNode('http_request');
     await editor.setTextProperty('name', 'Edited HTTP');
+    await editor.setSelectProperty('method', 'POST');
+    await editor.setCodeProperty('body_template', '{}');
     await editor.setSelectProperty('method', 'GET');
     await editor.setTextProperty('url', 'http://127.0.0.1:4003/health/startup');
-    await editor.setCodeProperty('body_template', '{}');
     await editor.selectPropertiesTab('Auth');
     await editor.setSelectProperty('auth_type', 'bearer');
     await editor.setTextProperty('auth_token', 'edited-token');

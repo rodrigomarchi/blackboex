@@ -28,6 +28,23 @@ defmodule Blackboex.JsonSchema do
     %{"type" => "object", "properties" => properties}
   end
 
+  @doc "A file. The model copies it from its input: it is only known by its id."
+  @spec file() :: map()
+  def file do
+    %{
+      "type" => "object",
+      "description" => "A file, with the same file_id, name, type and size as in the input",
+      "properties" => %{
+        "file_id" => %{"type" => "string"},
+        "name" => %{"type" => "string"},
+        "type" => %{"type" => "string"},
+        "size" => %{"type" => "integer"}
+      },
+      "required" => ["file_id", "name", "type", "size"],
+      "additionalProperties" => false
+    }
+  end
+
   # ── Private ──────────────────────────────────────────────────
 
   defp field(%{"type" => type} = field) do
@@ -46,6 +63,7 @@ defmodule Blackboex.JsonSchema do
     %{"type" => "array", "items" => items}
   end
 
+  defp value("file", _fields, _constraints), do: file()
   defp value("float", _fields, _constraints), do: %{"type" => "number"}
 
   defp value("string", _fields, %{"enum" => [_ | _] = values}),

@@ -92,10 +92,15 @@ defmodule Blackboex.FlowExecutions.FlowExecutionQueries do
     |> where([e], e.flow_id == ^flow_id and e.id == ^id)
   end
 
+  @doc "With its nodes in the order they started."
   @spec with_node_executions(Ecto.Query.t()) :: Ecto.Query.t()
   def with_node_executions(query) do
     steps = from s in NodeStep, order_by: s.position, preload: :approval
-    preload(query, node_executions: [:approvals, steps: ^steps])
+
+    nodes =
+      from n in NodeExecution, order_by: n.inserted_at, preload: [:approvals, steps: ^steps]
+
+    preload(query, node_executions: ^nodes)
   end
 
   @doc "The execution, when it can run and no process is running it."

@@ -109,6 +109,12 @@ config :ex_audit,
 # Playground API self-call base URL (override via PLAYGROUND_BASE_URL in prod)
 config :blackboex, Blackboex.Playgrounds.Http, base_url: "http://localhost:4010"
 
+# The files of the projects. Sizes are in bytes
+config :blackboex, Blackboex.Files,
+  base_url: "http://localhost:4010",
+  max_size: 25_000_000,
+  max_space: 5_000_000_000
+
 # Oban job processing
 config :blackboex, Oban,
   repo: Blackboex.Repo,

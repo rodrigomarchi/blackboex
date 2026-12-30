@@ -5,12 +5,18 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
 
   Used by Start and End nodes in the flow executor to enforce typed
   contracts on flow inputs, state variables, and outputs.
+
+  A `file` is a reference (`Blackboex.Files`). This module sees only its shape: who runs the flow
+  checks that it exists, with `files/2`.
   """
 
-  @valid_types ~w(string integer float boolean array object)
+  alias Blackboex.Files.ContentType
+
+  @valid_types ~w(string integer float boolean array object file)
   @string_constraints ~w(min_length max_length pattern enum)
   @number_constraints ~w(min max)
-  @array_constraints ~w(item_type min_items max_items item_fields)
+  @array_constraints ~w(item_type min_items max_items item_fields kinds)
+  @file_constraints ~w(kinds)
   @max_depth 3
   @field_name_regex ~r/^[a-zA-Z_][a-zA-Z0-9_]*$/
 
@@ -116,9 +122,11 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
       end
 
     errors = errors ++ validate_items_range(constraints)
-    errors = errors ++ validate_non_negative(constraints, "min_items")
-    errors
+    errors ++ validate_non_negative(constraints, "min_items") ++ validate_kinds(constraints)
   end
+
+  defp validate_constraints_for_type("file", constraints),
+    do: check_unknown_keys(constraints, @file_constraints, "file") ++ validate_kinds(constraints)
 
   defp validate_constraints_for_type("object", constraints) do
     check_unknown_keys(constraints, [], "object")
@@ -216,6 +224,14 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
         ["enum must be a list"]
     end
   end
+
+  defp validate_kinds(%{"kinds" => kinds}) do
+    if is_list(kinds) and kinds != [] and kinds -- ContentType.kinds() == [],
+      do: [],
+      else: ["kinds must be some of: #{Enum.join(ContentType.kinds(), ", ")}"]
+  end
+
+  defp validate_kinds(_constraints), do: []
 
   defp validate_field_nesting(%{"type" => "object", "fields" => fields}, depth)
        when is_list(fields) do
@@ -346,6 +362,12 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
     else
       [%{field: path, message: "must be an array, got #{type_name(value)}"}]
     end
+  end
+
+  defp validate_typed_value(value, %{"type" => "file"} = field_def, path) do
+    if file?(value),
+      do: validate_file_kind(value, field_def["constraints"]["kinds"], path),
+      else: [%{field: path, message: "must be a file"}]
   end
 
   defp validate_typed_value(value, %{"type" => "object"} = field_def, path) do
@@ -486,6 +508,7 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
 
   defp validate_array_items(value, constraints, path) do
     case Map.get(constraints, "item_type") do
+      "file" -> validate_file_items(value, constraints, path)
       "object" -> validate_object_items(value, Map.get(constraints, "item_fields", []), path)
       item_type when is_binary(item_type) -> validate_primitive_items(value, item_type, path)
       _ -> []
@@ -508,6 +531,31 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
     end
   end
 
+  defp validate_file_items(value, constraints, path) do
+    field = %{"type" => "file", "constraints" => Map.take(constraints, ["kinds"])}
+
+    value
+    |> Enum.with_index()
+    |> Enum.flat_map(fn {item, index} ->
+      validate_typed_value(item, field, "#{path}[#{index}]")
+    end)
+  end
+
+  defp validate_file_kind(_file, nil, _path), do: []
+
+  defp validate_file_kind(file, kinds, path) do
+    if ContentType.kind(file["type"]) in kinds,
+      do: [],
+      else: [%{field: path, message: "must be #{Enum.map_join(kinds, " or ", &kind_text/1)}"}]
+  end
+
+  defp kind_text("image"), do: "an image"
+  defp kind_text("pdf"), do: "a PDF"
+  defp kind_text("document"), do: "a document"
+  defp kind_text("other"), do: "another type of file"
+
+  defp file?(value), do: match?(%{"file_id" => _, "type" => type} when is_binary(type), value)
+
   defp validate_primitive_items(value, item_type, path) do
     value
     |> Enum.with_index()
@@ -527,6 +575,7 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
   defp matches_type?(value, "float"), do: is_float(value) or is_integer(value)
   defp matches_type?(value, "boolean"), do: is_boolean(value)
   defp matches_type?(value, "array"), do: is_list(value)
+  defp matches_type?(value, "file"), do: file?(value)
   defp matches_type?(value, "object"), do: is_map(value)
   defp matches_type?(_, _), do: false
 
@@ -542,6 +591,27 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
   defp type_name(v) when is_list(v), do: "array"
   defp type_name(v) when is_map(v), do: "object"
   defp type_name(v), do: inspect(v)
+
+  @doc "The values that are in the fields of files, inside objects and lists too."
+  @spec files(term(), list() | nil) :: [term()]
+  def files(payload, schema) when is_map(payload) and is_list(schema),
+    do: Enum.flat_map(schema, &field_files(payload[&1["name"]], &1))
+
+  def files(_payload, _schema), do: []
+
+  defp field_files(nil, _field), do: []
+  defp field_files(value, %{"type" => "file"}), do: [value]
+  defp field_files(value, %{"type" => "object"} = field), do: files(value, field["fields"])
+
+  defp field_files(list, %{"type" => "array", "constraints" => constraints}) when is_list(list) do
+    case constraints["item_type"] do
+      "file" -> list
+      "object" -> Enum.flat_map(list, &files(&1, constraints["item_fields"]))
+      _other -> []
+    end
+  end
+
+  defp field_files(_value, _field), do: []
 
   # ═══════════════════════════════════════════════════════════════════════════
   # build_initial_state/1

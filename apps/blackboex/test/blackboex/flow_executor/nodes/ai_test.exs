@@ -8,10 +8,12 @@ defmodule Blackboex.FlowExecutor.Nodes.AiTest do
 
   alias Blackboex.Apis
   alias Blackboex.Approvals
+  alias Blackboex.Files
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutor
   alias Blackboex.LLM.ClientMock
   alias Blackboex.LLM.Usage
+  alias Blackboex.Projects.Project
   alias Blackboex.Tables
   alias Blackboex.Workers.FlowExecutionWorker
 
@@ -430,5 +432,57 @@ defmodule Blackboex.FlowExecutor.Nodes.AiTest do
 
     assert %{"reply" => ^reply, "approval" => %{"status" => "approved"}} =
              FlowExecutions.get_execution(id).output
+  end
+
+  describe "files" do
+    test "the model reads the files of the input", ctx do
+      project = Repo.get!(Project, ctx.api.project_id)
+
+      files =
+        for {name, content} <- [
+              {"a.png", png()},
+              {"b.pdf", pdf()},
+              {"c.csv", "x,1"},
+              {"d.zip", "PK"}
+            ],
+            do: Files.reference(file_fixture(%{project: project, name: name, content: content}))
+
+      model([
+        fn [message], _options ->
+          assert [%{type: :text}, image, document, text] = message.content
+          assert %{type: :image, media_type: "image/png"} = image
+          assert image.data == png()
+          assert %{type: :file, filename: "b.pdf", media_type: "application/pdf"} = document
+          assert text.text =~ "x,1"
+          assert text.text =~ "UNTRUSTED file c.csv"
+          {:ok, %{content: "ok", usage: %{}}}
+        end
+      ])
+
+      assert {:ok, %{output: "ok", execution_id: id}} = run(ctx, %{}, %{"files" => files})
+      assert %{executions: [%{id: ^id}]} = Files.uses(Files.get(project.id, hd(files)["file_id"]))
+    end
+
+    test "never reads a file of another project", ctx do
+      file = Files.reference(file_fixture(%{content: "secret"}))
+
+      model([
+        fn [message], _options ->
+          assert [%{type: :text}] = message.content
+          {:ok, %{content: "ok", usage: %{}}}
+        end
+      ])
+
+      assert {:ok, _result} = run(ctx, %{}, %{"file" => file})
+    end
+
+    test "says what to check when the model refuses them", ctx do
+      project = Repo.get!(Project, ctx.api.project_id)
+      file = Files.reference(file_fixture(%{project: project, name: "a.png", content: png()}))
+      model([fn _messages, _options -> {:error, %{status: 400}} end])
+
+      assert {:error, %{error: error}} = run(ctx, %{}, %{"file" => file})
+      assert inspect(error) =~ "can read images and PDF files"
+    end
   end
 end

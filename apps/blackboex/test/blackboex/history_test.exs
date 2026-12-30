@@ -6,6 +6,7 @@ defmodule Blackboex.HistoryTest do
 
   alias Blackboex.AgentConversations.{AgentConversation, AgentRun}
   alias Blackboex.Apis.InvocationLog
+  alias Blackboex.Files
   alias Blackboex.FlowExecutions.FlowExecution
   alias Blackboex.FlowExecutions.NodeExecution
   alias Blackboex.History
@@ -44,6 +45,16 @@ defmodule Blackboex.HistoryTest do
       refute exists?(failed)
       refute Repo.get(NodeExecution, node.id)
       assert exists?(recent)
+    end
+
+    test "the files of what it deletes go too", ctx do
+      [free, used] = for _ <- 1..2, do: age_file(file_fixture(%{project: ctx.project}), 200)
+      :ok = Files.use_in_execution(execution(ctx, 91).id, Files.reference(free))
+      :ok = Files.use_in_execution(execution(ctx, 10).id, Files.reference(used))
+
+      assert :ok = perform_job(HistoryWorker, %{})
+      refute exists?(free)
+      assert exists?(used)
     end
 
     test "never deletes one that still runs or waits", ctx do

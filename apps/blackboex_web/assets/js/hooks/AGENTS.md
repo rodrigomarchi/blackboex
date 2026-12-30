@@ -253,7 +253,7 @@ Hooks in this project are split by responsibility:
 
 ### `ChatComposer` (`hooks/global/chat_composer_hook.js`)
 
-**Purpose:** The field of a public chat. Enter sends and Shift+Enter breaks the line, the field grows with the text, and the text goes away only after the server accepts it. Keeps the id of the conversation in `sessionStorage`, so a reload or a reconnection goes on with it.
+**Purpose:** The field of a public chat. Enter sends, also when there is only a file, and Shift+Enter breaks the line, the field grows with the text, and the text goes away only after the server accepts it. Keeps the id of the conversation in `sessionStorage`, so a reload or a reconnection goes on with it.
 
 **Used by:** `components/interfaces/chat_view.ex`, on the form
 

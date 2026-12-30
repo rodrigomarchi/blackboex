@@ -4,6 +4,8 @@ defmodule Blackboex.InterfacesTest do
   @moduletag :integration
 
   alias Blackboex.Approvals
+  alias Blackboex.Files
+  alias Blackboex.Files.Upload
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutor
   alias Blackboex.Flows
@@ -90,6 +92,59 @@ defmodule Blackboex.InterfacesTest do
       assert Interfaces.result(form, id) == :running
       FlowExecutor.execute(id)
       assert {:done, %{"name" => "Ana"}} = Interfaces.result(form, id)
+    end
+
+    test "saves the files of the answer, and only when all of it is right" do
+      schema = [
+        %{"name" => "who", "type" => "string", "required" => true},
+        %{
+          "name" => "receipt",
+          "type" => "file",
+          "required" => true,
+          "constraints" => %{"kinds" => ["image", "pdf"]}
+        },
+        %{
+          "name" => "others",
+          "type" => "array",
+          "required" => false,
+          "constraints" => %{"item_type" => "file", "max_items" => 2}
+        }
+      ]
+
+      form = by_token(form_fixture(%{payload_schema: schema}))
+      project_id = form.flow.project_id
+
+      assert [_who, %{type: "file", kinds: ["image", "pdf"], max_files: 1}, others] =
+               Interfaces.fields(form)
+
+      assert %{type: "files", max_files: 2} = others
+
+      photo = %Upload{name: "photo.png", content: png()}
+      note = %Upload{name: "a.txt", content: "a"}
+      submit = &Interfaces.submit(form, &1, nil)
+
+      assert {:error, {:fields, %{"who" => "is required"}}} = submit.(%{"receipt" => [photo]})
+
+      assert {:error, {:fields, %{"receipt" => "must be an image or a PDF"}}} =
+               submit.(%{"who" => "Ana", "receipt" => [note]})
+
+      assert {:error, {:fields, %{"others" => "can have at most 2 files"}}} =
+               submit.(%{"who" => "Ana", "receipt" => [photo], "others" => [note, note, note]})
+
+      # What a browser can invent
+      known = file_fixture(%{project: form.flow.project})
+      forged = %{"who" => "Ana", "receipt" => Files.reference(known)}
+      assert {:error, {:fields, %{"receipt" => "must be a file"}}} = submit.(forged)
+      assert [%{id: id}] = Files.list(project_id)
+      assert id == known.id
+
+      assert {:ok, _started} =
+               submit.(%{"who" => "Ana", "receipt" => [photo], "others" => [note]})
+
+      assert [%{input: input}] = Interfaces.list_answers(form)
+      assert %{"receipt" => %{"type" => "image/png"}, "others" => [%{"name" => "a.txt"}]} = input
+      assert Files.missing(project_id, input) == []
+      assert %{source: "form"} = Files.get(project_id, input["receipt"]["file_id"])
     end
 
     test "does not start with wrong answers" do
@@ -190,9 +245,13 @@ defmodule Blackboex.InterfacesTest do
         values =
           for {name, type, _required, options} <- starter.fields, into: %{} do
             {name,
-             %{"number" => "2", "email" => "ana@example.com", "choice" => List.first(options)}[
-               type
-             ] || "Some text"}
+             %{
+               "number" => "2",
+               "email" => "ana@example.com",
+               "date" => "2026-12-04",
+               "choice" => List.first(options),
+               "file" => [%Upload{name: "a.png", content: png()}]
+             }[type] || "Some text"}
           end
 
         assert {:ok, %{execution_id: id}} =

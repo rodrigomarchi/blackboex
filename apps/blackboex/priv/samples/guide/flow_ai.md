@@ -27,6 +27,12 @@ For each tool you can mark **Ask a person first**. The AI prepares the call, and
 
 **Format of the answer** can be a text, or fields with names and types. With fields, the next steps read them like any other data: a priority for a condition, an amount for a table.
 
+## Let it read files
+
+The step reads the [files]({{page:files}}) of its input, and the ones that the instructions name, such as `{{state.contract}}`: images, PDF files and texts, at most 10. In a chat it also reads the ones of the messages before.
+
+Open [Invoice Reader]({{flow:invoice_reader}}) to try it with the invoice that is in [Files]({{screen:/files}}). The model has to be able to read images and PDF files, and most of the new ones can.
+
 ## Limits and cost
 
 **Maximum Turns** is how many times the AI can think and call tools before it stops. Each turn is a call to your provider, with your key.

@@ -6,7 +6,7 @@ Every step has a name, which you see in the history. Most of them can be skipped
 
 ### Start
 
-Where the flow begins. In its payload fields you say what the flow receives: the name of each field, its type and its rules. An input that does not fit is refused before anything runs. A [form]({{page:forms}}) shows exactly these fields.
+Where the flow begins. In its payload fields you say what the flow receives: the name of each field, its type and its rules. An input that does not fit is refused before anything runs. A [form]({{page:forms}}) shows exactly these fields. A field can also be a [file]({{page:files}}), and you choose its kinds.
 
 **Execution Mode** says if who calls the flow waits for the result, or gets an answer at once while the flow runs.
 
@@ -56,7 +56,9 @@ Keeps a value in a variable and in the log, to look at it later. It changes noth
 
 ### HTTP Request
 
-Calls an address of another system, with its headers, body and authentication. It tries again when the call fails for a moment. **Undo URL** is the call that reverts it when the flow fails later. See [REST API CRUD]({{flow:rest_api_crud}}).
+Calls an address of another system, with its headers, body and authentication. It tries again when the call fails for a moment. **Undo URL** is the call that reverts it when the flow fails later.
+
+The body is a text, **A file**, or a form with fields and files. When the answer is an image, a PDF or another file, it goes to the [files]({{page:files}}) of the project, and the next step gets it in `{{input.body}}`. See [REST API CRUD]({{flow:rest_api_crud}}).
 
 ### AI
 

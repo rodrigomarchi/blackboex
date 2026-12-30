@@ -24,6 +24,7 @@ defmodule BlackboexWeb.InterfaceLive.Edit do
 
   alias Blackboex.Interfaces
   alias Blackboex.Interfaces.Interface
+  alias BlackboexWeb.FileUploads
   alias Ecto.Changeset
 
   @impl true
@@ -34,6 +35,7 @@ defmodule BlackboexWeb.InterfaceLive.Edit do
     {:ok,
      with_interface(socket, id, fn interface ->
        socket
+       |> allow_files(interface)
        |> assign(
          page_title: interface.title,
          flow_path: project_path(scope, "/flows/#{interface.flow.id}/edit"),
@@ -274,11 +276,23 @@ defmodule BlackboexWeb.InterfaceLive.Edit do
               <span class="ml-2 text-2xs text-muted-foreground">How people see it</span>
             </div>
             <.public_frame :if={@draft.kind == "chat"} color={@draft.color} class="h-120 p-4">
-              <.chat_view id="chat-preview" chat={@draft} turns={[]} preview />
+              <.chat_view
+                id="chat-preview"
+                chat={@draft}
+                turns={[]}
+                upload={@draft.accept_files && @uploads.files}
+                preview
+              />
             </.public_frame>
             <.public_frame :if={@draft.kind == "form"} color={@draft.color} class="p-4">
               <.sheet title={@draft.title || ""} description={@draft.description} level="h2">
-                <.form_view id="form-preview" form={@draft} fields={@fields} preview />
+                <.form_view
+                  id="form-preview"
+                  form={@draft}
+                  fields={@fields}
+                  uploads={assigns[:uploads] || %{}}
+                  preview
+                />
               </.sheet>
             </.public_frame>
           </div>
@@ -292,6 +306,13 @@ defmodule BlackboexWeb.InterfaceLive.Edit do
 
   defp uses(%{kind: "chat"} = chat), do: Interfaces.count_conversations(chat)
   defp uses(form), do: Interfaces.use_counts([form], 1)[form.id].total
+
+  # The preview shows where people choose the files
+  defp allow_files(socket, %{kind: "chat", flow: flow}),
+    do: FileUploads.allow(socket, :files, flow.project_id)
+
+  defp allow_files(socket, form),
+    do: FileUploads.allow_fields(socket, Interfaces.fields(form), form.flow.project_id)
 
   defp put_params(socket, params) do
     changeset = Interfaces.change(socket.assigns.saved, params)

@@ -249,4 +249,99 @@ defmodule BlackboexWeb.FlowWebhookControllerTest do
     {:ok, flow} = Blackboex.Flows.update_flow(flow, %{status: "active"})
     flow
   end
+
+  describe "a form with files" do
+    setup [:setup_org_and_flow]
+
+    setup %{flow: flow} do
+      schema = [
+        %{"name" => "title", "type" => "string", "required" => true},
+        %{"name" => "total", "type" => "float"},
+        %{"name" => "paid", "type" => "boolean"},
+        %{"name" => "code", "type" => "string"},
+        %{"name" => "receipt", "type" => "file"},
+        %{
+          "name" => "photos",
+          "type" => "array",
+          "constraints" => %{"item_type" => "file"}
+        }
+      ]
+
+      definition = linear_definition([], start: %{"payload_schema" => schema})
+
+      {:ok, flow} =
+        flow |> set_flow_active("sync") |> Blackboex.Flows.update_definition(definition)
+
+      secret = {"authorization", "Bearer #{flow.webhook_secret}"}
+      %{flow: flow, secret: secret}
+    end
+
+    # A real form, as other systems send it: `{name, text}` or `{name, file name, content}`
+    defp form(parts) do
+      parts =
+        Enum.map(parts, fn
+          {name, value} -> part(~s(name="#{name}"), value)
+          {name, file, data} -> part(~s(name="#{name}"; filename="#{file}"), data)
+        end)
+
+      IO.iodata_to_binary([parts, "--limit--\r\n"])
+    end
+
+    defp part(params, data),
+      do: ["--limit\r\nContent-Disposition: form-data; ", params, "\r\n\r\n", data, "\r\n"]
+
+    defp send_form(flow, body, headers) do
+      for(
+        {name, value} <- headers,
+        reduce: build_conn(),
+        do: (conn -> put_req_header(conn, name, value))
+      )
+      |> put_req_header("content-type", "multipart/form-data; boundary=limit")
+      |> post("/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}", body)
+    end
+
+    test "starts the flow with each text as its type, and the files in the project", ctx do
+      body =
+        form([
+          {"title", "Taxi"},
+          {"total", "12.5"},
+          {"paid", "true"},
+          {"code", "007"},
+          {"receipt", "taxi.png", png()},
+          {"photos[]", "a.png", png()},
+          {"photos[]", "b.png", png()}
+        ])
+
+      conn = send_form(ctx.flow, body, [ctx.secret])
+      id = json_response(conn, 200)["execution_id"]
+      input = Blackboex.FlowExecutions.get_execution(id).input
+      assert %{"title" => "Taxi", "total" => 12.5, "paid" => true, "code" => "007"} = input
+      assert %{"receipt" => %{"type" => "image/png"} = file, "photos" => [%{}, %{}]} = input
+      stored = Blackboex.Files.get(ctx.flow.project_id, file["file_id"])
+      assert %{source: "webhook", name: "taxi.png"} = stored
+      assert Blackboex.Files.read(stored) == {:ok, png()}
+    end
+
+    test "says when a file does not fit", ctx do
+      body = form([{"title", "Taxi"}, {"receipt", "taxi.png", ""}])
+      conn = send_form(ctx.flow, body, [ctx.secret])
+      assert json_response(conn, 422)["error"] == "the file taxi.png is empty"
+
+      large = :binary.copy("a", Blackboex.Files.max_size() + 1_000_001)
+      conn = send_form(ctx.flow, form([{"receipt", "a.txt", large}]), [ctx.secret])
+      assert json_response(conn, 422)["error"] == "the form is larger than 1 MB"
+    end
+
+    test "says when the form ends in the middle", ctx do
+      body = "--limit\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nTa"
+      conn = send_form(ctx.flow, body, [ctx.secret])
+      assert json_response(conn, 422)["error"] == "the form is not complete"
+    end
+
+    test "a signature is not enough, because it does not have the files", ctx do
+      mac = :crypto.mac(:hmac, :sha256, ctx.flow.webhook_secret, "")
+      signature = {"x-hub-signature-256", "sha256=" <> Base.encode16(mac, case: :lower)}
+      assert ctx.flow |> send_form(form([{"title", "Taxi"}]), [signature]) |> json_response(401)
+    end
+  end
 end

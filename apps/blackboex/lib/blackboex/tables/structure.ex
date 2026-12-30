@@ -6,9 +6,11 @@ defmodule Blackboex.Tables.Structure do
   with it. When some row does not fit, nothing changes and the error says how many do not.
   """
 
+  alias Blackboex.Files
   alias Blackboex.Repo
   alias Blackboex.Tables.Column
   alias Blackboex.Tables.DataTable
+  alias Blackboex.Tables.Rows
   alias Blackboex.Tables.TableQueries
 
   import Ecto.Query, only: [lock: 2]
@@ -53,6 +55,7 @@ defmodule Blackboex.Tables.Structure do
 
   defp convert_rows(changeset, before, updated) do
     names = Map.new(before, &{&1.id, &1.name})
+    with_files? = Rows.with_files?(%{updated | columns: before})
 
     problems =
       updated.id
@@ -60,12 +63,18 @@ defmodule Blackboex.Tables.Structure do
       |> Repo.stream(max_rows: 500)
       |> Enum.reduce(%{}, fn row, problems ->
         {data, wrong} = convert_row(row.data, names, updated.columns)
-        if data != row.data, do: row |> Ecto.Changeset.change(data: data) |> Repo.update!()
+        if data != row.data, do: save(row, data, with_files?, updated.project_id)
         Enum.reduce(wrong, problems, &Map.update(&2, &1, 1, fn count -> count + 1 end))
       end)
       |> Map.merge(repeated(updated), fn _problem, count, _same -> count end)
 
     if problems == %{}, do: :ok, else: {:error, add_problems(changeset, problems)}
+  end
+
+  # A column of files that leaves lets its files go
+  defp save(row, data, with_files?, project_id) do
+    row = row |> Ecto.Changeset.change(data: data) |> Repo.update!()
+    if with_files?, do: Files.use_in_row(project_id, row)
   end
 
   defp convert_row(data, names, columns) do

@@ -214,7 +214,7 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLive do
     daily =
       rollups
       |> Enum.group_by(& &1.date)
-      |> Enum.sort_by(fn {date, _} -> date end)
+      |> Enum.sort_by(&elem(&1, 0), Date)
       |> Enum.map(fn {date, entries} ->
         %{
           label: Calendar.strftime(date, "%m/%d"),

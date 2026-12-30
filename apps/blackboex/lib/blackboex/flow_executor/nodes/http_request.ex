@@ -5,12 +5,18 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequest do
   Calls an external HTTP endpoint. The URL, the headers and the body can have placeholders
   (`FlowExecutor.Template`).
 
+  A `GET` has no body. In the others it is a text, one file (`body_file`), or a form with fields
+  and files (`body_parts`). An answer that is not a text, such as an image or a PDF, becomes a file
+  of the project, and `body` has its reference.
+
   Supports bearer, basic, and API-key authentication. `NodeRunner` tries again after timeouts
   and 5xx responses.
   """
 
   @behaviour Blackboex.FlowExecutor.Node
 
+  alias Blackboex.Files
+  alias Blackboex.Files.ContentType
   alias Blackboex.FlowExecutor.Node
   alias Blackboex.FlowExecutor.Template
 
@@ -30,7 +36,6 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequest do
       |> Keyword.get(:headers, %{})
       |> Map.new(fn {name, value} -> {name, Template.render(value, arguments)} end)
 
-    body_template = Keyword.get(options, :body_template, "")
     timeout_ms = Keyword.get(options, :timeout_ms, 10_000)
     expected_status = Keyword.get(options, :expected_status, [200, 201])
     auth_type = Keyword.get(options, :auth_type, "none")
@@ -39,17 +44,24 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequest do
     headers =
       headers |> apply_auth(auth_type, auth_config) |> put_idempotency_key(method, context)
 
-    body = if body_template != "", do: Template.render(body_template, arguments), else: nil
+    with {:ok, body} <- body(body_type(method, options), options, arguments, context) do
+      # The type of a file does not replace one that the person wrote
+      {type, body} = Keyword.pop(body, :type)
 
-    req_opts =
-      [
-        method: method,
-        url: url,
-        headers: Map.to_list(headers),
-        receive_timeout: timeout_ms
-      ]
-      |> maybe_put_body(body)
+      headers =
+        if type, do: Map.merge(%{"content-type" => type}, downcase(headers)), else: headers
 
+      send_request(
+        [method: method, url: url, headers: Map.to_list(headers), receive_timeout: timeout_ms] ++
+          body,
+        arguments,
+        context,
+        expected_status
+      )
+    end
+  end
+
+  defp send_request(req_opts, arguments, context, expected_status) do
     start_time = System.monotonic_time(:millisecond)
 
     case request(req_opts) do
@@ -59,19 +71,16 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequest do
         result = %{
           "status" => status,
           "headers" => Map.new(resp_headers),
-          "body" => resp_body,
           "duration_ms" => duration
         }
 
-        if status in expected_status do
-          new_state = Map.put(arguments.state, "http_response", result)
-          {:ok, %{output: result, state: new_state}}
-        else
-          {:error, "HTTP #{status}: unexpected status (expected #{inspect(expected_status)})"}
-        end
+        if status in expected_status,
+          do: answer(result, resp_body, req_opts[:url], arguments, context),
+          else:
+            {:error, "HTTP #{status}: unexpected status (expected #{inspect(expected_status)})"}
 
       {:error, %Req.TransportError{reason: :timeout}} ->
-        {:error, "HTTP request timed out after #{timeout_ms}ms"}
+        {:error, "HTTP request timed out after #{req_opts[:receive_timeout]}ms"}
 
       {:error, reason} ->
         {:error, "HTTP request failed: #{inspect(reason)}"}
@@ -101,6 +110,59 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequest do
   def retry?("HTTP 429" <> _rest), do: true
   def retry?("HTTP 5" <> _rest), do: true
   def retry?(_reason), do: false
+
+  # ---------------------------------------------------------------------------
+  # Private — answer
+  # ---------------------------------------------------------------------------
+
+  defp answer(result, body, url, arguments, context) do
+    with {:ok, body} <- readable(body, result["headers"], url, context) do
+      result = Map.put(result, "body", body)
+      {:ok, %{output: result, state: Map.put(arguments.state, "http_response", result)}}
+    end
+  end
+
+  # Data and texts go on. Anything else is a file
+  defp readable(body, headers, url, context) when is_binary(body) and body != "" do
+    type = headers |> Map.get("content-type", []) |> List.first("") |> media_type()
+
+    if data?(type) and String.valid?(body),
+      do: {:ok, body},
+      else: store(body, file_name(headers, url, type), context)
+  end
+
+  defp readable(body, _headers, _url, _context), do: {:ok, body}
+
+  defp store(body, name, context) do
+    upload = %Files.Upload{name: name, content: body}
+
+    case Files.store(context.project_id, upload, %{source: "flow"}) do
+      {:ok, file} -> {:ok, Files.reference(file)}
+      {:error, problem} -> {:error, "the file #{name} #{problem}"}
+    end
+  end
+
+  defp media_type(header), do: header |> String.split(";") |> hd() |> String.trim()
+
+  defp data?(type) do
+    type in ["", "application/x-www-form-urlencoded", "application/javascript"] or
+      ContentType.text?(type) or String.ends_with?(type, ["+json", "+xml"])
+  end
+
+  # The name that the server gives, or the end of the address
+  defp file_name(headers, url, type) do
+    disposition = headers |> Map.get("content-disposition", []) |> List.first("")
+
+    name =
+      case Regex.run(~r/filename="?([^";]+)"?/, disposition) do
+        [_all, name] -> name
+        nil -> (URI.parse(url).path || "") |> Path.basename() |> URI.decode()
+      end
+
+    name = if name == "", do: "file", else: name
+    extension = type |> MIME.extensions() |> List.first()
+    if Path.extname(name) == "" and extension, do: "#{name}.#{extension}", else: name
+  end
 
   # ---------------------------------------------------------------------------
   # Private — undo
@@ -166,9 +228,61 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequest do
 
   defp put_idempotency_key(headers, _method, _context), do: headers
 
-  @spec maybe_put_body(keyword(), String.t() | nil) :: keyword()
-  defp maybe_put_body(opts, nil), do: opts
-  defp maybe_put_body(opts, body), do: Keyword.put(opts, :body, body)
+  defp body_type(:get, _options), do: "none"
+  defp body_type(_method, options), do: options[:body_type] || "text"
+
+  defp body("none", _options, _arguments, _context), do: {:ok, []}
+
+  defp body("file", options, arguments, context) do
+    with {:ok, file, content} <- read_file(options[:body_file], arguments, context),
+         do: {:ok, [body: content, type: file.content_type]}
+  end
+
+  defp body("form", options, arguments, context) do
+    options[:body_parts]
+    |> Enum.reduce_while({:ok, []}, fn part, {:ok, parts} ->
+      case part(part, arguments, context) do
+        {:ok, part} -> {:cont, {:ok, [part | parts]}}
+        error -> {:halt, error}
+      end
+    end)
+    |> case do
+      {:ok, parts} -> {:ok, [form_multipart: Enum.reverse(parts)]}
+      error -> error
+    end
+  end
+
+  defp body(_text, options, arguments, _context) do
+    case options[:body_template] do
+      template when template in [nil, ""] -> {:ok, []}
+      template -> {:ok, [body: Template.render(template, arguments)]}
+    end
+  end
+
+  defp part(%{"name" => name, "value" => template}, arguments, context) do
+    case Template.value(template, arguments) do
+      %{"file_id" => _id} ->
+        with {:ok, file, content} <- read_file(template, arguments, context),
+             do: {:ok, {name, {content, filename: file.name, content_type: file.content_type}}}
+
+      _text ->
+        {:ok, {name, Template.render(template, arguments)}}
+    end
+  end
+
+  defp read_file(template, arguments, context) do
+    with %{"file_id" => id} <- Template.value(template, arguments),
+         %{} = file <- Files.get(context.project_id, id),
+         {:ok, content} <- Files.read(file) do
+      {:ok, file, content}
+    else
+      {:error, problem} -> {:error, problem}
+      _no_file -> {:error, "there is no file in #{template}"}
+    end
+  end
+
+  defp downcase(headers),
+    do: Map.new(headers, fn {name, value} -> {String.downcase(name), value} end)
 
   @spec request(keyword()) :: {:ok, Req.Response.t()} | {:error, Exception.t()}
   defp request(options) do

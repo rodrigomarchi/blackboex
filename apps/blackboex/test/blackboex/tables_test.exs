@@ -1,6 +1,7 @@
 defmodule Blackboex.TablesTest do
   use Blackboex.DataCase, async: true
 
+  alias Blackboex.Files
   alias Blackboex.Tables
 
   @moduletag :integration
@@ -282,6 +283,46 @@ defmodule Blackboex.TablesTest do
 
       assert {:error, "Row 1: " <> _} = Tables.import_csv(table, "other\n1")
       assert Tables.count_rows(table) == {:ok, 0}
+    end
+  end
+
+  describe "columns of files" do
+    setup %{project: project} do
+      columns = [%{name: "name"}, %{name: "proof", type: "file"}]
+      %{receipts: table_fixture(%{project: project, columns: columns})}
+    end
+
+    test "keep a file of the project while the row has it", ctx do
+      file = file_fixture(%{project: ctx.project, name: "a.png", content: png()})
+      reference = Files.reference(file)
+
+      row =
+        row_fixture(ctx.receipts, %{"name" => "Taxi", "proof" => %{reference | "name" => "x"}})
+
+      assert row.data["proof"] == reference
+      assert %{rows: [%{id: id}]} = Files.uses(file)
+      assert id == row.id
+
+      assert export(ctx.receipts) =~ "Taxi,a.png"
+
+      {:ok, _row} = Tables.update_row(ctx.receipts, row.id, %{"proof" => nil})
+      assert Files.uses(file).rows == []
+    end
+
+    test "refuse what is not a file of the project", ctx do
+      insert = &Tables.insert_row(ctx.receipts, %{"proof" => &1})
+      other = Files.reference(file_fixture())
+      assert {:error, %{"proof" => "is not a file of this project"}} = insert.(other)
+      assert {:error, %{"proof" => "must be a file"}} = insert.("a.png")
+      assert {:error, %{"proof" => "must be a file"}} = insert.(%{"file_id" => "x"})
+    end
+
+    test "let the files go when the column leaves", ctx do
+      file = file_fixture(%{project: ctx.project})
+      row_fixture(ctx.receipts, %{"name" => "Taxi", "proof" => Files.reference(file)})
+      [name, _proof] = columns(ctx.receipts)
+      {:ok, _table} = Tables.update(ctx.receipts, %{columns: [name]})
+      assert Files.uses(file).rows == []
     end
   end
 end

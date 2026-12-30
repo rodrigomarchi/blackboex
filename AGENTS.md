@@ -80,6 +80,7 @@ scripts/              — CI and deploy scripts
 - `apps/blackboex/lib/blackboex/flow_schedules/AGENTS.md` — Flows that run by themselves: cadence, cron, time zones, missed runs
 - `apps/blackboex/lib/blackboex/history/AGENTS.md` — For how long a project keeps what happened, and what is never deleted
 - `apps/blackboex/lib/blackboex/tables/AGENTS.md` — Data of a project: columns, rows, filters, CSV
+- `apps/blackboex/lib/blackboex/files/AGENTS.md` — Files of a project: references, limits, who can open them, what is deleted
 - `apps/blackboex/lib/blackboex/interfaces/AGENTS.md` — Pages where people start a flow: forms and chats
 - `apps/blackboex/lib/blackboex/flow_executions/AGENTS.md` — FlowExecution + NodeExecution schemas, status state machine, execution lifecycle API
 - `apps/blackboex/lib/blackboex/project_env_vars/AGENTS.md` — Project-scoped env vars and LLM integration keys (replaces FlowSecrets)

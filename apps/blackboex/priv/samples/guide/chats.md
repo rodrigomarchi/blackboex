@@ -7,7 +7,7 @@ This project has four, one for each starting point:
 - [Support assistant]({{chat:support}}) answers only with what is in a table of questions and answers.
 - [Take requests]({{chat:requests}}) asks what is missing, and saves the request in a table.
 - [Where is my order]({{chat:orders}}) finds an order by its number.
-- [Assistant of the team]({{chat:team}}) writes and summarizes, only for the project.
+- [Assistant of the team]({{chat:team}}) writes, summarizes and reads files, only for the project.
 
 They use the AI step, so [connect a provider]({{page:ai_providers}}) first. Then open one, choose **Publish**, copy the address, and write to it.
 
@@ -24,8 +24,11 @@ You choose the title, the color, the first message, some suggestions that people
 | Field | What it has |
 |---|---|
 | `message` | What the person just wrote |
+| `files` | The [files]({{page:files}}) that came with it, when the chat accepts them |
 | `history` | The last 20 exchanges, so the AI remembers what was said |
 | `conversation_id` | The same for all the messages of a conversation |
+
+With **People can send files, such as photos and PDF**, people send up to 5 in a message, and the AI step reads them.
 
 A flow without AI also works: it can read `message` and look in a table.
 

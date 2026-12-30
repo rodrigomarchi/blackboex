@@ -51,6 +51,14 @@ describe("ChatComposer hook", () => {
     expect(hook.el.requestSubmit).toHaveBeenCalledOnce();
   });
 
+  it("sends only files too", () => {
+    const hook = mount();
+    hook.el.requestSubmit = vi.fn();
+    hook.el.insertAdjacentHTML("beforeend", '<li data-role="chosen-file">');
+    press(hook.field);
+    expect(hook.el.requestSubmit).toHaveBeenCalledOnce();
+  });
+
   it("clears the field only after the server accepts the message", () => {
     const hook = mount();
     hook.field.value = "Hello";

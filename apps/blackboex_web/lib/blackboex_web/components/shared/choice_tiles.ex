@@ -12,7 +12,7 @@ defmodule BlackboexWeb.Components.Shared.ChoiceTiles do
   attr :event, :string, required: true
   attr :field, :string, required: true
   attr :label, :string, required: true, doc: "read by screen readers"
-  attr :cols, :string, values: ~w(2 5 6), default: "6"
+  attr :cols, :string, values: ~w(2 3 5 6), default: "6"
 
   @spec choice_tiles(map()) :: Phoenix.LiveView.Rendered.t()
   def choice_tiles(assigns) do
@@ -41,6 +41,7 @@ defmodule BlackboexWeb.Components.Shared.ChoiceTiles do
   end
 
   defp cols_class("2"), do: "grid-cols-2"
+  defp cols_class("3"), do: "grid-cols-3"
   defp cols_class("5"), do: "grid-cols-3 sm:grid-cols-5"
   defp cols_class("6"), do: "grid-cols-3 sm:grid-cols-6"
 end

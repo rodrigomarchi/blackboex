@@ -47,6 +47,7 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 - `/schedules` → `ScheduleLive.Index`; `/schedules/new?flow=&cron=`, `/schedules/:id/edit` → `ScheduleLive.Edit`
 - `/forms`, `/forms/new`, `/chats`, `/chats/new` → `InterfaceLive.Index`; `/forms/:id`, `/chats/:id` → `InterfaceLive.Edit`; `/forms/:id/answers` → `InterfaceLive.Answers`; `/chats/:id/conversations` → `InterfaceLive.Conversations`
 - `/tables` → `TableLive.Index`; `/tables/new?from=`, `/tables/:id/columns` → `TableLive.Edit`; `/tables/:id` → `TableLive.Show`; `GET /tables/:id/export` → `TableController`
+- `/files` → `FileLive.Index`. Outside of the project: `GET /files/:id` and `GET /d/:token` → `FileController`
 - `/pages`, `/playgrounds` → `PageLive.Index`, `PlaygroundLive.Index` (redirect to an editor)
 - `/pages/:page_slug` → `PageLive.Show`: a page of the guide, to read. Other pages go to the editor
 - `/api-keys`, `/api-keys/:id` → `ProjectLive.ApiKeys`, `ProjectLive.ApiKeyShow`
@@ -193,7 +194,11 @@ Use `make test.js` for Vitest and `make lint.js` for ESLint plus Prettier checks
 | `PromEx` | Prometheus metrics collection and dashboards: Application, BEAM, Phoenix, LiveView, Ecto, Oban, API and LLM metrics |
 | `BeamMonitor` | BEAM VM monitoring (process counts, memory, run queues) |
 | `RateLimiterBackend` | ETS-based rate limiting backend with periodic cleanup |
+| `FileUploads` | Files that a person sends from a LiveView: `allow/4`, `allow_fields/3`, `read/2`, `store_fields/3`, `clear/2`, `cancel/2` |
+| `FileAccess` | The address of a file: `path/1` for people of the project, `signed_path/2` for public pages, `fetch/3` |
+| `UploadToProject` | Saves each piece of a file in the project while it arrives. `FileUploads` uses it |
 | `UploadToMemory` | Reads an uploaded file in memory, without a temporary file (CSV of tables) |
+| `MultipartForm` | Reads a form with files of a webhook in memory, after the controller knows who sends it |
 | `LastVisited` | Chooses the org and project a user lands on after login |
 | `PublicURL` | `http?/1`: `force_ssl` (`config/prod.exs`) redirects to HTTPS and sends HSTS only when `APP_URL` is https |
 | `Helpers.AgentChat` | Follow, review, cancel and end of a run, for the chats of all the editors |

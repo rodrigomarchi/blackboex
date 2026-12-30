@@ -5,6 +5,7 @@ defmodule BlackboexWeb.Components.Tables.TableDrawers do
   import BlackboexWeb.Components.Button
   import BlackboexWeb.Components.Icon
   import BlackboexWeb.Components.Shared.Drawer
+  import BlackboexWeb.Components.Shared.FileDrop
   import BlackboexWeb.Components.Shared.Hint
   import BlackboexWeb.Components.Shared.IconBadge
   import BlackboexWeb.Components.Shared.LinkTile
@@ -17,8 +18,9 @@ defmodule BlackboexWeb.Components.Tables.TableDrawers do
   attr :row, :map, default: nil, doc: "nil for a new row"
   attr :values, :map, required: true
   attr :errors, :map, required: true
+  attr :uploads, :map, default: %{}, doc: "of the columns of files, by their name"
 
-  @doc "Events: `change_row` and `save_row` with `row`, `close`, and the dialog of `delete_row`."
+  @doc "Events: `change_row` and `save_row` with `row`, `remove_file`, `cancel_file`, `close`, and the dialog of `delete_row`."
   @spec row_drawer(map()) :: Phoenix.LiveView.Rendered.t()
   def row_drawer(assigns) do
     assigns =
@@ -52,6 +54,8 @@ defmodule BlackboexWeb.Components.Tables.TableDrawers do
             options={column.options}
             required={column.required}
             error={@errors[column.name]}
+            upload={column.type == "file" && @uploads[column.name]}
+            on_remove="remove_file"
           >
             <:icon><.type_icon type={column.type} /></:icon>
           </.value_field>
@@ -101,7 +105,7 @@ defmodule BlackboexWeb.Components.Tables.TableDrawers do
   attr :upload, :any, required: true, doc: "from `allow_upload`"
   attr :error, :string, default: nil
 
-  @doc "Events: `choose_file`, `cancel_file` with `ref`, `import` and `close`."
+  @doc "Events: `choose_file`, `cancel_file`, `import` and `close`."
   @spec import_drawer(map()) :: Phoenix.LiveView.Rendered.t()
   def import_drawer(assigns) do
     assigns = assign(assigns, color: @color)
@@ -115,37 +119,7 @@ defmodule BlackboexWeb.Components.Tables.TableDrawers do
       data-role="import-drawer"
     >
       <form id="import-form" phx-change="choose_file" phx-submit="import" class="space-y-4">
-        <label
-          phx-drop-target={@upload.ref}
-          class="flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed px-4 py-8 text-center transition-colors hover:border-accent-teal phx-drop-target-active:border-accent-teal"
-        >
-          <.icon name="hero-document-arrow-up" class="size-8 text-accent-teal" />
-          <span class="text-sm font-medium">Drop the file here, or click to choose</span>
-          <span class="text-muted-caption">CSV, up to 5 MB</span>
-          <.live_file_input upload={@upload} class="sr-only" />
-        </label>
-
-        <div :for={entry <- @upload.entries} class="rounded-lg border p-3">
-          <div class="flex items-center gap-2 text-sm">
-            <.icon name="hero-document-text" class="size-4 shrink-0 text-muted-foreground" />
-            <span class="min-w-0 flex-1 truncate" data-role="file-name">{entry.client_name}</span>
-            <.button
-              type="button"
-              variant="ghost-muted"
-              size="icon-sm"
-              phx-click="cancel_file"
-              phx-value-ref={entry.ref}
-              title="Remove the file"
-              aria-label="Remove the file"
-            >
-              <.icon name="hero-x-mark" class="size-4" />
-            </.button>
-          </div>
-          <.hint :for={error <- upload_errors(@upload, entry)} tone="error" class="mt-2">
-            {upload_error(error)}
-          </.hint>
-        </div>
-        <.hint :for={error <- upload_errors(@upload)} tone="error">{upload_error(error)}</.hint>
+        <.file_drop upload={@upload} hint="CSV, up to 5 MB" />
         <.hint :if={@error} tone="error">{@error}</.hint>
 
         <.button type="submit" variant="primary" class="w-full" disabled={@upload.entries == []}>
@@ -246,6 +220,7 @@ defmodule BlackboexWeb.Components.Tables.TableDrawers do
   defp example(%{type: "number"}), do: "10"
   defp example(%{type: "boolean"}), do: "true"
   defp example(%{type: "json"}), do: "%{}"
+  defp example(%{type: "file"}), do: "file"
   defp example(%{type: "date"}), do: ~s("2026-12-31")
   defp example(%{type: "datetime"}), do: ~s("2026-12-31T18:00:00Z")
   defp example(%{type: "choice", options: [option | _more]}), do: inspect(option)
@@ -255,13 +230,9 @@ defmodule BlackboexWeb.Components.Tables.TableDrawers do
   defp rule(%{type: "date"}), do: "2026-12-31"
   defp rule(%{type: "datetime"}), do: "2026-12-31T18:00:00Z"
   defp rule(%{type: "boolean"}), do: "true or false"
+  defp rule(%{type: "file"}), do: "a CSV cannot have files"
   defp rule(%{required: true}), do: "required"
   defp rule(_column), do: nil
 
   defp time(time), do: Calendar.strftime(time, "%b %-d, %Y, %H:%M UTC")
-
-  defp upload_error(:too_large), do: "The file is larger than 5 MB."
-  defp upload_error(:not_accepted), do: "Choose a .csv file."
-  defp upload_error(:too_many_files), do: "Choose only one file."
-  defp upload_error(_other), do: "The file did not arrive. Try again."
 end

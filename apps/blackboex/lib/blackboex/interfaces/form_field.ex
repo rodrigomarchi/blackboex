@@ -23,6 +23,8 @@ defmodule Blackboex.Interfaces.FormField do
     field :required, :boolean, virtual: true, default: false
     field :options, {:array, :string}, virtual: true, default: []
     field :types, {:array, :string}, virtual: true, default: []
+    field :kinds, {:array, :string}, virtual: true, default: []
+    field :max_files, :integer, virtual: true, default: 0
   end
 
   @spec changeset(t(), map()) :: Ecto.Changeset.t()

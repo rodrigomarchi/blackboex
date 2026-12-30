@@ -15,9 +15,14 @@ defmodule BlackboexWeb.Components.Interfaces.FormView do
   attr :values, :map, default: %{}
   attr :errors, :map, default: %{}
   attr :error, :string, default: nil, doc: "about the form, not a field"
+
+  attr :uploads, :map,
+    default: %{},
+    doc: "by the name of the field, from `FileUploads.allow_fields/3`"
+
   attr :preview, :boolean, default: false, doc: "shows it without sending"
 
-  @doc "Events: `change` and `send` with `answers`."
+  @doc "Events: `change` and `send` with `answers`, and `cancel_file`."
   @spec form_view(map()) :: Phoenix.LiveView.Rendered.t()
   def form_view(assigns) do
     assigns = assign(assigns, :asked, Enum.reject(assigns.fields, & &1.hidden))
@@ -42,6 +47,7 @@ defmodule BlackboexWeb.Components.Interfaces.FormView do
         options={field.options}
         required={field.required}
         error={@errors[field.name]}
+        upload={field.max_files > 0 && @uploads[field.name]}
         pills
       />
       <.hint :if={@error} tone="error">{@error}</.hint>

@@ -8,6 +8,8 @@ defmodule BlackboexWeb.Components.Interfaces.ChatView do
   import BlackboexWeb.Components.Button
   import BlackboexWeb.Components.Icon
   import BlackboexWeb.Components.Interfaces.ResultView
+  import BlackboexWeb.Components.Shared.FileChip
+  import BlackboexWeb.Components.Shared.FileDrop
   import BlackboexWeb.Components.Shared.Hint
 
   attr :id, :string, required: true
@@ -16,12 +18,22 @@ defmodule BlackboexWeb.Components.Interfaces.ChatView do
   attr :max_length, :integer, default: nil, doc: "of a message"
   attr :closed, :boolean, default: false, doc: "keeps the conversation, without the field"
   attr :error, :string, default: nil
+
+  attr :upload, :any,
+    default: nil,
+    doc: "when people can send files, from `BlackboexWeb.FileUploads`"
+
+  attr :file_path, :any,
+    default: nil,
+    doc: "the address of a file, by its reference"
+
   attr :preview, :boolean, default: false, doc: "shows it without sending"
   attr :title_tag, :string, default: "h2"
 
   @doc """
-  Fills the height of its parent. Events: `send` with `message`, `retry`, `new`, and `resume` with
-  the `id` that the browser kept (hook `ChatComposer`).
+  Fills the height of its parent. Events: `send` with `message`, `suggest` with one of the
+  suggestions, `write` when the files change, `cancel_file`, `retry`, `new`, and `resume` with the
+  `id` that the browser kept (hook `ChatComposer`).
   """
   @spec chat_view(map()) :: Phoenix.LiveView.Rendered.t()
   def chat_view(assigns) do
@@ -67,7 +79,7 @@ defmodule BlackboexWeb.Components.Interfaces.ChatView do
         role="log"
         aria-label="Conversation"
       >
-        <.chat_turns turns={@turns} greeting={@chat.greeting} retry={!@closed} />
+        <.chat_turns turns={@turns} greeting={@chat.greeting} retry={!@closed} file_path={@file_path} />
         <div
           :if={@turns == [] and @chat.suggestions != [] and !@closed}
           class="mt-4 flex flex-wrap gap-2 pl-11"
@@ -76,7 +88,7 @@ defmodule BlackboexWeb.Components.Interfaces.ChatView do
           <button
             :for={suggestion <- @chat.suggestions}
             type="button"
-            phx-click="send"
+            phx-click="suggest"
             phx-value-message={suggestion}
             class="rounded-full border border-primary/40 bg-primary/5 px-3 py-1.5 text-left text-xs text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
@@ -96,12 +108,26 @@ defmodule BlackboexWeb.Components.Interfaces.ChatView do
         :if={!@closed}
         id={"#{@id}-composer"}
         phx-submit="send"
+        phx-change={@upload && "write"}
         phx-hook={!@preview && "ChatComposer"}
         data-key={@chat.token}
         class="space-y-2 border-t p-3"
       >
         <.hint :if={@error} tone="error">{@error}</.hint>
-        <div class="flex items-end gap-2 rounded-xl border border-input bg-background p-1.5 focus-within:ring-2 focus-within:ring-ring">
+        <.chosen_files :if={@upload} upload={@upload} />
+        <div
+          class="flex items-end gap-2 rounded-xl border border-input bg-background p-1.5 focus-within:ring-2 focus-within:ring-ring phx-drop-target-active:border-primary phx-drop-target-active:bg-primary/5"
+          phx-drop-target={@upload && @upload.ref}
+        >
+          <label
+            :if={@upload}
+            title="Send files"
+            class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring"
+          >
+            <.icon name="hero-paper-clip" class="size-5" />
+            <span class="sr-only">Send files</span>
+            <.live_file_input upload={@upload} class="sr-only" />
+          </label>
           <div id={"#{@id}-text"} phx-update="ignore" class="flex min-w-0 flex-1">
             <textarea
               name="message"
@@ -132,6 +158,7 @@ defmodule BlackboexWeb.Components.Interfaces.ChatView do
   attr :turns, :list, required: true
   attr :greeting, :string, required: true
   attr :retry, :boolean, default: false, doc: "lets the person send the last one again"
+  attr :file_path, :any, default: nil
   slot :after_turn, doc: "gets the turn: more about it, for the project"
 
   @doc "The messages and the answers. Goes inside the color of the page."
@@ -147,15 +174,17 @@ defmodule BlackboexWeb.Components.Interfaces.ChatView do
         </.reply>
       </li>
       <li :for={turn <- @turns} class="space-y-5" data-role="turn" data-id={turn.id}>
-        <div class="flex justify-end pl-11">
+        <div class="flex flex-col items-end gap-2 pl-11">
+          <.file_chips files={turn.files} path={@file_path} class="justify-end" />
           <p
+            :if={turn.message != names(turn.files)}
             class="max-w-full whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm leading-relaxed text-primary-foreground"
             data-role="message"
             phx-no-format
           >{turn.message}</p>
         </div>
         <.reply data-role="reply" data-state={state(turn.result)}>
-          <.answer result={turn.result} />
+          <.answer result={turn.result} file_path={@file_path} />
           <.button
             :if={@retry and turn.result == :failed and turn.id == @last_id}
             variant="outline"
@@ -192,10 +221,11 @@ defmodule BlackboexWeb.Components.Interfaces.ChatView do
   end
 
   attr :result, :any, required: true
+  attr :file_path, :any, required: true
 
   defp answer(%{result: {:done, output}} = assigns) do
     assigns = assign(assigns, :output, output)
-    ~H"<.result_view output={@output} />"
+    ~H"<.result_view output={@output} file_path={@file_path} />"
   end
 
   defp answer(%{result: :running} = assigns) do
@@ -226,6 +256,9 @@ defmodule BlackboexWeb.Components.Interfaces.ChatView do
     </p>
     """
   end
+
+  # A message that has only files has their names as its text
+  defp names(files), do: Enum.map_join(files, ", ", & &1["name"])
 
   defp state({:done, _output}), do: "done"
   defp state(state), do: state

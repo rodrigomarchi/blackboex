@@ -100,6 +100,16 @@ if config_env() == :prod do
   config :blackboex, Blackboex.Playgrounds.Http,
     base_url: System.get_env("PLAYGROUND_BASE_URL") || "http://localhost:#{port}"
 
+  # The limits of the files are in megabytes
+  megabytes = fn name, default ->
+    String.to_integer(System.get_env(name) || default) * 1_000_000
+  end
+
+  config :blackboex, Blackboex.Files,
+    base_url: app_url |> URI.to_string() |> String.trim_trailing("/"),
+    max_size: megabytes.("MAX_FILE_MB", "25"),
+    max_space: megabytes.("MAX_PROJECT_FILES_MB", "5000")
+
   config :blackboex_web, BlackboexWeb.Endpoint,
     url: [scheme: app_url.scheme, host: app_url.host, port: app_url.port],
     check_origin: check_origin,

@@ -3,6 +3,7 @@ defmodule BlackboexWeb.TableLiveTest do
 
   @moduletag :liveview
 
+  alias Blackboex.Files
   alias Blackboex.Tables
 
   setup [:register_and_log_in_user, :create_org, :create_project]
@@ -327,6 +328,46 @@ defmodule BlackboexWeb.TableLiveTest do
     test "says how to use the table in code", ctx do
       {:ok, _view, html} = live(ctx.conn, ctx.path <> "?open=use")
       assert html =~ "table_find(&quot;#{ctx.table.slug}&quot;"
+    end
+  end
+
+  describe "columns of files" do
+    test "a person adds, sees, changes and takes out the file of a row", ctx do
+      table =
+        table_fixture(%{
+          project: ctx.project,
+          columns: [%{name: "proof", type: "file"}, %{name: "name", required: true}]
+        })
+
+      {:ok, view, _html} = live(ctx.conn, "#{ctx.path}/#{table.id}?open=new")
+
+      choose = fn form, name ->
+        view |> file_input(form, "proof", [%{name: name, content: png()}]) |> render_upload(name)
+      end
+
+      choose.("#row-form-new", "one.png")
+
+      # Nothing stays when the row is wrong
+      view |> form("#row-form-new", %{row: %{"name" => ""}}) |> render_submit()
+      assert Files.list(ctx.project.id) == []
+
+      view |> form("#row-form-new", %{row: %{"name" => "Taxi"}}) |> render_submit()
+      {:ok, [row]} = Tables.list_rows(table)
+      assert row.data["proof"]["name"] == "one.png"
+      assert_has(view, "[data-role=table-row] a[data-role=file]", "one.png")
+
+      # Another change does not lose it
+      form = "#row-form-#{row.id}"
+      view |> form(form, %{row: %{"name" => "Bus"}}) |> render_change()
+      view |> form(form, %{row: %{"name" => "Bus"}}) |> render_submit()
+
+      assert %{"name" => "Bus", "proof" => %{"name" => "one.png"}} =
+               Tables.get_row(table, row.id).data
+
+      view |> element("#{form} [title='Remove the file']") |> render_click()
+      choose.(form, "two.png")
+      view |> form(form, %{row: %{"name" => "Bus"}}) |> render_submit()
+      assert Tables.get_row(table, row.id).data["proof"]["name"] == "two.png"
     end
   end
 end

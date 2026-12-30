@@ -122,6 +122,12 @@ defmodule Blackboex.Interfaces do
   @spec fields(Interface.t()) :: [FormField.t()]
   def fields(form), do: FormFields.resolve(Flows.payload_schema(form.flow), form.fields)
 
+  @doc "The fields of a flow that ask for files."
+  @spec file_fields(Flow.t()) :: [FormField.t()]
+  def file_fields(flow),
+    do:
+      flow |> Flows.payload_schema() |> FormFields.resolve([]) |> Enum.filter(&(&1.max_files > 0))
+
   @doc "The values of an answer, by the name of the field."
   @spec answer_values([FormField.t()], FlowExecution.t()) :: map()
   def answer_values(fields, execution), do: FormFields.values(fields, execution.input)
@@ -141,7 +147,8 @@ defmodule Blackboex.Interfaces do
   # ── Forms ────────────────────────────────────────────────────
 
   @doc """
-  Starts the flow with the answers of a person. `values` has the text of each field, by name.
+  Starts the flow with the answers of a person. `values` has the text of each field, by name, and
+  a list of `%Upload{}` for the fields of files.
   In a page for the project, the input also says who answered: `submitted_by`.
   """
   @spec submit(Interface.t(), map(), User.t() | nil) ::
@@ -149,9 +156,36 @@ defmodule Blackboex.Interfaces do
           | {:error, :closed | :limit | {:fields, %{String.t() => String.t()}}}
   def submit(form, values, user) do
     Entry.start(form, user, fn form ->
-      case FormFields.build_input(Flows.payload_schema(form.flow), fields(form), values) do
-        {:ok, input} -> {:ok, input, %{}}
-        {:error, errors} -> {:error, {:fields, errors}}
+      with {:ok, files} <- new_files(form, values, user),
+           {:ok, input} <- form_input(form, Map.merge(values, files)),
+           :ok <- save_files(files),
+           do: {:ok, input, %{}}
+    end)
+  end
+
+  defp form_input(form, values) do
+    with {:error, errors} <-
+           FormFields.build_input(Flows.payload_schema(form.flow), fields(form), values),
+         do: {:error, {:fields, errors}}
+  end
+
+  # Nothing is saved until all the answers are right
+  defp new_files(form, values, user) do
+    uploads = for field <- fields(form), field.max_files > 0, do: {field.name, values[field.name]}
+
+    Enum.reduce_while(uploads, {:ok, %{}}, fn {name, uploads}, {:ok, files} ->
+      case Entry.new_files(form, List.wrap(uploads), user) do
+        {:ok, new} -> {:cont, {:ok, Map.put(files, name, new)}}
+        {:error, problem} -> {:halt, {:error, {:fields, %{name => problem}}}}
+      end
+    end)
+  end
+
+  defp save_files(files) do
+    Enum.reduce_while(files, :ok, fn {name, files}, :ok ->
+      case Entry.save_files(files) do
+        :ok -> {:cont, :ok}
+        {:error, problem} -> {:halt, {:error, {:fields, %{name => problem}}}}
       end
     end)
   end
@@ -179,9 +213,13 @@ defmodule Blackboex.Interfaces do
   defdelegate max_message_length, to: Conversations, as: :max_length
 
   @doc "Starts the flow with a message. Without a conversation, it creates one."
-  @spec send_message(Interface.t(), String.t() | nil, String.t(), User.t() | nil) ::
-          {:ok, Ecto.UUID.t()} | {:error, :closed | :limit | :busy | :empty | :too_long}
-  defdelegate send_message(chat, conversation_id, text, user), to: Conversations
+  @spec send_message(Interface.t(), String.t() | nil, Conversations.message(), User.t() | nil) ::
+          {:ok, Ecto.UUID.t()} | {:error, Conversations.problem()}
+  defdelegate send_message(chat, conversation_id, message, user), to: Conversations
+
+  @doc "How many files a message can have."
+  @spec max_message_files() :: pos_integer()
+  defdelegate max_message_files, to: Conversations, as: :max_files
 
   @doc "The conversation for the person who has it: messages and answers, oldest first."
   @spec turns_of(Interface.t(), String.t() | nil, User.t() | nil) :: [Conversations.turn()]

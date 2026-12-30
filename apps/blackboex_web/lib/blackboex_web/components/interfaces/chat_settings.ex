@@ -64,9 +64,17 @@ defmodule BlackboexWeb.Components.Interfaces.ChatSettings do
         >
           <:media><.icon_badge icon="hero-arrow-path" color="accent-violet" /></:media>
         </.link_tile>
+        <.input
+          field={@form[:accept_files]}
+          type="checkbox"
+          label="People can send files, such as photos and PDF"
+        />
         <.hint :if={@problem} tone="warning" data-role="chat-problem">{@problem}</.hint>
         <.hint :if={!@problem}>
           It gets the text in <code class="font-mono text-foreground">message</code>
+          <span :if={@draft.accept_files}>
+            , the files in <code class="font-mono text-foreground">files</code>
+          </span>
           and the conversation in <code class="font-mono text-foreground">history</code>. What its End step gives is the reply.
         </.hint>
       </div>

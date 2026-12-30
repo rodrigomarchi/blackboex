@@ -3,6 +3,7 @@ defmodule BlackboexWeb.PublicFormLiveTest do
 
   @moduletag :liveview
 
+  alias Blackboex.Files
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutor
   alias Blackboex.Interfaces
@@ -152,6 +153,86 @@ defmodule BlackboexWeb.PublicFormLiveTest do
       {:ok, _view, html} = conn |> log_in_user(user_fixture()) |> live(~p"/f/#{form.token}")
       assert html =~ "Your account cannot see its project"
       refute html =~ "Private"
+    end
+  end
+
+  describe "files" do
+    defp receipt_form do
+      form_fixture(%{
+        ending: "result",
+        payload_schema: [
+          %{"name" => "who", "type" => "string", "required" => true},
+          %{
+            "name" => "receipt",
+            "type" => "file",
+            "required" => true,
+            "constraints" => %{"kinds" => ["image"]}
+          }
+        ]
+      })
+    end
+
+    defp choose(view, name, content) do
+      view
+      |> file_input("#public-form", "receipt", [%{name: name, content: content}])
+      |> render_upload(name)
+    end
+
+    test "stay chosen while something else is wrong, and arrive with the answer", %{conn: conn} do
+      form = receipt_form()
+      {:ok, view, _html} = live(conn, ~p"/f/#{form.token}")
+      assert send_answers(view, %{"who" => "Ana"}) =~ "Is required"
+
+      choose(view, "taxi.png", png())
+      render_change(view, "change", %{"_target" => ["receipt"], "answers" => %{"who" => "Ana"}})
+      refute render(view) =~ "Is required"
+      send_answers(view, %{"who" => ""})
+      assert render(view) =~ "Is required"
+      assert_has(view, "[data-role=file-name]", "taxi.png")
+      assert Files.list(form.flow.project_id) == []
+
+      send_answers(view, %{"who" => "Ana"})
+
+      assert [%{input: %{"receipt" => %{"name" => "taxi.png"} = file}}] =
+               Interfaces.list_answers(form)
+
+      # Who has no account sees the result, with a file that opens
+      html = check(view)
+
+      [href] =
+        html
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("a[data-role=file]")
+        |> LazyHTML.attribute("href")
+
+      assert href =~ "/files/#{file["file_id"]}?key="
+      assert build_conn() |> get(href) |> response(200) == png()
+    end
+
+    test "leave the project when the person takes them out", %{conn: conn} do
+      form = receipt_form()
+      {:ok, view, _html} = live(conn, ~p"/f/#{form.token}")
+      choose(view, "taxi.png", png())
+      assert Files.used_space(form.flow.project_id) == byte_size(png())
+
+      view |> element("[aria-label='Remove taxi.png']") |> render_click()
+      refute_has(view, "[data-role=file-name]")
+      assert Files.used_space(form.flow.project_id) == 0
+    end
+
+    test "says what does not fit", %{conn: conn} do
+      form = receipt_form()
+      {:ok, view, _html} = live(conn, ~p"/f/#{form.token}")
+      assert {:error, _reason} = choose(view, "notes.txt", "a")
+      assert render(view) =~ "It has to be one of: .png"
+      send_answers(view, %{"who" => "Ana"})
+      assert Interfaces.list_answers(form) == []
+
+      view |> element("[aria-label='Remove notes.txt']") |> render_click()
+
+      # The name of an image is not enough
+      choose(view, "fake.png", "a")
+      assert send_answers(view, %{"who" => "Ana"}) =~ "Must be an image"
     end
   end
 end

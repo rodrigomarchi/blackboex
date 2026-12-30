@@ -1041,4 +1041,65 @@ defmodule Blackboex.FlowExecutor.SchemaValidatorTest do
                SchemaValidator.build_response(state, response_schema, mapping)
     end
   end
+
+  describe "files" do
+    @photo %{"file_id" => "a", "name" => "a.png", "type" => "image/png", "size" => 1}
+    @file_schema [
+      %{"name" => "photo", "type" => "file", "required" => true},
+      %{
+        "name" => "docs",
+        "type" => "array",
+        "constraints" => %{"item_type" => "file", "kinds" => ["pdf"]}
+      },
+      %{
+        "name" => "items",
+        "type" => "array",
+        "constraints" => %{
+          "item_type" => "object",
+          "item_fields" => [%{"name" => "proof", "type" => "file"}]
+        }
+      },
+      %{
+        "name" => "person",
+        "type" => "object",
+        "fields" => [%{"name" => "picture", "type" => "file"}]
+      }
+    ]
+
+    test "a schema can ask for files of some kinds" do
+      assert :ok = SchemaValidator.validate_schema_definition(@file_schema)
+
+      for kinds <- [[], ["movie"], "image"] do
+        field = %{"name" => "a", "type" => "file", "constraints" => %{"kinds" => kinds}}
+        assert {:error, [error]} = SchemaValidator.validate_schema_definition([field])
+        assert error =~ "kinds must be some of"
+      end
+    end
+
+    test "a value is a reference of the right kind" do
+      validate = &SchemaValidator.validate_payload(&1, @file_schema)
+      assert {:ok, _payload} = validate.(%{"photo" => @photo})
+
+      for wrong <- ["a.png", %{"name" => "a.png"}, 1] do
+        assert {:error, [%{field: "photo", message: "must be a file"}]} =
+                 validate.(%{"photo" => wrong})
+      end
+
+      assert {:error, [%{field: "docs[0]", message: "must be a PDF"}]} =
+               validate.(%{"photo" => @photo, "docs" => [@photo]})
+    end
+
+    test "files/2 finds them in objects and lists" do
+      payload = %{
+        "photo" => 1,
+        "docs" => [2, 3],
+        "items" => [%{"proof" => 4}, %{}],
+        "person" => %{"picture" => 5}
+      }
+
+      assert SchemaValidator.files(payload, @file_schema) == [1, 2, 3, 4, 5]
+      assert SchemaValidator.files("text", @file_schema) == []
+      assert SchemaValidator.files(payload, nil) == []
+    end
+  end
 end

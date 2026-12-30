@@ -17,7 +17,7 @@ defmodule BlackboexWeb.InterfaceChatLiveTest do
   defp new_chat(ctx, attrs \\ %{}), do: chat_fixture(Map.merge(ctx.place, attrs))
 
   defp talk(chat, id, text) do
-    {:ok, id} = Interfaces.send_message(chat, id, text, nil)
+    {:ok, id} = Interfaces.send_message(chat, id, %{text: text, uploads: []}, nil)
     FlowExecutor.execute(List.last(Interfaces.turns(chat, id)).id)
     id
   end
@@ -125,7 +125,12 @@ defmodule BlackboexWeb.InterfaceChatLiveTest do
 
     test "have pages, and ignore a wrong address", ctx do
       chat = new_chat(ctx)
-      for n <- 1..31, do: {:ok, _} = Interfaces.send_message(chat, nil, "Number #{n}", nil)
+
+      for n <- 1..31,
+          do:
+            {:ok, _} =
+              Interfaces.send_message(chat, nil, %{text: "Number #{n}", uploads: []}, nil)
+
       {:ok, view, _html} = live(ctx.conn, ctx.path <> "/#{chat.id}/conversations?conversation=x")
       assert render(view) =~ "Page 1 of 2"
       view |> element("a", "Next") |> render_click()
@@ -151,5 +156,16 @@ defmodule BlackboexWeb.InterfaceChatLiveTest do
     view |> element("button[phx-click=open_automation_drawer]") |> render_click()
     assert view |> element("[data-role=flow-chat]") |> render() =~ "Not published"
     assert_has(view, "[data-testid=flow-add-form]")
+  end
+
+  test "people can send files only when the chat accepts them", ctx do
+    chat = new_chat(ctx)
+    {:ok, view, _html} = live(ctx.conn, ctx.path <> "/#{chat.id}")
+    refute_has(view, "[data-role=interface-preview] input[type=file]")
+
+    view |> element("#interface-editor") |> render_change(%{form: %{accept_files: "true"}})
+    assert_has(view, "[data-role=interface-preview] input[type=file]")
+    view |> element("#interface-editor") |> render_submit(%{form: %{accept_files: "true"}})
+    assert Interfaces.get(ctx.project.id, "chat", chat.id).accept_files
   end
 end

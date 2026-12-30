@@ -25,7 +25,7 @@ A part is done when:
 | 1 | Safe webhooks | Done |
 | 2 | One way to do each thing | Done |
 | 3 | History that does not grow forever | Done |
-| 4 | Files | To do |
+| 4 | Files | Done |
 | 5 | Knowledge base | To do |
 | 6 | Branches that join again | To do |
 | 7 | Limit of AI spending | To do |
@@ -121,16 +121,44 @@ for an older version, and never add more of it.
 
 ## 4. Files
 
-- [ ] Keep files in the data volume, with their project, type, size and who sent them
-- [ ] A limit of size and of space, and the files that nobody uses are deleted
-- [ ] Download only with access to the project, or with a signed address that expires
-- [ ] A file field in the Start step, so forms, webhooks and runs by hand accept files
-- [ ] Send files in chats
-- [ ] The AI step reads images and PDF files
-- [ ] The HTTP step sends and receives files
-- [ ] A file column in tables
-- [ ] A Files screen in the project
-- [ ] Guide, example, browser test
+- [x] Keep files in the database, with their project, type, size and who sent them
+- [x] A limit of size and of space, and the files that nobody uses are deleted
+- [x] Download only with access to the project, or with a signed address that expires
+- [x] A file field in the Start step, so forms, webhooks and runs by hand accept files
+- [x] Send files in chats
+- [x] The AI step reads images and PDF files
+- [x] The HTTP step sends and receives files
+- [x] A file column in tables
+- [x] A Files screen in the project
+- [x] Guide, example, browser test
+
+**Decisions**
+
+- Data has a reference and never the content, so a file fits in any JSON: an execution, a row, a
+  message. The id is what counts, and the rest is written again from the database.
+- The content is in PostgreSQL, in pieces of 256 KB. One backup has everything, a file goes away with
+  its project, and no code opens a path. The cost is a larger database, so each project has a limit.
+- No setting of where to keep the files. An S3 would be a second way.
+- A file stays while something has it. Nobody chooses for how long: it follows the history and the rows.
+- The address to share is a random token in the database and not a signature, so **Stop** works at once.
+  Only the pages without login use a signed key, because they show many files.
+- `{{input.photo.link}}` creates the address by itself. A step of its own to share a file would be
+  one more thing to learn.
+- A webhook with a form needs the secret in the header. We read the form
+  only after we know who sends it.
+- A CSV has only the names of the files, and cannot bring them back.
+
+**Learned**
+
+- The type that a browser says is only a suggestion. The first bytes say what a file is, and only
+  images and PDF files open in the browser.
+- The input of a file must stay in the page while the files go up. When it left the page at the limit
+  of files, the upload stopped without an error.
+- An upload does not come as an event, so the check of the policy by event does not see it.
+- Files that arrive before the person sends the form need an owner and an end: they count in the space
+  of the project, and go away after an hour.
+- A message with only files has an empty text, and the Start step refuses that. Its text is the names
+  of the files.
 
 ## 5. Knowledge base
 

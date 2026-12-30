@@ -12,6 +12,10 @@ defmodule BlackboexWeb.Components.Interfaces.ResultView do
 
   attr :output, :any, required: true
 
+  attr :file_path, :any,
+    default: nil,
+    doc: "the address of a file, by its reference"
+
   @spec result_view(map()) :: Phoenix.LiveView.Rendered.t()
   def result_view(%{output: output} = assigns) when output in [nil, "", %{}, []] do
     ~H"""
@@ -24,7 +28,7 @@ defmodule BlackboexWeb.Components.Interfaces.ResultView do
 
     ~H"""
     <.markdown :if={@text} content={@text} class="chat-markdown text-sm leading-relaxed" />
-    <.data_view :if={!@text} data={@output} />
+    <.data_view :if={!@text} data={@output} file_path={@file_path} />
     """
   end
 end

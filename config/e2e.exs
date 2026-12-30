@@ -45,4 +45,6 @@ config :opentelemetry, traces_exporter: :none
 
 config :blackboex, Blackboex.Playgrounds.Http, base_url: "http://localhost:4003"
 
+config :blackboex, Blackboex.Files, base_url: "http://localhost:4003"
+
 config :blackboex_web, dev_routes: true

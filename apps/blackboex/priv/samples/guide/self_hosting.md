@@ -26,6 +26,15 @@ Without email, you share invitations as links.
 | `MAIL_FROM` | Who the messages come from |
 | `SMTP_TLS` | `false` only for a server on a private network without TLS |
 
+### Files
+
+The [files]({{page:files}}) are in the database, with everything else.
+
+| Setting | What it does |
+|---|---|
+| `MAX_FILE_MB` | The size of one file, by default 25 |
+| `MAX_PROJECT_FILES_MB` | The space for all the files of a project, by default 5000 |
+
 ### Secrets and the rest
 
 | Setting | What it does |
@@ -46,7 +55,7 @@ The database updates when the server starts, and so do this guide and the exampl
 
 ## Back up
 
-Save the two: the database, and the secrets. Without `CLOAK_KEY`, nobody can read the keys and the env vars in the backup.
+Save the two: the database, which has the files too, and the secrets. Without `CLOAK_KEY`, nobody can read the keys and the env vars in the backup.
 
 ```bash
 docker compose exec db pg_dump -U blackboex blackboex > blackboex.sql

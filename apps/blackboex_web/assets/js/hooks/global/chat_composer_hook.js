@@ -20,7 +20,8 @@ const ChatComposer = {
       if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
       event.preventDefault();
       const button = this.el.querySelector("button[type=submit]");
-      if (!button.disabled && this.field.value.trim() !== "") {
+      const files = this.el.querySelector("[data-role=chosen-file]");
+      if (!button.disabled && (files || this.field.value.trim() !== "")) {
         this.el.requestSubmit();
       }
     });

@@ -18,7 +18,7 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder do
 
   # Re-export constants so callers that do `import SchemaBuilder` still work.
   @doc false
-  defdelegate type_options, to: FieldComponents
+  defdelegate type_options(initial_value?), to: FieldComponents
 
   @doc false
   defdelegate item_type_options, to: FieldComponents

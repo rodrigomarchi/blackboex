@@ -7,14 +7,14 @@ defmodule BlackboexWeb.ShowcaseLiveTest do
 
   # The routes exist only in development, so the page is rendered without them
   defp show(section) do
-    {:noreply, socket} =
-      ShowcaseLive.handle_params(%{"section" => section}, "", %Phoenix.LiveView.Socket{})
+    {:ok, socket} = ShowcaseLive.mount(%{}, %{}, %Phoenix.LiveView.Socket{})
+    {:noreply, socket} = ShowcaseLive.handle_params(%{"section" => section}, "", socket)
 
     socket
   end
 
   defp html(socket) do
-    socket.assigns |> Map.put(:show_modal, false) |> ShowcaseLive.render() |> rendered_to_string()
+    socket.assigns |> ShowcaseLive.render() |> rendered_to_string()
   end
 
   test "each section in the sidebar opens" do

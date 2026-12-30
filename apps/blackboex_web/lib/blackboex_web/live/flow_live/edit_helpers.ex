@@ -332,7 +332,7 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
   @spec update_field_constraint(map(), String.t(), any()) :: map()
   def update_field_constraint(field, prop, value) do
     constraints = field["constraints"] || %{}
-    parsed = parse_constraint_value(prop, value)
+    parsed = parse_constraint_value(prop, value, constraints[prop])
 
     constraints =
       if parsed == nil or parsed == "" do
@@ -388,6 +388,15 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
 
   defp parse_field_prop(_prop, value, _field), do: value
 
+  # Each kind of file turns on and off
+  defp parse_constraint_value("kinds", kind, before) do
+    before = before || []
+    kinds = if kind in before, do: List.delete(before, kind), else: before ++ [kind]
+    if kinds != [], do: kinds
+  end
+
+  defp parse_constraint_value(prop, value, _before), do: parse_constraint_value(prop, value)
+
   defp parse_constraint_value(prop, value)
        when prop in ~w(min_length max_length min_items max_items) do
     case Integer.parse(value) do
@@ -415,7 +424,8 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
   defp default_constraints("array"), do: %{"item_type" => "string"}
   defp default_constraints(_), do: %{}
 
-  defp maybe_remove_fields(field, type) when type in ~w(string integer float boolean array) do
+  defp maybe_remove_fields(field, type)
+       when type in ~w(string integer float boolean array file) do
     Map.delete(field, "fields")
   end
 

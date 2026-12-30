@@ -51,6 +51,7 @@ defmodule Blackboex.Tables.Csv do
   end
 
   defp text(nil), do: ""
+  defp text(%{"file_id" => _id, "name" => name}), do: text(name)
   defp text(value) when is_map(value) or is_list(value), do: Jason.encode!(value)
   defp text(value) when not is_binary(value), do: to_string(value)
   defp text(value), do: if(value =~ @formula, do: "'" <> value, else: value)

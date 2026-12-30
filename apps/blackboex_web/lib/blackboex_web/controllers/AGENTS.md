@@ -60,6 +60,18 @@ deleted or the person cannot see it.
 
 ---
 
+### `BlackboexWeb.FileController`
+
+Opens and downloads files. Only images and PDF files open in the browser. Any other is a download,
+so a page inside a file never runs here. An address that is wrong or old is a 404.
+
+| Action | Method | Path | Auth |
+|--------|--------|------|------|
+| `show/2` | GET | `/files/:id` | Who can enter the project, or a `key` from `FileAccess.signed_path/2` (public forms and chats, one or two days) |
+| `shared/2` | GET | `/d/:token` | None: somebody shared it, until a date (`Files.share/2`) |
+
+---
+
 ### `BlackboexWeb.TableController`
 
 **File:** `controllers/table_controller.ex`

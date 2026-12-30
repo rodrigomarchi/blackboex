@@ -28,9 +28,11 @@ defmodule BlackboexWeb.FlowLive.Edit do
   alias Blackboex.Tables
   alias BlackboexWeb.Components.FlowEditor.TableProperties
   alias BlackboexWeb.Components.Tables.FilterRows
+  alias BlackboexWeb.FileUploads
   alias BlackboexWeb.FlowLive.Debug
   alias BlackboexWeb.FlowLive.EditHelpers
   alias BlackboexWeb.FlowLive.ExecutionGraphMerger
+  alias BlackboexWeb.FlowLive.RunFiles
   alias BlackboexWeb.Helpers.AgentChat
 
   import BlackboexWeb.Components.Editor.ArtifactReviewBar
@@ -97,6 +99,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
            json_preview: "",
            show_run_drawer: false,
            run_input: "{}",
+           run_fields: [],
            run_error: nil,
            running: false,
            run_task_ref: nil,
@@ -170,9 +173,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
       case FlowExecutions.get_execution_for_org(org.id, exec_id) do
         %{flow_id: flow_id} = execution when flow_id == socket.assigns.flow.id ->
-          sorted = (execution.node_executions || []) |> Enum.sort_by(& &1.inserted_at)
-          execution = %{execution | node_executions: sorted}
-          node_map = Enum.map(sorted, &node_execution_to_map/1)
+          node_map = Enum.map(execution.node_executions, &node_execution_to_map/1)
 
           execution_io = %{
             input: execution.input,
@@ -568,6 +569,24 @@ defmodule BlackboexWeb.FlowLive.Edit do
   def handle_event("toggle_tool_action", %{"id" => id, "value" => action}, socket),
     do: change_field(socket, "tools", &EditHelpers.toggle_tool_action(&1, id, action))
 
+  # ── Form that an HTTP node sends ─────────────────────────────────────────
+
+  @impl true
+  def handle_event("add_body_part", _params, socket),
+    do: change_field(socket, "body_parts", &((&1 || []) ++ [%{"name" => "", "value" => ""}]))
+
+  @impl true
+  def handle_event("remove_body_part", %{"index" => index}, socket),
+    do: change_field(socket, "body_parts", &List.delete_at(&1 || [], String.to_integer(index)))
+
+  @impl true
+  def handle_event("body_parts", %{"parts" => parts}, socket) do
+    change_field(socket, "body_parts", fn before ->
+      for {part, index} <- Enum.with_index(before || []),
+          do: Map.merge(part, Map.take(parts["#{index}"] || %{}, ["name", "value"]))
+    end)
+  end
+
   # ── Table node ───────────────────────────────────────────────────────────
 
   @impl true
@@ -688,9 +707,14 @@ defmodule BlackboexWeb.FlowLive.Edit do
   def handle_event("open_run_drawer", _params, socket) do
     example = SampleInput.generate(socket.assigns.flow)
     run_input = if example == %{}, do: "{}", else: Jason.encode!(example, pretty: true)
+    fields = Interfaces.file_fields(socket.assigns.flow)
 
     {:noreply,
-     assign(socket,
+     socket
+     |> FileUploads.clear_fields(socket.assigns.run_fields)
+     |> FileUploads.allow_fields(fields, socket.assigns.flow.project_id)
+     |> assign(
+       run_fields: fields,
        show_run_drawer: true,
        show_executions_drawer: false,
        run_error: nil,
@@ -709,12 +733,27 @@ defmodule BlackboexWeb.FlowLive.Edit do
   end
 
   @impl true
+  def handle_event("choose_file", _params, socket),
+    do: {:noreply, assign(socket, run_error: nil)}
+
+  @impl true
+  def handle_event("cancel_file", params, socket),
+    do: {:noreply, FileUploads.cancel(socket, params)}
+
+  @impl true
   def handle_event("execute_test_run", _params, socket) do
     flow = socket.assigns.flow
 
     case Jason.decode(socket.assigns.run_input) do
       {:ok, input} when is_map(input) ->
-        {:noreply, Debug.execute(socket, fn -> FlowExecutor.execute_sync(flow, input) end)}
+        case RunFiles.add(socket, input) do
+          {:ok, input} ->
+            socket = FileUploads.clear_fields(socket, socket.assigns.run_fields)
+            {:noreply, Debug.execute(socket, fn -> FlowExecutor.execute_sync(flow, input) end)}
+
+          {:error, error} ->
+            {:noreply, assign(socket, run_error: error)}
+        end
 
       {:ok, _} ->
         {:noreply, assign(socket, run_error: "Input must be a JSON object")}
@@ -1502,6 +1541,8 @@ defmodule BlackboexWeb.FlowLive.Edit do
           run_input={@run_input}
           running={@running}
           run_error={@run_error}
+          fields={@run_fields}
+          uploads={assigns[:uploads] || %{}}
         />
 
         <%!-- Flow Agent chat drawer (right of canvas) --%>

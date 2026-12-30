@@ -17,13 +17,14 @@ Choose **New table**, and start from one of the suggestions or from your own col
 | `date` | A day |
 | `datetime` | A day and a time, in UTC |
 | `choice` | One of the options that you write |
+| `file` | A photo, a PDF or another [file]({{page:files}}) |
 | `json` | Anything with a structure |
 
 A column can be required, and can refuse repeated values. You can change the columns later. When a row does not fit the change, nothing changes and you see how many rows are the problem.
 
 ## Work with rows
 
-Search in every column, filter with **Add condition**, and edit a row with a click. **Import** reads a CSV file, all or nothing, and **Export** writes one.
+Search in every column, filter with **Add condition**, and edit a row with a click. **Import** reads a CSV file, all or nothing, and **Export** writes one. A CSV has only the names of the files, so a table with a file that is required cannot be filled by **Import**.
 
 ## Who uses it
 

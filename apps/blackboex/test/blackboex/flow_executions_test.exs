@@ -1,9 +1,11 @@
 defmodule Blackboex.FlowExecutionsTest do
   use Blackboex.DataCase, async: true
 
+  alias Blackboex.Files
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutions.FlowExecution
   alias Blackboex.FlowExecutions.NodeExecution
+  alias Blackboex.Projects.Project
 
   setup [:create_user_and_org, :create_flow]
 
@@ -26,6 +28,21 @@ defmodule Blackboex.FlowExecutionsTest do
   end
 
   describe "get_execution/1" do
+    test "has its nodes in the order they started", %{flow: flow} do
+      execution = flow_execution_fixture(%{flow: flow})
+
+      # The parts of these dates are in another order than the dates
+      for {id, time} <- [n2: ~U[2027-01-01 00:00:00.000005Z], n1: ~U[2026-12-31 23:59:59.900000Z]] do
+        %{flow_execution: execution, node_id: "#{id}"}
+        |> node_execution_fixture()
+        |> Ecto.Changeset.change(inserted_at: time)
+        |> Repo.update!()
+      end
+
+      nodes = FlowExecutions.get_execution(execution.id).node_executions
+      assert Enum.map(nodes, & &1.node_id) == ["n1", "n2"]
+    end
+
     test "returns execution with preloaded node_executions", %{flow: flow} do
       {:ok, exec} = FlowExecutions.create_execution(flow)
 
@@ -234,6 +251,28 @@ defmodule Blackboex.FlowExecutionsTest do
       assert node_exec.id
       assert node_exec.node_id == "n1"
       assert node_exec.node_type == "http_request"
+    end
+  end
+
+  describe "files" do
+    test "the ones of the input and of the results stay with the execution", %{flow: flow} do
+      project = Repo.get!(Project, flow.project_id)
+
+      [one, two] =
+        for name <- ["a.txt", "b.txt"], do: file_fixture(%{project: project, name: name})
+
+      input = %{"doc" => %{Files.reference(one) | "type" => "image/png"}}
+      {:ok, execution} = FlowExecutions.create_execution(flow, input)
+      assert execution.input["doc"]["type"] == "text/plain"
+      assert %{executions: [%{id: id}]} = Files.uses(one)
+      assert id == execution.id
+
+      node = FlowExecutions.start_node_execution(execution.id, "n1", "http_request")
+
+      {:ok, _node} =
+        FlowExecutions.complete_node_execution(node, %{"body" => Files.reference(two)}, 1)
+
+      assert %{executions: [%{id: ^id}]} = Files.uses(two)
     end
   end
 end

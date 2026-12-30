@@ -5,6 +5,9 @@ defmodule BlackboexWeb.FlowWebhookController do
   Starting a flow needs its secret, sent or used to sign the body (`Blackboex.Flows.Webhook`).
   The addresses of an execution have an id that nobody can guess, and need nothing else: the
   flow gives them to whoever continues it.
+
+  The body is JSON, or a form with files (`multipart/form-data`). A form has no signature that we can
+  check, because we read it only after we know who sends it, so it needs the secret.
   """
 
   use BlackboexWeb, :controller
@@ -12,6 +15,7 @@ defmodule BlackboexWeb.FlowWebhookController do
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutor
   alias Blackboex.Flows
+  alias BlackboexWeb.MultipartForm
   alias BlackboexWeb.Plugs.CacheBodyReader
   alias BlackboexWeb.Plugs.RateLimiter
 
@@ -24,10 +28,14 @@ defmodule BlackboexWeb.FlowWebhookController do
     with {:ok, flow} <- fetch_flow(params),
          :ok <- check_secret(conn, flow, headers),
          :ok <- RateLimiter.check_flow_rate(flow.id),
-         %{status: "active"} <- flow do
+         %{status: "active"} <- flow,
+         {:ok, input, conn} <- input(conn, flow) do
       request = Flows.webhook_request(conn.method, headers, conn.query_params)
-      start(conn, flow, %{shared_state: %{"request" => request}})
+      start(conn, flow, input, %{shared_state: %{"request" => request}})
     else
+      {:error, problem} when is_binary(problem) ->
+        conn |> put_status(422) |> json(%{error: problem})
+
       {:error, :not_found} ->
         not_found(conn)
 
@@ -45,19 +53,32 @@ defmodule BlackboexWeb.FlowWebhookController do
     end
   end
 
+  defp input(conn, flow) do
+    if MultipartForm.form?(conn) do
+      with {:ok, form, conn} <- MultipartForm.read(conn),
+           {:ok, input} <- Flows.webhook_form(flow, form),
+           do: {:ok, input, conn}
+    else
+      {:ok, conn.body_params, conn}
+    end
+  end
+
   defp check_secret(conn, flow, headers) do
+    headers =
+      if MultipartForm.form?(conn), do: Map.take(headers, ["authorization"]), else: headers
+
     if Flows.webhook_allowed?(flow, headers, CacheBodyReader.get_raw_body(conn)),
       do: :ok,
       else: {:error, :not_allowed}
   end
 
-  defp start(conn, flow, origin) do
+  defp start(conn, flow, input, origin) do
     case get_execution_mode(flow) do
       "async" ->
-        execute_async(conn, flow, origin)
+        execute_async(conn, flow, input, origin)
 
       _sync ->
-        render_outcome(conn, flow, FlowExecutor.execute_sync(flow, conn.body_params, origin))
+        render_outcome(conn, flow, FlowExecutor.execute_sync(flow, input, origin))
     end
   end
 
@@ -86,8 +107,8 @@ defmodule BlackboexWeb.FlowWebhookController do
   defp render_outcome(conn, _flow, {:error, %{error: _} = error}),
     do: conn |> put_status(422) |> json(error)
 
-  defp execute_async(conn, flow, origin) do
-    case FlowExecutor.execute_async(flow, conn.body_params, origin) do
+  defp execute_async(conn, flow, input, origin) do
+    case FlowExecutor.execute_async(flow, input, origin) do
       {:ok, %{execution_id: exec_id}} ->
         conn
         |> put_status(202)
@@ -118,8 +139,9 @@ defmodule BlackboexWeb.FlowWebhookController do
     with {:ok, flow} <- fetch_flow(params),
          {:ok, execution_id} <- Ecto.UUID.cast(execution_id),
          execution when not is_nil(execution) <-
-           FlowExecutions.get_execution_for_flow(flow.id, execution_id) do
-      case FlowExecutor.resume(execution.id, event_type, conn.body_params) do
+           FlowExecutions.get_execution_for_flow(flow.id, execution_id),
+         {:ok, input, conn} <- input(conn, flow) do
+      case FlowExecutor.resume(execution.id, event_type, input) do
         {:error, :not_waiting} ->
           conn |> put_status(404) |> json(%{error: "no halted execution found for this event"})
 
@@ -127,7 +149,11 @@ defmodule BlackboexWeb.FlowWebhookController do
           render_outcome(conn, flow, outcome)
       end
     else
-      _not_found -> not_found(conn)
+      {:error, problem} when is_binary(problem) ->
+        conn |> put_status(422) |> json(%{error: problem})
+
+      _not_found ->
+        not_found(conn)
     end
   end
 

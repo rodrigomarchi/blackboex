@@ -199,6 +199,24 @@ defmodule Blackboex.Policy do
     end
   end
 
+  object :file do
+    action :create do
+      allow project_role: :editor
+    end
+
+    action :read do
+      allow project_role: :viewer
+    end
+
+    action :update do
+      allow project_role: :editor
+    end
+
+    action :delete do
+      allow project_role: :editor
+    end
+  end
+
   object :playground do
     action :create do
       allow project_role: :editor

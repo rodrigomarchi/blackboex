@@ -27,6 +27,7 @@ defmodule Blackboex.Samples.Flow do
     Blackboex.Samples.FlowTemplates.WebhookIdempotent,
     Blackboex.Samples.FlowTemplates.AbandonedCartRecovery,
     Blackboex.Samples.FlowTemplates.SupportAssistant,
+    Blackboex.Samples.FlowTemplates.InvoiceReader,
     Blackboex.Samples.FlowTemplates.ApprovalWithTimeout,
     Blackboex.Samples.FlowTemplates.SagaCompensation,
     Blackboex.Samples.FlowTemplates.NotificationFanout,

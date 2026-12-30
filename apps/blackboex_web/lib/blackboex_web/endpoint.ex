@@ -48,9 +48,10 @@ defmodule BlackboexWeb.Endpoint do
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
 
   plug Plug.Parsers,
-    parsers: [:urlencoded, {:multipart, length: 1_000_000, file_length: 1_000_000}, :json],
+    parsers: [:urlencoded, BlackboexWeb.Plugs.MultipartParser, :json],
     pass: ["*/*"],
     length: 1_000_000,
+    file_length: 1_000_000,
     body_reader: {BlackboexWeb.Plugs.CacheBodyReader, :read_body, []},
     json_decoder: Phoenix.json_library()
 

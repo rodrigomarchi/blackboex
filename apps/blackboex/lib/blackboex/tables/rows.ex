@@ -8,6 +8,7 @@ defmodule Blackboex.Tables.Rows do
 
   import Ecto.Query, only: [limit: 2, lock: 2, offset: 2]
 
+  alias Blackboex.Files
   alias Blackboex.FlowExecutions.Json
   alias Blackboex.Repo
   alias Blackboex.Tables.Column
@@ -155,9 +156,28 @@ defmodule Blackboex.Tables.Rows do
 
   defp save(table, row, data) do
     with {:ok, data} <- cast(table, data),
-         :ok <- check_unique(table, row, data) do
-      row |> Ecto.Changeset.change(data: data) |> Repo.insert_or_update()
+         data = Files.resolve(table.project_id, data),
+         :ok <- check_files(table, data),
+         :ok <- check_unique(table, row, data),
+         {:ok, row} <- row |> Ecto.Changeset.change(data: data) |> Repo.insert_or_update() do
+      if with_files?(table), do: Files.use_in_row(table.project_id, row)
+      {:ok, row}
     end
+  end
+
+  @doc "Whether a row of the table can have files."
+  @spec with_files?(DataTable.t()) :: boolean()
+  def with_files?(table), do: Enum.any?(table.columns, &(&1.type in ~w(file json)))
+
+  # Data of another system can also have a `file_id`, but not in a column of files
+  defp check_files(table, data) do
+    missing =
+      for %{type: "file", name: name} <- table.columns,
+          Files.missing(table.project_id, data[name]) != [],
+          into: %{},
+          do: {name, "is not a file of this project"}
+
+    if missing == %{}, do: :ok, else: {:error, missing}
   end
 
   defp save_next(table, data, index) do

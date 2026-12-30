@@ -3,10 +3,16 @@ defmodule Blackboex.FlowExecutor.Template do
   Text with values of the flow: `{{input.customer.email}}`, `{{state.total}}` or all of it,
   `{{input}}`. A list takes a position: `{{input.items.0.name}}`.
 
+  A file has `name`, `type`, `size` and also `link`, an address where anyone can download it for
+  7 days: `{{input.invoice.link}}`.
+
   Objects and lists become JSON. A value that does not exist becomes an empty text.
   """
 
+  alias Blackboex.Files
   alias Blackboex.FlowExecutor.Node
+
+  @link_days 7
 
   @placeholder ~r/\{\{\s*(input|state)((?:\.[\w-]+)*)\s*\}\}/
 
@@ -14,12 +20,17 @@ defmodule Blackboex.FlowExecutor.Template do
 
   @doc "Fills the text. `fun` receives each value before it goes in, for example to encode it."
   @spec render(String.t(), Node.arguments(), (String.t() -> String.t())) :: String.t()
-  def render(template, %{input: input, state: state}, fun \\ &Function.identity/1) do
-    scopes = %{"input" => input, "state" => state}
-
+  def render(template, arguments, fun \\ &Function.identity/1) do
     Regex.replace(@placeholder, template, fn _all, scope, path ->
-      scopes[scope] |> read(path) |> text() |> fun.()
+      arguments |> read(scope, path) |> text() |> fun.()
     end)
+  end
+
+  @doc "The values of all the placeholders, as they are."
+  @spec values(String.t(), Node.arguments()) :: [term()]
+  def values(template, arguments) do
+    for [_all, scope, path] <- Regex.scan(@placeholder, template),
+        do: read(arguments, scope, path)
   end
 
   @doc """
@@ -27,16 +38,30 @@ defmodule Blackboex.FlowExecutor.Template do
   still a number.
   """
   @spec value(term(), Node.arguments()) :: term()
-  def value(template, %{input: input, state: state} = arguments) when is_binary(template) do
+  def value(template, arguments) when is_binary(template) do
     case Regex.run(@only_placeholder, template) do
-      [_all, scope, path] -> read(%{"input" => input, "state" => state}[scope], path)
+      [_all, scope, path] -> read(arguments, scope, path)
       nil -> render(template, arguments)
     end
   end
 
   def value(value, _arguments), do: value
 
-  defp read(scope, path), do: path |> String.split(".", trim: true) |> Enum.reduce(scope, &get/2)
+  defp read(arguments, scope, path) do
+    keys = String.split(path, ".", trim: true)
+    data = if scope == "input", do: arguments.input, else: arguments.state
+    Enum.reduce(keys, data, &get(&1, &2, arguments[:project_id]))
+  end
+
+  defp get("link", %{"file_id" => id} = map, project_id)
+       when project_id != nil and not is_map_key(map, "link") do
+    with %{} = file <- Files.get(project_id, id) do
+      {_file, address} = Files.share(file, @link_days)
+      address
+    end
+  end
+
+  defp get(key, data, _project_id), do: get(key, data)
 
   defp get(key, %{} = map), do: Map.get(map, key)
 

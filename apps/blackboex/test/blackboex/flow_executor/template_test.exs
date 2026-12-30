@@ -1,8 +1,9 @@
 defmodule Blackboex.FlowExecutor.TemplateTest do
-  use ExUnit.Case, async: true
+  use Blackboex.DataCase, async: true
 
   @moduletag :unit
 
+  alias Blackboex.Files
   alias Blackboex.FlowExecutor.Template
 
   @arguments %{
@@ -42,5 +43,31 @@ defmodule Blackboex.FlowExecutor.TemplateTest do
 
   test "the function receives each value" do
     assert Template.render("/{{input.customer.name}}", @arguments, &String.upcase/1) == "/ANA"
+  end
+
+  describe "files" do
+    test "link is an address that anyone can open for some days" do
+      file = file_fixture()
+      input = %{"doc" => Files.reference(file)}
+      arguments = %{input: input, state: %{}, project_id: file.project_id}
+
+      link = Template.render("{{input.doc.link}}", arguments)
+      token = link |> String.split("/d/") |> List.last()
+      assert Files.get_shared(token).id == file.id
+      # The same address again, so what somebody already sent works
+      assert Template.render("{{input.doc.link}}", arguments) == link
+
+      assert Template.render("{{input.doc.link}}", %{arguments | project_id: project_fixture().id}) ==
+               ""
+
+      # Data of another system can have its own link
+      other = %{input: %{"file_id" => "x", "link" => "there"}, state: %{}, project_id: "x"}
+      assert Template.render("{{input.link}}", other) == "there"
+    end
+
+    test "values/2 gives what the placeholders have" do
+      arguments = %{input: %{"a" => %{"b" => 1}}, state: %{"c" => [2]}}
+      assert Template.values("{{input.a}} and {{state.c}}", arguments) == [%{"b" => 1}, [2]]
+    end
   end
 end

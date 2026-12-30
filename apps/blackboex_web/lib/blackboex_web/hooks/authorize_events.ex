@@ -85,6 +85,12 @@ defmodule BlackboexWeb.Hooks.AuthorizeEvents do
       "delete" => :flow_update
     },
     BlackboexWeb.InterfaceLive.Edit => Map.from_keys(~w(save publish unpublish), :flow_update),
+    BlackboexWeb.FileLive.Index => %{
+      "share" => :file_update,
+      "stop_sharing" => :file_update,
+      "keep" => :file_update,
+      "delete_file" => :file_delete
+    },
     BlackboexWeb.TableLive.Index => %{"delete_table" => :table_delete},
     BlackboexWeb.TableLive.Edit => %{"save" => :table_update},
     BlackboexWeb.TableLive.Show => Map.from_keys(~w(save_row delete_row import), :table_update)

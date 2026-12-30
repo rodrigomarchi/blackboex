@@ -38,7 +38,10 @@ defmodule Blackboex.FlowAgent.Prompts do
 
   - start: execution_mode ("sync"|"async"), timeout (ms), payload_schema [],
     state_schema []. Schemas are lists of {name, type, required, constraints,
-    initial_value}. Type ∈ {string, integer, float, boolean, array, object}.
+    initial_value}. Type ∈ {string, integer, float, boolean, array, object, file}. A file is only
+    in payload_schema, with constraints {"kinds": ["image", "pdf", "document"]} to accept only
+    some. For many files, an array with item_type "file". The value is a reference:
+    {"file_id", "name", "type", "size"}. {{input.photo.link}} is an address to download it.
 
   - elixir_code: code (Elixir string that returns tuple {output, new_state}).
     Optional timeout via timeout_ms.
@@ -49,7 +52,10 @@ defmodule Blackboex.FlowAgent.Prompts do
   - end: response_schema [], response_mapping [{response_field, state_variable}].
 
   - http_request: method ("GET"|"POST"|"PUT"|"PATCH"|"DELETE"),
-    url (accepts {{state.X}} and {{input.X}}), headers (map), body_template (string),
+    url (accepts {{state.X}} and {{input.X}}), headers (map), body_type ("text" with
+    body_template (string) | "file" with body_file ("{{input.photo}}") | "form" with body_parts
+    [{name, value}], where a value can be a file). An answer that is an image, a PDF or another
+    file becomes a file, whose reference is in body.
     timeout_ms, max_retries, expected_status [], auth_type, auth_config.
 
   - delay: duration_ms, max_duration_ms.
@@ -68,6 +74,7 @@ defmodule Blackboex.FlowAgent.Prompts do
     only "find" by default; allow no more than the task needs). The answer is the output (a string, or an object with the fields) and
     state[state_key]. Never invent the id of a tool: without one, leave tools empty and say in
     the summary that the user chooses them in the Tools tab.
+    The model also reads the files of the input: images, PDF files and texts.
     To read, classify, extract, write or decide with language, use this node, not http_request.
 
   - approval: a person of the team decides on the Approvals page. title and message (strings,

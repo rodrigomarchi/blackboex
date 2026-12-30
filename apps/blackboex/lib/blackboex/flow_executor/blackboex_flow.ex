@@ -281,7 +281,9 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
     with :ok <- validate_required_string(data, "url", id),
          :ok <- validate_http_method(data, id),
          :ok <- validate_optional_map(data, "headers", id),
+         :ok <- validate_optional_enum(data, "body_type", ~w(text file form), id),
          :ok <- validate_optional_string(data, "body_template", id),
+         :ok <- validate_body(data, id),
          :ok <- validate_optional_positive_integer(data, "timeout_ms", id),
          :ok <- validate_optional_non_negative_integer(data, "max_retries", id),
          :ok <- validate_optional_enum(data, "auth_type", ~w(none bearer basic api_key), id),
@@ -564,6 +566,23 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
       _ -> {:error, "node #{node_id}: #{key} must be an integer between 1 and 100"}
     end
   end
+
+  # The editor hides the body of a GET, and nothing sends it
+  defp validate_body(%{"method" => "GET"}, _id), do: :ok
+
+  defp validate_body(%{"body_type" => "file"} = data, id),
+    do: validate_required_string(data, "body_file", id)
+
+  defp validate_body(%{"body_type" => "form"} = data, id) do
+    parts = data["body_parts"]
+    part? = &match?(%{"name" => <<_, _::binary>>, "value" => value} when is_binary(value), &1)
+
+    if is_list(parts) and parts != [] and Enum.all?(parts, part?),
+      do: :ok,
+      else: {:error, "node #{id}: the form needs at least one field, each with a name"}
+  end
+
+  defp validate_body(_data, _id), do: :ok
 
   defp validate_http_method(data, node_id) do
     valid_methods = ~w(GET POST PUT PATCH DELETE)

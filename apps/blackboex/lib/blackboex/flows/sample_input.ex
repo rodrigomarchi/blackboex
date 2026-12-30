@@ -40,9 +40,14 @@ defmodule Blackboex.Flows.SampleInput do
 
   defp generate_example(fields) when is_list(fields) do
     fields
-    |> Enum.filter(&match?(%{"name" => _}, &1))
+    |> Enum.filter(&(match?(%{"name" => _}, &1) and not file?(&1)))
     |> Map.new(fn field -> {field["name"], sample_value(field)} end)
   end
+
+  # Nobody can invent a file: the person chooses it
+  defp file?(%{"type" => "file"}), do: true
+  defp file?(%{"type" => "array", "constraints" => %{"item_type" => "file"}}), do: true
+  defp file?(_field), do: false
 
   defp sample_value(%{"type" => type} = field) do
     constraints = field["constraints"] || %{}

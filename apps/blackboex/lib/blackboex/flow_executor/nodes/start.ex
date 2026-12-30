@@ -12,6 +12,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Start do
 
   @behaviour Blackboex.FlowExecutor.Node
 
+  alias Blackboex.Files
   alias Blackboex.FlowExecutor.Node
   alias Blackboex.FlowExecutor.SchemaValidator
 
@@ -22,7 +23,8 @@ defmodule Blackboex.FlowExecutor.Nodes.Start do
     payload_schema = Keyword.get(options, :payload_schema)
     state_schema = Keyword.get(options, :state_schema)
 
-    with :ok <- validate_payload(payload, payload_schema) do
+    with :ok <- validate_payload(payload, payload_schema),
+         :ok <- check_files(payload, payload_schema, context) do
       {:ok, %{output: payload, state: state_schema |> build_state() |> put_request(context)}}
     end
   end
@@ -36,6 +38,18 @@ defmodule Blackboex.FlowExecutor.Nodes.Start do
       {:error, errors} -> {:error, format_errors(errors)}
     end
   end
+
+  defp check_files(payload, schema, context) do
+    case SchemaValidator.files(payload, schema) do
+      [] -> :ok
+      files -> context.project_id |> Files.missing(files) |> no_missing()
+    end
+  end
+
+  defp no_missing([]), do: :ok
+
+  defp no_missing([file | _more]),
+    do: {:error, "Payload validation failed: the file #{file["name"]} is not in this project"}
 
   defp put_request(state, %{request: %{} = request}), do: Map.put(state, "request", request)
   defp put_request(state, _context), do: state

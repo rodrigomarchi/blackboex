@@ -76,6 +76,11 @@ Readiness sub-checks:
 
 ---
 
+### `BlackboexWeb.Plugs.MultipartParser`
+
+The usual parser of forms with files, except in `/webhooks/flows`: it leaves those unread, and
+`BlackboexWeb.MultipartForm` reads them after the controller knows who sends them.
+
 ### `BlackboexWeb.Plugs.CacheBodyReader`
 
 **File:** `cache_body_reader.ex`
@@ -86,7 +91,7 @@ Readiness sub-checks:
 
 ```elixir
 plug Plug.Parsers,
-  parsers: [:urlencoded, :multipart, :json],
+  parsers: [:urlencoded, BlackboexWeb.Plugs.MultipartParser, :json],
   body_reader: {BlackboexWeb.Plugs.CacheBodyReader, :read_body, []},
   ...
 ```

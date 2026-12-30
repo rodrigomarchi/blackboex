@@ -5,6 +5,7 @@ defmodule BlackboexWeb.ShowcaseLive do
   import BlackboexWeb.Components.Modal
 
   alias BlackboexWeb.Showcase.Sections
+  alias BlackboexWeb.UploadToMemory
 
   @categories [
     foundation: "Foundation",
@@ -16,7 +17,11 @@ defmodule BlackboexWeb.ShowcaseLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    {:ok, assign(socket, section: "tokens", show_modal: false)}
+    {:ok,
+     socket
+     |> assign(section: "tokens", show_modal: false)
+     |> allow_upload(:files, accept: :any, max_entries: 5, writer: &UploadToMemory.writer/3)
+     |> allow_upload(:photo, accept: ~w(.png .jpg), writer: &UploadToMemory.writer/3)}
   end
 
   @impl true
@@ -39,6 +44,10 @@ defmodule BlackboexWeb.ShowcaseLive do
   @impl true
   def handle_event("open_modal", _, socket), do: {:noreply, assign(socket, show_modal: true)}
   def handle_event("close_modal", _, socket), do: {:noreply, assign(socket, show_modal: false)}
+
+  def handle_event("cancel_file", %{"upload" => upload, "ref" => ref}, socket),
+    do: {:noreply, cancel_upload(socket, if(upload == "photo", do: :photo, else: :files), ref)}
+
   def handle_event("noop", _, socket), do: {:noreply, socket}
   def handle_event(_, _, socket), do: {:noreply, socket}
 
@@ -117,6 +126,8 @@ defmodule BlackboexWeb.ShowcaseLive do
       {"form-section", "Form Section", :shared, Sections.FormSection},
       {"hint", "Hint", :shared, Sections.Hint},
       {"value-field", "Value Field", :shared, Sections.ValueField},
+      {"file-chip", "File Chip", :shared, Sections.FileChip},
+      {"file-drop", "File Drop", :shared, Sections.FileDrop},
       {"link-tabs", "Link Tabs", :shared, Sections.LinkTabs},
       {"filter-tabs", "Filter Tabs", :shared, Sections.FilterTabs},
       {"copy-link", "Copy Link", :shared, Sections.CopyLink},

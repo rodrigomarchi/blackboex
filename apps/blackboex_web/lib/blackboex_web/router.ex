@@ -64,6 +64,9 @@ defmodule BlackboexWeb.Router do
 
     get "/f/:token/log-in", PublicInterfaceController, :form
     get "/c/:token/log-in", PublicInterfaceController, :chat
+
+    get "/files/:id", FileController, :show
+    get "/d/:token", FileController, :shared
   end
 
   # Flow webhooks — public, no auth, no CSRF
@@ -198,6 +201,7 @@ defmodule BlackboexWeb.Router do
       live "/tables/new", TableLive.Edit, :new
       live "/tables/:id", TableLive.Show, :show
       live "/tables/:id/columns", TableLive.Edit, :edit
+      live "/files", FileLive.Index, :index
       live "/pages", PageLive.Index, :index
       live "/pages/:page_slug", PageLive.Show, :show
       live "/playgrounds", PlaygroundLive.Index, :index

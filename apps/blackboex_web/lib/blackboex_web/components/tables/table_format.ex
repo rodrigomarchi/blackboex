@@ -4,6 +4,7 @@ defmodule BlackboexWeb.Components.Tables.TableFormat do
 
   import BlackboexWeb.Components.Badge
   import BlackboexWeb.Components.Icon
+  import BlackboexWeb.Components.Shared.FileChip
 
   @types [
     {"text", "Text", "hero-bars-2", "text-accent-sky"},
@@ -13,11 +14,13 @@ defmodule BlackboexWeb.Components.Tables.TableFormat do
     {"date", "Date", "hero-calendar", "text-accent-rose"},
     {"datetime", "Date and time", "hero-clock", "text-accent-rose"},
     {"choice", "Choice", "hero-tag", "text-accent-violet"},
+    {"file", "File", "hero-paper-clip", "text-accent-emerald"},
     {"json", "JSON", "hero-code-bracket", "text-accent-orange"}
   ]
   # Only the forms have these
   @form_types [
     {"email", "Email", "hero-at-symbol", "text-accent-sky"},
+    {"files", "Files", "hero-paper-clip", "text-accent-emerald"},
     {"list", "List, one in each line", "hero-list-bullet", "text-accent-orange"}
   ]
   @by_type Map.new(@types ++ @form_types, fn {type, label, icon, color} ->
@@ -66,6 +69,7 @@ defmodule BlackboexWeb.Components.Tables.TableFormat do
   def operator_options("number"), do: @same ++ @numbers ++ @empty
   def operator_options(type) when type in ~w(date datetime), do: @same ++ @dates ++ @empty
   def operator_options("id"), do: [{"is", "eq"}]
+  def operator_options("file"), do: @empty
   def operator_options("json"), do: [{"contains", "contains"} | @empty]
   def operator_options(_boolean_or_choice), do: @same ++ @empty
 
@@ -130,6 +134,12 @@ defmodule BlackboexWeb.Components.Tables.TableFormat do
     assigns = assign(assigns, :color, choice_color(assigns.column.options, assigns.value))
     ~H|<.badge variant="status" class={@color}>{@value}</.badge>|
   end
+
+  def cell(%{value: %{"file_id" => _id}} = assigns),
+    do: ~H|<.file_chip file={@value} size="sm" class="max-w-56" />|
+
+  def cell(%{value: [%{"file_id" => _id} | _more]} = assigns),
+    do: ~H|<.file_chips files={@value} size="sm" class="flex-nowrap" />|
 
   def cell(%{column: %{type: "json"}} = assigns),
     do: ~H|<code class="font-mono text-xs text-muted-foreground">{Jason.encode!(@value)}</code>|

@@ -4,11 +4,14 @@ defmodule Blackboex.Interfaces.FormFields do
   person typed into the input of the flow.
   """
 
+  alias Blackboex.Files
+  alias Blackboex.Files.StoredFile
   alias Blackboex.FlowExecutor.SchemaValidator
   alias Blackboex.Interfaces.FormField
   alias Blackboex.Tables
 
   @text_types ~w(text long_text email date datetime)
+  @max_files 10
   @long_names ~r/message|description|comment|detail|reason|notes|feedback/
 
   @doc "The fields that the schema has now, with what was saved about each one."
@@ -26,7 +29,9 @@ defmodule Blackboex.Interfaces.FormFields do
           label: label(name),
           required: required,
           options: field["constraints"]["enum"] || [],
-          types: types
+          types: types,
+          kinds: field["constraints"]["kinds"] || [],
+          max_files: max_files(types, field["constraints"]["max_items"])
         },
         saved[name]
       )
@@ -34,8 +39,8 @@ defmodule Blackboex.Interfaces.FormFields do
   end
 
   @doc """
-  The input of the flow. `values` has what the person typed, by the name of the field. The
-  errors are in the words of the person who fills the form.
+  The input of the flow. `values` has what the person typed, by the name of the field. A field of
+  files only takes `%StoredFile{}`: what arrives from a browser never has one. The errors are in the words of the person who fills the form.
   """
   @spec build_input([map()] | nil, [FormField.t()], map()) ::
           {:ok, map()} | {:error, %{String.t() => String.t()}}
@@ -84,11 +89,18 @@ defmodule Blackboex.Interfaces.FormFields do
   defp types(%{"type" => number}) when number in ~w(integer float), do: ["number"]
   defp types(%{"type" => "boolean"}), do: ["boolean"]
 
+  defp types(%{"type" => "file"}), do: ["file"]
+  defp types(%{"type" => "array", "constraints" => %{"item_type" => "file"}}), do: ["files"]
+
   defp types(%{"type" => "array", "constraints" => %{"item_type" => item}})
        when item in ~w(string integer float),
        do: ["list"]
 
   defp types(_field), do: ["json"]
+
+  defp max_files(["file"], _max_items), do: 1
+  defp max_files(["files"], max_items), do: max_items || @max_files
+  defp max_files(_types, _max_items), do: 0
 
   defp default_type(%{"name" => name} = field, [_, _ | _]) do
     cond do
@@ -144,7 +156,18 @@ defmodule Blackboex.Interfaces.FormFields do
     end
   end
 
-  defp cast(_form_field, _field, value) when value in [nil, ""], do: {:ok, nil}
+  defp cast(_form_field, _field, value) when value in [nil, "", []], do: {:ok, nil}
+
+  defp cast(%{type: "file"}, _field, [%StoredFile{} = file]), do: {:ok, Files.reference(file)}
+
+  defp cast(%{type: "files", max_files: max}, _field, [%StoredFile{} | _more] = files) do
+    if length(files) > max,
+      do: {:error, "can have at most #{max} files"},
+      else: {:ok, Enum.map(files, &Files.reference/1)}
+  end
+
+  defp cast(%{type: type}, _field, _value) when type in ~w(file files),
+    do: {:error, "must be a file"}
 
   defp cast(%{type: "email"}, _field, value) do
     value = value |> to_string() |> String.trim()

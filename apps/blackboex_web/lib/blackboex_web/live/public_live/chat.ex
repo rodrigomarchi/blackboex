@@ -9,7 +9,11 @@ defmodule BlackboexWeb.PublicLive.Chat do
   import BlackboexWeb.Components.Interfaces.ChatView
   import BlackboexWeb.Components.Interfaces.PublicFrame
 
+  alias Blackboex.Files
+  alias Blackboex.Files.Upload
   alias Blackboex.Interfaces
+  alias BlackboexWeb.FileAccess
+  alias BlackboexWeb.FileUploads
   alias BlackboexWeb.PublicLive.Access
 
   @wait_ms 1_000
@@ -20,7 +24,9 @@ defmodule BlackboexWeb.PublicLive.Chat do
     user = Access.user(socket)
 
     {:ok,
-     assign(socket,
+     socket
+     |> allow_files(chat)
+     |> assign(
        page_title: Access.title(chat, user, "Chat"),
        chat: chat,
        user: user,
@@ -33,11 +39,35 @@ defmodule BlackboexWeb.PublicLive.Chat do
 
   @impl true
   def handle_event("send", %{"message" => text}, %{assigns: %{state: :open}} = socket)
-      when is_binary(text),
-      do: {:noreply, send_message(socket, text)}
+      when is_binary(text) do
+    case FileUploads.read(socket, :files) do
+      {:ok, uploads} -> {:noreply, send_message(socket, text, uploads)}
+      {:error, _problem} -> {:noreply, assign(socket, error: "Check the files first.")}
+    end
+  end
 
-  def handle_event("retry", _params, %{assigns: %{state: :open, turns: [_ | _]}} = socket),
-    do: {:noreply, send_message(socket, List.last(socket.assigns.turns).message)}
+  def handle_event("suggest", %{"message" => text}, %{assigns: %{state: :open}} = socket)
+      when is_binary(text),
+      do: {:noreply, send_message(socket, text, [])}
+
+  # The files of the last message are in the project already, and the new one gets its own
+  def handle_event("retry", _params, %{assigns: %{state: :open, turns: [_ | _]}} = socket) do
+    %{message: text, files: files} = List.last(socket.assigns.turns)
+    project_id = socket.assigns.chat.flow.project_id
+
+    uploads =
+      for %{"file_id" => id} <- files,
+          file = Files.get(project_id, id),
+          {:ok, content} <- [Files.read(file)],
+          do: %Upload{name: file.name, content: content}
+
+    {:noreply, send_message(socket, text, uploads)}
+  end
+
+  def handle_event("write", _params, socket), do: {:noreply, assign(socket, error: nil)}
+
+  def handle_event("cancel_file", params, socket),
+    do: {:noreply, FileUploads.cancel(socket, params)}
 
   def handle_event("new", _params, socket) do
     {:noreply,
@@ -57,7 +87,7 @@ defmodule BlackboexWeb.PublicLive.Chat do
     end
   end
 
-  def handle_event(event, _params, socket) when event in ~w(send retry resume),
+  def handle_event(event, _params, socket) when event in ~w(send suggest retry resume),
     do: {:noreply, socket}
 
   @impl true
@@ -85,6 +115,8 @@ defmodule BlackboexWeb.PublicLive.Chat do
           max_length={Interfaces.max_message_length()}
           closed={@state == :closed}
           error={@error}
+          upload={@chat.accept_files && @uploads.files}
+          file_path={&FileAccess.signed_path(&1, @chat.flow.project_id)}
           title_tag="h1"
         />
       </main>
@@ -95,10 +127,19 @@ defmodule BlackboexWeb.PublicLive.Chat do
 
   # ── Data ─────────────────────────────────────────────────────
 
-  defp send_message(%{assigns: assigns} = socket, text) do
-    case Interfaces.send_message(assigns.chat, assigns.conversation_id, text, assigns.user) do
+  defp allow_files(socket, nil), do: socket
+
+  defp allow_files(socket, chat) do
+    FileUploads.allow(socket, :files, chat.flow.project_id, max: Interfaces.max_message_files())
+  end
+
+  defp send_message(%{assigns: assigns} = socket, text, uploads) do
+    message = %{text: text, uploads: uploads}
+
+    case Interfaces.send_message(assigns.chat, assigns.conversation_id, message, assigns.user) do
       {:ok, id} ->
         socket
+        |> FileUploads.clear(:files)
         |> assign(conversation_id: id, error: nil)
         |> push_event("chat:conversation", %{id: id})
         |> load()
@@ -112,6 +153,12 @@ defmodule BlackboexWeb.PublicLive.Chat do
 
       {:error, :too_long} ->
         assign(socket, error: "Use at most #{Interfaces.max_message_length()} characters.")
+
+      {:error, :too_many_files} ->
+        assign(socket, error: "Send at most #{Interfaces.max_message_files()} files at a time.")
+
+      {:error, {:file, problem}} ->
+        assign(socket, error: "The file #{problem}.")
 
       {:error, :limit} ->
         assign(socket,

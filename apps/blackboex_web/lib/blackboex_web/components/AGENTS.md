@@ -76,6 +76,9 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | Previous and next, under a long list | `<.pager>` | `shared/pager.ex` |
 | Chooses the color of a page for people | `<.color_swatches>` | `shared/color_swatches.ex` |
 | A field for a value whose type comes from data: a column, or a field of a form | `<.value_field>`, `<.value_input>` | `shared/value_field.ex` |
+| A file inside a text, a row or a message | `<.file_chip>`, `<.file_chips>`, `<.file_picture>` | `shared/file_chip.ex` |
+| Where a person drops or chooses files | `<.file_drop>`, `<.chosen_files>` | `shared/file_drop.ex` |
+| One file of the project: its card, and its panel with what uses it | `<.file_card>`, `<.file_drawer>` | `files/file_card.ex`, `files/file_drawer.ex` |
 | How something ended: an icon, a title and what to do next | `<.outcome>` | `shared/outcome.ex` |
 | The lines that changed in a text | `<.text_diff>` | `shared/text_diff.ex` |
 | A card that is a link: a picture, a title and a line that says what comes next | `<.link_tile>` | `shared/link_tile.ex` |
@@ -894,7 +897,7 @@ Attrs (`*` required, `:` slot): `title*`, `icon`, `icon_class`, `icon_style`, `o
 Module: `BlackboexWeb.Components.Shared.ChoiceTiles`
 
 Tiles with an icon, to choose one of a few options that deserve a picture.
-Attrs (`*` required, `:` slot): `options*`, `selected*`, `event*`, `field*`, `label*`, `cols` (`"2"`, `"5"` or `"6"`).
+Attrs (`*` required, `:` slot): `options*`, `selected*`, `event*`, `field*`, `label*`, `cols` (`"2"`, `"3"`, `"5"` or `"6"`).
 
 ```heex
 <.choice_tiles
@@ -992,15 +995,47 @@ Attrs (`*` required, `:` slot): `tone`, `icon`, `class`, `rest`, `:inner_block*`
 Module: `BlackboexWeb.Components.Shared.ValueField`
 
 A field for a value whose type comes from data. Types: the ones of `Blackboex.Tables.Column`,
-and `email` and `list` (one in each line) for forms. `<.value_input>` is only the input.
-`ValueField.from_inputs/2` reads what a whole form sent.
-Attrs (`*` required, `:` slot): `id*`, `name*`, `type*`, `label*`, `value`, `options`, `required`, `help`, `error`, `pills` (few options as buttons), `:icon`.
+and `email`, `list` (one in each line) and `files` for forms. `<.value_input>` is only the input.
+`ValueField.from_inputs/2` reads what a whole form sent. `ValueField.errors_after_change/2` takes
+out the error of the field that just changed.
+Attrs (`*` required, `:` slot): `id*`, `name*`, `type*`, `label*`, `value`, `options`, `required`, `help`, `error`, `pills` (few options as buttons), `upload` (of a field of files, from `BlackboexWeb.FileUploads`), `on_remove` (event that clears the file that is saved), `:icon`.
 
 ```heex
 <.value_field id="f-name" name="f[name]" type="text" label="Name" required />
 <.value_field id="f-plan" name="f[plan]" type="choice" label="Plan" options={["Free", "Pro"]} />
 <.value_field id="f-since" name="f[since]" type="date" label="Since" help="The first order" />
 <.value_field id="f-age" name="f[age]" type="number" label="Age" value="x" error="must be a number" />
+```
+
+#### `<.file_chip>`
+
+Module: `BlackboexWeb.Components.Shared.FileChip`
+
+A file inside a text, a row or a message, from its reference (`Files.reference/1`). A click opens
+it, and an image shows itself. `<.file_chips>` has many, `<.file_picture>` is only the picture, and
+`kind_look/1` gives the name, the icon and the color of a kind.
+Attrs (`*` required): `file*`, `path` (function that receives the reference; by default the address
+for the people of the project), `size` (`"sm"`, `"md"`), `class`.
+
+```heex
+<.file_chip file={@file} size="sm" />
+<.file_chips files={@files} path={&FileAccess.signed_path(&1, @project_id)} />
+```
+
+#### `<.file_drop>`
+
+Module: `BlackboexWeb.Components.Shared.FileDrop`
+
+Where a person drops files or chooses them, inside a form with `phx-change`. It shows the chosen
+ones, their progress and what is wrong with each one. The event `cancel_file` goes to
+`FileUploads.cancel/2`. `<.chosen_files>` is only the list. The input always stays in the page,
+because the browser sends the files from it.
+Attrs (`*` required): `upload*` (from `BlackboexWeb.FileUploads.allow/4`), `hint`, `compact`, `invalid`.
+
+```heex
+<form id="add-files" phx-change="choose_file" phx-submit="choose_file">
+  <.file_drop upload={@uploads.files} />
+</form>
 ```
 
 #### `<.link_tabs>`

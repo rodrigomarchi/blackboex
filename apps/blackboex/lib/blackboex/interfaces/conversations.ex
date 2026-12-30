@@ -6,6 +6,8 @@ defmodule Blackboex.Interfaces.Conversations do
   """
 
   alias Blackboex.Accounts.User
+  alias Blackboex.Files
+  alias Blackboex.Files.Upload
   alias Blackboex.FlowExecutions.FlowExecution
   alias Blackboex.FlowExecutor.SchemaValidator
   alias Blackboex.Flows
@@ -20,10 +22,18 @@ defmodule Blackboex.Interfaces.Conversations do
   # What a person sees when they come back, and what the flow gets
   @max_turns 100
   @max_history 20
+  @max_files 5
+
+  @typedoc "What a person sends: a text, some files, or the two."
+  @type message :: %{text: String.t(), uploads: [Upload.t()]}
+
+  @type problem ::
+          :closed | :limit | :busy | :empty | :too_long | :too_many_files | {:file, String.t()}
 
   @type turn :: %{
           id: Ecto.UUID.t(),
           message: String.t(),
+          files: [Files.ref()],
           from: String.t() | nil,
           at: DateTime.t(),
           result: Result.t()
@@ -41,6 +51,9 @@ defmodule Blackboex.Interfaces.Conversations do
   @spec max_length() :: pos_integer()
   def max_length, do: @max_length
 
+  @spec max_files() :: pos_integer()
+  def max_files, do: @max_files
+
   @doc "Why a chat cannot use the flow, for its author. A chat only gives the message."
   @spec problem(Flow.t()) :: String.t() | nil
   def problem(flow) do
@@ -49,18 +62,18 @@ defmodule Blackboex.Interfaces.Conversations do
         nil
 
       {:error, [%{field: field, message: message} | _]} ->
-        "A chat only gives the text of the person, in `message`. " <>
+        "A chat only gives the text of the person, in `message`, and their `files`. " <>
           "In the Start step, `#{field}` #{message}."
     end
   end
 
   @doc "A conversation that does not exist, or is of another person, starts as a new one."
-  @spec send_message(Interface.t(), String.t() | nil, String.t(), User.t() | nil) ::
-          {:ok, Ecto.UUID.t()} | {:error, :closed | :limit | :busy | :empty | :too_long}
-  def send_message(chat, conversation_id, text, user) do
-    with {:ok, text} <- check_text(text),
+  @spec send_message(Interface.t(), String.t() | nil, message(), User.t() | nil) ::
+          {:ok, Ecto.UUID.t()} | {:error, problem()}
+  def send_message(chat, conversation_id, message, user) do
+    with {:ok, message} <- check(message),
          {:ok, %{execution_id: id}} <-
-           Entry.start(chat, user, &prepare(&1, conversation_id, text, user)) do
+           Entry.start(chat, user, &prepare(&1, conversation_id, message, user)) do
       {:ok, Repo.get!(FlowExecution, id).conversation_id}
     end
   end
@@ -111,6 +124,7 @@ defmodule Blackboex.Interfaces.Conversations do
     %{
       id: execution.id,
       message: execution.input["message"],
+      files: execution.input["files"] || [],
       from: execution.input["submitted_by"],
       at: execution.inserted_at,
       result: Result.of(execution)
@@ -118,39 +132,63 @@ defmodule Blackboex.Interfaces.Conversations do
   end
 
   # PostgreSQL refuses the null character
-  defp check_text(text) do
+  defp check(%{text: text, uploads: uploads}) do
     text = text |> String.replace("\0", "") |> String.trim()
 
     cond do
-      text == "" -> {:error, :empty}
+      text == "" and uploads == [] -> {:error, :empty}
       String.length(text) > @max_length -> {:error, :too_long}
-      true -> {:ok, text}
+      length(uploads) > @max_files -> {:error, :too_many_files}
+      # A flow always gets a text, and the list of conversations shows it
+      text == "" -> {:ok, %{text: Enum.map_join(uploads, ", ", &file_name/1), uploads: uploads}}
+      true -> {:ok, %{text: text, uploads: uploads}}
     end
   end
 
-  defp prepare(chat, conversation_id, text, user) do
+  defp file_name(%Upload{name: name}), do: name
+  defp file_name(_not_an_upload), do: "file"
+
+  defp prepare(chat, conversation_id, message, user) do
     turns = turns_of(chat, conversation_id, user)
     id = if turns == [], do: Ecto.UUID.generate(), else: conversation_id
 
     cond do
       # The flow changed after the chat was published
       problem(chat.flow) -> {:error, :closed}
+      message.uploads != [] and not chat.accept_files -> {:error, :closed}
       Enum.any?(turns, &(&1.result == :running)) -> {:error, :busy}
-      true -> {:ok, input(text, turns, id), %{conversation_id: id}}
+      true -> start(chat, message, turns, id, user)
     end
   end
 
-  defp input(text, turns, id) do
+  defp start(chat, message, turns, id, user) do
+    with {:ok, files} <- Entry.new_files(chat, message.uploads, user),
+         :ok <- Entry.save_files(files) do
+      {:ok, input(message.text, Enum.map(files, &Files.reference/1), turns, id),
+       %{conversation_id: id}}
+    else
+      {:error, problem} -> {:error, {:file, problem}}
+    end
+  end
+
+  defp input(text, files, turns, id) do
     history = turns |> Enum.take(-@max_history) |> Enum.flat_map(&messages/1)
-    %{"message" => text, "history" => history, "conversation_id" => id}
+    %{"message" => text, "files" => files, "history" => history, "conversation_id" => id}
   end
 
-  defp sample, do: input("Hello", [], Ecto.UUID.generate())
+  defp sample, do: input("Hello", [], [], Ecto.UUID.generate())
 
-  defp messages(%{message: message, result: {:done, output}}) do
+  defp messages(%{result: {:done, output}} = turn) do
     answer = Result.text(output) || Jason.encode!(output)
-    [%{"role" => "person", "text" => message}, %{"role" => "assistant", "text" => answer}]
+
+    [
+      person(turn),
+      %{"role" => "assistant", "text" => answer, "files" => Files.references(output)}
+    ]
   end
 
-  defp messages(%{message: message}), do: [%{"role" => "person", "text" => message}]
+  defp messages(turn), do: [person(turn)]
+
+  defp person(%{message: message, files: files}),
+    do: %{"role" => "person", "text" => message, "files" => files}
 end

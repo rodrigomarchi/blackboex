@@ -1,6 +1,7 @@
 defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
   use Blackboex.DataCase, async: true
 
+  alias Blackboex.Files
   alias Blackboex.FlowExecutor.Nodes.HttpRequest
 
   # ---------------------------------------------------------------------------
@@ -369,13 +370,11 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
       # The :body_template still has state/input placeholders; env is already
       # resolved by EnvResolver into the literal "TOKEN-abc".
       opts =
-        test_plug_opts() ++
-          [
-            method: "POST",
-            body_template:
-              ~s({"token": "TOKEN-abc", "id": "{{input.id}}", "org": "{{state.org}}"}),
-            expected_status: [200]
-          ]
+        Keyword.merge(test_plug_opts(),
+          method: "POST",
+          body_template: ~s({"token": "TOKEN-abc", "id": "{{input.id}}", "org": "{{state.org}}"}),
+          expected_status: [200]
+        )
 
       assert {:ok, %{output: output}} = HttpRequest.run(args, %{}, opts)
 
@@ -412,6 +411,135 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
       ]
 
       assert :ok = HttpRequest.undo(%{}, args, %{}, opts)
+    end
+  end
+
+  describe "files" do
+    setup do
+      file = file_fixture(%{name: "photo.png", content: png()})
+
+      %{
+        photo: file,
+        context: %{project_id: file.project_id},
+        arguments: args_with(%{"photo" => Files.reference(file), "title" => "Trip"})
+      }
+    end
+
+    defp post(options), do: [url: "http://example.com/up", method: "POST"] ++ options
+
+    defp answer_with(content, headers) do
+      Req.Test.stub(Blackboex.FlowHttpStub, fn conn ->
+        headers
+        |> Enum.reduce(conn, fn {k, v}, conn -> Plug.Conn.put_resp_header(conn, k, v) end)
+        |> Plug.Conn.send_resp(200, content)
+      end)
+    end
+
+    test "sends one file as the body", ctx do
+      Req.Test.stub(Blackboex.FlowHttpStub, fn conn ->
+        assert Plug.Conn.get_req_header(conn, "content-type") == ["image/png"]
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        assert body == png()
+        Req.Test.json(conn, %{})
+      end)
+
+      options = post(body_type: "file", body_file: "{{input.photo}}")
+      assert {:ok, _result} = HttpRequest.run(ctx.arguments, ctx.context, options)
+    end
+
+    test "a GET never sends the body that another method had", ctx do
+      Req.Test.stub(Blackboex.FlowHttpStub, fn conn ->
+        assert {:ok, "", conn} = Plug.Conn.read_body(conn)
+        Req.Test.json(conn, %{})
+      end)
+
+      for options <- [[body_template: "{}"], [body_type: "file", body_file: "{{input.none}}"]] do
+        options = Keyword.put(post(options), :method, "GET")
+        assert {:ok, _result} = HttpRequest.run(ctx.arguments, ctx.context, options)
+      end
+    end
+
+    test "keeps the type that the person wrote", ctx do
+      Req.Test.stub(Blackboex.FlowHttpStub, fn conn ->
+        assert Plug.Conn.get_req_header(conn, "content-type") == ["image/special"]
+        Req.Test.json(conn, %{})
+      end)
+
+      options =
+        post(
+          body_type: "file",
+          body_file: "{{input.photo}}",
+          headers: %{"Content-Type" => "image/special"}
+        )
+
+      assert {:ok, _result} = HttpRequest.run(ctx.arguments, ctx.context, options)
+    end
+
+    test "sends a form with fields and files", ctx do
+      Req.Test.stub(Blackboex.FlowHttpStub, fn conn ->
+        parser = Plug.Parsers.init(parsers: [:multipart])
+        assert %{"title" => "My Trip", "file" => upload} = Plug.Parsers.call(conn, parser).params
+        assert %{filename: "photo.png", content_type: "image/png", path: path} = upload
+        assert File.read!(path) == png()
+        Req.Test.json(conn, %{})
+      end)
+
+      parts = [
+        %{"name" => "title", "value" => "My {{input.title}}"},
+        %{"name" => "file", "value" => "{{input.photo}}"}
+      ]
+
+      assert {:ok, _result} =
+               HttpRequest.run(
+                 ctx.arguments,
+                 ctx.context,
+                 post(body_type: "form", body_parts: parts)
+               )
+    end
+
+    test "never sends a file of another project, or something that is not one", ctx do
+      options = post(body_type: "file", body_file: "{{input.photo}}")
+      other = %{project_id: project_fixture().id}
+      assert {:error, error} = HttpRequest.run(ctx.arguments, other, options)
+      assert error == "there is no file in {{input.photo}}"
+
+      options = post(body_type: "file", body_file: "{{input.title}}")
+      assert {:error, error} = HttpRequest.run(ctx.arguments, ctx.context, options)
+      assert error == "there is no file in {{input.title}}"
+    end
+
+    test "an answer that is not a text becomes a file", ctx do
+      answer_with(pdf(), [
+        {"content-type", "application/pdf"},
+        {"content-disposition", ~s(attachment; filename="invoice.pdf")}
+      ])
+
+      assert {:ok, %{output: %{"body" => body}, state: state}} =
+               HttpRequest.run(ctx.arguments, ctx.context, test_plug_opts())
+
+      assert %{"name" => "invoice.pdf", "type" => "application/pdf"} = body
+      assert state["http_response"]["body"] == body
+      file = Files.get(ctx.photo.project_id, body["file_id"])
+      assert file.source == "flow"
+      assert Files.read(file) == {:ok, pdf()}
+
+      # Without a name, the end of the address
+      answer_with(png(), [{"content-type", "image/png"}])
+
+      assert {:ok, %{output: %{"body" => %{"name" => "api.png"}}}} =
+               HttpRequest.run(ctx.arguments, ctx.context, test_plug_opts())
+    end
+
+    test "a text stays a text, and a file that is too large says so", ctx do
+      answer_with("a,b", [{"content-type", "text/csv"}])
+
+      assert {:ok, %{output: %{"body" => "a,b"}}} =
+               HttpRequest.run(ctx.arguments, ctx.context, test_plug_opts())
+
+      answer_with(png() <> :binary.copy("a", Files.max_size()), [{"content-type", "image/png"}])
+
+      assert {:error, "the file api.png is larger than 1 MB"} =
+               HttpRequest.run(ctx.arguments, ctx.context, test_plug_opts())
     end
   end
 end

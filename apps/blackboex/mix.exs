@@ -47,6 +47,7 @@ defmodule Blackboex.MixProject do
       {:ecto_sql, "~> 3.13"},
       {:postgrex, ">= 0.0.0"},
       {:jason, "~> 1.2"},
+      {:mime, "~> 2.0"},
       {:swoosh, "~> 1.5"},
       {:gen_smtp, "~> 1.2"},
       {:let_me, "~> 3.0"},

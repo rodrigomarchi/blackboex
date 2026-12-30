@@ -131,6 +131,15 @@ defmodule Blackboex.Samples.Page do
       screens: ["/tables"]
     },
     %{
+      id: "files",
+      title: "Files",
+      description: "Photos, PDF and documents that people, flows and AI use",
+      icon: "hero-paper-clip",
+      color: "accent-emerald",
+      category: "Build",
+      screens: ["/files"]
+    },
+    %{
       id: "apis",
       title: "APIs",
       description: "Describe an endpoint, and the AI writes, tests and documents it",

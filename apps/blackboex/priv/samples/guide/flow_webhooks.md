@@ -23,6 +23,19 @@ Only who has the secret of the flow can start it. There are two ways to use it, 
 
 When the service asks for a secret, copy the one of the flow. When it gives you one, write it in the flow and choose **Save the secret**. **Create another** makes the one before stop working at once.
 
+## Send files
+
+To send [files]({{page:files}}), send a form instead of JSON. The names are the ones of the Start step:
+
+```bash
+curl -X POST "http://localhost:4010/webhooks/flows/ORGANIZATION/PROJECT/FLOW" \
+  -H "authorization: Bearer SECRET" \
+  -F "title=Taxi" \
+  -F "receipt=@receipt.jpg"
+```
+
+Each text becomes the type that its field has. A form cannot be signed: it always needs the secret in the header.
+
 ## The answers
 
 | Code | When |

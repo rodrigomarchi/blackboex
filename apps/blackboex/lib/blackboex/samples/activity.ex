@@ -1,14 +1,15 @@
 defmodule Blackboex.Samples.Activity do
   @moduledoc """
   What already happened in the project of samples, so that no screen of it is empty: rows in the
-  tables, an answer of a form that waits for a decision, a run that failed, the flow that warns
-  about it, and a schedule.
+  tables, some files, an answer of a form that waits for a decision, a run that failed, the flow
+  that warns about it, and a schedule.
 
   A run or a row is added only once, together with its sample. The schedule is paused: nothing
   here calls the outside by itself.
   """
 
   alias Blackboex.Accounts.User
+  alias Blackboex.Files
   alias Blackboex.FlowExecutor
   alias Blackboex.Flows
   alias Blackboex.FlowSchedules
@@ -18,7 +19,7 @@ defmodule Blackboex.Samples.Activity do
   @failed_input %{"name" => "Ana", "strict_mode" => true}
   @check_input %{"url" => "https://example.com", "method" => "GET"}
 
-  # The rows of the table of each form
+  # The rows of the table of each form. A `{:file, name}` is one of `priv/samples/files`
   @rows %{
     "contact" => [
       %{
@@ -55,6 +56,14 @@ defmodule Blackboex.Samples.Activity do
         "email" => "kim@example.com"
       }
     ],
+    "expense" => [
+      %{
+        "description" => "Taxi from the airport",
+        "amount" => 38.5,
+        "day" => "2026-12-04",
+        "receipt" => {:file, "taxi-receipt.png"}
+      }
+    ],
     "request" => [
       %{
         "title" => "Access to the reports",
@@ -79,6 +88,13 @@ defmodule Blackboex.Samples.Activity do
     "amount" => "480",
     "reason" => "The new people of the support team start on Monday."
   }
+
+  @folder Path.expand("../../../priv/samples/files", __DIR__)
+  @files (for name <- ["taxi-receipt.png", "invoice.pdf"], into: %{} do
+            file = Path.join(@folder, name)
+            @external_resource file
+            {name, File.read!(file)}
+          end)
 
   @doc "`records` has the flows, forms and chats of the samples. `new` are the ones just created."
   @spec start!(User.t() | nil, map(), [{atom(), String.t()}]) :: :ok
@@ -111,6 +127,10 @@ defmodule Blackboex.Samples.Activity do
     {:ok, _execution} = FlowExecutor.execute_async(flow, @failed_input)
   end
 
+  # A person downloads it to try the flow, so it stays without being used
+  defp first_time!({:flow, "invoice_reader"} = key, records, _user),
+    do: add_file!(records[key].project_id, "invoice.pdf", true)
+
   defp first_time!({:form, "request"} = key, records, user) do
     add_rows!(key, records)
 
@@ -126,7 +146,20 @@ defmodule Blackboex.Samples.Activity do
 
   defp add_rows!({_kind, id} = key, records) do
     with rows when rows != nil <- @rows[id],
-         [{table, _count}] <- Interfaces.tables(records[key]),
-         do: {:ok, _count} = Tables.insert_rows(table, rows)
+         [{table, _count}] <- Interfaces.tables(records[key]) do
+      rows = for row <- rows, do: Map.new(row, &with_file!(&1, table.project_id))
+      {:ok, _count} = Tables.insert_rows(table, rows)
+    end
+  end
+
+  defp with_file!({column, {:file, name}}, project_id),
+    do: {column, Files.reference(add_file!(project_id, name, false))}
+
+  defp with_file!(value, _project_id), do: value
+
+  defp add_file!(project_id, name, kept?) do
+    upload = %Files.Upload{name: name, content: @files[name]}
+    {:ok, file} = Files.store(project_id, upload, %{source: "person", kept: kept?})
+    file
   end
 end

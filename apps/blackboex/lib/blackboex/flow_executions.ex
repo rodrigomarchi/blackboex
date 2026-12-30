@@ -5,6 +5,7 @@ defmodule Blackboex.FlowExecutions do
 
   import Ecto.Query, warn: false
 
+  alias Blackboex.Files
   alias Blackboex.FlowExecutions.FlowExecution
   alias Blackboex.FlowExecutions.FlowExecutionQueries
   alias Blackboex.FlowExecutions.Lifecycle
@@ -20,7 +21,7 @@ defmodule Blackboex.FlowExecutions do
   `origin` says which execution started it: `%{parent_execution_id: _, parent_node_id: _}` for a
   sub-flow, `%{failed_execution_id: _}` for an error flow, `%{schedule_id: _}` for a schedule,
   `%{interface_id: _}` for a form, and also `:conversation_id` for a chat. A webhook gives
-  `%{shared_state: %{"request" => _}}`.
+  `%{shared_state: %{"request" => _}}`. The files of the input stay while the execution does.
   """
   @spec create_execution(Blackboex.Flows.Flow.t(), term(), map()) ::
           {:ok, FlowExecution.t()} | {:error, Ecto.Changeset.t()}
@@ -30,11 +31,18 @@ defmodule Blackboex.FlowExecutions do
       organization_id: flow.organization_id,
       project_id: flow.project_id,
       definition: flow.definition,
-      input: input,
+      input: Files.resolve(flow.project_id, input),
       status: "pending"
     }
 
-    %FlowExecution{} |> FlowExecution.changeset(Map.merge(attrs, origin)) |> Repo.insert()
+    Repo.transact(fn ->
+      with {:ok, execution} <-
+             %FlowExecution{}
+             |> FlowExecution.changeset(Map.merge(attrs, origin))
+             |> Repo.insert(),
+           :ok <- Files.use_in_execution(execution.id, execution.input),
+           do: {:ok, execution}
+    end)
   end
 
   # ── Lifecycle ─────────────────────────────────────────────
@@ -240,7 +248,7 @@ defmodule Blackboex.FlowExecutions do
       end
 
     Repo.insert_all(NodeExecution, rows)
-    :ok
+    Files.use_in_execution(execution_id, Enum.map(rows, & &1.output))
   end
 
   @doc "Records the nodes of a branch that was not taken."
@@ -285,6 +293,8 @@ defmodule Blackboex.FlowExecutions do
   @spec complete_node_execution(NodeExecution.t(), map(), integer()) ::
           {:ok, NodeExecution.t()} | {:error, Ecto.Changeset.t()}
   def complete_node_execution(%NodeExecution{} = node_exec, output, duration_ms) do
+    :ok = Files.use_in_execution(node_exec.flow_execution_id, output)
+
     node_exec
     |> NodeExecution.changeset(%{
       status: "completed",

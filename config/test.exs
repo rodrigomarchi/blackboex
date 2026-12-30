@@ -81,4 +81,7 @@ config :req_llm, finch_request_adapter: Blackboex.ReqLLMFixtures.Redirect
 
 # No test reaches the network
 config :req, default_options: [adapter: Blackboex.NetworkGuard]
+
+config :blackboex, Blackboex.Files, max_size: 1_000_000, max_space: 100_000_000
+
 config :blackboex, :flow_http_options, plug: Blackboex.FlowHttpStub

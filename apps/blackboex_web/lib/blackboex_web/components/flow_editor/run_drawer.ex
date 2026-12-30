@@ -10,6 +10,7 @@ defmodule BlackboexWeb.Components.FlowEditor.RunDrawer do
 
   import BlackboexWeb.Components.Shared.CodeEditorField
   import BlackboexWeb.Components.Shared.Drawer
+  import BlackboexWeb.Components.Shared.ValueField
   import BlackboexWeb.Components.UI.AlertBanner
   import BlackboexWeb.Components.UI.FieldLabel
 
@@ -17,6 +18,8 @@ defmodule BlackboexWeb.Components.FlowEditor.RunDrawer do
   attr :run_input, :string, required: true
   attr :running, :boolean, default: false
   attr :run_error, :any, default: nil
+  attr :fields, :list, default: [], doc: "the fields of files, from `Interfaces.file_fields/1`"
+  attr :uploads, :map, default: %{}
 
   @spec run_drawer(map()) :: Phoenix.LiveView.Rendered.t()
   def run_drawer(%{show: false} = assigns) do
@@ -44,6 +47,24 @@ defmodule BlackboexWeb.Components.FlowEditor.RunDrawer do
           height="200px"
         />
       </div>
+
+      <form
+        :if={@fields != []}
+        id="run-files"
+        phx-change="choose_file"
+        phx-submit="choose_file"
+        class="space-y-4"
+      >
+        <.value_field
+          :for={field <- @fields}
+          id={"run-file-#{field.name}"}
+          name={field.name}
+          type={field.type}
+          label={field.label}
+          required={field.required}
+          upload={@uploads[field.name]}
+        />
+      </form>
 
       <.button
         variant="primary"

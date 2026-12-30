@@ -14,7 +14,9 @@ Data of a project that people, flows, agents and APIs share. Facade: `Blackboex.
 | `Csv` | Reads and writes files |
 | `Prompt` | The tables as the agents read them |
 
-Types: `text`, `long_text`, `number`, `boolean`, `date`, `datetime` (always UTC), `choice`, `json`.
+Types: `text`, `long_text`, `number`, `boolean`, `date`, `datetime` (always UTC), `choice`, `file`, `json`.
+A `file` keeps the reference of a file of the project (`Blackboex.Files`). `Rows` refuses one of
+another project, and records who has each file. A CSV has only its name.
 
 ## Public API
 

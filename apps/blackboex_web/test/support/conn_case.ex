@@ -46,6 +46,7 @@ defmodule BlackboexWeb.ConnCase do
       import Blackboex.AgentConversationsFixtures
       import Blackboex.LlmFixtures
       import Blackboex.ProjectEnvVarsFixtures
+      import Blackboex.FilesFixtures
       import Blackboex.LlmIntegrationsFixtures
       import Blackboex.InstanceSettingsFixtures
       import Blackboex.InterfacesFixtures

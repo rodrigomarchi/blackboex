@@ -12,9 +12,9 @@ export type AiRequest = {
 
 /**
  * An OpenAI-compatible server, so the real client runs with no key and no network. `answer` gets
- * the request and returns the text of the model.
+ * the request and returns the text of the model, or an object for a step that asks for fields.
  */
-export async function startAiServer(answer: (request: AiRequest) => string) {
+export async function startAiServer(answer: (request: AiRequest) => string | object) {
   const requests: AiRequest[] = [];
 
   const server = createServer((request, response) => {
@@ -23,7 +23,8 @@ export async function startAiServer(answer: (request: AiRequest) => string) {
     request.on('end', () => {
       const received = { path: request.url, headers: request.headers, body: JSON.parse(body) };
       requests.push(received);
-      const content = answer(received);
+      const given = answer(received);
+      const content = typeof given === 'string' ? given : null;
       const usage = { prompt_tokens: 3, completion_tokens: 1, total_tokens: 4 };
       const base = { id: '1', model: 'local-model' };
 
@@ -40,7 +41,7 @@ export async function startAiServer(answer: (request: AiRequest) => string) {
         response.end('data: [DONE]\n\n');
       } else {
         response.writeHead(200, { 'content-type': 'application/json' });
-        const message = { role: 'assistant', content };
+        const message = { role: 'assistant', content, ...fieldsCall(received, given) };
         response.end(
           JSON.stringify({
             ...base,
@@ -55,6 +56,14 @@ export async function startAiServer(answer: (request: AiRequest) => string) {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
   return { requests, url: `http://127.0.0.1:${port}/v1`, close: () => server.close() };
+}
+
+// Fields come as a call of the only tool that the client sends
+function fieldsCall({ body }: AiRequest, given: string | object) {
+  if (typeof given === 'string') return {};
+  const [tool] = body.tools as { function: { name: string } }[];
+  const call = { name: tool.function.name, arguments: JSON.stringify(given) };
+  return { tool_calls: [{ id: 'call_1', type: 'function', function: call }] };
 }
 
 /** Makes a project use the server of `startAiServer`. */

@@ -40,13 +40,6 @@ defmodule BlackboexWeb.FlowLive.DebugTest do
     view
   end
 
-  # The test process waits for what the screen runs in the background
-  defp wait_until(view, selector) do
-    Enum.find_value(1..100, fn _try ->
-      if has_element?(view, selector), do: true, else: Process.sleep(20) && nil
-    end) || flunk("#{selector} did not appear in:\n#{render(view)}")
-  end
-
   defp click(view, selector), do: view |> element(selector) |> render_click()
 
   defp select(view, id, type, data),

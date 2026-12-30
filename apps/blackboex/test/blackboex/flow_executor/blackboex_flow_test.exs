@@ -542,6 +542,26 @@ defmodule Blackboex.FlowExecutor.BlackboexFlowTest do
       end
     end
 
+    test "a file and a form need what they send, except in a GET" do
+      post = %{"method" => "POST", "url" => "https://example.com"}
+      no_name = [%{"name" => "", "value" => "x"}]
+
+      for wrong <- [
+            %{"body_type" => "file"},
+            %{"body_type" => "form", "body_parts" => []},
+            %{"body_type" => "form", "body_parts" => no_name}
+          ] do
+        assert {:error, _message} =
+                 BlackboexFlow.validate(http_request_flow(Map.merge(post, wrong)))
+
+        get = Map.merge(%{post | "method" => "GET"}, wrong)
+        assert :ok = BlackboexFlow.validate(http_request_flow(get))
+      end
+
+      form = %{"body_type" => "form", "body_parts" => [%{"name" => "a", "value" => "{{input}}"}]}
+      assert :ok = BlackboexFlow.validate(http_request_flow(Map.merge(post, form)))
+    end
+
     test "rejects http_request with missing url" do
       flow = http_request_flow(%{"method" => "GET"})
       assert {:error, msg} = BlackboexFlow.validate(flow)

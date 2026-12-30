@@ -5,7 +5,9 @@ defmodule Blackboex.Samples.WorkspaceTest do
 
   alias Blackboex.Apis
   alias Blackboex.Approvals
+  alias Blackboex.Files
   alias Blackboex.FlowExecutions
+  alias Blackboex.FlowExecutor
   alias Blackboex.Flows
   alias Blackboex.FlowSchedules
   alias Blackboex.Interfaces
@@ -102,7 +104,7 @@ defmodule Blackboex.Samples.WorkspaceTest do
 
       tables = Tables.list(project.id)
       counts = Tables.row_counts(project.id)
-      assert length(tables) == 7
+      assert length(tables) == 8
       for table <- tables, do: assert(counts[table.id] > 0, table.name)
     end
 
@@ -126,6 +128,19 @@ defmodule Blackboex.Samples.WorkspaceTest do
                FlowExecutions.list_executions_for_flow(alert.id)
 
       assert inspect(output) =~ "Advanced Features failed in Validation Failed"
+    end
+
+    test "there are files: one that a row has, and one to try a flow with", %{project: project} do
+      files = Map.new(Files.list(project.id), &{&1.name, &1})
+      assert %{"taxi-receipt.png" => receipt, "invoice.pdf" => invoice} = files
+      assert [%{table: %{name: "Expenses"}}] = Files.uses(receipt).rows
+      assert invoice.kept
+      assert {:ok, "%PDF" <> _rest} = Files.read(invoice)
+
+      reader = flow_named(project, "Invoice Reader")
+
+      assert {:ok, _execution} =
+               FlowExecutor.execute_async(reader, %{"invoice" => Files.reference(invoice)})
     end
 
     test "there is a schedule, and it is paused", %{project: project} do

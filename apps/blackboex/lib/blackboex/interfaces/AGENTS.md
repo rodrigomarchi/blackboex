@@ -32,7 +32,8 @@ The pages where people start a flow, without knowing that it exists. Facade:
 | `submit(form, values, user)` | `{:ok, %{execution_id: _}} \| {:error, :closed \| :limit \| {:fields, errors}}` | Starts the flow |
 | `result(interface, execution_id)` | `:running \| :waiting \| :failed \| {:done, output}` | For who sent it |
 | `result_text(output)` | `String.t() \| nil` | The text to read, or `nil` when it is data |
-| `send_message(chat, conversation_id, text, user)` | `{:ok, conversation_id} \| {:error, :closed \| :limit \| :busy \| :empty \| :too_long}` | Starts the flow with a message. `nil` starts a conversation |
+| `file_fields(flow)` | `[FormField.t()]` | The fields of files of a flow, for who runs it by hand |
+| `send_message(chat, conversation_id, %{text: _, uploads: _}, user)` | `{:ok, conversation_id} \| {:error, :closed \| :limit \| :busy \| :empty \| :too_long \| :too_many_files \| {:file, text}}` | Starts the flow with a message. Files only when the chat has `accept_files`, at most `max_message_files/0`. `nil` starts a conversation |
 | `turns_of(chat, conversation_id, user)`, `turns(chat, conversation_id)` | `[turn]` | Each message with its `result`. The first is for the person and hides what is not theirs |
 | `list_conversations(chat, opts)`, `count_conversations(chat)` | `[summary]`, `integer` | The last to change first |
 | `chat_problem(flow)`, `max_message_length()` | `String.t() \| nil`, `integer` | Why a chat cannot use the flow |
@@ -49,6 +50,10 @@ The pages where people start a flow, without knowing that it exists. Facade:
 - A conversation is only the executions with the same `conversation_id`. The input of each one has
   `message`, `history` (the last 20 exchanges: `role` is `person` or `assistant`, and `text`) and
   `conversation_id`. Its output is the answer. One message at a time in a conversation.
+- Files arrive as lists of `%Files.Upload{}`, in the values of a form or in `uploads` of a message.
+  What comes from a browser is never trusted as a reference. They are saved only after all the rest
+  is right. A turn and the history have them in `files`, and a message with only files has their
+  names as its text.
 - A chat gives nothing more, so `publish` refuses a Start step that needs another field.
 - The id of a conversation is random, and who has it can read it. In a page for the project, it
   must also be of the same person.

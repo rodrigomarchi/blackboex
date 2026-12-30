@@ -11,6 +11,8 @@ defmodule BlackboexWeb.PublicLive.Form do
 
   alias Blackboex.Interfaces
   alias BlackboexWeb.Components.Shared.ValueField
+  alias BlackboexWeb.FileAccess
+  alias BlackboexWeb.FileUploads
   alias BlackboexWeb.PublicLive.Access
 
   @wait_ms 1_000
@@ -20,13 +22,17 @@ defmodule BlackboexWeb.PublicLive.Form do
     form = Interfaces.get_by_token(token, "form")
     user = Access.user(socket)
 
+    fields = if form, do: Interfaces.fields(form), else: []
+
     {:ok,
-     assign(socket,
+     socket
+     |> FileUploads.allow_fields(fields, form && form.flow.project_id)
+     |> assign(
        page_title: Access.title(form, user, "Form"),
        form: form,
        user: user,
        state: Access.state(form, user),
-       fields: if(form, do: Interfaces.fields(form), else: []),
+       fields: fields,
        values: %{},
        errors: %{},
        error: nil,
@@ -36,15 +42,23 @@ defmodule BlackboexWeb.PublicLive.Form do
   end
 
   @impl true
-  def handle_event("change", params, socket),
-    do: {:noreply, assign(socket, values: params["answers"] || %{})}
+  def handle_event("change", params, socket) do
+    errors = ValueField.errors_after_change(socket.assigns.errors, params)
+    error = if errors != %{}, do: socket.assigns.error
+    {:noreply, assign(socket, values: params["answers"] || %{}, errors: errors, error: error)}
+  end
+
+  def handle_event("cancel_file", params, socket),
+    do: {:noreply, FileUploads.cancel(socket, params)}
 
   def handle_event("send", params, %{assigns: %{state: :open}} = socket) do
     values = params["answers"] || %{}
     %{form: form, fields: fields, user: user} = socket.assigns
 
     with {:ok, data} <- ValueField.from_inputs(fields, values),
-         {:ok, %{execution_id: id}} <- Interfaces.submit(form, data, user) do
+         {:ok, files} <- FileUploads.read_fields(socket, fields),
+         {:ok, %{execution_id: id}} <- Interfaces.submit(form, Map.merge(data, files), user) do
+      socket = FileUploads.clear_fields(socket, fields)
       {:noreply, sent(assign(socket, execution_id: id, errors: %{}, error: nil))}
     else
       {:error, {:fields, errors}} -> {:noreply, wrong(socket, values, errors)}
@@ -91,6 +105,7 @@ defmodule BlackboexWeb.PublicLive.Form do
             values={@values}
             errors={@errors}
             error={@error}
+            uploads={assigns[:uploads] || %{}}
           />
           <.notice :if={@state == :closed} icon="hero-moon" title="This form is closed">
             It does not take answers now.
@@ -114,7 +129,10 @@ defmodule BlackboexWeb.PublicLive.Form do
             <.again />
           </.notice>
           <div :if={@state == :done} class="space-y-6" data-role="result">
-            <.result_view output={@result} />
+            <.result_view
+              output={@result}
+              file_path={&FileAccess.signed_path(&1, @form.flow.project_id)}
+            />
             <.again />
           </div>
         </.sheet>

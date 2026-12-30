@@ -9,6 +9,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
 
   use BlackboexWeb, :html
 
+  import BlackboexWeb.Components.FlowEditor.HttpBody
   import BlackboexWeb.Components.FlowEditor.TableProperties
   import BlackboexWeb.Components.Shared.ChoiceTiles
   import BlackboexWeb.Components.Shared.Hint
@@ -292,22 +293,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           icon="hero-link"
           icon_color="text-accent-blue"
         />
-        <div>
-          <.field_label icon="hero-document-text" icon_color="text-accent-emerald">
-            Body Template
-          </.field_label>
-          <.code_editor_field
-            id={"code-editor-#{@node_id}-body_template"}
-            value={@data["body_template"] || ""}
-            language="json"
-            readonly={false}
-            event="update_node_data"
-            field="body_template"
-            class="w-full rounded-lg"
-            height="120px"
-            max_height=""
-          />
-        </div>
+        <.http_body :if={@data["method"] not in [nil, "GET"]} data={@data} node_id={@node_id} />
       </div>
 
       <div :if={@tab == "auth"} class="space-y-4">

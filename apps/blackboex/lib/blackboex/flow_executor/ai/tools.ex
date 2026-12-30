@@ -220,6 +220,7 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
 
   defp column(%{type: "number"}), do: %{"type" => "number"}
   defp column(%{type: "boolean"}), do: %{"type" => "boolean"}
+  defp column(%{type: "file"}), do: JsonSchema.file()
   defp column(%{type: "json"}), do: %{"type" => "object"}
   defp column(%{type: "choice", options: options}), do: %{"type" => "string", "enum" => options}
 

@@ -4,14 +4,14 @@ defmodule Blackboex.Tables.Column do
 
   The `id` never changes, so a column that gets another name keeps its data. Values are JSON:
   a date is `"2026-12-31"` and a date with time is `"2026-12-31T18:00:00Z"`, always in UTC, so
-  their order as text is their order in time.
+  their order as text is their order in time. A file is its reference (`Blackboex.Files`).
   """
 
   use Ecto.Schema
   import Ecto.Changeset
 
   @type t :: %__MODULE__{}
-  @types ~w(text long_text number boolean date datetime choice json)
+  @types ~w(text long_text number boolean date datetime choice file json)
   @max_text 100_000
 
   @primary_key {:id, :binary_id, autogenerate: true}
@@ -94,6 +94,15 @@ defmodule Blackboex.Tables.Column do
     end
   end
 
+  def cast_value(%{type: "file"}, %{"file_id" => id} = value) do
+    case Ecto.UUID.cast(id) do
+      {:ok, _id} -> {:ok, value}
+      :error -> {:error, "must be a file"}
+    end
+  end
+
+  def cast_value(%{type: "file"}, _value), do: {:error, "must be a file"}
+
   def cast_value(%{type: "choice", options: options}, value) do
     if value in options,
       do: {:ok, value},
@@ -116,7 +125,7 @@ defmodule Blackboex.Tables.Column do
 
   # Two equal objects or two equal "yes" are normal
   defp check_unique(changeset) do
-    if get_field(changeset, :type) in ~w(json boolean),
+    if get_field(changeset, :type) in ~w(json boolean file),
       do: put_change(changeset, :unique, false),
       else: changeset
   end

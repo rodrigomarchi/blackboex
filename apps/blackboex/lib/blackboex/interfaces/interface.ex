@@ -8,6 +8,7 @@ defmodule Blackboex.Interfaces.Interface do
   - `hourly_limit` is how many times in an hour a public page can start the flow
   - `ending`: after a form is sent, its `message`, or the `result` of the flow
   - `greeting` and `suggestions`: what a chat says first, and messages that people send in one click
+  - `accept_files`: people can send files in a chat. A form asks for them with a field of the flow
   """
 
   use Ecto.Schema
@@ -38,6 +39,7 @@ defmodule Blackboex.Interfaces.Interface do
     field :done_message, :string, default: "Thank you! We received your answer."
     field :greeting, :string, default: "Hi! How can I help you?"
     field :suggestions, {:array, :string}, default: []
+    field :accept_files, :boolean, default: false
 
     embeds_many :fields, FormField, on_replace: :delete
     belongs_to :flow, Blackboex.Flows.Flow
@@ -65,7 +67,8 @@ defmodule Blackboex.Interfaces.Interface do
       :ending,
       :done_message,
       :greeting,
-      :suggestions
+      :suggestions,
+      :accept_files
     ])
     |> update_change(:suggestions, &without_empty/1)
     |> cast_embed(:fields)

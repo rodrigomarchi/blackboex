@@ -30,12 +30,12 @@ that does not exist.
 | Kind | Count | Module |
 |------|-------|--------|
 | `:api` | 19 | `Samples.Api` delegates to modules in `ApiTemplates.*` |
-| `:flow` | 29 | `Samples.Flow` uses 28 `FlowTemplates.*` modules plus `echo_transform/0` |
-| `:form`, `:chat` | 4 and 4 | `Samples.Interface`, from `Interfaces.starters/1`. Each one brings its flow and its table |
-| `:page` | 23 | `Samples.Page`: the guide |
+| `:flow` | 30 | `Samples.Flow` uses 29 `FlowTemplates.*` modules plus `echo_transform/0` |
+| `:form`, `:chat` | 5 and 4 | `Samples.Interface`, from `Interfaces.starters/1`. Each one brings its flow and its table |
+| `:page` | 24 | `Samples.Page`: the guide |
 | `:playground` | 20 | `Samples.Playground` |
 
-`Samples.Activity` adds what happened: rows in the tables, a request that waits in Approvals, a
+`Samples.Activity` adds what happened: rows in the tables, files (`priv/samples/files`), a request that waits in Approvals, a
 run that failed and called its error flow, and a paused schedule. It runs once for each example.
 
 The version is `Blackboex.Samples.Manifest.@version`. Change it whenever a sample changes: that is
@@ -59,7 +59,7 @@ what makes the installed projects update.
 welcome
 ├── first_automation
 ├── flows ── flow_steps, flow_data, flow_ai, flow_webhooks, flow_repair
-├── schedules, forms, chats, approvals, tables
+├── schedules, forms, chats, approvals, tables, files
 ├── apis ── api_test_publish
 ├── playgrounds, pages_doc
 ├── ai_agents, ai_providers, env_vars, people, self_hosting

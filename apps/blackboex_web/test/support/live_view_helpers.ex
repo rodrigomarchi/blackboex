@@ -23,6 +23,14 @@ defmodule BlackboexWeb.LiveViewHelpers do
     refute has_element?(view, selector, text)
   end
 
+  @doc "Waits for what the screen runs in the background to show an element."
+  @spec wait_until(Phoenix.LiveViewTest.View.t(), String.t()) :: true
+  def wait_until(view, selector) do
+    Enum.find_value(1..100, fn _try ->
+      if has_element?(view, selector), do: true, else: Process.sleep(20) && nil
+    end) || flunk("#{selector} did not appear in:\n#{render(view)}")
+  end
+
   @doc "The address of a screen in the project where the user of `conn` goes after the login."
   @spec home(Plug.Conn.t(), String.t()) :: String.t()
   def home(conn, screen \\ ""),

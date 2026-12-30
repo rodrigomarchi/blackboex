@@ -37,6 +37,7 @@ defmodule Blackboex.FlowExecutor.NodeRunner do
 
   def undo(node, %{"output" => output}, arguments, context) do
     {module, options} = Nodes.fetch(node)
+    arguments = Map.put(arguments, :project_id, context[:project_id])
     callback(module, :undo, [output, arguments, context, options])
     :ok
   end
@@ -45,6 +46,7 @@ defmodule Blackboex.FlowExecutor.NodeRunner do
 
   defp run_module(node, arguments, context) do
     {module, options} = Nodes.fetch(node)
+    arguments = Map.put(arguments, :project_id, context[:project_id])
     retries = options[:max_retries] || @default_retries
     attempt(fn -> module.run(arguments, context, options) end, module, retries, 0)
   end

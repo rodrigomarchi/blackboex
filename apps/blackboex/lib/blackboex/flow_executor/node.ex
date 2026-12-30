@@ -3,7 +3,8 @@ defmodule Blackboex.FlowExecutor.Node do
   What a node type implements. `FlowExecutor.Runner` calls it.
 
   Arguments are the output of the previous node (`:input`) and the state of the flow. Both
-  are JSON values. The context has:
+  are JSON values. `:project_id` is there for `Template`, which gives the address of a file. The
+  context has:
 
   - `:execution_id`, `:node_id` and `:node_execution_id`
   - `:organization_id`, `:project_id` and `:user_id`, the owner of the flow
@@ -12,7 +13,11 @@ defmodule Blackboex.FlowExecutor.Node do
   - `:depth`, how many flows are above this one
   """
 
-  @type arguments :: %{input: term(), state: map()}
+  @type arguments :: %{
+          required(:input) => term(),
+          required(:state) => map(),
+          optional(:project_id) => Ecto.UUID.t()
+        }
   @type context :: map()
   @type result :: %{
           required(:output) => term(),

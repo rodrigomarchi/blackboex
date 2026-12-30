@@ -81,7 +81,7 @@ Query builders only — no `Repo` calls, no side effects.
 | `fix_tests/2` | The tests of a definition as the fix of an execution |
 | `by_id/1` | Single execution by ID |
 | `by_org_and_id/2` | Single execution scoped to org (prevents IDOR) |
-| `with_node_executions/1` | Preloads `node_executions` association |
+| `with_node_executions/1` | Preloads `node_executions`, in the order they started |
 | `claimable/2`, `locked/1` | The execution when it is free to run; the execution with a row lock |
 | `interrupted/1` | Executions whose process died |
 | `children/2` | Executions that the sub-flow nodes started |

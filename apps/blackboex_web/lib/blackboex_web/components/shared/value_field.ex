@@ -1,10 +1,15 @@
 defmodule BlackboexWeb.Components.Shared.ValueField do
   @moduledoc """
   A field for a value whose type comes from data: a column of a table, or a field of a form.
-  The types are the ones of `Blackboex.Tables.Column`, and `email` and `list` for the forms.
+  The types are the ones of `Blackboex.Tables.Column`, and `email`, `list` and `files` for the forms.
+  A file needs an `upload`.
   """
   use BlackboexWeb.Component
 
+  import BlackboexWeb.Components.Button
+  import BlackboexWeb.Components.Icon
+  import BlackboexWeb.Components.Shared.FileChip
+  import BlackboexWeb.Components.Shared.FileDrop
   import BlackboexWeb.Components.Shared.Hint
   import BlackboexWeb.Components.UI.InlineInput
   import BlackboexWeb.Components.UI.InlineSelect
@@ -20,13 +25,22 @@ defmodule BlackboexWeb.Components.Shared.ValueField do
   attr :help, :string, default: nil
   attr :error, :string, default: nil
   attr :pills, :boolean, default: false, doc: "shows few options as buttons, not as a list"
+  attr :upload, :any, default: nil, doc: "of a field of files, from `BlackboexWeb.FileUploads`"
+
+  attr :on_remove, :string,
+    default: nil,
+    doc: "event with the `name` of the field, to take out its file"
+
   slot :icon, doc: "before the label"
 
   @spec value_field(map()) :: Phoenix.LiveView.Rendered.t()
   def value_field(assigns) do
     ~H"""
     <div>
-      <label for={@id} class="mb-1.5 flex items-center gap-1.5 text-sm font-medium">
+      <label
+        for={if @upload, do: @upload.ref, else: @id}
+        class="mb-1.5 flex items-center gap-1.5 text-sm font-medium"
+      >
         {render_slot(@icon)}
         {@label}
         <span :if={@required} class="text-destructive" title="Required">*</span>
@@ -41,7 +55,7 @@ defmodule BlackboexWeb.Components.Shared.ValueField do
         options={options(@type, @options)}
       />
       <.value_input
-        :if={!@pills or options(@type, @options) == nil}
+        :if={!@upload and (!@pills or options(@type, @options) == nil)}
         id={@id}
         name={@name}
         type={@type}
@@ -51,6 +65,21 @@ defmodule BlackboexWeb.Components.Shared.ValueField do
         aria-invalid={@error && "true"}
         aria-describedby={@error && "#{@id}-error"}
       />
+      <div :if={@upload && file?(@value)} class="mb-2 flex items-center gap-1">
+        <.file_chip file={@value} class="flex-1" />
+        <.button
+          type="button"
+          variant="ghost-muted"
+          size="icon-sm"
+          phx-click={@on_remove}
+          phx-value-name={@upload.name}
+          title="Remove the file"
+          aria-label="Remove the file"
+        >
+          <.icon name="hero-x-mark" class="size-4" />
+        </.button>
+      </div>
+      <.file_drop :if={@upload && !file?(@value)} upload={@upload} compact invalid={@error != nil} />
       <.hint :if={@help && !@error} class="mt-1.5">{@help}</.hint>
       <.hint :if={@error} id={"#{@id}-error"} tone="error" class="mt-1.5">
         {String.capitalize(String.first(@error)) <> String.slice(@error, 1..-1//1)}
@@ -58,6 +87,8 @@ defmodule BlackboexWeb.Components.Shared.ValueField do
     </div>
     """
   end
+
+  defp file?(value), do: match?(%{"file_id" => _id}, value)
 
   attr :id, :string, required: true
   attr :name, :string, required: true
@@ -153,6 +184,10 @@ defmodule BlackboexWeb.Components.Shared.ValueField do
     />
     """
   end
+
+  @doc "The errors without the one of the field that just changed, from the event of its form."
+  @spec errors_after_change(map(), map()) :: map()
+  def errors_after_change(errors, params), do: Map.drop(errors, List.wrap(params["_target"]))
 
   @doc """
   The values that a form sent, for columns or fields with a `name` and a `type`. The errors are

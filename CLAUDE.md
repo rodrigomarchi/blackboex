@@ -237,6 +237,7 @@ Every schema that needs to be inserted in a test MUST use a fixture function —
 | `FlowExecutionsFixtures` | `flow_execution_fixture/1`, `ended_execution_fixture/1`, `node_execution_fixture/1` | FlowExecution, NodeExecution |
 | `ApprovalsFixtures` | `approval_fixture/1` | Approval |
 | `TablesFixtures` | `table_fixture/1`, `row_fixture/2`, `create_table/1` | DataTable, Row |
+| `FilesFixtures` | `file_fixture/1`, `age_file/2`, `png/0`, `pdf/0` | StoredFile |
 | `InterfacesFixtures` | `form_fixture/1`, `chat_fixture/1` | Interface |
 | `ProjectEnvVarsFixtures` | `project_env_var_fixture/1` | ProjectEnvVar |
 | `LlmIntegrationsFixtures` | `llm_integration_fixture/1` | LLM.Integrations.Integration |
@@ -342,6 +343,7 @@ AGENTS.md                                          — Root: stack, structure, c
 │   ├── lib/blackboex/history/AGENTS.md            — For how long a project keeps what happened
 │   ├── lib/blackboex/samples/AGENTS.md            — The Examples project: guide of the product and working examples
 │   ├── lib/blackboex/tables/AGENTS.md             — Data of a project: columns, rows, filters, CSV
+│   ├── lib/blackboex/files/AGENTS.md             — Files of a project: references, limits, access, cleaning
 │   ├── lib/blackboex/interfaces/AGENTS.md         — Pages where people start a flow: forms and chats
 │   ├── lib/blackboex/flow_agent/AGENTS.md         — Flow AI agent (NL → JSON)
 │   ├── lib/blackboex/plans/AGENTS.md              — Plan before implementing: draft, approve, execute

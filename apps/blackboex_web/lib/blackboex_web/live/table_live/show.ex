@@ -19,8 +19,10 @@ defmodule BlackboexWeb.TableLive.Show do
   import BlackboexWeb.Components.UI.InlineInput
   import BlackboexWeb.TableLive.Helpers
 
+  alias Blackboex.Files
   alias Blackboex.Tables
   alias BlackboexWeb.Components.Shared.ValueField
+  alias BlackboexWeb.FileUploads
   alias BlackboexWeb.UploadToMemory
   alias Plug.Conn.Query
 
@@ -57,6 +59,7 @@ defmodule BlackboexWeb.TableLive.Show do
          max_file_size: @max_file,
          writer: &UploadToMemory.writer/3
        )
+       |> FileUploads.allow_fields(file_fields(table), table.project_id)
      end)}
   end
 
@@ -103,14 +106,20 @@ defmodule BlackboexWeb.TableLive.Show do
 
   # ── Rows ─────────────────────────────────────────────────────
 
-  def handle_event("change_row", params, socket),
-    do: {:noreply, assign(socket, values: params["row"] || %{})}
+  def handle_event("change_row", params, socket) do
+    errors = ValueField.errors_after_change(socket.assigns.errors, params)
+    {:noreply, assign(socket, values: typed(socket, params), errors: errors)}
+  end
+
+  def handle_event("remove_file", %{"name" => name}, socket),
+    do: {:noreply, assign(socket, values: Map.put(socket.assigns.values, name, nil))}
 
   def handle_event("save_row", params, %{assigns: assigns} = socket) do
-    values = params["row"] || %{}
+    values = typed(socket, params)
 
     with {:ok, data} <- ValueField.from_inputs(assigns.table.columns, values),
-         {:ok, row} <- save_row(assigns.table, assigns.row, data) do
+         {:ok, uploads} <- FileUploads.read_fields(socket, file_fields(assigns.table)),
+         {:ok, row} <- save_with_files(socket, data, uploads) do
       message = if assigns.row, do: "Row saved.", else: "Row added."
       {:noreply, socket |> put_flash(:info, message) |> load() |> go(open: row.id)}
     else
@@ -131,8 +140,8 @@ defmodule BlackboexWeb.TableLive.Show do
   def handle_event("choose_file", _params, socket),
     do: {:noreply, assign(socket, import_error: nil)}
 
-  def handle_event("cancel_file", %{"ref" => ref}, socket),
-    do: {:noreply, cancel_upload(socket, :csv, ref)}
+  def handle_event("cancel_file", params, socket),
+    do: {:noreply, FileUploads.cancel(socket, params)}
 
   def handle_event("import", _params, socket) do
     table = socket.assigns.table
@@ -275,6 +284,7 @@ defmodule BlackboexWeb.TableLive.Show do
         row={@row}
         values={@values}
         errors={@errors}
+        uploads={@uploads}
       />
       <.import_drawer
         :if={@open == :import}
@@ -325,13 +335,18 @@ defmodule BlackboexWeb.TableLive.Show do
     )
   end
 
-  defp open(socket, name) when name in ~w(import use),
+  defp open(%{assigns: %{table: table}} = socket, name),
+    do: socket |> FileUploads.clear_fields(file_fields(table)) |> show_panel(name)
+
+  defp show_panel(socket, name) when name in ~w(import use),
     do: assign(socket, open: %{"import" => :import, "use" => :use}[name], row: nil)
 
-  defp open(socket, "new"), do: assign(socket, open: :new, row: nil, values: %{}, errors: %{})
-  defp open(socket, nil), do: assign(socket, open: nil, row: nil)
+  defp show_panel(socket, "new"),
+    do: assign(socket, open: :new, row: nil, values: %{}, errors: %{})
 
-  defp open(socket, id) do
+  defp show_panel(socket, nil), do: assign(socket, open: nil, row: nil)
+
+  defp show_panel(socket, id) do
     case Tables.get_row(socket.assigns.table, id) do
       nil -> row_gone(socket)
       row -> assign(socket, open: :row, row: row, values: row.data, errors: %{})
@@ -340,6 +355,27 @@ defmodule BlackboexWeb.TableLive.Show do
 
   defp row_gone(socket),
     do: socket |> put_flash(:error, "This row no longer exists.") |> go(open: nil)
+
+  defp file_fields(table),
+    do:
+      for(
+        %{type: "file", name: name} <- table.columns,
+        do: %{name: name, kinds: [], max_files: 1}
+      )
+
+  # The form only sends texts. The files that the row has are already here
+  defp typed(%{assigns: %{table: table, values: values}}, params) do
+    names = Enum.map(file_fields(table), & &1.name)
+    Map.merge(params["row"] || %{}, Map.take(values, names))
+  end
+
+  # The row needs the files to exist. When it is wrong, nothing is saved
+  defp save_with_files(%{assigns: %{table: table, row: row}} = socket, data, uploads) do
+    FileUploads.store_fields(socket, uploads, fn stored ->
+      references = for {name, [file]} <- stored, into: %{}, do: {name, Files.reference(file)}
+      save_row(table, row, Map.merge(data, references))
+    end)
+  end
 
   defp save_row(table, nil, data), do: Tables.insert_row(table, data)
   defp save_row(table, row, data), do: Tables.update_row(table, row.id, data)

@@ -5,6 +5,8 @@ defmodule Blackboex.Interfaces.ConversationsTest do
 
   @moduletag :integration
 
+  alias Blackboex.Files
+  alias Blackboex.Files.Upload
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutor
   alias Blackboex.Flows
@@ -15,9 +17,12 @@ defmodule Blackboex.Interfaces.ConversationsTest do
 
   defp opened(chat), do: Interfaces.get_by_token(chat.token, "chat")
 
+  defp send_text(chat, conversation_id, text, user),
+    do: Interfaces.send_message(chat, conversation_id, %{text: text, uploads: []}, user)
+
   # Sends a message, and the flow answers it
   defp talk(chat, conversation_id, text, user \\ nil) do
-    {:ok, id} = Interfaces.send_message(chat, conversation_id, text, user)
+    {:ok, id} = send_text(chat, conversation_id, text, user)
     FlowExecutor.execute(List.last(Interfaces.turns(chat, id)).id)
     id
   end
@@ -36,9 +41,10 @@ defmodule Blackboex.Interfaces.ConversationsTest do
       assert FlowExecutions.get_execution(execution_id).input == %{
                "message" => "And now?",
                "conversation_id" => id,
+               "files" => [],
                "history" => [
-                 %{"role" => "person", "text" => "Hello"},
-                 %{"role" => "assistant", "text" => "You said: Hello"}
+                 %{"role" => "person", "text" => "Hello", "files" => []},
+                 %{"role" => "assistant", "text" => "You said: Hello", "files" => []}
                ]
              }
     end
@@ -52,7 +58,7 @@ defmodule Blackboex.Interfaces.ConversationsTest do
       id = chat |> talk(nil, "data") |> then(&talk(chat, &1, "fail"))
       assert [%{result: {:done, %{"a" => 1}}}, %{result: :failed}] = Interfaces.turns(chat, id)
 
-      {:ok, ^id} = Interfaces.send_message(chat, id, "again", nil)
+      {:ok, ^id} = send_text(chat, id, "again", nil)
       %{id: execution_id} = List.last(Interfaces.turns(chat, id))
 
       assert Enum.map(FlowExecutions.get_execution(execution_id).input["history"], & &1["text"]) ==
@@ -61,30 +67,30 @@ defmodule Blackboex.Interfaces.ConversationsTest do
 
     test "waits for the answer before another message" do
       chat = opened(chat_fixture())
-      {:ok, id} = Interfaces.send_message(chat, nil, "One", nil)
+      {:ok, id} = send_text(chat, nil, "One", nil)
       assert [%{result: :running}] = Interfaces.turns(chat, id)
-      assert {:error, :busy} = Interfaces.send_message(chat, id, "Two", nil)
-      assert {:ok, other} = Interfaces.send_message(chat, nil, "Two", nil)
+      assert {:error, :busy} = send_text(chat, id, "Two", nil)
+      assert {:ok, other} = send_text(chat, nil, "Two", nil)
       assert other != id
     end
 
     test "refuses what is empty or too long, and removes what the database refuses" do
       chat = opened(chat_fixture())
       long = String.duplicate("a", Interfaces.max_message_length() + 1)
-      assert {:error, :empty} = Interfaces.send_message(chat, nil, " \n\0", nil)
-      assert {:error, :too_long} = Interfaces.send_message(chat, nil, long, nil)
-      assert {:ok, id} = Interfaces.send_message(chat, nil, "a\0b", nil)
+      assert {:error, :empty} = send_text(chat, nil, " \n\0", nil)
+      assert {:error, :too_long} = send_text(chat, nil, long, nil)
+      assert {:ok, id} = send_text(chat, nil, "a\0b", nil)
       assert [%{message: "ab"}] = Interfaces.turns(chat, id)
     end
 
     test "has the limit of the page, and closes with it" do
       chat = opened(chat_fixture(%{hourly_limit: 1}))
-      {:ok, _id} = Interfaces.send_message(chat, nil, "One", nil)
-      assert {:error, :limit} = Interfaces.send_message(chat, nil, "Two", nil)
+      {:ok, _id} = send_text(chat, nil, "One", nil)
+      assert {:error, :limit} = send_text(chat, nil, "Two", nil)
       {:ok, _chat} = Interfaces.unpublish(chat)
-      assert {:error, :closed} = Interfaces.send_message(chat, nil, "Two", nil)
+      assert {:error, :closed} = send_text(chat, nil, "Two", nil)
       {:ok, _chat} = Interfaces.delete(chat)
-      assert {:error, :closed} = Interfaces.send_message(chat, nil, "Two", nil)
+      assert {:error, :closed} = send_text(chat, nil, "Two", nil)
     end
 
     test "a conversation of another chat starts as a new one" do
@@ -93,10 +99,48 @@ defmodule Blackboex.Interfaces.ConversationsTest do
       chat = opened(chat_fixture())
 
       for wrong <- [id, "x", Ecto.UUID.generate()] do
-        assert {:ok, new} = Interfaces.send_message(chat, wrong, "Hi", nil)
+        assert {:ok, new} = send_text(chat, wrong, "Hi", nil)
         assert new != wrong
         assert [%{message: "Hi"}] = Interfaces.turns(chat, new)
       end
+    end
+  end
+
+  describe "send_message/4 with files" do
+    defp photo(name \\ "photo.png"), do: %Upload{name: name, content: png()}
+
+    test "a message can have only files, and the next ones have them in the history" do
+      chat = opened(chat_fixture(%{accept_files: true}))
+      message = %{text: "", uploads: [photo()]}
+      assert {:ok, id} = Interfaces.send_message(chat, nil, message, nil)
+
+      assert [%{id: execution_id, message: "photo.png", files: [%{"name" => "photo.png"} = file]}] =
+               Interfaces.turns(chat, id)
+
+      assert %{source: "chat", content_type: "image/png"} =
+               stored = Files.get(chat.flow.project_id, file["file_id"])
+
+      assert %{executions: [%{id: ^execution_id}]} = Files.uses(stored)
+      FlowExecutor.execute(execution_id)
+
+      talk(chat, id, "What is it?")
+      execution = FlowExecutions.get_execution(List.last(Interfaces.turns(chat, id)).id)
+      assert [%{"role" => "person", "files" => [^file]}, _answer] = execution.input["history"]
+      assert execution.input["files"] == []
+    end
+
+    test "only where the chat takes them, and not too many or too large" do
+      send = &Interfaces.send_message(&1, nil, %{text: "Hi", uploads: &2}, nil)
+      closed = opened(chat_fixture())
+      assert {:error, :closed} = send.(closed, [photo()])
+
+      chat = opened(chat_fixture(%{accept_files: true}))
+      many = List.duplicate(photo(), Interfaces.max_message_files() + 1)
+      assert {:error, :too_many_files} = send.(chat, many)
+      empty = %Upload{name: "a.txt", content: ""}
+      assert {:error, {:file, "a.txt is empty"}} = send.(chat, [photo(), empty])
+      assert Files.list(chat.flow.project_id) == []
+      assert {:error, {:file, "must be a file"}} = send.(chat, [%{"file_id" => "x"}])
     end
   end
 
@@ -112,7 +156,7 @@ defmodule Blackboex.Interfaces.ConversationsTest do
     assert from == user.email
     assert Interfaces.turns_of(chat, id, member) == []
     assert Interfaces.turns_of(chat, id, nil) == []
-    assert {:ok, other} = Interfaces.send_message(chat, id, "Hi", member)
+    assert {:ok, other} = send_text(chat, id, "Hi", member)
     assert other != id
   end
 
@@ -136,7 +180,7 @@ defmodule Blackboex.Interfaces.ConversationsTest do
       fields = [Builder.field("email", "string", true)]
       definition = linear_definition([], start: %{"payload_schema" => fields})
       {:ok, _flow} = Flows.update_definition(chat.flow, definition)
-      assert {:error, :closed} = Interfaces.send_message(chat, nil, "Hi", nil)
+      assert {:error, :closed} = send_text(chat, nil, "Hi", nil)
     end
   end
 

@@ -27,6 +27,7 @@ No setting is required. To change one, copy [`.env.example`](.env.example) to `.
 | `APP_URL` | `http://localhost:4010` | Public address, used in links |
 | `PORT` | `4010` | Port published on the host |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM` | none | Email. Without it, you share invitations as links |
+| `MAX_FILE_MB`, `MAX_PROJECT_FILES_MB` | `25`, `5000` | The size of one file, and the space for all the files of a project |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | none | OpenTelemetry collector that receives traces |
 
 To serve it on a domain, set `APP_URL=https://your-domain` and put a reverse proxy that terminates TLS (Caddy, nginx, Traefik) in front of the port. The proxy must support WebSockets and send `x-forwarded-proto`.
@@ -42,7 +43,7 @@ Database migrations run when the app starts.
 
 ### Back up
 
-Back up both volumes: the database and `data`, which holds the generated encryption key. Without that key, the API keys saved in the database cannot be read.
+Back up both volumes: the database, which also holds the files, and `data`, which holds the generated encryption key. Without that key, the API keys saved in the database cannot be read.
 
 ```bash
 docker compose exec db pg_dump -U blackboex blackboex > blackboex.sql
@@ -57,6 +58,7 @@ docker compose exec app cat /data/secrets.env > secrets.env
 - **Approvals** — a flow, or its AI, waits for the decision of a person
 - **Schedules** — flows that run by themselves
 - **Tables** — data that people, flows, AI and APIs share
+- **Files** — photos, PDF and documents in forms, chats, flows and tables, read by the AI
 - **Find and repair** — run again from any step, test one step, go back a version, or let the AI fix it
 - **Playgrounds** — interactive sandbox to test and iterate on AI-generated code in real time
 - **Pages** — markdown-based content pages with an AI-assisted editor

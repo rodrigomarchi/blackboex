@@ -53,7 +53,7 @@ defmodule BlackboexWeb.PublicChatLiveTest do
 
   test "goes on after a reload, but not with the conversation of another chat", %{conn: conn} do
     chat = chat_fixture()
-    {:ok, id} = Interfaces.send_message(chat, nil, "Before", nil)
+    {:ok, id} = Interfaces.send_message(chat, nil, %{text: "Before", uploads: []}, nil)
     view = open(conn, chat)
     assert render_hook(view, "resume", %{id: id}) =~ "Before"
     assert answer(view) =~ "You said: Before"
@@ -152,6 +152,60 @@ defmodule BlackboexWeb.PublicChatLiveTest do
       html = conn |> log_in_user(user_fixture()) |> open(chat) |> render()
       assert html =~ "Your account cannot see its project"
       refute html =~ "Private"
+    end
+  end
+
+  describe "files" do
+    test "only when the chat takes them", %{conn: conn} do
+      view = open(conn, chat_fixture())
+      refute_has(view, "input[type=file]")
+    end
+
+    test "go with the message, and the person sees them", %{conn: conn} do
+      code = ~S|if state["fail"], do: raise("no"), else: {input["files"], state}|
+      chat = chat_fixture(%{accept_files: true, nodes: [{"elixir_code", %{"code" => code}}]})
+      view = open(conn, chat)
+
+      for name <- ["a.png", "b.png"] do
+        view
+        |> file_input("#public-chat-composer", :files, [%{name: name, content: png()}])
+        |> render_upload(name)
+      end
+
+      view |> element("[aria-label='Remove b.png']") |> render_click()
+      write(view, "")
+      assert_has(view, "[data-role=turn] [data-role=file]", "a.png")
+      # The name of the file is not also a message
+      refute_has(view, "[data-role=message]")
+      refute_has(view, "[data-role=chosen-file]")
+
+      # The answer is a file too
+      answer(view)
+      assert_has(view, "[data-role=reply] [data-role=file]", "a.png")
+    end
+
+    test "go again when the person tries again", %{conn: conn} do
+      chat =
+        chat_fixture(%{
+          accept_files: true,
+          nodes: [{"elixir_code", %{"code" => ~S|raise("no")|}}]
+        })
+
+      view = open(conn, chat)
+
+      view
+      |> file_input("#public-chat-composer", :files, [%{name: "a.png", content: png()}])
+      |> render_upload("a.png")
+
+      write(view, "Read it")
+      answer(view)
+      view |> element("button", "Try again") |> render_click()
+      %{conversation_id: id} = :sys.get_state(view.pid).socket.assigns
+
+      assert [%{files: [%{"name" => "a.png"}]}, %{message: "Read it", files: [again]}] =
+               Interfaces.turns(chat, id)
+
+      assert again["name"] == "a.png"
     end
   end
 end

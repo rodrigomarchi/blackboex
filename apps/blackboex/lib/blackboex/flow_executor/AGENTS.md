@@ -92,7 +92,7 @@ are `%{input: _, state: _}`.
 | `start` | `Start` | Validates the payload, creates the state |
 | `elixir_code` | `ElixirCode` | `{output, state}` or a value. `env` binding. Undo code |
 | `condition` | `Condition` | Returns `:branch`, the port to follow |
-| `http_request` | `HttpRequest` | Interpolation, auth, undo request. POST and PATCH send an `Idempotency-Key` |
+| `http_request` | `HttpRequest` | Interpolation, auth, undo request. `body_type`: `text` (`body_template`), `file` (`body_file`) or `form` (`body_parts`). An answer that is not a text becomes a file of the project. POST and PATCH send an `Idempotency-Key` |
 | `delay` | `Delay` | At most 5 minutes |
 | `sub_flow` | `SubFlow` | Runs a child execution, linked by `parent_execution_id`. At most 5 levels |
 | `for_each` | `ForEach` | Runs code for each item, in batches |
@@ -112,6 +112,8 @@ type can have a `skip_condition`, and `CodeValidator` checks it.
 `instructions`, `answer_format` (`text` or `fields`), `answer_fields`, `state_key`, `max_turns` (10,
 at most 50) and `tools`: `[{type: "api" | "flow" | "table", id, approval, actions}]`, at most 30, of the same project.
 
+- It reads the files of its input and the ones that the instructions name: images and PDF files as
+  they are, texts as untrusted data. At most 10, and in a chat the newest ones first.
 - Without tools it is one question. With tools, the model calls them until it has the answer.
 - With `fields`, a last call turns the answer into an object that `SchemaValidator` checks.
 - Each step is a `FlowExecutions.NodeStep`, saved when it happens. The node always continues after

@@ -17,7 +17,8 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
     {"Float", "float"},
     {"Boolean", "boolean"},
     {"Array", "array"},
-    {"Object", "object"}
+    {"Object", "object"},
+    {"File", "file"}
   ]
 
   @item_type_options [
@@ -25,8 +26,11 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
     {"Integer", "integer"},
     {"Float", "float"},
     {"Boolean", "boolean"},
-    {"Object", "object"}
+    {"Object", "object"},
+    {"File", "file"}
   ]
+
+  @kinds [{"Images", "image"}, {"PDF", "pdf"}, {"Documents", "document"}]
 
   @max_depth 3
 
@@ -39,6 +43,7 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
   def type_icon("boolean"), do: "hero-check-circle"
   def type_icon("array"), do: "hero-queue-list"
   def type_icon("object"), do: "hero-cube"
+  def type_icon("file"), do: "hero-paper-clip"
   def type_icon(_), do: "hero-question-mark-circle"
 
   @spec type_color(String.t() | nil) :: String.t()
@@ -48,11 +53,14 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
   def type_color("boolean"), do: "text-type-boolean-foreground"
   def type_color("array"), do: "text-type-array-foreground"
   def type_color("object"), do: "text-type-object-foreground"
+  def type_color("file"), do: "text-accent-emerald"
   def type_color(_), do: "text-muted-foreground"
 
+  # A state variable starts with a value, and nobody can write a file there
   @doc false
-  @spec type_options() :: [{String.t(), String.t()}]
-  def type_options, do: @type_options
+  @spec type_options(boolean()) :: [{String.t(), String.t()}]
+  def type_options(initial_value?),
+    do: Enum.reject(@type_options, &(initial_value? and elem(&1, 1) == "file"))
 
   @doc false
   @spec item_type_options() :: [{String.t(), String.t()}]
@@ -104,7 +112,7 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
         <%!-- Type select (compact) --%>
         <.inline_select
           value={@field_type}
-          options={type_options()}
+          options={type_options(@show_initial_value)}
           phx-change="schema_update_field"
           phx-value-schema-id={@schema_id}
           phx-value-path={@field_path}
@@ -137,7 +145,7 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
 
         <%!-- Expand constraints (gear) --%>
         <.button
-          :if={@field_type in ["string", "integer", "float", "array"] or @show_initial_value}
+          :if={@field_type in ["string", "integer", "float", "array", "file"] or @show_initial_value}
           type="button"
           variant="ghost"
           phx-click={JS.toggle(to: "#constraints-#{@schema_id}-#{@field_path}")}
@@ -166,7 +174,7 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
 
       <%!-- Collapsible constraints panel --%>
       <div
-        :if={@field_type in ["string", "integer", "float", "array"] or @show_initial_value}
+        :if={@field_type in ["string", "integer", "float", "array", "file"] or @show_initial_value}
         id={"constraints-#{@schema_id}-#{@field_path}"}
         class={"ml-5 mr-1 mb-1 mt-0.5 rounded-md bg-accent/30 p-2 space-y-2 text-2xs " <> if(@has_constraints, do: "", else: "hidden")}
       >
@@ -178,6 +186,12 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
         />
         <.number_constraints
           :if={@field_type in ["integer", "float"]}
+          field={@field}
+          schema_id={@schema_id}
+          path={@field_path}
+        />
+        <.kinds_constraint
+          :if={@field_type == "file"}
           field={@field}
           schema_id={@schema_id}
           path={@field_path}
@@ -295,6 +309,43 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
     """
   end
 
+  # ── Kinds of files ──
+
+  attr :field, :map, required: true
+  attr :schema_id, :string, required: true
+  attr :path, :string, required: true
+
+  @spec kinds_constraint(map()) :: Phoenix.LiveView.Rendered.t()
+  def kinds_constraint(assigns) do
+    assigns = assign(assigns, on: assigns.field["constraints"]["kinds"] || [], kinds: @kinds)
+
+    ~H"""
+    <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Which files">
+      <span class="text-muted-foreground">only:</span>
+      <button
+        :for={{label, kind} <- @kinds}
+        type="button"
+        aria-pressed={to_string(kind in @on)}
+        phx-click="schema_update_constraint"
+        phx-value-schema-id={@schema_id}
+        phx-value-path={@path}
+        phx-value-prop="kinds"
+        value={kind}
+        class={[
+          "rounded-full border px-2 py-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          if(kind in @on,
+            do: "border-primary bg-primary/10 text-foreground",
+            else: "border-border text-muted-foreground hover:text-foreground"
+          )
+        ]}
+      >
+        {label}
+      </button>
+      <span :if={@on == []} class="text-muted-foreground/70">none chosen, so any file</span>
+    </div>
+    """
+  end
+
   # ── Array constraints ──
 
   attr :field, :map, required: true
@@ -340,6 +391,13 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
           path={@path}
         />
       </div>
+
+      <.kinds_constraint
+        :if={@constraints["item_type"] == "file"}
+        field={@field}
+        schema_id={@schema_id}
+        path={@path}
+      />
 
       <%!-- Nested fields for array of objects --%>
       <.nested_array_object_fields

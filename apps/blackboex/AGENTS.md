@@ -32,6 +32,7 @@ Each context has its own AGENTS.md — **read it before generating code in that 
 | **History** | `Blackboex.History` | none: executions, calls of APIs, test requests and agent runs | `HistoryQueries` |
 | **Approvals** | `Blackboex.Approvals` | Approval | `ApprovalQueries` |
 | **Tables** | `Blackboex.Tables` | DataTable, Column (embedded), Row | `TableQueries` |
+| **Files** | `Blackboex.Files` | StoredFile, FileUse | `FileQueries` |
 | **Interfaces** | `Blackboex.Interfaces` | Interface, FormField (embedded) | `InterfaceQueries` |
 | **FlowExecutor** | `Blackboex.FlowExecutor` | — | — |
 | **Eval** | `Blackboex.Eval` | — | — |

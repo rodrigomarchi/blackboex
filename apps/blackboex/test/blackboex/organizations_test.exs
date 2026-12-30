@@ -37,6 +37,16 @@ defmodule Blackboex.OrganizationsTest do
       assert Enum.any?(orgs, &(&1.id == org.id))
     end
 
+    test "starts with the first organization of the user, whatever changed later" do
+      user = user_fixture()
+      [personal] = Organizations.list_user_organizations(user)
+      others = for name <- ~w(B A C), do: org_fixture(%{user: user, name: name})
+      Repo.update_all(Organization, set: [name: "Renamed"])
+
+      ids = user |> Organizations.list_user_organizations() |> Enum.map(& &1.id)
+      assert ids == Enum.map([personal | others], & &1.id)
+    end
+
     test "does not return orgs the user does not belong to" do
       user1 = user_fixture()
       user2 = user_fixture()

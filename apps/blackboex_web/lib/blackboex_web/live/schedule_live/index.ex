@@ -349,8 +349,7 @@ defmodule BlackboexWeb.ScheduleLive.Index do
 
   # Oldest first, with times for who looks at the page
   defp past_runs(runs, base, timezone) do
-    times = Enum.map(runs, &DateTime.from_naive!(&1.inserted_at, "Etc/UTC"))
-    locals = FlowSchedules.to_local(times, timezone)
+    locals = runs |> Enum.map(& &1.inserted_at) |> FlowSchedules.to_local(timezone)
 
     for {run, local} <- runs |> Enum.zip(locals) |> Enum.reverse() do
       %{

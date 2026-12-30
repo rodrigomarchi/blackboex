@@ -16,7 +16,7 @@ defmodule Blackboex.Projects.ProjectMembership do
     belongs_to :project, Blackboex.Projects.Project
     belongs_to :user, Blackboex.Accounts.User, type: :id
 
-    timestamps()
+    timestamps(type: :utc_datetime_usec)
   end
 
   @spec changeset(t(), map()) :: Ecto.Changeset.t()

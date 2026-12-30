@@ -17,8 +17,11 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
   @moduletag :capture_log
 
   alias Blackboex.AgentConversations
+  alias Blackboex.AgentConversations.AgentRun
   alias Blackboex.Agents.Engine
   alias Blackboex.Agents.KickoffWorker
+  alias Blackboex.Agents.SessionRegistry
+  alias Blackboex.Agents.SessionSupervisor
   alias Blackboex.Agents.Topics
   alias Blackboex.LLM
   alias Blackboex.LLM.CircuitBreaker
@@ -115,7 +118,7 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
   end
 
   test "drives a run end-to-end through the generic engine", %{playground: pg, scope: scope} do
-    Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.subject_topic(:playground, pg.id))
+    Topics.subscribe(:playground, pg.id)
 
     assert {:ok, _job} = Engine.start(StubAdapter, pg, scope, "make a thing")
     assert %{success: 1} = Oban.drain_queue(queue: :agents)
@@ -137,7 +140,6 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
 
     # The chain Task is now blocked inside run_pipeline; subscribe before release.
     assert_receive {:pipeline_reached, ^run_id, task_pid}, 2_000
-    Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run_id))
     send(task_pid, :release)
 
     assert_receive {:agent_run_completed, %{run_id: ^run_id, result: %{code: "IO.puts(:ok)"}}},
@@ -162,13 +164,12 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
     for _ <- 1..5, do: CircuitBreaker.record_failure({pg.project_id, :mock})
     refute LLM.available?(pg.project_id)
 
-    Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.subject_topic(:playground, pg.id))
+    Topics.subscribe(:playground, pg.id)
 
     assert {:ok, _job} = Engine.start(StubAdapter, pg, scope, "make a thing")
     assert %{success: 1} = Oban.drain_queue(queue: :agents)
 
     assert_receive {:agent_run_started, %{run_id: run_id}}, 2_000
-    Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run_id))
 
     assert_receive {:agent_run_failed, %{run_id: ^run_id}}, 5_000
     refute_received {:pipeline_reached, ^run_id, _}
@@ -178,7 +179,7 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
 
   test "plan mode drafts a reviewable plan without touching the artifact",
        %{playground: pg, scope: scope} do
-    Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.subject_topic(:playground, pg.id))
+    Topics.subscribe(:playground, pg.id)
 
     assert {:ok, _job} = Engine.start(StubAdapter, pg, scope, "plan the work", mode: :plan)
     assert %{success: 1} = Oban.drain_queue(queue: :agents)
@@ -186,7 +187,6 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
     assert_receive {:agent_run_started, %{run_id: run_id, run_type: :plan}}, 2_000
 
     assert_receive {:plan_pipeline_reached, ^run_id, task_pid}, 2_000
-    Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run_id))
     send(task_pid, :release)
 
     assert_receive {:agent_run_completed,
@@ -247,7 +247,7 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
 
   test "approve_and_execute is atomic — a conflicting enqueue rolls back the approval",
        %{playground: pg, scope: scope, user: user} do
-    # A run is already in flight for this subject (unique [subject_id, run_type]).
+    # A run is already in flight for this subject (unique [subject_id]).
     assert {:ok, _job} = Blackboex.PlaygroundAgent.start(pg, scope, "first")
 
     plan = plan_fixture(%{subject: %{type: :playground, id: pg.id, project_id: pg.project_id}})
@@ -257,6 +257,70 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
     # The plan must NOT be stranded :approved holding the active slot — it stays a
     # discardable draft so the user can retry.
     assert Plans.get_plan!(plan.id).status == "draft"
+  end
+
+  describe "a run always ends" do
+    setup %{playground: pg} do
+      Topics.subscribe(:playground, pg.id)
+    end
+
+    test "cancel stops the work of the agent", %{playground: pg, scope: scope} do
+      {run, task_pid} = start_blocked_run(pg, scope)
+      ref = Process.monitor(task_pid)
+
+      assert {:ok, %{status: :cancelled}} = Engine.cancel(run)
+      assert_receive {:DOWN, ^ref, :process, ^task_pid, _reason}, 2_000
+      assert AgentConversations.get_run!(run.id).status == :cancelled
+    end
+
+    test "a deploy that stops the session ends the run", %{playground: pg, scope: scope} do
+      {%{id: run_id}, _task_pid} = start_blocked_run(pg, scope)
+      [{session, _value}] = Registry.lookup(SessionRegistry, run_id)
+
+      :ok = DynamicSupervisor.terminate_child(SessionSupervisor, session)
+
+      assert_receive {:agent_run_failed,
+                      %{run_id: ^run_id, reason: "The agent was interrupted" <> _}}
+
+      assert AgentConversations.get_run!(run_id).status == :failed
+    end
+
+    test "the job of each minute ends the runs of a machine that died", %{playground: pg} do
+      %{id: dead_id} = dead = agent_run_fixture(%{subject_type: :playground, playground: pg})
+      {:ok, _} = AgentConversations.mark_run_running(dead)
+      live = agent_run_fixture(%{subject_type: :playground})
+      long_ago = DateTime.add(DateTime.utc_now(), -11, :minute)
+      Repo.update_all(where(AgentRun, id: ^dead_id), set: [updated_at: long_ago])
+
+      assert :ok = perform_job(KickoffWorker, %{})
+
+      assert_receive {:agent_run_failed, %{run_id: ^dead_id}}
+      assert AgentConversations.get_run!(dead_id).status == :failed
+      assert AgentConversations.get_run!(live.id).status == :pending
+    end
+
+    test "the screen knows when the run could not be created", %{playground: pg, scope: scope} do
+      {:ok, job} = Engine.start(StubAdapter, pg, scope, "make a thing")
+
+      assert {:error, _reason} = perform_job(KickoffWorker, %{job.args | "user_id" => -1})
+      assert_receive {:agent_run_failed, %{run_id: nil, reason: "Agent failed to start" <> _}}
+    end
+
+    test "a subject has one run at a time, and is free when it ends",
+         %{playground: pg, scope: scope} do
+      {run, _task_pid} = start_blocked_run(pg, scope)
+      assert {:error, :agent_busy} = Engine.start(StubAdapter, pg, scope, "another thing")
+
+      {:ok, _} = Engine.cancel(run)
+      assert {:ok, _job} = Engine.start(StubAdapter, pg, scope, "another thing")
+    end
+
+    defp start_blocked_run(pg, scope) do
+      {:ok, _job} = Engine.start(StubAdapter, pg, scope, "make a thing")
+      assert %{success: 1} = Oban.drain_queue(queue: :agents)
+      assert_receive {:pipeline_reached, run_id, task_pid}, 2_000
+      {AgentConversations.get_run!(run_id), task_pid}
+    end
   end
 
   test "rejects an unauthorized scope", %{playground: pg} do

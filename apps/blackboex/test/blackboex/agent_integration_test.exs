@@ -181,7 +181,7 @@ defmodule Blackboex.AgentIntegrationTest do
          %{user: user, org: org} do
       api = api_fixture(%{user: user, org: org})
       {_conv, run} = running_run(api, user)
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run.id))
+      Topics.subscribe(run.subject_type, run.subject_id)
 
       # The pipeline calls the LLM; return empty so it cannot produce code.
       stub(Blackboex.LLM.ClientMock, :stream_text, fn _p, _o ->
@@ -208,7 +208,7 @@ defmodule Blackboex.AgentIntegrationTest do
       api = api_fixture(%{user: user, org: org})
       {_conv, run} = running_run(api, user, %{run_type: :edit, trigger_message: "edit it"})
       {:ok, _} = AgentConversations.cancel_run(run)
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run.id))
+      Topics.subscribe(run.subject_type, run.subject_id)
 
       :ok =
         ChainRunner.handle_chain_success(session(run), @edit_result)
@@ -228,7 +228,7 @@ defmodule Blackboex.AgentIntegrationTest do
           validation_report: %{"compilation" => "pass", "tests" => "pass"}
         })
 
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run.id))
+      Topics.subscribe(run.subject_type, run.subject_id)
 
       :ok =
         ChainRunner.handle_chain_success(session(run), @edit_result)

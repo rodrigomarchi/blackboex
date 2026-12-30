@@ -4,9 +4,10 @@ defmodule BlackboexWeb.Helpers.AgentChat do
   require Logger
 
   import Phoenix.Component, only: [assign: 2]
-  import Phoenix.LiveView, only: [put_flash: 3]
+  import Phoenix.LiveView, only: [connected?: 1, put_flash: 3]
 
   alias Blackboex.AgentConversations
+  alias Blackboex.Agents.Engine
   alias Blackboex.Agents.Topics
   alias Blackboex.ArtifactProposals
 
@@ -52,13 +53,33 @@ defmodule BlackboexWeb.Helpers.AgentChat do
   def cancel_run(run_id) do
     case run_id && AgentConversations.get_run(run_id) do
       nil -> {:error, :missing_run}
-      run -> AgentConversations.cancel_run(run)
+      run -> Engine.cancel(run)
     end
   end
 
-  @spec unsubscribe_run(Ecto.UUID.t()) :: :ok
-  def unsubscribe_run(run_id),
-    do: Phoenix.PubSub.unsubscribe(Blackboex.PubSub, Topics.run_topic(run_id))
+  @doc """
+  Follows the agent of a subject, and returns the id of the run that is working now, or `nil`.
+
+  Call it before the screen reads anything else: what changes after the read arrives as a
+  message, so a screen that opens or reconnects during a run does not lose its end.
+  """
+  @spec follow(Phoenix.LiveView.Socket.t(), atom(), Ecto.UUID.t()) :: Ecto.UUID.t() | nil
+  def follow(socket, subject_type, subject_id) do
+    if connected?(socket), do: Topics.subscribe(subject_type, subject_id)
+
+    run = AgentConversations.get_active_run(subject_type, subject_id)
+    run && run.id
+  end
+
+  @doc """
+  Whether a message is about the run that the screen follows. The `run_id` is `nil` when the
+  agent could not start: that is about a screen that waits for a run.
+  """
+  @spec current_run?(Phoenix.LiveView.Socket.t(), Ecto.UUID.t() | nil) :: boolean()
+  def current_run?(socket, nil),
+    do: socket.assigns.chat_loading and is_nil(socket.assigns.current_run_id)
+
+  def current_run?(socket, run_id), do: socket.assigns.current_run_id == run_id
 
   @doc "Stops the timer that warns about a slow answer."
   @spec cancel_slow_timer(Phoenix.LiveView.Socket.t()) :: :ok
@@ -104,7 +125,6 @@ defmodule BlackboexWeb.Helpers.AgentChat do
     case cancel_run(run_id) do
       {:ok, _run} ->
         cancel_slow_timer(socket)
-        unsubscribe_run(run_id)
         message = %{role: "system", content: "Agent run canceled."}
 
         socket
@@ -114,7 +134,6 @@ defmodule BlackboexWeb.Helpers.AgentChat do
 
       {:error, :terminal_run} ->
         cancel_slow_timer(socket)
-        unsubscribe_run(run_id)
         socket |> finish() |> put_flash(:info, "Agent run already finished.")
 
       {:error, reason} ->

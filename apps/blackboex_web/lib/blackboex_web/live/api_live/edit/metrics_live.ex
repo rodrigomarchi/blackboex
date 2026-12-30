@@ -274,8 +274,8 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLive do
   defp metrics_average([]), do: 0.0
   defp metrics_average(list), do: Enum.sum(list) / length(list)
 
-  defp format_time_ago(%NaiveDateTime{} = time) do
-    diff = NaiveDateTime.diff(NaiveDateTime.utc_now(), time, :second)
+  defp format_time_ago(%DateTime{} = time) do
+    diff = DateTime.diff(DateTime.utc_now(), time, :second)
 
     cond do
       diff < 60 -> "#{diff}s ago"

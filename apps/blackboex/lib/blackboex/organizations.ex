@@ -192,6 +192,7 @@ defmodule Blackboex.Organizations do
 
     Membership
     |> where([m], m.organization_id == ^org.id)
+    |> order_by([m], asc: m.inserted_at, asc: m.id)
     |> preload(:user)
     |> Repo.all()
   end

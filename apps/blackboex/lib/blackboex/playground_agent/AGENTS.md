@@ -30,28 +30,24 @@ Topics) lives under `Blackboex.Agents` — see `agents/AGENTS.md`.
 the generated code in the editor shell with the shared `ArtifactReviewBar`;
 accepting the proposal persists it through `ArtifactProposals.accept_proposal/3`.
 
-## PubSub (unified — `Blackboex.Agents.Topics`)
+## PubSub
 
-| Topic | Messages |
-|-------|----------|
-| `agent:subject:playground:#{playground_id}` | `{:agent_run_started, %{run_id, subject_type, subject_id, run_type}}` |
-| `agent:run:#{run_id}` | `{:agent_delta, %{run_id, kind: :code, delta}}`, `{:agent_run_completed, %{run_id, result}}`, `{:agent_run_failed, %{run_id, reason}}` |
-
-`PlaygroundLive.Edit` subscribes to the subject topic in `mount` and to the run
-topic on `:agent_run_started`.
+One topic, `Topics.subject_topic(:playground, playground_id)`, with the messages of
+`Blackboex.Agents.Topics` (see `agents/AGENTS.md`). The deltas have the kind `:code`.
+`PlaygroundLive.Edit` follows it with `AgentChat.follow/3` in `mount`.
 
 ## Safety / budgeting
 
 - Validation (`:invalid_message`/`:empty_message`/`:message_too_long`),
-  org-ownership authorization, and `:agent_busy` (unique `[subject_id]` 30s) all
+  org-ownership authorization, and `:agent_busy` (one run at a time) all
   live in the `Engine` + adapter now.
 - Session timeout 3 min (`adapter.timeout_ms()`); kills the async task before
   failing the run. `LLM.available?(project_id)` gates execution.
 - `CodePipeline` persists `llm_usage` via `LLM.Operation`; `ChainRunner` copies
   token/cost metrics into the run + conversation totals (run `output` jsonb holds
   the generated code).
-- Cancellation: `AgentConversations.cancel_run/1` sets status `:cancelled` (event
-  `:canceled`); `ChainRunner` skips late results for cancelled runs.
+- Cancellation: `Agents.Engine.cancel/1` sets status `:cancelled` (event `:canceled`) and stops
+  the work; `ChainRunner` skips late results for runs that ended.
 
 ## Tests
 

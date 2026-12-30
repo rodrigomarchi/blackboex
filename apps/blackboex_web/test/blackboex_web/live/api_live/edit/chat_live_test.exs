@@ -250,6 +250,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
 
       {:ok, lv, _} = live(conn, chat_path(org, api))
       run = start_agent_run(lv, api, user)
+      {:ok, _} = Blackboex.AgentConversations.complete_run(run, %{})
 
       send(
         lv.pid,

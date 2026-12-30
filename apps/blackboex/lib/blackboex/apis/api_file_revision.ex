@@ -25,7 +25,7 @@ defmodule Blackboex.Apis.ApiFileRevision do
     belongs_to :api_file, Blackboex.Apis.ApiFile
     belongs_to :created_by, Blackboex.Accounts.User, type: :id
 
-    timestamps(updated_at: false)
+    timestamps(type: :utc_datetime_usec, updated_at: false)
   end
 
   @spec changeset(t(), map()) :: Ecto.Changeset.t()

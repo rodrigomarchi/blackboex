@@ -11,7 +11,6 @@ defmodule Blackboex.Agent.Pipeline.Budget do
   require Logger
 
   alias Blackboex.AgentConversations
-  alias Blackboex.Agents.Topics
   alias Blackboex.LLM
   alias Blackboex.LogSanitizer
 
@@ -82,12 +81,7 @@ defmodule Blackboex.Agent.Pipeline.Budget do
   rescue
     e ->
       Logger.debug("Stream failed, falling back to sync: #{Exception.message(e)}")
-      run_id = Process.get(:pipeline_run_id)
-
-      if run_id do
-        Topics.broadcast_run(run_id, {:stream_reset, %{}})
-      end
-
+      if broadcast = Process.get(:pipeline_broadcast), do: broadcast.(:stream_reset)
       sync_llm_call(client, prompt, system, llm_opts)
   end
 

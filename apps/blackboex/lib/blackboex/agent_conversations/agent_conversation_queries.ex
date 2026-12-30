@@ -36,6 +36,16 @@ defmodule Blackboex.AgentConversations.AgentConversationQueries do
     )
   end
 
+  @spec active_run(atom(), Ecto.UUID.t()) :: Ecto.Query.t()
+  def active_run(subject_type, subject_id) do
+    from(r in AgentRun,
+      where: r.subject_type == ^subject_type and r.subject_id == ^subject_id,
+      where: r.status in [:pending, :running],
+      order_by: [desc: r.inserted_at],
+      limit: 1
+    )
+  end
+
   @spec run_for_update(Ecto.UUID.t()) :: Ecto.Query.t()
   def run_for_update(run_id) do
     from(r in AgentRun, where: r.id == ^run_id, lock: "FOR UPDATE")
@@ -49,7 +59,7 @@ defmodule Blackboex.AgentConversations.AgentConversationQueries do
   @spec stale_runs(DateTime.t()) :: Ecto.Query.t()
   def stale_runs(cutoff) do
     from(r in AgentRun,
-      where: r.status == :running,
+      where: r.status in [:pending, :running],
       where: r.updated_at < ^cutoff
     )
   end

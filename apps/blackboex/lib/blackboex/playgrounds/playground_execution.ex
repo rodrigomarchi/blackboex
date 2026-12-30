@@ -22,7 +22,7 @@ defmodule Blackboex.Playgrounds.PlaygroundExecution do
 
     belongs_to :playground, Blackboex.Playgrounds.Playground
 
-    timestamps()
+    timestamps(type: :utc_datetime_usec)
   end
 
   @spec changeset(t(), map()) :: Ecto.Changeset.t()

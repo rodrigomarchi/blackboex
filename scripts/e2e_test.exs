@@ -243,7 +243,7 @@ defmodule E2ETest do
     {:ok, user} = Accounts.register_user(%{email: email})
 
     user
-    |> Ecto.Changeset.change(%{confirmed_at: NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)})
+    |> Ecto.Changeset.change(%{confirmed_at: DateTime.utc_now()})
     |> Repo.update!()
 
     user = Repo.get!(Blackboex.Accounts.User, user.id)

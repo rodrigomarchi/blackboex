@@ -244,7 +244,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
   end
 
   describe "handle_info broadcasts" do
-    test "{:agent_run_started} sets chat_loading and subscribes to run topic",
+    test "{:agent_run_started} sets chat_loading",
          %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
       {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
@@ -279,7 +279,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
 
       Phoenix.PubSub.broadcast(
         Blackboex.PubSub,
-        Topics.run_topic(run_id),
+        Topics.subject_topic(:flow, flow.id),
         {:agent_delta,
          %{kind: :explain, delta: "This flow **validates** events.", run_id: run_id}}
       )
@@ -308,7 +308,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
 
       Phoenix.PubSub.broadcast(
         Blackboex.PubSub,
-        Topics.run_topic(run_id),
+        Topics.subject_topic(:flow, flow.id),
         {:agent_delta, %{kind: :definition, delta: "{\"version\":\"1.0\"", run_id: run_id}}
       )
 
@@ -340,7 +340,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
 
       Phoenix.PubSub.broadcast(
         Blackboex.PubSub,
-        Topics.run_topic(run_id),
+        Topics.subject_topic(:flow, flow.id),
         {:agent_run_completed,
          %{run_id: run_id, result: %{kind: :explain, answer: "This flow validates the event."}}}
       )
@@ -371,7 +371,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
 
       Phoenix.PubSub.broadcast(
         Blackboex.PubSub,
-        Topics.run_topic(run_id),
+        Topics.subject_topic(:flow, flow.id),
         {:agent_run_completed,
          %{
            run_id: run_id,
@@ -402,7 +402,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
 
       Phoenix.PubSub.broadcast(
         Blackboex.PubSub,
-        Topics.run_topic(run_id),
+        Topics.subject_topic(:flow, flow.id),
         {:agent_run_failed, %{run_id: run_id, reason: "boom"}}
       )
 
@@ -464,6 +464,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
       %{flow: flow} = do_setup_flow(user)
       {_conv, run} = seed_active_run(flow, user, %{run_type: :edit, trigger_message: "oi"})
       {:ok, _} = AgentConversations.append_event(run, %{event_type: :user_message, content: "oi"})
+      {:ok, _} = AgentConversations.complete_run(run, %{})
 
       {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
       view |> element("button", "Agent") |> render_click()

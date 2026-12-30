@@ -156,14 +156,13 @@ defmodule Blackboex.PlaygroundAgentIntegrationTest do
          stream_response_fixture(canned, %{input_tokens: 30, output_tokens: 40, cost_cents: 11})}
       end)
 
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.subject_topic(:playground, pg.id))
+      Topics.subscribe(:playground, pg.id)
 
       assert {:ok, _job} = PlaygroundAgent.start(pg, scope, "add y")
       assert %{success: 1} = Oban.drain_queue(queue: :agents)
 
       assert_receive {:agent_run_started, %{run_id: run_id, run_type: :edit}}, 2_000
       assert_receive {:llm_reached, llm_pid}, 2_000
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run_id))
       send(llm_pid, :release)
 
       assert_receive {:agent_run_completed,
@@ -212,7 +211,7 @@ defmodule Blackboex.PlaygroundAgentIntegrationTest do
     test "no code block → failed run + :agent_run_failed", %{user: user, org: org} do
       pg = playground_fixture(%{user: user, org: org})
       {_conv, run} = running_run(pg, user, %{run_type: :generate, input: %{"code_before" => ""}})
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run.id))
+      Topics.subscribe(run.subject_type, run.subject_id)
 
       stub(Blackboex.LLM.ClientMock, :stream_text, fn _p, _o ->
         {:ok,
@@ -238,7 +237,7 @@ defmodule Blackboex.PlaygroundAgentIntegrationTest do
       {:ok, pg} = Playgrounds.update_playground(pg, %{code: "IO.puts(:original)"})
       {_conv, run} = running_run(pg, user)
       {:ok, _} = AgentConversations.cancel_run(run)
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run.id))
+      Topics.subscribe(run.subject_type, run.subject_id)
 
       :ok =
         ChainRunner.handle_chain_success(session(run), %{
@@ -257,7 +256,7 @@ defmodule Blackboex.PlaygroundAgentIntegrationTest do
     test "apply_result failure surfaces a generic user-facing error", %{user: user, org: org} do
       pg = playground_fixture(%{user: user, org: org})
       {_conv, run} = running_run(pg, user)
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run.id))
+      Topics.subscribe(run.subject_type, run.subject_id)
 
       :ok =
         ChainRunner.handle_chain_success(session(run), %{

@@ -21,7 +21,6 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   require Logger
 
   alias Blackboex.AgentConversations
-  alias Blackboex.Agents.Topics
   alias Blackboex.ArtifactProposals
   alias Blackboex.LLM
   alias Blackboex.PlaygroundAgent
@@ -44,18 +43,12 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
          |> push_navigate(to: project_path(socket.assigns.current_scope, "/playgrounds"))}
 
       playground ->
+        active_run_id = AgentChat.follow(socket, :playground, playground.id)
         pending_proposal = AgentChat.pending_review(playground)
         playground = playground_with_pending_payload(playground, pending_proposal)
         executions = Playgrounds.list_executions(playground.id)
         {selected, selected_id} = select_latest(executions)
         chat_messages = load_chat_messages(playground.id)
-
-        if connected?(socket) do
-          Phoenix.PubSub.subscribe(
-            Blackboex.PubSub,
-            Topics.subject_topic(:playground, playground.id)
-          )
-        end
 
         {:ok,
          assign(socket,
@@ -67,12 +60,12 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
            executions: executions,
            selected_execution_id: selected_id,
            selected_execution: selected,
-           active_bottom_tab: "output",
+           active_bottom_tab: if(active_run_id, do: "chat", else: "output"),
            chat_messages: chat_messages,
            chat_input: "",
-           chat_loading: false,
+           chat_loading: active_run_id != nil,
            chat_slow_timer: nil,
-           current_run_id: nil,
+           current_run_id: active_run_id,
            current_stream: nil,
            pending_proposal: pending_proposal,
            plan_first: false,
@@ -506,10 +499,6 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
 
   @impl true
   def handle_info({:agent_run_started, %{run_id: run_id}}, socket) do
-    if connected?(socket) do
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run_id))
-    end
-
     {:noreply,
      assign(socket,
        chat_loading: true,
@@ -521,7 +510,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
 
   @impl true
   def handle_info({:agent_delta, %{kind: :code, delta: delta, run_id: run_id}}, socket) do
-    if socket.assigns.current_run_id == run_id do
+    if AgentChat.current_run?(socket, run_id) do
       {:noreply, assign(socket, current_stream: (socket.assigns.current_stream || "") <> delta)}
     else
       {:noreply, socket}
@@ -536,7 +525,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
         {:agent_run_completed, %{run_id: run_id, result: %{kind: :plan} = result}},
         socket
       ) do
-    if socket.assigns.current_run_id == run_id do
+    if AgentChat.current_run?(socket, run_id) do
       AgentChat.cancel_slow_timer(socket)
 
       pending_plan = %{
@@ -565,7 +554,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
          %{run_id: run_id, result: %{code: code, summary: summary} = result}},
         socket
       ) do
-    if socket.assigns.current_run_id == run_id do
+    if AgentChat.current_run?(socket, run_id) do
       AgentChat.cancel_slow_timer(socket)
       project = socket.assigns.current_scope.project
 
@@ -595,7 +584,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
 
   @impl true
   def handle_info({:agent_run_failed, %{reason: reason, run_id: run_id}}, socket) do
-    if socket.assigns.current_run_id == run_id do
+    if AgentChat.current_run?(socket, run_id) do
       AgentChat.cancel_slow_timer(socket)
       failure_msg = %{role: "system", content: "Agent failed: #{reason}"}
 
@@ -636,7 +625,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   # clears the in-flight state for the current run (no stuck "thinking" spinner).
   @impl true
   def handle_info({:agent_run_completed, %{run_id: run_id}}, socket) do
-    if socket.assigns.current_run_id == run_id do
+    if AgentChat.current_run?(socket, run_id) do
       AgentChat.cancel_slow_timer(socket)
 
       {:noreply,

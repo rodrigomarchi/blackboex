@@ -52,6 +52,7 @@ Problems already hit in this codebase, organized by category.
 | 2 | **LiveComponent assigns** — not inherited from parent | Pass every required assign explicitly in component tag |
 | 3 | **defp between callbacks** — "clauses should be grouped" warning | ALL public callbacks first, private helpers at bottom |
 | 4 | **Stale assigns IDOR** — `Enum.find(assigns.list, &(&1.id == id))` | Verify ownership server-side: check `owner_id == current_owner_id` |
+| 5 | **Read, then subscribe** — what happens in between is lost and the screen waits forever | Subscribe first, read after, on a topic that exists before the event (`AgentChat.follow/3`) |
 
 ## Database
 
@@ -64,6 +65,7 @@ Problems already hit in this codebase, organized by category.
 | 5 | **Numeric fields unchecked** — accept negative/zero | `validate_number(:rate_limit, greater_than: 0)` |
 | 6 | **JSONB metadata size** — no validation on map size | `validate_change` with `map_size(value) > @max_keys` check |
 | 7 | **fetch_query_params** — must call explicitly before accessing `conn.query_params` | Call `Plug.Conn.fetch_query_params/1` first |
+| 8 | **"First" without an order** — `[first \| _]` or `limit: 1` on a query with no `order_by` returns any row | Order by a column and then by `id`, which breaks the ties |
 
 ## External webhooks
 
@@ -104,6 +106,7 @@ Problems already hit in this codebase, organized by category.
 | 3 | **LetMe DSL formatter** — not recognized by default | Add `import_deps: [:let_me]` to `.formatter.exs` |
 | 4 | **LetMe action atoms** — `object :api do action :update` compiles to `:api_update` | Use composed atom `:api_update`, not separate args |
 | 5 | **Cross-app module visibility** — calling dep from wrong app warns | Create wrapper in domain app; call wrapper from web |
+| 6 | **"protocol has already been consolidated"** — the dev server compiles modules while it runs | `consolidate_protocols: Mix.env() != :dev` in every `mix.exs` |
 
 ## Dependency upgrades
 

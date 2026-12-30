@@ -10,9 +10,9 @@ session+kickoff+chain+stream). Persists exclusively through
 | Module | Role |
 |--------|------|
 | `Agents.Adapter` | Behaviour. The ONLY per-family seam. |
-| `Agents.Engine` | Public entry every family facade delegates to: validate → authorize → enqueue. |
-| `Agents.KickoffWorker` | Single Oban worker (queue `:agents`, `unique [subject_id, run_type] 30s`): get-or-create conversation, create run, seq-0 `user_message`, `:agent_run_started`, start Session. |
-| `Agents.Session` | Generic GenServer (timeout/kill_task/async_nolink), keyed by `run_id` under `Agents.SessionRegistry`/`Agents.SessionSupervisor`. Timeout = `adapter.timeout_ms()`. |
+| `Agents.Engine` | Public entry every family facade delegates to: validate → authorize → enqueue. `cancel/1` cancels a run and stops its work. `end_interrupted_runs/0` ends the runs whose session died. |
+| `Agents.KickoffWorker` | Single Oban worker (queue `:agents`, one run at a time per subject): get-or-create conversation, create run, seq-0 `user_message`, `:agent_run_started`, start Session. With no args, each minute, it calls `Engine.end_interrupted_runs/0`. |
+| `Agents.Session` | Generic GenServer (timeout/kill_task/async_nolink), keyed by `run_id` under `Agents.SessionRegistry`/`Agents.SessionSupervisor`. Timeout = `adapter.timeout_ms()`. `stop/1` ends the work of a canceled run. |
 | `Agents.ChainRunner` | Runs `adapter.run_pipeline`, then `adapter.apply_result`; persists completion/failure + stats; broadcasts terminals. |
 | `Agents.StreamManager` | Generic token buffering → `:agent_delta`; fence parsing delegated to `adapter.parse_stream_chunk/2`. |
 | `Agents.PlanGenerator` | Shared single-artifact planner. Typed emission (`LLM.generate_object`, title + steps) → `plan_result` (title + editable markdown + steps). Used by every leaf adapter's `plan_pipeline/3`. Test seam `:agent_plan_client`. |
@@ -69,22 +69,28 @@ effect), `supports_planning?/0` + `plan_pipeline/3` (the planning seam — see
 
 Concrete adapters live in `agents/adapters/` (one per family, migrated incrementally).
 
-## Unified PubSub vocabulary (`Agents.Topics`)
+## PubSub (`Agents.Topics`)
 
 ```
-agent:run:#{run_id}                          # deltas + terminals
-agent:subject:#{subject_type}:#{subject_id}  # subject lifecycle
+agent:subject:#{subject_type}:#{subject_id}  # the only topic: everything about all the runs
 
-{:agent_run_started,   %{run_id, subject_type, subject_id, run_type}}  # subject topic
-{:agent_delta,         %{run_id, kind, delta}}                          # run topic
-{:agent_run_completed, %{run_id, result}}                              # run topic
-{:agent_run_failed,    %{run_id, reason}}                              # run topic
+{:agent_run_started,   %{run_id, subject_type, subject_id, run_type}}
+{:agent_delta,         %{run_id, kind, delta}}
+{:agent_run_completed, %{run_id, result}}
+{:agent_run_failed,    %{run_id, reason}}      # run_id is nil when no run was created
 ```
+
+`Topics.subscribe/2` and `Topics.broadcast/2` (takes the run) are the only way in and out. There
+is no topic per run on purpose: a screen would have to subscribe after the run started, and
+would lose the end of a quick one.
 
 ## Invariants
 
 - Run status atoms (`:cancelled`), event_type `:canceled` (single L) — see
-  `agent_conversations/AGENTS.md`. ChainRunner skips persistence for `:cancelled` runs.
+  `agent_conversations/AGENTS.md`. ChainRunner changes nothing in a run that ended (`AgentRun.ended?/1`).
+- **A run always ends, and always broadcasts its end.** The Session ends it on success, failure,
+  timeout and shutdown (`terminate/2`), KickoffWorker when it cannot start, and
+  `Engine.end_interrupted_runs/0` when the machine died.
 - `run_pipeline` runs in a `Task.Supervisor.async_nolink` Task; the Session kills
   it on timeout. Never block the Session.
 - Adapter module strings in Oban args are resolved with `String.to_existing_atom`

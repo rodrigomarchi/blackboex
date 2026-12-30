@@ -232,7 +232,7 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLiveTest do
       org: org,
       api: api
     } do
-      two_minutes_ago = NaiveDateTime.add(NaiveDateTime.utc_now(), -130, :second)
+      two_minutes_ago = DateTime.add(DateTime.utc_now(), -130, :second)
       insert_invocation_log(api, two_minutes_ago)
 
       {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
@@ -244,7 +244,7 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLiveTest do
       org: org,
       api: api
     } do
-      two_hours_ago = NaiveDateTime.add(NaiveDateTime.utc_now(), -7300, :second)
+      two_hours_ago = DateTime.add(DateTime.utc_now(), -7300, :second)
       insert_invocation_log(api, two_hours_ago)
 
       {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
@@ -256,7 +256,7 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLiveTest do
       org: org,
       api: api
     } do
-      two_days_ago = NaiveDateTime.add(NaiveDateTime.utc_now(), -172_800, :second)
+      two_days_ago = DateTime.add(DateTime.utc_now(), -172_800, :second)
       insert_invocation_log(api, two_days_ago)
 
       {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")

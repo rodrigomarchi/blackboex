@@ -16,7 +16,6 @@ defmodule BlackboexWeb.PageLive.Edit do
   import BlackboexWeb.Components.Shared.TiptapEditorField
 
   alias Blackboex.AgentConversations
-  alias Blackboex.Agents.Topics
   alias Blackboex.ArtifactProposals
   alias Blackboex.LLM
   alias Blackboex.PageAgent
@@ -39,13 +38,10 @@ defmodule BlackboexWeb.PageLive.Edit do
          |> push_navigate(to: project_path(socket.assigns.current_scope, "/pages"))}
 
       page ->
+        active_run_id = AgentChat.follow(socket, :page, page.id)
         pending_proposal = AgentChat.pending_review(page)
         page = page_with_pending_payload(page, pending_proposal)
         chat_messages = load_chat_messages(page.id)
-
-        if connected?(socket) do
-          Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.subject_topic(:page, page.id))
-        end
 
         {:ok,
          assign(socket,
@@ -56,9 +52,9 @@ defmodule BlackboexWeb.PageLive.Edit do
            chat_open: true,
            chat_messages: chat_messages,
            chat_input: "",
-           chat_loading: false,
+           chat_loading: active_run_id != nil,
            chat_slow_timer: nil,
-           current_run_id: nil,
+           current_run_id: active_run_id,
            current_stream: nil,
            pending_proposal: pending_proposal,
            plan_first: false,
@@ -313,10 +309,6 @@ defmodule BlackboexWeb.PageLive.Edit do
 
   @impl true
   def handle_info({:agent_run_started, %{run_id: run_id}}, socket) do
-    if connected?(socket) do
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run_id))
-    end
-
     {:noreply,
      assign(socket,
        chat_loading: true,
@@ -328,7 +320,7 @@ defmodule BlackboexWeb.PageLive.Edit do
 
   @impl true
   def handle_info({:agent_delta, %{kind: :content, delta: delta, run_id: run_id}}, socket) do
-    if socket.assigns.current_run_id == run_id do
+    if AgentChat.current_run?(socket, run_id) do
       {:noreply, assign(socket, current_stream: (socket.assigns.current_stream || "") <> delta)}
     else
       {:noreply, socket}
@@ -343,7 +335,7 @@ defmodule BlackboexWeb.PageLive.Edit do
         {:agent_run_completed, %{run_id: run_id, result: %{kind: :plan} = result}},
         socket
       ) do
-    if socket.assigns.current_run_id == run_id do
+    if AgentChat.current_run?(socket, run_id) do
       AgentChat.cancel_slow_timer(socket)
 
       {:noreply,
@@ -370,7 +362,7 @@ defmodule BlackboexWeb.PageLive.Edit do
          %{run_id: run_id, result: %{content: content, summary: summary} = result}},
         socket
       ) do
-    if socket.assigns.current_run_id == run_id do
+    if AgentChat.current_run?(socket, run_id) do
       AgentChat.cancel_slow_timer(socket)
       project = socket.assigns.current_scope.project
       page = Pages.get_page(project.id, socket.assigns.page.id) || socket.assigns.page
@@ -395,7 +387,7 @@ defmodule BlackboexWeb.PageLive.Edit do
 
   @impl true
   def handle_info({:agent_run_failed, %{reason: reason, run_id: run_id}}, socket) do
-    if socket.assigns.current_run_id == run_id do
+    if AgentChat.current_run?(socket, run_id) do
       AgentChat.cancel_slow_timer(socket)
       Logger.warning("PageAgent run #{run_id} failed: #{reason}")
       failure_msg = %{role: "system", content: "Agent failed. Try again."}

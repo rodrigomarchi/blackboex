@@ -7,11 +7,11 @@ defmodule BlackboexWeb.ApiLive.Edit.Helpers do
 
   # ── Time Formatting ──────────────────────────────────────────────────
 
-  @spec time_ago(NaiveDateTime.t() | nil | term()) :: String.t()
+  @spec time_ago(DateTime.t() | nil | term()) :: String.t()
   def time_ago(nil), do: "never"
 
-  def time_ago(%NaiveDateTime{} = dt) do
-    diff = NaiveDateTime.diff(NaiveDateTime.utc_now(), dt, :second)
+  def time_ago(%DateTime{} = dt) do
+    diff = DateTime.diff(DateTime.utc_now(), dt, :second)
 
     cond do
       diff < 60 -> "just now"

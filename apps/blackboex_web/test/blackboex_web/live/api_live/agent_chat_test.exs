@@ -485,7 +485,7 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
       {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
 
       # No run started — streaming should be silently ignored
-      send(lv.pid, {:agent_streaming, %{delta: "orphan_token_xyz"}})
+      send(lv.pid, {:agent_streaming, %{delta: "orphan_token_xyz", run_id: Ecto.UUID.generate()}})
 
       refute render(lv) =~ "orphan_token_xyz"
     end

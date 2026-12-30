@@ -46,7 +46,7 @@ defmodule Blackboex.Apis.Api do
     has_many :artifact_proposals, Blackboex.ArtifactProposals.ArtifactProposal
     has_one :conversation, Blackboex.AgentConversations.AgentConversation, foreign_key: :api_id
 
-    timestamps()
+    timestamps(type: :utc_datetime_usec)
   end
 
   @spec changeset(t(), map()) :: Ecto.Changeset.t()

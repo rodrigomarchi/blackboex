@@ -258,11 +258,11 @@ defmodule Blackboex.Apis.Keys do
   defp to_float(n) when is_integer(n), do: n / 1
   defp to_float(n) when is_float(n), do: n
 
-  @spec period_to_datetime(atom()) :: NaiveDateTime.t()
-  defp period_to_datetime(:day), do: NaiveDateTime.utc_now() |> NaiveDateTime.add(-1, :day)
-  defp period_to_datetime(:week), do: NaiveDateTime.utc_now() |> NaiveDateTime.add(-7, :day)
-  defp period_to_datetime(:month), do: NaiveDateTime.utc_now() |> NaiveDateTime.add(-30, :day)
-  defp period_to_datetime(_), do: NaiveDateTime.utc_now() |> NaiveDateTime.add(-7, :day)
+  @spec period_to_datetime(atom()) :: DateTime.t()
+  defp period_to_datetime(:day), do: DateTime.utc_now() |> DateTime.add(-1, :day)
+  defp period_to_datetime(:week), do: DateTime.utc_now() |> DateTime.add(-7, :day)
+  defp period_to_datetime(:month), do: DateTime.utc_now() |> DateTime.add(-30, :day)
+  defp period_to_datetime(_), do: DateTime.utc_now() |> DateTime.add(-7, :day)
 
   defp generate_key do
     hex = :crypto.strong_rand_bytes(div(@hex_chars, 2)) |> Base.encode16(case: :lower)

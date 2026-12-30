@@ -52,7 +52,7 @@ defmodule BlackboexWeb.FlowLive.ExecutionHelpers do
   def format_duration(ms) when ms < 1000, do: "#{ms}ms"
   def format_duration(ms), do: "#{Float.round(ms / 1000, 1)}s"
 
-  @spec format_time(DateTime.t() | NaiveDateTime.t() | nil) :: String.t()
+  @spec format_time(DateTime.t() | nil) :: String.t()
   def format_time(nil), do: "—"
   def format_time(datetime), do: Calendar.strftime(datetime, "%Y-%m-%d %H:%M:%S")
 end

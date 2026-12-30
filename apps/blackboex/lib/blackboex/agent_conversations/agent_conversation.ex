@@ -44,7 +44,7 @@ defmodule Blackboex.AgentConversations.AgentConversation do
     has_many :runs, Blackboex.AgentConversations.AgentRun, foreign_key: :conversation_id
     has_many :events, Blackboex.AgentConversations.AgentEvent, foreign_key: :conversation_id
 
-    timestamps()
+    timestamps(type: :utc_datetime_usec)
   end
 
   @castable [

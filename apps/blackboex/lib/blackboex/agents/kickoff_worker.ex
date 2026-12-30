@@ -7,24 +7,34 @@ defmodule Blackboex.Agents.KickoffWorker do
   run, persist the initial `user_message` event, broadcast `:agent_run_started`,
   then start the `Agents.Session`.
 
-  `unique: [keys: [:subject_id, :run_type], period: 30]` dedups duplicate
-  concurrent runs of the SAME run_type on a subject, while still allowing
-  distinct run_types to run concurrently for families that expose separate run
-  variants.
+  A subject has one run at a time: `Agents.Engine` refuses a second one while a run did not
+  end, and `unique` covers the moment before this worker creates the run.
+
+  With no args, each minute, it ends the runs that a crash interrupted.
+
+  When it cannot start, it broadcasts `:agent_run_failed`: the screen is waiting.
   """
 
   use Oban.Worker,
     queue: :agents,
     max_attempts: 1,
-    unique: [keys: [:subject_id, :run_type], period: 30]
+    unique: [
+      keys: [:subject_id],
+      period: 30,
+      states: [:available, :scheduled, :executing, :retryable]
+    ]
 
   require Logger
 
   alias Blackboex.AgentConversations
+  alias Blackboex.Agents.ChainRunner
+  alias Blackboex.Agents.Engine
   alias Blackboex.Agents.Session
   alias Blackboex.Agents.Topics
 
   @impl Oban.Worker
+  def perform(%Oban.Job{args: args}) when args == %{}, do: Engine.end_interrupted_runs()
+
   def perform(%Oban.Job{args: args}) do
     %{
       "adapter" => adapter_str,
@@ -66,7 +76,7 @@ defmodule Blackboex.Agents.KickoffWorker do
              role: :user,
              content: params.trigger_message
            }) do
-      Topics.broadcast_subject(subject.type, subject.id, {
+      Topics.broadcast(run, {
         :agent_run_started,
         %{
           run_id: run.id,
@@ -77,6 +87,16 @@ defmodule Blackboex.Agents.KickoffWorker do
       })
 
       start_session(adapter, run)
+    else
+      {:error, reason} ->
+        Logger.error("Failed to create agent run: #{inspect(reason)}")
+
+        Topics.broadcast(
+          %{subject_type: subject.type, subject_id: subject.id},
+          {:agent_run_failed, %{run_id: nil, reason: "Agent failed to start. Please try again."}}
+        )
+
+        {:error, reason}
     end
   end
 
@@ -96,6 +116,8 @@ defmodule Blackboex.Agents.KickoffWorker do
   end
 
   defp start_session(adapter, run) do
+    session = %Session{run_id: run.id, adapter: adapter}
+
     case Session.start(%{run_id: run.id, adapter: adapter}) do
       {:ok, _pid} ->
         Logger.info("Agent session started for run #{run.id} (#{run.run_type})")
@@ -103,7 +125,7 @@ defmodule Blackboex.Agents.KickoffWorker do
 
       {:error, reason} ->
         Logger.error("Failed to start agent session: #{inspect(reason)}")
-        {:ok, _} = AgentConversations.fail_run(run, "session_start_failed")
+        ChainRunner.handle_chain_failure(session, "Agent failed to start. Please try again.")
         {:error, reason}
     end
   end

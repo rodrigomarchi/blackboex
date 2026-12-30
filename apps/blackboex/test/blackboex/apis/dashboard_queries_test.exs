@@ -648,7 +648,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
       flow = flow_fixture(%{user: user, org: org, name: "Old Flow"})
       execution = complete_flow_execution!(flow, 10)
 
-      old_dt = DateTime.add(DateTime.utc_now(), -8 * 86_400) |> DateTime.truncate(:second)
+      old_dt = DateTime.add(DateTime.utc_now(), -8 * 86_400)
 
       from(e in Blackboex.FlowExecutions.FlowExecution, where: e.id == ^execution.id)
       |> Repo.update_all(set: [inserted_at: old_dt])

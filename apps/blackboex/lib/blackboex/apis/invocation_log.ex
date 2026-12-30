@@ -24,7 +24,7 @@ defmodule Blackboex.Apis.InvocationLog do
     belongs_to :api_key, Blackboex.Apis.ApiKey
     belongs_to :project, Blackboex.Projects.Project
 
-    timestamps(updated_at: false)
+    timestamps(type: :utc_datetime_usec, updated_at: false)
   end
 
   @spec changeset(t(), map()) :: Ecto.Changeset.t()

@@ -43,7 +43,7 @@ draft ──→ compiled ──→ published ──→ compiled  (unpublish)
 
 `generation_status` is orthogonal: `generating | complete | error`. Set by `Agent` context, not `Apis`.
 
-**No PubSub in Apis context.** PubSub is driven by the unified `Blackboex.Agents` runtime (`Adapters.Api.PipelineBridge`) on the run topic `agent:run:#{run_id}` (`Blackboex.Agents.Topics`).
+**No PubSub in Apis context.** PubSub is driven by the unified `Blackboex.Agents` runtime (`Adapters.Api.PipelineBridge`) on the topic of the API (`Blackboex.Agents.Topics`).
 
 ## Key Schemas
 

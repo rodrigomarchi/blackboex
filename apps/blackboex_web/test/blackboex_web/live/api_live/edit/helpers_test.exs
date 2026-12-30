@@ -17,22 +17,22 @@ defmodule BlackboexWeb.ApiLive.Edit.HelpersTest do
     end
 
     test "returns 'just now' for datetimes less than 60 seconds ago" do
-      dt = NaiveDateTime.add(NaiveDateTime.utc_now(), -30, :second)
+      dt = DateTime.add(DateTime.utc_now(), -30, :second)
       assert Helpers.time_ago(dt) == "just now"
     end
 
     test "returns minutes ago for datetimes between 1 and 60 minutes ago" do
-      dt = NaiveDateTime.add(NaiveDateTime.utc_now(), -300, :second)
+      dt = DateTime.add(DateTime.utc_now(), -300, :second)
       assert Helpers.time_ago(dt) == "5 min ago"
     end
 
     test "returns hours ago for datetimes between 1 hour and 24 hours ago" do
-      dt = NaiveDateTime.add(NaiveDateTime.utc_now(), -7200, :second)
+      dt = DateTime.add(DateTime.utc_now(), -7200, :second)
       assert Helpers.time_ago(dt) == "2 hours ago"
     end
 
     test "returns days ago for datetimes more than 24 hours ago" do
-      dt = NaiveDateTime.add(NaiveDateTime.utc_now(), -172_800, :second)
+      dt = DateTime.add(DateTime.utc_now(), -172_800, :second)
       assert Helpers.time_ago(dt) == "2 days ago"
     end
   end

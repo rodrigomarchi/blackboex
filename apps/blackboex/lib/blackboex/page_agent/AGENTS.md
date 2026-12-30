@@ -30,15 +30,11 @@ every other migrated family — see `lib/blackboex/agents/AGENTS.md`.
 `scope` is `%{user: %{id: term()}, organization: %{id: term()}}` — the standard
 `Blackboex.Accounts.Scope` struct satisfies this.
 
-## PubSub topics (unified)
+## PubSub
 
-| Topic | Messages |
-|-------|----------|
-| `Topics.subject_topic(:page, page_id)` = `"agent:subject:page:#{page_id}"` | `{:agent_run_started, %{run_id, subject_type, subject_id, run_type}}` |
-| `Topics.run_topic(run_id)` = `"agent:run:#{run_id}"` | `{:agent_delta, %{run_id, kind: :content, delta}}`, `{:agent_run_completed, %{run_id, result: %{content, summary, ...}}}`, `{:agent_run_failed, %{run_id, reason}}` |
-
-`PageLive.Edit` subscribes to the subject topic in `mount` and to the run topic
-when it receives `:agent_run_started`.
+One topic, `Topics.subject_topic(:page, page_id)`, with the messages of `Blackboex.Agents.Topics`
+(see `agents/AGENTS.md`). The deltas have the kind `:content`. `PageLive.Edit` follows it with
+`AgentChat.follow/3` in `mount`.
 
 ## Prompt response contract
 

@@ -47,7 +47,7 @@ defmodule BlackboexWeb.Components.Editor.AgentChat do
           required(:role) => String.t(),
           required(:content) => String.t(),
           optional(:run_id) => String.t() | nil,
-          optional(:timestamp) => DateTime.t() | NaiveDateTime.t() | nil
+          optional(:timestamp) => DateTime.t() | nil
         }
 
   @variants %{

@@ -20,7 +20,7 @@ defmodule Blackboex.Organizations.Organization do
     has_many :users, through: [:memberships, :user]
     has_many :projects, Blackboex.Projects.Project
 
-    timestamps()
+    timestamps(type: :utc_datetime_usec)
   end
 
   @spec changeset(t(), map()) :: Ecto.Changeset.t()

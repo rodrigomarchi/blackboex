@@ -11,6 +11,9 @@ defmodule Blackboex.Agents.Session do
      marked failed and `:agent_run_failed` is broadcast.
   6. Terminates after completion.
 
+  A run always ends: `terminate/2` ends it when a deploy or an error stops this process, and
+  `Agents.Engine.end_interrupted_runs/0` ends the ones whose machine died.
+
   Ported AS-IS from the per-family Session (timeout / kill_task / async_nolink),
   parameterized by `adapter` (which supplies the timeout) and carrying only the
   `run_id` — the run + subject are re-fetched by the ChainRunner.
@@ -43,6 +46,10 @@ defmodule Blackboex.Agents.Session do
     DynamicSupervisor.start_child(Blackboex.Agents.SessionSupervisor, {__MODULE__, opts})
   end
 
+  @doc "Stops the work of a run that the person canceled."
+  @spec stop(Ecto.UUID.t()) :: :ok
+  def stop(run_id), do: GenServer.cast(via(run_id), :stop)
+
   @doc false
   @spec start_link(start_opts()) :: GenServer.on_start()
   def start_link(opts) do
@@ -63,6 +70,8 @@ defmodule Blackboex.Agents.Session do
 
   @impl true
   def init(opts) do
+    # So that `terminate/2` runs in a deploy
+    Process.flag(:trap_exit, true)
     state = %__MODULE__{run_id: opts.run_id, adapter: opts.adapter}
     send(self(), :start_chain)
     {:ok, state}
@@ -112,6 +121,21 @@ defmodule Blackboex.Agents.Session do
 
   @impl true
   def handle_info(_msg, state), do: {:noreply, state}
+
+  @impl true
+  def handle_cast(:stop, state) do
+    cancel_timer(state.timeout_timer)
+    kill_task(state)
+    {:stop, :normal, state}
+  end
+
+  @impl true
+  def terminate(:normal, _state), do: :ok
+
+  def terminate(_reason, state) do
+    kill_task(state)
+    ChainRunner.handle_interruption(state)
+  end
 
   # ── Chain execution ────────────────────────────────────────
 

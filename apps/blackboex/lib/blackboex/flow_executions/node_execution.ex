@@ -27,7 +27,7 @@ defmodule Blackboex.FlowExecutions.NodeExecution do
 
     belongs_to :flow_execution, Blackboex.FlowExecutions.FlowExecution
 
-    timestamps()
+    timestamps(type: :utc_datetime_usec)
   end
 
   @spec changeset(t(), map()) :: Ecto.Changeset.t()

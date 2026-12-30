@@ -136,15 +136,15 @@ send(self(), :do_heavy_work)
 
 ### PubSub Subscriptions
 ```elixir
-alias Blackboex.Agents.Topics
+alias BlackboexWeb.Helpers.AgentChat
 
-# Subscribe in mount; subscribe to the run topic when :agent_run_started arrives
-Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.subject_topic(:api, api.id))
-Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run_id))
+# In mount, BEFORE reading anything else: subscribe first, read after. In the other order, what
+# happens in between is lost. It returns the id of the run that is working now, or nil.
+active_run_id = AgentChat.follow(socket, :api, api.id)
 
-# Receive in handle_info
-def handle_info({:agent_run_completed, %{run_id: _, result: result}}, socket), do: ...
-def handle_info({:agent_run_failed, %{run_id: _, reason: reason}}, socket), do: ...
+# Receive in handle_info, and check AgentChat.current_run?(socket, run_id)
+def handle_info({:agent_run_completed, %{run_id: run_id, result: result}}, socket), do: ...
+def handle_info({:agent_run_failed, %{run_id: run_id, reason: reason}}, socket), do: ...
 ```
 
 ## Components
@@ -196,7 +196,7 @@ Use `make test.js` for Vitest and `make lint.js` for ESLint plus Prettier checks
 | `RateLimiterBackend` | ETS-based rate limiting backend with periodic cleanup |
 | `LastVisited` | Chooses the org and project a user lands on after login |
 | `PublicURL` | `http?/1`: `force_ssl` (`config/prod.exs`) redirects to HTTPS and sends HSTS only when `APP_URL` is https |
-| `Helpers.AgentChat` | Review, cancel and end of a run, for the chats of all the editors |
+| `Helpers.AgentChat` | Follow, review, cancel and end of a run, for the chats of all the editors |
 | `SetupTokens` | One-time tokens that turn the setup wizard and invitations into a session |
 
 ## Gotchas

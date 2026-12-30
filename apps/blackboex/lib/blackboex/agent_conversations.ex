@@ -258,8 +258,13 @@ defmodule Blackboex.AgentConversations do
     :ok
   end
 
+  @doc "The run that did not end yet, if the subject has one."
+  @spec get_active_run(atom(), Ecto.UUID.t()) :: AgentRun.t() | nil
+  def get_active_run(subject_type, subject_id),
+    do: subject_type |> Q.active_run(subject_id) |> Repo.one()
+
   @spec list_stale_runs(non_neg_integer()) :: [AgentRun.t()]
-  def list_stale_runs(stale_after_ms \\ 120_000) do
+  def list_stale_runs(stale_after_ms) do
     cutoff = DateTime.add(DateTime.utc_now(), -stale_after_ms, :millisecond)
     cutoff |> Q.stale_runs() |> Repo.all()
   end

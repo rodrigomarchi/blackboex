@@ -168,7 +168,7 @@ BlackboexWeb.Application
 
 | Worker | Queue (concurrency) | Schedule | Max attempts |
 |--------|---------------------|----------|--------------|
-| `Blackboex.Agents.KickoffWorker` | agents (10) | On demand | 1 |
+| `Blackboex.Agents.KickoffWorker` | agents (10) | On demand, and each minute to end the runs that a crash interrupted | 1 |
 | `Blackboex.Workers.FlowExecutionWorker` | flows (5) | On demand, and each minute (`* * * * *`) to continue interrupted flows and start the scheduled ones | 3 |
 | `Blackboex.Apis.MetricRollupWorker` | analytics (5) | Hourly (`0 * * * *`) | 3 |
 

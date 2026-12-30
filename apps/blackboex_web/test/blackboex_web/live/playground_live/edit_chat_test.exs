@@ -265,7 +265,7 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
   end
 
   describe "agent PubSub events" do
-    test "agent_run_started → subscribes to run topic and shows thinking state",
+    test "agent_run_started → shows thinking state",
          %{conn: conn, org: org, project: project, playground: playground} do
       {:ok, view, _} = live(conn, edit_path(org, project, playground))
 
@@ -328,6 +328,8 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
 
       {:ok, _} =
         AgentConversations.append_event(run, %{event_type: :user_message, content: "old request"})
+
+      {:ok, _} = AgentConversations.complete_run(run, %{})
 
       {:ok, view, _} = live(conn, edit_path(org, project, playground))
 

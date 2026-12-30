@@ -20,7 +20,7 @@ defmodule Blackboex.Agents.ChainRunner do
   @spec run_chain(Session.t()) :: {:ok, map()} | {:error, term()}
   def run_chain(%Session{} = state) do
     run = AgentConversations.get_run!(state.run_id)
-    token_sink = StreamManager.build_token_sink(run.id, state.adapter)
+    token_sink = StreamManager.build_token_sink(run, state.adapter)
 
     history =
       run
@@ -52,8 +52,8 @@ defmodule Blackboex.Agents.ChainRunner do
     run = AgentConversations.get_run!(state.run_id)
 
     cond do
-      cancelled_run?(run) ->
-        Logger.info("Skipping agent success for cancelled run #{state.run_id}")
+      AgentRun.ended?(run) ->
+        Logger.info("Skipping agent success for #{run.status} run #{run.id}")
         :ok
 
       run.run_type == :plan ->
@@ -115,8 +115,8 @@ defmodule Blackboex.Agents.ChainRunner do
         total_cost_cents: cents
       )
 
-      Topics.broadcast_run(
-        run.id,
+      Topics.broadcast(
+        run,
         {:agent_run_completed,
          %{
            run_id: run.id,
@@ -211,7 +211,7 @@ defmodule Blackboex.Agents.ChainRunner do
           total_cost_cents: cents
         )
 
-        Topics.broadcast_run(run.id, {:agent_run_completed, %{run_id: run.id, result: result}})
+        Topics.broadcast(run, {:agent_run_completed, %{run_id: run.id, result: result}})
         :ok
 
       {:error, reason} ->
@@ -231,13 +231,13 @@ defmodule Blackboex.Agents.ChainRunner do
     reason = format_error(error)
     run = AgentConversations.get_run!(state.run_id)
 
-    if cancelled_run?(run) do
-      Logger.info("Skipping agent failure for cancelled run #{state.run_id}: #{reason}")
+    if AgentRun.ended?(run) do
+      Logger.info("Skipping agent failure for #{run.status} run #{run.id}: #{reason}")
       :ok
     else
       _ = AgentConversations.append_event(run, %{event_type: :failed, content: reason})
       {:ok, _} = AgentConversations.fail_run(run, reason)
-      Topics.broadcast_run(run.id, {:agent_run_failed, %{run_id: run.id, reason: reason}})
+      Topics.broadcast(run, {:agent_run_failed, %{run_id: run.id, reason: reason}})
       maybe_on_failure(state.adapter, run, reason)
       :ok
     end
@@ -258,6 +258,12 @@ defmodule Blackboex.Agents.ChainRunner do
     handle_chain_failure(state, "LLM circuit breaker is open; try again shortly")
   end
 
+  @doc "Ends a run whose session died: a crash or a deploy interrupted it."
+  @spec handle_interruption(Session.t()) :: :ok
+  def handle_interruption(%Session{} = state) do
+    handle_chain_failure(state, "The agent was interrupted. Please try again.")
+  end
+
   # ── helpers ──────────────────────────────────────────────
 
   defp subject_ref(%AgentRun{} = run) do
@@ -268,9 +274,6 @@ defmodule Blackboex.Agents.ChainRunner do
       project_id: run.project_id
     }
   end
-
-  defp cancelled_run?(%{status: :cancelled}), do: true
-  defp cancelled_run?(_run), do: false
 
   # Variant artifact payload (e.g. %{code: ...} / %{definition: ...}) minus the
   # cross-agent metric/summary keys that have their own typed run columns.

@@ -42,7 +42,7 @@ defmodule Blackboex.FlowExecutions.FlowExecution do
 
     has_many :node_executions, Blackboex.FlowExecutions.NodeExecution
 
-    timestamps()
+    timestamps(type: :utc_datetime_usec)
   end
 
   @spec changeset(t(), map()) :: Ecto.Changeset.t()

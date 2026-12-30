@@ -22,8 +22,8 @@ defmodule Blackboex.Apis.MetricRollupWorker do
   def perform(%Oban.Job{args: args}) do
     {target_date, target_hour} = parse_target(args)
 
-    start_time = NaiveDateTime.new!(target_date, Time.new!(target_hour, 0, 0))
-    end_time = NaiveDateTime.add(start_time, 3600, :second)
+    start_time = DateTime.new!(target_date, Time.new!(target_hour, 0, 0))
+    end_time = DateTime.add(start_time, 3600, :second)
 
     aggregations = aggregate_logs(start_time, end_time)
 
@@ -35,7 +35,7 @@ defmodule Blackboex.Apis.MetricRollupWorker do
     end
   end
 
-  @spec aggregate_logs(NaiveDateTime.t(), NaiveDateTime.t()) :: [map()]
+  @spec aggregate_logs(DateTime.t(), DateTime.t()) :: [map()]
   defp aggregate_logs(start_time, end_time) do
     from(l in InvocationLog,
       where: l.inserted_at >= ^start_time and l.inserted_at < ^end_time,
@@ -112,9 +112,9 @@ defmodule Blackboex.Apis.MetricRollupWorker do
   end
 
   defp parse_target(_args) do
-    now = NaiveDateTime.utc_now()
-    prev = NaiveDateTime.add(now, -3600, :second)
-    {NaiveDateTime.to_date(prev), prev.hour}
+    now = DateTime.utc_now()
+    prev = DateTime.add(now, -3600, :second)
+    {DateTime.to_date(prev), prev.hour}
   end
 
   @spec to_float(Decimal.t() | float() | integer() | nil) :: float()

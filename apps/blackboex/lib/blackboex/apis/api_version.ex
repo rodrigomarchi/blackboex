@@ -27,7 +27,7 @@ defmodule Blackboex.Apis.ApiVersion do
     belongs_to :api, Blackboex.Apis.Api
     belongs_to :created_by, Blackboex.Accounts.User, type: :id
 
-    timestamps()
+    timestamps(type: :utc_datetime_usec)
   end
 
   @spec changeset(t(), map()) :: Ecto.Changeset.t()

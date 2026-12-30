@@ -7,15 +7,14 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
   Ports the old `Agent.Session.{StreamManager,EventTranslator}`:
 
     * `build_token_callback/1` — streams LLM tokens as `:agent_streaming`
-      `%{delta, path}` on the unified run topic, tracking the current file via the
+      `%{delta, path}` on the topic of the API, tracking the current file via the
       process dictionary (so multi-file generation keeps coherent stream state).
     * `build_broadcast_fn/1` — translates each pipeline event
       (`:step_started`/`:step_completed`/`:step_failed`/`:file_started`/
-      `:file_completed`) into (a) a persisted unified `AgentEvent`
+      `:file_completed`/`:stream_reset`) into (a) a persisted unified `AgentEvent`
       (`tool_call`/`tool_result` with the tool_* columns the schema already has)
       and (b) the same rich PubSub tuple (`:agent_action`/`:tool_result`/
-      `:file_*`/`:manifest_ready`) the LiveView consumes — now on the unified run
-      topic. It also incrementally writes `Api.validation_report` for the proposal
+      `:file_*`/`:manifest_ready`/`:stream_reset`) the LiveView consumes — on the topic of the API. It also incrementally writes `Api.validation_report` for the proposal
       being generated.
 
   Everything runs inside the chain Task; the process dictionary is task-local.
@@ -35,8 +34,8 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
 
   # ── Token streaming ──────────────────────────────────────────────
 
-  @spec build_token_callback(Ecto.UUID.t()) :: (String.t() -> :ok)
-  def build_token_callback(run_id) when is_binary(run_id) do
+  @spec build_token_callback(AgentRun.t()) :: (String.t() -> :ok)
+  def build_token_callback(%AgentRun{} = run) do
     Process.put(@stream_buffer_key, "")
     Process.put(@stream_file_key, nil)
     Process.put(@stream_content_key, "")
@@ -47,7 +46,7 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
 
       if String.length(buffer) >= @min_flush_chars or String.contains?(token, "\n") do
         Process.put(@stream_buffer_key, "")
-        broadcast_streaming(run_id, buffer)
+        broadcast_streaming(run, buffer)
       else
         Process.put(@stream_buffer_key, buffer)
       end
@@ -56,20 +55,20 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
     end
   end
 
-  defp flush_stream(run_id) do
+  defp flush_stream(run) do
     buffer = Process.get(@stream_buffer_key, "")
 
     if buffer != "" do
       Process.put(@stream_buffer_key, "")
-      broadcast_streaming(run_id, buffer)
+      broadcast_streaming(run, buffer)
     end
 
     :ok
   end
 
-  defp broadcast_streaming(run_id, delta) do
+  defp broadcast_streaming(run, delta) do
     path = Process.get(@stream_file_key)
-    Topics.broadcast_run(run_id, {:agent_streaming, %{delta: delta, path: path, run_id: run_id}})
+    Topics.broadcast(run, {:agent_streaming, %{delta: delta, path: path, run_id: run.id}})
   end
 
   # ── Pipeline event translation ───────────────────────────────────
@@ -80,7 +79,7 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
   end
 
   defp translate({:step_started, %{step: step}}, %AgentRun{} = run) do
-    flush_stream(run.id)
+    flush_stream(run)
     tool_name = step_to_tool_name(step)
 
     persist_event(run, %{
@@ -90,7 +89,7 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
       tool_input: %{}
     })
 
-    Topics.broadcast_run(run.id, {:agent_action, %{tool: tool_name, args: %{}, run_id: run.id}})
+    Topics.broadcast(run, {:agent_action, %{tool: tool_name, args: %{}, run_id: run.id}})
   end
 
   defp translate({:step_completed, %{step: step} = payload}, %AgentRun{} = run) do
@@ -108,8 +107,8 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
       content: String.slice(content, 0, 10_000)
     })
 
-    Topics.broadcast_run(
-      run.id,
+    Topics.broadcast(
+      run,
       {:tool_result,
        %{
          tool: tool_name,
@@ -121,7 +120,7 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
     )
 
     persist_validation_result(run, step, success, payload)
-    maybe_broadcast_manifest_ready(step, payload, run.id)
+    maybe_broadcast_manifest_ready(step, payload, run)
   end
 
   defp translate({:step_failed, %{step: step, error: error}}, %AgentRun{} = run) do
@@ -135,8 +134,8 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
       content: error
     })
 
-    Topics.broadcast_run(
-      run.id,
+    Topics.broadcast(
+      run,
       {:tool_result,
        %{
          tool: tool_name,
@@ -151,17 +150,24 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
   end
 
   defp translate({:file_started, payload}, %AgentRun{} = run) do
-    flush_stream(run.id)
+    flush_stream(run)
     Process.put(@stream_file_key, Map.get(payload, :path))
     Process.put(@stream_content_key, "")
-    Topics.broadcast_run(run.id, {:file_started, Map.put(payload, :run_id, run.id)})
+    Topics.broadcast(run, {:file_started, Map.put(payload, :run_id, run.id)})
   end
 
   defp translate({:file_completed, payload}, %AgentRun{} = run) do
-    flush_stream(run.id)
+    flush_stream(run)
     Process.put(@stream_file_key, nil)
     Process.put(@stream_content_key, "")
-    Topics.broadcast_run(run.id, {:file_completed, Map.put(payload, :run_id, run.id)})
+    Topics.broadcast(run, {:file_completed, Map.put(payload, :run_id, run.id)})
+  end
+
+  # The stream broke and the pipeline asks again: the text that came is worth nothing
+  defp translate(:stream_reset, %AgentRun{} = run) do
+    Process.put(@stream_buffer_key, "")
+    Process.put(@stream_content_key, "")
+    Topics.broadcast(run, {:stream_reset, %{run_id: run.id}})
   end
 
   defp translate(_event, _run), do: :ok
@@ -252,17 +258,17 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
     |> Enum.reverse()
   end
 
-  defp maybe_broadcast_manifest_ready(:planning_files, payload, run_id) do
+  defp maybe_broadcast_manifest_ready(:planning_files, payload, run) do
     case Map.get(payload, :manifest) do
       files when is_list(files) ->
-        Topics.broadcast_run(run_id, {:manifest_ready, %{manifest: files, run_id: run_id}})
+        Topics.broadcast(run, {:manifest_ready, %{manifest: files, run_id: run.id}})
 
       _ ->
         :ok
     end
   end
 
-  defp maybe_broadcast_manifest_ready(_step, _payload, _run_id), do: :ok
+  defp maybe_broadcast_manifest_ready(_step, _payload, _run), do: :ok
 
   defp extract_step_content(%{manifest: files}) when is_list(files) and files != [] do
     Enum.map_join(files, ", ", &(&1["path"] || ""))

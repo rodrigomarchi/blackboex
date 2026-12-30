@@ -27,7 +27,7 @@ defmodule Blackboex.Testing.TestRequest do
     belongs_to :api, Blackboex.Apis.Api
     belongs_to :user, Blackboex.Accounts.User, type: :id
 
-    timestamps(updated_at: false)
+    timestamps(type: :utc_datetime_usec, updated_at: false)
   end
 
   @spec changeset(t(), map()) :: Ecto.Changeset.t()

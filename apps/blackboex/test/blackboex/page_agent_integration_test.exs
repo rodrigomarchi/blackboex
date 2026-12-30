@@ -153,14 +153,13 @@ defmodule Blackboex.PageAgentIntegrationTest do
          stream_response_fixture(canned, %{input_tokens: 12, output_tokens: 34, cost_cents: 7})}
       end)
 
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.subject_topic(:page, page.id))
+      Topics.subscribe(:page, page.id)
 
       assert {:ok, _job} = PageAgent.start(page, scope, "write intro")
       assert %{success: 1} = Oban.drain_queue(queue: :agents)
 
       assert_receive {:agent_run_started, %{run_id: run_id, run_type: :edit}}, 2_000
       assert_receive {:llm_reached, llm_pid}, 2_000
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run_id))
       send(llm_pid, :release)
 
       assert_receive {:agent_run_completed,
@@ -206,7 +205,7 @@ defmodule Blackboex.PageAgentIntegrationTest do
     test "no markdown block → failed run + :agent_run_failed", %{user: user, org: org} do
       page = page_fixture(%{user: user, org: org, content: ""})
       {_conv, run} = running_run(page, user, %{run_type: :generate})
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run.id))
+      Topics.subscribe(run.subject_type, run.subject_id)
 
       stub(Blackboex.LLM.ClientMock, :stream_text, fn _p, _o ->
         {:ok,
@@ -231,7 +230,7 @@ defmodule Blackboex.PageAgentIntegrationTest do
       page = page_fixture(%{user: user, org: org, content: "# original"})
       {_conv, run} = running_run(page, user)
       {:ok, _} = AgentConversations.cancel_run(run)
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run.id))
+      Topics.subscribe(run.subject_type, run.subject_id)
 
       :ok =
         ChainRunner.handle_chain_success(session(run), %{
@@ -250,7 +249,7 @@ defmodule Blackboex.PageAgentIntegrationTest do
     test "apply_result failure surfaces a generic user-facing error", %{user: user, org: org} do
       page = page_fixture(%{user: user, org: org})
       {_conv, run} = running_run(page, user)
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run.id))
+      Topics.subscribe(run.subject_type, run.subject_id)
 
       :ok =
         ChainRunner.handle_chain_success(session(run), %{

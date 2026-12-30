@@ -27,7 +27,7 @@ defmodule Blackboex.Testing.TestSuite do
     belongs_to :api, Blackboex.Apis.Api
     belongs_to :project, Blackboex.Projects.Project
 
-    timestamps()
+    timestamps(type: :utc_datetime_usec)
   end
 
   @spec changeset(t(), map()) :: Ecto.Changeset.t()

@@ -13,7 +13,7 @@ defmodule Blackboex.Projects.ProjectQueries do
 
   @spec for_organization(Ecto.UUID.t()) :: Ecto.Query.t()
   def for_organization(org_id) do
-    from p in Project, where: p.organization_id == ^org_id
+    from p in Project, where: p.organization_id == ^org_id, order_by: [asc: p.name, asc: p.id]
   end
 
   @spec by_org_and_slug(Ecto.UUID.t(), String.t()) :: Ecto.Query.t()
@@ -51,7 +51,8 @@ defmodule Blackboex.Projects.ProjectQueries do
           exists(
             from pm in ProjectMembership,
               where: pm.project_id == parent_as(:project).id and pm.user_id == ^user_id
-          )
+          ),
+      order_by: [asc: p.name, asc: p.id]
   end
 
   @doc """
@@ -82,7 +83,7 @@ defmodule Blackboex.Projects.ProjectQueries do
         flows_count: subquery(flows_q),
         playgrounds_count: subquery(playgrounds_q)
       },
-      order_by: [asc: p.name]
+      order_by: [asc: p.name, asc: p.id]
   end
 
   @spec with_member_count(Ecto.Query.t()) :: Ecto.Query.t()

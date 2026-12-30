@@ -24,14 +24,8 @@ defmodule Blackboex.Apis.AnalyticsTest do
   end
 
   defp insert_log_at(api_id, attrs, seconds_ago) do
-    inserted_at =
-      NaiveDateTime.utc_now()
-      |> NaiveDateTime.add(-seconds_ago, :second)
-      |> NaiveDateTime.truncate(:second)
-
-    invocation_log_fixture(Map.put(attrs, :api_id, api_id))
-    |> Ecto.Changeset.change(%{inserted_at: inserted_at})
-    |> Repo.update!()
+    inserted_at = DateTime.add(DateTime.utc_now(), -seconds_ago, :second)
+    invocation_log_fixture(Map.merge(attrs, %{api_id: api_id, inserted_at: inserted_at}))
   end
 
   describe "invocations_count/2" do

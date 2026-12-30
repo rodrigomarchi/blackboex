@@ -32,7 +32,7 @@ defmodule Blackboex.Flows.Flow do
     belongs_to :error_flow, __MODULE__
     belongs_to :user, Blackboex.Accounts.User, type: :id
 
-    timestamps()
+    timestamps(type: :utc_datetime_usec)
   end
 
   @spec changeset(t(), map()) :: Ecto.Changeset.t()

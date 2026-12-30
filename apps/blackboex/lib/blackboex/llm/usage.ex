@@ -25,7 +25,7 @@ defmodule Blackboex.LLM.Usage do
     belongs_to :project, Blackboex.Projects.Project
     belongs_to :api, Blackboex.Apis.Api
 
-    timestamps()
+    timestamps(type: :utc_datetime_usec)
   end
 
   @spec changeset(t(), map()) :: Ecto.Changeset.t()

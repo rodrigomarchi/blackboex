@@ -24,7 +24,7 @@ defmodule Blackboex.Audit.AuditLog do
     field :ip_address, :string
     field :project_id, :binary_id
 
-    timestamps(updated_at: false)
+    timestamps(type: :utc_datetime_usec, updated_at: false)
   end
 
   @spec changeset(t(), map()) :: Ecto.Changeset.t()

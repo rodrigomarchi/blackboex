@@ -12,7 +12,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
   require Logger
 
   alias Blackboex.AgentConversations
-  alias Blackboex.Agents.Topics
   alias Blackboex.ArtifactProposals
   alias Blackboex.FlowAgent
   alias Blackboex.FlowExecutions
@@ -57,6 +56,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
          |> push_navigate(to: flow_index_path(scope))}
 
       flow ->
+        active_run_id = AgentChat.follow(socket, :flow, flow.id)
         pending_proposal = AgentChat.pending_review(flow)
         flow = flow_with_pending_payload(flow, pending_proposal)
 
@@ -70,10 +70,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
           |> Enum.map(&%{id: &1.id, name: &1.name})
 
         chat_messages = load_chat_history(flow.id)
-
-        if connected?(socket) do
-          Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.subject_topic(:flow, flow.id))
-        end
 
         {llm_configured?, configure_url} = resolve_llm_context(org, flow.project_id)
 
@@ -104,11 +100,11 @@ defmodule BlackboexWeb.FlowLive.Edit do
            selected_execution: nil,
            expanded_exec_node: nil,
            executions_drawer_expanded: false,
-           chat_open: false,
+           chat_open: active_run_id != nil,
            chat_messages: chat_messages,
            chat_input: "",
-           chat_loading: false,
-           current_run_id: nil,
+           chat_loading: active_run_id != nil,
+           current_run_id: active_run_id,
            current_stream: nil,
            current_stream_mode: nil,
            chat_timeout_ref: nil,
@@ -374,7 +370,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
     case AgentChat.cancel_run(socket.assigns.current_run_id) do
       {:ok, _run} ->
         cancel_timer(socket.assigns[:chat_timeout_ref])
-        AgentChat.unsubscribe_run(socket.assigns.current_run_id)
 
         {:noreply,
          socket
@@ -383,7 +378,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
       {:error, :terminal_run} ->
         cancel_timer(socket.assigns[:chat_timeout_ref])
-        AgentChat.unsubscribe_run(socket.assigns.current_run_id)
 
         {:noreply,
          socket
@@ -989,10 +983,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   @impl true
   def handle_info({:agent_run_started, %{run_id: run_id}}, socket) do
-    if connected?(socket) do
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run_id))
-    end
-
     {:noreply,
      assign(socket,
        chat_loading: true,
@@ -1005,15 +995,11 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   @impl true
   def handle_info({:agent_delta, %{kind: :definition, delta: delta, run_id: run_id}}, socket) do
-    # When chat_loading is true but current_run_id isn't yet set, the user's
-    # run_started broadcast was delayed — still belongs to the active chat,
-    # accept the delta and lock in the run_id now so completion can match.
-    if chat_run_match?(socket, run_id) do
+    if AgentChat.current_run?(socket, run_id) do
       next = (socket.assigns.current_stream || "") <> delta
 
       {:noreply,
        assign(socket,
-         current_run_id: run_id,
          current_stream: next,
          current_stream_mode: :edit
        )}
@@ -1024,12 +1010,11 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   @impl true
   def handle_info({:agent_delta, %{kind: :explain, delta: delta, run_id: run_id}}, socket) do
-    if chat_run_match?(socket, run_id) do
+    if AgentChat.current_run?(socket, run_id) do
       next = (socket.assigns.current_stream || "") <> delta
 
       {:noreply,
        assign(socket,
-         current_run_id: run_id,
          current_stream: next,
          current_stream_mode: :explain
        )}
@@ -1046,7 +1031,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
         {:agent_run_completed, %{run_id: run_id, result: %{kind: :plan} = result}},
         socket
       ) do
-    if chat_run_match?(socket, run_id) do
+    if AgentChat.current_run?(socket, run_id) do
       cancel_timer(socket.assigns[:chat_timeout_ref])
 
       {:noreply,
@@ -1072,7 +1057,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
         {:agent_run_completed, %{run_id: run_id, result: %{kind: :explain, answer: answer}}},
         socket
       ) do
-    if chat_run_match?(socket, run_id) do
+    if AgentChat.current_run?(socket, run_id) do
       assistant_msg = %{role: "assistant", content: answer, run_id: run_id}
       cancel_timer(socket.assigns[:chat_timeout_ref])
 
@@ -1099,7 +1084,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
         socket
       )
       when is_map(definition) do
-    if chat_run_match?(socket, run_id) do
+    if AgentChat.current_run?(socket, run_id) do
       flow = %{socket.assigns.flow | definition: definition}
       pending_proposal = AgentChat.completed_review(socket, result)
       assistant_msg = %{role: "assistant", content: summary, run_id: run_id}
@@ -1127,7 +1112,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   @impl true
   def handle_info({:agent_run_failed, %{run_id: run_id, reason: reason}}, socket) do
-    if chat_run_match?(socket, run_id) do
+    if AgentChat.current_run?(socket, run_id) do
       system_msg = %{role: "system", content: reason}
       cancel_timer(socket.assigns[:chat_timeout_ref])
 
@@ -1294,18 +1279,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
       current_stream_mode: nil,
       chat_timeout_ref: nil
     )
-  end
-
-  # Accept broadcasts both when current_run_id is known (normal path) and when
-  # it is still nil but a chat is in flight (race where :run_started hasn't
-  # been delivered yet). Rejects broadcasts that arrive when the LiveView
-  # isn't loading anything.
-  defp chat_run_match?(socket, run_id) do
-    cond do
-      socket.assigns.current_run_id == run_id -> true
-      is_nil(socket.assigns.current_run_id) and socket.assigns.chat_loading -> true
-      true -> false
-    end
   end
 
   # ── Render ───────────────────────────────────────────────────────────────

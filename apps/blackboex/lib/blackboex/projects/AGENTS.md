@@ -20,7 +20,7 @@ Ecto schema for a project.
 | `description` | `string` | Optional description |
 | `sample_workspace` | `boolean` | True for the managed initial examples project |
 | `sample_manifest_version` | `string` | Last synced sample manifest version |
-| `sample_synced_at` | `utc_datetime` | Last sample sync timestamp |
+| `sample_synced_at` | `utc_datetime_usec` | Last sample sync timestamp |
 | `member_count` | `integer` | Virtual field, populated by `ProjectQueries.with_member_count/1` |
 | `organization_id` | `binary_id` FK | Owning organization |
 

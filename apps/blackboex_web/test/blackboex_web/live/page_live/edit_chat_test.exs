@@ -220,7 +220,7 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
   end
 
   describe "PubSub flow" do
-    test ":agent_run_started triggers thinking state and subscribes to run topic", ctx do
+    test ":agent_run_started triggers thinking state", ctx do
       {:ok, view, _} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
       run_id = Ecto.UUID.generate()
 
@@ -321,6 +321,8 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
 
       {:ok, _} =
         AgentConversations.append_event(run, %{event_type: :user_message, content: "old request"})
+
+      {:ok, _} = AgentConversations.complete_run(run, %{})
 
       {:ok, view, html} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
       assert html =~ "old request"

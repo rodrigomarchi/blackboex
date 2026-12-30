@@ -10,6 +10,8 @@ defmodule Blackboex.Umbrella.MixProject do
       licenses: ["MIT"],
       links: %{"GitHub" => "https://github.com/rodrigomarchi/blackboex"},
       start_permanent: Mix.env() == :prod,
+      # The dev server compiles modules while it runs, and that needs open protocols
+      consolidate_protocols: Mix.env() != :dev,
       deps: deps(),
       aliases: aliases(),
       hex: hex(),

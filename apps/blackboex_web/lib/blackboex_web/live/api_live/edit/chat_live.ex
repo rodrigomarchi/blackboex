@@ -15,7 +15,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   require Logger
 
   alias Blackboex.AgentConversations
-  alias Blackboex.Agents.Topics
   alias Blackboex.Apis
   alias Blackboex.ArtifactProposals
   alias Blackboex.CodeGen.DiffEngine
@@ -34,10 +33,8 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     case Shared.load_api(socket, params) do
       {:ok, socket} ->
         api_id = socket.assigns.api.id
-        {agent_conversation, active_run_id} = resolve_agent_state(api_id)
-
-        Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.subject_topic(:api, api_id))
-
+        active_run_id = AgentChat.follow(socket, :api, api_id)
+        agent_conversation = AgentConversations.get_active_conversation(%{type: :api, id: api_id})
         {agent_events, current_run} = load_conversation_events(agent_conversation)
 
         api = socket.assigns.api
@@ -235,16 +232,12 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   def handle_event("cancel_pipeline", _params, socket) do
     case AgentChat.cancel_run(socket.assigns.current_run_id) do
       {:ok, canceled_run} ->
-        AgentChat.unsubscribe_run(socket.assigns.current_run_id)
-
         {:noreply,
          socket
          |> assign_cancelled_chat(canceled_run)
          |> put_flash(:info, "Agent run canceled.")}
 
       {:error, :terminal_run} ->
-        AgentChat.unsubscribe_run(socket.assigns.current_run_id)
-
         {:noreply,
          socket
          |> assign_cancelled_chat(socket.assigns.current_run)
@@ -260,11 +253,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
 
   @impl true
   def handle_info({:agent_run_started, %{run_id: run_id, run_type: _type}}, socket) do
-    if old_run = socket.assigns.current_run_id do
-      Phoenix.PubSub.unsubscribe(Blackboex.PubSub, Topics.run_topic(old_run))
-    end
-
-    Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run_id))
     run = AgentConversations.get_run(run_id)
 
     handler_file = Enum.find(socket.assigns.files, &(&1.path == "/src/handler.ex"))
@@ -284,7 +272,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   end
 
   def handle_info({:agent_streaming, %{delta: delta} = payload}, socket) do
-    if active_agent_event?(socket, payload) do
+    if AgentChat.current_run?(socket, payload.run_id) do
       socket = maybe_switch_file_for_streaming(socket, payload)
       {:noreply, apply_streaming_delta(socket, delta)}
     else
@@ -292,8 +280,17 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     end
   end
 
+  # The stream broke: the agent writes this file again
+  def handle_info({:stream_reset, %{run_id: run_id}}, socket) do
+    if AgentChat.current_run?(socket, run_id) do
+      {:noreply, assign(socket, streaming_tokens: "", editor_live_content: nil)}
+    else
+      {:noreply, socket}
+    end
+  end
+
   def handle_info({:agent_action, %{tool: tool_name, args: args} = payload}, socket) do
-    if active_agent_event?(socket, payload) do
+    if AgentChat.current_run?(socket, payload.run_id) do
       handle_agent_action(socket, tool_name, args)
     else
       {:noreply, socket}
@@ -301,7 +298,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   end
 
   def handle_info({:agent_action, %{tool: tool_name} = payload}, socket) do
-    if active_agent_event?(socket, payload) do
+    if AgentChat.current_run?(socket, payload.run_id) do
       status = H.agent_tool_to_status(tool_name)
 
       {:noreply,
@@ -314,7 +311,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   end
 
   def handle_info({:tool_result, %{tool: tool_name, success: success} = payload}, socket) do
-    if active_agent_event?(socket, payload) do
+    if AgentChat.current_run?(socket, payload.run_id) do
       content = Map.get(payload, :content, "")
       now = DateTime.utc_now()
       seq = length(socket.assigns.agent_events)
@@ -340,7 +337,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   end
 
   def handle_info({:agent_run_completed, %{run_id: run_id, result: result}}, socket) do
-    if active_run_id?(socket, run_id) do
+    if AgentChat.current_run?(socket, run_id) do
       handle_agent_completed(socket, run_id, result)
     else
       {:noreply, socket}
@@ -349,7 +346,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
 
   def handle_info({:manifest_ready, %{manifest: manifest_files} = payload}, socket)
       when is_list(manifest_files) do
-    if active_run_payload?(socket, payload) do
+    if AgentChat.current_run?(socket, payload.run_id) do
       files = merge_virtual_manifest_files(socket.assigns.files, manifest_files)
 
       {:noreply,
@@ -363,7 +360,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   end
 
   def handle_info({:file_started, %{path: path} = payload}, socket) do
-    if active_run_payload?(socket, payload) do
+    if AgentChat.current_run?(socket, payload.run_id) do
       files = ensure_virtual_file(socket.assigns.files, path)
       file = Enum.find(files, &(&1.path == path))
 
@@ -381,7 +378,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   end
 
   def handle_info({:file_completed, %{path: path} = payload}, socket) do
-    if active_run_payload?(socket, payload) do
+    if AgentChat.current_run?(socket, payload.run_id) do
       file = Enum.find(socket.assigns.files, &(&1.path == path))
 
       {:noreply,
@@ -397,17 +394,12 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   end
 
   def handle_info({:agent_run_failed, %{run_id: run_id, reason: reason}}, socket) do
-    if active_run_id?(socket, run_id) do
-      Phoenix.PubSub.unsubscribe(Blackboex.PubSub, Topics.run_topic(run_id))
-
+    if AgentChat.current_run?(socket, run_id) do
       api = Apis.get_api(socket.assigns.org.id, socket.assigns.api.id)
       refreshed_api = api || socket.assigns.api
 
       failed_run =
-        case AgentConversations.get_run(run_id) do
-          nil -> socket.assigns.current_run
-          run -> run
-        end
+        (run_id && AgentConversations.get_run(run_id)) || socket.assigns.current_run
 
       {:noreply,
        socket
@@ -450,9 +442,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     {:noreply, socket}
   end
 
-  defp handle_agent_completed(socket, run_id, %{kind: :plan} = result) do
-    Phoenix.PubSub.unsubscribe(Blackboex.PubSub, Topics.run_topic(run_id))
-
+  defp handle_agent_completed(socket, _run_id, %{kind: :plan} = result) do
     pending_plan = %{
       id: result.plan_id,
       title: result.title,
@@ -475,8 +465,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     test_code = Map.get(result, :test_code)
     summary = Map.get(result, :summary)
     proposal_id = Map.get(result, :proposal_id)
-
-    Phoenix.PubSub.unsubscribe(Blackboex.PubSub, Topics.run_topic(run_id))
 
     api = Apis.get_api(socket.assigns.org.id, socket.assigns.api.id)
     refreshed_api = api || socket.assigns.api
@@ -541,13 +529,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     |> Map.put(:tab_paths, EditHelpers.edit_tab_paths(assigns))
   end
 
-  defp resolve_agent_state(api_id) do
-    case AgentConversations.get_active_conversation(%{type: :api, id: api_id}) do
-      nil -> {nil, nil}
-      conv -> find_active_run(conv)
-    end
-  end
-
   defp load_conversation_events(nil), do: {[], nil}
 
   defp load_conversation_events(agent_conversation) do
@@ -563,17 +544,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
       [] ->
         {[], nil}
     end
-  end
-
-  defp find_active_run(conv) do
-    active_run =
-      AgentConversations.list_runs(conv.id, limit: 1)
-      |> Enum.find(&(&1.status == :running))
-
-    if active_run,
-      do: Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(active_run.id))
-
-    {conv, active_run && active_run.id}
   end
 
   defp terminal_generation_status(api, terminal_status) do
@@ -993,26 +963,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     case socket.assigns.selected_file do
       %{content: content} when is_binary(content) -> content
       _ -> ""
-    end
-  end
-
-  defp active_run_id?(socket, run_id) do
-    not is_nil(run_id) and socket.assigns.current_run_id == run_id
-  end
-
-  defp active_run_payload?(socket, payload) when is_map(payload) do
-    run_id = Map.get(payload, :run_id) || Map.get(payload, "run_id")
-    active_run_id?(socket, run_id)
-  end
-
-  defp active_agent_event?(socket, payload) when is_map(payload) do
-    case socket.assigns.current_run_id do
-      nil ->
-        false
-
-      current_run_id ->
-        event_run_id = Map.get(payload, :run_id) || Map.get(payload, "run_id")
-        is_nil(event_run_id) or event_run_id == current_run_id
     end
   end
 

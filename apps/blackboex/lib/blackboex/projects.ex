@@ -73,7 +73,7 @@ defmodule Blackboex.Projects do
   def get_default_project(organization_id) do
     from(p in Project,
       where: p.organization_id == ^organization_id,
-      order_by: [asc: p.inserted_at],
+      order_by: [asc: p.inserted_at, asc: p.id],
       limit: 1
     )
     |> Repo.one()
@@ -167,6 +167,7 @@ defmodule Blackboex.Projects do
             select: pm.user_id
           )
         ),
+      order_by: [asc: m.inserted_at, asc: m.id],
       preload: [:user]
     )
     |> Repo.all()
@@ -176,6 +177,7 @@ defmodule Blackboex.Projects do
   def list_project_members(project_id) do
     from(pm in ProjectMembership,
       where: pm.project_id == ^project_id,
+      order_by: [asc: pm.inserted_at, asc: pm.id],
       preload: [:user]
     )
     |> Repo.all()

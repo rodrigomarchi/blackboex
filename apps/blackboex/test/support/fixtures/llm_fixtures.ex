@@ -64,10 +64,8 @@ defmodule Blackboex.LlmFixtures do
         usage
 
       %DateTime{} = dt ->
-        naive = DateTime.to_naive(dt) |> NaiveDateTime.truncate(:second)
-
         usage
-        |> Ecto.Changeset.change(%{inserted_at: naive})
+        |> Ecto.Changeset.change(%{inserted_at: dt})
         |> Repo.update!()
     end
   end

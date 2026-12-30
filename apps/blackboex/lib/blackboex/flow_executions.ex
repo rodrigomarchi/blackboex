@@ -141,7 +141,6 @@ defmodule Blackboex.FlowExecutions do
   @spec skip_nodes(Ecto.UUID.t(), [{String.t(), atom()}]) :: :ok
   def skip_nodes(execution_id, nodes) do
     now = DateTime.utc_now()
-    timestamp = now |> DateTime.to_naive() |> NaiveDateTime.truncate(:second)
 
     rows =
       for {node_id, type} <- nodes do
@@ -154,8 +153,8 @@ defmodule Blackboex.FlowExecutions do
           started_at: now,
           finished_at: now,
           duration_ms: 0,
-          inserted_at: timestamp,
-          updated_at: timestamp
+          inserted_at: now,
+          updated_at: now
         }
       end
 

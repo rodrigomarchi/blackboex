@@ -80,14 +80,10 @@ defmodule BlackboexWeb.Components.Editor.ChatPanelHelpers do
   def format_duration_ms(ms) when ms < 60_000, do: "#{Float.round(ms / 1000, 1)}s"
   def format_duration_ms(ms), do: "#{div(ms, 60_000)}m #{rem(div(ms, 1000), 60)}s"
 
-  @spec format_timestamp(DateTime.t() | NaiveDateTime.t() | nil | term()) :: String.t()
+  @spec format_timestamp(DateTime.t() | nil | term()) :: String.t()
   def format_timestamp(nil), do: ""
 
   def format_timestamp(%DateTime{} = dt) do
-    Calendar.strftime(dt, "%H:%M:%S")
-  end
-
-  def format_timestamp(%NaiveDateTime{} = dt) do
     Calendar.strftime(dt, "%H:%M:%S")
   end
 

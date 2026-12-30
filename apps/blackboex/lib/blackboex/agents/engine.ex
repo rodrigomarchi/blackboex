@@ -19,12 +19,16 @@ defmodule Blackboex.Agents.Engine do
 
   alias Blackboex.AgentConversations
   alias Blackboex.AgentConversations.AgentRun
+  alias Blackboex.Agents.ChainRunner
   alias Blackboex.Agents.KickoffWorker
+  alias Blackboex.Agents.Session
   alias Blackboex.Plans
   alias Blackboex.Plans.Plan
   alias Blackboex.Repo
 
   @max_message_chars 10_000
+
+  @interrupted_after_ms :timer.minutes(10)
 
   @leaf_adapters %{
     api: Blackboex.Agents.Adapters.Api,
@@ -51,7 +55,8 @@ defmodule Blackboex.Agents.Engine do
     with {:ok, message} <- normalize_message(message, opts),
          :ok <- adapter.authorize(:start, scope, subject),
          {:ok, user_id} <- scope_user_id(scope),
-         :ok <- validate_mode(adapter, opts[:mode]) do
+         :ok <- validate_mode(adapter, opts[:mode]),
+         :ok <- ensure_idle(adapter, subject) do
       enqueue(adapter, subject, user_id, message, opts)
     end
   end
@@ -74,6 +79,29 @@ defmodule Blackboex.Agents.Engine do
       nil -> {:error, :subject_not_found}
       {:error, _reason} = err -> err
     end
+  end
+
+  @doc "Cancels a run and stops its work."
+  @spec cancel(AgentRun.t()) :: {:ok, AgentRun.t()} | {:error, :terminal_run | Ecto.Changeset.t()}
+  def cancel(%AgentRun{} = run) do
+    with {:ok, canceled} <- AgentConversations.cancel_run(run) do
+      Session.stop(run.id)
+      {:ok, canceled}
+    end
+  end
+
+  @doc """
+  Ends the runs whose session died without a chance to do it, for example when the machine
+  stopped. No run is this old: every adapter has a shorter timeout.
+  """
+  @spec end_interrupted_runs() :: :ok
+  def end_interrupted_runs do
+    for run <- AgentConversations.list_stale_runs(@interrupted_after_ms) do
+      {:ok, adapter} = leaf_adapter(run.subject_type)
+      ChainRunner.handle_interruption(%Session{run_id: run.id, adapter: adapter})
+    end
+
+    :ok
   end
 
   # Atomic: approve + enqueue in one transaction. If the enqueue conflicts
@@ -119,6 +147,13 @@ defmodule Blackboex.Agents.Engine do
   defp safe_run_type("generate"), do: :generate
   defp safe_run_type("edit"), do: :edit
   defp safe_run_type(_other), do: nil
+
+  defp ensure_idle(adapter, subject) do
+    case AgentConversations.get_active_run(adapter.subject_type(), subject.id) do
+      nil -> :ok
+      %AgentRun{} -> {:error, :agent_busy}
+    end
+  end
 
   # ── mode / run_type ────────────────────────────────────────────
 

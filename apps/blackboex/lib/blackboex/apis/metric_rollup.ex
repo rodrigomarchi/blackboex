@@ -21,7 +21,7 @@ defmodule Blackboex.Apis.MetricRollup do
 
     belongs_to :api, Blackboex.Apis.Api
 
-    timestamps()
+    timestamps(type: :utc_datetime_usec)
   end
 
   @required_fields [:api_id, :date, :hour]

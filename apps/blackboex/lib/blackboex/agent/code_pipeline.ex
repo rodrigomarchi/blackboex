@@ -68,7 +68,7 @@ defmodule Blackboex.Agent.CodePipeline do
     Budget.reset_counters()
     max_calls = opts[:max_llm_calls] || @max_total_llm_calls
     Process.put(:pipeline_max_llm_calls, max_calls)
-    Process.put(:pipeline_run_id, run_id)
+    Process.put(:pipeline_broadcast, broadcast)
     Process.put(:token_callback, opts[:token_callback])
 
     with {:ok, llm_ctx} <- resolve_llm_ctx(api, opts),
@@ -223,7 +223,7 @@ defmodule Blackboex.Agent.CodePipeline do
     Budget.reset_counters()
     max_calls = opts[:max_llm_calls] || @max_total_llm_calls
     Process.put(:pipeline_max_llm_calls, max_calls)
-    Process.put(:pipeline_run_id, run_id)
+    Process.put(:pipeline_broadcast, broadcast)
     Process.put(:token_callback, opts[:token_callback])
     saved_callback = Process.get(:token_callback)
     change_request = build_change_request(instruction, current_files, current_test_files)
@@ -348,7 +348,7 @@ defmodule Blackboex.Agent.CodePipeline do
     Budget.reset_counters()
     max_calls = opts[:max_llm_calls] || @max_total_llm_calls
     Process.put(:pipeline_max_llm_calls, max_calls)
-    Process.put(:pipeline_run_id, run_id)
+    Process.put(:pipeline_broadcast, broadcast)
     Process.put(:token_callback, opts[:token_callback])
 
     with {:ok, llm_ctx} <- resolve_llm_ctx(api, opts),

@@ -46,7 +46,7 @@ defmodule Blackboex.AgentConversations.AgentRun do
     belongs_to :user, Blackboex.Accounts.User, type: :id
     belongs_to :api_version, Blackboex.Apis.ApiVersion
 
-    timestamps()
+    timestamps(type: :utc_datetime_usec)
   end
 
   @doc "Create changeset for a new run."
@@ -121,6 +121,10 @@ defmodule Blackboex.AgentConversations.AgentRun do
       :started_at
     ])
   end
+
+  @doc "Nothing changes a run after it ended."
+  @spec ended?(t()) :: boolean()
+  def ended?(%__MODULE__{status: status}), do: status not in [:pending, :running]
 
   @doc "Allowed run types."
   @spec run_types() :: [atom()]

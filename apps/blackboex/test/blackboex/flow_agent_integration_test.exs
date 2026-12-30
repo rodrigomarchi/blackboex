@@ -159,14 +159,13 @@ defmodule Blackboex.FlowAgentIntegrationTest do
         {:ok, stream_response_fixture(canned, @usage)}
       end)
 
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.subject_topic(:flow, flow.id))
+      Topics.subscribe(:flow, flow.id)
 
       assert {:ok, _job} = FlowAgent.start(flow, scope, "build a hello world flow")
       assert %{success: 1} = Oban.drain_queue(queue: :agents)
 
       assert_receive {:agent_run_started, %{run_id: run_id, run_type: :generate}}, 2_000
       assert_receive {:llm_reached, llm_pid}, 2_000
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run_id))
       send(llm_pid, :release)
 
       assert_receive {:agent_run_completed,
@@ -223,13 +222,12 @@ defmodule Blackboex.FlowAgentIntegrationTest do
         {:ok, stream_response_fixture(answer, @usage)}
       end)
 
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.subject_topic(:flow, flow.id))
+      Topics.subscribe(:flow, flow.id)
 
       assert {:ok, _job} = FlowAgent.start(flow, scope, "what does this flow do?")
       assert %{success: 1} = Oban.drain_queue(queue: :agents)
 
       assert_receive {:agent_run_started, %{run_id: run_id}}, 2_000
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run_id))
 
       assert_receive {:agent_run_completed,
                       %{run_id: ^run_id, result: %{kind: :explain, answer: got}}},
@@ -254,7 +252,7 @@ defmodule Blackboex.FlowAgentIntegrationTest do
     test "no usable content → failed run + :agent_run_failed", %{user: user, org: org} do
       flow = flow_fixture(%{user: user, org: org})
       {_conv, run} = running_run(flow, user, %{run_type: :generate})
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run.id))
+      Topics.subscribe(run.subject_type, run.subject_id)
 
       stub(Blackboex.LLM.ClientMock, :stream_text, fn _p, _o ->
         {:ok, stream_response_fixture("", @usage)}
@@ -276,7 +274,7 @@ defmodule Blackboex.FlowAgentIntegrationTest do
 
       {_conv, run} = running_run(flow, user)
       {:ok, _} = AgentConversations.cancel_run(run)
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run.id))
+      Topics.subscribe(run.subject_type, run.subject_id)
 
       :ok =
         ChainRunner.handle_chain_success(session(run), %{

@@ -4,6 +4,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
   alias Blackboex.Agent.CodePipeline
   alias Blackboex.Agent.Pipeline.Budget
   alias Blackboex.Agent.Pipeline.Generation
+  alias Blackboex.Agents.Adapters.Api.PipelineBridge
   alias Blackboex.Agents.Topics
   alias Blackboex.Apis
   alias Blackboex.LLM.CircuitBreaker
@@ -649,11 +650,9 @@ defmodule Blackboex.Agent.CodePipelineTest do
   describe "stream_reset broadcast on stream failure" do
     setup [:create_api_with_run]
 
-    test "broadcasts {:stream_reset, %{}} when stream_text raises", %{api: api, run: run} do
+    test "tells the screen to drop the text when stream_text raises", %{api: api, run: run} do
       run_id = run.id
-
-      # Subscribe to PubSub to catch the stream_reset broadcast
-      Phoenix.PubSub.subscribe(Blackboex.PubSub, Topics.run_topic(run_id))
+      Topics.subscribe(:api, api.id)
 
       # Mock: stream_text raises, generate_text returns code for sync fallback.
       # The pipeline will call guarded_llm_call multiple times, so we stub (not expect).
@@ -675,34 +674,11 @@ defmodule Blackboex.Agent.CodePipelineTest do
         CodePipeline.run_generation(api, "Create a simple handler",
           run_id: run_id,
           token_callback: fn _token -> :ok end,
-          broadcast_fn: fn _event -> :ok end
+          broadcast_fn: PipelineBridge.build_broadcast_fn(run)
         )
 
       # Verify stream_reset was broadcast
-      assert_received {:stream_reset, %{}}
-    end
-
-    test "skips broadcast when pipeline_run_id is nil", %{api: api} do
-      # No run_id → no broadcast target
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts ->
-        raise "simulated stream failure"
-      end)
-      |> stub(:generate_text, fn _prompt, _opts ->
-        {:ok,
-         %{content: "```elixir\ndefmodule Handler do\n  def call(p), do: {:ok, p}\nend\n```"}}
-      end)
-
-      # Run without run_id — should not crash
-      _result =
-        CodePipeline.run_generation(api, "Create a handler",
-          run_id: nil,
-          token_callback: fn _token -> :ok end,
-          broadcast_fn: fn _event -> :ok end
-        )
-
-      # No stream_reset should have been received (no topic to broadcast to)
-      refute_received {:stream_reset, _}
+      assert_received {:stream_reset, %{run_id: ^run_id}}
     end
 
     test "sync fallback returns result after stream failure", %{api: api, run: run} do

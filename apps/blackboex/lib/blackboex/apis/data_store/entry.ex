@@ -17,7 +17,7 @@ defmodule Blackboex.Apis.DataStore.Entry do
 
     belongs_to :api, Blackboex.Apis.Api
 
-    timestamps()
+    timestamps(type: :utc_datetime_usec)
   end
 
   @spec changeset(t(), map()) :: Ecto.Changeset.t()

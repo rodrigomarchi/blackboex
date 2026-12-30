@@ -85,7 +85,7 @@ defmodule BlackboexWeb.Components.Editor.ExecutionHistory do
   defp relative_time(nil), do: ""
 
   defp relative_time(datetime) do
-    diff = NaiveDateTime.diff(NaiveDateTime.utc_now(), datetime, :second)
+    diff = DateTime.diff(DateTime.utc_now(), datetime, :second)
 
     cond do
       diff < 5 -> "just now"

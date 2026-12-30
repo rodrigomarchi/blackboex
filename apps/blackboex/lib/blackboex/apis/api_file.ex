@@ -23,7 +23,7 @@ defmodule Blackboex.Apis.ApiFile do
     belongs_to :api, Blackboex.Apis.Api
     has_many :revisions, Blackboex.Apis.ApiFileRevision
 
-    timestamps()
+    timestamps(type: :utc_datetime_usec)
   end
 
   @spec changeset(t(), map()) :: Ecto.Changeset.t()

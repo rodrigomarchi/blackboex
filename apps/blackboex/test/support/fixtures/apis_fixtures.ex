@@ -193,7 +193,7 @@ defmodule Blackboex.ApisFixtures do
     * `:ip_address` - client IP (default: "127.0.0.1")
     * Any other InvocationLog fields
 
-  Returns the invocation log struct.
+  `:inserted_at` sets when the call happened. Returns the invocation log struct.
   """
   @spec invocation_log_fixture(map()) :: InvocationLog.t()
   def invocation_log_fixture(attrs) do
@@ -211,7 +211,7 @@ defmodule Blackboex.ApisFixtures do
         end
       end
 
-    %InvocationLog{}
+    %InvocationLog{inserted_at: attrs[:inserted_at]}
     |> InvocationLog.changeset(
       Map.merge(
         %{

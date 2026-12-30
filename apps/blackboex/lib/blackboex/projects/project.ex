@@ -19,7 +19,7 @@ defmodule Blackboex.Projects.Project do
     field :description, :string
     field :sample_workspace, :boolean, default: false
     field :sample_manifest_version, :string
-    field :sample_synced_at, :utc_datetime
+    field :sample_synced_at, :utc_datetime_usec
     field :member_count, :integer, virtual: true
 
     belongs_to :organization, Blackboex.Organizations.Organization
@@ -28,7 +28,7 @@ defmodule Blackboex.Projects.Project do
 
     has_many :users, through: [:project_memberships, :user]
 
-    timestamps()
+    timestamps(type: :utc_datetime_usec)
   end
 
   @spec changeset(t(), map()) :: Ecto.Changeset.t()

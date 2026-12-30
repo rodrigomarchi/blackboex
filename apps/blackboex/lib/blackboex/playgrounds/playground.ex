@@ -30,7 +30,7 @@ defmodule Blackboex.Playgrounds.Playground do
 
     has_many :executions, Blackboex.Playgrounds.PlaygroundExecution
 
-    timestamps()
+    timestamps(type: :utc_datetime_usec)
   end
 
   @spec changeset(t(), map()) :: Ecto.Changeset.t()

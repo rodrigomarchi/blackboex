@@ -76,7 +76,7 @@ The API-specific behaviour for the generic runtime (see `lib/blackboex/agents/`)
 Ports the old `Session.{StreamManager,EventTranslator}` onto the unified runtime.
 Translates the pipeline's step/file event stream into (a) persisted `AgentEvent`s
 (`:tool_call`/`:tool_result`, using the tool_* columns) and (b) the rich PubSub tuples
-the editor LiveView consumes, on the unified **run topic**. Also incrementally writes
+the editor LiveView consumes, on the topic of the API. Also incrementally writes
 `Api.validation_report` for the proposal being generated. It emits `:agent_action`/`:tool_result`
 (not `:step_*`), plus `:file_started`/`:file_completed`/`:manifest_ready`/`:agent_streaming`.
 
@@ -86,7 +86,7 @@ the editor LiveView consumes, on the unified **run topic**. Also incrementally w
 
 | Module | Responsibility |
 |--------|---------------|
-| `Pipeline.Budget` | Token/cost/time guardrails; broadcasts `:stream_reset` on the **unified run topic** (`Agents.Topics.run_topic/1`) when streaming falls back to sync |
+| `Pipeline.Budget` | Token/cost/time guardrails; emits `:stream_reset` in the event stream when streaming falls back to sync, and the editor drops the text that came |
 | `Pipeline.Generation` | LLM calls for code generation and editing |
 | `Pipeline.Validation` | compile → lint → test loop, retry logic |
 | `Pipeline.CodeParser` | Parse LLM output (SEARCH/REPLACE or full code) |
@@ -109,21 +109,18 @@ registration happen inside `ArtifactProposals.accept_proposal/3`.
 
 ## PubSub Topics (`Blackboex.Agents.Topics`)
 
-- `agent:subject:api:#{api_id}` (`Topics.subject_topic(:api, api_id)`) — carries
-  `{:agent_run_started, %{run_id, subject_type, subject_id, run_type}}`. The editor
-  subscribes here on mount, before any run exists.
-- `agent:run:#{run_id}` (`Topics.run_topic(run_id)`) — everything else: the rich
-  intermediate tuples (`:agent_streaming`/`:agent_action`/`:tool_result`/`:file_*`/
-  `:manifest_ready`/`:stream_reset`) and the terminal `{:agent_run_completed,
-  %{run_id, result}}` / `{:agent_run_failed, %{run_id, reason}}`. `result.status` is an
+One topic, `Topics.subject_topic(:api, api_id)`: `:agent_run_started`, the rich intermediate
+  tuples (`:agent_streaming`/`:agent_action`/`:tool_result`/`:file_*`/`:manifest_ready`/
+  `:stream_reset`) and the end, `{:agent_run_completed, %{run_id, result}}` or
+  `{:agent_run_failed, %{run_id, reason}}`. Each one has the `run_id`. `result.status` is an
   **atom** (`:completed`/`:partial`).
 
 ## Guardrails
 
 - Max iterations, max cost (cents), max time (wall-clock); loop detection.
 - Violation → run marked `:partial`; failure → `:failed` with `error_message`.
-- Liveness: long steps call `AgentConversations.touch_run/1`; stale-run handling
-  is owned by the unified agent conversation/runtime layer.
+- Liveness: long steps call `AgentConversations.touch_run/1`; `Agents.Engine.end_interrupted_runs/0`
+  ends the runs that stopped.
 - **Every pipeline exit is a structured observation:** each terminal path in
   `Pipeline.Validation` (compile/lint/test fix exhaustion, test timeout, memory
   cap, guarded-LLM error) returns `{:ok, _}` or `{:error, message}` — never a
@@ -141,8 +138,7 @@ registration happen inside `ArtifactProposals.accept_proposal/3`.
   `generation_status` flip, `:agent_busy`) + the failure path through `Agents.ChainRunner`
   (no usable result → failed run + `:agent_run_failed` + `on_failure` flips status) +
   cancellation safety (late edit success creates no proposal after cancel).
-- `Blackboex.Agent.CodePipelineTest` — the reused pipeline (subscribes to the unified
-  run topic for `:stream_reset`).
+- `Blackboex.Agent.CodePipelineTest` — the reused pipeline (with `:stream_reset`).
 - `Blackboex.Agent.FixPromptsTest` — correction-prompt builders + sanitization.
 - Adapter/bridge/runtime behaviour is covered under `test/blackboex/agents/`.
 - Editor LiveView: `BlackboexWeb.ApiLive.Edit.ChatLiveTest`,

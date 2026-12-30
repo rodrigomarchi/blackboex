@@ -12,7 +12,7 @@ defmodule Blackboex.Agents.Adapters.Api do
       `Adapters.Api.PipelineBridge`, which persists unified `AgentEvent`s
       (`tool_call`/`tool_result`, using the tool_* columns the schema already
       has) and broadcasts the rich tuples (`:agent_action`/`:tool_result`/
-      `:file_*`/`:manifest_ready`/`:agent_streaming`) on the unified run topic.
+      `:file_*`/`:manifest_ready`/`:agent_streaming`) on the topic of the API.
     * **Multi-entity artifact.** `apply_result/2` creates a durable
       `ArtifactProposal` for API agent output. Files, versions, schema
       extraction, and runtime promotion happen only when the user accepts that
@@ -64,7 +64,7 @@ defmodule Blackboex.Agents.Adapters.Api do
       %Api{} = api ->
         pipeline_opts = [
           broadcast_fn: PipelineBridge.build_broadcast_fn(run),
-          token_callback: PipelineBridge.build_token_callback(run.id),
+          token_callback: PipelineBridge.build_token_callback(run),
           run_id: run.id,
           conversation_id: run.conversation_id,
           user_id: run.user_id

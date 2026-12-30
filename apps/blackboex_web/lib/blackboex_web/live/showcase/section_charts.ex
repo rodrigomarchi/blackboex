@@ -4,6 +4,7 @@ defmodule BlackboexWeb.Showcase.Sections.Charts do
 
   import BlackboexWeb.Showcase.Helpers
   import BlackboexWeb.Components.Shared.Charts
+  import BlackboexWeb.Components.Shared.DashboardHelpers, only: [format_cost: 1]
 
   @bar_data [
     %{label: "Mon", value: 120},
@@ -13,15 +14,6 @@ defmodule BlackboexWeb.Showcase.Sections.Charts do
     %{label: "Fri", value: 275},
     %{label: "Sat", value: 90},
     %{label: "Sun", value: 60}
-  ]
-
-  @line_data [
-    %{label: "Jan", value: 400},
-    %{label: "Feb", value: 620},
-    %{label: "Mar", value: 530},
-    %{label: "Apr", value: 780},
-    %{label: "May", value: 690},
-    %{label: "Jun", value: 910}
   ]
 
   @code_bar ~S"""
@@ -36,47 +28,30 @@ defmodule BlackboexWeb.Showcase.Sections.Charts do
   ]} />
   """
 
-  @code_line ~S"""
-  <.line_chart data={[
-    %{label: "Jan", value: 400},
-    %{label: "Feb", value: 620},
-    %{label: "Mar", value: 530},
-    %{label: "Apr", value: 780},
-    %{label: "May", value: 690},
-    %{label: "Jun", value: 910}
-  ]} />
-  """
-
-  @code_custom_size ~S"""
-  <.bar_chart data={@data} width={400} height={200} />
-  <.line_chart data={@data} width={400} height={150} />
-  """
-
-  @code_custom_color ~S"""
-  <.bar_chart data={@data} color="var(--color-chart-2)" />
-  <.line_chart data={@data} color="var(--color-chart-3)" />
-  """
-
-  @code_with_title ~S"""
-  <.bar_chart data={@data} title="Requests per Day" />
-  <.line_chart data={@data} title="Monthly Trend" />
+  @code_custom ~S"""
+  <.bar_chart
+    data={@data}
+    title="Spent on AI"
+    format={&format_cost/1}
+    color="var(--color-chart-4)"
+    class="h-32"
+  />
   """
 
   @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns =
-      assigns
-      |> assign(bar_data: @bar_data, line_data: @line_data)
-      |> assign(:code_bar, @code_bar)
-      |> assign(:code_line, @code_line)
-      |> assign(:code_custom_size, @code_custom_size)
-      |> assign(:code_custom_color, @code_custom_color)
-      |> assign(:code_with_title, @code_with_title)
+      assign(assigns,
+        bar_data: @bar_data,
+        money: Enum.map(@bar_data, &%{&1 | value: &1.value * 1_000}),
+        code_bar: @code_bar,
+        code_custom: @code_custom
+      )
 
     ~H"""
     <.section_header
       title="Charts"
-      description="Server-rendered SVG charts. bar_chart renders a vertical bar chart; line_chart renders a line/area chart. Data is a list of maps. Charts use CSS custom properties from the design token system for colors."
+      description="A bar for each point, with clean numbers at the side and the value on hover. Plain HTML, without JavaScript."
       module="BlackboexWeb.Components.Shared.Charts"
     />
     <div class="space-y-10">
@@ -84,29 +59,14 @@ defmodule BlackboexWeb.Showcase.Sections.Charts do
         <.bar_chart data={@bar_data} />
       </.showcase_block>
 
-      <.showcase_block title="Line Chart" code={@code_line}>
-        <.line_chart data={@line_data} />
-      </.showcase_block>
-
-      <.showcase_block title="Custom Width / Height" code={@code_custom_size}>
-        <div class="space-y-4">
-          <.bar_chart data={@bar_data} width={400} height={200} />
-          <.line_chart data={@line_data} width={400} height={150} />
-        </div>
-      </.showcase_block>
-
-      <.showcase_block title="Custom Color" code={@code_custom_color}>
-        <div class="space-y-4">
-          <.bar_chart data={@bar_data} color="var(--color-chart-2)" />
-          <.line_chart data={@line_data} color="var(--color-chart-3)" />
-        </div>
-      </.showcase_block>
-
-      <.showcase_block title="With Title" code={@code_with_title}>
-        <div class="space-y-4">
-          <.bar_chart data={@bar_data} title="Requests per Day" />
-          <.line_chart data={@line_data} title="Monthly Trend" />
-        </div>
+      <.showcase_block title="Title, Format, Color and Height" code={@code_custom}>
+        <.bar_chart
+          data={@money}
+          title="Spent on AI"
+          format={&format_cost/1}
+          color="var(--color-chart-4)"
+          class="h-32"
+        />
       </.showcase_block>
     </div>
     """

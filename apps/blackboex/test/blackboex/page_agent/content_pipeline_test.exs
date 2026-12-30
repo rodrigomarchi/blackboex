@@ -27,7 +27,7 @@ defmodule Blackboex.PageAgent.ContentPipelineTest do
     """
 
     def generate_text(_prompt, _opts) do
-      {:ok, %{content: @canned, usage: %{input_tokens: 42, output_tokens: 17, cost_cents: 9}}}
+      {:ok, %{content: @canned, usage: %{input_tokens: 42, output_tokens: 17, total_cost: 0.09}}}
     end
 
     def stream_text(_prompt, _opts) do
@@ -70,10 +70,10 @@ defmodule Blackboex.PageAgent.ContentPipelineTest do
       assert result.summary == "wrote intro."
       assert result.input_tokens == 42
       assert result.output_tokens == 17
-      assert result.cost_cents == 9
+      assert result.cost_micros == 90_000
 
       usage = Repo.get_by!(Usage, operation: "page_agent", project_id: ctx.project.id)
-      assert usage.cost_cents == 9
+      assert usage.cost_micros == 90_000
     end
 
     test ":edit forwards content_before to the prompt", ctx do

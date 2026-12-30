@@ -199,7 +199,7 @@ defmodule Blackboex.LLM.ProvidersTest do
     end
 
     test "changes limits and prices, also of a model outside the catalog" do
-      for model <- ["gpt-4o", "my-fine-tuned-model"] do
+      for {model, cost} <- [{"gpt-4o", 0.00175}, {"my-fine-tuned-model", 0.0018}] do
         {:ok, opts} =
           "openai"
           |> provider!()
@@ -217,6 +217,12 @@ defmodule Blackboex.LLM.ProvidersTest do
         assert %{id: ^model, limits: %{context: 9000, output: 700}} = opts[:model_spec]
         assert %{input: 1.5, output: 3.0} = opts[:model_spec].cost
         assert Providers.max_tokens(opts[:model_spec], 5000) == 700
+
+        # What a limit of spending counts: 1000 tokens of input, 200 of them from a cache. Only the
+        # catalog knows that a cache costs less
+        usage = %{input_tokens: 1_000, output_tokens: 100, cached_tokens: 200}
+        assert {:ok, %{total: total}} = ReqLLM.Billing.calculate(usage, opts[:model_spec])
+        assert_in_delta total, cost, 0.000001
       end
     end
   end

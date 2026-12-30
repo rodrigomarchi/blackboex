@@ -23,7 +23,7 @@ defmodule BlackboexWeb.Hooks.AuthorizeEvents do
       "update_role" => :membership_update,
       "remove_member" => :membership_delete
     },
-    BlackboexWeb.ProjectSettingsLive => %{"save" => :project_update},
+    BlackboexWeb.ProjectSettingsLive => Map.from_keys(~w(save save_limit), :project_update),
     BlackboexWeb.ProjectMemberLive.Index => %{
       "add_member" => :project_membership_create,
       "update_role" => :project_membership_update,

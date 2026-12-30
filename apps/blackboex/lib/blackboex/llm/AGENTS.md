@@ -58,6 +58,10 @@ LLM.stream_text(prompt, opts)               # guarded streaming call + usage per
 LLM.generate_object(messages, schema, opts) # guarded structured call + usage persistence
 LLM.embed(texts, opts)                      # the meaning of texts; `:model` and `:integration_id` are required
 LLM.record_usage(attrs)                    # persists LLM.Usage record
+LLM.spending_report(project_ids, month)    # what a month cost, by day, flow, chat, operation and model
+LLM.spending_status(project | flow)        # nil without a limit, or %{spent, limit, percent, level}
+LLM.spending_warnings(project, flow \\ nil) # the limits that are close (80%) or reached
+LLM.format_cost(micros) / cost_to_dollars(micros) # "$1.23" to read, "1.23" for a field
 LLM.list_providers() / get_provider(id) / list_models(provider)
 LLM.list_integrations(project_id) / get_integration(project_id, id)
 LLM.configured?(project_id)               # the project has an active integration
@@ -78,6 +82,14 @@ All production LLM calls should go through `LLM.generate_text/2`,
 `LLM.stream_text/2`, `LLM.generate_object/3` or `LLM.embed/2`. Direct provider-client calls
 belong only inside `LLM.Operation` / provider adapters such as `ReqLLMClient`.
 
+## Limits of spending
+
+`Operation` calls `Spending.check/1` before the circuit, so a refused call is not a failure of the
+provider. It reads the limits of now, and adds up the month only when there is one. The call that
+passes the limit ends: nobody knows its cost before. A new caller gives `:flow_id` and
+`:interface_id` when a step of a flow asks (they are in the context of a node), and shows the
+message of `SpendingLimitError`.
+
 ## SecurityConfig — Single Source of Truth
 
 `Blackboex.LLM.SecurityConfig` owns the policy for user code. It is an allowlist: `prohibited_modules/0` only names common mistakes for the prompts.
@@ -97,7 +109,7 @@ SecurityConfig.blocked_functions() :: %{String.t() => [atom()]}   # inside allow
 | Module | Purpose |
 |--------|---------|
 | `SecurityConfig` | Single source for allowed/prohibited module lists |
-| `Operation` | Guarded LLM execution path for text, streaming, and structured calls: circuit/rate checks, provider call, usage/cost persistence, canonical LLM telemetry |
+| `Operation` | Guarded LLM execution path for text, streaming, and structured calls: limits of spending, circuit/rate checks, provider call, usage/cost persistence, canonical LLM telemetry |
 | `CircuitBreaker` | GenServer. Health per integration: closed/open/half_open |
 | `PromptSanitizer` | Shared prompt-boundary sanitizer. Caps untrusted text and neutralizes line-start backtick/tilde fences with a zero-width prefix before interpolation. |
 | `PromptFragments.instruction_hierarchy/0` + `untrusted_data_wrapper/2` | Prompt-injection boundary. `instruction_hierarchy/0` is a stable system-prompt stanza (system policy > task > tool obs > embedded data); `untrusted_data_wrapper/2` wraps an already-sanitized span in `⟦UNTRUSTED …⟧ … ⟦END UNTRUSTED⟧` markers and strips forged markers. Layer ON TOP of `PromptSanitizer`, not instead of it. |
@@ -105,8 +117,10 @@ SecurityConfig.blocked_functions() :: %{String.t() => [atom()]}   # inside allow
 | `PromptParsers` | Response parsing (code blocks, SEARCH/REPLACE, sanitization) |
 | `Prompts` | System prompts and generation prompt builders (composes from PromptFragments) |
 | `EditPrompts` | SEARCH/REPLACE diff format for conversational editing |
-| `StreamHandler` | Fire-and-forget streaming task backed by `LLM.stream_text/2` |
-| `Usage` | Schema for `llm_usage` table. `user_id` is empty when nobody asked for the call, and when the person left: what was spent stays |
+| `Spending` + `SpendingQueries` | The monthly limits of a project and of a flow (`check/1`, before each call), and the report of a month |
+| `SpendingLimitError` | Why a call did not start. Its `message` is for people: show it, do not write another one |
+| `Cost` | Money, always in millionths of a dollar (`cost_micros`). It is also the Ecto type of a limit: it reads the dollars that a person writes |
+| `Usage` | Schema for `llm_usage` table. `user_id` is empty when nobody asked for the call, and when the person left: what was spent stays. `flow_id` and `interface_id` say which flow, and which chat or form, asked |
 
 ## Prompt-cache discipline (stable system prefix / volatile user message)
 
@@ -152,8 +166,8 @@ The active integration gives the model. `Providers.max_tokens/2` limits the outp
 the catalog says, and leaves it to the provider when the catalog does not know the model.
 
 `LLM.Operation` extracts token counts from provider usage metadata and
-persists `cost_cents` when the provider returns `cost_cents`,
-`total_cost_cents`, `total_cost`, or `cost`.
+persists `cost_micros` when the provider returns `cost_micros`,
+`total_cost_micros`, `total_cost`, or `cost`.
 
 `LLM.Operation` is also the canonical source for
 `[:blackboex, :llm, :call]` telemetry. Do not translate ReqLLM's lower-level
@@ -174,5 +188,5 @@ signals cache-prefix fragmentation. These are telemetry-only (not persisted to
 3. **Generated-code module atoms are policy too** — keep `Function` and dangerous Erlang aliases in `SecurityConfig.prohibited_modules/0`; `ASTValidator` blocks quoted module atoms such as `:"Elixir.System"` before dynamic dispatch can use them.
 4. **Use `PromptSanitizer` for untrusted prompt text** — current artifact content, user messages, history, error text, and continuation summaries must be capped and fence-neutralized before interpolation.
 5. **`usage` map may be empty** — always use `Map.get(usage, :input_tokens, 0)` with defaults.
-6. **`StreamHandler` task is detached** — always set a `Process.send_after/3` timeout in LiveView.
+6. **A limit needs a price** — a call of a model without a known price costs 0, and no limit stops it. `Providers` turns the prices of an integration into the components that ReqLLM reads: `cost` alone gives no cost.
 7. **Recovery timeout is lazy** — circuit stays open until next `allow?` call after 30s.

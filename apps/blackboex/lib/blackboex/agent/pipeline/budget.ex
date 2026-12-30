@@ -12,6 +12,7 @@ defmodule Blackboex.Agent.Pipeline.Budget do
 
   alias Blackboex.AgentConversations
   alias Blackboex.LLM
+  alias Blackboex.LLM.SpendingLimitError
   alias Blackboex.LogSanitizer
 
   @max_total_llm_calls 15
@@ -62,6 +63,9 @@ defmodule Blackboex.Agent.Pipeline.Budget do
         accumulate_usage(operation_usage(result))
         {:ok, content}
 
+      {:error, %SpendingLimitError{message: message}} ->
+        {:error, message}
+
       {:error, reason} ->
         Logger.warning("LLM call failed: #{LogSanitizer.sanitize(reason)}")
         {:error, @llm_user_error}
@@ -78,6 +82,9 @@ defmodule Blackboex.Agent.Pipeline.Budget do
         flush_stream_buffer(token_callback)
         accumulate_usage(operation_usage(result))
         {:ok, content}
+
+      {:error, %SpendingLimitError{message: message}} ->
+        {:error, message}
 
       {:error, reason} ->
         Logger.warning("LLM stream failed: #{LogSanitizer.sanitize(reason)}")
@@ -104,7 +111,7 @@ defmodule Blackboex.Agent.Pipeline.Budget do
     %{
       input_tokens: Map.get(result, :input_tokens, 0) || 0,
       output_tokens: Map.get(result, :output_tokens, 0) || 0,
-      cost_cents: Map.get(result, :cost_cents, 0) || 0
+      cost_micros: Map.get(result, :cost_micros, 0) || 0
     }
   end
 
@@ -125,7 +132,7 @@ defmodule Blackboex.Agent.Pipeline.Budget do
     Process.put(:pipeline_llm_calls, 0)
     Process.put(:pipeline_input_tokens, 0)
     Process.put(:pipeline_output_tokens, 0)
-    Process.put(:pipeline_cost_cents, 0)
+    Process.put(:pipeline_cost_micros, 0)
     Process.put(:pipeline_log, [])
     Process.put({:partial, :source_files}, [])
     Process.put(:pipeline_max_llm_calls, @max_total_llm_calls)
@@ -159,24 +166,24 @@ defmodule Blackboex.Agent.Pipeline.Budget do
   def accumulate_usage(usage) when is_map(usage) do
     input = Map.get(usage, :input_tokens, 0) || Map.get(usage, "input_tokens", 0) || 0
     output = Map.get(usage, :output_tokens, 0) || Map.get(usage, "output_tokens", 0) || 0
-    cost = Map.get(usage, :cost_cents, 0) || Map.get(usage, "cost_cents", 0) || 0
+    cost = Map.get(usage, :cost_micros, 0) || Map.get(usage, "cost_micros", 0) || 0
 
     Process.put(:pipeline_input_tokens, Process.get(:pipeline_input_tokens, 0) + input)
     Process.put(:pipeline_output_tokens, Process.get(:pipeline_output_tokens, 0) + output)
-    Process.put(:pipeline_cost_cents, Process.get(:pipeline_cost_cents, 0) + cost)
+    Process.put(:pipeline_cost_micros, Process.get(:pipeline_cost_micros, 0) + cost)
     :ok
   end
 
   @spec get_accumulated_usage() :: %{
           input_tokens: integer(),
           output_tokens: integer(),
-          cost_cents: integer()
+          cost_micros: integer()
         }
   def get_accumulated_usage do
     %{
       input_tokens: Process.get(:pipeline_input_tokens, 0),
       output_tokens: Process.get(:pipeline_output_tokens, 0),
-      cost_cents: Process.get(:pipeline_cost_cents, 0)
+      cost_micros: Process.get(:pipeline_cost_micros, 0)
     }
   end
 

@@ -11,6 +11,7 @@ defmodule Blackboex.FlowExecutor.Nodes.AiTest do
   alias Blackboex.Files
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutor
+  alias Blackboex.Flows
   alias Blackboex.LLM.ClientMock
   alias Blackboex.LLM.Usage
   alias Blackboex.Projects.Project
@@ -98,7 +99,9 @@ defmodule Blackboex.FlowExecutor.Nodes.AiTest do
           assert prompt =~ "Ana"
           assert prompt =~ "UNTRUSTED input of this step"
           assert options[:tools] == []
-          {:ok, %{content: "Hi Ana", usage: %{input_tokens: 7, output_tokens: 3, cost_cents: 2}}}
+
+          {:ok,
+           %{content: "Hi Ana", usage: %{input_tokens: 7, output_tokens: 3, total_cost: 0.02}}}
         end
       ])
 
@@ -106,9 +109,48 @@ defmodule Blackboex.FlowExecutor.Nodes.AiTest do
       assert {:ok, %{output: "Hi Ana", execution_id: id}} = run(ctx, data, %{"name" => "Ana"})
 
       assert FlowExecutions.get_execution(id).shared_state["letter"] == "Hi Ana"
-      assert [%{kind: "model", text: "Hi Ana", input_tokens: 7, cost_cents: 2}] = steps(id)
+      assert [%{kind: "model", text: "Hi Ana", input_tokens: 7, cost_micros: 20_000}] = steps(id)
       assert %{input_tokens: 7, user_id: user_id} = Repo.get_by!(Usage, operation: "flow_ai")
       assert user_id == ctx.user.id
+    end
+
+    test "what it costs belongs to the flow, and to the chat where it began", ctx do
+      flow =
+        %{user: ctx.user, org: ctx.org}
+        |> flow_fixture()
+        |> set_definition!(linear_definition([{"ai", %{"instructions" => "Answer"}}]))
+
+      chat = chat_fixture(%{flow: flow})
+      above = flow_execution_fixture(%{flow: flow})
+      above |> Ecto.Changeset.change(interface_id: chat.id) |> Repo.update!()
+      model([say("ok")])
+
+      assert {:ok, _result} =
+               FlowExecutor.execute_sync(flow, %{}, %{parent_execution_id: above.id})
+
+      assert %{flow_id: flow_id, interface_id: chat_id} =
+               Repo.get_by!(Usage, operation: "flow_ai")
+
+      assert {flow_id, chat_id} == {flow.id, chat.id}
+    end
+
+    test "stops with a clear message at the limit of the flow, and does not try again", ctx do
+      flow =
+        %{user: ctx.user, org: ctx.org}
+        |> flow_fixture()
+        |> set_definition!(linear_definition([{"ai", %{"instructions" => "Answer"}}]))
+
+      {:ok, flow} = Flows.set_ai_limit(flow, "2")
+
+      llm_usage_fixture(%{
+        organization_id: ctx.org.id,
+        project_id: flow.project_id,
+        flow_id: flow.id,
+        cost_micros: 2_000_000
+      })
+
+      assert {:error, %{error: error}} = FlowExecutor.execute_sync(flow, %{})
+      assert error =~ "This flow reached its limit of AI spending for the month ($2.00)."
     end
 
     test "the data cannot close the block it is in", ctx do

@@ -59,7 +59,7 @@ defmodule Blackboex.Testing.TestGeneratorTest do
         {:ok,
          %{
            content: @valid_test_code,
-           usage: %{input_tokens: 20, output_tokens: 30, cost_cents: 5}
+           usage: %{input_tokens: 20, output_tokens: 30, total_cost: 0.05}
          }}
       end)
 
@@ -67,10 +67,10 @@ defmodule Blackboex.Testing.TestGeneratorTest do
       assert String.contains?(code, "defmodule")
       assert String.contains?(code, "use ExUnit.Case")
       assert String.contains?(code, "test ")
-      assert usage.cost_cents == 5
+      assert usage.cost_micros == 50_000
 
       persisted = Repo.get_by!(Usage, operation: "test_generator", project_id: api.project_id)
-      assert persisted.cost_cents == 5
+      assert persisted.cost_micros == 50_000
     end
 
     test "retry on syntax error - succeeds on second attempt", ctx do

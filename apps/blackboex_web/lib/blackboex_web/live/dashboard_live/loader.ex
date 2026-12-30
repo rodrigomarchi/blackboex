@@ -4,12 +4,14 @@ defmodule BlackboexWeb.DashboardLive.Loader do
   import Phoenix.Component, only: [assign: 2]
 
   alias Blackboex.Apis.DashboardQueries
+  alias Blackboex.LLM
   alias Blackboex.Projects
+  alias BlackboexWeb.Components.Shared.MonthNav
 
   @periods ~w(24h 7d 30d)
   @default_period "24h"
 
-  @type tab :: :dashboard | :apis | :flows | :llm
+  @type tab :: :dashboard | :apis | :flows | :spending
 
   @spec init(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   def init(socket) do
@@ -18,19 +20,20 @@ defmodule BlackboexWeb.DashboardLive.Loader do
       period: @default_period,
       summary: nil,
       metrics: nil,
-      series: []
+      month: nil
     )
   end
 
-  @doc "Loads a tab. The URL says the period, and if the numbers are of one project."
+  @doc "Loads a tab. The URL says the period or the month, and if the numbers are of one project."
   @spec load(Phoenix.LiveView.Socket.t(), tab(), map()) :: Phoenix.LiveView.Socket.t()
   def load(socket, tab, params) do
     {base_path, project_ids} = scope(socket.assigns.current_scope, params)
     period = if params["period"] in @periods, do: params["period"], else: @default_period
+    month = MonthNav.read_month(params["month"])
 
     socket
-    |> assign(page_title: "Dashboard", base_path: base_path, period: period)
-    |> assign(data(tab, project_ids, period))
+    |> assign(page_title: "Dashboard", base_path: base_path, period: period, month: month)
+    |> assign(data(tab, project_ids, if(tab == :spending, do: month, else: period)))
   end
 
   defp scope(%{organization: org, project: project}, %{"project_slug" => _slug}),
@@ -51,10 +54,6 @@ defmodule BlackboexWeb.DashboardLive.Loader do
   defp data(:flows, project_ids, period),
     do: %{metrics: DashboardQueries.flow_metrics(project_ids, period)}
 
-  defp data(:llm, project_ids, period) do
-    %{
-      metrics: DashboardQueries.llm_metrics(project_ids, period),
-      series: DashboardQueries.llm_usage_series(project_ids, period)
-    }
-  end
+  defp data(:spending, project_ids, month),
+    do: %{metrics: LLM.spending_report(project_ids, month)}
 end

@@ -210,7 +210,7 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrationsTest do
          %{conn: conn, path: path, project: project, user: user, openai: openai} do
       expect(ClientMock, :generate_text, fn _prompt, opts ->
         assert opts[:model] == "openai:gpt-4o"
-        {:ok, %{content: "ok", usage: %{input_tokens: 1, output_tokens: 1, cost_cents: 1}}}
+        {:ok, %{content: "ok", usage: %{input_tokens: 1, output_tokens: 1, cost_micros: 1}}}
       end)
 
       {:ok, view, _html} = live(conn, path)

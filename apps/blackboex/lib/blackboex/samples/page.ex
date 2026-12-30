@@ -200,7 +200,16 @@ defmodule Blackboex.Samples.Page do
       icon: "hero-cpu-chip",
       color: "accent-violet",
       category: "Project",
-      screens: ["/integrations", "/settings/llm"]
+      screens: ["/integrations"]
+    },
+    %{
+      id: "ai_spending",
+      title: "Limit what AI can spend",
+      description: "What each flow, chat and agent cost, and a limit for each month",
+      icon: "hero-currency-dollar",
+      color: "accent-emerald",
+      category: "Project",
+      screens: ["/settings/spending"]
     },
     %{
       id: "env_vars",

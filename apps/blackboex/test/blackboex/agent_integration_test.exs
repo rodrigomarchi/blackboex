@@ -33,7 +33,7 @@ defmodule Blackboex.AgentIntegrationTest do
     files: [%{path: "/src/handler.ex", content: "def handle(p), do: p", file_type: "source"}],
     input_tokens: 1,
     output_tokens: 1,
-    cost_cents: 0
+    cost_micros: 0
   }
 
   setup :set_mox_global

@@ -18,6 +18,7 @@ defmodule Blackboex.Agent.Pipeline.Generation do
   alias Blackboex.LLM.PromptParsers
   alias Blackboex.LLM.Prompts
   alias Blackboex.LLM.PromptSanitizer
+  alias Blackboex.LLM.SpendingLimitError
   alias Blackboex.Testing.TestGenerator
 
   @type broadcast_fn :: (term() -> :ok)
@@ -266,12 +267,15 @@ defmodule Blackboex.Agent.Pipeline.Generation do
         {:ok, test_files}
 
       {:error, reason} ->
-        error = "Test generation failed. Please try again."
+        error = tests_error(reason)
         Budget.log_step("generate_tests", :fail, user_facing_error(reason))
         broadcast.({:step_failed, %{step: :generating_tests, error: error}})
         {:error, error}
     end
   end
+
+  defp tests_error(%SpendingLimitError{message: message}), do: message
+  defp tests_error(_reason), do: "Test generation failed. Please try again."
 
   # `:budget_exhausted` goes up as it is: the pipeline answers it with what is ready
   defp failed(step, reason, broadcast) do

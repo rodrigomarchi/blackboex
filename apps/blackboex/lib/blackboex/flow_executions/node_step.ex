@@ -39,7 +39,7 @@ defmodule Blackboex.FlowExecutions.NodeStep do
     field :error, :string
     field :input_tokens, :integer
     field :output_tokens, :integer
-    field :cost_cents, :integer
+    field :cost_micros, :integer
     field :duration_ms, :integer
 
     belongs_to :node_execution, Blackboex.FlowExecutions.NodeExecution
@@ -67,7 +67,7 @@ defmodule Blackboex.FlowExecutions.NodeStep do
       :error,
       :input_tokens,
       :output_tokens,
-      :cost_cents,
+      :cost_micros,
       :duration_ms
     ])
     |> validate_required([:node_execution_id, :position, :kind, :status])

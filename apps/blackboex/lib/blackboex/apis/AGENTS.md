@@ -118,7 +118,7 @@ GenServer. ETS-backed O(1) lookups. `lookup/1` bypasses GenServer (direct ETS re
 Zero-downtime hot-reload: `compile → smoke_test → register`.
 
 ### `Apis.DashboardQueries`
-Numbers of the dashboards: `overview_summary/1`, `api_metrics/2`, `flow_metrics/2`, `llm_metrics/2`, `llm_usage_series/2`. They read a list of project ids: one, or the ones that the person can enter (`Projects.list_user_projects/2`). `list_apis_with_stats/2` is the list of APIs of a project.
+Numbers of the dashboards: `overview_summary/1`, `api_metrics/2`, `flow_metrics/2`. What AI cost is in `LLM.spending_report/2`. They read a list of project ids: one, or the ones that the person can enter (`Projects.list_user_projects/2`). `list_apis_with_stats/2` is the list of APIs of a project.
 
 ## Invariants — Never Violate
 

@@ -25,7 +25,7 @@ defmodule Blackboex.FlowAgentIntegrationTest do
   alias Blackboex.Flows
   alias Blackboex.LLM.Usage
 
-  @usage %{input_tokens: 10, output_tokens: 20, cost_cents: 4}
+  @usage %{input_tokens: 10, output_tokens: 20, total_cost: 0.04}
 
   setup :set_mox_global
 
@@ -196,14 +196,14 @@ defmodule Blackboex.FlowAgentIntegrationTest do
       assert completed.status == :completed
       assert completed.output["definition"]["version"] == "1.0"
       assert completed.run_summary =~ "initial draft"
-      assert completed.cost_cents == 4
+      assert completed.cost_micros == 40_000
 
       types = run_id |> AgentConversations.list_events() |> Enum.map(& &1.event_type)
       assert :user_message in types
       assert :completed in types
 
-      assert Repo.get_by!(Usage, operation: "flow_agent", project_id: flow.project_id).cost_cents ==
-               4
+      assert Repo.get_by!(Usage, operation: "flow_agent", project_id: flow.project_id).cost_micros ==
+               40_000
     end
   end
 
@@ -283,7 +283,7 @@ defmodule Blackboex.FlowAgentIntegrationTest do
           summary: "changed",
           input_tokens: 1,
           output_tokens: 1,
-          cost_cents: 0
+          cost_micros: 0
         })
 
       assert Flows.get_flow(flow.organization_id, flow.id).definition["nodes"] == []

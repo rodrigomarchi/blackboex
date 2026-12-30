@@ -31,7 +31,7 @@ Every agent run should be answerable from `agent_events` + `llm_usage` +
 | What did the agent try to do? | `agent_runs.run_type` + seq-0 `user_message` event |
 | What data did it use? | conversation events (user message, current artifact, history) |
 | What tool/phase changed state? | `agent_events` `:tool_call`/`:tool_result` (tool_name, tool_success) |
-| What did it cost? | `llm_usage` (input/output tokens, cost_cents); telemetry tokens |
+| What did it cost? | `llm_usage` (input/output tokens, cost_micros); telemetry tokens |
 | Was the prompt cache hit? | `[:blackboex, :llm, :call]` `cache_read_tokens`/`cache_write_tokens` |
 | What failed and why did it stop? | terminal `:agent_run_failed`/`:partial` + `error_message`/`validation_report` |
 | Could it be safely re-run? | runs are idempotent per `subject_id`; `ArtifactProposal` is draft-until-accepted |

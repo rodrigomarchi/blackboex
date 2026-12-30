@@ -15,6 +15,7 @@ defmodule Blackboex.Knowledge.Indexer do
   alias Blackboex.Knowledge.Reader
   alias Blackboex.Knowledge.Search
   alias Blackboex.Knowledge.Splitter
+  alias Blackboex.LLM.SpendingLimitError
   alias Blackboex.Repo
 
   # Pieces in one call to the provider
@@ -148,6 +149,7 @@ defmodule Blackboex.Knowledge.Indexer do
     end
   end
 
+  defp reason(%SpendingLimitError{message: message}), do: message
   defp reason(:not_configured), do: "The integration of this collection no longer exists."
 
   defp reason(reason) when reason in [:invalid_api_key, :missing_api_key],

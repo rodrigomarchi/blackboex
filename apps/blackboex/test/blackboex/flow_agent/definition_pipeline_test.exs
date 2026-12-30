@@ -11,7 +11,10 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
 
   defp fenced(flow), do: "~~~json\n#{Jason.encode!(flow)}\n~~~\n\nSummary: ready."
 
-  defp stub_llm_generate(content, usage \\ %{input_tokens: 10, output_tokens: 20, cost_cents: 4}) do
+  defp stub_llm_generate(
+         content,
+         usage \\ %{input_tokens: 10, output_tokens: 20, total_cost: 0.04}
+       ) do
     stub(Blackboex.LLM.ClientMock, :stream_text, fn _prompt, _opts ->
       {:ok, stream_response_fixture(content, usage)}
     end)
@@ -45,10 +48,10 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
       assert result.summary == "ready."
       assert result.input_tokens == 10
       assert result.output_tokens == 20
-      assert result.cost_cents == 4
+      assert result.cost_micros == 40_000
 
       usage = Repo.get_by!(Usage, operation: "flow_agent", project_id: ctx.project.id)
-      assert usage.cost_cents == 4
+      assert usage.cost_micros == 40_000
     end
   end
 

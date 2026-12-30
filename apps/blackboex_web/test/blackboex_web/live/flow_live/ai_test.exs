@@ -119,7 +119,7 @@ defmodule BlackboexWeb.FlowLive.AiTest do
           status: "completed",
           text: "I will look",
           input_tokens: 9,
-          cost_cents: 3
+          cost_micros: 30_000
         },
         %{
           kind: "tool",

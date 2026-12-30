@@ -2,7 +2,7 @@ defmodule Blackboex.Samples.Activity do
   @moduledoc """
   What already happened in the project of samples, so that no screen of it is empty: rows in the
   tables, some files and documents, an answer of a form that waits for a decision, a run that failed, the flow
-  that warns about it, and a schedule.
+  that warns about it, a schedule, and limits of AI spending.
 
   A run or a row is added only once, together with its sample. The schedule is paused: nothing
   here calls the outside by itself.
@@ -15,6 +15,7 @@ defmodule Blackboex.Samples.Activity do
   alias Blackboex.FlowSchedules
   alias Blackboex.Interfaces
   alias Blackboex.Knowledge
+  alias Blackboex.Projects
   alias Blackboex.Tables
 
   @failed_input %{"name" => "Ana", "strict_mode" => true}
@@ -126,6 +127,14 @@ defmodule Blackboex.Samples.Activity do
   defp first_time!({:flow, "advanced_features"} = key, records, _user) do
     flow = Flows.get_flow(org_id(records), records[key].id)
     {:ok, _execution} = FlowExecutor.execute_async(flow, @failed_input)
+  end
+
+  # So that the page of the spending has limits to try, before anybody spends something
+  defp first_time!({:flow, "support_assistant"} = key, records, _user) do
+    flow = Flows.get_flow(org_id(records), records[key].id)
+    {:ok, _flow} = Flows.set_ai_limit(flow, "5")
+    project = Projects.get_project(flow.organization_id, flow.project_id)
+    {:ok, _project} = Projects.update_project(project, %{ai_limit_micros: "20"})
   end
 
   # A person downloads it to try the flow, so it stays without being used

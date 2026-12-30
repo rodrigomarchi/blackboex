@@ -11,7 +11,8 @@ defmodule BlackboexWeb.Components.Editor.Chat.PipelineStatus do
   import BlackboexWeb.Components.Editor.Chat.CodeBlocks,
     only: [render_code_block: 1, render_streaming_code: 1, render_tool_output: 1]
 
-  import BlackboexWeb.Components.Shared.DashboardHelpers, only: [format_duration: 1]
+  import BlackboexWeb.Components.Shared.DashboardHelpers,
+    only: [format_cost: 1, format_duration: 1]
 
   import BlackboexWeb.Components.Editor.ChatPanelHelpers,
     only: [
@@ -23,7 +24,6 @@ defmodule BlackboexWeb.Components.Editor.Chat.PipelineStatus do
       compute_step_duration: 2,
       format_timestamp: 1,
       format_tokens: 1,
-      format_cost: 1,
       short_model: 1,
       run_type_icon: 1,
       run_type_label: 1
@@ -74,7 +74,7 @@ defmodule BlackboexWeb.Components.Editor.Chat.PipelineStatus do
           </span>
           <span class="flex items-center gap-0.5">
             <.icon name="hero-currency-dollar" class="size-2.5 text-accent-amber" />
-            {format_cost(@run.cost_cents)}
+            {format_cost(@run.cost_micros)}
           </span>
           <span class="flex items-center gap-0.5">
             <.icon name="hero-queue-list" class="size-2.5 text-accent-violet" />

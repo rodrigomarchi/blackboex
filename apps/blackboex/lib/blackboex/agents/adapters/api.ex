@@ -97,7 +97,7 @@ defmodule Blackboex.Agents.Adapters.Api do
   end
 
   # The pipeline nests metrics under :usage; the generic runtime reads top-level
-  # :input_tokens/:output_tokens/:cost_cents. Flatten them and keep :summary.
+  # :input_tokens/:output_tokens/:cost_micros. Flatten them and keep :summary.
   defp normalize_result({:ok, result}) do
     usage = result[:usage] || %{}
 
@@ -105,7 +105,7 @@ defmodule Blackboex.Agents.Adapters.Api do
      result
      |> Map.put(:input_tokens, Map.get(usage, :input_tokens, 0) || 0)
      |> Map.put(:output_tokens, Map.get(usage, :output_tokens, 0) || 0)
-     |> Map.put(:cost_cents, Map.get(usage, :cost_cents, 0) || 0)
+     |> Map.put(:cost_micros, Map.get(usage, :cost_micros, 0) || 0)
      |> Map.put_new(:summary, result[:summary] || "Completed")}
   end
 

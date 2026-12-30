@@ -13,7 +13,7 @@ defmodule BlackboexWeb.OrgSettingsLive do
   alias Blackboex.Organizations
   alias BlackboexWeb.DashboardLive.Loader
 
-  @dashboard_actions [:dashboard, :apis, :flows, :llm]
+  @dashboard_actions [:dashboard, :apis, :flows, :spending]
 
   @impl true
   def mount(_params, _session, socket) do
@@ -85,7 +85,7 @@ defmodule BlackboexWeb.OrgSettingsLive do
         period={@period}
         summary={@summary}
         metrics={@metrics}
-        series={@series}
+        org_path={org_path(@current_scope)}
       />
 
       <%= if @live_action == :general do %>

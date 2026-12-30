@@ -105,11 +105,11 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
          do: {:ok, output}
   end
 
-  def run(%{target: %Collection{} = collection}, step, _context) do
+  def run(%{target: %Collection{} = collection}, step, context) do
     case step.arguments["query"] do
       query when is_binary(query) and query != "" ->
-        {:ok,
-         collection |> Knowledge.search(query, @max_pieces) |> Enum.map(&Knowledge.hit_map/1)}
+        pieces = Knowledge.search(collection, query, @max_pieces, context)
+        {:ok, Enum.map(pieces, &Knowledge.hit_map/1)}
 
       _no_text ->
         {:error, "query must be a text"}

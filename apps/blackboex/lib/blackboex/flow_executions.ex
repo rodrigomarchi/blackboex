@@ -51,7 +51,7 @@ defmodule Blackboex.FlowExecutions do
   defdelegate renew_lease(id), to: Lifecycle
   defdelegate load_plan(execution), to: Lifecycle
   defdelegate definition(id), to: Lifecycle
-  defdelegate depth(execution), to: Lifecycle
+  defdelegate origin(execution), to: Lifecycle
   defdelegate halt(id, node_ids), to: Lifecycle
   defdelegate resume(id, match, payload), to: Lifecycle
   defdelegate answer_wait(id, fun), to: Lifecycle

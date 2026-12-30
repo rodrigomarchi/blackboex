@@ -82,7 +82,7 @@ defmodule Blackboex.Agents.PlanGenerator do
     case Application.get_env(:blackboex, :agent_plan_client) do
       fun when is_function(fun, 2) ->
         with {:ok, %{title: _, steps: _} = obj} <- fun.(run, messages) do
-          {:ok, Map.merge(%{input_tokens: 0, output_tokens: 0, cost_cents: 0}, obj)}
+          {:ok, Map.merge(%{input_tokens: 0, output_tokens: 0, cost_micros: 0}, obj)}
         end
 
       _ ->
@@ -100,7 +100,7 @@ defmodule Blackboex.Agents.PlanGenerator do
              steps: steps,
              input_tokens: res[:input_tokens] || 0,
              output_tokens: res[:output_tokens] || 0,
-             cost_cents: res[:cost_cents] || 0
+             cost_micros: res[:cost_micros] || 0
            }}
         end
 
@@ -166,7 +166,7 @@ defmodule Blackboex.Agents.PlanGenerator do
       summary: summary_for(norm_steps),
       input_tokens: backend[:input_tokens] || 0,
       output_tokens: backend[:output_tokens] || 0,
-      cost_cents: backend[:cost_cents] || 0
+      cost_micros: backend[:cost_micros] || 0
     }
   end
 

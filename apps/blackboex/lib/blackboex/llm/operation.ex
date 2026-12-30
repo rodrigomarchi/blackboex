@@ -3,14 +3,16 @@ defmodule Blackboex.LLM.Operation do
   Guarded execution path for LLM operations.
 
   This module owns the common operational guardrails around provider calls:
-  circuit breaker checks/recording, usage persistence, cost extraction,
-  and stable metadata normalization.
+  the limits of spending, circuit breaker checks/recording, usage persistence, cost
+  extraction, and stable metadata normalization.
   """
 
   alias Blackboex.LLM.CircuitBreaker
   alias Blackboex.LLM.ClientBehaviour
   alias Blackboex.LLM.Config
+  alias Blackboex.LLM.Cost
   alias Blackboex.LLM.Providers
+  alias Blackboex.LLM.Spending
   alias Blackboex.LLM.Usage
   alias Blackboex.Repo
   alias Blackboex.Telemetry.Events
@@ -24,7 +26,7 @@ defmodule Blackboex.LLM.Operation do
           required(:usage_id) => Ecto.UUID.t(),
           required(:input_tokens) => non_neg_integer(),
           required(:output_tokens) => non_neg_integer(),
-          required(:cost_cents) => non_neg_integer()
+          required(:cost_micros) => non_neg_integer()
         }
 
   @type embed_result :: %{
@@ -33,11 +35,13 @@ defmodule Blackboex.LLM.Operation do
           required(:usage_id) => Ecto.UUID.t(),
           required(:input_tokens) => non_neg_integer(),
           required(:output_tokens) => non_neg_integer(),
-          required(:cost_cents) => non_neg_integer()
+          required(:cost_micros) => non_neg_integer()
         }
 
   @type metadata :: %{
           required(:api_id) => Ecto.UUID.t() | nil,
+          required(:flow_id) => Ecto.UUID.t() | nil,
+          required(:interface_id) => Ecto.UUID.t() | nil,
           required(:integration_id) => Ecto.UUID.t() | nil,
           required(:model) => String.t(),
           required(:operation) => String.t(),
@@ -57,7 +61,9 @@ defmodule Blackboex.LLM.Operation do
   @internal_opts [
     :api_id,
     :client,
+    :flow_id,
     :integration_id,
+    :interface_id,
     :model,
     :model_spec,
     :object_client,
@@ -84,7 +90,7 @@ defmodule Blackboex.LLM.Operation do
   def generate_text(prompt, opts \\ [])
       when (is_binary(prompt) or is_list(prompt)) and is_list(opts) do
     with {:ok, client, llm_opts, meta} <- resolve(opts),
-         :ok <- allow_provider(meta) do
+         :ok <- allow(meta) do
       provider_opts =
         llm_opts
         |> build_provider_opts(opts, meta)
@@ -105,7 +111,7 @@ defmodule Blackboex.LLM.Operation do
   @spec embed([String.t()], keyword()) :: {:ok, embed_result()} | {:error, term()}
   def embed(texts, opts) do
     with {:ok, meta, client, llm_opts} <- resolve_embedding(opts),
-         :ok <- allow_provider(meta) do
+         :ok <- allow(meta) do
       provider_opts =
         llm_opts
         |> Keyword.drop(@internal_opts)
@@ -136,7 +142,7 @@ defmodule Blackboex.LLM.Operation do
   @spec stream_text(String.t(), keyword()) :: {:ok, operation_result()} | {:error, term()}
   def stream_text(prompt, opts \\ []) when is_binary(prompt) and is_list(opts) do
     with {:ok, client, llm_opts, meta} <- resolve(opts),
-         :ok <- allow_provider(meta) do
+         :ok <- allow(meta) do
       provider_opts =
         llm_opts
         |> build_provider_opts(opts, meta)
@@ -158,7 +164,7 @@ defmodule Blackboex.LLM.Operation do
           {:ok, operation_result()} | {:error, term()}
   def generate_object(messages, schema, opts \\ []) when is_list(opts) do
     with {:ok, _client, llm_opts, meta} <- resolve(opts),
-         :ok <- allow_provider(meta) do
+         :ok <- allow(meta) do
       provider_opts =
         llm_opts
         |> build_provider_opts(opts, meta)
@@ -199,6 +205,8 @@ defmodule Blackboex.LLM.Operation do
   defp metadata(opts, llm_opts) do
     %{
       api_id: opts[:api_id],
+      flow_id: opts[:flow_id],
+      interface_id: opts[:interface_id],
       integration_id: llm_opts[:integration_id],
       model: llm_opts[:model],
       operation: opts[:operation] || "llm_operation",
@@ -220,9 +228,12 @@ defmodule Blackboex.LLM.Operation do
   @spec record_usage(map()) :: {:ok, Usage.t()} | {:error, Ecto.Changeset.t()}
   def record_usage(attrs), do: %Usage{} |> Usage.changeset(attrs) |> Repo.insert()
 
-  @spec allow_provider(metadata()) :: :ok | {:error, :llm_circuit_open}
-  defp allow_provider(meta) do
-    if CircuitBreaker.allow?(circuit(meta)), do: :ok, else: {:error, :llm_circuit_open}
+  # A call that the limit refuses is not a failure of the provider
+  @spec allow(metadata()) :: :ok | {:error, :llm_circuit_open | Exception.t()}
+  defp allow(meta) do
+    with :ok <- Spending.check(meta) do
+      if CircuitBreaker.allow?(circuit(meta)), do: :ok, else: {:error, :llm_circuit_open}
+    end
   end
 
   # Each integration has its own key and address, so its failures say nothing about the others
@@ -337,7 +348,7 @@ defmodule Blackboex.LLM.Operation do
       usage_id: usage_row.id,
       input_tokens: usage_row.input_tokens,
       output_tokens: usage_row.output_tokens,
-      cost_cents: usage_row.cost_cents
+      cost_micros: usage_row.cost_micros
     }
   end
 
@@ -347,9 +358,11 @@ defmodule Blackboex.LLM.Operation do
 
     %{
       api_id: meta.api_id,
+      flow_id: meta.flow_id,
+      interface_id: meta.interface_id,
       cache_read_tokens: cache_read,
       cache_write_tokens: cache_write,
-      cost_cents: cost_cents(usage),
+      cost_micros: cost_micros(usage),
       duration_ms: duration_ms,
       input_tokens: token_count(usage, :input_tokens, :prompt_tokens),
       model: meta.model,
@@ -485,32 +498,16 @@ defmodule Blackboex.LLM.Operation do
     |> coerce_non_negative_integer()
   end
 
-  @spec cost_cents(map()) :: non_neg_integer()
-  defp cost_cents(usage) do
-    usage_get(usage, :cost_cents)
-    |> Kernel.||(usage_get(usage, :total_cost_cents))
-    |> Kernel.||(cost_dollars_to_cents(usage_get(usage, :total_cost)))
-    |> Kernel.||(cost_dollars_to_cents(usage_get(usage, :cost)))
-    |> coerce_non_negative_integer()
+  @spec cost_micros(map()) :: Cost.t()
+  defp cost_micros(usage) do
+    Cost.from_dollars(usage_get(usage, :total_cost)) ||
+      Cost.from_dollars(usage_get(usage, :cost)) || 0
   end
 
   @spec usage_get(map(), atom()) :: term()
   defp usage_get(usage, key) do
     Map.get(usage, key) || Map.get(usage, Atom.to_string(key))
   end
-
-  @spec cost_dollars_to_cents(term()) :: non_neg_integer() | nil
-  defp cost_dollars_to_cents(value) when is_integer(value), do: value * 100
-  defp cost_dollars_to_cents(value) when is_float(value), do: round(value * 100)
-
-  defp cost_dollars_to_cents(value) when is_binary(value) do
-    case Float.parse(value) do
-      {float, ""} -> round(float * 100)
-      _ -> nil
-    end
-  end
-
-  defp cost_dollars_to_cents(_value), do: nil
 
   @spec coerce_non_negative_integer(term()) :: non_neg_integer()
   defp coerce_non_negative_integer(value) when is_integer(value), do: max(value, 0)

@@ -28,7 +28,7 @@ A part is done when:
 | 4 | Files | Done |
 | 5 | Knowledge base | Done |
 | 6 | Branches that join again | Done |
-| 7 | Limit of AI spending | To do |
+| 7 | Limit of AI spending | Done |
 | 8 | Copy, import and promote flows | To do |
 | 9 | Quality tests for the AI of a flow | To do |
 | 10 | Chat inside a site, with answers as they are written | To do |
@@ -196,7 +196,7 @@ for an older version, and never add more of it.
   the same text again.
 - A Word document is a ZIP file, and a small one can become gigabytes. Compressed data is opened a part
   at a time, inside the process with the limit.
-- `cost_cents` is a whole number, so a small call costs 0. Part 7 needs a finer unit.
+- `cost_micros` is a whole number, so a small call costs 0. Part 7 needs a finer unit.
 
 ## 6. Branches that join again
 
@@ -229,13 +229,33 @@ A step can have many steps before it, so what comes after the branches is there 
 
 ## 7. Limit of AI spending
 
-The cost of each call is recorded, and nothing stops it.
+A chat that many people use can cost a lot, and now a limit stops it.
 
-- [ ] A monthly limit for each project, and an optional one for each flow
-- [ ] Refuse the next call when the limit is reached, with a clear message
-- [ ] Warn before it, on the screen
-- [ ] Show what each flow, chat and agent spent
-- [ ] Guide, browser test
+- [x] A monthly limit for each project, and an optional one for each flow
+- [x] Refuse the next call when the limit is reached, with a clear message
+- [x] Warn before it, on the screen
+- [x] Show what each flow, chat and agent spent
+- [x] Guide, example, browser test
+
+**Decisions**
+
+- One check, in the only path that calls a model, and one error with its own message. No screen and no
+  step writes another text for it.
+- The call that passes the limit ends, and the next one does not start. To guess the cost before the call
+  would refuse calls that fit.
+- One unit for money in all the code: millionths of a dollar. A person writes dollars.
+- The page of the spending took the place of the LLM tab of the dashboard. It goes by month, because
+  the limits and the bills do.
+- What a sub-flow spends counts for its own limit, and for the chat where the first flow began.
+- The warning is above every page of the project, from 80% on, and not only where the limit is set.
+
+**Learned**
+
+- The cost was a whole number of cents, so most calls cost 0. Any sum of small things needs a unit
+  smaller than the smallest of them.
+- The prices written in an integration never became a cost: ReqLLM reads other fields of the model. Only
+  a test with a real call and a price found it.
+- A model without a price costs 0 for a limit. The page counts these calls and says what to do.
 
 ## 8. Copy, import and promote flows
 

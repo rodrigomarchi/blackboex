@@ -26,7 +26,8 @@ defmodule Blackboex.LlmFixtures do
     * `:operation` - operation type (default: "chat")
     * `:input_tokens` - input tokens (default: 100)
     * `:output_tokens` - output tokens (default: 50)
-    * `:cost_cents` - cost in cents (default: 1)
+    * `:cost_micros` - cost in millionths of a dollar (default: 1_000)
+    * `:flow_id`, `:interface_id` - what asked for the call
     * `:duration_ms` - duration (default: 100)
     * `:inserted_at` - timestamp override (set after insert if provided)
 
@@ -53,7 +54,7 @@ defmodule Blackboex.LlmFixtures do
             operation: "chat",
             input_tokens: 100,
             output_tokens: 50,
-            cost_cents: 1,
+            cost_micros: 1_000,
             duration_ms: 100
           },
           attrs
@@ -83,7 +84,7 @@ defmodule Blackboex.LlmFixtures do
       model: "anthropic:claude-sonnet-5-6",
       input_tokens: 100,
       output_tokens: 200,
-      cost_cents: 5,
+      cost_micros: 5,
       operation: "code_generation",
       duration_ms: 1500
     }

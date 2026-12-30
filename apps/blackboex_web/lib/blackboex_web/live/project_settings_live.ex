@@ -14,12 +14,14 @@ defmodule BlackboexWeb.ProjectSettingsLive do
   import BlackboexWeb.Components.Shared.StatChip
   import BlackboexWeb.DashboardLive.Content, only: [dashboard: 1]
 
+  alias Blackboex.Flows
   alias Blackboex.History
+  alias Blackboex.Policy
   alias Blackboex.Projects
   alias Blackboex.Projects.Project
   alias BlackboexWeb.DashboardLive.Loader
 
-  @dashboard_actions [:dashboard, :apis, :flows, :llm]
+  @dashboard_actions [:dashboard, :apis, :flows, :spending]
 
   @history_choices [
     {"30", "30 days", "hero-clock"},
@@ -38,11 +40,12 @@ defmodule BlackboexWeb.ProjectSettingsLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    %{project: project, organization: org} = socket.assigns.current_scope
+    %{project: project, organization: org} = scope = socket.assigns.current_scope
 
     {:ok,
      socket
-     |> assign(org: org, project: project, usage: %{}, older: 0)
+     |> assign(org: org, project: project, usage: %{}, older: 0, editing: nil)
+     |> assign(:can_limit?, Policy.authorize?(:project_update, scope, org))
      |> assign(history_choices: @history_choices, history_kinds: @history_kinds)
      |> assign_form(%{})
      |> Loader.init()}
@@ -87,6 +90,64 @@ defmodule BlackboexWeb.ProjectSettingsLive do
     end
   end
 
+  # ── Limits of AI spending ────────────────────────────────────
+
+  @impl true
+  def handle_event("edit_limit", params, socket) do
+    case limited(socket.assigns.project, params) do
+      nil -> {:noreply, put_flash(socket, :error, "Flow not found.")}
+      owner -> {:noreply, assign(socket, :editing, editing(owner))}
+    end
+  end
+
+  @impl true
+  def handle_event("close_limit", _params, socket),
+    do: {:noreply, assign(socket, :editing, nil)}
+
+  @impl true
+  def handle_event(
+        "save_limit",
+        %{"limit" => dollars},
+        %{assigns: %{editing: %{owner: owner} = editing}} = socket
+      ) do
+    case set_limit(owner, dollars) do
+      {:ok, saved} ->
+        project = if is_struct(saved, Project), do: saved, else: socket.assigns.project
+
+        {:noreply,
+         socket
+         |> assign(editing: nil, project: project)
+         |> Loader.load(:spending, %{"project_slug" => project.slug})
+         |> put_flash(:info, "Limit saved.")}
+
+      {:error, changeset} ->
+        [{_field, {message, _options}} | _rest] = changeset.errors
+        editing = %{editing | value: dollars, error: "It #{message}."}
+        {:noreply, assign(socket, :editing, editing)}
+    end
+  end
+
+  defp limited(project, %{"scope" => "project"}), do: project
+
+  defp limited(project, %{"scope" => "flow", "id" => id}),
+    do: Flows.get_project_flow(project.id, id)
+
+  defp editing(owner) do
+    %{
+      owner: owner,
+      name: owner.name,
+      scope: if(is_struct(owner, Project), do: :project, else: :flow),
+      saved: owner.ai_limit_micros != nil,
+      value: owner.ai_limit_micros,
+      error: nil
+    }
+  end
+
+  defp set_limit(%Project{} = project, dollars),
+    do: Projects.update_project(project, %{ai_limit_micros: dollars})
+
+  defp set_limit(flow, dollars), do: Flows.set_ai_limit(flow, dollars)
+
   # Everything comes as an empty text, and Ecto reads one as the default of the field
   defp read(%{"history_days" => ""} = params), do: %{params | "history_days" => nil}
   defp read(params), do: params
@@ -122,7 +183,10 @@ defmodule BlackboexWeb.ProjectSettingsLive do
         period={@period}
         summary={@summary}
         metrics={@metrics}
-        series={@series}
+        org_path={org_path(@current_scope)}
+        project={@project}
+        editing={@editing}
+        can_limit?={@can_limit?}
       />
 
       <.form

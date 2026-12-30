@@ -77,7 +77,7 @@ defmodule Blackboex.Docs.DocGenerator do
     %{
       input_tokens: response.input_tokens,
       output_tokens: response.output_tokens,
-      cost_cents: response.cost_cents
+      cost_micros: response.cost_micros
     }
   end
 end

@@ -129,7 +129,7 @@ skipped   (branch not taken)
 | `last_fix_test/2` | `(source_id, definition)` | `FlowExecution.t() \| nil` | The last test of a definition as a fix |
 | `allow_node/2` | `(id, node_id)` | `{:ok, NodeExecution.t()} \| {:error, :not_waiting}` | Lets a node of the test of a fix call the outside |
 | `reuse_nodes/3` | `(id, source_id, node_ids)` | `:ok` | Copies the results of some nodes from another execution |
-| `depth/1` | `(execution)` | `integer` | How many executions are above it |
+| `origin/1` | `(execution)` | `%{depth, interface_id}` | How many executions are above it, and the form or chat where the first one began |
 | `halt/2` | `(id, node_ids)` | `:halted \| :continue` | Stops it, unless a node already got its answer |
 | `resume/3` | `(id, {:event, type} \| {:node, id}, payload)` | `:ok \| {:error, :not_waiting}` | Answers the nodes that wait |
 | `finish/2` | `(id, fun)` | `FlowExecution.t() \| nil` | Ends it and returns the parent that must run |

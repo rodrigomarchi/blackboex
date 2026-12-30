@@ -182,9 +182,12 @@ defmodule Blackboex.Knowledge do
 
   # ── Search ───────────────────────────────────────────────────
 
-  @doc "The pieces that answer a question, the best ones first, and which search found each one."
-  @spec search(Collection.t(), String.t(), pos_integer()) :: [Search.hit()]
-  defdelegate search(collection, question, limit), to: Search
+  @doc """
+  The pieces that answer a question, the best ones first, and which search found each one. The
+  search by meaning costs something: `asked_by` is the context of the step of a flow that asks.
+  """
+  @spec search(Collection.t(), String.t(), pos_integer(), map()) :: [Search.hit()]
+  defdelegate search(collection, question, limit, asked_by \\ %{}), to: Search
 
   @doc """
   A hit as a flow and a model see it. `source` is what an answer writes to say where it comes from:

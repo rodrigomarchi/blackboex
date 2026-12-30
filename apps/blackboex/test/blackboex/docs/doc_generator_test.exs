@@ -57,7 +57,7 @@ defmodule Blackboex.Docs.DocGeneratorTest do
         {:ok,
          %{
            content: @valid_markdown,
-           usage: %{input_tokens: 100, output_tokens: 200, cost_cents: 8}
+           usage: %{input_tokens: 100, output_tokens: 200, total_cost: 0.08}
          }}
       end)
 
@@ -67,10 +67,10 @@ defmodule Blackboex.Docs.DocGeneratorTest do
       assert String.contains?(markdown, "Calculator")
       assert Map.has_key?(usage, :input_tokens)
       assert Map.has_key?(usage, :output_tokens)
-      assert usage.cost_cents == 8
+      assert usage.cost_micros == 80_000
 
       persisted = Repo.get_by!(Usage, operation: "doc_generator", project_id: api.project_id)
-      assert persisted.cost_cents == 8
+      assert persisted.cost_micros == 80_000
     end
 
     test "generated doc is a non-empty string", ctx do

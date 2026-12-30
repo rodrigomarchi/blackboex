@@ -3,7 +3,7 @@ defmodule BlackboexWeb.Components.Shared.DashboardNav do
   Tab navigation for dashboard pages.
 
   Renders a horizontal pill bar with links to each dashboard section
-  (Overview, APIs, Flows, LLM). Each tab uses `<.link navigate=...>`
+  (Overview, APIs, Flows, AI spending). Each tab uses `<.link navigate=...>`
   so switching tabs unmounts the current LiveView and mounts the target one
   (no parallel queries across tabs).
   """
@@ -13,7 +13,7 @@ defmodule BlackboexWeb.Components.Shared.DashboardNav do
 
   attr :active, :atom,
     required: true,
-    values: [:overview, :apis, :flows, :llm]
+    values: [:overview, :apis, :flows, :spending]
 
   attr :base_path, :string, required: true
 
@@ -21,7 +21,12 @@ defmodule BlackboexWeb.Components.Shared.DashboardNav do
     %{suffix: "", key: :overview, label: "Overview", icon: "hero-home"},
     %{suffix: "/settings/apis", key: :apis, label: "APIs", icon: "hero-cube"},
     %{suffix: "/settings/flows", key: :flows, label: "Flows", icon: "hero-arrow-path"},
-    %{suffix: "/settings/llm", key: :llm, label: "LLM", icon: "hero-sparkles"}
+    %{
+      suffix: "/settings/spending",
+      key: :spending,
+      label: "AI spending",
+      icon: "hero-currency-dollar"
+    }
   ]
 
   @spec dashboard_nav(map()) :: Phoenix.LiveView.Rendered.t()

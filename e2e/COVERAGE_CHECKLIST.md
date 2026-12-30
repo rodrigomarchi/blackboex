@@ -164,6 +164,12 @@ Weak assertions to avoid:
   - [x] Page editor configured/not-configured banner changes without opening or
         calling agent/chat panels.
 
+- [x] `@feature:spending`
+  - [x] The price of the integration becomes the cost of each call.
+  - [x] The pages warn close to the limit, and say when AI stopped.
+  - [x] At the limit no call goes to the provider, and the run says why.
+  - [x] A higher limit starts it again. A flow has its own limit.
+
 - [x] `@feature:members`
   - [x] Members page loads.
   - [x] Invite a new user by email.

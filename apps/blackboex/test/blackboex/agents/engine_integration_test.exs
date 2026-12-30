@@ -68,7 +68,7 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
       end
 
       {:ok,
-       %{code: "IO.puts(:ok)", summary: "done", input_tokens: 1, output_tokens: 2, cost_cents: 3}}
+       %{code: "IO.puts(:ok)", summary: "done", input_tokens: 1, output_tokens: 2, cost_micros: 3}}
     end
 
     @impl true
@@ -98,7 +98,7 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
          steps: [%{title: "step one", acceptance_criteria: ["does the thing"]}],
          input_tokens: 4,
          output_tokens: 5,
-         cost_cents: 6
+         cost_micros: 6
        }}
     end
 
@@ -150,7 +150,7 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
     assert completed.run_summary == "done"
     assert completed.output["code"] == "IO.puts(:ok)"
     assert completed.input_tokens == 1
-    assert completed.cost_cents == 3
+    assert completed.cost_micros == 3
 
     types = run_id |> AgentConversations.list_events() |> Enum.map(& &1.event_type)
     assert :completed in types

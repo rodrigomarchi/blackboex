@@ -110,7 +110,7 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLive do
               />
             </.panel>
             <.panel>
-              <BlackboexWeb.Components.Shared.Charts.line_chart
+              <BlackboexWeb.Components.Shared.Charts.bar_chart
                 data={@latency_data}
                 title="P95 Latency (ms)"
                 color="var(--color-chart-3)"

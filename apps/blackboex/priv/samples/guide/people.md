@@ -33,7 +33,7 @@ The two roles add up: a `member` of the organization can already create and chan
 
 ## Settings
 
-The [settings of the project]({{screen:/settings/general}}) have its name, its people, API keys, env vars and AI providers, and the numbers of its APIs, flows and AI calls.
+The [settings of the project]({{screen:/settings/general}}) have its name, its people, API keys, env vars and AI providers, the numbers of its APIs and flows, and [what its AI spends]({{page:ai_spending}}).
 
 ### For how long the history stays
 

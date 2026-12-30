@@ -150,7 +150,7 @@ defmodule Blackboex.PageAgentIntegrationTest do
         end
 
         {:ok,
-         stream_response_fixture(canned, %{input_tokens: 12, output_tokens: 34, cost_cents: 7})}
+         stream_response_fixture(canned, %{input_tokens: 12, output_tokens: 34, total_cost: 0.07})}
       end)
 
       Topics.subscribe(:page, page.id)
@@ -188,14 +188,14 @@ defmodule Blackboex.PageAgentIntegrationTest do
       assert completed.status == :completed
       assert completed.output["content"] =~ "# AI Title"
       assert completed.run_summary == "initial draft"
-      assert completed.cost_cents == 7
+      assert completed.cost_micros == 70_000
 
       types = run_id |> AgentConversations.list_events() |> Enum.map(& &1.event_type)
       assert :user_message in types
       assert :completed in types
 
-      assert Repo.get_by!(Usage, operation: "page_agent", project_id: page.project_id).cost_cents ==
-               7
+      assert Repo.get_by!(Usage, operation: "page_agent", project_id: page.project_id).cost_micros ==
+               70_000
     end
   end
 
@@ -212,7 +212,7 @@ defmodule Blackboex.PageAgentIntegrationTest do
          stream_response_fixture("only prose, no fence", %{
            input_tokens: 1,
            output_tokens: 1,
-           cost_cents: 0
+           cost_micros: 0
          })}
       end)
 
@@ -238,7 +238,7 @@ defmodule Blackboex.PageAgentIntegrationTest do
           summary: "changed",
           input_tokens: 1,
           output_tokens: 1,
-          cost_cents: 0
+          cost_micros: 0
         })
 
       assert Pages.get_page(page.project_id, page.id).content == "# original"
@@ -257,7 +257,7 @@ defmodule Blackboex.PageAgentIntegrationTest do
           summary: "too large",
           input_tokens: 1,
           output_tokens: 1,
-          cost_cents: 0
+          cost_micros: 0
         })
 
       failed = AgentConversations.get_run!(run.id)

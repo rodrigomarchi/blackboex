@@ -2,6 +2,9 @@ defmodule Blackboex.Flows.Flow do
   @moduledoc """
   Schema for Flows. Each flow belongs to an organization and a user.
   Stores the visual graph definition as JSONB.
+
+  `ai_limit_micros` is how much its AI steps can cost in a month (`Blackboex.LLM.Spending`), inside
+  the limit of the project. `nil` is no limit of its own.
   """
 
   use Ecto.Schema
@@ -24,6 +27,7 @@ defmodule Blackboex.Flows.Flow do
     field :description, :string
     field :status, :string, default: "draft"
     field :definition, :map, default: %{}
+    field :ai_limit_micros, Blackboex.LLM.Cost
     field :sample_uuid, Ecto.UUID
     field :sample_manifest_version, :string
 
@@ -101,6 +105,9 @@ defmodule Blackboex.Flows.Flow do
     |> validate_required([:definition])
     |> validate_definition_structure()
   end
+
+  @spec ai_limit_changeset(t(), map()) :: Ecto.Changeset.t()
+  def ai_limit_changeset(flow, attrs), do: cast(flow, attrs, [:ai_limit_micros])
 
   @spec webhook_secret_changeset(t(), map()) :: Ecto.Changeset.t()
   def webhook_secret_changeset(flow, attrs) do

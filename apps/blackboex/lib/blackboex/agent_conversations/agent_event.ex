@@ -42,7 +42,7 @@ defmodule Blackboex.AgentConversations.AgentEvent do
     field :test_snapshot, :string
     field :input_tokens, :integer
     field :output_tokens, :integer
-    field :cost_cents, :integer
+    field :cost_micros, :integer
     field :metadata, :map, default: %{}
 
     belongs_to :run, Blackboex.AgentConversations.AgentRun
@@ -74,7 +74,7 @@ defmodule Blackboex.AgentConversations.AgentEvent do
       :test_snapshot,
       :input_tokens,
       :output_tokens,
-      :cost_cents,
+      :cost_micros,
       :metadata
     ])
     |> validate_required([:run_id, :conversation_id, :sequence, :event_type])

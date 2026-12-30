@@ -19,7 +19,7 @@ defmodule Blackboex.PageAgent.ContentPipeline do
           summary: String.t(),
           input_tokens: non_neg_integer(),
           output_tokens: non_neg_integer(),
-          cost_cents: non_neg_integer()
+          cost_micros: non_neg_integer()
         }
 
   @spec run(run_type(), String.t(), String.t() | nil, SingleCall.opts()) ::

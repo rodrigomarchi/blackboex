@@ -95,7 +95,7 @@ defmodule BlackboexWeb.Components.Editor.PlanReviewCardTest do
         plan: nil,
         plan_first: false,
         llm_configured?: true,
-        configure_url: "/settings/llm"
+        configure_url: "/integrations"
       },
       overrides
     )

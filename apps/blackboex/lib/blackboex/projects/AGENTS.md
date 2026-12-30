@@ -22,6 +22,7 @@ Ecto schema for a project.
 | `sample_manifest_version` | `string` | Last synced sample manifest version |
 | `sample_synced_at` | `utc_datetime_usec` | Last sample sync timestamp |
 | `history_days` | `integer` | For how many days `Blackboex.History` keeps what ended: 30, 90 (default), 180 or 365. `nil` keeps everything |
+| `ai_limit_micros` | `LLM.Cost` | How much its AI can cost in a month, in millionths of a dollar. `nil` is no limit |
 | `organization_id` | `binary_id` FK | Owning organization |
 
 Unique constraint: `(organization_id, slug)` — slugs are unique per org.
@@ -65,7 +66,7 @@ Query builders only — no `Repo` calls, no side effects.
 | `ensure_in_org/2` | `(project_id, organization_id)` | `:ok \| {:error, :forbidden}` | Checks that a project belongs to an org. `nil` ids pass: the changeset requires them |
 | `get_project_by_slug/2` | `(organization_id, slug)` | `Project.t() \| nil` | Org-scoped fetch by slug |
 | `get_default_project/1` | `(organization_id)` | `Project.t() \| nil` | Oldest project for an org (used as fallback) |
-| `update_project/2` | `(project, attrs)` | `{:ok, Project.t()}` | Updates `name`, `description` and `history_days` only; slug is immutable |
+| `update_project/2` | `(project, attrs)` | `{:ok, Project.t()}` | Updates `name`, `description`, `history_days` and `ai_limit_micros` only; slug is immutable |
 | `delete_project/1` | `(project)` | `{:ok, Project.t()}` | Hard deletes the project |
 
 ### Membership Management

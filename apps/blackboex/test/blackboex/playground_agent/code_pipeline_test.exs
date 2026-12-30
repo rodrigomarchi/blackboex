@@ -16,11 +16,11 @@ defmodule Blackboex.PlaygroundAgent.CodePipelineTest do
     """
 
     def generate_text(_prompt, _opts) do
-      {:ok, %{content: @canned, usage: %{input_tokens: 42, output_tokens: 17, cost_cents: 6}}}
+      {:ok, %{content: @canned, usage: %{input_tokens: 42, output_tokens: 17, total_cost: 0.06}}}
     end
 
     def stream_text(_prompt, _opts) do
-      usage = %{input_tokens: 42, output_tokens: 17, cost_cents: 6}
+      usage = %{input_tokens: 42, output_tokens: 17, cost_micros: 60_000}
       {:ok, Blackboex.LlmFixtures.stream_response_fixture(@canned, usage)}
     end
   end
@@ -44,10 +44,10 @@ defmodule Blackboex.PlaygroundAgent.CodePipelineTest do
       assert result.summary == "simple sum"
       assert result.input_tokens == 42
       assert result.output_tokens == 17
-      assert result.cost_cents == 6
+      assert result.cost_micros == 60_000
 
       usage = Repo.get_by!(Usage, operation: "playground_agent", project_id: ctx.project.id)
-      assert usage.cost_cents == 6
+      assert usage.cost_micros == 60_000
     end
 
     test ":edit includes code_before in user prompt", ctx do

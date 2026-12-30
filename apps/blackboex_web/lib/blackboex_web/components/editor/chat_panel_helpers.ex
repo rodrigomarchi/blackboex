@@ -93,11 +93,6 @@ defmodule BlackboexWeb.Components.Editor.ChatPanelHelpers do
   def format_tokens(n) when n < 1_000_000, do: "#{Float.round(n / 1000, 1)}k"
   def format_tokens(n), do: "#{Float.round(n / 1_000_000, 1)}M"
 
-  @spec format_cost(integer() | nil) :: String.t()
-  def format_cost(nil), do: "$0"
-  def format_cost(0), do: "$0"
-  def format_cost(cents), do: "$#{Float.round(cents / 100, 2)}"
-
   @spec short_model(String.t() | nil) :: String.t()
   def short_model(nil), do: ""
 

@@ -60,7 +60,7 @@ defmodule BlackboexWeb.Components.Editor.ChatPanelTest do
         duration_ms: 5000,
         input_tokens: 1000,
         output_tokens: 500,
-        cost_cents: 10,
+        cost_micros: 10,
         event_count: 3
       },
       overrides
@@ -384,14 +384,14 @@ defmodule BlackboexWeb.Components.Editor.ChatPanelTest do
     end
 
     test "handles zero cost" do
-      run = sample_run(%{cost_cents: 0})
+      run = sample_run(%{cost_micros: 0})
       html = render_panel(%{run: run, loading: false, events: [user_message_event()]})
 
       assert html =~ "$0"
     end
 
     test "handles nil cost" do
-      run = sample_run(%{cost_cents: nil})
+      run = sample_run(%{cost_micros: nil})
       html = render_panel(%{run: run, loading: false, events: [user_message_event()]})
 
       assert html =~ "$0"

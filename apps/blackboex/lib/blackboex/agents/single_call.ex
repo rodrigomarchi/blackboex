@@ -8,6 +8,7 @@ defmodule Blackboex.Agents.SingleCall do
 
   alias Blackboex.Agents.StreamManager
   alias Blackboex.LLM
+  alias Blackboex.LLM.SpendingLimitError
   alias Blackboex.LogSanitizer
 
   @llm_opts [
@@ -25,7 +26,7 @@ defmodule Blackboex.Agents.SingleCall do
   @type usage :: %{
           input_tokens: non_neg_integer(),
           output_tokens: non_neg_integer(),
-          cost_cents: non_neg_integer()
+          cost_micros: non_neg_integer()
         }
 
   @type opts :: [
@@ -50,7 +51,7 @@ defmodule Blackboex.Agents.SingleCall do
       if run_id = opts[:run_id], do: StreamManager.flush_remaining(run_id)
 
       usage =
-        Map.new([:input_tokens, :output_tokens, :cost_cents], &{&1, Map.get(result, &1) || 0})
+        Map.new([:input_tokens, :output_tokens, :cost_micros], &{&1, Map.get(result, &1) || 0})
 
       {:ok, result.content, usage}
     end
@@ -59,6 +60,7 @@ defmodule Blackboex.Agents.SingleCall do
   @doc "What a person can read about a failure. The details go to the log."
   @spec public_error(String.t(), term()) :: :not_configured | String.t()
   def public_error(_operation, :not_configured), do: :not_configured
+  def public_error(_operation, %SpendingLimitError{message: message}), do: message
   def public_error(_operation, reason) when is_binary(reason), do: reason
 
   def public_error(operation, reason) do

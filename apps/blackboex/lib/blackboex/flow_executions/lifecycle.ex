@@ -71,12 +71,18 @@ defmodule Blackboex.FlowExecutions.Lifecycle do
   def definition(id),
     do: Repo.one!(from e in FlowExecution, where: e.id == ^id, select: e.definition)
 
-  @doc "How many executions are above this one."
-  @spec depth(FlowExecution.t()) :: non_neg_integer()
-  def depth(%FlowExecution{parent_execution_id: nil}), do: 0
+  @doc "How many executions are above this one, and the form or the chat where the first one began."
+  @spec origin(FlowExecution.t()) :: %{
+          depth: non_neg_integer(),
+          interface_id: Ecto.UUID.t() | nil
+        }
+  def origin(%FlowExecution{parent_execution_id: nil} = execution),
+    do: %{depth: 0, interface_id: execution.interface_id}
 
-  def depth(%FlowExecution{parent_execution_id: parent_id}),
-    do: 1 + depth(Repo.get!(FlowExecution, parent_id))
+  def origin(%FlowExecution{parent_execution_id: parent_id}) do
+    above = FlowExecution |> Repo.get!(parent_id) |> origin()
+    %{above | depth: above.depth + 1}
+  end
 
   @doc """
   Stops an execution whose `node_ids` wait. Returns `:continue` when one of them got its answer

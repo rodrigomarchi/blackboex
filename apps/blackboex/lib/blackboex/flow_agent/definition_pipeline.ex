@@ -26,7 +26,7 @@ defmodule Blackboex.FlowAgent.DefinitionPipeline do
           summary: String.t(),
           input_tokens: non_neg_integer(),
           output_tokens: non_neg_integer(),
-          cost_cents: non_neg_integer()
+          cost_micros: non_neg_integer()
         }
 
   @type explain_result :: %{
@@ -34,7 +34,7 @@ defmodule Blackboex.FlowAgent.DefinitionPipeline do
           answer: String.t(),
           input_tokens: non_neg_integer(),
           output_tokens: non_neg_integer(),
-          cost_cents: non_neg_integer()
+          cost_micros: non_neg_integer()
         }
 
   @type result :: edit_result() | explain_result()

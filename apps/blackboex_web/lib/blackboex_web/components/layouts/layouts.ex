@@ -6,6 +6,7 @@ defmodule BlackboexWeb.Layouts do
   use BlackboexWeb, :html
 
   import BlackboexWeb.Components.AppSidebar
+  import BlackboexWeb.Components.Shared.SpendingBanner
 
   # Embed all .heex templates from this directory.
   embed_templates "./*"
@@ -76,6 +77,7 @@ defmodule BlackboexWeb.Layouts do
         </div>
 
         <main class="flex-1 flex flex-col overflow-hidden">
+          <.spending_warnings {assigns} />
           {@inner_content}
         </main>
       </div>
@@ -151,14 +153,30 @@ defmodule BlackboexWeb.Layouts do
           current_path={@current_path}
         />
       </div>
-      <div class="flex-1 overflow-hidden">
-        {@inner_content}
+      <div class="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <.spending_warnings {assigns} />
+        <div class="min-h-0 flex-1 overflow-hidden">{@inner_content}</div>
       </div>
     </div>
 
     <.flash_group flash={@flash} />
     """
   end
+
+  # Only the pages of a project have them. The page of the spending says it with its own numbers
+  defp spending_warnings(%{spending_warnings: [_ | _], current_scope: scope} = assigns) do
+    assigns = assign(assigns, :spending_path, project_path(scope, "/settings/spending"))
+
+    ~H"""
+    <.spending_banner
+      :if={@current_path != @spending_path}
+      warnings={@spending_warnings}
+      path={@spending_path}
+    />
+    """
+  end
+
+  defp spending_warnings(assigns), do: ~H""
 
   # Full-screen editors hide the side nav to maximize canvas real-estate.
   defp hide_editor_sidebar?(%{current_path: path}) when is_binary(path) do

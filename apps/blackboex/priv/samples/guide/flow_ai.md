@@ -36,6 +36,6 @@ Open [Invoice Reader]({{flow:invoice_reader}}) to try it with the invoice that i
 
 ## Limits and cost
 
-**Maximum Turns** is how many times the AI can think and call tools before it stops. Each turn is a call to your provider, with your key.
+**Maximum Turns** is how many times the AI can think and call tools before it stops. Each turn is a call to your provider, with your key. A flow can also have a [limit of dollars for each month]({{page:ai_spending}}).
 
 In **History**, open the step to see each turn: what it asked, which tool it used, and what came back. When the server restarts, the step continues after the last turn that ended.

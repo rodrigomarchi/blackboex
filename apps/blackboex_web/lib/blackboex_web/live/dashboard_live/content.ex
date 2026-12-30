@@ -10,16 +10,20 @@ defmodule BlackboexWeb.DashboardLive.Content do
   import BlackboexWeb.Components.Shared.StatCard
 
   import BlackboexWeb.Components.Shared.DashboardNav
+  import BlackboexWeb.DashboardLive.Spending
 
   @valid_periods ~w(24h 7d 30d)
 
   @doc "The tab of the dashboard that `DashboardLive.Loader` loaded, with the navigation."
-  attr :tab, :atom, required: true, values: [:dashboard, :apis, :flows, :llm]
+  attr :tab, :atom, required: true, values: [:dashboard, :apis, :flows, :spending]
   attr :base_path, :string, required: true
   attr :period, :string, required: true
   attr :summary, :map, default: nil
   attr :metrics, :map, default: nil
-  attr :series, :list, default: []
+  attr :org_path, :string, required: true
+  attr :project, :map, default: nil, doc: "when the numbers are of one project"
+  attr :can_limit?, :boolean, default: false, doc: "whether the person can change the limits"
+  attr :editing, :map, default: nil, doc: "the limit of spending that a person changes"
 
   @spec dashboard(map()) :: Phoenix.LiveView.Rendered.t()
   def dashboard(assigns) do
@@ -32,8 +36,15 @@ defmodule BlackboexWeb.DashboardLive.Content do
         <.apis_content metrics={@metrics} period={@period} base_path={@base_path} />
       <% :flows -> %>
         <.flows_content metrics={@metrics} period={@period} base_path={@base_path} />
-      <% :llm -> %>
-        <.llm_content metrics={@metrics} series={@series} period={@period} base_path={@base_path} />
+      <% :spending -> %>
+        <.spending
+          report={@metrics}
+          base_path={@base_path}
+          org_path={@org_path}
+          project={@project}
+          editing={@editing}
+          can_limit?={@can_limit?}
+        />
     <% end %>
     """
   end
@@ -284,110 +295,6 @@ defmodule BlackboexWeb.DashboardLive.Content do
     """
   end
 
-  attr :metrics, :map, required: true
-  attr :series, :list, required: true
-  attr :period, :string, required: true
-  attr :base_path, :string, required: true
-
-  @spec llm_content(map()) :: Phoenix.LiveView.Rendered.t()
-  def llm_content(assigns) do
-    ~H"""
-    <div class="flex items-center gap-2">
-      <span class="text-xs text-muted-foreground uppercase tracking-wide">Period</span>
-      <.link
-        :for={p <- ~w(24h 7d 30d)}
-        patch={"#{@base_path}/settings/llm?period=#{p}"}
-        class={[
-          "rounded-md border px-2 py-1 text-xs font-medium",
-          if(@period == p,
-            do: "bg-primary text-primary-foreground border-primary",
-            else: "bg-card text-muted-foreground hover:bg-muted"
-          )
-        ]}
-      >
-        {p}
-      </.link>
-    </div>
-
-    <.stat_grid cols="4">
-      <.stat_card
-        label="Generations"
-        value={@metrics.total_generations}
-        icon="hero-sparkles"
-        icon_class="text-accent-violet"
-      />
-      <.stat_card
-        label="Tokens (in / out)"
-        value={"#{@metrics.total_tokens_input} / #{@metrics.total_tokens_output}"}
-        icon="hero-arrow-down-on-square"
-        icon_class="text-accent-amber"
-      />
-      <.stat_card
-        label="Estimated cost"
-        value={format_cents(@metrics.estimated_cost_cents)}
-        icon="hero-currency-dollar"
-        icon_class="text-accent-emerald"
-      />
-      <.stat_card
-        label="Avg cost / generation"
-        value={
-          format_cents(avg_cost_cents(@metrics.estimated_cost_cents, @metrics.total_generations))
-        }
-        icon="hero-calculator"
-        icon_class="text-muted-foreground"
-      />
-    </.stat_grid>
-
-    <section class="rounded-lg border bg-card p-4 shadow-sm">
-      <h2 class="text-sm font-semibold mb-3">By model</h2>
-      <%= if @metrics.by_model == [] do %>
-        <p class="text-sm text-muted-foreground">No model usage in this period.</p>
-      <% else %>
-        <table class="w-full text-sm">
-          <thead>
-            <tr class="text-left text-xs text-muted-foreground uppercase tracking-wide">
-              <th class="py-2 pr-4">Model</th>
-              <th class="py-2 pr-4 text-right">Generations</th>
-              <th class="py-2 pr-4 text-right">Tokens</th>
-              <th class="py-2 pr-4 text-right">Cost</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y">
-            <tr :for={row <- @metrics.by_model} class="text-sm">
-              <td class="py-2 pr-4 font-mono">{row.model}</td>
-              <td class="py-2 pr-4 text-right tabular-nums">{row.generations}</td>
-              <td class="py-2 pr-4 text-right tabular-nums">{row.tokens}</td>
-              <td class="py-2 pr-4 text-right tabular-nums">{format_cents(row.cost_cents)}</td>
-            </tr>
-          </tbody>
-        </table>
-      <% end %>
-    </section>
-
-    <section class="rounded-lg border bg-card p-4 shadow-sm">
-      <h2 class="text-sm font-semibold mb-3">Daily series</h2>
-      <table class="w-full text-sm">
-        <thead>
-          <tr class="text-left text-xs text-muted-foreground uppercase tracking-wide">
-            <th class="py-2 pr-4">Date</th>
-            <th class="py-2 pr-4 text-right">Generations</th>
-            <th class="py-2 pr-4 text-right">Tokens</th>
-            <th class="py-2 pr-4 text-right">Cost</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y">
-          <tr :for={row <- @series} class="text-sm">
-            <td class="py-2 pr-4 font-mono">{Calendar.strftime(row.date, "%Y-%m-%d")}</td>
-            <td class="py-2 pr-4 text-right tabular-nums">{row.generations}</td>
-            <td class="py-2 pr-4 text-right tabular-nums">{row.tokens}</td>
-            <td class="py-2 pr-4 text-right tabular-nums">{format_cents(row.cost_cents)}</td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
-    """
-  end
-
   defp status_badge_class(code) when is_integer(code) and code >= 500,
     do: "bg-destructive/15 text-destructive"
 
@@ -427,12 +334,4 @@ defmodule BlackboexWeb.DashboardLive.Content do
 
   defp format_duration(ms) when is_float(ms),
     do: "#{:erlang.float_to_binary(ms, decimals: 1)}ms"
-
-  defp format_cents(nil), do: "$0.00"
-
-  defp format_cents(cents) when is_integer(cents),
-    do: :io_lib.format("$~.2f", [cents / 100]) |> IO.iodata_to_binary()
-
-  defp avg_cost_cents(_cost, 0), do: 0
-  defp avg_cost_cents(cost, generations), do: div(cost, generations)
 end

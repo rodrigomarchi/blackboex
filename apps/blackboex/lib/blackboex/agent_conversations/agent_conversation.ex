@@ -32,7 +32,7 @@ defmodule Blackboex.AgentConversations.AgentConversation do
     field :total_events, :integer, default: 0
     field :total_input_tokens, :integer, default: 0
     field :total_output_tokens, :integer, default: 0
-    field :total_cost_cents, :integer, default: 0
+    field :total_cost_micros, :integer, default: 0
 
     belongs_to :organization, Blackboex.Organizations.Organization
     belongs_to :project, Blackboex.Projects.Project

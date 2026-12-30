@@ -1,11 +1,17 @@
 defmodule Blackboex.LLM.Usage do
   @moduledoc """
-  Schema for tracking LLM usage per request. Stores token counts,
-  cost, provider, and operation type.
+  One call to a model: its tokens, its cost, and what asked for it.
+
+  - `cost_micros` is in millionths of a dollar (`Blackboex.LLM.Cost`). It is 0 when nobody knows the
+    price of the model
+  - `flow_id` is the flow whose step asked, and `interface_id` the form or the chat that started it.
+    The calls of the AI agents and of the documents have only the `operation`
   """
 
   use Ecto.Schema
   import Ecto.Changeset
+
+  alias Blackboex.LLM.Cost
 
   @type t :: %__MODULE__{}
 
@@ -16,7 +22,7 @@ defmodule Blackboex.LLM.Usage do
     field :model, :string
     field :input_tokens, :integer, default: 0
     field :output_tokens, :integer, default: 0
-    field :cost_cents, :integer, default: 0
+    field :cost_micros, Cost, default: 0
     field :operation, :string
     field :duration_ms, :integer, default: 0
 
@@ -24,6 +30,8 @@ defmodule Blackboex.LLM.Usage do
     belongs_to :organization, Blackboex.Organizations.Organization
     belongs_to :project, Blackboex.Projects.Project
     belongs_to :api, Blackboex.Apis.Api
+    belongs_to :flow, Blackboex.Flows.Flow
+    belongs_to :interface, Blackboex.Interfaces.Interface
 
     timestamps(type: :utc_datetime_usec)
   end
@@ -39,14 +47,18 @@ defmodule Blackboex.LLM.Usage do
       :model,
       :input_tokens,
       :output_tokens,
-      :cost_cents,
+      :cost_micros,
       :operation,
       :api_id,
+      :flow_id,
+      :interface_id,
       :duration_ms
     ])
     |> validate_required([:provider, :model, :operation, :project_id])
     |> foreign_key_constraint(:user_id)
     |> foreign_key_constraint(:organization_id)
     |> foreign_key_constraint(:api_id)
+    |> foreign_key_constraint(:flow_id)
+    |> foreign_key_constraint(:interface_id)
   end
 end

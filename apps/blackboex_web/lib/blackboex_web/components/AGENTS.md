@@ -33,7 +33,10 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | Loading state | `<.spinner>` | `ui/spinner.ex` |
 | Modal dialog | `<.modal>` | `ui/modal.ex` |
 | Metrics display | `<.stat_card>` | `shared/stat_card.ex` |
-| Charts | `<.bar_chart>` / `<.line_chart>` | `shared/charts.ex` |
+| A chart of bars with axes, such as a number for each day | `<.bar_chart>` | `shared/charts.ex` |
+| Where a total comes from, one row for each part | `<.breakdown>` | `shared/breakdown.ex` |
+| Goes from one month to another | `<.month_nav>` | `shared/month_nav.ex` |
+| Warning of a limit of AI spending, above every page of a project | `<.spending_banner>` | `shared/spending_banner.ex` |
 | Key-value pairs | `<.description_list>` | `shared/description_list.ex` |
 | Usage meter | `<.progress_bar>` | `shared/progress_bar.ex` |
 | Dropdown actions | `<.dropdown_menu>` | `ui/dropdown_menu.ex` |
@@ -718,26 +721,52 @@ Slot: `:item` — required, with `label` attr (required)
 
 ---
 
-#### `<.bar_chart>` and `<.line_chart>`
+#### `<.bar_chart>`
 
 Module: `BlackboexWeb.Components.Shared.Charts`
 
-Pure server-side SVG. No JavaScript dependencies.
-
-| Attr | Type | Default | Description |
-|------|------|---------|-------------|
-| `data` | `:list` | required | List of `%{label: String.t(), value: number()}` |
-| `title` | `:string` | `""` | Chart title (shown above SVG) |
-| `width` | `:integer` | `600` | SVG viewBox width |
-| `height` | `:integer` | `300` | SVG viewBox height |
-| `color` | `:string` | `"var(--color-chart-1)"` | Bar/line color |
-
-Use `chart_color/1` from `StatusHelpers` for semantic colors that respond to theme changes.
+A bar for each point of one series, with clean numbers at the side and the value on hover. Plain HTML,
+without JavaScript. Attrs (`*` required): `data*` (maps with `:label` and `:value`), `title`,
+`format` (a function that writes a value), `color` (`var(--color-chart-1)`), `class` (the height,
+`h-48`), `rest`. For semantic colors use `chart_color/1` of `StatusHelpers`.
 
 ```heex
-<.bar_chart data={@daily_requests} title="Requests per Day" color={chart_color(:primary)} />
-<.line_chart data={@error_rates} title="Error Rate" color={chart_color(:error)} />
+<.bar_chart data={@daily_requests} title="Requests per day" color={chart_color(:primary)} />
+<.bar_chart data={@days} title="Each day" format={&format_cost/1} class="h-52" />
 ```
+
+---
+
+#### `<.breakdown>`
+
+Module: `BlackboexWeb.Components.Shared.Breakdown`
+
+Where a total comes from: one row for each part, with a bar of its share of the largest one. It shows
+12 rows and says how many more there are. Attrs (`*` required): `id*`, `title*`, `icon*`,
+`icon_class`, `empty*`, `rows*` (maps with `:key`, `:name`, `:icon`, `:color`, `:amount`, `:value`,
+`:detail` and `:path`). Slot `row_end` gets the row.
+
+```heex
+<.breakdown id="models" title="Models" icon="hero-cpu-chip" rows={@models} empty="No model answered." />
+```
+
+---
+
+#### `<.month_nav>`
+
+Module: `BlackboexWeb.Components.Shared.MonthNav`
+
+Links to the month before and after, with `?month=2026-12`. It never goes to the future. Attrs
+(`*` required): `month*`, `path*`. The page reads the address with `MonthNav.read_month/1`.
+
+---
+
+#### `<.spending_banner>`
+
+Module: `BlackboexWeb.Components.Shared.SpendingBanner`
+
+The layouts show it with what `Hooks.SpendingWarnings` found. Attrs (`*` required): `warnings*`
+(from `LLM.spending_warnings/2`), `path*`.
 
 ---
 

@@ -182,17 +182,21 @@ defmodule Blackboex.FlowExecutor do
          {:ok, flow} <- DefinitionParser.parse(resolved),
          only = if(execution.kind == "node", do: execution.target_node_id),
          :ok <- CodeValidator.validate_flow(to_validate(flow, only)) do
+      origin = FlowExecutions.origin(execution)
+
       Runner.run(flow, execution.input, execution.node_executions, %{
         only: only,
         undo: execution.kind == "run",
         rehearsal: rehearsal(execution),
         execution_id: execution.id,
+        flow_id: execution.flow_id,
+        interface_id: origin.interface_id,
         request: execution.shared_state["request"],
         organization_id: execution.organization_id,
         project_id: execution.project_id,
         user_id: execution.flow.user_id,
         env: ProjectEnvVars.load_runtime_map(execution.project_id),
-        depth: FlowExecutions.depth(execution),
+        depth: origin.depth,
         chat: execution.conversation_id != nil
       })
     end

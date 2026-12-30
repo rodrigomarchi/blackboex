@@ -146,7 +146,7 @@ defmodule BlackboexWeb.Router do
       live "/", OrgSettingsLive, :dashboard
       live "/settings/apis", OrgSettingsLive, :apis
       live "/settings/flows", OrgSettingsLive, :flows
-      live "/settings/llm", OrgSettingsLive, :llm
+      live "/settings/spending", OrgSettingsLive, :spending
       live "/settings/general", OrgSettingsLive, :general
       live "/members", OrgMemberLive.Index, :index
       live "/projects", ProjectLive.Index, :index
@@ -176,12 +176,13 @@ defmodule BlackboexWeb.Router do
         {BlackboexWeb.Hooks.AuthorizeEvents, :default},
         {BlackboexWeb.Hooks.TrackCurrentPath, :default},
         {BlackboexWeb.Hooks.PendingApprovals, :default},
+        {BlackboexWeb.Hooks.SpendingWarnings, :default},
         {BlackboexWeb.Hooks.TrackLastVisited, :default}
       ] do
       live "/", ProjectSettingsLive, :dashboard
       live "/settings/apis", ProjectSettingsLive, :apis
       live "/settings/flows", ProjectSettingsLive, :flows
-      live "/settings/llm", ProjectSettingsLive, :llm
+      live "/settings/spending", ProjectSettingsLive, :spending
       live "/settings/general", ProjectSettingsLive, :general
       live "/apis", ApiLive.Index, :index
       live "/flows", FlowLive.Index, :index
@@ -225,6 +226,7 @@ defmodule BlackboexWeb.Router do
         {BlackboexWeb.Hooks.AuthorizeEvents, :default},
         {BlackboexWeb.Hooks.TrackCurrentPath, :default},
         {BlackboexWeb.Hooks.PendingApprovals, :default},
+        {BlackboexWeb.Hooks.SpendingWarnings, :default},
         {BlackboexWeb.Hooks.TrackLastVisited, :default}
       ] do
       live "/apis/:api_slug/edit/chat", ApiLive.Edit.ChatLive

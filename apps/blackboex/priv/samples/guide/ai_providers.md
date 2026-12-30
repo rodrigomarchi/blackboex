@@ -20,5 +20,9 @@ This is useful to compare models, or to have a second provider for when the firs
 - To write APIs and flows, choose a strong model. A weak one takes more tries.
 - For the AI step, try a small one first. To classify a message or to write a short reply, it is often enough.
 
+## How much it costs
+
+[AI spending]({{page:ai_spending}}) shows what each flow, chat and agent cost, and stops the AI at the limit that you choose.
+
 > [!NOTE]
 > When a provider fails many times in a row, Blackboex stops calling it for half a minute, and then tries again by itself.

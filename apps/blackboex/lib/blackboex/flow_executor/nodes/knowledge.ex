@@ -34,7 +34,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Knowledge do
       {collection, question} ->
         pieces =
           collection
-          |> Knowledge.search(question, min(options[:limit], @max_pieces))
+          |> Knowledge.search(question, min(options[:limit], @max_pieces), context)
           |> Enum.map(&Knowledge.hit_map/1)
 
         {:ok, %{output: pieces, state: Map.put(arguments.state, options[:state_key], pieces)}}

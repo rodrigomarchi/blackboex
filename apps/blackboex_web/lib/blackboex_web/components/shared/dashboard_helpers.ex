@@ -23,11 +23,9 @@ defmodule BlackboexWeb.Components.Shared.DashboardHelpers do
 
   def format_number(n) when is_float(n), do: format_number(trunc(n))
 
-  @doc "Format a cost value in cents as a dollar string."
+  @doc "Format what an AI call cost, in millionths of a dollar."
   @spec format_cost(non_neg_integer() | nil) :: String.t()
-  def format_cost(nil), do: "$0.00"
-  def format_cost(0), do: "$0.00"
-  def format_cost(cents) when is_integer(cents), do: "$#{Float.round(cents / 100, 2)}"
+  defdelegate format_cost(micros), to: Blackboex.LLM
 
   @doc "Format a token count with K/M suffix."
   @spec format_tokens(non_neg_integer() | nil) :: String.t()

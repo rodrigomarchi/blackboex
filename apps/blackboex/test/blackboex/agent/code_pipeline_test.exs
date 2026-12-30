@@ -88,7 +88,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
         error
 
       text ->
-        {:ok, %{content: text, usage: %{input_tokens: 10, output_tokens: 20, cost_cents: 1}}}
+        {:ok, %{content: text, usage: %{input_tokens: 10, output_tokens: 20, total_cost: 0.01}}}
     end
   end
 
@@ -197,7 +197,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
       assert {:ok, %{usage: usage}} = run_pipeline(ctx)
 
       # plan + 4 files + tests + docs
-      assert usage == %{input_tokens: 70, output_tokens: 140, cost_cents: 7}
+      assert usage == %{input_tokens: 70, output_tokens: 140, cost_micros: 70_000}
     end
 
     test "works without anybody listening", ctx do

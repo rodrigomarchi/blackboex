@@ -130,6 +130,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
            plan_first: false,
            pending_plan: nil,
            llm_configured?: llm_configured?,
+           spending_warnings: LLM.spending_warnings(scope.project, flow),
            configure_url: project_path(scope, "/integrations")
          )}
     end
@@ -1450,7 +1451,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   def render(assigns) do
     ~H"""
     <div
-      class="flex h-screen flex-col overflow-hidden bg-background text-foreground"
+      class="flex h-full flex-col overflow-hidden bg-background text-foreground"
       data-testid="flow-editor"
     >
       <.flow_header

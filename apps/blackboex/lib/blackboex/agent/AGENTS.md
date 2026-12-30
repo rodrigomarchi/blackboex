@@ -55,7 +55,7 @@ The API-specific behaviour for the generic runtime (see `lib/blackboex/agents/`)
   It loads current source/test files and passes them as context; blank APIs and
   APIs with scaffold files use the same path.
   Flattens the pipeline's nested `:usage` to top-level
-  `:input_tokens`/`:output_tokens`/`:cost_cents`.
+  `:input_tokens`/`:output_tokens`/`:cost_micros`.
 - `apply_result/2` — creates a pending `ArtifactProposal` for API agent
   output. Files, versions, schema registration, and published runtime changes happen only
   when the user accepts the proposal from the main editor shell. Returns a plain map

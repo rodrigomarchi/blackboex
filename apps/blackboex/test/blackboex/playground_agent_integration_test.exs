@@ -153,7 +153,7 @@ defmodule Blackboex.PlaygroundAgentIntegrationTest do
         end
 
         {:ok,
-         stream_response_fixture(canned, %{input_tokens: 30, output_tokens: 40, cost_cents: 11})}
+         stream_response_fixture(canned, %{input_tokens: 30, output_tokens: 40, total_cost: 0.11})}
       end)
 
       Topics.subscribe(:playground, pg.id)
@@ -194,14 +194,14 @@ defmodule Blackboex.PlaygroundAgentIntegrationTest do
       assert completed.status == :completed
       assert completed.output["code"] =~ "IO.puts(x + y)"
       assert completed.run_summary == "sums x and y"
-      assert completed.cost_cents == 11
+      assert completed.cost_micros == 110_000
 
       types = run_id |> AgentConversations.list_events() |> Enum.map(& &1.event_type)
       assert :user_message in types
       assert :completed in types
 
-      assert Repo.get_by!(Usage, operation: "playground_agent", project_id: pg.project_id).cost_cents ==
-               11
+      assert Repo.get_by!(Usage, operation: "playground_agent", project_id: pg.project_id).cost_micros ==
+               110_000
     end
   end
 
@@ -218,7 +218,7 @@ defmodule Blackboex.PlaygroundAgentIntegrationTest do
          stream_response_fixture("only prose, no fence", %{
            input_tokens: 1,
            output_tokens: 1,
-           cost_cents: 0
+           cost_micros: 0
          })}
       end)
 
@@ -245,7 +245,7 @@ defmodule Blackboex.PlaygroundAgentIntegrationTest do
           summary: "changed",
           input_tokens: 1,
           output_tokens: 1,
-          cost_cents: 0
+          cost_micros: 0
         })
 
       assert Playgrounds.get_playground(pg.project_id, pg.id).code == "IO.puts(:original)"
@@ -264,7 +264,7 @@ defmodule Blackboex.PlaygroundAgentIntegrationTest do
           summary: "too large",
           input_tokens: 1,
           output_tokens: 1,
-          cost_cents: 0
+          cost_micros: 0
         })
 
       failed = AgentConversations.get_run!(run.id)

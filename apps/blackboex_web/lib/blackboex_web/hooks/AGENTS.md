@@ -40,6 +40,12 @@ Except `ConfirmDialog` and `PlanReview`, the hooks in this directory are registe
 
 ---
 
+### `SpendingWarnings` (`hooks/spending_warnings.ex`)
+
+Assigns `spending_warnings`: the limits of AI spending of the project that are close or reached. The
+`app` and `editor` layouts show them above the page. `FlowLive.Edit` assigns it again, also with the
+limit of the flow. It asks nothing to the database when the project has no limit.
+
 ### `PendingApprovals` (`hooks/pending_approvals.ex`)
 
 **Purpose:** Subscribes to the approvals of the project and refreshes the sidebar, so its number is right while a page is open. `ApprovalLive.Index` also gets the message (`:approvals_changed`).
@@ -169,6 +175,7 @@ live_session :project_scoped,
     {BlackboexWeb.Hooks.AuthorizeEvents, :default},            # 4. policy of each event
     {BlackboexWeb.Hooks.TrackCurrentPath, :default},           # 5. sidebar active state
     {BlackboexWeb.Hooks.PendingApprovals, :default},           # 6. count in the sidebar
+    {BlackboexWeb.Hooks.SpendingWarnings, :default},           # limits of AI spending
     {BlackboexWeb.Hooks.TrackLastVisited, :default}            # 7. persist last-visited workspace
   ]
 ```
@@ -189,6 +196,7 @@ live_session :project_editor,
     {BlackboexWeb.Hooks.AuthorizeEvents, :default},            # 4. policy of each event
     {BlackboexWeb.Hooks.TrackCurrentPath, :default},           # 5. sidebar active state
     {BlackboexWeb.Hooks.PendingApprovals, :default},           # 6. count in the sidebar
+    {BlackboexWeb.Hooks.SpendingWarnings, :default},           # limits of AI spending
     {BlackboexWeb.Hooks.TrackLastVisited, :default}            # 7. persist last-visited workspace
   ]
 ```

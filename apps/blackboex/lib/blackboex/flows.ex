@@ -83,6 +83,11 @@ defmodule Blackboex.Flows do
       else: {:error, :not_found}
   end
 
+  @doc "How much the AI steps of the flow can cost in a month, in dollars as a person writes them."
+  @spec set_ai_limit(Flow.t(), String.t() | nil) :: {:ok, Flow.t()} | {:error, Ecto.Changeset.t()}
+  def set_ai_limit(%Flow{} = flow, dollars),
+    do: flow |> Flow.ai_limit_changeset(%{ai_limit_micros: dollars}) |> Repo.update()
+
   @spec error_flow(Flow.t()) :: Flow.t() | nil
   def error_flow(%Flow{error_flow_id: nil}), do: nil
   def error_flow(%Flow{} = flow), do: get_flow(flow.organization_id, flow.error_flow_id)

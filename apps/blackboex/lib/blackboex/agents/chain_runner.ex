@@ -83,7 +83,7 @@ defmodule Blackboex.Agents.ChainRunner do
          {:ok, plan} <- Plans.attach_run(plan, run.id) do
       in_tokens = int(result[:input_tokens])
       out_tokens = int(result[:output_tokens])
-      cents = int(result[:cost_cents])
+      cost = int(result[:cost_micros])
 
       _ =
         AgentConversations.append_event(run, %{
@@ -92,7 +92,7 @@ defmodule Blackboex.Agents.ChainRunner do
           content: result[:summary],
           input_tokens: in_tokens,
           output_tokens: out_tokens,
-          cost_cents: cents,
+          cost_micros: cost,
           metadata: %{"plan_id" => plan.id}
         })
 
@@ -103,7 +103,7 @@ defmodule Blackboex.Agents.ChainRunner do
           run_summary: result[:summary],
           input_tokens: in_tokens,
           output_tokens: out_tokens,
-          cost_cents: cents
+          cost_micros: cost
         })
 
       AgentConversations.increment_conversation_stats(
@@ -112,7 +112,7 @@ defmodule Blackboex.Agents.ChainRunner do
         total_events: 2,
         total_input_tokens: in_tokens,
         total_output_tokens: out_tokens,
-        total_cost_cents: cents
+        total_cost_micros: cost
       )
 
       Topics.broadcast(
@@ -179,7 +179,7 @@ defmodule Blackboex.Agents.ChainRunner do
 
         in_tokens = int(result[:input_tokens])
         out_tokens = int(result[:output_tokens])
-        cents = int(result[:cost_cents])
+        cost = int(result[:cost_micros])
 
         _ =
           AgentConversations.append_event(run, %{
@@ -188,7 +188,7 @@ defmodule Blackboex.Agents.ChainRunner do
             content: result[:summary],
             input_tokens: in_tokens,
             output_tokens: out_tokens,
-            cost_cents: cents
+            cost_micros: cost
           })
 
         {:ok, _completed} =
@@ -198,7 +198,7 @@ defmodule Blackboex.Agents.ChainRunner do
             run_summary: result[:summary],
             input_tokens: in_tokens,
             output_tokens: out_tokens,
-            cost_cents: cents,
+            cost_micros: cost,
             api_version_id: extra[:api_version_id]
           })
 
@@ -208,7 +208,7 @@ defmodule Blackboex.Agents.ChainRunner do
           total_events: 2,
           total_input_tokens: in_tokens,
           total_output_tokens: out_tokens,
-          total_cost_cents: cents
+          total_cost_micros: cost
         )
 
         Topics.broadcast(run, {:agent_run_completed, %{run_id: run.id, result: result}})
@@ -278,7 +278,7 @@ defmodule Blackboex.Agents.ChainRunner do
   # Variant artifact payload (e.g. %{code: ...} / %{definition: ...}) minus the
   # cross-agent metric/summary keys that have their own typed run columns.
   defp artifact_output(result) do
-    Map.drop(result, [:summary, :input_tokens, :output_tokens, :cost_cents])
+    Map.drop(result, [:summary, :input_tokens, :output_tokens, :cost_micros])
   end
 
   defp int(nil), do: 0

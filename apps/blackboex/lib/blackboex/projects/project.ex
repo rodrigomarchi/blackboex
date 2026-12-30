@@ -4,6 +4,7 @@ defmodule Blackboex.Projects.Project do
   within an Organization.
 
   `history_days` is for how long `Blackboex.History` keeps what already ended. `nil` keeps it all.
+  `ai_limit_micros` is how much its AI can cost in a month (`Blackboex.LLM.Spending`). `nil` is no limit.
   """
   use Ecto.Schema
 
@@ -25,6 +26,7 @@ defmodule Blackboex.Projects.Project do
     field :sample_manifest_version, :string
     field :sample_synced_at, :utc_datetime_usec
     field :history_days, :integer, default: 90
+    field :ai_limit_micros, Blackboex.LLM.Cost
 
     belongs_to :organization, Blackboex.Organizations.Organization
 
@@ -46,6 +48,7 @@ defmodule Blackboex.Projects.Project do
       :sample_manifest_version,
       :sample_synced_at,
       :history_days,
+      :ai_limit_micros,
       :organization_id
     ])
     |> validate_required([:name, :organization_id])
@@ -63,7 +66,8 @@ defmodule Blackboex.Projects.Project do
     |> cast(attrs, [
       :name,
       :description,
-      :history_days
+      :history_days,
+      :ai_limit_micros
     ])
     |> validate_required([:name])
     |> validate_inclusion(:history_days, @history_choices)

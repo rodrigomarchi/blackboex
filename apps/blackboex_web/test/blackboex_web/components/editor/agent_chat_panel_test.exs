@@ -23,7 +23,7 @@ defmodule BlackboexWeb.Components.Editor.AgentChatPanelTest do
             input_placeholder: "Describe the change...",
             loading: false,
             llm_configured?: false,
-            configure_url: "/settings/llm"
+            configure_url: "/integrations"
           })
         )
 
@@ -131,7 +131,7 @@ defmodule BlackboexWeb.Components.Editor.AgentChatPanelTest do
       current_stream_mode: nil,
       cancelable: true,
       llm_configured?: true,
-      configure_url: "/settings/llm"
+      configure_url: "/integrations"
     }
   end
 

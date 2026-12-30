@@ -457,9 +457,25 @@ defmodule Blackboex.LLM.Providers do
 
     model = %{model | limits: Map.merge(model.limits || %{}, limits)}
 
-    if prices == %{},
-      do: model,
-      else: %{model | cost: Map.merge(model.cost || %{}, prices), pricing: nil}
+    if prices == %{}, do: model, else: change_prices(model, Map.merge(model.cost || %{}, prices))
+  end
+
+  # ReqLLM reads the components and not `cost`. Without one for each kind of token of an answer it
+  # gives no cost at all, so what comes from a cache costs the same as the rest of the input
+  defp change_prices(model, cost) do
+    rates = [
+      {"token.input", cost[:input]},
+      {"token.output", cost[:output]},
+      {"token.cache_read", cost[:cache_read] || cost[:input]},
+      {"token.cache_write", cost[:cache_write] || cost[:input]}
+    ]
+
+    components =
+      for {id, rate} <- rates,
+          rate != nil,
+          do: %{id: id, kind: "token", unit: "token", per: 1_000_000, rate: rate}
+
+    %{model | cost: cost, pricing: %{currency: "USD", components: components}}
   end
 
   defp present(values), do: for({key, value} <- values, value != nil, into: %{}, do: {key, value})

@@ -5,6 +5,7 @@ defmodule BlackboexWeb.Components.FlowEditor.AiSteps do
   """
   use BlackboexWeb, :html
 
+  import BlackboexWeb.Components.Shared.DashboardHelpers, only: [format_cost: 1]
   import BlackboexWeb.Components.Shared.DataView
   import BlackboexWeb.FlowLive.ExecutionHelpers
 
@@ -97,8 +98,7 @@ defmodule BlackboexWeb.Components.FlowEditor.AiSteps do
 
   defp total(steps) do
     tokens = steps |> Enum.map(&((&1.input_tokens || 0) + (&1.output_tokens || 0))) |> Enum.sum()
-    cents = steps |> Enum.map(&(&1.cost_cents || 0)) |> Enum.sum()
-    cost = if cents > 0, do: " · $#{:erlang.float_to_binary(cents / 100, decimals: 2)}"
-    "#{tokens} tokens#{cost}"
+    cost = steps |> Enum.map(&(&1.cost_micros || 0)) |> Enum.sum()
+    "#{tokens} tokens#{if cost > 0, do: " · #{format_cost(cost)}"}"
   end
 end

@@ -28,6 +28,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
   alias Blackboex.JsonSchema
   alias Blackboex.LLM
   alias Blackboex.LLM.PromptFragments
+  alias Blackboex.LLM.SpendingLimitError
   alias Blackboex.LogSanitizer
   alias ReqLLM.Context
   alias ReqLLM.Message.ContentPart
@@ -273,6 +274,8 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
         organization_id: context.organization_id,
         project_id: context.project_id,
         user_id: context.user_id,
+        flow_id: context.flow_id,
+        interface_id: context.interface_id,
         receive_timeout: @timeout_ms
       )
       |> fun.()
@@ -281,6 +284,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
          do: {:error, failure(reason) <> about_files(reason, agent.files)}
   end
 
+  defp failure(%SpendingLimitError{message: message}), do: message
   defp failure(:not_configured), do: "this project has no AI integration"
 
   defp failure(reason) when reason in [:invalid_api_key, :missing_api_key],
@@ -315,7 +319,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
   end
 
   defp usage(step, result),
-    do: Map.merge(step, Map.take(result, [:input_tokens, :output_tokens, :cost_cents]))
+    do: Map.merge(step, Map.take(result, [:input_tokens, :output_tokens, :cost_micros]))
 
   # ── Files ────────────────────────────────────────────────────
 

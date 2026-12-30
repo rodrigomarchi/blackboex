@@ -11,6 +11,7 @@ defmodule Blackboex.Testing.TestGenerator do
   alias Blackboex.CodeGen.UserCode
   alias Blackboex.Docs.OpenApiGenerator
   alias Blackboex.LLM
+  alias Blackboex.LLM.SpendingLimitError
   alias Blackboex.Testing.{TestPrompts, TestRunner}
 
   @max_retries 3
@@ -19,7 +20,8 @@ defmodule Blackboex.Testing.TestGenerator do
   @doc "Generate tests for raw source code with a template type string."
   @spec generate_tests_for_code(String.t(), String.t(), keyword()) ::
           {:ok, %{code: String.t(), usage: map()}}
-          | {:error, :generation_failed | :compile_error | :no_code_found}
+          | {:error,
+             :generation_failed | :compile_error | :no_code_found | SpendingLimitError.t()}
   def generate_tests_for_code(source_code, template_type, opts \\ [])
       when is_binary(source_code) and is_binary(template_type) do
     api = %Api{
@@ -41,7 +43,12 @@ defmodule Blackboex.Testing.TestGenerator do
   @doc "Generate tests for an API struct using the LLM."
   @spec generate_tests(Api.t(), keyword()) ::
           {:ok, %{code: String.t(), usage: map()}}
-          | {:error, :generation_failed | :compile_error | :no_code_found | :not_configured}
+          | {:error,
+             :generation_failed
+             | :compile_error
+             | :no_code_found
+             | :not_configured
+             | SpendingLimitError.t()}
   def generate_tests(%Api{} = api, opts \\ []) do
     openapi_spec = OpenApiGenerator.generate(api, opts)
     source_code = Keyword.get(opts, :source_code)
@@ -58,7 +65,7 @@ defmodule Blackboex.Testing.TestGenerator do
   defp call_llm_and_normalize(prompt, opts, operation_opts) do
     case call_llm(prompt, opts, operation_opts) do
       {:ok, response, usage} -> {:ok, response, usage}
-      {:error, _reason} -> {:error, :generation_failed}
+      {:error, reason} -> {:error, failure(reason)}
     end
   end
 
@@ -83,14 +90,18 @@ defmodule Blackboex.Testing.TestGenerator do
     end
   end
 
+  # A person can do something about a limit, so its message goes up
+  defp failure(%SpendingLimitError{} = error), do: error
+  defp failure(_reason), do: :generation_failed
+
   defp retry_from_llm(retry_prompt, system, opts, operation_opts, attempt, prev_usage) do
     case call_llm(retry_prompt, opts, operation_opts) do
       {:ok, response, usage} ->
         merged = merge_usage(prev_usage, usage)
         handle_retry_response(response, system, opts, operation_opts, attempt, merged)
 
-      {:error, _reason} ->
-        {:error, :generation_failed}
+      {:error, reason} ->
+        {:error, failure(reason)}
     end
   end
 
@@ -248,7 +259,7 @@ defmodule Blackboex.Testing.TestGenerator do
     %{
       input_tokens: Map.get(prev, :input_tokens, 0) + Map.get(new, :input_tokens, 0),
       output_tokens: Map.get(prev, :output_tokens, 0) + Map.get(new, :output_tokens, 0),
-      cost_cents: Map.get(prev, :cost_cents, 0) + Map.get(new, :cost_cents, 0)
+      cost_micros: Map.get(prev, :cost_micros, 0) + Map.get(new, :cost_micros, 0)
     }
   end
 
@@ -275,7 +286,7 @@ defmodule Blackboex.Testing.TestGenerator do
     %{
       input_tokens: response.input_tokens,
       output_tokens: response.output_tokens,
-      cost_cents: response.cost_cents
+      cost_micros: response.cost_micros
     }
   end
 end

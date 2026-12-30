@@ -1,17 +1,27 @@
 defmodule Blackboex.LLM do
   @moduledoc """
-  The LLM context. Manages LLM client operations, usage tracking,
-  circuit breaking, and rate limiting.
+  The LLM context. Manages LLM client operations, usage tracking, the limits of
+  spending, circuit breaking, and rate limiting.
   """
 
   alias Blackboex.LLM.Config
+  alias Blackboex.LLM.Cost
   alias Blackboex.LLM.Integrations
   alias Blackboex.LLM.Integrations.Integration
   alias Blackboex.LLM.Providers
+  alias Blackboex.LLM.Spending
 
   # ── Usage ───────────────────────────────────────────────────
 
   defdelegate record_usage(attrs), to: Blackboex.LLM.Operation
+
+  # ── Spending ────────────────────────────────────────────────
+
+  defdelegate spending_report(project_ids, month), to: Spending, as: :report
+  defdelegate spending_status(project_or_flow), to: Spending, as: :status
+  defdelegate spending_warnings(project, flow \\ nil), to: Spending, as: :warnings
+  defdelegate format_cost(micros), to: Cost, as: :format
+  defdelegate cost_to_dollars(micros), to: Cost, as: :to_dollars
 
   # ── Guarded Operations ───────────────────────────────────────
 

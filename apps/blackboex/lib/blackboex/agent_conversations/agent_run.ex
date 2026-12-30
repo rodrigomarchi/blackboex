@@ -31,7 +31,7 @@ defmodule Blackboex.AgentConversations.AgentRun do
     field :event_count, :integer, default: 0
     field :input_tokens, :integer, default: 0
     field :output_tokens, :integer, default: 0
-    field :cost_cents, :integer, default: 0
+    field :cost_micros, :integer, default: 0
     field :model, :string
     field :fallback_model, :string
     field :started_at, :utc_datetime_usec
@@ -101,7 +101,7 @@ defmodule Blackboex.AgentConversations.AgentRun do
       :event_count,
       :input_tokens,
       :output_tokens,
-      :cost_cents,
+      :cost_micros,
       :completed_at,
       :duration_ms,
       :api_version_id

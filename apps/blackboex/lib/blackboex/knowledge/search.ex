@@ -28,14 +28,17 @@ defmodule Blackboex.Knowledge.Search do
 
   @type hit :: %{piece: Piece.t(), by: [:words | :meaning]}
 
-  @spec search(Collection.t(), String.t(), pos_integer()) :: [hit()]
-  def search(collection, question, limit) do
+  @spec search(Collection.t(), String.t(), pos_integer(), map()) :: [hit()]
+  def search(collection, question, limit, asked_by) do
     question = question |> String.slice(0, @max_question) |> String.trim()
 
     if question == "",
       do: [],
       else:
-        [words: by_words(collection, question), meaning: by_meaning(collection, question)]
+        [
+          words: by_words(collection, question),
+          meaning: by_meaning(collection, question, asked_by)
+        ]
         |> join()
         |> Enum.take(limit)
         |> load()
@@ -64,12 +67,14 @@ defmodule Blackboex.Knowledge.Search do
 
   # ── By meaning ───────────────────────────────────────────────
 
-  defp by_meaning(collection, question) do
-    if Collection.by_meaning?(collection), do: closest(collection, question), else: []
+  defp by_meaning(collection, question, asked_by) do
+    if Collection.by_meaning?(collection),
+      do: closest(collection, question, asked_by),
+      else: []
   end
 
-  defp closest(collection, question) do
-    case embed(collection, [question], "knowledge_search") do
+  defp closest(collection, question, asked_by) do
+    case embed(collection, [question], "knowledge_search", asked_by) do
       {:ok, [{vector, bits}]} ->
         collection
         |> KnowledgeQueries.by_meaning(bits, @compared)
@@ -85,16 +90,18 @@ defmodule Blackboex.Knowledge.Search do
   end
 
   @doc "The meaning of some texts, with the provider of the collection."
-  @spec embed(Collection.t(), [String.t()], String.t()) ::
+  @spec embed(Collection.t(), [String.t()], String.t(), map()) ::
           {:ok, [{Meaning.vector(), bitstring()}]} | {:error, term()}
-  def embed(collection, texts, operation) do
+  def embed(collection, texts, operation, asked_by \\ %{}) do
     result =
       LLM.embed(texts,
         integration_id: collection.integration_id,
         model: collection.model,
         operation: operation,
         organization_id: collection.organization_id,
-        project_id: collection.project_id
+        project_id: collection.project_id,
+        flow_id: asked_by[:flow_id],
+        interface_id: asked_by[:interface_id]
       )
 
     with {:ok, %{vectors: vectors}} <- result, do: {:ok, Enum.map(vectors, &Meaning.encode/1)}

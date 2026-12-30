@@ -36,7 +36,7 @@ defmodule Blackboex.LLM.OperationTest do
       assert result.content == "generated"
       assert result.input_tokens == 12
       assert result.output_tokens == 34
-      assert result.cost_cents == 7
+      assert result.cost_micros == 70_000
 
       drain_circuit()
       CircuitBreaker.record_failure({ctx.project.id, ctx.provider})
@@ -49,7 +49,7 @@ defmodule Blackboex.LLM.OperationTest do
       assert usage.model == "unit-model"
       assert usage.input_tokens == 12
       assert usage.output_tokens == 34
-      assert usage.cost_cents == 7
+      assert usage.cost_micros == 70_000
       assert usage.user_id == ctx.user.id
       assert usage.organization_id == ctx.org.id
     end
@@ -187,14 +187,14 @@ defmodule Blackboex.LLM.OperationTest do
       assert result.content == "streamed text"
       assert result.input_tokens == 21
       assert result.output_tokens == 13
-      assert result.cost_cents == 5
+      assert result.cost_micros == 50_000
       assert_received {:stream_token, "streamed "}
       assert_received {:stream_token, "text"}
 
       usage = Repo.get_by!(Usage, operation: "unit_stream_success", project_id: ctx.project.id)
       assert usage.input_tokens == 21
       assert usage.output_tokens == 13
-      assert usage.cost_cents == 5
+      assert usage.cost_micros == 50_000
     end
   end
 
@@ -215,12 +215,12 @@ defmodule Blackboex.LLM.OperationTest do
       assert result.object == %{"title" => "Structured plan", "tasks" => []}
       assert result.input_tokens == 50
       assert result.output_tokens == 25
-      assert result.cost_cents == 3
+      assert result.cost_micros == 30_000
 
       usage = Repo.get_by!(Usage, operation: "unit_object_success", project_id: ctx.project.id)
       assert usage.input_tokens == 50
       assert usage.output_tokens == 25
-      assert usage.cost_cents == 3
+      assert usage.cost_micros == 30_000
     end
   end
 
@@ -238,7 +238,7 @@ defmodule Blackboex.LLM.OperationTest do
     Repo.delete!(ctx.user)
 
     for %{usage_id: id} <- [alone, asked],
-        do: assert(%{user_id: nil, cost_cents: 7} = Repo.get(Usage, id))
+        do: assert(%{user_id: nil, cost_micros: 70_000} = Repo.get(Usage, id))
   end
 
   defmodule SuccessTextClient do
@@ -246,7 +246,7 @@ defmodule Blackboex.LLM.OperationTest do
       {:ok,
        %{
          content: "generated",
-         usage: %{input_tokens: 12, output_tokens: 34, cost_cents: 7}
+         usage: %{input_tokens: 12, output_tokens: 34, total_cost: 0.07}
        }}
     end
 
@@ -263,7 +263,7 @@ defmodule Blackboex.LLM.OperationTest do
          usage: %{
            input_tokens: 12,
            output_tokens: 34,
-           cost_cents: 7,
+           cost_micros: 70_000,
            cached_tokens: 900,
            cache_read_input_tokens: 900,
            cache_creation_input_tokens: 100
@@ -304,7 +304,7 @@ defmodule Blackboex.LLM.OperationTest do
     def stream_text(_prompt, _opts) do
       {:ok, metadata_handle} =
         MetadataHandle.start_link(fn ->
-          %{usage: %{input_tokens: 21, output_tokens: 13, cost_cents: 5}}
+          %{usage: %{input_tokens: 21, output_tokens: 13, total_cost: 0.05}}
         end)
 
       stream =

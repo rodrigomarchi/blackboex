@@ -31,6 +31,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and `make ci` for dependencies with known vulnerabilities
 
 ### Added
+- AI spending: what each flow, chat, agent and model cost in a month, and a monthly limit for a project
+  and for each flow. The pages warn from 80% on, and at the limit no call to a model starts
 - LLM providers: each project chooses among more than 50, such as Anthropic, OpenAI, DeepSeek,
   Gemini, Mistral, OpenRouter, Azure, Bedrock and Vertex, or a local server (Ollama, LM Studio,
   vLLM or any OpenAI-compatible address), with any model. A project can keep several and switch

@@ -226,7 +226,7 @@ Every schema that needs to be inserted in a test MUST use a fixture function —
 
 | Module | Functions | Schemas |
 |--------|-----------|---------|
-| `AccountsFixtures` | `user_fixture/1`, `unconfirmed_user_fixture/1`, `user_scope_fixture/0,1` | User |
+| `AccountsFixtures` | `user_fixture/1`, `unconfirmed_user_fixture/1`, `user_scope_fixture/0,1`, `two_steps_fixture/1`, `app_code/1` | User, TwoSteps.Device |
 | `OrganizationsFixtures` | `org_fixture/1`, `org_at_fixture/2`, `user_and_org_fixture/1`, `owner_fixture/1`, `org_member_fixture/1`, `create_user_and_org/1`, `create_org/1` | Organization, Membership |
 | `OrgInvitationsFixtures` | `org_invitation_fixture/1`, `expired_org_invitation_fixture/1` | Invitation |
 | `InstanceSettingsFixtures` | `instance_setting_fixture/0` | InstanceSetting |
@@ -343,6 +343,7 @@ AGENTS.md                                          — Root: stack, structure, c
 │   ├── lib/blackboex/testing/AGENTS.md            — TestRunner, validation
 │   ├── lib/blackboex/approvals/AGENTS.md          — Decisions of people that flows wait for
 │   ├── lib/blackboex/flow_schedules/AGENTS.md     — Flows that run by themselves: cadence, cron, time zones
+│   ├── lib/blackboex/two_steps/AGENTS.md          — The second step of the login: app of codes, recovery codes
 │   ├── lib/blackboex/quality/AGENTS.md            — Tests of what a flow answers: cases, checks, runs
 │   ├── lib/blackboex/history/AGENTS.md            — For how long a project keeps what happened
 │   ├── lib/blackboex/samples/AGENTS.md            — The Examples project: guide of the product and working examples

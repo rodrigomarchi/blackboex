@@ -3,6 +3,9 @@ defmodule BlackboexWeb.OrgMemberLiveTest do
 
   @moduletag :liveview
 
+  alias Blackboex.Repo
+  alias Blackboex.TwoSteps
+
   setup [:register_and_log_in_user, :create_org]
 
   setup %{org: org} do
@@ -17,6 +20,47 @@ defmodule BlackboexWeb.OrgMemberLiveTest do
 
       assert html =~ member.email
       assert html =~ "member"
+    end
+  end
+
+  describe "login in two steps" do
+    test "an owner requires it, after turning on their own", ctx do
+      %{conn: conn, org: org, user: owner} = ctx
+      {:ok, view, _html} = live(conn, ~p"/orgs/#{org.slug}/members")
+      assert view |> element("[data-role=two-steps]") |> render() =~ "0 of 2"
+      assert_has(view, "[phx-click=require_two_steps][disabled]")
+      assert render_click(view, "require_two_steps", %{}) =~ "First turn it on in your account"
+
+      two_steps_fixture(%{user: owner})
+      {:ok, view, _html} = live(conn, ~p"/orgs/#{org.slug}/members")
+      view |> element("[phx-click=require_two_steps]") |> render_click()
+      assert_has(view, "[phx-click=require_two_steps][aria-checked=true]")
+      assert Repo.reload!(org).require_two_steps
+
+      assert redirected_to(get(log_in_user(build_conn(), ctx.member), ~p"/orgs/#{org.slug}")) =~
+               "two-steps"
+    end
+
+    test "an owner turns it off for who lost the phone", %{conn: conn, org: org} = ctx do
+      two_steps_fixture(%{user: ctx.member})
+      {:ok, view, _html} = live(conn, ~p"/orgs/#{org.slug}/members")
+      view |> element("button", "Lost the phone") |> render_click()
+      assert render(view) =~ "Turn off the two steps of #{ctx.member.email}?"
+      render_click(view, "turn_off_two_steps", %{"id" => ctx.membership.id})
+      refute TwoSteps.on?(ctx.member)
+      refute_has(view, "button", "Lost the phone")
+      assert render_click(view, "turn_off_two_steps", %{"id" => "x"}) =~ "You cannot change it"
+    end
+
+    test "other people neither see nor change it", %{org: org} = ctx do
+      two_steps_fixture(%{user: ctx.member})
+
+      {:ok, view, html} =
+        live(log_in_user(build_conn(), ctx.member), ~p"/orgs/#{org.slug}/members")
+
+      refute html =~ "Two steps"
+      render_click(view, "require_two_steps", %{})
+      refute Repo.reload!(org).require_two_steps
     end
   end
 

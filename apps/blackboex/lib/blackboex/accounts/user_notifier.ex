@@ -43,6 +43,25 @@ defmodule Blackboex.Accounts.UserNotifier do
     """)
   end
 
+  @doc "Tells a person that an owner turned off their login in two steps."
+  @spec deliver_two_steps_turned_off(User.t(), User.t()) ::
+          {:ok, Swoosh.Email.t()} | {:error, term()}
+  def deliver_two_steps_turned_off(user, owner) do
+    deliver(user.email, "Your login in two steps is off", """
+
+    ==============================
+
+    Hi #{user.email},
+
+    #{owner.email} turned off the login in two steps of your account, so you can log in
+    without your app of codes. You can turn it on again in your account settings.
+
+    If you did not ask for it, change your password now.
+
+    ==============================
+    """)
+  end
+
   @doc """
   Deliver instructions to log in with a magic link.
   """

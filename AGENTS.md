@@ -78,6 +78,7 @@ scripts/              — CI and deploy scripts
 - `apps/blackboex/lib/blackboex/eval/AGENTS.md` — Deterministic regression checks for the agent harness (`mix blackboex.eval`)
 - `apps/blackboex/lib/blackboex/approvals/AGENTS.md` — Decisions of people that flows wait for
 - `apps/blackboex/lib/blackboex/flow_schedules/AGENTS.md` — Flows that run by themselves: cadence, cron, time zones, missed runs
+- `apps/blackboex/lib/blackboex/two_steps/AGENTS.md` — The second step of the login: app of codes, recovery codes, required by an organization
 - `apps/blackboex/lib/blackboex/quality/AGENTS.md` — Tests of what a flow answers: cases, checks, runs, what changed
 - `apps/blackboex/lib/blackboex/history/AGENTS.md` — For how long a project keeps what happened, and what is never deleted
 - `apps/blackboex/lib/blackboex/tables/AGENTS.md` — Data of a project: columns, rows, filters, CSV

@@ -62,6 +62,8 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 ### Users
 - `GET /users/log-in` → `UserLive.Login`; `GET /users/log-in/:token` → `UserLive.Confirmation` (magic link)
 - `GET /users/settings`, `GET /users/settings/confirm-email/:token` → `UserLive.Settings`
+- `GET /users/log-in/code` → `UserLive.LoginCode`; `GET /users/settings/two-steps` → `UserLive.TwoSteps`
+- `POST /users/log-in/code` → `UserSessionController.check_code`
 - `POST /users/log-in`, `DELETE /users/log-out`, `POST /users/update-password` → `UserSessionController`
 
 ### Development only
@@ -70,7 +72,9 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 ## Auth Flow
 
 ```
-Login → UserSessionController.create
+Login → UserSessionController.create → UserAuth.log_in_user/3
+  → with the login in two steps: the session keeps who is waiting, /users/log-in/code asks for the code,
+    and UserSessionController.check_code → UserAuth.finish_log_in/3
   → generate_user_session_token → store in session + optional remember-me (14d)
   → per-request: UserAuth.fetch_current_scope_for_user plug
   → builds Scope = %{user, organization, membership}
@@ -207,6 +211,7 @@ Use `make test.js` for Vitest and `make lint.js` for ESLint plus Prettier checks
 | `UploadToProject` | Saves each piece of a file in the project while it arrives. `FileUploads` uses it |
 | `UploadToMemory` | Reads an uploaded file in memory, without a temporary file (CSV of tables) |
 | `MultipartForm` | Reads a form with files of a webhook in memory, after the controller knows who sends it |
+| `QrCode` | `encode/1`: the dark squares of a QR code, up to 230 bytes. `<.qr_code>` draws it |
 | `LastVisited` | Chooses the org and project a user lands on after login |
 | `PublicURL` | `http?/1`: `force_ssl` (`config/prod.exs`) redirects to HTTPS and sends HSTS only when `APP_URL` is https |
 | `Helpers.AgentChat` | Follow, review, cancel and end of a run, for the chats of all the editors |

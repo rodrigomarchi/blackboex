@@ -287,6 +287,7 @@ defmodule BlackboexWeb.Router do
         {BlackboexWeb.Hooks.TrackCurrentPath, :default}
       ] do
       live "/users/settings", UserLive.Settings, :edit
+      live "/users/settings/two-steps", UserLive.TwoSteps, :show
       live "/users/settings/confirm-email/:token", UserLive.Settings, :confirm_email
     end
 
@@ -300,11 +301,13 @@ defmodule BlackboexWeb.Router do
       layout: {BlackboexWeb.Layouts, :auth},
       on_mount: [{BlackboexWeb.UserAuth, :mount_current_scope}] do
       live "/users/log-in", UserLive.Login, :new
+      live "/users/log-in/code", UserLive.LoginCode, :show
       live "/users/log-in/:token", UserLive.Confirmation, :new
       live "/invitations/:token", InvitationLive.Accept, :show
     end
 
     post "/users/log-in", UserSessionController, :create
+    post "/users/log-in/code", UserSessionController, :check_code
     delete "/users/log-out", UserSessionController, :delete
   end
 

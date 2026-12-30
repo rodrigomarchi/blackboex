@@ -3,13 +3,17 @@ defmodule BlackboexWeb.Plugs.SetOrganizationFromUrl do
   Plug that sets the current organization from the `:org_slug` URL param.
 
   Used in new `/orgs/:org_slug/*` routes. Returns 404 if the org slug is
-  invalid or the user has no membership in that org.
+  invalid or the user has no membership in that org. When the org needs the login in two
+  steps, who does not have it goes to the page that turns it on.
   """
+
+  use BlackboexWeb, :verified_routes
 
   import Plug.Conn
 
   alias Blackboex.Accounts.Scope
   alias Blackboex.Organizations
+  alias Blackboex.TwoSteps
 
   @behaviour Plug
 
@@ -33,7 +37,11 @@ defmodule BlackboexWeb.Plugs.SetOrganizationFromUrl do
   defp set_organization_from_slug(conn, scope, user, org_slug) when is_binary(org_slug) do
     with %{} = org <- Organizations.get_organization_by_slug(org_slug),
          %{} = membership <- Organizations.get_user_membership(org, user) do
-      assign(conn, :current_scope, Scope.with_organization(scope, org, membership))
+      if TwoSteps.allowed?(org, user) do
+        assign(conn, :current_scope, Scope.with_organization(scope, org, membership))
+      else
+        conn |> Phoenix.Controller.redirect(to: ~p"/users/settings/two-steps") |> halt()
+      end
     else
       _ ->
         conn

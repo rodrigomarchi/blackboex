@@ -21,7 +21,9 @@ defmodule BlackboexWeb.Hooks.AuthorizeEvents do
     BlackboexWeb.OrgMemberLive.Index => %{
       "send_invite" => :membership_create,
       "update_role" => :membership_update,
-      "remove_member" => :membership_delete
+      "remove_member" => :membership_delete,
+      "require_two_steps" => :membership_update,
+      "turn_off_two_steps" => :membership_update
     },
     BlackboexWeb.ProjectSettingsLive => Map.from_keys(~w(save save_limit), :project_update),
     BlackboexWeb.ProjectMemberLive.Index => %{

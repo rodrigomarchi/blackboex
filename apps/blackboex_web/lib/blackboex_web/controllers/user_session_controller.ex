@@ -2,6 +2,7 @@ defmodule BlackboexWeb.UserSessionController do
   use BlackboexWeb, :controller
 
   alias Blackboex.Accounts
+  alias Blackboex.TwoSteps
   alias BlackboexWeb.UserAuth
 
   @spec create(Plug.Conn.t(), map()) :: Plug.Conn.t()
@@ -47,8 +48,33 @@ defmodule BlackboexWeb.UserSessionController do
     end
   end
 
+  @doc "The second step: the code of the app, or a recovery code."
+  @spec check_code(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def check_code(conn, %{"code" => code}) when is_binary(code) do
+    with {user, params} <- UserAuth.waiting_for_code(get_session(conn)),
+         {:ok, used} <- TwoSteps.check(user, code) do
+      conn |> put_flash(:info, welcome(used)) |> UserAuth.finish_log_in(user, params)
+    else
+      nil ->
+        conn
+        |> put_flash(:error, "It took too long. Log in again.")
+        |> redirect(to: ~p"/users/log-in")
+
+      {:error, problem} ->
+        conn |> put_flash(:error, problem(problem)) |> redirect(to: ~p"/users/log-in/code")
+    end
+  end
+
+  defp welcome(:app), do: "Welcome back!"
+
+  defp welcome({:recovery, left}),
+    do: "Welcome back! You used a recovery code, and #{left} are left."
+
+  defp problem(:wrong_code), do: "This code is not right, or it was already used."
+  defp problem(:too_many), do: "Too many wrong codes. Wait 15 minutes and try again."
+
   @spec update_password(Plug.Conn.t(), map()) :: Plug.Conn.t()
-  def update_password(conn, %{"user" => user_params} = params) do
+  def update_password(conn, %{"user" => user_params}) do
     user = conn.assigns.current_scope.user
     true = Accounts.sudo_mode?(user)
     {:ok, {_user, expired_tokens}} = Accounts.update_user_password(user, user_params)
@@ -58,7 +84,9 @@ defmodule BlackboexWeb.UserSessionController do
 
     conn
     |> put_session(:user_return_to, ~p"/users/settings")
-    |> create(params, "Password updated successfully!")
+    |> put_flash(:info, "Password updated successfully!")
+    # This person is already in, and just proved who they are
+    |> UserAuth.finish_log_in(user)
   end
 
   @spec delete(Plug.Conn.t(), map()) :: Plug.Conn.t()

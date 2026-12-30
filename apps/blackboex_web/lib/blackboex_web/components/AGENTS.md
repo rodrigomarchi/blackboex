@@ -53,6 +53,7 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | Code editor (CodeMirror) | `<.code_editor_field>` | `shared/code_editor_field.ex` |
 | API key flash banner | `<.plain_key_banner>` | `shared/plain_key_banner.ex` |
 | Inline code snippet | `<.inline_code>` | `shared/inline_code.ex` |
+| Picture that a phone reads | `<.qr_code>` | `shared/qr_code.ex` |
 | Compact metric box | `<.stat_mini>` | `shared/stat_mini.ex` |
 | Template category pills | `<.category_pills>` | `shared/category_pills.ex` |
 | Selectable template grid | `<.template_grid>` | `shared/template_grid.ex` |
@@ -1121,6 +1122,17 @@ Attrs (`*` required): `url*`, `label`, `open`, `class`, `rest`.
 ```heex
 <.copy_link url="https://example.com/f/abc" class="max-w-md" />
 <.copy_button url="https://example.com/f/abc" />
+```
+
+#### `<.qr_code>`
+
+Module: `BlackboexWeb.Components.Shared.QrCode`
+
+A QR code made here, without a dependency (`BlackboexWeb.QrCode`). It is always dark on white, because phones read
+that better. Attrs (`*` required): `text*` (at most 230 bytes), `label*`, `class`.
+
+```heex
+<.qr_code text="https://example.com/f/abc" label="Address of the form" />
 ```
 
 #### `<.mini_bars>`

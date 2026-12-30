@@ -10,7 +10,7 @@ Multi-tenancy layer. Facade: `Blackboex.Organizations` (`organizations.ex`).
 
 | Schema | Table | Notes |
 |--------|-------|-------|
-| `Organization` | `organizations` | `id` uuid, `slug` unique, `plan` default "free" |
+| `Organization` | `organizations` | `id` uuid, `slug` unique, `require_two_steps` (only `Blackboex.TwoSteps` changes it) |
 | `Membership` | `memberships` | `user_id` integer FK, `org_id` uuid FK, unique `(user_id, org_id)` |
 | `Invitation` | `org_invitations` | `org_id` uuid FK, email + role, hashed token, `expires_at`, `accepted_at` |
 

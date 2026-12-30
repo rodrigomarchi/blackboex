@@ -32,7 +32,7 @@ A part is done when:
 | 8 | Copy, import and promote flows | Done |
 | 9 | Quality tests for the AI of a flow | Done |
 | 10 | Chat inside a site, with answers as they are written | Done |
-| 11 | Login in two steps | To do |
+| 11 | Login in two steps | Done |
 | 12 | Audit screen | To do |
 | 13 | Approval pages for people without an account | To do |
 
@@ -349,11 +349,28 @@ A flow goes to another project, or to a file, with all that it needs.
 
 ## 11. Login in two steps
 
-- [ ] Turn it on with an app of codes, and keep recovery codes
-- [ ] Ask for the code after the password and after the link by email
-- [ ] An owner can require it for the organization
-- [ ] An owner can turn it off for somebody who lost the device
-- [ ] Guide, browser test
+- [x] Turn it on with an app of codes, and keep recovery codes
+- [x] Ask for the code after the password and after the link by email
+- [x] An owner can require it for the organization
+- [x] An owner can turn it off for somebody who lost the device
+- [x] Guide, browser test
+
+**Decisions**
+
+- No dependency: the codes of the app are 20 lines, and the QR code is made here and drawn as an SVG.
+- One field takes the code of the app and the recovery code. Who lost the phone needs no other page.
+- A code works once. Five wrong ones stop the check for 15 minutes, for that person and not for the address.
+- It is for people. API keys, webhooks and public pages do not change.
+- An organization that needs it does not remove anyone: the person turns it on and comes in again. The
+  owner must have it before asking for it.
+- An owner can only turn it off for a person whose organizations are all theirs. If not, they would open
+  the door of the organization of somebody else. The person gets an email.
+
+**Learned**
+
+- A test of a QR code that uses its own reader proves nothing. The reader of the system read 19 texts, and
+  the tests keep the pictures that it read.
+- Changing the password made a new session, so it also had to go around the question of the code.
 
 ## 12. Audit screen
 

@@ -12,6 +12,7 @@ defmodule BlackboexWeb.Hooks.SetPreferredProject do
   alias Blackboex.Accounts.Scope
   alias Blackboex.Organizations
   alias Blackboex.Projects
+  alias Blackboex.TwoSteps
   alias BlackboexWeb.LastVisited
 
   @spec on_mount(atom(), map(), map(), Phoenix.LiveView.Socket.t()) ::
@@ -21,8 +22,8 @@ defmodule BlackboexWeb.Hooks.SetPreferredProject do
 
   defp fill(%Scope{user: user, organization: nil} = scope) do
     case LastVisited.resolve(user) do
-      {:ok, organization, project} -> scope |> put(organization) |> put(project)
-      {:org_only, organization} -> put(scope, organization)
+      {:ok, organization, project} -> put_allowed(scope, [organization, project])
+      {:org_only, organization} -> put_allowed(scope, [organization])
       :none -> scope
     end
   end
@@ -35,6 +36,13 @@ defmodule BlackboexWeb.Hooks.SetPreferredProject do
   end
 
   defp fill(scope), do: scope
+
+  # Nothing of an organization is in the sidebar of who still has to turn on the two steps
+  defp put_allowed(scope, [organization | _] = places) do
+    if TwoSteps.allowed?(organization, scope.user),
+      do: Enum.reduce(places, scope, &put(&2, &1)),
+      else: scope
+  end
 
   defp put(scope, %Organizations.Organization{} = organization) do
     membership = Organizations.get_user_membership(organization, scope.user)

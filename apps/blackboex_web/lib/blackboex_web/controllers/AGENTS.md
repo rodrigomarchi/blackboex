@@ -106,6 +106,7 @@ Sends a table as a CSV file in chunks, so a large table never is whole in memory
 |--------|--------|------|------|
 | `create/2` | POST | `/users/log-in` | None (public) |
 | `create/2` (magic link) | POST | `/users/log-in` (with `user[token]`) | None (public) |
+| `check_code/2` | POST | `/users/log-in/code` | A session that waits for the code |
 | `update_password/2` | POST | `/users/update-password` | `require_authenticated_user` |
 | `delete/2` | DELETE | `/users/log-out` | None (session cleared regardless) |
 
@@ -114,6 +115,10 @@ Sends a table as a CSV file in chunks, so a large table never is whole in memory
 1. **Magic link** — receives `user[token]` from the confirmation email. Calls `Accounts.login_user_by_magic_link/1`. On success, disconnects all other sessions for that token set, then calls `UserAuth.log_in_user/3`. On failure, flashes an error and redirects to `/users/log-in`.
 
 2. **Email + password** — receives `user[email]` + `user[password]`. Calls `Accounts.get_user_by_email_and_password/2`. Error message deliberately does not distinguish "wrong password" from "unknown email" (prevents user enumeration). The email is echoed back (truncated to 160 chars) via flash.
+
+Both paths end in `UserAuth.log_in_user/3`. When the person has the login in two steps, it only writes in the session who is waiting, and goes to `/users/log-in/code`.
+
+**`check_code/2`:** Takes the code of the app or a recovery code (`TwoSteps.check/2`) and calls `UserAuth.finish_log_in/3`. Too many wrong codes, or a wait that expired, go back to `/users/log-in`.
 
 **`update_password/2`:** Requires sudo mode (`Accounts.sudo_mode?/1` must be true). After update, existing tokens are invalidated and broadcast via `disconnect_sessions/1`, then a new session is created.
 

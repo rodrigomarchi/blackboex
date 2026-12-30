@@ -494,8 +494,10 @@ end
 | `InvitationLive.Accept` | auth | Replaces the removed public registration. Accepts `/invitations/:token`: new users set a password, existing users join the inviting org. Calls `Blackboex.Organizations.accept_invitation/2`. | `accept` |
 | `UserLive.Login` | auth | Dual-mode login: password form (`phx-trigger-action`) and magic link form. | `submit_password`, `submit_magic` |
 | `UserLive.Confirmation` | auth | Confirms a magic-link login. | `submit` |
+| `UserLive.LoginCode` | auth | The second step of the login. The form posts to `UserSessionController.check_code`. | — |
+| `UserLive.TwoSteps` | app | Turn the login in two steps on and off, and get recovery codes (needs a recent login). | `turn_on`, `kept`, `new_codes`, `turn_off` |
 | `UserLive.Settings` | app | Change email and password (needs a recent login). | `update_email`, `update_password` |
-| `OrgMemberLive.Index` | app | Organization member list. Owners can change roles (`owner`/`admin`/`member`) via inline select and remove members. Guards against removing the last owner. Sends invitations. Key assigns: `members`, `is_owner`, `org`. | `update_role`, `remove_member`, `send_invite` |
+| `OrgMemberLive.Index` | app | Organization member list. Owners can change roles (`owner`/`admin`/`member`) via inline select and remove members. Guards against removing the last owner. Sends invitations. Key assigns: `members`, `is_owner`, `org`. | `update_role`, `remove_member`, `send_invite`, `require_two_steps`, `turn_off_two_steps` |
 | `ProjectLive.Index` | app | Lists all projects for the current organization. Row-click navigates to the project dashboard. Links to `ProjectLive.New`. Key assigns: `projects`, `org`. | — |
 | `ProjectLive.New` | app | Create a new project (name → auto-slug). On success navigates to the project dashboard. Key assigns: `form`. | `create` |
 | `ProjectMemberLive.Index` | app | Project member management. Shows two sections: explicit (direct) members with inline role editor, and implicit members (org owners/admins with automatic access). Project admins can add eligible org members, change roles (`admin`/`editor`/`viewer`), and remove direct members. Key assigns: `explicit_members`, `implicit_members`, `eligible_members`, `is_admin`, `project`, `org`. | `add_member`, `update_role`, `remove_member` |

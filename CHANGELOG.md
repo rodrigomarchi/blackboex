@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Code in APIs, API tests, flows and playgrounds can only use an allowlist of modules. Before,
   it could reach the database, other projects and the server. Flow expressions and API tests
   had no checks at all. Code that uses other modules no longer compiles: the error names them
+- Login in two steps, with an app of codes and recovery codes. An owner can require it for the organization,
+  and turn it off for a person who lost the phone
 - Code in APIs cannot read the cookies or the credentials of the request
 - Roles are checked on the server for every event that changes data. Before, any member could
   make themselves an owner, and a project viewer could change settings, keys and content

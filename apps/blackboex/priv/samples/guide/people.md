@@ -8,6 +8,8 @@ Use one project for each subject or client: each one has its own flows, tables, 
 
 In [Members]({{org:/members}}), choose **Invite member**, write the email and choose the role. The person gets an email. When the server has no email, you get a link to send.
 
+To protect the accounts, an owner can ask everyone for the [login in two steps]({{page:two_steps}}).
+
 ## Roles in the organization
 
 | Role | Can |

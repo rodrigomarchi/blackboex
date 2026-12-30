@@ -59,7 +59,7 @@ Query builders only — no `Repo` calls, no side effects.
 |----------|-----------|---------|-------------|
 | `create_project/3` | `(org, user, attrs)` | `{:ok, %{project: Project.t(), membership: ProjectMembership.t()}}` | Creates project + adds creator as `:admin` in a transaction |
 | `enter/2` | `(scope, project \| project_id)` | `{:ok, Scope.t()} \| {:error, :forbidden}` | **The rule of who enters a project.** The scope that returns has the project and the role of the user in it |
-| `can_enter?/2` | `(user, project)` | `boolean()` | The same rule, without a scope |
+| `can_enter?/2` | `(user, project)` | `boolean()` | The same rule, without a scope. False also when the organization needs the login in two steps and the person does not have it |
 | `list_user_projects/2` | `(organization_id, user_id)` | `[Project.t()]` | The projects that the user can enter |
 | `list_user_projects_with_counts/2` | `(organization_id, user_id)` | `[%{project: Project.t(), pages_count: integer(), ...}]` | The same, with the counts of what each one has |
 | `get_project/2` | `(organization_id, project_id)` | `Project.t() \| nil` | Org-scoped fetch by ID |

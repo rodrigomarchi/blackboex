@@ -19,7 +19,7 @@ Except `ConfirmDialog` and `PlanReview`, the hooks in this directory are registe
 
 **Use when:** All routes under `/orgs/:org_slug/`. Must be listed before any hook that depends on `current_scope.organization` (e.g. `SetProjectFromUrl`, `SetPreferredProject`).
 
-**Side effects:** Redirects to `/users/log-in` (`:halt`) if the org slug is not found or user is not a member.
+**Side effects:** Redirects to `/users/log-in` (`:halt`) if the org slug is not found or user is not a member, and to `/users/settings/two-steps` when the organization needs the login in two steps and the person does not have it.
 
 ---
 

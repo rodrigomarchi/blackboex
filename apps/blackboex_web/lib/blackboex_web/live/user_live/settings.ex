@@ -3,7 +3,11 @@ defmodule BlackboexWeb.UserLive.Settings do
 
   on_mount {BlackboexWeb.UserAuth, :require_sudo_mode}
 
+  import BlackboexWeb.Components.Shared.IconBadge
+  import BlackboexWeb.Components.Shared.LinkTile
+
   alias Blackboex.Accounts
+  alias Blackboex.TwoSteps
 
   @impl true
   def render(assigns) do
@@ -11,6 +15,22 @@ defmodule BlackboexWeb.UserLive.Settings do
     <.page_header icon="hero-user-circle" icon_class="text-accent-blue" title="Account Settings" />
     <.page>
       <div class="max-w-lg space-y-6">
+        <.link_tile
+          navigate={~p"/users/settings/two-steps"}
+          title="Login in two steps"
+          description={
+            if @two_steps?, do: "On: a login asks for a code of your app", else: "Off. Turn it on"
+          }
+          data-role="two-steps"
+        >
+          <:media>
+            <.icon_badge
+              icon={if @two_steps?, do: "hero-shield-check", else: "hero-device-phone-mobile"}
+              color={if @two_steps?, do: "accent-emerald", else: "accent-violet"}
+            />
+          </:media>
+        </.link_tile>
+
         <.form for={@email_form} id="email_form" phx-submit="update_email" phx-change="validate_email">
           <.input
             field={@email_form[:email]}
@@ -92,6 +112,7 @@ defmodule BlackboexWeb.UserLive.Settings do
       |> assign(:email_form, to_form(email_changeset))
       |> assign(:password_form, to_form(password_changeset))
       |> assign(:trigger_submit, false)
+      |> assign(:two_steps?, TwoSteps.on?(user))
 
     {:ok, socket}
   end

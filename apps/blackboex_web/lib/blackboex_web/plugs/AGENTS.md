@@ -168,7 +168,7 @@ plug Plug.Parsers,
 
 **Position:** Router pipelines `:set_organization_from_url` and `:set_project_from_url`, after `:require_authenticated_user` and before `:audit_context`. LiveViews in the same scopes repeat the check with the hooks of the same name (`hooks/AGENTS.md`).
 
-**Error responses:** HTTP 404 for an unknown slug or an organization the user does not belong to; HTTP 403 for a project the user cannot access.
+**Error responses:** HTTP 404 for an unknown slug or an organization the user does not belong to; HTTP 403 for a project the user cannot access. An organization that needs the login in two steps sends who does not have it to `/users/settings/two-steps`.
 
 ---
 

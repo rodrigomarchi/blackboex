@@ -8,6 +8,8 @@ defmodule Blackboex.AccountsFixtures do
 
   alias Blackboex.Accounts
   alias Blackboex.Accounts.Scope
+  alias Blackboex.TwoSteps
+  alias Blackboex.TwoSteps.{Codes, Device}
 
   def unique_user_email do
     # `System.unique_integer/1` only guarantees uniqueness within the current
@@ -66,6 +68,20 @@ defmodule Blackboex.AccountsFixtures do
     else
       user
     end
+  end
+
+  @doc "A person with the login in two steps on: `%{user, recovery_codes}`."
+  def two_steps_fixture(attrs \\ %{}) do
+    user = attrs[:user] || user_fixture()
+    secret = TwoSteps.prepare(user).secret
+    {:ok, codes} = TwoSteps.turn_on(user, secret, Codes.code(secret))
+    %{user: user, recovery_codes: codes}
+  end
+
+  @doc "A code of the app of a person that works now: the next one."
+  def app_code(user) do
+    device = Blackboex.Repo.get!(Device, user.id)
+    Codes.code(device.secret, DateTime.from_unix!((device.last_period + 1) * 30))
   end
 
   def user_scope_fixture do

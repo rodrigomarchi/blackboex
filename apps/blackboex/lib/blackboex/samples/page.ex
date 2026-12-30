@@ -260,6 +260,15 @@ defmodule Blackboex.Samples.Page do
       screens: ["/members", "/settings/general"]
     },
     %{
+      id: "two_steps",
+      title: "Login in two steps",
+      description: "A code of your phone, after the password",
+      icon: "hero-device-phone-mobile",
+      color: "accent-violet",
+      category: "Project",
+      screens: []
+    },
+    %{
       id: "self_hosting",
       title: "Run it on your server",
       description: "Address, email, updates and backups",

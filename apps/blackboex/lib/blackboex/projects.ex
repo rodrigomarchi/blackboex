@@ -7,9 +7,11 @@ defmodule Blackboex.Projects do
 
   alias Blackboex.Accounts.Scope
   alias Blackboex.Accounts.User
+  alias Blackboex.Organizations
   alias Blackboex.Organizations.Membership
   alias Blackboex.Projects.{Project, ProjectMembership, ProjectQueries}
   alias Blackboex.Repo
+  alias Blackboex.TwoSteps
 
   @spec create_project(
           Blackboex.Organizations.Organization.t(),
@@ -49,13 +51,18 @@ defmodule Blackboex.Projects do
     |> Repo.all()
   end
 
-  @doc "Whether a person can enter a project."
+  @doc "Whether a person can enter a project, also by the rule of login of its organization."
   @spec can_enter?(User.t(), Project.t()) :: boolean()
   def can_enter?(%User{} = user, %Project{} = project) do
     project.organization_id
     |> ProjectQueries.for_user(user.id)
     |> where([p], p.id == ^project.id)
     |> Repo.exists?()
+    |> Kernel.and(
+      project.organization_id
+      |> Organizations.get_organization()
+      |> TwoSteps.allowed?(user)
+    )
   end
 
   @doc """

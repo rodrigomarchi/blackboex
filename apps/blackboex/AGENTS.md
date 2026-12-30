@@ -9,6 +9,7 @@ Each context has its own AGENTS.md — **read it before generating code in that 
 | Context | Facade | Key Schemas | Query Module |
 |---------|--------|-------------|--------------|
 | **Accounts** | `Blackboex.Accounts` | User, UserToken, Scope | `UserQueries` |
+| **TwoSteps** | `Blackboex.TwoSteps` | Device | — |
 | **Organizations** | `Blackboex.Organizations` | Organization, Membership, Invitation | `OrganizationQueries` |
 | **Settings** | `Blackboex.Settings` | InstanceSetting | — |
 | **Onboarding** | `Blackboex.Onboarding` | — | — |

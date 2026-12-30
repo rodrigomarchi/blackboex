@@ -15,6 +15,8 @@ defmodule Blackboex.Organizations.Organization do
   schema "organizations" do
     field :name, :string
     field :slug, :string
+    # Only `Blackboex.TwoSteps` changes it
+    field :require_two_steps, :boolean, default: false
 
     has_many :memberships, Blackboex.Organizations.Membership
     has_many :users, through: [:memberships, :user]

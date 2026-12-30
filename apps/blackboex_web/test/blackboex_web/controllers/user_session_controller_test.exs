@@ -122,4 +122,83 @@ defmodule BlackboexWeb.UserSessionControllerTest do
       assert Phoenix.Flash.get(conn.assigns.flash, :info) =~ "Logged out successfully"
     end
   end
+
+  describe "login in two steps" do
+    setup %{user: user} do
+      user = set_password(user)
+      %{recovery_codes: codes} = two_steps_fixture(%{user: user})
+      %{user: user, codes: codes}
+    end
+
+    defp first_step(conn, user, attrs \\ %{}) do
+      login = Map.merge(%{"email" => user.email, "password" => valid_user_password()}, attrs)
+      post(conn, ~p"/users/log-in", %{"user" => login})
+    end
+
+    defp second_step(conn, code), do: post(conn, ~p"/users/log-in/code", %{"code" => code})
+
+    test "the password is not enough", %{conn: conn, user: user} do
+      conn = first_step(conn, user)
+      assert redirected_to(conn) == "/users/log-in/code"
+      refute get_session(conn, :user_token)
+      refute conn.resp_cookies["_blackboex_web_user_remember_me"]
+      assert redirected_to(get(conn, ~p"/users/settings")) == "/users/log-in"
+
+      conn = get(conn, ~p"/users/log-in/code")
+      assert html_response(conn, 200) =~ user.email
+
+      conn = second_step(conn, "000000")
+      assert redirected_to(conn) == "/users/log-in/code"
+      assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "not right"
+      refute get_session(conn, :user_token)
+    end
+
+    test "with the code, goes on to where the person wanted", %{conn: conn, user: user} do
+      conn =
+        conn
+        |> init_test_session(user_return_to: "/foo/bar")
+        |> first_step(user, %{"remember_me" => "true"})
+        |> second_step(app_code(user))
+
+      assert redirected_to(conn) == "/foo/bar"
+      assert get_session(conn, :user_token)
+      refute get_session(conn, :second_step)
+      assert conn.resp_cookies["_blackboex_web_user_remember_me"]
+      assert Phoenix.Flash.get(conn.assigns.flash, :info) == "Welcome back!"
+    end
+
+    test "a recovery code works too, once", %{conn: conn, user: user, codes: [code | _]} do
+      done = conn |> first_step(user) |> second_step(code)
+      assert get_session(done, :user_token)
+      assert Phoenix.Flash.get(done.assigns.flash, :info) =~ "9 are left"
+      refute conn |> first_step(user) |> second_step(code) |> get_session(:user_token)
+    end
+
+    test "the link by email also asks for the code", %{conn: conn, user: user} do
+      {token, _hashed} = generate_user_magic_link_token(user)
+      conn = post(conn, ~p"/users/log-in", %{"user" => %{"token" => token}})
+      assert redirected_to(conn) == "/users/log-in/code"
+      refute get_session(conn, :user_token)
+      assert conn |> second_step(app_code(user)) |> get_session(:user_token)
+    end
+
+    test "the code comes in a short time, and after a first step", %{conn: conn, user: user} do
+      late = %{"user_id" => user.id, "at" => System.system_time(:second) - 601}
+
+      for conn <- [conn, init_test_session(conn, second_step: late)] do
+        assert redirected_to(second_step(conn, app_code(user))) == "/users/log-in"
+        assert {:error, {:redirect, %{to: "/users/log-in"}}} = live(conn, ~p"/users/log-in/code")
+      end
+    end
+
+    test "a new password does not ask for a code", %{conn: conn, user: user} do
+      password = %{"password" => "a new password!", "password_confirmation" => "a new password!"}
+
+      conn =
+        conn |> log_in_user(user) |> post(~p"/users/update-password", %{"user" => password})
+
+      assert redirected_to(conn) == "/users/settings"
+      assert get_session(conn, :user_token)
+    end
+  end
 end

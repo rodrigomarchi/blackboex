@@ -6,13 +6,20 @@ defmodule BlackboexWeb.OrgMemberLive.Index do
 
   use BlackboexWeb, :live_view
 
+  on_mount {BlackboexWeb.Hooks.ConfirmDialog, __MODULE__}
+
+  @behaviour BlackboexWeb.Hooks.ConfirmDialog
+
   import BlackboexWeb.Components.Badge
   import BlackboexWeb.Components.Modal
+  import BlackboexWeb.Components.Shared.IconBadge
   import BlackboexWeb.Components.UI.InlineSelect
+  import BlackboexWeb.Components.UI.Switch
   import BlackboexWeb.OrgSettingsLive, only: [org_settings_tabs: 1]
 
   alias Blackboex.Mailer
   alias Blackboex.Organizations
+  alias Blackboex.TwoSteps
 
   require Logger
 
@@ -36,7 +43,48 @@ defmodule BlackboexWeb.OrgMemberLive.Index do
      |> assign(:show_invite_modal, false)
      |> assign(:invite_link, nil)
      |> assign(:invite_sent, false)
-     |> assign(:invite_form, build_invite_form(%{}))}
+     |> assign(:invite_form, build_invite_form(%{}))
+     |> load_two_steps()}
+  end
+
+  # Only who can change it has to know who does not have it
+  defp load_two_steps(%{assigns: %{is_owner: true, org: org, members: members}} = socket) do
+    owner = socket.assigns.current_scope.user
+    on = TwoSteps.members_on(org)
+
+    resettable =
+      for m <- members, m.user_id in on, TwoSteps.can_turn_off_for?(owner, m.user), do: m.user_id
+
+    assign(socket, two_steps: %{on: on, resettable: resettable})
+  end
+
+  defp load_two_steps(socket), do: assign(socket, two_steps: nil)
+
+  @impl true
+  def handle_event("require_two_steps", _params, socket) do
+    %{org: org, current_scope: %{user: user}} = socket.assigns
+
+    case TwoSteps.set_required(org, user, !org.require_two_steps) do
+      {:ok, org} ->
+        {:noreply, assign(socket, :org, org)}
+
+      {:error, :turn_on_first} ->
+        {:noreply, put_flash(socket, :error, "First turn it on in your account.")}
+    end
+  end
+
+  def handle_event("turn_off_two_steps", %{"id" => id}, socket) do
+    %{org: org, members: members, current_scope: %{user: owner}} = socket.assigns
+
+    with %{user: person} <- Enum.find(members, &(&1.id == id)),
+         :ok <- TwoSteps.turn_off_for(org, owner, person) do
+      {:noreply,
+       socket
+       |> load_two_steps()
+       |> put_flash(:info, "#{person.email} can log in without a code.")}
+    else
+      _not_found_or_not_allowed -> {:noreply, put_flash(socket, :error, "You cannot change it.")}
+    end
   end
 
   @impl true
@@ -215,6 +263,31 @@ defmodule BlackboexWeb.OrgMemberLive.Index do
         </.form>
       </.modal>
 
+      <.panel :if={@two_steps} class="flex items-center gap-4" data-role="two-steps">
+        <.icon_badge icon="hero-device-phone-mobile" color="accent-violet" />
+        <div class="min-w-0 flex-1">
+          <p class="text-sm font-semibold">Everyone needs the login in two steps</p>
+          <p class="text-muted-caption">
+            {MapSet.size(@two_steps.on)} of {length(@members)} {if length(@members) == 1,
+              do: "person has it",
+              else: "people have it"}. The others turn it on before they come in again.
+          </p>
+        </div>
+        <.link
+          :if={@current_scope.user.id not in @two_steps.on}
+          navigate={~p"/users/settings/two-steps"}
+          class="text-xs text-primary hover:underline"
+        >
+          Turn yours on first
+        </.link>
+        <.switch
+          checked={@org.require_two_steps}
+          label="Everyone needs the login in two steps"
+          phx-click="require_two_steps"
+          disabled={@current_scope.user.id not in @two_steps.on and !@org.require_two_steps}
+        />
+      </.panel>
+
       <%= if @members == [] do %>
         <.empty_state
           icon="hero-user-group"
@@ -243,7 +316,27 @@ defmodule BlackboexWeb.OrgMemberLive.Index do
               <.badge variant="secondary">{m.role}</.badge>
             <% end %>
           </:col>
+          <:col :let={m} :if={@two_steps} label="Two steps">
+            <span
+              :if={m.user_id in @two_steps.on}
+              class="inline-flex items-center gap-1.5 text-xs text-success"
+            >
+              <.icon name="hero-shield-check-mini" class="size-4" /> On
+            </span>
+            <span :if={m.user_id not in @two_steps.on} class="text-xs text-muted-foreground">Off</span>
+          </:col>
           <:action :let={m} :if={@is_owner}>
+            <.button
+              :if={m.user_id in @two_steps.resettable}
+              variant="ghost-muted"
+              size="compact"
+              phx-click="request_confirm"
+              phx-value-action="turn_off_two_steps"
+              phx-value-id={m.id}
+              phx-value-email={m.user.email}
+            >
+              Lost the phone
+            </.button>
             <.button
               variant="ghost"
               size="compact"
@@ -258,6 +351,29 @@ defmodule BlackboexWeb.OrgMemberLive.Index do
         </.table>
       <% end %>
     </.page>
+    <.confirm_dialog
+      :if={@confirm}
+      title={@confirm.title}
+      description={@confirm.description}
+      variant={@confirm.variant}
+      confirm_label={@confirm.confirm_label}
+      on_confirm={JS.push(@confirm.event, value: @confirm.meta)}
+    />
     """
   end
+
+  @impl BlackboexWeb.Hooks.ConfirmDialog
+  def build_confirm("turn_off_two_steps", params) do
+    %{
+      title: "Turn off the two steps of #{params["email"]}?",
+      description:
+        "They log in only with the password or a link by email, until they turn it on again. First be sure that it is really them who asks.",
+      variant: :warning,
+      confirm_label: "Turn off",
+      event: "turn_off_two_steps",
+      meta: Map.take(params, ["id"])
+    }
+  end
+
+  def build_confirm(_action, _params), do: nil
 end

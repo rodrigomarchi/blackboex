@@ -4,13 +4,17 @@ defmodule BlackboexWeb.Hooks.SetOrganizationFromUrl do
   `:org_slug` URL param.
 
   Used in new `/orgs/:org_slug/*` live routes. Redirects to the user's
-  first organization if the slug is invalid or the user has no membership.
+  first organization if the slug is invalid or the user has no membership. When the
+  organization needs the login in two steps, who does not have it goes to the page that turns it on.
   """
+
+  use BlackboexWeb, :verified_routes
 
   import Phoenix.Component, only: [assign: 3]
 
   alias Blackboex.Accounts.Scope
   alias Blackboex.Organizations
+  alias Blackboex.TwoSteps
 
   @spec on_mount(atom(), map(), map(), Phoenix.LiveView.Socket.t()) ::
           {:cont, Phoenix.LiveView.Socket.t()} | {:halt, Phoenix.LiveView.Socket.t()}
@@ -31,7 +35,10 @@ defmodule BlackboexWeb.Hooks.SetOrganizationFromUrl do
   defp set_organization(socket, scope, user, org_slug) do
     with %{} = org <- Organizations.get_organization_by_slug(org_slug),
          %{} = membership <- Organizations.get_user_membership(org, user) do
-      {:cont, assign(socket, :current_scope, Scope.with_organization(scope, org, membership))}
+      if TwoSteps.allowed?(org, user),
+        do:
+          {:cont, assign(socket, :current_scope, Scope.with_organization(scope, org, membership))},
+        else: {:halt, Phoenix.LiveView.redirect(socket, to: ~p"/users/settings/two-steps")}
     else
       _ ->
         {:halt, Phoenix.LiveView.redirect(socket, to: "/users/log-in")}

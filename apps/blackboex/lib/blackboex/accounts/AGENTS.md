@@ -45,6 +45,9 @@ deliver_login_instructions(user, url_fun) :: {:ok, Swoosh.Email.t()} | {:error, 
 sudo_mode?(user, minutes \\ -20) :: boolean()
 ```
 
+The second step of the login is in `Blackboex.TwoSteps`. `UserNotifier.deliver_two_steps_turned_off/2` tells a
+person that an owner turned it off.
+
 ## Token Contexts
 
 | Context | Storage | Expiry |

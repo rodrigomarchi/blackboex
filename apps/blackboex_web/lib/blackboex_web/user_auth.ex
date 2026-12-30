@@ -9,6 +9,7 @@ defmodule BlackboexWeb.UserAuth do
 
   alias Blackboex.Accounts
   alias Blackboex.Accounts.Scope
+  alias Blackboex.TwoSteps
 
   # Make the remember me cookie valid for 14 days. This should match
   # the session validity setting in UserToken.
@@ -20,6 +21,9 @@ defmodule BlackboexWeb.UserAuth do
     same_site: "Lax"
   ]
 
+  # For how long the code can come after the password
+  @code_minutes 10
+
   # How old the session token should be before a new one is issued. When a request is made
   # with a session token older than this value, then a new session token will be created
   # and the session and remember-me cookies (if set) will be updated with the new token.
@@ -30,16 +34,52 @@ defmodule BlackboexWeb.UserAuth do
   @session_reissue_age_in_days 7
 
   @doc """
-  Logs the user in.
+  Logs the user in, after the password or the link. With the login in two steps, first asks for
+  the code: nobody is logged in until `finish_log_in/3`.
+  """
+  @spec log_in_user(Plug.Conn.t(), Accounts.User.t(), map()) :: Plug.Conn.t()
+  def log_in_user(conn, user, params \\ %{}) do
+    if TwoSteps.on?(user) do
+      waiting = %{
+        "user_id" => user.id,
+        "remember_me" => params["remember_me"],
+        "at" => System.system_time(:second)
+      }
+
+      conn
+      |> clear_flash()
+      |> put_session(:second_step, waiting)
+      |> redirect(to: ~p"/users/log-in/code")
+    else
+      finish_log_in(conn, user, params)
+    end
+  end
+
+  @doc """
+  Who already did the first step, a short time ago, and the parameters of that login. Gets the
+  session of a conn or of a LiveView.
+  """
+  @spec waiting_for_code(map()) :: {Accounts.User.t(), map()} | nil
+  def waiting_for_code(%{"second_step" => %{"user_id" => id, "at" => at} = waiting}) do
+    recent? = System.system_time(:second) - at < @code_minutes * 60
+    user = recent? && Accounts.get_user(id)
+    if user, do: {user, Map.take(waiting, ["remember_me"])}
+  end
+
+  def waiting_for_code(_session), do: nil
+
+  @doc """
+  Creates the session of the user.
 
   Redirects to the session's `:user_return_to` path
   or falls back to the `signed_in_path/1`.
   """
-  @spec log_in_user(Plug.Conn.t(), Accounts.User.t(), map()) :: Plug.Conn.t()
-  def log_in_user(conn, user, params \\ %{}) do
+  @spec finish_log_in(Plug.Conn.t(), Accounts.User.t(), map()) :: Plug.Conn.t()
+  def finish_log_in(conn, user, params \\ %{}) do
     user_return_to = get_session(conn, :user_return_to)
 
     conn
+    |> delete_session(:second_step)
     |> create_or_extend_session(user, params)
     |> redirect(to: user_return_to || signed_in_path(conn, user))
   end

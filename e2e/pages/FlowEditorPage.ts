@@ -121,7 +121,7 @@ export class FlowEditorPage {
   async activateFlow() {
     await this.page.getByTestId('flow-action-activate').click();
     await expect(
-      this.page.getByText('Flow activated. Webhook is now live.'),
+      this.page.getByText('Flow activated.'),
     ).toBeVisible();
   }
 

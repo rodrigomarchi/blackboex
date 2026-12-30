@@ -28,6 +28,7 @@ Each context has its own AGENTS.md — **read it before generating code in that 
 | **PlaygroundAgent** | `Blackboex.PlaygroundAgent` | — | — |
 | **Pages** | `Blackboex.Pages` | Page | `PageQueries` |
 | **Playgrounds** | `Blackboex.Playgrounds` | Playground, PlaygroundExecution | `PlaygroundQueries` |
+| **FlowSchedules** | `Blackboex.FlowSchedules` | FlowSchedule | `FlowScheduleQueries` |
 | **FlowExecutor** | `Blackboex.FlowExecutor` | — | — |
 | **Eval** | `Blackboex.Eval` | — | — |
 | **CodeGen** | `Blackboex.CodeGen` | — | — |
@@ -137,7 +138,7 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 |--------|-------|----------|---------|
 | `Agents.KickoffWorker` | agents (10) | On-demand | Start a unified agent run (api/flow/page/playground) |
 | `Apis.MetricRollupWorker` | analytics (5) | Hourly | Rollup API metrics |
-| `Workers.FlowExecutionWorker` | flows (5) | On-demand + each minute | Run a flow, end a wait that timed out, continue the flows a deploy interrupted |
+| `Workers.FlowExecutionWorker` | flows (5) | On-demand + each minute | Run a flow, end a wait that timed out, continue the flows a deploy interrupted, start the scheduled ones |
 
 ## Invariants
 

@@ -1,0 +1,41 @@
+defmodule BlackboexWeb.Components.Shared.ChoiceTiles do
+  @moduledoc """
+  Tiles with an icon, to choose one of a few options that deserve a picture. For two or three
+  modes of the same screen use `mode_toggle`. Sends `event` with `field` and `value`.
+  """
+  use BlackboexWeb.Component
+
+  import BlackboexWeb.Components.Icon
+
+  attr :options, :list, required: true, doc: "`{value, label, icon}` tuples"
+  attr :selected, :any, required: true
+  attr :event, :string, required: true
+  attr :field, :string, required: true
+  attr :label, :string, required: true, doc: "read by screen readers"
+
+  @spec choice_tiles(map()) :: Phoenix.LiveView.Rendered.t()
+  def choice_tiles(assigns) do
+    ~H"""
+    <div class="grid grid-cols-3 gap-2 sm:grid-cols-6" role="radiogroup" aria-label={@label}>
+      <button
+        :for={{value, label, icon} <- @options}
+        type="button"
+        role="radio"
+        aria-checked={to_string(value == @selected)}
+        phx-click={@event}
+        phx-value-field={@field}
+        value={value}
+        class={[
+          "flex flex-col items-center gap-1.5 rounded-lg border px-2 py-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          if(value == @selected,
+            do: "border-primary bg-primary/10 text-foreground",
+            else: "text-muted-foreground hover:border-muted-foreground/50 hover:text-foreground"
+          )
+        ]}
+      >
+        <.icon name={icon} class="size-5" /> {label}
+      </button>
+    </div>
+    """
+  end
+end

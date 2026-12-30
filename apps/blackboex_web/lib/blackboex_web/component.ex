@@ -9,9 +9,7 @@ defmodule BlackboexWeb.Component do
 
       alias Phoenix.LiveView.JS
 
-      defp classes(input) do
-        TwMerge.merge(input)
-      end
+      defp classes(input), do: merge_classes(input)
     end
   end
 end

@@ -1,0 +1,77 @@
+defmodule BlackboexWeb.FlowLive.AutomationTest do
+  use BlackboexWeb.ConnCase, async: true
+
+  @moduletag :liveview
+
+  alias Blackboex.Flows
+
+  setup [:register_and_log_in_user, :create_org, :create_active_flow]
+
+  setup %{org: org, project: project},
+    do: %{path: "/orgs/#{org.slug}/projects/#{project.slug}"}
+
+  defp open(ctx) do
+    {:ok, view, _html} = live(ctx.conn, "#{ctx.path}/flows/#{ctx.flow.id}/edit")
+    view |> element("[data-testid=flow-action-automation]") |> render_click()
+    view
+  end
+
+  test "a flow without schedules offers one", ctx do
+    view = open(ctx)
+
+    assert_has(
+      view,
+      "a[data-testid=flow-add-schedule][href='#{ctx.path}/schedules/new?flow=#{ctx.flow.id}']"
+    )
+
+    view |> element("[phx-click=close_automation_drawer]") |> render_click()
+    refute_has(view, "[data-testid=flow-automation-drawer]")
+  end
+
+  test "lists the schedules of the flow", ctx do
+    schedule = flow_schedule_fixture(%{flow: ctx.flow, cron: "0 9 * * 1"})
+    view = open(ctx)
+
+    link = "[data-role=flow-schedule][href='#{ctx.path}/schedules/#{schedule.id}/edit']"
+    assert view |> element(link) |> render() =~ "Every Monday at 09:00"
+  end
+
+  test "chooses the flow that runs when this one fails", ctx do
+    other = flow_fixture(%{user: ctx.user, org: ctx.org, name: "Warn the team"})
+    view = open(ctx)
+    form = element(view, "#flow-error-flow-form")
+
+    render_change(form, %{"error_flow_id" => other.id})
+    assert Flows.get_flow(ctx.org.id, ctx.flow.id).error_flow_id == other.id
+
+    render_change(form, %{"error_flow_id" => ""})
+    assert Flows.get_flow(ctx.org.id, ctx.flow.id).error_flow_id == nil
+  end
+
+  test "opens a step of a past run", ctx do
+    run = flow_execution_fixture(%{flow: ctx.flow, user: ctx.user, org: ctx.org})
+    node_execution_fixture(%{flow_execution: run, node_id: "n1"})
+    path = "#{ctx.path}/flows/#{ctx.flow.id}/edit?execution=#{run.id}"
+    {:ok, view, _html} = live(ctx.conn, path)
+
+    render_click(view, "toggle_exec_node", %{"node-id" => "n1"})
+    assert_has(view, "[data-testid=flow-executions-drawer]")
+  end
+
+  test "a field of the payload becomes required with a click", ctx do
+    {:ok, view, _html} = live(ctx.conn, "#{ctx.path}/flows/#{ctx.flow.id}/edit")
+
+    render_hook(view, "node_selected", %{
+      "id" => "n1",
+      "type" => "start",
+      "data" => %{"payload_schema" => [%{"name" => "email", "type" => "string"}]}
+    })
+
+    render_click(view, "set_properties_tab", %{"tab" => "payload_schema"})
+
+    # The browser sends the attribute `value` of a button, never `phx-value-value`
+    assert_has(view, "button[phx-value-prop=required][value=true]")
+    view |> element("button[phx-value-prop=required]") |> render_click()
+    assert_has(view, "button[phx-value-prop=required][value=false]")
+  end
+end

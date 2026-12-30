@@ -9,6 +9,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
 
   import BlackboexWeb.Components.Badge
   import BlackboexWeb.Components.Shared.CodeEditorField
+  import BlackboexWeb.Components.Shared.Drawer
   import BlackboexWeb.Components.StatusHelpers
   import BlackboexWeb.FlowLive.ExecutionHelpers
 
@@ -26,70 +27,33 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
   end
 
   def executions_drawer(assigns) do
-    width_class = if assigns.expanded, do: "w-[70vw]", else: "w-96"
-    assigns = assign(assigns, width_class: width_class)
-
     ~H"""
-    <aside
-      class={"flex shrink-0 flex-col border-l bg-card animate-in slide-in-from-right duration-200 #{@width_class} transition-[width] ease-in-out"}
+    <.drawer
+      title={if @selected_execution, do: "Execution", else: "Executions"}
+      icon="hero-clock"
+      icon_class="bg-sky-500/10 text-sky-500"
+      on_back={@selected_execution && "deselect_execution"}
+      on_expand="toggle_executions_drawer_expand"
+      expanded={@expanded}
+      on_close="close_executions_drawer"
+      body_class={nil}
       data-testid="flow-executions-drawer"
     >
-      <%!-- Drawer header --%>
-      <div class="flex items-center justify-between border-b px-4 py-3">
-        <div class="flex items-center gap-2">
-          <.button
-            :if={@selected_execution}
-            variant="ghost-muted"
-            size="icon-sm"
-            phx-click="deselect_execution"
-            title="Back to list"
-          >
-            <.icon name="hero-arrow-left" class="size-4" />
-          </.button>
-          <div
-            :if={!@selected_execution}
-            class="flex size-7 items-center justify-center rounded-lg bg-sky-500/10 text-sky-500"
-          >
-            <.icon name="hero-clock" class="size-3.5" />
-          </div>
-          <span class="text-sm font-semibold">
-            {if @selected_execution, do: "Execution", else: "Executions"}
-          </span>
-          <span :if={@selected_execution} class="text-xs font-mono text-muted-foreground">
-            {short_id(@selected_execution.id)}
-          </span>
-        </div>
-        <div class="flex items-center gap-1">
-          <.button
-            variant="ghost-muted"
-            size="icon-sm"
-            phx-click="toggle_executions_drawer_expand"
-            title={if @expanded, do: "Collapse", else: "Expand"}
-          >
-            <.icon
-              name={if @expanded, do: "hero-arrows-pointing-in", else: "hero-arrows-pointing-out"}
-              class="size-4"
-            />
-          </.button>
-          <.button variant="ghost-muted" size="icon-sm" phx-click="close_executions_drawer">
-            <.icon name="hero-x-mark" class="size-4" />
-          </.button>
-        </div>
-      </div>
-
-      <%!-- Drawer body --%>
-      <div class="flex-1 overflow-y-auto">
-        <%= if @selected_execution do %>
-          <.execution_detail
-            execution={@selected_execution}
-            expanded_node={@expanded_exec_node}
-            node_names={@node_names}
-          />
-        <% else %>
-          <.execution_list executions={@executions} />
-        <% end %>
-      </div>
-    </aside>
+      <:note :if={@selected_execution}>
+        <span class="text-xs font-mono text-muted-foreground">
+          {short_id(@selected_execution.id)}
+        </span>
+      </:note>
+      <%= if @selected_execution do %>
+        <.execution_detail
+          execution={@selected_execution}
+          expanded_node={@expanded_exec_node}
+          node_names={@node_names}
+        />
+      <% else %>
+        <.execution_list executions={@executions} />
+      <% end %>
+    </.drawer>
     """
   end
 
@@ -135,6 +99,13 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
           </div>
           <div class="text-2xs text-muted-foreground mt-0.5">
             {format_time(exec.inserted_at)}
+            <span :if={exec.schedule_id} class="inline-flex items-center gap-1">
+              · <.icon name="hero-calendar-days-micro" class="size-3 text-accent-cyan" /> Schedule
+            </span>
+            <span :if={exec.failed_execution_id} class="inline-flex items-center gap-1">
+              · <.icon name="hero-arrow-uturn-right-micro" class="size-3 text-accent-red" />
+              Another flow failed
+            </span>
           </div>
         </div>
         <span class="text-xs font-mono text-muted-foreground shrink-0">
@@ -266,18 +237,6 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
                 class="text-2xs text-destructive-foreground bg-destructive/10 rounded px-2 py-1"
               >
                 {ne.error}
-              </div>
-              <div :if={ne.input} class="space-y-1">
-                <div class="flex items-center gap-1">
-                  <.icon name="hero-arrow-down-on-square-mini" class="size-2.5 text-accent-blue" />
-                  <span class="text-2xs text-muted-foreground font-medium">Input</span>
-                </div>
-                <.code_editor_field
-                  id={"exec-node-in-#{@execution.id}-#{ne.node_id}"}
-                  value={format_json(ne.input)}
-                  max_height="max-h-[120px]"
-                  class="w-full rounded"
-                />
               </div>
               <div :if={ne.output} class="space-y-1">
                 <div class="flex items-center gap-1">

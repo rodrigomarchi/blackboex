@@ -53,6 +53,9 @@ and register every public `phx-hook` name used by that layout before calling
 `new LiveSocket(...)`. Do not register hooks through `window.__hooks` or a
 conditional feature bundle.
 
+The socket sends the `timezone` of the browser. A LiveView reads it in `mount` with
+`BlackboexWeb.ViewerTimezone.get(socket)`, which is `"UTC"` before it connects.
+
 ## Hook Pattern
 
 Hooks should delegate meaningful decisions:

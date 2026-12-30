@@ -18,6 +18,7 @@ defmodule Blackboex.FlowExecutor do
     Runner
   }
 
+  alias Blackboex.Flows
   alias Blackboex.Flows.Flow
   alias Blackboex.ProjectEnvVars
   alias Blackboex.Repo
@@ -40,11 +41,11 @@ defmodule Blackboex.FlowExecutor do
   end
 
   @doc "Leaves a flow to run in the background."
-  @spec execute_async(Flow.t(), term()) ::
+  @spec execute_async(Flow.t(), term(), map()) ::
           {:ok, %{execution_id: Ecto.UUID.t()}} | {:error, term()}
-  def execute_async(%Flow{} = flow, input) do
+  def execute_async(%Flow{} = flow, input, origin \\ %{}) do
     Repo.transact(fn ->
-      with {:ok, execution} <- FlowExecutions.create_execution(flow, input),
+      with {:ok, execution} <- FlowExecutions.create_execution(flow, input, origin),
            {:ok, _job} <- FlowExecutionWorker.enqueue(execution.id),
            do: {:ok, %{execution_id: execution.id}}
     end)
@@ -130,8 +131,46 @@ defmodule Blackboex.FlowExecutor do
   end
 
   defp fail(execution, message) do
-    finish(execution, &FlowExecutions.fail_execution(&1, message))
+    finish(execution, fn execution ->
+      with {:ok, failed} <- FlowExecutions.fail_execution(execution, message),
+           {:ok, _run} <- run_error_flow(failed),
+           do: {:ok, failed}
+    end)
+
     FlowExecutions.cancel_children(execution.id, "the flow that started this one failed")
+  end
+
+  # An error flow that fails does not start another. A sub-flow makes the flow that called it
+  # fail, and that one starts its own
+  defp run_error_flow(%FlowExecution{parent_execution_id: nil, failed_execution_id: nil} = failed) do
+    flow = Flows.get_flow(failed.organization_id, failed.flow_id)
+
+    case Flows.error_flow(flow) do
+      nil ->
+        {:ok, nil}
+
+      error_flow ->
+        execute_async(error_flow, failure(failed, flow), %{failed_execution_id: failed.id})
+    end
+  end
+
+  defp run_error_flow(_failed), do: {:ok, nil}
+
+  defp failure(failed, flow) do
+    failed = FlowExecutions.load_plan(failed)
+    nodes = failed.definition["nodes"] || []
+    failed_node = Enum.find(failed.node_executions, &(&1.status == "failed"))
+    node = failed_node && Enum.find(nodes, &(&1["id"] == failed_node.node_id))
+
+    %{
+      flow_id: failed.flow_id,
+      flow_name: flow.name,
+      execution_id: failed.id,
+      error: failed.error,
+      node: node && %{id: node["id"], name: node["data"]["name"]},
+      input: failed.input,
+      failed_at: failed.finished_at
+    }
   end
 
   defp finish(execution, fun) do

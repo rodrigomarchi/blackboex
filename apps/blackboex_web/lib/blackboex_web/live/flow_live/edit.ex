@@ -20,6 +20,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   alias Blackboex.FlowExecutor.BlackboexFlow
   alias Blackboex.Flows
   alias Blackboex.Flows.SampleInput
+  alias Blackboex.FlowSchedules
   alias Blackboex.LLM
   alias Blackboex.Policy
   alias Blackboex.Projects
@@ -28,6 +29,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   alias BlackboexWeb.Helpers.AgentChat
 
   import BlackboexWeb.Components.Editor.ArtifactReviewBar
+  import BlackboexWeb.Components.FlowEditor.AutomationDrawer
   import BlackboexWeb.Components.FlowEditor.CanvasToolbar
   import BlackboexWeb.Components.FlowEditor.ExecutionsDrawer
   import BlackboexWeb.Components.FlowEditor.FlowChatDrawer
@@ -94,6 +96,9 @@ defmodule BlackboexWeb.FlowLive.Edit do
            running: false,
            run_task_ref: nil,
            drawer_expanded: false,
+           show_automation_drawer: false,
+           schedules: [],
+           project_path: flow_project_path(org, flow),
            show_executions_drawer: false,
            executions: [],
            selected_execution: nil,
@@ -125,6 +130,11 @@ defmodule BlackboexWeb.FlowLive.Edit do
       flow when flow.project_id == project.id -> flow
       _flow -> nil
     end
+  end
+
+  defp flow_project_path(org, flow) do
+    project = Projects.get_project(org.id, flow.project_id)
+    "/orgs/#{org.slug}/projects/#{project.slug}"
   end
 
   defp flow_index_path(%{organization: %{slug: org_slug}, project: %{slug: project_slug}})
@@ -672,7 +682,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
           {:noreply,
            socket
            |> assign(flow: updated_flow)
-           |> put_flash(:info, "Flow activated. Webhook is now live.")}
+           |> put_flash(:info, "Flow activated.")}
 
         {:error, reason} when is_binary(reason) ->
           {:noreply,
@@ -712,6 +722,31 @@ defmodule BlackboexWeb.FlowLive.Edit do
     end
   end
 
+  # ── Automation drawer ────────────────────────────────────────────────────
+
+  @impl true
+  def handle_event("open_automation_drawer", _params, socket) do
+    {:noreply,
+     socket
+     |> assign(
+       show_automation_drawer: true,
+       show_executions_drawer: false,
+       schedules: FlowSchedules.list_for_flow(socket.assigns.flow.id)
+     )}
+  end
+
+  @impl true
+  def handle_event("close_automation_drawer", _params, socket),
+    do: {:noreply, assign(socket, show_automation_drawer: false)}
+
+  @impl true
+  def handle_event("set_error_flow", %{"error_flow_id" => id}, socket) do
+    case Flows.set_error_flow(socket.assigns.flow, if(id != "", do: id)) do
+      {:ok, flow} -> {:noreply, assign(socket, flow: flow)}
+      {:error, _reason} -> {:noreply, put_flash(socket, :error, "Flow not found.")}
+    end
+  end
+
   # ── Executions Drawer ────────────────────────────────────────────────────
 
   @impl true
@@ -721,6 +756,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
     {:noreply,
      assign(socket,
        show_executions_drawer: true,
+       show_automation_drawer: false,
        executions: executions,
        selected_execution: nil,
        expanded_exec_node: nil
@@ -1318,6 +1354,14 @@ defmodule BlackboexWeb.FlowLive.Edit do
           state_variables={EditHelpers.get_state_variables(@flow, @selected_node)}
           org_flows={@org_flows}
           sub_flow_schema={@sub_flow_schema}
+        />
+
+        <.automation_drawer
+          show={@show_automation_drawer}
+          flow={@flow}
+          schedules={@schedules}
+          flows={@org_flows}
+          project_path={@project_path}
         />
 
         <%!-- Executions drawer (right of canvas) --%>

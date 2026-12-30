@@ -41,7 +41,7 @@ test.describe('@feature:flows Flows', () => {
 
     await editor.saveDefinition();
     await page.getByTestId('flow-action-activate').click();
-    await expect(page.getByText('Flow activated. Webhook is now live.')).toBeVisible();
+    await expect(page.getByText('Flow activated.')).toBeVisible();
 
     await editor.runFromDrawer({ name: 'Rodrigo' });
     await editor.expectExecutionStatus('completed');

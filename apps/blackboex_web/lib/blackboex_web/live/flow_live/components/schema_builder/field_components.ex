@@ -3,6 +3,7 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
 
   use BlackboexWeb, :html
 
+  import BlackboexWeb.Components.UI.Switch
   import BlackboexWeb.Components.UI.FieldLabel
   import BlackboexWeb.Components.UI.InlineInput
   import BlackboexWeb.Components.UI.InlineSelect
@@ -119,7 +120,7 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
           phx-value-schema-id={@schema_id}
           phx-value-path={@field_path}
           phx-value-prop="required"
-          phx-value-value={to_string(@field["required"] != true)}
+          value={to_string(@field["required"] != true)}
           title={
             if @field["required"],
               do: "Required (click to make optional)",
@@ -465,15 +466,14 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
         :if={@field["type"] == "boolean"}
         class="flex items-center gap-1 text-2xs text-muted-foreground mb-0"
       >
-        <.input
-          type="checkbox"
+        <.switch
           checked={@field["initial_value"] == true}
+          label="Initial value"
           phx-click="schema_update_field"
           phx-value-schema-id={@schema_id}
           phx-value-path={@path}
           phx-value-prop="initial_value"
-          phx-value-value={to_string(@field["initial_value"] != true)}
-          class="rounded border-muted-foreground size-3"
+          value={to_string(@field["initial_value"] != true)}
         /> {to_string(@field["initial_value"] || false)}
       </.field_label>
       <.inline_textarea

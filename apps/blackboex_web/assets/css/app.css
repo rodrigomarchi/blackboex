@@ -393,9 +393,9 @@
   --color-status-skipped-foreground: hsl(var(--status-skipped-foreground));
 
   /* ── Typography: sub-xs sizes ────────────────── */
-  --font-size-2xs: 0.625rem;
-  --font-size-2xs--line-height: 1rem;
-  --content-font-2xs: var(--font-size-2xs);
+  --text-2xs: 0.625rem;
+  --text-2xs--line-height: 1rem;
+  --content-font-2xs: var(--text-2xs);
   --content-font-xs: 0.75rem;
   --content-font-sm: 0.875rem;
   --content-font-code: 0.8125rem;
@@ -517,8 +517,17 @@
 
 .clickable-item {
   @apply rounded border p-1.5 cursor-pointer hover:bg-accent;
-  font-size: var(--font-size-2xs);
-  line-height: var(--font-size-2xs--line-height);
+  font-size: var(--text-2xs);
+  line-height: var(--text-2xs--line-height);
+}
+
+/* ── Something that never stops, in day_timeline ── */
+.timeline-band {
+  background: repeating-linear-gradient(
+    90deg,
+    currentColor 0 2px,
+    transparent 2px 5px
+  );
 }
 
 /* ── Timeline dots (chat/pipeline timeline) ────── */

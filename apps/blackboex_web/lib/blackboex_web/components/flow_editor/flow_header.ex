@@ -96,6 +96,14 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
         <.button
           variant="outline"
           size="sm"
+          phx-click="open_automation_drawer"
+          data-testid="flow-action-automation"
+        >
+          <.icon name="hero-calendar-days" class="mr-1.5 size-4 text-accent-cyan" /> Automation
+        </.button>
+        <.button
+          variant="outline"
+          size="sm"
           phx-click="open_executions_drawer"
           data-testid="flow-action-history"
         >

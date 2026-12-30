@@ -29,7 +29,6 @@ test.describe('@feature:flows Flows', () => {
     await editor.setTextProperty('description', 'Edited start description');
     await editor.setSelectProperty('execution_mode', 'sync');
     await editor.setTextProperty('timeout_ms', '45000');
-    await editor.setSelectProperty('trigger_type', 'manual');
 
     await editor.selectCanvasNode('elixir_code');
     await editor.setTextProperty('name', 'Edited Code');
@@ -105,7 +104,6 @@ test.describe('@feature:flows Flows', () => {
     await editor.setTextProperty('name', 'Edited Webhook Wait');
     await editor.setTextProperty('event_type', 'edited_approval');
     await editor.setTextProperty('timeout_ms', '7200000');
-    await editor.setTextProperty('resume_path', 'data.approved');
 
     await editor.selectCanvasNode('fail');
     await editor.setTextProperty('name', 'Edited Fail');
@@ -113,7 +111,7 @@ test.describe('@feature:flows Flows', () => {
     await editor.setCodeProperty('message', '"Edited failure for #{input["name"]}"');
     await editor.setSelectProperty('include_state', 'true');
 
-    await editor.selectCanvasNode('end', 'End (Approved)');
+    await editor.selectCanvasNode('end', 'End (Answered)');
     await editor.setTextProperty('name', 'Edited End');
     await editor.setSelectProperty('output_mode', 'accumulate');
 
@@ -125,7 +123,6 @@ test.describe('@feature:flows Flows', () => {
     expect(node(definition, 'start').data).toMatchObject({
       name: 'Edited Start',
       timeout_ms: 45000,
-      trigger_type: 'manual',
     });
     expect(node(definition, 'elixir_code').data).toMatchObject({
       name: 'Edited Code',
@@ -171,7 +168,6 @@ test.describe('@feature:flows Flows', () => {
       name: 'Edited Webhook Wait',
       event_type: 'edited_approval',
       timeout_ms: 7200000,
-      resume_path: 'data.approved',
     });
     expect(node(definition, 'fail').data).toMatchObject({
       name: 'Edited Fail',

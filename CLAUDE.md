@@ -232,7 +232,7 @@ Every schema that needs to be inserted in a test MUST use a fixture function —
 | `ProjectsFixtures` | `project_fixture/1`, `project_membership_fixture/1`, `create_project/1` | Project, ProjectMembership |
 | `ApisFixtures` | `api_fixture/1`, `api_key_fixture/2`, `invocation_log_fixture/1`, `metric_rollup_fixture/1`, `create_api/1`, `create_org_and_api/1` | Api, ApiKey, InvocationLog, MetricRollup |
 | `ApiFilesFixtures` | `api_file_fixture/1`, `default_files_fixture/2`, `source_files_with_helpers/0`, `latest_revision/1` | ApiFile, ApiFileRevision |
-| `FlowsFixtures` | `flow_fixture/1`, `flow_from_template_fixture/1`, `active_flow_fixture/1`, `linear_definition/2`, `set_definition!/2`, `create_flow/1`, `create_org_and_flow/1` | Flow |
+| `FlowsFixtures` | `flow_fixture/1`, `flow_from_template_fixture/1`, `active_flow_fixture/1`, `flow_schedule_fixture/1`, `linear_definition/2`, `set_definition!/2`, `create_flow/1`, `create_active_flow/1`, `create_org_and_flow/1` | Flow, FlowSchedule |
 | `FlowExecutionsFixtures` | `flow_execution_fixture/1`, `node_execution_fixture/1` | FlowExecution, NodeExecution |
 | `ProjectEnvVarsFixtures` | `project_env_var_fixture/1` | ProjectEnvVar |
 | `LlmIntegrationsFixtures` | `llm_integration_fixture/1` | LLM.Integrations.Integration |
@@ -280,6 +280,7 @@ Available named setups:
 - `:create_org_and_api` — creates org + API for existing user, returns `%{org, api}`
 - `:create_project` — creates project for existing user + org, returns `%{project}`; if only user in context, also creates org and returns `%{org, project}`
 - `:create_flow` — creates flow for existing user + org, returns `%{flow}`
+- `:create_active_flow` — creates an active flow for existing user + org, returns `%{flow}`
 - `:create_org_and_flow` — creates org + flow for existing user, returns `%{org, flow}`
 - `:create_page` — creates page for existing user + org (optionally uses `:project` from context), returns `%{page}`
 - `:create_page_tree` — creates root + 2 children + 1 grandchild pages for existing user + org + project, returns `%{root_page, child_1, child_2, grandchild}`
@@ -332,6 +333,7 @@ AGENTS.md                                          — Root: stack, structure, c
 │   ├── lib/blackboex/policy/AGENTS.md             — LetMe DSL, authorization
 │   ├── lib/blackboex/telemetry/AGENTS.md          — OpenTelemetry, events
 │   ├── lib/blackboex/testing/AGENTS.md            — TestRunner, validation
+│   ├── lib/blackboex/flow_schedules/AGENTS.md     — Flows that run by themselves: cadence, cron, time zones
 │   ├── lib/blackboex/flow_agent/AGENTS.md         — Flow AI agent (NL → JSON)
 │   ├── lib/blackboex/plans/AGENTS.md              — Plan before implementing: draft, approve, execute
 │   └── lib/blackboex/audit/AGENTS.md              — ExAudit, AuditLog

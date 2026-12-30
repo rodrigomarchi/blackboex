@@ -23,6 +23,7 @@ export function buildLiveSocket(LiveSocket, Socket, hooks, opts = {}) {
     longPollFallbackMs: 2500,
     params: opts.params || {
       _csrf_token: csrfToken(opts.document || document),
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     },
     hooks,
   });

@@ -68,7 +68,12 @@ defmodule BlackboexWeb.Hooks.AuthorizeEvents do
       |> Map.from_keys(:playground_update)
       |> Map.merge(%{"run" => :playground_execute, "new_playground" => :playground_create}),
     BlackboexWeb.FlowLive.Edit =>
-      Map.from_keys(@chat_events ++ ~w(save_definition execute_test_run), :flow_update)
+      Map.from_keys(
+        @chat_events ++ ~w(save_definition execute_test_run set_error_flow),
+        :flow_update
+      ),
+    BlackboexWeb.ScheduleLive.Index => Map.from_keys(~w(toggle run_now delete), :flow_update),
+    BlackboexWeb.ScheduleLive.Edit => %{"save" => :flow_update}
   }
 
   @spec on_mount(atom(), map(), map(), Phoenix.LiveView.Socket.t()) ::

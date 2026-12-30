@@ -76,14 +76,6 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           icon="hero-clock"
           icon_color="text-accent-orange"
         />
-        <.prop_select
-          label="Trigger Type"
-          field="trigger_type"
-          value={@data["trigger_type"] || "webhook"}
-          options={[{"Webhook", "webhook"}, {"Manual", "manual"}, {"Schedule", "schedule"}]}
-          icon="hero-signal"
-          icon_color="text-accent-emerald"
-        />
       </div>
 
       <div :if={@tab == "payload_schema"}>

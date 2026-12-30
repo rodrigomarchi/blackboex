@@ -56,7 +56,9 @@ defmodule Blackboex.TenancyTest do
     test "filters by project from a %Scope{}", %{user: user, org: org} do
       project = project_fixture(%{user: user, org: org})
       mine = api_fixture(%{user: user, org: org, project: project})
-      other = api_fixture(%{user: user, org: org})
+
+      other =
+        api_fixture(%{user: user, org: org, project: project_fixture(%{user: user, org: org})})
 
       scope = %Scope{project: project}
       ids = Api |> Tenancy.scope_project(scope) |> Repo.all() |> Enum.map(& &1.id)

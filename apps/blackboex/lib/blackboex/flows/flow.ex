@@ -28,6 +28,8 @@ defmodule Blackboex.Flows.Flow do
 
     belongs_to :organization, Blackboex.Organizations.Organization
     belongs_to :project, Blackboex.Projects.Project
+    # The flow that runs when this one fails
+    belongs_to :error_flow, __MODULE__
     belongs_to :user, Blackboex.Accounts.User, type: :id
 
     timestamps()

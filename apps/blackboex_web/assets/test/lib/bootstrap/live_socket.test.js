@@ -34,7 +34,10 @@ describe("live_socket", () => {
     expect(captured.path).toBe("/live");
     expect(captured.socket).toBe(FakeSocket);
     expect(captured.opts.longPollFallbackMs).toBe(2500);
-    expect(captured.opts.params).toEqual({ _csrf_token: "token-2" });
+    expect(captured.opts.params).toEqual({
+      _csrf_token: "token-2",
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
     expect(captured.opts.hooks).toBe(hooks);
   });
 });

@@ -22,7 +22,8 @@ defmodule BlackboexWeb.Components.UI.InlineInput do
   attr :class, :any, default: nil
 
   attr :rest, :global,
-    include: ~w(autocomplete disabled max maxlength min minlength pattern readonly required step)
+    include:
+      ~w(list autocomplete disabled max maxlength min minlength pattern readonly required step)
 
   @spec inline_input(map()) :: Phoenix.LiveView.Rendered.t()
   def inline_input(assigns) do

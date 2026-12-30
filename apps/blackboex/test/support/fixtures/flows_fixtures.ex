@@ -4,6 +4,7 @@ defmodule Blackboex.FlowsFixtures do
   """
 
   alias Blackboex.Flows
+  alias Blackboex.FlowSchedules
   alias Blackboex.Samples.FlowTemplates.Builder
 
   @doc """
@@ -73,8 +74,18 @@ defmodule Blackboex.FlowsFixtures do
     flow
   end
 
-  @doc "Creates a flow from a template and activates it, so that its webhook answers."
-  @spec active_flow_fixture(String.t()) :: Blackboex.Flows.Flow.t()
+  @doc """
+  Creates a flow and activates it, so that its webhook answers and its schedules run. Takes a
+  template id, or the options of `flow_fixture/1` for a flow with only a start and an end.
+  """
+  @spec active_flow_fixture(String.t() | map()) :: Blackboex.Flows.Flow.t()
+  def active_flow_fixture(%{} = attrs) do
+    {:ok, flow} =
+      attrs |> flow_fixture() |> set_definition!(linear_definition()) |> Flows.activate_flow()
+
+    flow
+  end
+
   def active_flow_fixture(template_id) do
     {:ok, flow} = Flows.activate_flow(flow_from_template_fixture(%{template_id: template_id}))
     flow
@@ -93,6 +104,14 @@ defmodule Blackboex.FlowsFixtures do
           do: Builder.node("n#{index + 1}", type, {index * 200, 0}, data)
 
     %{"version" => "1.0", "nodes" => nodes, "edges" => Builder.linear_edges(length(nodes))}
+  end
+
+  @doc "Schedules a flow. Options: `:flow`, `:cron` (every day), `:timezone`, `:input`, `:enabled`."
+  @spec flow_schedule_fixture(map()) :: Blackboex.FlowSchedules.FlowSchedule.t()
+  def flow_schedule_fixture(attrs \\ %{}) do
+    {flow, attrs} = Map.pop_lazy(attrs, :flow, &flow_fixture/0)
+    {:ok, schedule} = FlowSchedules.create(flow, Map.merge(%{cron: "@daily"}, attrs))
+    schedule
   end
 
   @doc "Saves a definition in a flow and returns the flow."
@@ -114,6 +133,15 @@ defmodule Blackboex.FlowsFixtures do
     flow = flow_fixture(%{user: user, org: org})
     %{flow: flow}
   end
+
+  @doc """
+  Named setup: creates an active flow, "Nightly report", for existing user + org in context.
+
+  Usage: `setup [:register_and_log_in_user, :create_org, :create_active_flow]`
+  """
+  @spec create_active_flow(map()) :: map()
+  def create_active_flow(%{user: user, org: org}),
+    do: %{flow: active_flow_fixture(%{user: user, org: org, name: "Nightly report"})}
 
   @doc """
   Named setup: creates org + flow for existing user in context.

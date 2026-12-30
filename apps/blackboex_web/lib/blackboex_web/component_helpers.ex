@@ -27,6 +27,22 @@ defmodule BlackboexWeb.ComponentHelpers do
     "end" => "bottom-0"
   }
 
+  # TwMerge only knows the sizes of Tailwind. It takes `text-2xs` for a color, and drops it when
+  # another color comes after. A length is what it takes for a size.
+  @own_size "text-2xs"
+  @known_size "text-[0.625rem]"
+
+  @doc "Joins classes. When two of them conflict, the last one stays. Components call `classes/1`."
+  @spec merge_classes(String.t() | list()) :: String.t()
+  def merge_classes(input) do
+    input
+    |> TwMerge.join()
+    |> String.replace(@own_size, @known_size)
+    |> List.wrap()
+    |> TwMerge.merge()
+    |> String.replace(@known_size, @own_size)
+  end
+
   @doc "Returns the classes that position floating content on `side`, aligned by `align`."
   @spec side_variant(String.t(), String.t()) :: String.t()
   def side_variant(side, align \\ "center") do

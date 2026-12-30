@@ -70,6 +70,19 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | Editor tab scroll wrapper | `<.editor_tab_panel>` | `shared/editor_tab_panel.ex` |
 | Form/modal button row | `<.form_actions>` | `shared/form_actions.ex` |
 | Horizontal list item row | `<.list_row>` | `shared/list_row.ex` |
+| On/off switch for something that changes at once, without a save button | `<.switch>` | `ui/switch.ex` |
+| Panel that opens beside the canvas of an editor, with a header and a body that scrolls | `<.drawer>` | `shared/drawer.ex` |
+| Tiles with an icon, to choose one of a few options that deserve a picture | `<.choice_tiles>` | `shared/choice_tiles.ex` |
+| A grid of small values that turn on and off, such as hours or days | `<.toggle_grid>` | `shared/toggle_grid.ex` |
+| Parts of a long form: the title at the left and the fields at the right | `<.form_section>`, `<.form_choice>` | `shared/form_section.ex` |
+| A short line of help, warning or error next to what it is about | `<.hint>` | `shared/hint.ex` |
+| A card that is a link: a picture, a title and a line that says what comes next | `<.link_tile>` | `shared/link_tile.ex` |
+| Chooses one item of a long list by its name | `<.item_picker>` | `shared/item_picker.ex` |
+| Hours of the day and days of the week at a glance | `<.clock_dial>`, `<.week_strip>` | `shared/clock_dial.ex` |
+| The next 24 hours, with a lane for each thing and a mark for each time something happens | `<.day_timeline>` | `shared/day_timeline.ex` |
+| The last results of something that repeats, one bar for each | `<.status_strip>` | `shared/status_strip.ex` |
+| A calendar of the next weeks with some days lit | `<.day_calendar>` | `shared/day_calendar.ex` |
+| What comes next, in order | `<.upcoming_list>` | `shared/upcoming_list.ex` |
 | Segmented mode toggle | `<.mode_toggle>` | `shared/mode_toggle.ex` |
 | Page content wrapper | `<.page>` / `<.page_section>` | `shared/page.ex` |
 | Flat internal panel | `<.panel>` | `shared/panel.ex` |
@@ -109,7 +122,7 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 `Icon`, `Button`, `Flash`/`flash_group`, `FormField` (`<.input>`), `Table`, `Header`, `Helpers`, `StatusHelpers`, `Logo`, `JS`
 
 **Explicit import required** (add to LiveView module):
-`Badge`, `Card`, `Modal`, `DropdownMenu`, `Tabs`, `Avatar`, `Separator`, `Label`, `Input` (raw), `Sheet`, `Sidebar`, `Tooltip`, `UI.Disclosure`, `Spinner`, `Skeleton`, `SectionHeading`, `FieldLabel`, `InlineInput`, `InlineSelect`, `InlineTextarea`, `StatusDot`, `UI.ActionRow`, `Shared.Breadcrumbs`, `Shared.CategoryPills`, `Shared.ChartGrid`, `Shared.Charts`, `Shared.CodeEditorField`, `Shared.DashboardHelpers`, `Shared.DashboardNav`, `Shared.DashboardPageHeader`, `Shared.DashboardSection`, `Shared.DescriptionList`, `Shared.EditorTabPanel`, `Shared.EmptyState`, `Shared.FormActions`, `Shared.IconBadge`, `Shared.InlineCode`, `Shared.ListRow`, `Shared.ModeToggle`, `Shared.Page`, `Shared.Panel`, `Shared.PeriodSelector`, `Shared.PlainKeyBanner`, `Shared.PlaygroundEditorField`, `Shared.ProgressBar`, `Shared.ProjectSwitcher`, `Shared.StatCard`, `Shared.StatChip`, `Shared.StatFigure`, `Shared.StatGrid`, `Shared.StatMini`, `Shared.TemplateGrid`, `Shared.TiptapEditorField`, `Shared.UnderlineTabs`
+`Badge`, `Card`, `Modal`, `DropdownMenu`, `Tabs`, `Avatar`, `Separator`, `Label`, `Input` (raw), `Sheet`, `Sidebar`, `Tooltip`, `UI.Disclosure`, `Spinner`, `Skeleton`, `SectionHeading`, `FieldLabel`, `InlineInput`, `InlineSelect`, `InlineTextarea`, `StatusDot`, `UI.ActionRow`, `UI.Switch`, `Shared.Drawer`, `Shared.ChoiceTiles`, `Shared.ToggleGrid`, `Shared.FormSection`, `Shared.Hint`, `Shared.LinkTile`, `Shared.ItemPicker`, `Shared.ClockDial`, `Shared.DayTimeline`, `Shared.StatusStrip`, `Shared.DayCalendar`, `Shared.UpcomingList`, `Shared.Breadcrumbs`, `Shared.CategoryPills`, `Shared.ChartGrid`, `Shared.Charts`, `Shared.CodeEditorField`, `Shared.DashboardHelpers`, `Shared.DashboardNav`, `Shared.DashboardPageHeader`, `Shared.DashboardSection`, `Shared.DescriptionList`, `Shared.EditorTabPanel`, `Shared.EmptyState`, `Shared.FormActions`, `Shared.IconBadge`, `Shared.InlineCode`, `Shared.ListRow`, `Shared.ModeToggle`, `Shared.Page`, `Shared.Panel`, `Shared.PeriodSelector`, `Shared.PlainKeyBanner`, `Shared.PlaygroundEditorField`, `Shared.ProgressBar`, `Shared.ProjectSwitcher`, `Shared.StatCard`, `Shared.StatChip`, `Shared.StatFigure`, `Shared.StatGrid`, `Shared.StatMini`, `Shared.TemplateGrid`, `Shared.TiptapEditorField`, `Shared.UnderlineTabs`
 
 All from `BlackboexWeb.Components.*`.
 
@@ -1050,6 +1063,224 @@ Markdown somewhere else.
 | `class` | string | `"chat-markdown text-xs leading-relaxed"` |
 
 ---
+
+#### `<.switch>`
+
+Module: `BlackboexWeb.Components.UI.Switch`
+
+On/off switch for something that changes at once, without a save button.
+Attrs (`*` required, `:` slot): `checked*`, `label*`, `class`, `rest`.
+
+```heex
+<div class="flex gap-4">
+  <.switch checked label="Pause" phx-click="toggle" />
+  <.switch checked={false} label="Resume" phx-click="toggle" />
+  <.switch checked disabled label="Locked" />
+</div>
+```
+
+#### `<.drawer>`
+
+Module: `BlackboexWeb.Components.Shared.Drawer`
+
+Panel that opens beside the canvas of an editor, with a header and a body that scrolls.
+Attrs (`*` required, `:` slot): `title*`, `icon`, `icon_class`, `icon_style`, `on_close*`, `on_back`, `on_expand`, `expanded`, `body_class`, `rest`, `:note`, `:inner_block*`.
+
+```heex
+<div class="flex h-72 justify-end">
+  <.drawer title="History" icon="hero-clock" on_close="close" on_expand="expand">
+    <p class="text-sm">Anything goes here.</p>
+  </.drawer>
+</div>
+```
+
+#### `<.choice_tiles>`
+
+Module: `BlackboexWeb.Components.Shared.ChoiceTiles`
+
+Tiles with an icon, to choose one of a few options that deserve a picture.
+Attrs (`*` required, `:` slot): `options*`, `selected*`, `event*`, `field*`, `label*`.
+
+```heex
+<.choice_tiles
+  options={[
+    {:hourly, "Hourly", "hero-clock"},
+    {:daily, "Daily", "hero-sun"},
+    {:weekly, "Weekly", "hero-calendar"}
+  ]}
+  selected={:daily}
+  event="change"
+  field="kind"
+  label="Repeat"
+/>
+```
+
+#### `<.toggle_grid>`
+
+Module: `BlackboexWeb.Components.Shared.ToggleGrid`
+
+A grid of small values that turn on and off, such as hours or days.
+Attrs (`*` required, `:` slot): `options*`, `selected*`, `event*`, `field*`, `cols`, `icon`, `icon_class`.
+
+```heex
+<.toggle_grid
+  options={[{1, "Mon"}, {2, "Tue"}, {3, "Wed"}, {4, "Thu"}, {5, "Fri"}, {6, "Sat"}, {0, "Sun"}]}
+  selected={[1, 3]}
+  event="change"
+  field="weekdays"
+  cols="7"
+/>
+```
+
+#### `<.form_section>`, `<.form_choice>`
+
+Module: `BlackboexWeb.Components.Shared.FormSection`
+
+Parts of a long form: the title at the left and the fields at the right.
+Attrs (`*` required, `:` slot): `title*`, `icon*`, `icon_class`, `:inner_block*`, `label*`, `:actions`.
+
+```heex
+<.panel variant="divided" padding="none">
+  <.form_section title="Time zone" icon="hero-globe-alt" icon_class="text-accent-sky">
+    <.form_choice label="Where">
+      <.inline_input name="timezone" value="Europe/Lisbon" />
+    </.form_choice>
+  </.form_section>
+  <.form_section title="Notes" icon="hero-pencil">
+    <.inline_input name="notes" value="" placeholder="Anything" />
+  </.form_section>
+</.panel>
+```
+
+#### `<.hint>`
+
+Module: `BlackboexWeb.Components.Shared.Hint`
+
+A short line of help, warning or error next to what it is about.
+Attrs (`*` required, `:` slot): `tone`, `icon`, `class`, `rest`, `:inner_block*`.
+
+```heex
+<div class="space-y-2">
+  <.hint>The time follows daylight saving.</.hint>
+  <.hint icon="hero-globe-alt-mini">Lisbon</.hint>
+  <.hint tone="warning">Months without that day are skipped.</.hint>
+  <.hint tone="error">Choose a time zone of the list.</.hint>
+</div>
+```
+
+#### `<.link_tile>`
+
+Module: `BlackboexWeb.Components.Shared.LinkTile`
+
+A card that is a link: a picture, a title and a line that says what comes next.
+Attrs (`*` required, `:` slot): `navigate*`, `title*`, `description`, `dashed`, `rest`, `:media*`.
+
+```heex
+<div class="grid gap-3 sm:grid-cols-2">
+  <.link_tile navigate="/showcase" title="Every morning" description="A report at 09:00">
+    <:media><.icon_badge icon="hero-sun" color="accent-amber" size="md" /></:media>
+  </.link_tile>
+  <.link_tile navigate="/showcase" title="Add a schedule" dashed>
+    <:media><.icon_badge icon="hero-plus" size="md" /></:media>
+  </.link_tile>
+</div>
+```
+
+#### `<.item_picker>`
+
+Module: `BlackboexWeb.Components.Shared.ItemPicker`
+
+Chooses one item of a long list by its name.
+Attrs (`*` required, `:` slot): `id*`, `items*`, `selected`, `search`, `placeholder`, `icon*`, `color`, `locked`, `on_search`, `on_pick`, `on_change`.
+
+```heex
+<.item_picker
+  id="picker-list"
+  items={[
+    %{id: "1", name: "Lead Scoring", description: "Scores a contact"},
+    %{id: "2", name: "Data Pipeline", description: "Moves data each night"}
+  ]}
+  placeholder="Search flows"
+  icon="hero-arrow-path"
+  color="accent-violet"
+/>
+```
+
+#### `<.clock_dial>`, `<.week_strip>`
+
+Module: `BlackboexWeb.Components.Shared.ClockDial`
+
+Hours of the day and days of the week at a glance.
+Attrs (`*` required, `:` slot): `hours*`, `icon*`, `class`, `days*`.
+
+```heex
+<div class="flex gap-6">
+  <.clock_dial hours={[9]} icon="hero-sun" />
+  <.clock_dial hours={Enum.to_list(9..17)} icon="hero-calendar" class="text-accent-cyan" />
+  <.clock_dial hours={[8, 20]} icon="hero-clock" class="text-muted-foreground" />
+</div>
+```
+
+#### `<.day_timeline>`
+
+Module: `BlackboexWeb.Components.Shared.DayTimeline`
+
+The next 24 hours, with a lane for each thing and a mark for each time something happens.
+Attrs (`*` required, `:` slot): `lanes*`, `now*`, `local_now*`, `icon*`, `icon_class`, `class`.
+
+```heex
+<.day_timeline
+  now={~U[2026-01-05 12:00:00Z]}
+  local_now={~N[2026-01-05 09:00:00]}
+  icon="hero-arrow-path-micro"
+  class="text-accent-cyan"
+  lanes={[
+    %{name: "Every 5 minutes", marks: [], full: true},
+    %{name: "Backup", marks: [{~U[2026-01-06 05:30:00Z], "02:30"}], full: false}
+  ]}
+/>
+```
+
+#### `<.status_strip>`
+
+Module: `BlackboexWeb.Components.Shared.StatusStrip`
+
+The last results of something that repeats, one bar for each.
+Attrs (`*` required, `:` slot): `items*`, `size`.
+
+```heex
+<.status_strip items={[
+  %{status: "completed", title: "Completed · Jan 4, 09:00", path: "/showcase"},
+  %{status: "failed", title: "Failed · Jan 5, 09:00", path: "/showcase"},
+  %{status: "completed", title: "Completed · Jan 6, 09:00", path: "/showcase"}
+]} />
+```
+
+#### `<.day_calendar>`
+
+Module: `BlackboexWeb.Components.Shared.DayCalendar`
+
+A calendar of the next weeks with some days lit.
+Attrs (`*` required, `:` slot): `today*`, `lit*`, `weeks`, `class`.
+
+```heex
+<div class="max-w-xs">
+  <.day_calendar today={~D[2026-01-06]} lit={&(Date.day_of_week(&1) == 1)} class="text-accent-cyan" />
+</div>
+```
+
+#### `<.upcoming_list>`
+
+Module: `BlackboexWeb.Components.Shared.UpcomingList`
+
+What comes next, in order.
+Attrs (`*` required, `:` slot): `items*`, `class`.
+
+```heex
+<div class="max-w-xs">
+  <.upcoming_list items={[{"Today, 18:00", "in 2 h"}, {"Tomorrow, 09:00", "in 17 h"}]} />
+</div>
+```
 
 #### `<.mode_toggle>`
 

@@ -88,4 +88,11 @@ defmodule BlackboexWeb.ComponentHelpersTest do
   end
 
   defp shout(assigns), do: ~H"<b>{@text}</b>"
+
+  test "merge_classes/1 knows the smallest size of text" do
+    assert merge_classes(["text-xs font-bold", "text-2xs text-success"]) ==
+             "font-bold text-2xs text-success"
+
+    assert merge_classes(["text-2xs", nil, false, ["text-sm"]]) == "text-sm"
+  end
 end

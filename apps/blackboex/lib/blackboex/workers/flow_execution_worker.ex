@@ -4,7 +4,8 @@ defmodule Blackboex.Workers.FlowExecutionWorker do
 
   - with an `execution_id`: runs that execution
   - with a `timed_out_node` too: the event did not arrive in time, so the flow continues
-  - with no args, each minute: continues the executions that a deploy or a crash interrupted
+  - with no args, each minute: continues the executions that a deploy or a crash interrupted,
+    and starts the flows whose scheduled time arrived
   """
 
   # A job that runs does not count: after a crash it stays in this state for an hour
@@ -16,6 +17,7 @@ defmodule Blackboex.Workers.FlowExecutionWorker do
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutions.NodeExecution
   alias Blackboex.FlowExecutor
+  alias Blackboex.FlowSchedules
 
   @spec enqueue(Ecto.UUID.t()) :: {:ok, Oban.Job.t()} | {:error, Ecto.Changeset.t()}
   def enqueue(execution_id), do: %{execution_id: execution_id} |> new() |> Oban.insert()
@@ -37,7 +39,11 @@ defmodule Blackboex.Workers.FlowExecutionWorker do
   end
 
   def perform(%Oban.Job{args: %{"execution_id" => id}}), do: execute(id)
-  def perform(%Oban.Job{args: args}) when args == %{}, do: FlowExecutor.recover_interrupted()
+
+  def perform(%Oban.Job{args: args}) when args == %{} do
+    :ok = FlowExecutor.recover_interrupted()
+    FlowSchedules.run_due()
+  end
 
   # A flow that failed is not a job to try again
   defp execute(id) do

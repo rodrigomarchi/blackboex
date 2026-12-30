@@ -31,7 +31,6 @@ defmodule BlackboexWeb.Components.TypographyContractTest do
                            )
 
   @allowed_hardcoded_css [
-    {"apps/blackboex_web/assets/css/app.css", ~r/--font-size-/},
     {"apps/blackboex_web/assets/css/app.css", ~r/--content-font-/}
   ]
 

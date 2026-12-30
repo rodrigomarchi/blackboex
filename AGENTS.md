@@ -76,6 +76,7 @@ scripts/              — CI and deploy scripts
 - `apps/blackboex/lib/blackboex/flow_agent/AGENTS.md` — AI chat agent for Flows (facade, DefinitionPipeline, Prompts)
 - `apps/blackboex/lib/blackboex/flow_executor/AGENTS.md` — Parses, validates and runs flow definitions, and continues the ones that stopped
 - `apps/blackboex/lib/blackboex/eval/AGENTS.md` — Deterministic regression checks for the agent harness (`mix blackboex.eval`)
+- `apps/blackboex/lib/blackboex/flow_schedules/AGENTS.md` — Flows that run by themselves: cadence, cron, time zones, missed runs
 - `apps/blackboex/lib/blackboex/flow_executions/AGENTS.md` — FlowExecution + NodeExecution schemas, status state machine, execution lifecycle API
 - `apps/blackboex/lib/blackboex/project_env_vars/AGENTS.md` — Project-scoped env vars and LLM integration keys (replaces FlowSecrets)
 - `apps/blackboex/lib/blackboex/projects/AGENTS.md` — Project grouping within orgs, ProjectMembership roles, access rules

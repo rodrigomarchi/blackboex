@@ -5,6 +5,8 @@ defmodule Blackboex.FlowExecutions.FlowExecution do
   - `definition` is the flow as it was when the execution started. It is not loaded by default.
   - `lease_until`: while it is in the future, one process is running the execution.
   - `recoveries` counts the times that process died and another one had to continue.
+  - `schedule_id` is the schedule that started it.
+  - `failed_execution_id` is the execution whose failure started this one.
   - `parent_execution_id` and `parent_node_id` are the sub-flow node that started it.
   """
 
@@ -35,6 +37,8 @@ defmodule Blackboex.FlowExecutions.FlowExecution do
     belongs_to :organization, Blackboex.Organizations.Organization
     belongs_to :project, Blackboex.Projects.Project
     belongs_to :parent_execution, __MODULE__
+    belongs_to :failed_execution, __MODULE__
+    belongs_to :schedule, Blackboex.FlowSchedules.FlowSchedule
 
     has_many :node_executions, Blackboex.FlowExecutions.NodeExecution
 
@@ -56,6 +60,8 @@ defmodule Blackboex.FlowExecutions.FlowExecution do
       :definition,
       :parent_execution_id,
       :parent_node_id,
+      :failed_execution_id,
+      :schedule_id,
       :wait_event_type,
       :started_at,
       :finished_at,

@@ -23,7 +23,7 @@ FlowExecutor (facade)
 | Function | Purpose |
 |----------|---------|
 | `execute_sync(flow, input)` | Creates an execution and runs it |
-| `execute_async(flow, input)` | Creates an execution and leaves it to `FlowExecutionWorker` |
+| `execute_async(flow, input, origin)` | Creates an execution and leaves it to `FlowExecutionWorker`. `origin` says what started it: `:schedule_id` or `:failed_execution_id` |
 | `execute(execution_id)` | Runs what is missing of an execution. The only way anything runs |
 | `resume(execution_id, event_type, payload)` | Answers the node that waits, also in a sub-flow, and continues |
 | `recover_interrupted()` | Enqueues the executions whose process died |
@@ -31,6 +31,13 @@ FlowExecutor (facade)
 All but `execute_async` and `recover_interrupted` return an outcome: `{:ok, %{output: _}}`,
 `{:ok, %{halted: true, event_type: _}}`, `{:ok, %{running: true}}` or `{:error, %{error: _}}`.
 `resume/3` can also return `{:error, :not_waiting}`.
+
+## Error flow
+
+When an execution fails and its flow has an `error_flow`, that flow starts in the same transaction
+as the failure. It gets `flow_id`, `flow_name`, `execution_id`, `error`, `node` (`id` and `name`),
+`input` and `failed_at`. A sub-flow only fails its parent, and an error flow that fails does not
+start another one, so there are no loops.
 
 ## How a flow continues
 

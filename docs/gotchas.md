@@ -93,6 +93,7 @@ Problems already hit in this codebase, organized by category.
 | 4 | **Timeout/heap from user input** — no upper cap | Apply: `min(user_value, @hard_cap)` on every limit |
 | 5 | **Dynamic modules lost on restart** — Registry has no persistence | Registry reloads from DB on init; DynamicApiRouter has compile fallback |
 | 6 | **Esbuild umbrella imports** — relative paths fail | Use NODE_PATH for cross-app imports |
+| 7 | **`phx-value-value` never arrives** — LiveView replaces `value` with the attribute `value` of a button or input | Give the button `value={...}` |
 
 ## Umbrella/Project
 

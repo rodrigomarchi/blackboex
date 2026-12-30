@@ -173,6 +173,9 @@ defmodule BlackboexWeb.Router do
       live "/apis/new", ApiLive.New, :new
       live "/apis/:api_slug", ApiLive.Show, :show
       live "/flows", FlowLive.Index, :index
+      live "/schedules", ScheduleLive.Index, :index
+      live "/schedules/new", ScheduleLive.Edit, :new
+      live "/schedules/:id/edit", ScheduleLive.Edit, :edit
       live "/pages", PageLive.Index, :index
       live "/playgrounds", PlaygroundLive.Index, :index
       live "/api-keys", ProjectLive.ApiKeys, :index

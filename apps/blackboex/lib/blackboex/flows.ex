@@ -87,6 +87,21 @@ defmodule Blackboex.Flows do
     end
   end
 
+  @doc "Chooses the flow that runs when this one fails. `nil` for none."
+  @spec set_error_flow(Flow.t(), Ecto.UUID.t() | nil) ::
+          {:ok, Flow.t()} | {:error, Ecto.Changeset.t() | :not_found}
+  def set_error_flow(%Flow{id: id}, id), do: {:error, :not_found}
+
+  def set_error_flow(%Flow{} = flow, error_flow_id) do
+    if error_flow_id == nil or get_flow(flow.organization_id, error_flow_id),
+      do: flow |> Ecto.Changeset.change(error_flow_id: error_flow_id) |> Repo.update(),
+      else: {:error, :not_found}
+  end
+
+  @spec error_flow(Flow.t()) :: Flow.t() | nil
+  def error_flow(%Flow{error_flow_id: nil}), do: nil
+  def error_flow(%Flow{} = flow), do: get_flow(flow.organization_id, flow.error_flow_id)
+
   @spec update_definition(Flow.t(), map()) :: {:ok, Flow.t()} | {:error, Ecto.Changeset.t()}
   def update_definition(%Flow{} = flow, definition) do
     flow

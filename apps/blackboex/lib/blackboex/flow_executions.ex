@@ -13,22 +13,23 @@ defmodule Blackboex.FlowExecutions do
 
   # ── FlowExecution ─────────────────────────────────────────
 
-  @doc "`parent` is `%{parent_execution_id: _, parent_node_id: _}` when a sub-flow node starts it."
+  @doc """
+  `origin` says which execution started it: `%{parent_execution_id: _, parent_node_id: _}` for a
+  sub-flow, `%{failed_execution_id: _}` for an error flow, `%{schedule_id: _}` for a schedule.
+  """
   @spec create_execution(Blackboex.Flows.Flow.t(), term(), map()) ::
           {:ok, FlowExecution.t()} | {:error, Ecto.Changeset.t()}
-  def create_execution(flow, input \\ %{}, parent \\ %{}) do
-    %FlowExecution{}
-    |> FlowExecution.changeset(%{
+  def create_execution(flow, input \\ %{}, origin \\ %{}) do
+    attrs = %{
       flow_id: flow.id,
       organization_id: flow.organization_id,
       project_id: flow.project_id,
       definition: flow.definition,
       input: input,
-      status: "pending",
-      parent_execution_id: parent[:parent_execution_id],
-      parent_node_id: parent[:parent_node_id]
-    })
-    |> Repo.insert()
+      status: "pending"
+    }
+
+    %FlowExecution{} |> FlowExecution.changeset(Map.merge(attrs, origin)) |> Repo.insert()
   end
 
   # ── Lifecycle ─────────────────────────────────────────────

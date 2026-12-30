@@ -491,6 +491,15 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
             myself={@myself}
           />
         </li>
+        <li>
+          <.project_action_link
+            icon="hero-calendar-days-micro"
+            icon_class="text-accent-cyan"
+            label="Schedules"
+            url={project_action_url(@current_scope, @project, "schedules")}
+            current_path={@current_path}
+          />
+        </li>
       </ul>
     </div>
     """
@@ -1133,6 +1142,7 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
   defp type_color(_), do: "text-muted-foreground"
 
   attr :icon, :string, required: true
+  attr :icon_class, :string, default: nil
   attr :label, :string, required: true
   attr :url, :string, required: true
   attr :current_path, :string, required: true
@@ -1152,7 +1162,7 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
       ]}
       aria-current={if @is_active, do: "page", else: nil}
     >
-      <.icon name={@icon} class="size-3 shrink-0" />
+      <.icon name={@icon} class={["size-3 shrink-0", @icon_class]} />
       <span class="truncate">{@label}</span>
     </.link>
     """

@@ -23,6 +23,8 @@ Ecto schema representing a single flow run.
 | `definition` | `map` | The flow as it was when the execution started. Not loaded by default |
 | `lease_until` | `utc_datetime_usec` | One process runs the execution until then |
 | `recoveries` | `integer` | Times another process had to continue it |
+| `schedule_id` | FK | The schedule that started it |
+| `failed_execution_id` | FK | The execution whose failure started this one |
 | `parent_execution_id` / `parent_node_id` | FK / `string` | The sub-flow node that started it |
 | `wait_event_type` | `string` | Event type the execution is waiting for (halted only) |
 | `started_at` | `utc_datetime_usec` | Set when status transitions to `running` |
@@ -92,7 +94,7 @@ skipped   (branch not taken)
 
 | Function | Signature | Returns | Description |
 |----------|-----------|---------|-------------|
-| `create_execution/3` | `(Flow.t(), input, parent)` | `{:ok, FlowExecution.t()}` | Creates a `pending` execution for the given flow and input |
+| `create_execution/3` | `(Flow.t(), input, origin)` | `{:ok, FlowExecution.t()}` | Creates a `pending` execution for the given flow and input |
 | `get_execution/1` | `(id)` | `FlowExecution.t() \| nil` | Loads by ID with node_executions preloaded |
 | `get_execution_for_org/2` | `(org_id, id)` | `FlowExecution.t() \| nil` | Org-scoped fetch (use this from web layer) |
 | `get_execution_for_flow/2` | `(flow_id, id)` | `FlowExecution.t() \| nil` | Flow-scoped fetch for public status URLs |

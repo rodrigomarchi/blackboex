@@ -20,6 +20,8 @@ Facade: `Blackboex.Flows` (`flows.ex`). All web/worker code calls through this f
 
 | Function | Purpose |
 |----------|---------|
+| `set_error_flow(flow, id)` | Chooses the flow of the same project that runs when this one fails. `nil` for none |
+| `error_flow(flow)` | That flow, or `nil` |
 | `create_flow(attrs)` | Create a new flow |
 | `list_flows(org_id)` | List all flows for an org, ordered by inserted_at DESC |
 | `list_flows(org_id, opts)` | List with search filter |

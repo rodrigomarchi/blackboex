@@ -476,7 +476,7 @@ end
 | `TableLive.Edit` | app | Creates a table or changes its columns, with a preview. The columns live in `params` as a list, and each event changes that list. | `validate`, `add_column`, `remove_column`, `move_column`, `save` |
 | `TableLive.Show` | app | The rows: search, conditions, order, pages and a drawer (a row, a CSV file, how to use it). All of it is in the URL. Refreshes each 15 s. | `search`, `filter`, `add_filter`, `remove_filter`, `change_row`, `save_row`, `delete_row`, `import` |
 | `FlowLive.Index` | app | Lists flows. Create modal with templates or blank. | `search`, `delete`, `create_flow`, `select_template` |
-| `FlowLive.Edit` | editor | Drawflow canvas: node drawer, agent chat with draft review, test runs, execution history, automation (schedules and error flow), activate/deactivate. `FlowLive.Debug` handles running again, the test of a step, versions and the review of a proposal. | `save_definition`, `send_chat`, `accept_proposal`, `reject_proposal`, `execute_test_run`, `activate_flow`, `deactivate_flow`, `set_error_flow`, `fix_with_ai`; in `Debug`: `run_again`, `run_step_test`, `restore_version`, `test_fix`, `allow_call` |
+| `FlowLive.Edit` | editor | Drawflow canvas: node drawer, agent chat with draft review, test runs, execution history (`?history=<filter>&page=<n>`, and `?execution=<id>` for one), automation (schedules and error flow), activate/deactivate. `FlowLive.Debug` handles running again, the test of a step, versions and the review of a proposal. | `save_definition`, `send_chat`, `accept_proposal`, `reject_proposal`, `execute_test_run`, `activate_flow`, `deactivate_flow`, `set_error_flow`, `fix_with_ai`; in `Debug`: `run_again`, `run_step_test`, `restore_version`, `test_fix`, `allow_call` |
 | `PageLive.Index` | app | Redirects to the first page, creating one when there is none. | — |
 | `PageLive.Show` | app | A page of the guide: text, titles, the pages below, previous and next. | `copy` |
 | `PageLive.Edit` | editor | Tiptap page editor with agent chat and draft review. A page of the guide goes to `PageLive.Show`. | `update_content`, `save_title`, `toggle_status`, `send_chat`, `accept_proposal`, `reject_proposal` |
@@ -491,7 +491,7 @@ end
 | `ProjectLive.Index` | app | Lists all projects for the current organization. Row-click navigates to the project dashboard. Links to `ProjectLive.New`. Key assigns: `projects`, `org`. | — |
 | `ProjectLive.New` | app | Create a new project (name → auto-slug). On success navigates to the project dashboard. Key assigns: `form`. | `create` |
 | `ProjectMemberLive.Index` | app | Project member management. Shows two sections: explicit (direct) members with inline role editor, and implicit members (org owners/admins with automatic access). Project admins can add eligible org members, change roles (`admin`/`editor`/`viewer`), and remove direct members. Key assigns: `explicit_members`, `implicit_members`, `eligible_members`, `is_admin`, `project`, `org`. | `add_member`, `update_role`, `remove_member` |
-| `ProjectSettingsLive` | app | Project home and settings. Dashboard sub-tabs render `DashboardLive.Content`; General renames the project and edits its description (slug is read-only). | `validate`, `save` |
+| `ProjectSettingsLive` | app | Project home and settings. Dashboard sub-tabs render `DashboardLive.Content`; General has the name, the description and for how long the project keeps its history (slug is read-only). | `validate`, `choose`, `save` |
 ---
 
 ## Template Helper Functions

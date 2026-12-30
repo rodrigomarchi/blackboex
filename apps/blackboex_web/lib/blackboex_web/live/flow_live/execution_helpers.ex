@@ -28,9 +28,16 @@ defmodule BlackboexWeb.FlowLive.ExecutionHelpers do
   @spec status_icon(String.t()) :: String.t()
   def status_icon("completed"), do: "hero-check-circle-mini"
   def status_icon("failed"), do: "hero-x-circle-mini"
+  def status_icon("pending"), do: "hero-arrow-path-mini"
   def status_icon("running"), do: "hero-arrow-path-mini"
   def status_icon("halted"), do: "hero-pause-circle-mini"
   def status_icon(_), do: "hero-question-mark-circle-mini"
+
+  @doc "The status in words, the same ones of the filters of the history."
+  @spec status_label(String.t()) :: String.t()
+  def status_label("halted"), do: "Waiting"
+  def status_label("pending"), do: "Starting"
+  def status_label(status), do: String.capitalize(status)
 
   # ── Formatting helpers ────────────────────────────────────────────────
 

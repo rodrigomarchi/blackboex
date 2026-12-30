@@ -12,6 +12,8 @@ defmodule Blackboex.FlowExecutions do
   alias Blackboex.FlowExecutions.NodeSteps
   alias Blackboex.Repo
 
+  @page_size 25
+
   # ── FlowExecution ─────────────────────────────────────────
 
   @doc """
@@ -76,10 +78,34 @@ defmodule Blackboex.FlowExecutions do
     |> Repo.one()
   end
 
-  @spec list_executions_for_flow(Ecto.UUID.t()) :: [FlowExecution.t()]
-  def list_executions_for_flow(flow_id) do
-    flow_id |> FlowExecutionQueries.list_for_flow() |> Repo.all()
+  @doc "A page of the history of a flow, the last ones first. The filters are in `history_filters/0`."
+  @spec list_executions_for_flow(Ecto.UUID.t(), String.t(), pos_integer()) :: [FlowExecution.t()]
+  def list_executions_for_flow(flow_id, filter \\ "all", page \\ 1) do
+    flow_id
+    |> FlowExecutionQueries.list_for_flow()
+    |> FlowExecutionQueries.filtered(filter)
+    |> FlowExecutionQueries.page(page, @page_size)
+    |> Repo.all()
   end
+
+  @spec history_filters() :: [String.t()]
+  def history_filters, do: ["all" | Map.keys(FlowExecutionQueries.filters())]
+
+  @doc "How many executions a flow has in each filter of its history."
+  @spec count_executions_for_flow(Ecto.UUID.t()) :: %{String.t() => non_neg_integer()}
+  def count_executions_for_flow(flow_id) do
+    counts = flow_id |> FlowExecutionQueries.count_by_status() |> Repo.all() |> Map.new()
+
+    FlowExecutionQueries.filters()
+    |> Map.new(fn {filter, statuses} ->
+      {filter, statuses |> Enum.map(&Map.get(counts, &1, 0)) |> Enum.sum()}
+    end)
+    |> Map.put("all", counts |> Map.values() |> Enum.sum())
+  end
+
+  @doc "How many pages a history with `count` executions has."
+  @spec pages(non_neg_integer()) :: pos_integer()
+  def pages(count), do: max(ceil(count / @page_size), 1)
 
   @doc "The last 20 executions that can give a node its data: the ones where `previous_id` completed."
   @spec list_executions_with_result(Ecto.UUID.t(), String.t() | nil) :: [FlowExecution.t()]

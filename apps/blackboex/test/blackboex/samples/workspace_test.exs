@@ -150,7 +150,7 @@ defmodule Blackboex.Samples.WorkspaceTest do
     setup do
       org = org_fixture(%{user: user_fixture(), materialize_samples: true})
       project = Projects.get_default_project(org.id)
-      {:ok, project} = Projects.update_project(project, %{sample_manifest_version: "old"})
+      project = project |> Ecto.Changeset.change(sample_manifest_version: "old") |> Repo.update!()
       %{project: project}
     end
 

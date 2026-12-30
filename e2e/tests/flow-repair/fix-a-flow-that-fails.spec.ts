@@ -103,7 +103,7 @@ test.describe('@feature:flow-repair Flow repair', () => {
       await shot('5-run-again');
       await page.getByTestId('flow-rerun-confirm').click();
       await expect(history.locator('[data-role="execution-source"]')).toBeVisible();
-      await editor.expectExecutionStatus('completed');
+      await editor.expectExecutionStatus('Completed');
       await expect(history.locator('[data-role="reused"]')).toHaveCount(4);
       await page.waitForTimeout(400);
       await shot('6-worked');

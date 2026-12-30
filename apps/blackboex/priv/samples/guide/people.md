@@ -34,3 +34,11 @@ The two roles add up: a `member` of the organization can already create and chan
 ## Settings
 
 The [settings of the project]({{screen:/settings/general}}) have its name, its people, API keys, env vars and AI providers, and the numbers of its APIs, flows and AI calls.
+
+### For how long the history stays
+
+A project keeps the runs of its flows, the calls of its APIs and the runs of the AI agents for **90 days** after they end. In **History**, in the same settings, choose from 30 days to a year, or to keep everything. The screen says how much a shorter time deletes, before you save.
+
+What still runs, or waits for a person, is never deleted. The rows of the [tables]({{page:tables}}) stay for as long as you want.
+
+This project of examples keeps everything.

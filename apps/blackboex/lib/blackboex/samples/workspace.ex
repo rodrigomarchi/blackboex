@@ -152,6 +152,7 @@ defmodule Blackboex.Samples.Workspace do
       description: "Initial project with official Blackboex examples.",
       organization_id: org.id,
       sample_workspace: true,
+      history_days: nil,
       sample_manifest_version: Manifest.version(),
       sample_synced_at: DateTime.utc_now()
     })
@@ -238,7 +239,7 @@ defmodule Blackboex.Samples.Workspace do
 
   defp mark_synced!(project) do
     project
-    |> Project.update_changeset(%{
+    |> Project.changeset(%{
       sample_workspace: true,
       sample_manifest_version: Manifest.version(),
       sample_synced_at: DateTime.utc_now()

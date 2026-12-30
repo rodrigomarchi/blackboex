@@ -31,7 +31,7 @@ A flow without AI also works: it can read `message` and look in a table.
 
 ## Read the conversations
 
-The tab **Conversations** has all of them, with each message and its reply.
+The tab **Conversations** has all of them, with each message and its reply. They stay for as long as [the history of the project]({{page:people}}).
 
 > [!IMPORTANT]
 > Anyone can write in a public chat, also to try to trick the AI. Give it [only the tools and the actions]({{page:flow_ai}}) that it needs. To look for an order, it only needs to find.

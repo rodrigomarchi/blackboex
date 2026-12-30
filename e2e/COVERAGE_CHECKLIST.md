@@ -91,6 +91,7 @@ Weak assertions to avoid:
   - [x] Invoke the generated endpoint from the Run tab and verify JSON output.
 
 - [x] `@feature:flows`
+  - [x] The history filters by status, has pages, and the project chooses for how long to keep it.
   - [x] Create a blank flow from scratch.
   - [x] Drag nodes from palette and connect them on the canvas.
   - [x] Create a flow from a template.

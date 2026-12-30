@@ -47,7 +47,7 @@ test.describe('@feature:flows Flows', () => {
     await editor.openHistory();
     await editor.selectFirstExecution();
 
-    await editor.expectExecutionStatus('halted');
+    await editor.expectExecutionStatus('Waiting');
     await editor.expectTimelineNodes([
       'Start',
       'Prepare Greeting',

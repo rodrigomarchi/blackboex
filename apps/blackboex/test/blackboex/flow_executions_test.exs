@@ -57,6 +57,53 @@ defmodule Blackboex.FlowExecutionsTest do
     end
   end
 
+  describe "the history of a flow" do
+    setup %{flow: flow} do
+      for {status, n} <- Enum.with_index(~w(completed failed halted pending running completed)) do
+        flow_execution_fixture(%{flow: flow})
+        |> Ecto.Changeset.change(
+          status: status,
+          inserted_at: DateTime.add(DateTime.utc_now(), -n, :minute)
+        )
+        |> Repo.update!()
+      end
+
+      :ok
+    end
+
+    test "has a filter by status, and the last ones come first", %{flow: flow} do
+      statuses = fn filter ->
+        flow.id |> FlowExecutions.list_executions_for_flow(filter) |> Enum.map(& &1.status)
+      end
+
+      assert statuses.("all") == ~w(completed failed halted pending running completed)
+      assert statuses.("completed") == ~w(completed completed)
+      assert statuses.("failed") == ~w(failed)
+      assert statuses.("waiting") == ~w(halted)
+      assert statuses.("running") == ~w(pending running)
+    end
+
+    test "counts each filter", %{flow: flow} do
+      assert FlowExecutions.count_executions_for_flow(flow.id) == %{
+               "all" => 6,
+               "completed" => 2,
+               "failed" => 1,
+               "waiting" => 1,
+               "running" => 2
+             }
+    end
+
+    test "comes by page", %{flow: flow} do
+      for _n <- 1..25, do: flow_execution_fixture(%{flow: flow})
+
+      assert length(FlowExecutions.list_executions_for_flow(flow.id, "all", 1)) == 25
+      assert length(FlowExecutions.list_executions_for_flow(flow.id, "all", 2)) == 6
+      assert FlowExecutions.list_executions_for_flow(flow.id, "all", 3) == []
+      assert FlowExecutions.pages(31) == 2
+      assert FlowExecutions.pages(0) == 1
+    end
+  end
+
   describe "complete_execution/3" do
     test "marks execution as completed with output and duration", %{flow: flow} do
       {:ok, exec} = FlowExecutions.create_execution(flow)

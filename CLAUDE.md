@@ -339,6 +339,7 @@ AGENTS.md                                          — Root: stack, structure, c
 │   ├── lib/blackboex/testing/AGENTS.md            — TestRunner, validation
 │   ├── lib/blackboex/approvals/AGENTS.md          — Decisions of people that flows wait for
 │   ├── lib/blackboex/flow_schedules/AGENTS.md     — Flows that run by themselves: cadence, cron, time zones
+│   ├── lib/blackboex/history/AGENTS.md            — For how long a project keeps what happened
 │   ├── lib/blackboex/samples/AGENTS.md            — The Examples project: guide of the product and working examples
 │   ├── lib/blackboex/tables/AGENTS.md             — Data of a project: columns, rows, filters, CSV
 │   ├── lib/blackboex/interfaces/AGENTS.md         — Pages where people start a flow: forms and chats

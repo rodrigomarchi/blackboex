@@ -118,6 +118,7 @@ defmodule BlackboexWeb.ShowcaseLive do
       {"hint", "Hint", :shared, Sections.Hint},
       {"value-field", "Value Field", :shared, Sections.ValueField},
       {"link-tabs", "Link Tabs", :shared, Sections.LinkTabs},
+      {"filter-tabs", "Filter Tabs", :shared, Sections.FilterTabs},
       {"copy-link", "Copy Link", :shared, Sections.CopyLink},
       {"mini-bars", "Mini Bars", :shared, Sections.MiniBars},
       {"pager", "Pager", :shared, Sections.Pager},

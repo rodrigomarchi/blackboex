@@ -24,6 +24,11 @@ would not help. A job that waits is unique for its args.
 Runs `Samples.sync_outdated/0` when the app starts (`@reboot`), so the guide and the examples follow
 the installed version. Queue `:analytics`. It does nothing when every project is up to date.
 
+### `Blackboex.Workers.HistoryWorker` (`lib/blackboex/workers/history_worker.ex`)
+
+Runs `History.prune/1` each hour: it deletes what is older than each project keeps. Queue `:analytics`,
+one attempt, because the next hour does the rest. Only one waits at a time.
+
 ## How to Enqueue
 
 ```elixir

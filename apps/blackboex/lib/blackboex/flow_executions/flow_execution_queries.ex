@@ -20,6 +20,34 @@ defmodule Blackboex.FlowExecutions.FlowExecutionQueries do
     |> order_by([e], desc: e.inserted_at)
   end
 
+  @filters %{
+    "completed" => ["completed"],
+    "failed" => ["failed"],
+    "waiting" => ["halted"],
+    "running" => ["pending", "running"]
+  }
+
+  @doc "The filters of a history by status, besides `all`, with the statuses of each one."
+  @spec filters() :: %{String.t() => [String.t()]}
+  def filters, do: @filters
+
+  @spec filtered(Ecto.Query.t(), String.t()) :: Ecto.Query.t()
+  def filtered(query, "all"), do: query
+
+  def filtered(query, filter),
+    do: where(query, [e], e.status in ^Map.fetch!(@filters, filter))
+
+  @spec page(Ecto.Query.t(), pos_integer(), pos_integer()) :: Ecto.Query.t()
+  def page(query, page, size), do: query |> limit(^size) |> offset(^((page - 1) * size))
+
+  @spec count_by_status(Ecto.UUID.t()) :: Ecto.Query.t()
+  def count_by_status(flow_id) do
+    from e in runs(),
+      where: e.flow_id == ^flow_id,
+      group_by: e.status,
+      select: {e.status, count(e.id)}
+  end
+
   @doc "The last executions that ended and have the result of a node, or any when it is `nil`."
   @spec with_result_of(Ecto.UUID.t(), String.t() | nil, pos_integer()) :: Ecto.Query.t()
   def with_result_of(flow_id, node_id, limit) do
@@ -84,13 +112,13 @@ defmodule Blackboex.FlowExecutions.FlowExecutionQueries do
 
   @doc """
   Executions whose process died. One that a running parent started is left out: the parent
-  continues it. So are the ones from before `definition` existed.
+  continues it.
   """
   @spec interrupted(DateTime.t()) :: Ecto.Query.t()
   def interrupted(now) do
     from e in FlowExecution,
       left_join: p in assoc(e, :parent_execution),
-      where: e.status == "running" and not is_nil(e.definition),
+      where: e.status == "running",
       where: is_nil(e.lease_until) or e.lease_until < ^now,
       where: is_nil(p.id) or p.status != "running"
   end

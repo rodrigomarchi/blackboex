@@ -78,6 +78,7 @@ scripts/              — CI and deploy scripts
 - `apps/blackboex/lib/blackboex/eval/AGENTS.md` — Deterministic regression checks for the agent harness (`mix blackboex.eval`)
 - `apps/blackboex/lib/blackboex/approvals/AGENTS.md` — Decisions of people that flows wait for
 - `apps/blackboex/lib/blackboex/flow_schedules/AGENTS.md` — Flows that run by themselves: cadence, cron, time zones, missed runs
+- `apps/blackboex/lib/blackboex/history/AGENTS.md` — For how long a project keeps what happened, and what is never deleted
 - `apps/blackboex/lib/blackboex/tables/AGENTS.md` — Data of a project: columns, rows, filters, CSV
 - `apps/blackboex/lib/blackboex/interfaces/AGENTS.md` — Pages where people start a flow: forms and chats
 - `apps/blackboex/lib/blackboex/flow_executions/AGENTS.md` — FlowExecution + NodeExecution schemas, status state machine, execution lifecycle API
@@ -85,7 +86,7 @@ scripts/              — CI and deploy scripts
 - `apps/blackboex/lib/blackboex/projects/AGENTS.md` — Project grouping within orgs, ProjectMembership roles, access rules
 - `apps/blackboex/lib/blackboex/samples/AGENTS.md` — The Examples project: the guide of the product, and a working example of each feature
 - `Blackboex.Samples.Manifest` — single source of truth for platform samples/templates used by APIs, Flows, initial workspaces, seeds, and sync tasks
-- `apps/blackboex/lib/blackboex/workers/AGENTS.md` — Oban background workers (FlowExecutionWorker), queue names, enqueue patterns
+- `apps/blackboex/lib/blackboex/workers/AGENTS.md` — Oban background workers (FlowExecutionWorker, HistoryWorker), queue names, enqueue patterns
 - `apps/blackboex/lib/blackboex/testing/AGENTS.md` — TestRunner, TestingQueries
 - `apps/blackboex/lib/blackboex/audit/AGENTS.md` — ExAudit, AuditQueries
 - `apps/blackboex_web/AGENTS.md` — Web layer, routing, auth flow

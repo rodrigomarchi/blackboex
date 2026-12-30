@@ -459,6 +459,12 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
     if execution_id, do: base <> "?execution=" <> URI.encode_www_form(execution_id), else: base
   end
 
+  @doc "The history of the flow: one filter by status, and one page."
+  @spec history_path(String.t(), String.t(), pos_integer()) :: String.t()
+  def history_path(flow_path, filter \\ "all", page \\ 1)
+  def history_path(flow_path, filter, 1), do: "#{flow_path}?history=#{filter}"
+  def history_path(flow_path, filter, page), do: "#{flow_path}?history=#{filter}&page=#{page}"
+
   @doc """
   The nodes of a definition in the order they run. Branches come one after the other. `follow?`
   says if an edge counts.

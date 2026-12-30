@@ -122,6 +122,7 @@ config :blackboex, Oban,
     {Oban.Plugins.Cron,
      crontab: [
        {"0 * * * *", Blackboex.Apis.MetricRollupWorker},
+       {"20 * * * *", Blackboex.Workers.HistoryWorker},
        {"* * * * *", Blackboex.Workers.FlowExecutionWorker},
        {"* * * * *", Blackboex.Agents.KickoffWorker},
        {"@reboot", Blackboex.Workers.SamplesSyncWorker}

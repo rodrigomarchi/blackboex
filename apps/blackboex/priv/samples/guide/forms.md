@@ -31,3 +31,5 @@ A message of thanks, or the result of the flow. When the result takes time, or w
 ## The answers
 
 The tab **Answers** has all of them, with what the flow did with each one. When the flow writes in a table, the form also links to it.
+
+An answer stays for as long as [the history of the project]({{page:people}}). To keep it for longer, write it in a [table]({{page:tables}}): the starting points already do.

@@ -113,7 +113,10 @@ skipped   (branch not taken)
 | `get_execution/1` | `(id)` | `FlowExecution.t() \| nil` | Loads by ID with node_executions preloaded |
 | `get_execution_for_org/2` | `(org_id, id)` | `FlowExecution.t() \| nil` | Org-scoped fetch (use this from web layer) |
 | `get_execution_for_flow/2` | `(flow_id, id)` | `FlowExecution.t() \| nil` | Flow-scoped fetch for public status URLs |
-| `list_executions_for_flow/1` | `(flow_id)` | `[FlowExecution.t()]` | All executions for a flow |
+| `list_executions_for_flow/3` | `(flow_id, filter \\ "all", page \\ 1)` | `[FlowExecution.t()]` | A page of its history, 25 at a time, the last ones first |
+| `history_filters/0` | `()` | `[String.t()]` | `all`, `completed`, `failed`, `waiting` (halted) and `running` (also pending) |
+| `count_executions_for_flow/1` | `(flow_id)` | `%{filter => count}` | How many each filter has |
+| `pages/1` | `(count)` | `integer` | How many pages it makes |
 | `complete_execution/3` | `(execution, output, duration_ms)` | `{:ok, FlowExecution.t()}` | Sets status `completed`, output, `finished_at`, and duration |
 | `fail_execution/2` | `(execution, error)` | `{:ok, FlowExecution.t()}` | Sets status `failed` with error message |
 | `merge_shared_state/2` | `(execution_id, map())` | `:ok` | Atomically merges new key-value pairs into `shared_state` via Postgres JSONB merge |

@@ -31,7 +31,7 @@ test.describe('@feature:flows Flows', () => {
       items: ['alpha', 'beta'],
     });
 
-    await editor.expectExecutionStatus('completed');
+    await editor.expectExecutionStatus('Completed');
     await expect(editor.executionsDrawer).toContainText('Hello, Rodrigo!');
     await editor.expectTimelineNodes([
       'Start',

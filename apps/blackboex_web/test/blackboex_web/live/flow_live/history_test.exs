@@ -1,0 +1,93 @@
+defmodule BlackboexWeb.FlowLive.HistoryTest do
+  @moduledoc "The history in the editor: filter by status, pages, and the way back from a run."
+  use BlackboexWeb.ConnCase, async: true
+
+  @moduletag :liveview
+
+  alias Blackboex.Projects
+  alias Blackboex.Repo
+
+  setup [:register_and_log_in_user, :create_org, :create_flow]
+
+  setup %{org: org, project: project, flow: flow} do
+    base = "/orgs/#{org.slug}/projects/#{project.slug}"
+    %{base: base, path: "#{base}/flows/#{flow.id}/edit"}
+  end
+
+  defp runs(flow, status, count) do
+    for n <- 1..count do
+      flow_execution_fixture(%{flow: flow})
+      |> Ecto.Changeset.change(
+        status: status,
+        inserted_at: DateTime.add(DateTime.utc_now(), -n, :minute)
+      )
+      |> Repo.update!()
+    end
+  end
+
+  defp rows(view), do: view |> render() |> LazyHTML.from_fragment() |> rows_of()
+
+  defp rows_of(html),
+    do: html |> LazyHTML.query("[data-testid=flow-execution-row]") |> Enum.count()
+
+  test "opens at the last runs, and filters by status", ctx do
+    runs(ctx.flow, "completed", 3)
+    [failed] = runs(ctx.flow, "failed", 1)
+    {:ok, view, _html} = live(ctx.conn, ctx.path)
+    refute_has(view, "[data-testid=flow-executions-drawer]")
+
+    view |> element("[phx-click=open_executions_drawer]") |> render_click()
+    assert_patch(view, "#{ctx.path}?history=all")
+    assert rows(view) == 4
+
+    view |> element("[data-filter=failed]") |> render_click()
+    assert_patch(view, "#{ctx.path}?history=failed")
+    assert_has(view, "[data-filter=failed][aria-current=true]", "1")
+    assert_has(view, "[data-execution-id='#{failed.id}']")
+    assert rows(view) == 1
+
+    assert view |> element("[data-filter=waiting]") |> render_click() =~ "Nothing waits"
+  end
+
+  test "loads by page, and goes back from a run to the same place", ctx do
+    runs(ctx.flow, "completed", 30)
+    {:ok, view, _html} = live(ctx.conn, "#{ctx.path}?history=completed")
+    assert rows(view) == 25
+
+    view |> element("a", "Next") |> render_click()
+    assert_patch(view, "#{ctx.path}?history=completed&page=2")
+    assert rows(view) == 5
+
+    view
+    |> element("[data-testid=flow-execution-row]:first-child")
+    |> render_click()
+
+    assert_has(view, "[data-testid=flow-execution-status]", "Completed")
+
+    view |> element("[phx-click=deselect_execution]") |> render_click()
+    assert_patch(view, "#{ctx.path}?history=completed&page=2")
+    assert rows(view) == 5
+
+    view |> element("[phx-click=close_executions_drawer]") |> render_click()
+    assert_patch(view, ctx.path)
+    refute_has(view, "[data-testid=flow-executions-drawer]")
+  end
+
+  test "an address that is wrong shows what there is", ctx do
+    runs(ctx.flow, "completed", 1)
+    {:ok, view, _html} = live(ctx.conn, "#{ctx.path}?history=nope&page=9")
+    assert_has(view, "[data-filter=all][aria-current=true]")
+    assert rows(view) == 1
+  end
+
+  test "says for how long the project keeps it", ctx do
+    note = "[data-role=history-days][href='#{ctx.base}/settings/general']"
+    {:ok, project} = Projects.update_project(ctx.project, %{history_days: 90})
+    {:ok, view, _html} = live(ctx.conn, "#{ctx.path}?history=all")
+    assert_has(view, note, "Kept for 90 days")
+
+    {:ok, _project} = Projects.update_project(project, %{history_days: nil})
+    {:ok, view, _html} = live(ctx.conn, "#{ctx.path}?history=all")
+    assert_has(view, note, "keeps everything")
+  end
+end

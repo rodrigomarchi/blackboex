@@ -38,7 +38,7 @@ test.describe('@feature:flows Flows', () => {
     await editor.openHistory();
     await editor.selectFirstExecution();
 
-    await editor.expectExecutionStatus('completed');
+    await editor.expectExecutionStatus('Completed');
     await expect(editor.executionsDrawer).toContainText('Hello, Webhook User!');
     await editor.expectTimelineNodes([
       'Start',

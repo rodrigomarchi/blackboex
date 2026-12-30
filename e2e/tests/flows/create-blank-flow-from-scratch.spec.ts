@@ -44,7 +44,7 @@ test.describe('@feature:flows Flows', () => {
     await expect(page.getByText('Flow activated.')).toBeVisible();
 
     await editor.runFromDrawer({ name: 'Rodrigo' });
-    await editor.expectExecutionStatus('completed');
+    await editor.expectExecutionStatus('Completed');
     await expect(editor.executionsDrawer).toContainText(
       'Built from scratch: Rodrigo',
     );

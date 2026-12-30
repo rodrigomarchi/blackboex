@@ -46,6 +46,8 @@ defmodule BlackboexWeb.FlowLive.Edit do
   import BlackboexWeb.Components.FlowEditor.RunDrawer
   import BlackboexWeb.Components.FlowEditor.StepTestDrawer
   import BlackboexWeb.Components.FlowEditor.VersionsDrawer
+  import BlackboexWeb.Components.Shared.Pager, only: [read_page: 1]
+  import BlackboexWeb.FlowLive.EditHelpers, only: [history_path: 1, history_path: 3]
 
   @chat_message_cap 200
   # UI safety net: if no terminal broadcast arrives, reset chat_loading so the
@@ -105,7 +107,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
            interfaces: %{},
            project_path: project_path(scope, ""),
            show_executions_drawer: false,
-           executions: [],
+           history: nil,
            selected_execution: nil,
            execution_definition: nil,
            execution_version: nil,
@@ -160,9 +162,9 @@ defmodule BlackboexWeb.FlowLive.Edit do
   # ── handle_params ────────────────────────────────────────────────────────
 
   @impl true
-  def handle_params(%{"execution" => exec_id} = _params, _uri, socket) do
+  def handle_params(%{"execution" => exec_id}, _uri, socket) do
     if socket.assigns.selected_execution && socket.assigns.selected_execution.id == exec_id do
-      {:noreply, socket}
+      {:noreply, assign(socket, show_executions_drawer: true)}
     else
       org = socket.assigns.current_scope.organization
 
@@ -203,16 +205,51 @@ defmodule BlackboexWeb.FlowLive.Edit do
     end
   end
 
-  @impl true
-  def handle_params(_params, _uri, socket) do
-    if socket.assigns.selected_execution do
-      {:noreply,
-       socket
-       |> assign(selected_execution: nil, expanded_exec_node: nil, rerun: nil)
-       |> push_event("clear_execution_view", %{})}
-    else
-      {:noreply, socket}
-    end
+  def handle_params(%{"history" => filter} = params, _uri, socket) do
+    {:noreply,
+     socket
+     |> leave_execution()
+     |> Debug.close()
+     |> load_history(filter, read_page(params["page"]))
+     |> assign(
+       show_executions_drawer: true,
+       show_automation_drawer: false,
+       show_run_drawer: false
+     )}
+  end
+
+  def handle_params(_params, _uri, socket),
+    do: {:noreply, socket |> leave_execution() |> assign(show_executions_drawer: false)}
+
+  defp leave_execution(%{assigns: %{selected_execution: nil}} = socket), do: socket
+
+  defp leave_execution(socket) do
+    socket
+    |> assign(
+      selected_execution: nil,
+      execution_definition: nil,
+      expanded_exec_node: nil,
+      rerun: nil
+    )
+    |> push_event("clear_execution_view", %{})
+  end
+
+  defp load_history(socket, filter, page) do
+    flow_id = socket.assigns.flow.id
+    filter = if filter in FlowExecutions.history_filters(), do: filter, else: "all"
+    counts = FlowExecutions.count_executions_for_flow(flow_id)
+    pages = FlowExecutions.pages(counts[filter])
+    page = min(page, pages)
+
+    assign(socket,
+      history: %{
+        filter: filter,
+        page: page,
+        pages: pages,
+        counts: counts,
+        executions: FlowExecutions.list_executions_for_flow(flow_id, filter, page)
+      }
+    )
   end
 
   # ── Save ─────────────────────────────────────────────────────────────────
@@ -793,16 +830,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   @impl true
   def handle_event("open_executions_drawer", _params, socket) do
-    executions = FlowExecutions.list_executions_for_flow(socket.assigns.flow.id)
-
-    {:noreply,
-     assign(socket,
-       show_executions_drawer: true,
-       show_automation_drawer: false,
-       executions: executions,
-       selected_execution: nil,
-       expanded_exec_node: nil
-     )}
+    {:noreply, push_patch(socket, to: history_path(EditHelpers.edit_path(socket)))}
   end
 
   @impl true
@@ -825,8 +853,11 @@ defmodule BlackboexWeb.FlowLive.Edit do
   end
 
   @impl true
+  # Back to the same place of the history
   def handle_event("deselect_execution", _params, socket) do
-    {:noreply, push_patch(socket, to: EditHelpers.edit_path(socket))}
+    %{filter: filter, page: page} = socket.assigns.history || %{filter: "all", page: 1}
+    path = history_path(EditHelpers.edit_path(socket), filter, page)
+    {:noreply, push_patch(socket, to: path)}
   end
 
   @impl true
@@ -1433,7 +1464,9 @@ defmodule BlackboexWeb.FlowLive.Edit do
         <%!-- Executions drawer (right of canvas) --%>
         <.executions_drawer
           show={@show_executions_drawer}
-          executions={@executions}
+          history={@history}
+          history_days={@current_scope.project.history_days}
+          flow_path={"#{@project_path}/flows/#{@flow.id}/edit"}
           selected_execution={@selected_execution}
           expanded_exec_node={@expanded_exec_node}
           expanded={@executions_drawer_expanded}

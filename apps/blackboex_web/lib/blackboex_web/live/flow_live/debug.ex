@@ -231,7 +231,7 @@ defmodule BlackboexWeb.FlowLive.Debug do
   # ── Other drawers take the place of these ────────────────────
 
   defp handle_event(event, _params, socket)
-       when event in ~w(open_run_drawer open_executions_drawer open_automation_drawer),
+       when event in ~w(open_run_drawer open_automation_drawer),
        do: {:cont, close(socket)}
 
   defp handle_event(event, _params, socket) when event in ~w(close_drawer node_deselected),

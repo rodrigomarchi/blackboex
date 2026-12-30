@@ -70,6 +70,7 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | Parts of a long form: the title at the left and the fields at the right | `<.form_section>`, `<.form_choice>` | `shared/form_section.ex` |
 | A short line of help, warning or error next to what it is about | `<.hint>` | `shared/hint.ex` |
 | Tabs that are pages | `<.link_tabs>` | `shared/link_tabs.ex` |
+| Filters of a list, with how many each one has | `<.filter_tabs>` | `shared/filter_tabs.ex` |
 | An address to share | `<.copy_link>` | `shared/copy_link.ex` |
 | A small chart for a card | `<.mini_bars>` | `shared/mini_bars.ex` |
 | Previous and next, under a long list | `<.pager>` | `shared/pager.ex` |
@@ -893,7 +894,7 @@ Attrs (`*` required, `:` slot): `title*`, `icon`, `icon_class`, `icon_style`, `o
 Module: `BlackboexWeb.Components.Shared.ChoiceTiles`
 
 Tiles with an icon, to choose one of a few options that deserve a picture.
-Attrs (`*` required, `:` slot): `options*`, `selected*`, `event*`, `field*`, `label*`, `cols` (`"2"` or `"6"`).
+Attrs (`*` required, `:` slot): `options*`, `selected*`, `event*`, `field*`, `label*`, `cols` (`"2"`, `"5"` or `"6"`).
 
 ```heex
 <.choice_tiles
@@ -1016,6 +1017,25 @@ Attrs (`*` required): `tabs*`, `active*`, `size`.
   tabs={[
     %{key: :design, label: "Design", icon: "hero-paint-brush", path: "#"},
     %{key: :answers, label: "Answers", icon: "hero-inbox", path: "#", count: 12}
+  ]}
+/>
+```
+
+#### `<.filter_tabs>`
+
+Module: `BlackboexWeb.Components.Shared.FilterTabs`
+
+Filters of a list, each with an icon and how many it has. Each one is a `patch` link, so the address
+keeps the choice. They take the whole width: for pages use `link_tabs`.
+Attrs (`*` required): `filters*` (maps with `:key`, `:label`, `:icon`, `:icon_class`, `:count`, `:path`), `active*`, `label*`.
+
+```heex
+<.filter_tabs
+  label="Filter by status"
+  active="failed"
+  filters={[
+    %{key: "all", label: "All", icon: "hero-queue-list-mini", icon_class: "text-accent-sky", count: 42, path: "#all"},
+    %{key: "failed", label: "Failed", icon: "hero-x-circle-mini", icon_class: "text-accent-red", count: 3, path: "#failed"}
   ]}
 />
 ```

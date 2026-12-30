@@ -7,6 +7,12 @@ When a flow fails, you see where and why, and you can continue without starting 
 1. Open it and choose **History**. Open the run with the error.
 2. See each step, with what it received and returned. The last one says what went wrong.
 
+## Find the run
+
+**History** has the last runs first, 25 in each page. Click **Failed**, **Waiting** or **Running** to see only those: each one says how many there are. The address keeps your choice, so you can send it to somebody of the project.
+
+A project keeps its runs for 90 days, unless you [choose another time]({{page:people}}).
+
 ## What you can do
 
 ### Run it again

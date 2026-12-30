@@ -1,8 +1,8 @@
 defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
   @moduledoc """
   Executions history drawer for the flow editor.
-  Lists all executions for the flow and shows node-by-node detail
-  when one is selected, with visual highlights pushed to the graph canvas.
+  Lists the executions of the flow by page, with a filter by status, and shows node-by-node
+  detail when one is selected, with visual highlights pushed to the graph canvas.
   """
 
   use BlackboexWeb, :html
@@ -13,13 +13,18 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
   import BlackboexWeb.Components.FlowEditor.StepList, only: [step_icon: 1]
   import BlackboexWeb.Components.Shared.CodeEditorField
   import BlackboexWeb.Components.Shared.Drawer
+  import BlackboexWeb.Components.Shared.FilterTabs
+  import BlackboexWeb.Components.Shared.Pager
   import BlackboexWeb.Components.StatusHelpers
+  import BlackboexWeb.FlowLive.EditHelpers, only: [history_path: 2, history_path: 3]
   import BlackboexWeb.FlowLive.ExecutionHelpers
 
   alias BlackboexWeb.FlowLive.Debug
 
   attr :show, :boolean, default: false
-  attr :executions, :list, default: []
+  attr :history, :map, default: nil, doc: "`filter`, `page`, `pages`, `counts` and `executions`"
+  attr :history_days, :integer, default: nil, doc: "for how long the project keeps it"
+  attr :flow_path, :string, required: true
   attr :selected_execution, :map, default: nil
   attr :expanded_exec_node, :string, default: nil
   attr :expanded, :boolean, default: false
@@ -39,7 +44,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
   def executions_drawer(assigns) do
     ~H"""
     <.drawer
-      title={if @selected_execution, do: "Execution", else: "Executions"}
+      title={if @selected_execution, do: "Execution", else: "History"}
       icon="hero-clock"
       icon_class="bg-sky-500/10 text-sky-500"
       on_back={@selected_execution && "deselect_execution"}
@@ -66,7 +71,12 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
           configure_url={@configure_url}
         />
       <% else %>
-        <.execution_list executions={@executions} />
+        <.history
+          history={@history}
+          history_days={@history_days}
+          flow_path={@flow_path}
+          project_path={@project_path}
+        />
       <% end %>
     </.drawer>
     """
@@ -74,66 +84,156 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
 
   # ── Execution list ────────────────────────────────────────────────────────
 
-  attr :executions, :list, required: true
+  @filters [
+    {"all", "All", "hero-queue-list-mini", "text-accent-sky"},
+    {"completed", "Completed", "hero-check-circle-mini", "text-accent-emerald"},
+    {"failed", "Failed", "hero-x-circle-mini", "text-accent-red"},
+    {"waiting", "Waiting", "hero-pause-circle-mini", "text-accent-amber"},
+    {"running", "Running", "hero-arrow-path-mini", "text-accent-blue"}
+  ]
 
-  defp execution_list(%{executions: []} = assigns) do
-    ~H"""
-    <div class="flex flex-col items-center justify-center py-16 px-4 text-center gap-3">
-      <div class="flex size-10 items-center justify-center rounded-full bg-muted">
-        <.icon name="hero-clock" class="size-5 text-muted-foreground" />
-      </div>
-      <div class="space-y-1">
-        <p class="text-sm font-medium text-muted-foreground">No executions yet</p>
-        <p class="text-xs text-muted-foreground/70">Run the flow to see its history here</p>
-      </div>
-    </div>
-    """
-  end
+  attr :history, :map, required: true
+  attr :flow_path, :string, required: true
+  attr :history_days, :integer, required: true
+  attr :project_path, :string, required: true
 
-  defp execution_list(assigns) do
+  defp history(assigns) do
+    assigns = assign(assigns, :filters, filters(assigns.history.counts, assigns.flow_path))
+
     ~H"""
-    <div class="divide-y">
-      <button
-        :for={exec <- @executions}
-        type="button"
-        data-testid="flow-execution-row"
-        data-execution-id={exec.id}
-        data-execution-status={exec.status}
-        class="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-muted/30 transition-colors text-left"
-        phx-click="select_execution"
-        phx-value-id={exec.id}
-      >
-        <div class={"size-2 rounded-full shrink-0 #{execution_status_dot(exec.status)}"} />
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-1.5">
-            <span class="text-xs font-mono font-medium">{short_id(exec.id)}</span>
-            <.badge variant="status" class={"gap-1 #{execution_status_classes(exec.status)}"}>
-              <.icon name={status_icon(exec.status)} class="size-3" />
-              {exec.status}
-            </.badge>
-          </div>
-          <div class="text-2xs text-muted-foreground mt-0.5">
-            {format_time(exec.inserted_at)}
-            <span :if={exec.schedule_id} class="inline-flex items-center gap-1">
-              · <.icon name="hero-calendar-days-micro" class="size-3 text-accent-cyan" /> Schedule
-            </span>
-            <span :if={exec.failed_execution_id} class="inline-flex items-center gap-1">
-              · <.icon name="hero-arrow-uturn-right-micro" class="size-3 text-accent-red" />
-              Another flow failed
-            </span>
-            <span :if={exec.source_execution_id} class="inline-flex items-center gap-1">
-              · <.icon name="hero-arrow-path-micro" class="size-3 text-accent-emerald" /> Run again
-            </span>
-          </div>
+    <div class="flex min-h-full flex-col">
+      <div class="sticky top-0 z-10 border-b bg-card p-2">
+        <.filter_tabs filters={@filters} active={@history.filter} label="Filter by status" />
+      </div>
+      <div class="flex-1">
+        <.empty_state
+          :if={@history.executions == []}
+          class="rounded-none border-0 bg-transparent px-6"
+          {nothing(@history.filter)}
+        />
+        <div :if={@history.executions != []} class="divide-y">
+          <.execution_row :for={execution <- @history.executions} exec={execution} />
         </div>
-        <span class="text-xs font-mono text-muted-foreground shrink-0">
-          {format_duration(exec.duration_ms)}
-        </span>
-        <.icon name="hero-chevron-right-mini" class="size-3.5 text-muted-foreground/40 shrink-0" />
-      </button>
+      </div>
+      <div class="sticky bottom-0 bg-card">
+        <.pager
+          page={@history.page}
+          pages={@history.pages}
+          path={&history_path(@flow_path, @history.filter, &1)}
+        />
+        <.link
+          href={"#{@project_path}/settings/general"}
+          class="flex items-center gap-1.5 border-t px-4 py-2 text-2xs text-muted-foreground hover:text-foreground"
+          data-role="history-days"
+        >
+          <.icon name="hero-archive-box-micro" class="size-3 text-accent-violet" />
+          <span class="flex-1">{kept(@history_days)}</span>
+          <.icon name="hero-cog-6-tooth-micro" class="size-3" />
+        </.link>
+      </div>
     </div>
     """
   end
+
+  attr :exec, :map, required: true
+
+  defp execution_row(assigns) do
+    ~H"""
+    <button
+      type="button"
+      data-testid="flow-execution-row"
+      data-execution-id={@exec.id}
+      data-execution-status={@exec.status}
+      class="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-muted/30 transition-colors text-left"
+      phx-click="select_execution"
+      phx-value-id={@exec.id}
+    >
+      <div class={"size-2 rounded-full shrink-0 #{execution_status_dot(@exec.status)}"} />
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs font-mono font-medium">{short_id(@exec.id)}</span>
+          <.badge variant="status" class={"gap-1 #{execution_status_classes(@exec.status)}"}>
+            <.icon name={status_icon(@exec.status)} class="size-3" />
+            {status_label(@exec.status)}
+          </.badge>
+        </div>
+        <div class="text-2xs text-muted-foreground mt-0.5">
+          {format_time(@exec.inserted_at)}
+          <span :if={@exec.schedule_id} class="inline-flex items-center gap-1">
+            · <.icon name="hero-calendar-days-micro" class="size-3 text-accent-cyan" /> Schedule
+          </span>
+          <span :if={@exec.failed_execution_id} class="inline-flex items-center gap-1">
+            · <.icon name="hero-arrow-uturn-right-micro" class="size-3 text-accent-red" />
+            Another flow failed
+          </span>
+          <span :if={@exec.source_execution_id} class="inline-flex items-center gap-1">
+            · <.icon name="hero-arrow-path-micro" class="size-3 text-accent-emerald" /> Run again
+          </span>
+        </div>
+      </div>
+      <span class="text-xs font-mono text-muted-foreground shrink-0">
+        {format_duration(@exec.duration_ms)}
+      </span>
+      <.icon name="hero-chevron-right-mini" class="size-3.5 text-muted-foreground/40 shrink-0" />
+    </button>
+    """
+  end
+
+  defp filters(counts, flow_path) do
+    for {key, label, icon, icon_class} <- @filters do
+      %{
+        key: key,
+        label: label,
+        icon: icon,
+        icon_class: icon_class,
+        count: counts[key],
+        path: history_path(flow_path, key)
+      }
+    end
+  end
+
+  defp nothing("all"),
+    do: %{
+      icon: "hero-clock",
+      icon_class: "text-accent-sky",
+      title: "No executions yet",
+      description: "Run the flow to see its history here."
+    }
+
+  defp nothing("completed"),
+    do: %{
+      icon: "hero-check-circle",
+      icon_class: "text-accent-emerald",
+      title: "Nothing completed yet",
+      description: "The runs that reach the end of the flow come here."
+    }
+
+  defp nothing("failed"),
+    do: %{
+      icon: "hero-shield-check",
+      icon_class: "text-accent-emerald",
+      title: "No failures",
+      description: "When a run fails, you find here the step, the error and how to fix it."
+    }
+
+  defp nothing("waiting"),
+    do: %{
+      icon: "hero-pause-circle",
+      icon_class: "text-accent-amber",
+      title: "Nothing waits",
+      description: "The runs that wait for a person or an event come here."
+    }
+
+  defp nothing("running"),
+    do: %{
+      icon: "hero-arrow-path",
+      icon_class: "text-accent-blue",
+      title: "Nothing runs now",
+      description: "The runs that did not end yet come here."
+    }
+
+  defp kept(nil), do: "This project keeps everything"
+  defp kept(days), do: "Kept for #{days} days"
 
   # ── Execution detail ──────────────────────────────────────────────────────
 
@@ -159,7 +259,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
           data-testid="flow-execution-status"
         >
           <.icon name={status_icon(@execution.status)} class="size-3" />
-          {@execution.status}
+          {status_label(@execution.status)}
         </.badge>
         <span class="text-xs font-mono text-muted-foreground">
           {format_duration(@execution.duration_ms)}

@@ -15,7 +15,7 @@ All use `use BlackboexWeb, :html`. Events bubble to the parent `FlowLive.Edit` L
 | `json_preview_modal.ex` | `json_preview_modal/1` | Modal with CodeEditor hook showing formatted JSON definition | ~75 |
 | `automation_drawer.ex` | `automation_drawer/1` | The form, the chat, the schedules, and the address and secret of the flow, and the flow that runs when it fails | ~140 |
 | `run_drawer.ex` | `run_drawer/1` | Drawer for test-running a flow with JSON input | ~100 |
-| `executions_drawer.ex` | `executions_drawer/1` | Drawer for execution history, selected execution details, node timeline, and execution errors | ~250 |
+| `executions_drawer.ex` | `executions_drawer/1` | Drawer for execution history (filter by status, pages), selected execution details, node timeline, and execution errors | ~250 |
 | `repair_panel.ex` | `repair_panel/1` | In an execution: what failed, "Fix with AI", and the plan of a new run | ~125 |
 | `step_test_drawer.ex` | `step_test_drawer/1` | Tests the selected step with the data of a past execution | ~200 |
 | `versions_drawer.ex` | `versions_drawer/1` | Versions of the flow, what each one changed, and going back | ~190 |

@@ -24,7 +24,7 @@ A part is done when:
 |---|------|--------|
 | 1 | Safe webhooks | Done |
 | 2 | One way to do each thing | Done |
-| 3 | History that does not grow forever | To do |
+| 3 | History that does not grow forever | Done |
 | 4 | Files | To do |
 | 5 | Knowledge base | To do |
 | 6 | Branches that join again | To do |
@@ -92,13 +92,32 @@ for an older version, and never add more of it.
 
 ## 3. History that does not grow forever
 
-Today no execution is ever deleted, and the drawer of the flow loads all of them.
+- [x] Delete old executions of flows, calls of APIs and agent runs, in small batches
+- [x] Never delete one that still runs or waits
+- [x] Choose for how long to keep them, for each project, with a default that works
+- [x] The history loads by page, with a filter by status
+- [x] Guide, browser test
 
-- [ ] Delete old executions of flows, calls of APIs and agent runs, in small batches
-- [ ] Never delete one that still runs or waits
-- [ ] Choose for how long to keep them, for each project, with a default that works
-- [ ] The history loads by page, with a filter by status
-- [ ] Guide, browser test
+**Decisions**
+
+- One setting for each project, in days, and 90 at first. No setting for each kind: nobody wants to
+  think about four of them. 30 is the minimum, because the dashboards show the last 30 days.
+- The project of examples keeps everything: the guide shows its runs.
+- The time counts from the end, and a sub-flow goes with the execution that started it.
+- An agent run with a proposal or a plan that did not end stays.
+- The numbers of AI use and the metrics of APIs stay. They are small, and the dashboards need them.
+- The cleaning is hourly, not once a night: a server that is off at that time would never clean.
+- The filter and the page are in the address, so a reload and the way back from a run keep them.
+
+**Learned**
+
+- Answers of forms and conversations of chats are executions. The settings and the guide must say
+  that they go too, and how to keep them.
+- Ecto reads an empty text as the default of the field, not as `nil`. A form where empty has a
+  meaning must change it before.
+- The form of the settings could change fields that only the samples use. An `update_changeset`
+  lists only what a person can change.
+- `versions` (audit) and the expired `users_tokens` also grow. See part 12.
 
 ## 4. Files
 
@@ -187,6 +206,7 @@ The data is already recorded, and no screen shows it.
 - [ ] Who did what and when, for the organization, only for owners and admins
 - [ ] Filter by person, action and period, and export as CSV
 - [ ] Record what is still missing: members, roles, keys, env vars, publishing, deletions
+- [ ] The old records and the expired logins are deleted, as in part 3
 - [ ] Guide, browser test
 
 ## 13. Approval pages for people without an account

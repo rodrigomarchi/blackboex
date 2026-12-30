@@ -40,7 +40,7 @@ test.describe('@feature:flows Flows', () => {
     await editor.openHistory();
     await editor.selectFirstExecution();
 
-    await editor.expectExecutionStatus('failed');
+    await editor.expectExecutionStatus('Failed');
     await expect(page.getByTestId('flow-execution-error')).toContainText(
       'Validation failed',
     );

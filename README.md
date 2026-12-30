@@ -1,6 +1,6 @@
 # Blackboex
 
-**Open-source, self-hosted automation platform built with Elixir. An alternative to n8n where every step can be real code.**
+**Open-source, self-hosted automation platform built with Elixir. Describe the process: the AI builds it, runs it and repairs it, on your server.**
 
 Build workflows in a visual editor, turn a description into a live HTTP API, and keep scripts and docs next to them. Blackboex runs on your own server with your own AI key. There are no plans, usage limits or paid features.
 

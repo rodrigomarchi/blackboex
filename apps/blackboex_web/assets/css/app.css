@@ -17,7 +17,7 @@
 /* Drawflow editor */
 @import "../vendor/drawflow.min.css";
 
-/* ── Canvas: dot grid background (n8n style) ── */
+/* ── Canvas: dot grid background ── */
 #drawflow-canvas {
   background-color: hsl(var(--background));
   background-image: radial-gradient(circle, hsl(var(--border)) 1px, transparent 1px);
@@ -96,7 +96,7 @@
   stroke-width: 2.5;
 }
 
-/* ── Node content layout (n8n style) ── */
+/* ── Node content layout ── */
 .drawflow .drawflow-node .drawflow_content_node {
   padding: 0;
 }

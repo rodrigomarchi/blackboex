@@ -28,6 +28,7 @@ defmodule Blackboex.Agent.CodePipeline do
   alias Blackboex.LLM.Prompts
   alias Blackboex.LLM.PromptSanitizer
   alias Blackboex.LLM.Templates
+  alias Blackboex.Tables
 
   @max_total_llm_calls 15
   @max_change_instruction_chars 10_000
@@ -401,7 +402,9 @@ defmodule Blackboex.Agent.CodePipeline do
   defp resolve_llm_ctx(%Api{project_id: project_id} = api, opts) when is_binary(project_id) do
     case Config.client_for_project(project_id) do
       {:ok, client, llm_opts} ->
-        {:ok, {client, Keyword.merge(llm_opts, operation_metadata(api, opts))}}
+        tables = project_id |> Tables.list() |> Tables.describe()
+        call_opts = [{:project_tables, tables} | operation_metadata(api, opts)]
+        {:ok, {client, Keyword.merge(llm_opts, call_opts)}}
 
       {:error, :not_configured} = err ->
         err

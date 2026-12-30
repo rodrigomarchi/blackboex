@@ -1,0 +1,134 @@
+defmodule Blackboex.Tables do
+  @moduledoc """
+  The Tables context: data of a project that people, flows, agents and APIs share.
+
+  The columns are data of Blackboex, and the rows are JSON. So a table changes at once, without a
+  migration, and `Blackboex.Tables.Rows` is the only place that writes a row.
+  """
+
+  alias Blackboex.Projects.Project
+  alias Blackboex.Repo
+  alias Blackboex.Tables.Csv
+  alias Blackboex.Tables.DataTable
+  alias Blackboex.Tables.Prompt
+  alias Blackboex.Tables.Row
+  alias Blackboex.Tables.Rows
+  alias Blackboex.Tables.Structure
+  alias Blackboex.Tables.TableQueries
+
+  # ── Tables ───────────────────────────────────────────────────
+
+  @spec list(Ecto.UUID.t()) :: [DataTable.t()]
+  def list(project_id), do: project_id |> TableQueries.for_project() |> Repo.all()
+
+  @doc "How many rows each table of the project has. An empty table is not in the map."
+  @spec row_counts(Ecto.UUID.t()) :: %{Ecto.UUID.t() => pos_integer()}
+  def row_counts(project_id),
+    do: project_id |> TableQueries.row_counts() |> Repo.all() |> Map.new()
+
+  @spec get(Ecto.UUID.t(), String.t()) :: DataTable.t() | nil
+  def get(project_id, id) do
+    case Ecto.UUID.cast(id) do
+      {:ok, id} ->
+        project_id |> TableQueries.for_project() |> TableQueries.by_id(id) |> Repo.one()
+
+      :error ->
+        nil
+    end
+  end
+
+  @spec get_by_slug(Ecto.UUID.t(), String.t()) :: DataTable.t() | nil
+  def get_by_slug(project_id, slug),
+    do: project_id |> TableQueries.for_project() |> TableQueries.by_slug(slug) |> Repo.one()
+
+  @spec change(DataTable.t(), map()) :: Ecto.Changeset.t()
+  defdelegate change(table, attrs \\ %{}), to: DataTable, as: :changeset
+
+  @spec create(Project.t(), map()) :: {:ok, DataTable.t()} | {:error, Ecto.Changeset.t()}
+  def create(%Project{} = project, attrs) do
+    %DataTable{project_id: project.id, organization_id: project.organization_id}
+    |> change(attrs)
+    |> Repo.insert()
+  end
+
+  @doc "Changes the table and converts its rows. See `Blackboex.Tables.Structure`."
+  @spec update(DataTable.t(), map()) :: {:ok, DataTable.t()} | {:error, Ecto.Changeset.t()}
+  defdelegate update(table, attrs), to: Structure
+
+  @doc "Deletes the table and all its rows."
+  @spec delete(DataTable.t()) :: {:ok, DataTable.t()} | {:error, Ecto.Changeset.t()}
+  def delete(table), do: Repo.delete(table)
+
+  @doc "The tables with their columns, for the prompt of an agent."
+  @spec describe([DataTable.t()]) :: String.t()
+  defdelegate describe(tables), to: Prompt
+
+  # ── Rows ─────────────────────────────────────────────────────
+
+  @spec list_rows(DataTable.t(), Rows.options()) :: {:ok, [Row.t()]} | {:error, Rows.errors()}
+  defdelegate list_rows(table, opts \\ []), to: Rows, as: :list
+
+  @spec count_rows(DataTable.t(), Rows.options()) ::
+          {:ok, non_neg_integer()} | {:error, Rows.errors()}
+  defdelegate count_rows(table, opts \\ []), to: Rows, as: :count
+
+  @spec get_row(DataTable.t(), String.t()) :: Row.t() | nil
+  defdelegate get_row(table, id), to: Rows, as: :get
+
+  @spec insert_row(DataTable.t(), map(), id: Ecto.UUID.t()) ::
+          {:ok, Row.t()} | {:error, Rows.errors()}
+  defdelegate insert_row(table, data, opts \\ []), to: Rows, as: :insert
+
+  @spec insert_rows(DataTable.t(), [map()]) ::
+          {:ok, non_neg_integer()} | {:error, {pos_integer(), Rows.errors()}}
+  defdelegate insert_rows(table, list), to: Rows, as: :insert_all
+
+  @spec update_row(DataTable.t(), Ecto.UUID.t(), map()) ::
+          {:ok, Row.t()} | {:error, :not_found | Rows.errors()}
+  defdelegate update_row(table, id, changes), to: Rows, as: :update
+
+  @spec delete_row(DataTable.t(), Ecto.UUID.t()) :: {:ok, Row.t()} | {:error, :not_found}
+  defdelegate delete_row(table, id), to: Rows, as: :delete
+
+  @doc "The row as a flow, an agent or an API sees it."
+  @spec row_map(Row.t()) :: map()
+  defdelegate row_map(row), to: Row, as: :to_map
+
+  # ── Files ────────────────────────────────────────────────────
+
+  @doc """
+  Calls `fun` with each part of the table as a CSV file, from the oldest row. It never has the
+  whole table in memory.
+  """
+  @spec export_csv(DataTable.t(), acc, (iodata(), acc -> acc)) :: acc when acc: term()
+  def export_csv(table, acc, fun) do
+    {:ok, acc} =
+      Repo.transaction(
+        fn ->
+          table.id
+          |> TableQueries.rows()
+          |> TableQueries.sort({:asc, "inserted_at"})
+          |> Repo.stream(max_rows: 500)
+          |> Stream.map(&Csv.row(table, &1))
+          |> Stream.chunk_every(100)
+          |> Enum.reduce(fun.(Csv.header(table), acc), fun)
+        end,
+        timeout: :infinity
+      )
+
+    acc
+  end
+
+  @doc "Adds the rows of a CSV file, or none when something is wrong. The error is for people."
+  @spec import_csv(DataTable.t(), binary()) :: {:ok, non_neg_integer()} | {:error, String.t()}
+  def import_csv(table, content) do
+    with {:ok, rows} <- Csv.parse(content),
+         {:error, {index, errors}} <- insert_rows(table, rows) do
+      problems = Enum.map_join(errors, "; ", fn {name, message} -> "#{name} #{message}" end)
+      {:error, "Row #{index}: #{problems}"}
+    end
+  end
+
+  @spec operators() :: [String.t()]
+  defdelegate operators, to: Rows
+end

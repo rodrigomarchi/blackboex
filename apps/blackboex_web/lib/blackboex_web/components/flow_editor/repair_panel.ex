@@ -31,7 +31,7 @@ defmodule BlackboexWeb.Components.FlowEditor.RepairPanel do
       <p>With the same input, and the flow as it is saved now.</p>
       <.step_list steps={@rerun.steps} />
       <.hint :if={@calls?} tone="warning" icon="hero-globe-alt-mini">
-        The calls to the outside happen again.
+        What they do outside the flow happens again.
       </.hint>
       <:actions>
         <.button

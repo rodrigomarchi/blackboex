@@ -235,6 +235,7 @@ Every schema that needs to be inserted in a test MUST use a fixture function —
 | `FlowsFixtures` | `flow_fixture/1`, `flow_from_template_fixture/1`, `active_flow_fixture/1`, `flow_schedule_fixture/1`, `linear_definition/2`, `set_definition!/2`, `create_flow/1`, `create_active_flow/1`, `create_org_and_flow/1` | Flow, FlowSchedule |
 | `FlowExecutionsFixtures` | `flow_execution_fixture/1`, `ended_execution_fixture/1`, `node_execution_fixture/1` | FlowExecution, NodeExecution |
 | `ApprovalsFixtures` | `approval_fixture/1` | Approval |
+| `TablesFixtures` | `table_fixture/1`, `row_fixture/2`, `create_table/1` | DataTable, Row |
 | `ProjectEnvVarsFixtures` | `project_env_var_fixture/1` | ProjectEnvVar |
 | `LlmIntegrationsFixtures` | `llm_integration_fixture/1` | LLM.Integrations.Integration |
 | `LlmFixtures` | `llm_usage_fixture/1`, `usage_attrs/1`, `stream_response_fixture/2`, `tool_calls_fixture/2` | LLM.Usage |
@@ -286,6 +287,7 @@ Available named setups:
 - `:create_page` — creates page for existing user + org (optionally uses `:project` from context), returns `%{page}`
 - `:create_page_tree` — creates root + 2 children + 1 grandchild pages for existing user + org + project, returns `%{root_page, child_1, child_2, grandchild}`
 - `:create_playground` — creates playground for existing user + org (optionally uses `:project` from context), returns `%{playground}`
+- `:create_table` — creates a table for the existing `:project` in context, returns `%{table}`
 - `:create_plan` — creates a draft `Plan` for the existing `:project` in context, returns `%{plan}`
 - `:create_plan_task` — creates a `PlanTask` (and a `Plan` if needed) for the existing context, returns `%{plan_task}` (and `%{plan}` if it had to create one)
 - `:stub_llm_client` — stubs LLM mock with safe defaults
@@ -336,6 +338,7 @@ AGENTS.md                                          — Root: stack, structure, c
 │   ├── lib/blackboex/testing/AGENTS.md            — TestRunner, validation
 │   ├── lib/blackboex/approvals/AGENTS.md          — Decisions of people that flows wait for
 │   ├── lib/blackboex/flow_schedules/AGENTS.md     — Flows that run by themselves: cadence, cron, time zones
+│   ├── lib/blackboex/tables/AGENTS.md             — Data of a project: columns, rows, filters, CSV
 │   ├── lib/blackboex/flow_agent/AGENTS.md         — Flow AI agent (NL → JSON)
 │   ├── lib/blackboex/plans/AGENTS.md              — Plan before implementing: draft, approve, execute
 │   └── lib/blackboex/audit/AGENTS.md              — ExAudit, AuditLog

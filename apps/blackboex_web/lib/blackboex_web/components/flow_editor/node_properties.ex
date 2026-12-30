@@ -9,12 +9,14 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
 
   use BlackboexWeb, :html
 
+  import BlackboexWeb.Components.FlowEditor.TableProperties
   import BlackboexWeb.Components.Shared.ChoiceTiles
   import BlackboexWeb.Components.Shared.Hint
   import BlackboexWeb.Components.Shared.InlineCode
   import BlackboexWeb.Components.Shared.LlmNotConfiguredBanner
   import BlackboexWeb.Components.Shared.PermissionList
   import BlackboexWeb.Components.Shared.UnderlineTabs
+  import BlackboexWeb.Components.Tables.TableFormat, only: [column_label: 1]
   import BlackboexWeb.Components.UI.FieldLabel
   import BlackboexWeb.Components.UI.InlineInput
   import BlackboexWeb.Components.UI.InlineSelect
@@ -31,7 +33,9 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
   attr :state_variables, :list, default: []
   attr :org_flows, :list, default: []
   attr :sub_flow_schema, :list, default: []
-  attr :tools, :list, default: [], doc: "APIs and flows that an AI node can use"
+  attr :tools, :list, default: [], doc: "APIs, flows and tables that an AI node can use"
+  attr :tables, :list, default: [], doc: "tables of the project"
+  attr :tables_path, :string, default: nil
   attr :integrations_url, :string, default: nil, doc: "set when the project has no AI integration"
 
   @spec node_properties(map()) :: Phoenix.LiveView.Rendered.t()
@@ -724,7 +728,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           option_label="Ask a person first"
         >
           <:empty>
-            This project has no other flow and no compiled API yet.
+            This project has no table, no other flow and no compiled API yet.
           </:empty>
         </.permission_list>
       </div>
@@ -775,6 +779,88 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           icon_color="text-accent-cyan"
         />
         <.hint>Each turn is one call to the model. The flow fails when it needs more.</.hint>
+        <.skip_condition_fields node_id={@node_id} skip_condition={@data["skip_condition"] || ""} />
+      </div>
+    </div>
+    """
+  end
+
+  def node_properties(%{type: "table"} = assigns) do
+    ~H"""
+    <div class="space-y-4">
+      <.properties_tabs tabs={[{"Rows", "settings"}, {"Advanced", "advanced"}]} active={@tab} />
+
+      <div :if={@tab == "settings"} class="space-y-5">
+        <.prop_field
+          label="Node Name"
+          field="name"
+          value={@data["name"] || "Table"}
+          icon="hero-tag"
+          icon_color="text-accent-violet"
+        />
+        <.table_properties
+          data={@data}
+          node_id={@node_id}
+          tables={@tables}
+          tables_path={@tables_path}
+        />
+      </div>
+
+      <div :if={@tab == "advanced"} class="space-y-4">
+        <.prop_field
+          label="State Key"
+          field="state_key"
+          value={@data["state_key"] || "table"}
+          placeholder="table"
+          icon="hero-key"
+          icon_color="text-accent-emerald"
+        />
+        <div :if={@data["operation"] in [nil, "find"]} class="space-y-4">
+          <.prop_select
+            label="Order by"
+            field="sort"
+            value={@data["sort"] || ""}
+            options={[{"The newest first", ""} | sort_options(@tables, @data["table_id"])]}
+            icon="hero-bars-arrow-down"
+            icon_color="text-accent-sky"
+          />
+          <.prop_select
+            :if={@data["sort"] not in [nil, ""]}
+            label="Direction"
+            field="sort_direction"
+            value={@data["sort_direction"] || "asc"}
+            options={[{"From the smallest", "asc"}, {"From the largest", "desc"}]}
+            icon="hero-arrows-up-down"
+            icon_color="text-accent-sky"
+          />
+          <.prop_field
+            :if={@data["result"] != "first"}
+            label="At Most"
+            field="limit"
+            value={@data["limit"] || "100"}
+            type="number"
+            icon="hero-hashtag"
+            icon_color="text-accent-amber"
+          />
+        </div>
+        <.prop_select
+          :if={@data["operation"] == "update"}
+          label="When No Row Matches"
+          field="insert_missing"
+          value={to_string(@data["insert_missing"] == true)}
+          options={[{"Do nothing", "false"}, {"Add a row with the values", "true"}]}
+          icon="hero-plus-circle"
+          icon_color="text-accent-emerald"
+        />
+        <.prop_select
+          :if={@data["operation"] == "insert"}
+          label="If the Flow Fails Later"
+          field="undo"
+          value={to_string(@data["undo"] == true)}
+          options={[{"Keep the row", "false"}, {"Delete the row", "true"}]}
+          icon="hero-arrow-uturn-left"
+          icon_color="text-accent-red"
+        />
         <.skip_condition_fields node_id={@node_id} skip_condition={@data["skip_condition"] || ""} />
       </div>
     </div>
@@ -937,12 +1023,20 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
     """
   end
 
+  defp sort_options(tables, id) do
+    case Enum.find(tables, &(&1.id == id)) do
+      nil -> []
+      table -> Enum.map(table.columns, &{column_label(&1.name), &1.name})
+    end
+  end
+
   defp tools_label(tools) when tools in [nil, []], do: "Tools"
   defp tools_label(tools), do: "Tools (#{length(tools)})"
 
   @tool_types %{
     "api" => {"hero-bolt", "accent-amber"},
-    "flow" => {"hero-arrow-path-rounded-square", "accent-violet"}
+    "flow" => {"hero-arrow-path-rounded-square", "accent-violet"},
+    "table" => {"hero-table-cells", "accent-teal"}
   }
 
   # The tools that the node has but no longer exist stay in the list, so they can be removed

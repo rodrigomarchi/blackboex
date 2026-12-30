@@ -12,4 +12,5 @@ export const flowNodeTypes = [
   'debug',
   'ai',
   'approval',
+  'table',
 ] as const;

@@ -79,6 +79,7 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | A grid of small values that turn on and off, such as hours or days | `<.toggle_grid>` | `shared/toggle_grid.ex` |
 | Parts of a long form: the title at the left and the fields at the right | `<.form_section>`, `<.form_choice>` | `shared/form_section.ex` |
 | A short line of help, warning or error next to what it is about | `<.hint>` | `shared/hint.ex` |
+| A field for a value whose type comes from data: a column, or a field of a form | `<.value_field>`, `<.value_input>` | `shared/value_field.ex` |
 | How something ended: an icon, a title and what to do next | `<.outcome>` | `shared/outcome.ex` |
 | The lines that changed in a text | `<.text_diff>` | `shared/text_diff.ex` |
 | A card that is a link: a picture, a title and a line that says what comes next | `<.link_tile>` | `shared/link_tile.ex` |
@@ -88,6 +89,11 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | The last results of something that repeats, one bar for each | `<.status_strip>` | `shared/status_strip.ex` |
 | A calendar of the next weeks with some days lit | `<.day_calendar>` | `shared/day_calendar.ex` |
 | What comes next, in order | `<.upcoming_list>` | `shared/upcoming_list.ex` |
+| Rows of a table of the project, with the look of each type | `<.data_grid>` | `tables/data_grid.ex` |
+| Type of a column: icon, name, operators; a value as people read it | `<.type_icon>`, `<.column_chips>`, `<.cell>` | `tables/table_format.ex` |
+| Conditions on columns, one in each line | `<.filter_rows>` | `tables/filter_rows.ex` |
+| Columns of a table inside its form | `<.column_editor>` | `tables/column_editor.ex` |
+| Panels beside the rows: a row, a CSV file, how to use the table | `<.row_drawer>`, `<.import_drawer>`, `<.use_drawer>` | `tables/table_drawers.ex` |
 | Segmented mode toggle | `<.mode_toggle>` | `shared/mode_toggle.ex` |
 | Page content wrapper | `<.page>` / `<.page_section>` | `shared/page.ex` |
 | Flat internal panel | `<.panel>` | `shared/panel.ex` |
@@ -1195,6 +1201,21 @@ Attrs (`*` required, `:` slot): `tone`, `icon`, `class`, `rest`, `:inner_block*`
   <.hint tone="warning">Months without that day are skipped.</.hint>
   <.hint tone="error">Choose a time zone of the list.</.hint>
 </div>
+```
+
+#### `<.value_field>`
+
+Module: `BlackboexWeb.Components.Shared.ValueField`
+
+A field for a value whose type comes from data. Types: the ones of `Blackboex.Tables.Column`.
+`<.value_input>` is only the input. `ValueField.from_input/2` reads what the field sent.
+Attrs (`*` required, `:` slot): `id*`, `name*`, `type*`, `label*`, `value`, `options`, `required`, `help`, `error`, `:icon`.
+
+```heex
+<.value_field id="f-name" name="f[name]" type="text" label="Name" required />
+<.value_field id="f-plan" name="f[plan]" type="choice" label="Plan" options={["Free", "Pro"]} />
+<.value_field id="f-since" name="f[since]" type="date" label="Since" help="The first order" />
+<.value_field id="f-age" name="f[age]" type="number" label="Age" value="x" error="must be a number" />
 ```
 
 #### `<.outcome>`

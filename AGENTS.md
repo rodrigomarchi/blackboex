@@ -78,6 +78,7 @@ scripts/              — CI and deploy scripts
 - `apps/blackboex/lib/blackboex/eval/AGENTS.md` — Deterministic regression checks for the agent harness (`mix blackboex.eval`)
 - `apps/blackboex/lib/blackboex/approvals/AGENTS.md` — Decisions of people that flows wait for
 - `apps/blackboex/lib/blackboex/flow_schedules/AGENTS.md` — Flows that run by themselves: cadence, cron, time zones, missed runs
+- `apps/blackboex/lib/blackboex/tables/AGENTS.md` — Data of a project: columns, rows, filters, CSV
 - `apps/blackboex/lib/blackboex/flow_executions/AGENTS.md` — FlowExecution + NodeExecution schemas, status state machine, execution lifecycle API
 - `apps/blackboex/lib/blackboex/project_env_vars/AGENTS.md` — Project-scoped env vars and LLM integration keys (replaces FlowSecrets)
 - `apps/blackboex/lib/blackboex/projects/AGENTS.md` — Project grouping within orgs, ProjectMembership roles, access rules

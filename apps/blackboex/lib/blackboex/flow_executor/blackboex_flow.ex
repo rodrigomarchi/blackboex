@@ -22,9 +22,10 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
   """
 
   alias Blackboex.FlowExecutor.SchemaValidator
+  alias Blackboex.Tables
 
   @current_version "1.0"
-  @valid_node_types ~w(start elixir_code condition end http_request delay sub_flow for_each webhook_wait fail debug ai approval)
+  @valid_node_types ~w(start elixir_code condition end http_request delay sub_flow for_each webhook_wait fail debug ai approval table)
   @node_id_format ~r/^n\d+$/
 
   @spec current_version() :: String.t()
@@ -200,6 +201,7 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
     "for_each" => 1,
     "webhook_wait" => 1,
     "ai" => 1,
+    "table" => 1,
     # Approved, and not approved
     "approval" => 2
   }
@@ -353,7 +355,40 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
     end
   end
 
+  defp validate_single_node_schema(%{"id" => id, "type" => "table", "data" => data}) do
+    # A draft can wait for its table, as a sub-flow waits for its flow
+    with :ok <- validate_optional_string(data, "table_id", id),
+         :ok <- validate_optional_enum(data, "operation", ~w(find insert update delete), id),
+         :ok <- validate_optional_enum(data, "result", ~w(list first), id),
+         :ok <- validate_optional_map(data, "values", id),
+         :ok <- validate_filters(data, id) do
+      validate_optional_identifier(data, "state_key", id)
+    end
+  end
+
   defp validate_single_node_schema(_node), do: :ok
+
+  # ── Table node ──────────────────────────────────────────────
+
+  defp validate_filters(%{"operation" => operation} = data, id)
+       when operation in ~w(update delete) do
+    if data["filters"] in [nil, []],
+      do: {:error, "node #{id}: say which rows to #{operation}, with at least one filter"},
+      else: validate_filter_list(data["filters"], id)
+  end
+
+  defp validate_filters(data, id), do: validate_filter_list(data["filters"] || [], id)
+
+  defp validate_filter_list(filters, id) do
+    valid? = fn filter ->
+      is_map(filter) and is_binary(filter["column"]) and
+        Map.get(filter, "operator", "eq") in Tables.operators()
+    end
+
+    if is_list(filters) and Enum.all?(filters, valid?),
+      do: :ok,
+      else: {:error, "node #{id}: each filter needs a column and a valid operator"}
+  end
 
   # ── AI node ─────────────────────────────────────────────────
 
@@ -375,7 +410,7 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
     cond do
       length(tools) > @max_tools -> {:error, "node #{id}: more than #{@max_tools} tools"}
       Enum.all?(tools, &tool?/1) -> :ok
-      true -> {:error, "node #{id}: each tool needs a type (api or flow) and an id"}
+      true -> {:error, "node #{id}: each tool needs a type (api, flow or table) and an id"}
     end
   end
 
@@ -384,7 +419,7 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
 
   defp validate_tools(_data, _id), do: :ok
 
-  defp tool?(%{"type" => type, "id" => id} = tool) when type in ~w(api flow),
+  defp tool?(%{"type" => type, "id" => id} = tool) when type in ~w(api flow table),
     do: match?({:ok, _id}, Ecto.UUID.cast(id)) and is_boolean(Map.get(tool, "approval", false))
 
   defp tool?(_tool), do: false

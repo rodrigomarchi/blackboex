@@ -85,54 +85,43 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
 
         <span :if={@saved} class="text-xs text-success-foreground">Saved</span>
 
-        <.button
-          variant={if @chat_open, do: "primary", else: "outline"}
-          size="sm"
-          phx-click="toggle_chat"
-          data-testid="flow-action-agent"
-        >
-          <.icon name="hero-sparkles" class="mr-1.5 size-4 text-accent-violet" /> Agent
-        </.button>
-        <.button
-          variant="outline"
-          size="sm"
-          phx-click="open_automation_drawer"
-          data-testid="flow-action-automation"
-        >
-          <.icon name="hero-calendar-days" class="mr-1.5 size-4 text-accent-cyan" /> Automation
-        </.button>
-        <.button
-          variant="outline"
-          size="sm"
-          phx-click="open_executions_drawer"
-          data-testid="flow-action-history"
-        >
-          <.icon name="hero-clock" class="mr-1.5 size-4 text-accent-sky" /> History
-        </.button>
-        <.button
-          variant="outline"
-          size="sm"
-          phx-click="open_versions"
-          data-testid="flow-action-versions"
-        >
-          <.icon name="hero-square-3-stack-3d" class="mr-1.5 size-4 text-accent-amber" /> Versions
-        </.button>
-        <.button
-          variant="outline"
-          size="sm"
-          phx-click="open_run_drawer"
-          data-testid="flow-action-run"
-        >
-          <.icon name="hero-play" class="mr-1.5 size-4 text-accent-emerald" /> Run
-        </.button>
-        <.button
-          variant="outline"
-          size="sm"
-          phx-click="request_json_preview"
-          data-testid="flow-action-json"
-        >
-          <.icon name="hero-code-bracket" class="mr-1.5 size-4 text-accent-violet" /> JSON
-        </.button>
+        <.action
+          event="toggle_chat"
+          label="Agent"
+          icon="hero-sparkles"
+          icon_class="text-accent-violet"
+          on={@chat_open}
+        />
+        <.action
+          event="open_automation_drawer"
+          label="Automation"
+          icon="hero-calendar-days"
+          icon_class="text-accent-cyan"
+        />
+        <.action
+          event="open_executions_drawer"
+          label="History"
+          icon="hero-clock"
+          icon_class="text-accent-sky"
+        />
+        <.action
+          event="open_versions"
+          label="Versions"
+          icon="hero-square-3-stack-3d"
+          icon_class="text-accent-amber"
+        />
+        <.action
+          event="open_run_drawer"
+          label="Run"
+          icon="hero-play"
+          icon_class="text-accent-emerald"
+        />
+        <.action
+          event="request_json_preview"
+          label="JSON"
+          icon="hero-code-bracket"
+          icon_class="text-accent-violet"
+        />
         <.button
           variant="primary"
           size="sm"
@@ -148,6 +137,28 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
         </.button>
       </div>
     </header>
+    """
+  end
+
+  attr :event, :string, required: true
+  attr :label, :string, required: true
+  attr :icon, :string, required: true
+  attr :icon_class, :string, required: true
+  attr :on, :boolean, default: false
+
+  # Only the icon when the window is not wide, so the save button always fits
+  defp action(assigns) do
+    ~H"""
+    <.button
+      variant={if @on, do: "primary", else: "outline"}
+      size="sm"
+      phx-click={@event}
+      title={@label}
+      data-testid={"flow-action-#{String.downcase(@label)}"}
+    >
+      <.icon name={@icon} class={"size-4 #{@icon_class}"} />
+      <span class="max-2xl:sr-only">{@label}</span>
+    </.button>
     """
   end
 

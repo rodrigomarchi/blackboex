@@ -5,8 +5,10 @@ defmodule Blackboex.FlowAgent.PromptsTest do
   alias Blackboex.FlowAgent.Prompts
   alias Blackboex.FlowAgent.Prompts.Examples
   alias Blackboex.FlowExecutor.BlackboexFlow
+  alias Blackboex.Tables.Column
+  alias Blackboex.Tables.DataTable
 
-  @node_types ~w(start elixir_code condition end http_request delay sub_flow for_each webhook_wait fail debug ai approval)
+  @node_types ~w(start elixir_code condition end http_request delay sub_flow for_each webhook_wait fail debug ai approval table)
 
   describe "prompt-injection hardening" do
     test "system prompts carry the instruction hierarchy" do
@@ -27,7 +29,7 @@ defmodule Blackboex.FlowAgent.PromptsTest do
   end
 
   describe "system_prompt/1" do
-    test ":generate mentions all 13 node types" do
+    test ":generate mentions all 14 node types" do
       prompt = Prompts.system_prompt(:generate)
 
       for type <- @node_types do
@@ -129,6 +131,19 @@ defmodule Blackboex.FlowAgent.PromptsTest do
       assert history_section =~ "\u200B```"
       refute history_section =~ ~r/^~~~\s*$/m
       refute history_section =~ ~r/^```\s*$/m
+    end
+  end
+
+  describe "tables of the project" do
+    test "go in the user message, with their columns and rules" do
+      column = %Column{name: "plan", type: "choice", options: ["free", "paid"], required: true}
+      table = %DataTable{id: "t-1", name: "Customers", slug: "customers", columns: [column]}
+
+      message = Prompts.user_message(:generate, "save it", nil, tables: [table])
+      assert message =~ ~s|- Customers (slug "customers", table_id t-1): |
+      assert message =~ "plan (one of: free | paid, required)"
+
+      refute Prompts.user_message(:generate, "save it", nil) =~ "Tables of the project"
     end
   end
 

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import {
-  addAiAndApprovalNodes,
+  addAiApprovalAndTableNodes,
   addDebugAndFailNodes,
   createNotificationSubFlow,
 } from '../../helpers/flowUiBuilders';
@@ -24,7 +24,7 @@ test.describe('@feature:flows Flows', () => {
     const notification = await createNotificationSubFlow(editor, workspace);
     await editor.createTemplateFlow(workspace, 'All Nodes Demo', 'All Node Matrix');
     await addDebugAndFailNodes(editor);
-    await addAiAndApprovalNodes(editor);
+    await addAiApprovalAndTableNodes(editor);
 
     await editor.selectCanvasNode('start');
     await editor.setTextProperty('name', 'Edited Start');
@@ -133,6 +133,12 @@ test.describe('@feature:flows Flows', () => {
     await editor.setTextProperty('message', 'It is a new customer');
     await editor.setTextProperty('expires_in_hours', '24');
 
+    await editor.selectCanvasNode('table');
+    await editor.setTextProperty('name', 'Edited Table');
+    await expect(editor.propertiesDrawer).toContainText('This project has no tables yet');
+    await editor.selectPropertiesTab('Advanced');
+    await editor.setTextProperty('state_key', 'greeted');
+
     await editor.selectCanvasNode('end', 'End (Answered)');
     await editor.setTextProperty('name', 'Edited End');
     await editor.setSelectProperty('output_mode', 'accumulate');
@@ -203,6 +209,10 @@ test.describe('@feature:flows Flows', () => {
       title: 'Greet {{input.name}}?',
       message: 'It is a new customer',
       expires_in_hours: 24,
+    });
+    expect(node(definition, 'table').data).toMatchObject({
+      name: 'Edited Table',
+      state_key: 'greeted',
     });
     expect(node(definition, 'fail').data).toMatchObject({
       name: 'Edited Fail',

@@ -15,6 +15,7 @@ defmodule Blackboex.FlowAgent.DefinitionPipeline do
   alias Blackboex.FlowAgent.DefinitionParser
   alias Blackboex.FlowAgent.Prompts
   alias Blackboex.FlowExecutor.BlackboexFlow
+  alias Blackboex.Tables
 
   @type run_type :: :generate | :edit
 
@@ -51,7 +52,10 @@ defmodule Blackboex.FlowAgent.DefinitionPipeline do
     system = Prompts.system_prompt(run_type)
 
     prompt =
-      Prompts.user_message(run_type, message, definition_before, history: opts[:history] || [])
+      Prompts.user_message(run_type, message, definition_before,
+        history: opts[:history] || [],
+        tables: if(opts[:project_id], do: Tables.list(opts[:project_id]), else: [])
+      )
 
     with {:ok, content, usage} <- SingleCall.run("flow_agent", system, prompt, opts) do
       interpret_response(content, usage)

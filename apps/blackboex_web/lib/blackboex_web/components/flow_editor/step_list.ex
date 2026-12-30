@@ -10,7 +10,7 @@ defmodule BlackboexWeb.Components.FlowEditor.StepList do
   @states %{
     saved: {"Saved result", "hero-archive-box-micro", "text-muted-foreground"},
     runs: {"Runs", "hero-play-micro", "text-accent-emerald"},
-    calls: {"Runs, calls the outside", "hero-globe-alt-micro", "text-accent-orange"},
+    calls: {"Runs, acts outside the flow", "hero-globe-alt-micro", "text-accent-orange"},
     worked: {"Works", "hero-check-micro", "text-accent-emerald"},
     answered: {"Saved answer", "hero-archive-box-micro", "text-accent-sky"},
     failed: {"Fails", "hero-x-mark-micro", "text-destructive"},

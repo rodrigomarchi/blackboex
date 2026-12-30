@@ -27,6 +27,9 @@ defmodule Blackboex.Agent.Pipeline.Budget do
   from the process dictionary (which is set per-pipeline by the caller
   and flipped on/off during the run — see `disable_streaming/0` and
   `restore_streaming/1`).
+
+  `llm_opts[:project_tables]` (text of `Blackboex.Tables.describe/1`) goes before the
+  prompt, so every step of a run knows the tables that the code can use.
   """
   @spec guarded_llm_call(llm_ctx(), String.t(), String.t()) ::
           {:ok, String.t()} | {:error, String.t()} | {:error, :budget_exhausted}
@@ -39,6 +42,8 @@ defmodule Blackboex.Agent.Pipeline.Budget do
       {:error, :budget_exhausted}
     else
       Process.put(:pipeline_llm_calls, count + 1)
+      {tables, llm_opts} = Keyword.pop(llm_opts, :project_tables, "")
+      prompt = tables <> prompt
       token_callback = Process.get(:token_callback)
 
       if token_callback do

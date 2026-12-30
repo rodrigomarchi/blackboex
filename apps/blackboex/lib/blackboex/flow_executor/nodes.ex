@@ -16,6 +16,7 @@ defmodule Blackboex.FlowExecutor.Nodes do
     HttpRequest,
     Start,
     SubFlow,
+    Table,
     WebhookWait
   }
 
@@ -118,13 +119,37 @@ defmodule Blackboex.FlowExecutor.Nodes do
      expires_in_hours: positive(data["expires_in_hours"], nil)}
   end
 
-  @doc "Whether the node reaches something outside the flow, or waits for someone."
-  @spec external?(atom()) :: boolean()
-  def external?(type), do: calls_outside?(type) or type in [:approval, :webhook_wait]
+  def fetch(%ParsedNode{type: :table, data: data}) do
+    {Table,
+     table_id: data["table_id"] || "",
+     operation: text(data["operation"], "find"),
+     filters: data["filters"] || [],
+     values: data["values"] || %{},
+     result: data["result"],
+     sort: text(data["sort"], nil),
+     sort_direction: data["sort_direction"],
+     limit: positive(data["limit"], 100),
+     insert_missing: data["insert_missing"] == true,
+     undo: data["undo"] == true,
+     state_key: text(data["state_key"], "table")}
+  end
 
-  @doc "Whether the node calls something outside the flow."
-  @spec calls_outside?(atom() | String.t()) :: boolean()
-  def calls_outside?(type), do: to_string(type) in ~w(http_request ai sub_flow)
+  @doc "Whether the node reaches something outside the flow, or waits for someone."
+  @spec external?(ParsedNode.t()) :: boolean()
+  def external?(%ParsedNode{type: type, data: data}),
+    do: calls_outside?(type, data) or type in [:approval, :webhook_wait]
+
+  @doc """
+  Whether the node changes or calls something outside the flow. To read a table changes nothing;
+  without the `data` of the node, a table counts.
+  """
+  @spec calls_outside?(atom() | String.t(), map() | nil) :: boolean()
+  def calls_outside?(type, data \\ nil)
+
+  def calls_outside?(type, data) when type in [:table, "table"],
+    do: data == nil or data["operation"] not in [nil, "", "find"]
+
+  def calls_outside?(type, _data), do: to_string(type) in ~w(http_request ai sub_flow)
 
   @doc "Whether the node reverts what it did when the flow fails later."
   @spec undoes?(ParsedNode.t()) :: boolean()
@@ -132,6 +157,7 @@ defmodule Blackboex.FlowExecutor.Nodes do
     do: String.trim(code) != ""
 
   def undoes?(%ParsedNode{data: %{"undo_config" => %{} = config}}), do: config != %{}
+  def undoes?(%ParsedNode{type: :table, data: data}), do: data["undo"] == true
   def undoes?(_node), do: false
 
   @doc "Whether two nodes do the same. The name and the place on the canvas do not matter."

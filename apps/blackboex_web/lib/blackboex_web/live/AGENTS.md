@@ -471,6 +471,9 @@ end
 | `ApprovalLive.Index` | app | What flows ask people to decide, live, with their data and what was decided. | `note`, `decide` |
 | `ScheduleLive.Index` | app | Flows of a project that run by themselves: the next 24 hours, last runs, next run. Refreshes each 15 s. | `toggle`, `run_now`, `delete` |
 | `ScheduleLive.Edit` | app | Creates or changes a schedule by clicking, with a preview. | `cadence`, `cadence_cron`, `timezone`, `pick_flow`, `input`, `save` |
+| `TableLive.Index` | app | The tables of a project, with their columns and how many rows each one has. Offers starting points when there is none (`TableLive.Starters`). | `delete_table` |
+| `TableLive.Edit` | app | Creates a table or changes its columns, with a preview. The columns live in `params` as a list, and each event changes that list. | `validate`, `add_column`, `remove_column`, `move_column`, `save` |
+| `TableLive.Show` | app | The rows: search, conditions, order, pages and a drawer (a row, a CSV file, how to use it). All of it is in the URL. Refreshes each 15 s. | `search`, `filter`, `add_filter`, `remove_filter`, `change_row`, `save_row`, `delete_row`, `import` |
 | `FlowLive.Index` | app | Lists flows. Create modal with templates or blank. | `search`, `delete`, `create_flow`, `select_template` |
 | `FlowLive.Edit` | editor | Drawflow canvas: node drawer, agent chat with draft review, test runs, execution history, automation (schedules and error flow), activate/deactivate. `FlowLive.Debug` handles running again, the test of a step, versions and the review of a proposal. | `save_definition`, `send_chat`, `accept_proposal`, `reject_proposal`, `execute_test_run`, `activate_flow`, `deactivate_flow`, `set_error_flow`, `fix_with_ai`; in `Debug`: `run_again`, `run_step_test`, `restore_version`, `test_fix`, `allow_call` |
 | `PageLive.Index` | app | Redirects to the first page, creating one when there is none. | — |

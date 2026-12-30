@@ -76,7 +76,10 @@ defmodule BlackboexWeb.Hooks.AuthorizeEvents do
       ),
     BlackboexWeb.ApprovalLive.Index => %{"decide" => :flow_update},
     BlackboexWeb.ScheduleLive.Index => Map.from_keys(~w(toggle run_now delete), :flow_update),
-    BlackboexWeb.ScheduleLive.Edit => %{"save" => :flow_update}
+    BlackboexWeb.ScheduleLive.Edit => %{"save" => :flow_update},
+    BlackboexWeb.TableLive.Index => %{"delete_table" => :table_delete},
+    BlackboexWeb.TableLive.Edit => %{"save" => :table_update},
+    BlackboexWeb.TableLive.Show => Map.from_keys(~w(save_row delete_row import), :table_update)
   }
 
   @spec on_mount(atom(), map(), map(), Phoenix.LiveView.Socket.t()) ::

@@ -102,6 +102,25 @@ defmodule BlackboexWeb.Hooks.AuthorizeEventsTest do
       refute render_hook(lv, "update_content", %{value: "new"}) =~ "Not authorized."
     end
 
+    test "a viewer sees the tables but changes nothing", ctx do
+      table = table_fixture(%{project: ctx.project})
+      row = row_fixture(table, %{"name" => "Ana"})
+      path = ctx.project_path <> "/tables"
+
+      for {url, event, params} <- [
+            {path, "delete_table", %{id: table.id}},
+            {path <> "/#{table.id}/columns", "save", %{}},
+            {path <> "/#{table.id}", "save_row", %{}},
+            {path <> "/#{table.id}", "import", %{}},
+            {path <> "/#{table.id}", "delete_row", %{id: row.id}}
+          ] do
+        {:ok, lv, _html} = live(ctx.member_conn, url)
+        assert render_hook(lv, event, params) =~ "Not authorized."
+      end
+
+      assert Blackboex.Tables.row_counts(ctx.project.id) == %{table.id => 1}
+    end
+
     test "a viewer cannot approve or discard a plan", ctx do
       page = page_fixture(%{user: ctx.user, org: ctx.org, project: ctx.project})
       {:ok, lv, _html} = live(ctx.member_conn, ctx.project_path <> "/pages/#{page.slug}/edit")

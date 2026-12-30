@@ -310,7 +310,7 @@ defmodule BlackboexWeb.FlowLive.Debug do
         state =
           cond do
             node["id"] in reused -> :saved
-            FlowExecutor.calls_outside?(node["type"]) -> :calls
+            FlowExecutor.calls_outside?(node["type"], node["data"]) -> :calls
             true -> :runs
           end
 
@@ -339,7 +339,7 @@ defmodule BlackboexWeb.FlowLive.Debug do
             node_id: node_id,
             type: node.type,
             name: node.data["name"] || node.label,
-            calls_outside?: FlowExecutor.calls_outside?(node.type),
+            calls_outside?: FlowExecutor.calls_outside?(node.type, node.data),
             sources: sources,
             source: source,
             result: nil,
@@ -416,21 +416,23 @@ defmodule BlackboexWeb.FlowLive.Debug do
 
     for node <- EditHelpers.walk(definition),
         ran = nodes[node["id"]],
-        state = tested_state(ran, test),
+        state = tested_state(ran, node["data"], test),
         do: step(node, state)
   end
 
-  defp tested_state(%{reused: true}, _test), do: :saved
-  defp tested_state(%{status: "failed"}, _test), do: :failed
-  defp tested_state(%{status: "halted"}, _test), do: :stopped
+  defp tested_state(%{reused: true}, _data, _test), do: :saved
+  defp tested_state(%{status: "failed"}, _data, _test), do: :failed
+  defp tested_state(%{status: "halted"}, _data, _test), do: :stopped
 
-  defp tested_state(%{status: "completed"} = node, test) do
-    if FlowExecutor.calls_outside?(node.node_type) and node.node_id not in test.allowed_nodes,
+  defp tested_state(%{status: "completed"} = node, data, test) do
+    outside? = FlowExecutor.calls_outside?(node.node_type, data)
+
+    if outside? and node.node_id not in test.allowed_nodes,
       do: :answered,
       else: :worked
   end
 
-  defp tested_state(_skipped, _test), do: nil
+  defp tested_state(_skipped, _data, _test), do: nil
 
   # ── Helpers ──────────────────────────────────────────────────
 

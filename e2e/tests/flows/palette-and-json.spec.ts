@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { flowNodeTypes } from '../../helpers/flowDefinitions';
-import { addAiAndApprovalNodes, addDebugAndFailNodes } from '../../helpers/flowUiBuilders';
+import { addAiApprovalAndTableNodes, addDebugAndFailNodes } from '../../helpers/flowUiBuilders';
 import { seedWorkspace } from '../../helpers/workspace';
 import { FlowEditorPage } from '../../pages/FlowEditorPage';
 import { LoginPage } from '../../pages/LoginPage';
@@ -18,7 +18,7 @@ test.describe('@feature:flows Flows', () => {
     const editor = new FlowEditorPage(page);
     await editor.createTemplateFlow(workspace, 'All Nodes Demo', 'All Node Matrix');
     await addDebugAndFailNodes(editor);
-    await addAiAndApprovalNodes(editor);
+    await addAiApprovalAndTableNodes(editor);
 
     await editor.expectPaletteNodeTypes(flowNodeTypes);
     await editor.expectCanvasNodeTypes(flowNodeTypes);

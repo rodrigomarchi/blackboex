@@ -25,6 +25,9 @@ defmodule BlackboexWeb.FlowLive.Edit do
   alias Blackboex.LLM
   alias Blackboex.Policy
   alias Blackboex.Projects
+  alias Blackboex.Tables
+  alias BlackboexWeb.Components.FlowEditor.TableProperties
+  alias BlackboexWeb.Components.Tables.FilterRows
   alias BlackboexWeb.FlowLive.Debug
   alias BlackboexWeb.FlowLive.EditHelpers
   alias BlackboexWeb.FlowLive.ExecutionGraphMerger
@@ -85,7 +88,8 @@ defmodule BlackboexWeb.FlowLive.Edit do
            page_title: flow.name,
            node_types: EditHelpers.node_types(),
            org_flows: org_flows,
-           tools: available_tools(flow, org_flows),
+           tables: [],
+           tools: [],
            sub_flow_schema: [],
            saving: false,
            saved: false,
@@ -471,6 +475,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
        sub_flow_schema: sub_flow_schema,
        properties_tab: "settings"
      )
+     |> load_choices(type)
      |> Debug.follow_step()}
   end
 
@@ -549,34 +554,42 @@ defmodule BlackboexWeb.FlowLive.Edit do
         %{"field" => field, "value" => value},
         socket
       ) do
-    node = socket.assigns.selected_node
-
-    case node do
-      nil ->
-        {:noreply, socket}
-
-      _ ->
-        mapping = Map.get(node.data, "input_mapping", %{})
-        updated_mapping = Map.put(mapping, field, value)
-        updated_data = Map.put(node.data, "input_mapping", updated_mapping)
-        updated_node = %{node | data: updated_data}
-
-        {:noreply,
-         socket
-         |> assign(selected_node: updated_node)
-         |> push_event("set_node_data", %{id: node.id, data: updated_data})}
-    end
+    change_field(socket, "input_mapping", &Map.put(&1 || %{}, field, value))
   end
 
   # ── Tools of the AI node ─────────────────────────────────────────────────
 
   @impl true
   def handle_event("toggle_tool", %{"type" => type, "id" => id}, socket),
-    do: update_tools(socket, &EditHelpers.toggle_tool(&1, type, id))
+    do: change_field(socket, "tools", &EditHelpers.toggle_tool(&1, type, id))
 
   @impl true
   def handle_event("toggle_tool_approval", %{"type" => type, "id" => id}, socket),
-    do: update_tools(socket, &EditHelpers.toggle_tool_approval(&1, type, id))
+    do: change_field(socket, "tools", &EditHelpers.toggle_tool_approval(&1, type, id))
+
+  # ── Table node ───────────────────────────────────────────────────────────
+
+  @impl true
+  def handle_event("table_filters", %{"filters" => params}, socket),
+    do: change_filters(socket, &FilterRows.from_params(params, &2, &1))
+
+  @impl true
+  def handle_event("add_table_filter", _params, socket),
+    do: change_filters(socket, &(&1 ++ [FilterRows.new_filter(&2, &1)]))
+
+  @impl true
+  def handle_event("remove_table_filter", %{"index" => index}, socket),
+    do:
+      change_filters(socket, fn filters, _columns ->
+        List.delete_at(filters, String.to_integer(index))
+      end)
+
+  @impl true
+  def handle_event("table_values", %{"values" => values}, socket) do
+    change_field(socket, "values", fn _before ->
+      Map.reject(values, fn {_column, value} -> String.trim(value) == "" end)
+    end)
+  end
 
   # ── Schema builder events ───────────────────────────────────────────────
 
@@ -984,10 +997,12 @@ defmodule BlackboexWeb.FlowLive.Edit do
     end
   end
 
-  defp update_tools(%{assigns: %{selected_node: nil}} = socket, _fun), do: {:noreply, socket}
+  # Changes one field of the selected node, here and on the canvas
+  defp change_field(%{assigns: %{selected_node: nil}} = socket, _field, _fun),
+    do: {:noreply, socket}
 
-  defp update_tools(%{assigns: %{selected_node: node}} = socket, fun) do
-    node = %{node | data: Map.put(node.data, "tools", fun.(node.data["tools"]))}
+  defp change_field(%{assigns: %{selected_node: node}} = socket, field, fun) do
+    node = %{node | data: Map.put(node.data, field, fun.(node.data[field]))}
 
     {:noreply,
      socket
@@ -995,33 +1010,42 @@ defmodule BlackboexWeb.FlowLive.Edit do
      |> push_event("set_node_data", %{id: node.id, data: node.data})}
   end
 
-  # What an AI node of this flow can use: the other flows and the APIs that can run
+  defp change_filters(%{assigns: %{selected_node: node, tables: tables}} = socket, fun) do
+    case node && Enum.find(tables, &(&1.id == node.data["table_id"])) do
+      nil ->
+        {:noreply, socket}
+
+      table ->
+        columns = TableProperties.filter_columns(table)
+        change_field(socket, "filters", &fun.(&1 || [], columns))
+    end
+  end
+
+  # Read when the node opens: somebody can create a table in another tab
+  defp load_choices(socket, "table"),
+    do: assign(socket, tables: Tables.list(socket.assigns.flow.project_id))
+
+  defp load_choices(socket, "ai"),
+    do: assign(socket, tools: available_tools(socket.assigns.flow, socket.assigns.org_flows))
+
+  defp load_choices(socket, _type), do: socket
+
+  # What an AI node of this flow can use: the tables, the other flows and the APIs that can run
   defp available_tools(flow, flows) do
     apis =
       for api <- Apis.list_apis_for_project(flow.project_id),
           api.status in ~w(compiled published),
           do: %{type: "api", id: api.id, name: api.name, description: api.description}
 
-    apis ++ Enum.map(flows, &Map.put(&1, :type, "flow"))
+    tables =
+      for table <- Tables.list(flow.project_id),
+          do: %{type: "table", id: table.id, name: table.name, description: table.description}
+
+    tables ++ apis ++ Enum.map(flows, &Map.put(&1, :type, "flow"))
   end
 
-  defp update_schema_at_path(socket, schema_id, path, update_fn) do
-    case socket.assigns.selected_node do
-      nil ->
-        {:noreply, socket}
-
-      node ->
-        schema = node.data[schema_id] || []
-        updated_schema = EditHelpers.apply_at_path(schema, path, update_fn)
-        updated_data = Map.put(node.data, schema_id, updated_schema)
-        updated_node = %{node | data: updated_data}
-
-        {:noreply,
-         socket
-         |> assign(selected_node: updated_node)
-         |> push_event("set_node_data", %{id: node.id, data: updated_data})}
-    end
-  end
+  defp update_schema_at_path(socket, schema_id, path, update_fn),
+    do: change_field(socket, schema_id, &EditHelpers.apply_at_path(&1 || [], path, update_fn))
 
   # ── Flow Agent broadcasts ──────────────────────────────────────────────
 
@@ -1389,6 +1413,8 @@ defmodule BlackboexWeb.FlowLive.Edit do
           org_flows={@org_flows}
           sub_flow_schema={@sub_flow_schema}
           tools={@tools}
+          tables={@tables}
+          tables_path={"#{@project_path}/tables"}
           integrations_url={if !@llm_configured?, do: @configure_url}
         />
 

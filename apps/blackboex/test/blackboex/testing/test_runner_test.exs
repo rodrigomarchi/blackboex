@@ -211,6 +211,44 @@ defmodule Blackboex.Testing.TestRunnerTest do
     end
   end
 
+  describe "tables" do
+    test "are empty in each test, and behave like the ones of a project" do
+      handler = """
+      def handle(%{"name" => name}) do
+        {:ok, row} = table_insert("people", %{name: name})
+        {:ok, row} = table_update("people", row["id"], %{age: 3})
+        ^row = table_get("people", row["id"])
+        %{names: Enum.map(table_find("people", %{age: 3}, sort: "name"), & &1["name"])}
+      end
+
+      def handle(_params) do
+        [row] = table_find("people")
+        {:ok, _row} = table_delete("people", row["id"])
+        %{gone: table_delete("people", row["id"]) == {:error, :not_found}}
+      end
+      """
+
+      code = """
+      defmodule HandlerTest do
+        use ExUnit.Case
+
+        test "a adds" do
+          Handler.handle(%{"name" => "Bia"})
+          assert Handler.handle(%{"name" => "Ana"}) == %{names: ["Ana", "Bia"]}
+        end
+
+        test "b starts empty" do
+          assert Handler.handle(%{"name" => "Ana"}) == %{names: ["Ana"]}
+          assert Handler.handle(%{}) == %{gone: true}
+        end
+      end
+      """
+
+      assert {:ok, results} = TestRunner.run(code, handler_code: handler)
+      assert Enum.map(results, &{&1.status, &1.error}) == [{"passed", nil}, {"passed", nil}]
+    end
+  end
+
   describe "security" do
     @valid_test """
     defmodule HandlerTest do

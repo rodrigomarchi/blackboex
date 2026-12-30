@@ -175,6 +175,7 @@ export function blackboexToDrawflow(blackboex, buildHTML) {
         outputCount = 2;
         break;
       case "ai":
+      case "table":
       case "http_request":
       case "delay":
       case "sub_flow":

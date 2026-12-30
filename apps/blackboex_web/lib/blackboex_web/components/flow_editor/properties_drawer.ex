@@ -19,6 +19,8 @@ defmodule BlackboexWeb.Components.FlowEditor.PropertiesDrawer do
   attr :org_flows, :list, default: []
   attr :sub_flow_schema, :list, default: []
   attr :tools, :list, default: []
+  attr :tables, :list, default: []
+  attr :tables_path, :string, default: nil
   attr :integrations_url, :string, default: nil
 
   @spec properties_drawer(map()) :: Phoenix.LiveView.Rendered.t()
@@ -82,6 +84,8 @@ defmodule BlackboexWeb.Components.FlowEditor.PropertiesDrawer do
         org_flows={@org_flows}
         sub_flow_schema={@sub_flow_schema}
         tools={@tools}
+        tables={@tables}
+        tables_path={@tables_path}
         integrations_url={@integrations_url}
       />
       <div :if={Debug.testable?(@node.type)} class="border-t pt-4">

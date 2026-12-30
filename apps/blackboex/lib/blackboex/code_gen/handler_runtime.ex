@@ -4,8 +4,10 @@ defmodule Blackboex.CodeGen.HandlerRuntime do
 
   `env/1` is imported into the handler and its helper modules. The project env vars
   live in the process that runs the handler: `Sandbox` puts them there before the call.
+  The functions of `CodeGen.HandlerTables` are also imported.
   """
 
+  alias Blackboex.CodeGen.HandlerTables
   alias Blackboex.FlowExecutor.EnvResolver
 
   @env_key {__MODULE__, :env}
@@ -13,10 +15,13 @@ defmodule Blackboex.CodeGen.HandlerRuntime do
 
   @type env :: %{optional(String.t()) => String.t()}
 
-  @doc "Prefixes code with the import that makes `env/1` available to every module in it."
+  @doc "Prefixes code with the imports that make `env/1` and the tables available to every module in it."
   @spec with_import(String.t()) :: String.t()
   def with_import(code) do
-    "import #{inspect(__MODULE__)}, only: [env: 1], warn: false\n\n" <> code
+    # In one line, so the lines in the errors of the compiler do not change
+    "import #{inspect(__MODULE__)}, only: [env: 1], warn: false; " <>
+      "import #{inspect(HandlerTables)}, only: #{inspect(HandlerTables.functions())}, warn: false" <>
+      "\n\n" <> code
   end
 
   @doc "Value of a project env var, or `nil` when the project does not define it."

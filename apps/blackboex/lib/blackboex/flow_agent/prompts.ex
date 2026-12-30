@@ -16,6 +16,7 @@ defmodule Blackboex.FlowAgent.Prompts do
   alias Blackboex.Agents.UserPrompt
   alias Blackboex.FlowAgent.Prompts.Examples
   alias Blackboex.LLM.PromptFragments
+  alias Blackboex.Tables
 
   @type run_type :: :generate | :edit
 
@@ -63,7 +64,7 @@ defmodule Blackboex.FlowAgent.Prompts do
     model also receives the input), answer_format ("text"|"fields"), answer_fields (schema
     list, required with "fields"; use constraints {"enum": [...]} to choose between options),
     state_key (string), max_turns (int), tools [{type: "api"|"flow", id: UUID, approval:
-    boolean}]. The answer is the output (a string, or an object with the fields) and
+    boolean}]; type can also be "table". The answer is the output (a string, or an object with the fields) and
     state[state_key]. Never invent the id of a tool: without one, leave tools empty and say in
     the summary that the user chooses them in the Tools tab.
     To read, classify, extract, write or decide with language, use this node, not http_request.
@@ -73,6 +74,18 @@ defmodule Blackboex.FlowAgent.Prompts do
     unchanged by output 0 when approved, and by output 1 when rejected or expired. The decision
     is in state["approval"]: status, note, decided_by. To wait for another system, use
     webhook_wait.
+
+  - table: reads or changes a table of the project. table_id (UUID, required), operation
+    ("find"|"insert"|"update"|"delete"), filters [{column, operator, value}] (operators: eq, neq,
+    contains, gt, gte, lt, lte, empty, not_empty; a row must match all of them; required to update
+    and delete; column can be "id"), values {column: value}, result ("list"|"first", for find),
+    sort (column), sort_direction ("asc"|"desc"), limit (int), insert_missing (boolean: update adds
+    the row when none matches), undo (boolean: insert removes the row if the flow fails later),
+    state_key (string). Values accept {{input.X}} and {{state.X}}. The output is also in
+    state[state_key]: find gives a list of rows, or one row or nil with "first"; insert gives the
+    row; update and delete give {"count", "rows"}. Rows have their columns, id, inserted_at and
+    updated_at. Use only the tables that the user message lists. When none fits, say in the
+    summary which table to create, and leave the node out.
 
   - sub_flow: flow_id (UUID of another active flow), input_mapping {...},
     timeout_ms (optional).
@@ -171,12 +184,14 @@ defmodule Blackboex.FlowAgent.Prompts do
 
   Options:
 
+    * `:tables` — the tables of the project, that the `table` node can use.
     * `:history` — list of `%{role, content}` maps from previous turns of the
       current thread, oldest-first. Rendered as "Conversation history:" so
       the LLM behaves like a real thread instead of a one-shot.
   """
   @spec user_message(run_type(), String.t(), map() | nil,
-          history: [%{role: String.t(), content: String.t()}]
+          history: [%{role: String.t(), content: String.t()}],
+          tables: [Blackboex.Tables.DataTable.t()]
         ) ::
           String.t()
   def user_message(run_type, message, definition_before, opts \\ [])
@@ -184,7 +199,8 @@ defmodule Blackboex.FlowAgent.Prompts do
   def user_message(run_type, message, definition_before, opts) when is_list(opts) do
     UserPrompt.build(message,
       history: opts[:history],
-      current: current(run_type, definition_before)
+      current:
+        Tables.describe(opts[:tables] || []) <> (current(run_type, definition_before) || "")
     )
   end
 

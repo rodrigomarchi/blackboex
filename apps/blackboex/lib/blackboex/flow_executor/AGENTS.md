@@ -7,7 +7,7 @@ node, no fan-in.
 
 ```
 FlowExecutor (facade)
-  ├── BlackboexFlow     — Validates the canonical JSON format (13 node types)
+  ├── BlackboexFlow     — Validates the canonical JSON format (14 node types)
   ├── EnvResolver       — Replaces {{env.X}} / legacy {{secrets.X}} placeholders
   ├── DefinitionParser  — JSON to ParsedFlow / ParsedNode
   ├── CodeValidator     — Syntax and security checks of the code in nodes
@@ -98,6 +98,7 @@ are `%{input: _, state: _}`.
 | `webhook_wait` | `WebhookWait` | Returns `{:wait, _}`: the branch stops until its event |
 | `ai` | `Ai` | Asks a model, which can use tools. See below |
 | `approval` | `Approval` | Waits for a person. Port 0 approved, 1 rejected or expired. The decision is in `state["approval"]` |
+| `table` | `Table` | Finds, inserts, updates or deletes rows of a table of the project. See below |
 | `debug` | `Debug` | Logs an expression |
 | `fail` | `Fail` | Ends the flow with a message |
 | `end` | `EndNode` | Maps the state to the response |
@@ -108,7 +109,7 @@ type can have a `skip_condition`, and `CodeValidator` checks it.
 ### The `ai` node
 
 `instructions`, `answer_format` (`text` or `fields`), `answer_fields`, `state_key`, `max_turns` (10,
-at most 50) and `tools`: `[{type: "api" | "flow", id, approval}]`, at most 30, of the same project.
+at most 50) and `tools`: `[{type: "api" | "flow" | "table", id, approval}]`, at most 30, of the same project.
 
 - Without tools it is one question. With tools, the model calls them until it has the answer.
 - With `fields`, a last call turns the answer into an object that `SchemaValidator` checks.
@@ -116,11 +117,28 @@ at most 50) and `tools`: `[{type: "api" | "flow", id, approval}]`, at most 30, o
   the last one, so a deploy or an approval of days repeats at most the step that was running.
 - A tool with `approval` waits for a person. A refusal goes to the model as the result of the call,
   with the note, and it can try something else.
+- A table is one tool with four actions. Only the ones that change it wait for a person.
 - An error of a tool also goes to the model. An error of the provider fails the node; the ones that
   pass (rate limit, HTTP 5xx) are retried.
 - What comes from the flow or from a tool is wrapped as untrusted data
   (`PromptFragments.untrusted_data_wrapper/2`).
 - The calls go through `Blackboex.LLM`, with the operation `flow_ai`.
+
+### The `table` node
+
+`table_id`, `operation` (`find`, `insert`, `update`, `delete`), `filters`
+(`[{column, operator, value}]`), `values` (`{column: text}`), `state_key` (`table`). For `find`:
+`result` (`list` or `first`), `sort`, `sort_direction`, `limit`. For `update`: `insert_missing`. For
+`insert`: `undo`, which deletes the row when the flow fails later.
+
+- Values and filters are texts with `{{input.x}}` and `{{state.x}}`. A placeholder alone keeps the
+  type of its value (`Template.value/2`).
+- `update` and `delete` need a filter, and a filter whose value is empty is an error: it never
+  means "all".
+- The id of a new row comes from the execution of the node, so a node that runs again after a
+  deploy does not add a second row.
+- To write counts as acting outside the flow (`Nodes.calls_outside?/2`): the test of a fix asks
+  before. To read does not.
 
 ## Invariants
 

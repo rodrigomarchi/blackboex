@@ -108,7 +108,7 @@ defmodule BlackboexWeb.FlowLive.DebugTest do
       click(view, "[data-role=run-again-from]")
       plan = view |> element("[data-testid=flow-rerun-plan]") |> render()
       assert plan =~ "Run again from Mail"
-      assert plan =~ "The calls to the outside happen again."
+      assert plan =~ "What they do outside the flow happens again."
 
       click(view, "[phx-click=cancel_run_again]")
       refute_has(view, "[data-testid=flow-rerun-plan]")

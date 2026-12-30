@@ -13,6 +13,7 @@ defmodule Blackboex.Testing.TestRunner do
   alias Blackboex.CodeGen.ASTHardener
   alias Blackboex.CodeGen.ASTValidator
   alias Blackboex.CodeGen.HandlerRuntime
+  alias Blackboex.CodeGen.HandlerTables
   alias Blackboex.CodeGen.UserCode
   alias Blackboex.LLM.SecurityConfig
 
@@ -213,6 +214,7 @@ defmodule Blackboex.Testing.TestRunner do
   defp run_single_test({mod, name, fun_name}) do
     start_time = System.monotonic_time(:microsecond)
     HandlerRuntime.put_all(%{})
+    HandlerTables.put_project(nil)
 
     {status, error} =
       try do

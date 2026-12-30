@@ -86,7 +86,7 @@ the editor LiveView consumes, on the topic of the API. Also incrementally writes
 
 | Module | Responsibility |
 |--------|---------------|
-| `Pipeline.Budget` | Token/cost/time guardrails; emits `:stream_reset` in the event stream when streaming falls back to sync, and the editor drops the text that came |
+| `Pipeline.Budget` | Token/cost/time guardrails; emits `:stream_reset` in the event stream when streaming falls back to sync, and the editor drops the text that came. Puts the text about the tables of the project (`:project_tables` in the LLM opts) before the prompt of every step |
 | `Pipeline.Generation` | LLM calls for code generation and editing |
 | `Pipeline.Validation` | compile → lint → test loop, retry logic |
 | `Pipeline.CodeParser` | Parse LLM output (SEARCH/REPLACE or full code) |

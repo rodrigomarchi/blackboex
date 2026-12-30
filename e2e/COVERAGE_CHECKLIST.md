@@ -96,7 +96,7 @@ Weak assertions to avoid:
   - [x] Create a flow from a template.
   - [x] Palette exposes every supported editor node type.
   - [x] JSON preview shows the full definition.
-  - [x] Edit and persist properties for all 13 supported node types.
+  - [x] Edit and persist properties for all 14 supported node types.
   - [x] Run via editor UI and verify output plus execution timeline.
   - [x] Run via public webhook and verify execution history.
   - [x] Verify halted `webhook_wait` execution.
@@ -107,6 +107,12 @@ Weak assertions to avoid:
 - [x] `@feature:approvals`
   - [x] A flow waits, the sidebar counts it, and the count changes with the page open.
   - [x] Approve with a note and reject; the flows continue with the decision.
+
+- [x] `@feature:tables`
+  - [x] Create a table from a starting point, with one more column and the preview.
+  - [x] Add a row by hand, with its errors, and import and export a CSV file.
+  - [x] Order, conditions, search and the row beside them.
+  - [x] A flow writes a row through its webhook, and the row appears in the table.
 
 - [x] `@feature:flow-repair`
   - [x] A failed run opens on the step that failed.

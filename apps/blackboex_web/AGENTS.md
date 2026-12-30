@@ -44,6 +44,7 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 - `/apis`, `/flows` → `ApiLive.Index`, `FlowLive.Index`
 - `/approvals` → `ApprovalLive.Index`: what flows ask people to decide
 - `/schedules` → `ScheduleLive.Index`; `/schedules/new?flow=&cron=`, `/schedules/:id/edit` → `ScheduleLive.Edit`
+- `/tables` → `TableLive.Index`; `/tables/new?from=`, `/tables/:id/columns` → `TableLive.Edit`; `/tables/:id` → `TableLive.Show`; `GET /tables/:id/export` → `TableController`
 - `/pages`, `/playgrounds` → `PageLive.Index`, `PlaygroundLive.Index` (redirect to an editor)
 - `/api-keys`, `/api-keys/:id` → `ProjectLive.ApiKeys`, `ProjectLive.ApiKeyShow`
 - `/env-vars`, `/integrations`, `/members` → `ProjectLive.EnvVars`, `ProjectLive.LlmIntegrations`, `ProjectMemberLive.Index`
@@ -195,6 +196,7 @@ Use `make test.js` for Vitest and `make lint.js` for ESLint plus Prettier checks
 | `PromEx` | Prometheus metrics collection and dashboards: Application, BEAM, Phoenix, LiveView, Ecto, Oban, API and LLM metrics |
 | `BeamMonitor` | BEAM VM monitoring (process counts, memory, run queues) |
 | `RateLimiterBackend` | ETS-based rate limiting backend with periodic cleanup |
+| `UploadToMemory` | Reads an uploaded file in memory, without a temporary file (CSV of tables) |
 | `LastVisited` | Chooses the org and project a user lands on after login |
 | `PublicURL` | `http?/1`: `force_ssl` (`config/prod.exs`) redirects to HTTPS and sends HSTS only when `APP_URL` is https |
 | `Helpers.AgentChat` | Follow, review, cancel and end of a run, for the chats of all the editors |

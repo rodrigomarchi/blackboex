@@ -107,8 +107,8 @@ defmodule BlackboexWeb.Components.FlowEditor.ReviewDrawer do
       data-verdict="stopped"
     >
       <p :if={@stop.allowable?}>
-        The test stopped before <strong class="text-foreground">{@name}</strong>. It calls the outside
-        and has no saved answer, so it only runs if you allow it. The call is real.
+        The test stopped before <strong class="text-foreground">{@name}</strong>. It acts outside
+        the flow and has no saved answer, so it only runs if you allow it. What it does is real.
       </p>
       <p :if={!@stop.allowable?}>
         The test stops at <strong class="text-foreground">{@name}</strong>, which waits for someone.

@@ -30,7 +30,7 @@ defmodule Blackboex.FlowExecutor.Rehearsal do
 
     answers =
       for node <- now.nodes,
-          Nodes.external?(node.type) and Nodes.same?(old[node.id], node),
+          Nodes.external?(node) and Nodes.same?(old[node.id], node),
           result = results[node.id],
           into: %{},
           do: {node.id, {result, added(result["state"], results[parents[node.id]]["state"])}}
@@ -44,7 +44,7 @@ defmodule Blackboex.FlowExecutor.Rehearsal do
   def answer(node, arguments, %{rehearsal: %{answers: answers, allowed: allowed}}) do
     cond do
       node.type == :delay -> {:ok, %{output: arguments.input, state: arguments.state}}
-      not Nodes.external?(node.type) or node.id in allowed -> :run
+      not Nodes.external?(node) or node.id in allowed -> :run
       answer = answers[node.id] -> {:ok, with_state(answer, arguments.state)}
       true -> {:wait, %{}}
     end

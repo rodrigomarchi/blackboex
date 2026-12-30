@@ -22,6 +22,7 @@ graph TD
     Testing["Testing"]
     Docs["Docs"]
     EnvVars["ProjectEnvVars<br/>(env vars)"]
+    Tables["Tables<br/>(data of a project)"]
     Accounts["Accounts"]
     Organizations["Organizations"]
     Projects["Projects"]
@@ -42,6 +43,8 @@ graph TD
     CodeGen --> LLM
     FlowExecutor --> Flows
     FlowExecutor --> EnvVars
+    FlowExecutor --> Tables
+    CodeGen --> Tables
     Accounts --> Organizations
     Organizations --> Projects
 ```

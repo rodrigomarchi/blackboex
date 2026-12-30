@@ -20,6 +20,7 @@ defmodule Blackboex.Tenancy.CompositeTenantFkTest do
   alias Blackboex.Playgrounds.Playground
   alias Blackboex.Projects
   alias Blackboex.Repo
+  alias Blackboex.Tables
 
   describe "apis composite tenant FK" do
     setup [:create_user_and_org]
@@ -124,6 +125,22 @@ defmodule Blackboex.Tenancy.CompositeTenantFkTest do
         })
 
       assert {:error, changeset} = Repo.insert(changeset)
+      assert errors_on(changeset)[:project_id] not in [nil, []]
+    end
+  end
+
+  describe "tables composite tenant FK" do
+    setup [:create_user_and_org]
+
+    test "rejects a table whose organization_id differs from its project's org",
+         %{user: user, org: org_a} do
+      project_a = project_fixture(%{user: user, org: org_a})
+      org_b = org_fixture(%{user: user})
+      mismatch = %{project_a | organization_id: org_b.id}
+
+      assert {:error, changeset} =
+               Tables.create(mismatch, %{name: "Mismatch", columns: [%{name: "a"}]})
+
       assert errors_on(changeset)[:project_id] not in [nil, []]
     end
   end

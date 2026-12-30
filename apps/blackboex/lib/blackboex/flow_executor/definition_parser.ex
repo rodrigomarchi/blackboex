@@ -7,7 +7,7 @@ defmodule Blackboex.FlowExecutor.DefinitionParser do
   alias Blackboex.FlowExecutor.{ParsedFlow, ParsedNode}
 
   @known_types Map.new(
-                 ~w(start elixir_code condition end http_request delay sub_flow for_each webhook_wait fail debug ai approval)a,
+                 ~w(start elixir_code condition end http_request delay sub_flow for_each webhook_wait fail debug ai approval table)a,
                  &{Atom.to_string(&1), &1}
                )
 

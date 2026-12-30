@@ -15,6 +15,7 @@ import AutoFocus from "./hooks/global/auto_focus_hook";
 import ChatAutoScroll from "./hooks/global/chat_auto_scroll_hook";
 import CommandPaletteNav from "./hooks/global/command_palette_nav_hook";
 import EditorAutoScroll from "./hooks/global/editor_auto_scroll_hook";
+import FlashTimeout from "./hooks/global/flash_timeout_hook";
 import KeyboardShortcuts from "./hooks/global/keyboard_shortcuts_hook";
 import ResizablePanels from "./hooks/resizable_panels";
 import SidebarTreeDnD from "./hooks/sidebar_tree_dnd";
@@ -32,6 +33,7 @@ const hooks = {
   AutoFocus,
   ChatAutoScroll,
   EditorAutoScroll,
+  FlashTimeout,
   CommandPaletteNav,
   PlaygroundEditor: lazyHook(() => import("./hooks/playground_editor")),
   ResizablePanels,

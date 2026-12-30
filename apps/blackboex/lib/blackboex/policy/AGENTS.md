@@ -259,6 +259,7 @@ Current call sites:
 | `FlowLive.Index` | `:flow_delete`, `:flow_create` |
 | `FlowLive.Edit` | `:flow_update` |
 | `PlaygroundLive.Edit` | `:playground_delete` |
+| `TableLive.*` (`AuthorizeEvents`) | `:table_update`, `:table_delete` |
 | `SidebarTreeComponent` | create, update and delete of every artifact type |
 | `ProjectLive.ApiKeys` | `:api_key_create` |
 | `ProjectLive.ApiKeyShow` | `:api_key_revoke`, `:api_key_rotate` |

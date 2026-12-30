@@ -29,7 +29,7 @@ integration is a set of nodes.
 
 | Area | Blackboex today | n8n | Ahead |
 |---|---|---|---|
-| Visual editor | Drag and drop, 13 node types, with sub-flow, for-each and condition | More mature: pinned data, dragging fields | n8n |
+| Visual editor | Drag and drop, 14 node types, with sub-flow, for-each and condition | More mature: pinned data, dragging fields | n8n |
 | Triggers | Webhook, manual and schedules with a time zone | Cron, webhook, form, chat, email | n8n |
 | Code | Elixir in a sandbox | JavaScript and Python | n8n, by audience |
 | AI that builds | Flows, APIs, pages and playgrounds, with a plan to approve | Workflows | **Blackboex** |
@@ -56,9 +56,9 @@ integration is a set of nodes.
 |---|---|---|
 | 1 | Flows that run by themselves (**done**) | Schedules, error flow, retry in HTTP, waits of days, continuing after a deploy |
 | 2 | Agents inside a flow (**done**) | An AI node with tools, structured output, human approval |
-| 3 | Everything becomes a tool | Each API and flow is a tool of the agents (**done**), and is exposed over MCP |
+| 3 | Everything becomes a tool | Each API and flow is a tool of the agents (**done**). MCP waits until somebody needs it |
 | 4 | Debug and evolve (**done**) | Run one node, run again from a point, compare versions, "fix with AI" |
-| 5 | Data | Tables in each project, used by flows, APIs and agents; files |
+| 5 | Data | Tables in each project, used by flows, APIs and agents (**done**); files |
 | 6 | Interfaces for people | Forms, chat and approval pages that can be published |
 
 ## Where we can take the lead
@@ -106,6 +106,15 @@ leaving the editor:
   input that failed. The test uses the saved answers, so it repeats nothing outside; when there is
   no answer, it asks first. A person always approves.
 
+**4. Tables (2026-12-29).** Each project has its own data, that everything shares:
+
+- **For people:** a page with the rows, search, conditions, order, and CSV files in both ways. The
+  columns have types, and a change of columns converts the rows or changes nothing.
+- **For flows:** a node that finds, adds, changes and deletes rows, without code.
+- **For agents:** a table is a tool. The agent reads it when it needs, and a change can wait for
+  the approval of a person.
+- **For APIs:** the code uses the tables by name, and the AI that writes APIs knows them.
+
 ## Proposed order
 
 1. ~~**Run for real:** schedules, retry and error flow.~~ Done.
@@ -117,11 +126,10 @@ leaving the editor:
 
 - Which secrets can code read, and how do we keep them out of the history?
 - Would the language of simple expressions be a subset of Elixir, or our own?
-- Do the tables of a project live in JSONB or in real Postgres tables?
 
 ## Next step
 
-Choose the next delivery: MCP (each API and flow as a tool of other AIs), or tables and forms.
+Design the whole system, in this order: tables, forms, chat. MCP is out for now: it has no use yet.
 
 ## n8n references
 

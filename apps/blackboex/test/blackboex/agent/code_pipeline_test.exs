@@ -111,6 +111,29 @@ defmodule Blackboex.Agent.CodePipelineTest do
     end
   end
 
+  describe "the tables of the project" do
+    setup [:create_api_with_run]
+
+    test "every step of the run knows them", %{api: api, run: run} do
+      project = Projects.get_project(api.organization_id, api.project_id)
+      table = table_fixture(%{project: project})
+      test_pid = self()
+
+      Blackboex.LLM.ClientMock
+      |> stub(:generate_text, fn prompt, opts ->
+        send(test_pid, {:prompt, prompt, opts})
+        {:error, "stop"}
+      end)
+
+      CodePipeline.run_generation(api, "Save the customer", run_id: run.id)
+
+      assert_received {:prompt, prompt, opts}
+      assert prompt =~ ~s(slug "#{table.slug}")
+      assert prompt =~ "Save the customer"
+      refute Keyword.has_key?(opts, :project_tables)
+    end
+  end
+
   # ── guarded_llm_call: max calls exceeded ───────────────────────
 
   describe "max LLM calls guard" do

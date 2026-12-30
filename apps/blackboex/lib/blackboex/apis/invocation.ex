@@ -47,7 +47,9 @@ defmodule Blackboex.Apis.Invocation do
   def run(conn, %Api{} = api, module) do
     env = ProjectEnvVars.load_runtime_map(api.project_id)
 
-    case Sandbox.execute_plug(module, conn, timeout: @timeout_ms, env: env) do
+    options = [timeout: @timeout_ms, env: env, project_id: api.project_id]
+
+    case Sandbox.execute_plug(module, conn, options) do
       {:ok, answered} -> {answered, handler_error(answered)}
       {:error, reason} -> refuse(conn, module, failure(reason, env))
     end

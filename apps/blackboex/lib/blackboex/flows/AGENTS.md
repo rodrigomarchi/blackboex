@@ -89,9 +89,9 @@ Playwright specs under `e2e/tests/flows/` are tagged `@feature:flows` and cover
 the editor as a user-facing feature: template creation, blank-flow creation from
 scratch, palette and JSON preview, UI execution, webhook execution, halted
 webhook waits, failed executions, invalid run input, and persisted edits for
-all 13 supported editor node types (`start`, `elixir_code`, `condition`, `end`,
+all 14 supported editor node types (`start`, `elixir_code`, `condition`, `end`,
 `http_request`, `delay`, `sub_flow`, `for_each`, `webhook_wait`, `fail`,
-`debug`, `ai`, `approval`).
+`debug`, `ai`, `approval`, `table`).
 
 ## Fixtures
 

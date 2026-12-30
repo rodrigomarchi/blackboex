@@ -105,9 +105,9 @@ defmodule Blackboex.FlowExecutor do
     with {:ok, _test} <- FlowExecutions.allow_node(test.id, node_id), do: execute(test.id)
   end
 
-  @doc "Whether a node of this type calls something outside the flow."
-  @spec calls_outside?(atom() | String.t()) :: boolean()
-  defdelegate calls_outside?(type), to: Nodes
+  @doc "Whether a node changes or calls something outside the flow."
+  @spec calls_outside?(atom() | String.t(), map() | nil) :: boolean()
+  defdelegate calls_outside?(type, data \\ nil), to: Nodes
 
   @doc "Continues the executions whose process died."
   @spec recover_interrupted() :: :ok

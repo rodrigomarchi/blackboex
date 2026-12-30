@@ -80,7 +80,7 @@ defmodule BlackboexWeb.Components.FlowEditor.StepTestDrawer do
 
         <section class="space-y-3">
           <.hint :if={@test.calls_outside?} tone="warning" icon="hero-globe-alt-mini">
-            This step calls the outside, and the test does it for real.
+            This step acts outside the flow, and the test does it for real.
           </.hint>
           <.button
             variant="primary"

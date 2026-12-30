@@ -33,6 +33,18 @@ Checks `conn.assigns[:current_scope]`. If a logged-in user is present, redirects
 
 ---
 
+### `BlackboexWeb.TableController`
+
+**File:** `controllers/table_controller.ex`
+
+| Action | Method | Path | Auth |
+|--------|--------|------|------|
+| `export/2` | GET | `/orgs/:org_slug/projects/:project_slug/tables/:id/export` | Member of the project |
+
+Sends a table as a CSV file in chunks, so a large table never is whole in memory.
+
+---
+
 ### `BlackboexWeb.UserSessionController`
 
 **File:** `controllers/user_session_controller.ex`

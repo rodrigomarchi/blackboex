@@ -31,6 +31,15 @@ defmodule Blackboex.FlowExecutor.TemplateTest do
              "{{env.KEY}} {{other}} {{inputs}}"
   end
 
+  test "a placeholder alone keeps the value as it is" do
+    assert Template.value("{{state.total}}", @arguments) == 12.5
+    assert Template.value(" {{input.paid}} ", @arguments) == false
+    assert Template.value("{{input.items}}", @arguments) == [%{"id" => 7}]
+    assert Template.value("{{input.nothing}}", @arguments) == nil
+    assert Template.value("R$ {{state.total}}", @arguments) == "R$ 12.5"
+    assert Template.value(3, @arguments) == 3
+  end
+
   test "the function receives each value" do
     assert Template.render("/{{input.customer.name}}", @arguments, &String.upcase/1) == "/ANA"
   end

@@ -6,11 +6,13 @@ defmodule Blackboex.CodeGen.Sandbox do
   max_heap_size enforcement and timeout protection. `execute_plug/3` runs the
   module against a `BufferedConnAdapter` and sends the response from the caller.
 
-  The `:env` option holds the project env vars that the code reads with `env/1`.
+  The `:env` option holds the project env vars that the code reads with `env/1`, and
+  `:project_id` is the project whose tables it uses.
   """
 
   alias Blackboex.CodeGen.BufferedConnAdapter
   alias Blackboex.CodeGen.HandlerRuntime
+  alias Blackboex.CodeGen.HandlerTables
   alias Blackboex.Telemetry.Events
 
   require OpenTelemetry.Tracer, as: Tracer
@@ -73,6 +75,7 @@ defmodule Blackboex.CodeGen.Sandbox do
           fn ->
             Process.flag(:max_heap_size, %{size: max_heap, kill: true, error_logger: true})
             HandlerRuntime.put_all(env)
+            HandlerTables.put_project(opts[:project_id])
 
             try do
               {:ok, fun.()}

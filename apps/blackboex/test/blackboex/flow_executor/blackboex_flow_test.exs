@@ -877,6 +877,41 @@ defmodule Blackboex.FlowExecutor.BlackboexFlowTest do
     end
   end
 
+  describe "validate/1 — table node" do
+    defp table_flow(data),
+      do: linear_definition([{"table", Map.merge(%{"table_id" => "t"}, data)}])
+
+    test "accepts each operation" do
+      filters = [%{"column" => "email", "operator" => "contains", "value" => "{{input.email}}"}]
+
+      for data <- [
+            %{},
+            %{"operation" => "find", "filters" => filters, "result" => "first"},
+            %{"operation" => "insert", "values" => %{"email" => "a"}},
+            %{"operation" => "update", "filters" => filters, "values" => %{"email" => "a"}},
+            %{"operation" => "delete", "filters" => filters}
+          ] do
+        assert :ok = BlackboexFlow.validate(table_flow(data))
+      end
+    end
+
+    test "rejects what cannot run" do
+      for {data, problem} <- [
+            {%{"operation" => "truncate"}, "operation"},
+            {%{"operation" => "update"}, "at least one filter"},
+            {%{"operation" => "delete", "filters" => []}, "at least one filter"},
+            {%{"filters" => [%{"operator" => "eq"}]}, "each filter"},
+            {%{"filters" => [%{"column" => "a", "operator" => "like"}]}, "each filter"},
+            {%{"filters" => "all"}, "each filter"},
+            {%{"values" => []}, "values"},
+            {%{"state_key" => "my key"}, "state_key"}
+          ] do
+        assert {:error, message} = BlackboexFlow.validate(table_flow(data))
+        assert message =~ problem
+      end
+    end
+  end
+
   describe "validate/1 — sub_flow node" do
     defp sub_flow_flow(data) do
       %{

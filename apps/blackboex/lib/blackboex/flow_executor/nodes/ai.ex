@@ -142,7 +142,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
           status: "pending",
           target_type: tool.target_type,
           target_id: tool.target.id,
-          needs_approval: tool.needs_approval
+          needs_approval: Tools.needs_approval?(tool, arguments)
         })
     end
   end

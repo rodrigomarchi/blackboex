@@ -201,6 +201,8 @@
 
 /* SaladUI / shadcn-style CSS variables — dark theme */
 :root {
+  /* Calendars, lists and scroll bars that the browser draws */
+  color-scheme: dark;
   --background: 240 10% 16%;
   --foreground: 0 0% 95%;
   --card: 240 10% 18%;

@@ -1,6 +1,8 @@
 defmodule BlackboexWeb.Components.Flash do
   @moduledoc """
-  Toast-style flash notification component.
+  Toast-style flash notification component. It opens below the header of the page, so it never
+  covers its buttons. A notice closes by itself (`FlashTimeout` hook), and an error waits for a
+  click.
   """
   use BlackboexWeb.Component
 
@@ -35,8 +37,9 @@ defmodule BlackboexWeb.Components.Flash do
         JS.push("lv:clear-flash", value: %{key: @kind})
         |> BlackboexWeb.Components.Helpers.hide("##{@id}")
       }
+      phx-hook={@kind == :info && "FlashTimeout"}
       role="alert"
-      class="fixed top-4 right-4 z-[200]"
+      class="fixed right-4 top-16 z-[200]"
       {@rest}
     >
       <div class={[

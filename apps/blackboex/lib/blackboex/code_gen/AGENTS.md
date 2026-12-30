@@ -58,6 +58,10 @@ consumes. Add new recurring-mistake checks here rather than re-explaining them i
 
 ## Runtime Env Vars
 
+`HandlerTables` (`handler_tables.ex`) gives the handler the tables of its project: `table_find`,
+`table_get`, `table_insert`, `table_update`, `table_delete`. `Sandbox` receives the `:project_id`; in
+the tests of an API there is none, and the tables start empty and live in memory.
+
 Handlers and helper files read project env vars with `env("NAME")`, which returns `nil`
 when the variable is not set. `DynamicApiRouter` loads them
 (`ProjectEnvVars.load_runtime_map/1`) and passes them to `Sandbox.execute_plug/3` as `:env`.

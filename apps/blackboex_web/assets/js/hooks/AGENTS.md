@@ -221,6 +221,18 @@ Hooks in this project are split by responsibility:
 
 ---
 
+### `FlashTimeout` (`hooks/global/flash_timeout_hook.js`)
+
+**Purpose:** Closes a notice 5 seconds after its last message, with the same click that a person gives. It waits while the pointer is over it. Errors do not use it.
+
+**Registered in:** `assets/js/app.js`
+
+**Tests:** `test/hooks/global/flash_timeout_hook.test.js`
+
+**Used by:** `components/ui/flash.ex`
+
+---
+
 ### `AutoFocus` (`hooks/global/auto_focus_hook.js`)
 
 **Purpose:** Focuses the element immediately on mount and on each update. Used for command palette inputs that need focus when they appear.

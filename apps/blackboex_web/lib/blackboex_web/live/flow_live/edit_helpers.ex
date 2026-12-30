@@ -47,6 +47,16 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
       group: "integration"
     },
     %{
+      type: "table",
+      label: "Table",
+      subtitle: "Read and write rows",
+      icon: "hero-table-cells",
+      color: "#0d9488",
+      inputs: 1,
+      outputs: 1,
+      group: "integration"
+    },
+    %{
       type: "approval",
       label: "Approval",
       subtitle: "Ask a person",
@@ -180,7 +190,9 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
   end
 
   @spec coerce_field_value(String.t(), any()) :: any()
-  def coerce_field_value("include_state", value), do: value == "true"
+  def coerce_field_value(field, value) when field in ~w(include_state insert_missing undo),
+    do: value == "true"
+
   def coerce_field_value("branch_labels", value), do: parse_branch_labels(value)
 
   def coerce_field_value("expected_status", value) do
@@ -195,7 +207,7 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
   end
 
   @number_fields ~w(timeout_ms timeout duration_ms max_duration_ms max_retries batch_size
-                    max_turns expires_in_hours)
+                    max_turns expires_in_hours limit)
 
   # Without a value, the node uses its default
   def coerce_field_value(field, "") when field in @number_fields, do: nil

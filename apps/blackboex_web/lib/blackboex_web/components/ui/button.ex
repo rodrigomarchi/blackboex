@@ -54,7 +54,8 @@ defmodule BlackboexWeb.Components.Button do
     values: ~w(default sm lg icon icon-sm icon-xs compact pill micro list-item),
     default: "default"
 
-  attr :rest, :global, include: ~w(href navigate patch method download disabled form name value)
+  attr :rest, :global,
+    include: ~w(href navigate patch method download target disabled form name value)
 
   slot :inner_block, required: true
 

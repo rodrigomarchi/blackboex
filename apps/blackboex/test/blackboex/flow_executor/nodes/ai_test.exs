@@ -12,6 +12,7 @@ defmodule Blackboex.FlowExecutor.Nodes.AiTest do
   alias Blackboex.FlowExecutor
   alias Blackboex.LLM.ClientMock
   alias Blackboex.LLM.Usage
+  alias Blackboex.Tables
   alias Blackboex.Workers.FlowExecutionWorker
 
   setup [:create_user_and_org]
@@ -244,6 +245,67 @@ defmodule Blackboex.FlowExecutor.Nodes.AiTest do
       other = api_fixture()
       assert {:error, %{error: error}} = run(ctx, %{"tools" => [tool(other)]})
       assert error =~ "no longer exists"
+    end
+  end
+
+  describe "a table" do
+    setup ctx do
+      table = table_fixture(%{project: Repo.get!(Blackboex.Projects.Project, ctx.api.project_id)})
+      row_fixture(table, %{"name" => "Ana", "age" => 30})
+      %{table: table, name: "table_" <> String.replace(table.slug, "-", "_")}
+    end
+
+    test "is read and changed by the model", ctx do
+      %{name: name, table: table} = ctx
+      ana = [%{"column" => "name", "operator" => "eq", "value" => "Ana"}]
+
+      model([
+        fn _messages, options ->
+          [tool] = options[:tools]
+          assert tool.name == name
+          assert tool.parameter_schema["properties"]["values"]["properties"]["plan"]["enum"]
+          call([{name, %{"action" => "find", "filters" => ana}}]).(nil, nil)
+        end,
+        fn messages, _options ->
+          assert hd(List.last(messages).content).text =~ ~s("age":30)
+
+          call([
+            {name, %{"action" => "insert", "values" => %{"name" => "Bia"}}},
+            {name, %{"action" => "insert", "values" => %{"name" => "Caio"}}},
+            {name, %{"action" => "update", "filters" => ana, "values" => %{"age" => 31}}},
+            {name, %{"action" => "delete"}},
+            {name, %{"action" => "find", "filters" => "all"}}
+          ]).(nil, nil)
+        end,
+        fn messages, _options ->
+          [without_filter, wrong] = Enum.take(messages, -2)
+          assert hd(without_filter.content).text =~ "at least one filter"
+          assert hd(wrong.content).text =~ "filters must be a list"
+          {:ok, %{content: "Done", usage: %{}}}
+        end
+      ])
+
+      assert {:ok, %{output: "Done"}} =
+               run(ctx, %{"tools" => [%{"type" => "table", "id" => table.id}]})
+
+      {:ok, rows} = Tables.list_rows(table, sort: {:asc, "name"})
+      assert Enum.map(rows, & &1.data["name"]) == ["Ana", "Bia", "Caio"]
+      assert hd(rows).data["age"] == 31
+    end
+
+    test "asks a person only to change it", %{name: name, table: table} = ctx do
+      model([
+        call([
+          {name, %{"action" => "find"}},
+          {name, %{"action" => "insert", "values" => %{"name" => "Bia"}}}
+        ])
+      ])
+
+      tool = %{"type" => "table", "id" => table.id, "approval" => true}
+      assert {:ok, %{halted: true, execution_id: id}} = run(ctx, %{"tools" => [tool]})
+      assert [%{payload: %{"action" => "insert"}}] = Approvals.list_pending(table.project_id)
+      assert Enum.map(steps(id), & &1.status) == ~w(completed completed pending)
+      assert Tables.count_rows(table) == {:ok, 1}
     end
   end
 

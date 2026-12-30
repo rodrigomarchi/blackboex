@@ -122,6 +122,15 @@ defmodule Blackboex.LLM.PromptFragments do
     10. Read project env vars (secrets, settings) with `env("NAME")`. It returns a string, or
         `nil` when the variable is not set: handle that case with a clear error. NEVER hardcode a
         secret, and never return one or put it in an error message. Do not define your own `env/1`.
+    11. Data that must stay between requests goes in the tables of the project. Never keep it in the
+        code. A table is named by its slug, and a row is a map with text keys, `"id"` included:
+        `table_find("customers", %{"plan" => "paid"}, sort: "name", desc: true, limit: 20)` returns
+        a list; `table_get("customers", id)` returns a row or `nil`;
+        `table_insert("customers", %{"name" => "Ana"})` and `table_update("customers", id, changes)`
+        return `{:ok, row}` or `{:error, errors}`, where errors is a map of column to message (or
+        `:not_found`); `table_delete("customers", id)` returns `{:ok, row}` or `{:error, :not_found}`.
+        In tests every table starts empty: insert the rows that the test needs. Use only tables that
+        exist, or say in the summary which one to create, with its columns.
     """
   end
 

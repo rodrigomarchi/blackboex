@@ -178,6 +178,10 @@ defmodule BlackboexWeb.Router do
       live "/schedules", ScheduleLive.Index, :index
       live "/schedules/new", ScheduleLive.Edit, :new
       live "/schedules/:id/edit", ScheduleLive.Edit, :edit
+      live "/tables", TableLive.Index, :index
+      live "/tables/new", TableLive.Edit, :new
+      live "/tables/:id", TableLive.Show, :show
+      live "/tables/:id/columns", TableLive.Edit, :edit
       live "/pages", PageLive.Index, :index
       live "/playgrounds", PlaygroundLive.Index, :index
       live "/api-keys", ProjectLive.ApiKeys, :index
@@ -209,6 +213,8 @@ defmodule BlackboexWeb.Router do
       live "/playgrounds/:playground_slug/edit", PlaygroundLive.Edit, :edit
       live "/flows/:id/edit", FlowLive.Edit, :edit
     end
+
+    get "/tables/:id/export", TableController, :export
   end
 
   ## Authentication routes

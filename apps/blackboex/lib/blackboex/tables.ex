@@ -45,9 +45,14 @@ defmodule Blackboex.Tables do
   @spec change(DataTable.t(), map()) :: Ecto.Changeset.t()
   defdelegate change(table, attrs \\ %{}), to: DataTable, as: :changeset
 
+  @doc "The slug comes from the name, unless the table is a copy of one that already has it."
   @spec create(Project.t(), map()) :: {:ok, DataTable.t()} | {:error, Ecto.Changeset.t()}
   def create(%Project{} = project, attrs) do
-    %DataTable{project_id: project.id, organization_id: project.organization_id}
+    %DataTable{
+      project_id: project.id,
+      organization_id: project.organization_id,
+      slug: attrs[:slug]
+    }
     |> change(attrs)
     |> Repo.insert()
   end

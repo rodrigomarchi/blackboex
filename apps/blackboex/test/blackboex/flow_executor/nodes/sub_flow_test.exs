@@ -18,7 +18,14 @@ defmodule Blackboex.FlowExecutor.Nodes.SubFlowTest do
     {user, org} = user_and_org_fixture()
     sub_flow = flow_fixture(%{user: user, org: org, definition: passthrough_definition()})
     parent = flow_execution_fixture(%{flow: flow_fixture(%{user: user, org: org})})
-    context = %{organization_id: org.id, execution_id: parent.id, node_id: "n2", depth: 0}
+
+    context = %{
+      project_id: sub_flow.project_id,
+      execution_id: parent.id,
+      node_id: "n2",
+      depth: 0
+    }
+
     %{org: org, sub_flow: sub_flow, context: context}
   end
 
@@ -125,21 +132,10 @@ defmodule Blackboex.FlowExecutor.Nodes.SubFlowTest do
       assert reason =~ "sub-flow not found"
     end
 
-    test "returns error when organization_id is absent from context", %{sub_flow: sub_flow} do
+    test "returns error when the flow is in another project", %{sub_flow: sub_flow} do
       args = %{input: "data", state: %{}}
       opts = [flow_id: sub_flow.id, timeout_ms: 5_000]
-      context = %{}
-
-      assert {:error, reason} = SubFlow.run(args, context, opts)
-      assert reason =~ "organization_id not in context"
-    end
-
-    test "returns error when flow belongs to a different org", %{sub_flow: sub_flow} do
-      {_user2, org2} = user_and_org_fixture()
-
-      args = %{input: "data", state: %{}}
-      opts = [flow_id: sub_flow.id, timeout_ms: 5_000]
-      context = %{organization_id: org2.id}
+      context = %{project_id: project_fixture().id}
 
       assert {:error, reason} = SubFlow.run(args, context, opts)
       assert reason =~ "sub-flow not found"
@@ -171,7 +167,7 @@ defmodule Blackboex.FlowExecutor.Nodes.SubFlowTest do
 
       args = %{input: "data", state: %{}}
       opts = [flow_id: slow_flow.id, timeout_ms: 100]
-      context = %{context | organization_id: slow_flow.organization_id}
+      context = %{context | project_id: slow_flow.project_id}
 
       assert {:error, reason} = SubFlow.run(args, context, opts)
       assert reason =~ "timed out"

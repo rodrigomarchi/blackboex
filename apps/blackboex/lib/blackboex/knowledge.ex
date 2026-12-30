@@ -64,10 +64,15 @@ defmodule Blackboex.Knowledge do
   @spec by_meaning?(Collection.t()) :: boolean()
   defdelegate by_meaning?(collection), to: Collection
 
+  @doc "The slug comes from the name, unless the collection is a copy of one that already has it."
   @spec create(Project.t(), map()) ::
           {:ok, Collection.t()} | {:error, Ecto.Changeset.t()}
   def create(%Project{} = project, attrs) do
-    %Collection{project_id: project.id, organization_id: project.organization_id}
+    %Collection{
+      project_id: project.id,
+      organization_id: project.organization_id,
+      slug: attrs[:slug]
+    }
     |> change(attrs)
     |> Repo.insert()
   end

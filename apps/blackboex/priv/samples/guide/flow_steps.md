@@ -70,7 +70,7 @@ Asks a model, which can use your APIs, flows, tables and documents. It has [its 
 
 ### Sub-Flow
 
-Runs another flow of the organization and waits for its result. Use it for what many flows repeat. See [Sub-flow Orchestrator]({{flow:sub_flow_orchestrator}}).
+Runs another flow of the project and waits for its result. Use it for what many flows repeat. See [Sub-flow Orchestrator]({{flow:sub_flow_orchestrator}}).
 
 ## Wait
 

@@ -29,7 +29,7 @@ A part is done when:
 | 5 | Knowledge base | Done |
 | 6 | Branches that join again | Done |
 | 7 | Limit of AI spending | Done |
-| 8 | Copy, import and promote flows | To do |
+| 8 | Copy, import and promote flows | Done |
 | 9 | Quality tests for the AI of a flow | To do |
 | 10 | Chat inside a site, with answers as they are written | To do |
 | 11 | Login in two steps | To do |
@@ -259,14 +259,38 @@ A chat that many people use can cost a lot, and now a limit stops it.
 
 ## 8. Copy, import and promote flows
 
-Today a flow can only be downloaded as JSON.
+A flow goes to another project, or to a file, with all that it needs.
 
-- [ ] Duplicate a flow
-- [ ] Export a flow with what it needs: sub-flows, tables without rows, names of env vars
-- [ ] Import it, and see first what will be created and what is missing
-- [ ] Send a flow from one project to another and update it there later, with the changes in view
-- [ ] Never export secrets or their values
-- [ ] Guide, browser test
+- [x] Duplicate a flow
+- [x] Export a flow with what it needs: sub-flows, tables without rows, names of env vars
+- [x] Import it, and see first what will be created and what is missing
+- [x] Send a flow from one project to another and update it there later, with the changes in view
+- [x] Never export secrets or their values
+- [x] Guide, browser test
+- [x] Templates bring what they need: Webhook Idempotent has its table, and Sub-flow Orchestrator its flows
+
+**Decisions**
+
+- One package for the file, for another project and for the templates, and one plan before it is written.
+  What the person saw is what happens: when the project changed meanwhile, nothing is written.
+- The slug is what a thing is called in every project. It never changes, so it finds the copy again
+  without a new column, and a package has no ids.
+- An import only adds. A table gets columns, a flow gets a version, and nothing is deleted.
+- The name, the limit of AI spending, the schedules, the forms and the chats belong to the project,
+  so they do not travel. A copy in the same project keeps the limit.
+- A secret that somebody typed in a step becomes a variable with the name of the step, and the plan
+  asks for it. An empty field would fail later, without saying why.
+- A sub-flow and an error flow are of the same project. Before, they could be of another one, where a
+  person may not enter, and a copy would not know what to do with them.
+- To move a flow or an API that others use is refused, because it would break them. A copy takes all.
+
+**Learned**
+
+- Two flows can call each other. All of them get their id before the first one is written.
+- A column that is required cannot be added to a table with rows, so the copy adds it as optional.
+- The compiled code of an API stays in memory. After its files change, it has to be forgotten.
+- The first render after a page connects put the values of the server back in the fields, over what the person
+  had typed. Now what was typed stays, in every form.
 
 ## 9. Quality tests for the AI of a flow
 

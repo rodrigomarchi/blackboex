@@ -1,6 +1,6 @@
 defmodule BlackboexWeb.Components.FlowEditor.JsonPreviewModal do
   @moduledoc """
-  Modal for previewing the flow definition as formatted JSON.
+  Modal for previewing the flow definition as formatted JSON. To take a flow away, `BlackboexWeb.FlowLive.Copy`.
   """
 
   use BlackboexWeb, :html
@@ -8,7 +8,6 @@ defmodule BlackboexWeb.Components.FlowEditor.JsonPreviewModal do
   import BlackboexWeb.Components.Shared.CodeEditorField
   import BlackboexWeb.Components.UI.SectionHeading
 
-  attr :flow, :map, required: true
   attr :json_preview, :string, required: true
 
   @spec json_preview_modal(map()) :: Phoenix.LiveView.Rendered.t()
@@ -38,20 +37,6 @@ defmodule BlackboexWeb.Components.FlowEditor.JsonPreviewModal do
               }
             >
               <.icon name="hero-clipboard-document" class="mr-1.5 size-4 text-accent-sky" /> Copy
-            </.button>
-            <.button
-              variant="outline"
-              size="sm"
-              phx-click={
-                JS.dispatch("phx:download_file",
-                  detail: %{
-                    content: @json_preview,
-                    filename: "#{@flow.slug}-definition.json"
-                  }
-                )
-              }
-            >
-              <.icon name="hero-arrow-down-tray" class="mr-1.5 size-4 text-accent-emerald" /> Download
             </.button>
             <.button
               variant="ghost-muted"

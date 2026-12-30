@@ -7,7 +7,7 @@ All use `use BlackboexWeb, :html`. Events bubble to the parent `FlowLive.Edit` L
 
 | File | Component | Description | Lines |
 |------|-----------|-------------|-------|
-| `flow_header.ex` | `flow_header/1` | Top bar: flow name, status badge, webhook URL, action buttons, link to the guide (`guide_path`) | ~100 |
+| `flow_header.ex` | `flow_header/1` | Top bar: flow name, status badge, webhook URL, action buttons, links to the copy (`copy_path`) and to the guide (`guide_path`) | ~100 |
 | `node_palette.ex` | `node_palette/1` | Icon-only draggable sidebar for adding nodes to canvas | ~30 |
 | `properties_drawer.ex` | `properties_drawer/1` | Side panel shell for node configuration (imports NodeProperties) | ~75 |
 | `step_entries.ex` | `step_entries/1` | What a step receives when more than one step comes to it (`entries`) | ~55 |
@@ -15,6 +15,7 @@ All use `use BlackboexWeb, :html`. Events bubble to the parent `FlowLive.Edit` L
 | `table_properties.ex` | `table_properties/1` | What a table node does: table, operation, conditions and values | ~240 |
 | `knowledge_properties.ex` | `knowledge_properties/1` | Which documents a node searches, and what it asks | ~95 |
 | `json_preview_modal.ex` | `json_preview_modal/1` | Modal with CodeEditor hook showing formatted JSON definition | ~75 |
+| `transfer_plan.ex` | `transfer_route/1`, `transfer_plan/1`, `package_contents/1` | What a flow takes to another project or to a file: what is new, what changes (`flow_changes`) and what is missing | ~300 |
 | `automation_drawer.ex` | `automation_drawer/1` | The form, the chat, the schedules, and the address and secret of the flow, and the flow that runs when it fails | ~140 |
 | `run_drawer.ex` | `run_drawer/1` | Drawer for test-running a flow with JSON input | ~100 |
 | `executions_drawer.ex` | `executions_drawer/1` | Drawer for execution history (filter by status, pages), selected execution details, node timeline, and execution errors | ~250 |

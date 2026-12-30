@@ -22,6 +22,7 @@ In the editor:
 - Click a step to change its settings.
 - **Save** keeps the flow. Each save is a version that you can go back to.
 - **Agent** opens the chat where the AI builds or changes the flow for you.
+- **Copy** makes another one like it, here, in another project or [in a file]({{page:flow_copies}}).
 - **JSON** shows the whole flow as text.
 
 A step can have many steps after it, and they run at the same time. It can also have many before it: connect all of them to the same step, and it runs once, after the ones that run. So nothing has to be repeated in each branch. See [Quote an Order]({{flow:order_quote}}), and [what a step receives]({{page:flow_data}}) then.
@@ -52,3 +53,4 @@ A new flow is a draft. Choose **Activate** to let the clock, webhooks and people
 - [Every step of a flow]({{page:flow_steps}})
 - [Data inside a flow]({{page:flow_data}})
 - [Find and repair problems]({{page:flow_repair}})
+- [Copy a flow, or send it to another project]({{page:flow_copies}})

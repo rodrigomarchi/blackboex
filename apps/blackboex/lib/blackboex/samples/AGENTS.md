@@ -96,6 +96,7 @@ Every Playground example must respect the `Blackboex.Playgrounds.Executor` sandb
 - API template payload modules live under `Blackboex.Samples.ApiTemplates.*`.
 - Flow template payload modules live under `Blackboex.Samples.FlowTemplates.*`.
 - Build flow templates with `FlowTemplates.Builder` (`definition/2`, `node/4`, `edges/1`, `linear_edges/1`, `field`, `variable/3`, `mapping`).
+- A flow that needs a table or other flows says so in `needs` (`flows/AGENTS.md`), and gets them in the project.
 - Do not add parallel sample lists in seeds, UI components, or context modules.
 - `sample_uuid` is stable identity. Do not change it for the same logical sample.
 - `Apis.Templates` and `Flows.Templates` are compatibility adapters over the manifest.

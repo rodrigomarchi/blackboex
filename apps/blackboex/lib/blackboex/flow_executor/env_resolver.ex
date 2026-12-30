@@ -37,7 +37,7 @@ defmodule Blackboex.FlowExecutor.EnvResolver do
   @spec resolve(map(), Ecto.UUID.t() | nil) ::
           {:ok, map()} | {:error, {:missing_env, String.t()}}
   def resolve(definition, project_id) do
-    env_names = collect_env_names(definition)
+    env_names = names(definition)
 
     case fetch_env_values(env_names, project_id) do
       {:ok, env_map} -> {:ok, replace_env(definition, env_map)}
@@ -74,9 +74,9 @@ defmodule Blackboex.FlowExecutor.EnvResolver do
     end)
   end
 
-  # ── Private ────────────────────────────────────────────────────────────────
-
-  defp collect_env_names(definition) do
+  @doc "The names of the variables that the definition uses."
+  @spec names(map()) :: [String.t()]
+  def names(definition) do
     definition
     |> collect_strings([])
     |> Enum.flat_map(fn str ->
@@ -86,6 +86,8 @@ defmodule Blackboex.FlowExecutor.EnvResolver do
     end)
     |> Enum.uniq()
   end
+
+  # ── Private ────────────────────────────────────────────────────────────────
 
   defp collect_strings(value, acc) when is_binary(value), do: [value | acc]
 

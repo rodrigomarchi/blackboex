@@ -1,39 +1,18 @@
 defmodule Blackboex.Samples.FlowTemplates.SubFlowOrchestrator do
   @moduledoc """
-  Sub-flow Orchestrator template — demonstrates flow composition patterns.
+  Sub-flow Orchestrator template: a flow that uses two others.
 
-  A parent "Order Processing" flow invokes two separate child flows: one for
-  payment validation and one for inventory check, then aggregates results.
-  Shows how to build modular, composable flows.
-
-  ## On sub_flow nodes
-
-  The `sub_flow` node requires a live `flow_id` UUID at runtime (assigned when
-  you deploy a child flow). Since templates cannot embed UUIDs, this template
-  simulates sub-flow behavior with `elixir_code` nodes that replicate what the
-  child flows would do.
-
-  **To convert to real sub_flow nodes in production:**
-  1. Create and deploy "Payment Validator" and "Inventory Checker" child flows
-  2. Replace `n2` with:
-     ```
-     %{"type" => "sub_flow", "data" => %{"flow_id" => "<payment_validator_uuid>", ...}}
-     ```
-  3. Replace `n4` with:
-     ```
-     %{"type" => "sub_flow", "data" => %{"flow_id" => "<inventory_checker_uuid>", ...}}
-     ```
+  The order goes to "Payment Validator" and then to "Inventory Checker", two flows that come with
+  this one, and that any other flow can use. The output of a sub-flow is the input of the next
+  step, so the order stays in the state.
 
   ## Flow graph
 
-      Start (order_id, customer_id, items, total_amount)
-        → Invoke: Validate Payment (simulated sub-flow)
-        → Payment Valid? (condition: 2-way)
-          → Port 0 (valid): Invoke: Check Inventory (simulated sub-flow)
-              → Inventory Available? (condition: 2-way)
-                → Port 0 (available): Aggregate Results → End (Order Confirmed)
-                → Port 1 (hold):      Inventory Unavailable → End (Inventory Hold)
-          → Port 1 (failed): Payment Failed (elixir_code) → Fail (Payment Validation)
+      Start → Keep the Order → Validate Payment (sub-flow) → Note Payment → Payment Valid?
+        → 0: Check Inventory (sub-flow) → Note Inventory → Inventory Available?
+            → 0: Confirm → End (Order Confirmed)
+            → 1: Hold → End (Inventory Hold)
+        → 1: Payment Validation Failed
   """
 
   import Blackboex.Samples.FlowTemplates.Builder
@@ -44,21 +23,38 @@ defmodule Blackboex.Samples.FlowTemplates.SubFlowOrchestrator do
     %{
       id: "sub_flow_orchestrator",
       name: "Sub-flow Orchestrator",
-      description:
-        "Demonstrates flow composition — parent flow coordinates payment and inventory child flows",
+      description: "An order that goes through two other flows: the payment and the inventory",
       category: "Getting Started",
       icon: "hero-squares-2x2",
-      definition: definition()
+      definition: definition(),
+      needs: %{flows: [payment_validator(), inventory_checker()]}
     }
   end
 
   @doc false
   @spec definition() :: map()
-  def definition, do: definition(nodes(), edges(connections()))
+  def definition do
+    definition(
+      nodes(),
+      edges([
+        {"n1", "n2"},
+        {"n2", "n3"},
+        {"n3", "n4"},
+        {"n4", "n5"},
+        {"n5", "n6"},
+        {"n6", "n7"},
+        {"n7", "n8"},
+        {"n8", "n9"},
+        {"n9", "n10"},
+        {"n8", 1, "n11"},
+        {"n11", "n12"},
+        {"n5", 1, "n13"}
+      ])
+    )
+  end
 
   defp nodes do
     [
-      # ── n1: Start ──
       node("n1", "start", {50, 250}, %{
         "name" => "Start",
         "execution_mode" => "sync",
@@ -70,6 +66,7 @@ defmodule Blackboex.Samples.FlowTemplates.SubFlowOrchestrator do
           field("total_amount", "integer", true)
         ],
         "state_schema" => [
+          variable("order", "object", %{}),
           variable("payment_valid", "boolean", false),
           variable("inventory_available", "boolean", false),
           variable("order_status", "string", "pending"),
@@ -77,92 +74,56 @@ defmodule Blackboex.Samples.FlowTemplates.SubFlowOrchestrator do
           variable("inventory_result", "object", %{})
         ]
       }),
-
-      # ── n2: Invoke: Validate Payment (Sub-flow simulation) ──
-      # In production: replace with sub_flow node pointing to "payment_validator" flow.
-      # The child flow would receive: customer_id, amount → returns: valid (bool), reason (str)
       node("n2", "elixir_code", {270, 250}, %{
-        "name" => "Invoke: Validate Payment (Sub-flow)",
+        "name" => "Keep the Order",
+        "code" => ~S|{input, Map.put(state, "order", input)}|
+      }),
+      node("n3", "sub_flow", {490, 250}, %{
+        "name" => "Validate Payment",
+        "flow_id" => "payment-validator",
+        "input_mapping" => %{
+          "customer_id" => ~S|state["order"]["customer_id"]|,
+          "amount" => ~S|state["order"]["total_amount"]|
+        },
+        "timeout_ms" => 30_000
+      }),
+      node("n4", "elixir_code", {710, 250}, %{
+        "name" => "Note Payment",
         "code" => ~S"""
-        # Simulates: sub_flow "payment_validator"
-        # Child flow input: customer_id, amount
-        # Child flow output: valid, reason
-        valid = input["total_amount"] > 0 and input["customer_id"] != nil and
-                input["customer_id"] != ""
-
-        payment_result = %{
-          "valid" => valid,
-          "reason" => if(valid, do: "Payment authorized", else: "Invalid amount or customer"),
-          "provider" => "stripe",
-          "simulated" => true
-        }
-
-        new_state =
-          state
-          |> Map.put("payment_valid", valid)
-          |> Map.put("payment_result", payment_result)
-
-        {input, new_state}
+        {input, Map.merge(state, %{"payment_valid" => input["valid"], "payment_result" => input})}
         """
       }),
-
-      # ── n3: Payment Valid? ──
-      node("n3", "condition", {490, 250}, %{
+      node("n5", "condition", {930, 250}, %{
         "name" => "Payment Valid?",
-        "expression" => ~S"""
-        if state["payment_valid"] == true, do: 0, else: 1
-        """,
+        "expression" => ~S|if state["payment_valid"], do: 0, else: 1|,
         "branch_labels" => %{"0" => "Valid", "1" => "Failed"}
       }),
-
-      # ── n4: Invoke: Check Inventory (Sub-flow simulation) ──
-      # In production: replace with sub_flow node pointing to "inventory_checker" flow.
-      # The child flow would receive: items → returns: available (bool), shortage_items (list)
-      node("n4", "elixir_code", {710, 150}, %{
-        "name" => "Invoke: Check Inventory (Sub-flow)",
+      node("n6", "sub_flow", {1150, 150}, %{
+        "name" => "Check Inventory",
+        "flow_id" => "inventory-checker",
+        "input_mapping" => %{"items" => ~S|state["order"]["items"]|},
+        "timeout_ms" => 30_000
+      }),
+      node("n7", "elixir_code", {1370, 150}, %{
+        "name" => "Note Inventory",
         "code" => ~S"""
-        # Simulates: sub_flow "inventory_checker"
-        # Child flow input: items
-        # Child flow output: available, shortage_items
-        items = input["items"] || []
-        available = length(items) > 0
-
-        inventory_result = %{
-          "available" => available,
-          "shortage_items" => if(available, do: [], else: ["no_items"]),
-          "warehouse" => "wh-us-east-1",
-          "simulated" => true
-        }
-
-        new_state =
-          state
-          |> Map.put("inventory_available", available)
-          |> Map.put("inventory_result", inventory_result)
-
-        {input, new_state}
+        {input,
+         Map.merge(state, %{
+           "inventory_available" => input["available"],
+           "inventory_result" => input
+         })}
         """
       }),
-
-      # ── n5: Inventory Available? ──
-      node("n5", "condition", {930, 150}, %{
+      node("n8", "condition", {1590, 150}, %{
         "name" => "Inventory Available?",
-        "expression" => ~S"""
-        if state["inventory_available"] == true, do: 0, else: 1
-        """,
+        "expression" => ~S|if state["inventory_available"], do: 0, else: 1|,
         "branch_labels" => %{"0" => "Available", "1" => "Hold"}
       }),
-
-      # ── n6: Aggregate Results ──
-      node("n6", "elixir_code", {1150, 80}, %{
-        "name" => "Aggregate Results",
-        "code" => ~S"""
-        new_state = Map.put(state, "order_status", "confirmed")
-        {input, new_state}
-        """
+      node("n9", "elixir_code", {1810, 60}, %{
+        "name" => "Confirm",
+        "code" => ~S|{input, Map.put(state, "order_status", "confirmed")}|
       }),
-
-      # ── n7: End (Order Confirmed) ──
-      node("n7", "end", {1370, 80}, %{
+      node("n10", "end", {2030, 60}, %{
         "name" => "End (Order Confirmed)",
         "response_schema" => [
           field("order_status", "string", true),
@@ -179,17 +140,11 @@ defmodule Blackboex.Samples.FlowTemplates.SubFlowOrchestrator do
           mapping("inventory_result")
         ]
       }),
-
-      # ── n8: Inventory Unavailable ──
-      node("n8", "elixir_code", {1150, 230}, %{
-        "name" => "Inventory Unavailable",
-        "code" => ~S"""
-        {input, Map.put(state, "order_status", "inventory_hold")}
-        """
+      node("n11", "elixir_code", {1810, 260}, %{
+        "name" => "Hold",
+        "code" => ~S|{input, Map.put(state, "order_status", "inventory_hold")}|
       }),
-
-      # ── n9: End (Inventory Hold) ──
-      node("n9", "end", {1370, 230}, %{
+      node("n12", "end", {2030, 260}, %{
         "name" => "End (Inventory Hold)",
         "response_schema" => [
           field("order_status", "string", true),
@@ -202,39 +157,71 @@ defmodule Blackboex.Samples.FlowTemplates.SubFlowOrchestrator do
           mapping("inventory_available")
         ]
       }),
-
-      # ── n10: Payment Failed ──
-      node("n10", "elixir_code", {710, 380}, %{
-        "name" => "Payment Failed",
-        "code" => ~S"""
-        {input, Map.put(state, "order_status", "payment_failed")}
-        """
-      }),
-
-      # ── n11: Fail (Payment Validation) ──
-      node("n11", "fail", {930, 380}, %{
+      node("n13", "fail", {1150, 380}, %{
         "name" => "Payment Validation Failed",
-        "message" => ~S|"Payment validation failed for order #{input["order_id"]}"|
+        "message" => ~S|"Payment validation failed for order #{state["order"]["order_id"]}"|
       })
     ]
   end
 
-  defp connections do
-    [
-      {"n1", "n2"},
-      {"n2", "n3"},
-      # Payment valid → check inventory
-      {"n3", "n4"},
-      {"n4", "n5"},
-      # Inventory available → confirmed
-      {"n5", "n6"},
-      {"n6", "n7"},
-      # Inventory hold
-      {"n5", 1, "n8"},
-      {"n8", "n9"},
-      # Payment failed
-      {"n3", 1, "n10"},
-      {"n10", "n11"}
-    ]
+  # ── The two flows that it uses ───────────────────────────────
+
+  defp payment_validator do
+    %{
+      slug: "payment-validator",
+      name: "Payment Validator",
+      description: "Says if a payment can go on. The Sub-flow Orchestrator uses it.",
+      definition:
+        child(
+          [field("customer_id", "string", false), field("amount", "integer", true)],
+          "Check the Payment",
+          ~S"""
+          valid = input["amount"] > 0 and input["customer_id"] not in [nil, ""]
+          reason = if valid, do: "Payment authorized", else: "Invalid amount or customer"
+          {input, Map.merge(state, %{"valid" => valid, "reason" => reason})}
+          """,
+          [variable("valid", "boolean", false), variable("reason", "string", "")]
+        )
+    }
+  end
+
+  defp inventory_checker do
+    %{
+      slug: "inventory-checker",
+      name: "Inventory Checker",
+      description: "Says if there are items to send. The Sub-flow Orchestrator uses it.",
+      definition:
+        child(
+          [field("items", "array", true, %{"item_type" => "object"})],
+          "Check the Items",
+          ~S"""
+          available = input["items"] != []
+          {input, Map.merge(state, %{"available" => available, "warehouse" => "north"})}
+          """,
+          [variable("available", "boolean", false), variable("warehouse", "string", "")]
+        )
+    }
+  end
+
+  # Start, one step of code, and an end that answers with the whole state
+  defp child(payload, name, code, state) do
+    definition(
+      [
+        node("n1", "start", {50, 250}, %{
+          "name" => "Start",
+          "execution_mode" => "sync",
+          "timeout" => 30_000,
+          "payload_schema" => payload,
+          "state_schema" => state
+        }),
+        node("n2", "elixir_code", {270, 250}, %{"name" => name, "code" => code}),
+        node("n3", "end", {490, 250}, %{
+          "name" => "End",
+          "response_schema" => for(field <- state, do: field(field["name"], field["type"], true)),
+          "response_mapping" => for(field <- state, do: mapping(field["name"]))
+        })
+      ],
+      linear_edges(3)
+    )
   end
 end

@@ -20,6 +20,7 @@ defmodule Blackboex.Apis do
   alias Blackboex.Apis.ApiQueries
   alias Blackboex.Apis.Registry
   alias Blackboex.CodeGen.Compiler
+  alias Blackboex.Flows
   alias Blackboex.Projects
   alias Blackboex.Repo
 
@@ -74,17 +75,20 @@ defmodule Blackboex.Apis do
   end
 
   @doc """
-  Moves an API to a different project within the same organization.
-
-  Validates that `new_project_id` belongs to the same org as the API.
+  Moves an API to a different project of the same organization, unless a flow of its project uses
+  it.
   """
   @spec move_api(Api.t(), Ecto.UUID.t()) ::
-          {:ok, Api.t()} | {:error, Ecto.Changeset.t()} | {:error, :forbidden}
+          {:ok, Api.t()} | {:error, Ecto.Changeset.t() | :forbidden | :connected}
   def move_api(%Api{} = api, new_project_id) do
-    with :ok <- Projects.ensure_in_org(new_project_id, api.organization_id) do
+    with :ok <- Projects.ensure_in_org(new_project_id, api.organization_id),
+         [] <- Flows.users_of(api.project_id, {"api", api.id}) do
       api
       |> Api.move_project_changeset(%{project_id: new_project_id})
       |> Repo.update()
+    else
+      [_flow | _more] -> {:error, :connected}
+      error -> error
     end
   end
 
@@ -97,6 +101,10 @@ defmodule Blackboex.Apis do
 
     Repo.delete(api)
   end
+
+  @doc "Forgets the compiled code. The next call compiles the files as they are."
+  @spec forget_code(Api.t()) :: :ok
+  def forget_code(%Api{} = api), do: Registry.unregister(api.id)
 
   # ── Files ───────────────────────────────────────────────────
 

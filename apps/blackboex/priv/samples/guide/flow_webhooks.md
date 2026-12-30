@@ -80,5 +80,5 @@ See [Escalation Approval]({{flow:escalation_approval}}) and [Human Approval with
 
 ## Real cases
 
-- [Webhook Idempotent]({{flow:webhook_idempotent}}) reads the id of an event in a header, and ignores one that comes twice.
+- [Webhook Idempotent]({{flow:webhook_idempotent}}) reads the id of an event in a header, keeps it in the table Processed events, and ignores one that comes twice.
 - [GitHub CI Responder]({{flow:github_ci_responder}}) does something different for each kind of event.

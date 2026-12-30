@@ -32,9 +32,14 @@ defmodule Blackboex.Apis.ApiFile do
     |> cast(attrs, [:api_id, :path, :content, :file_type], empty_values: [])
     |> validate_required([:api_id, :path, :file_type])
     |> validate_inclusion(:file_type, @valid_file_types)
-    |> validate_format(:path, ~r{^/[a-zA-Z0-9_/.-]+\.(ex|md)$},
+    |> validate_path()
+    |> unique_constraint([:api_id, :path])
+  end
+
+  @spec validate_path(Ecto.Changeset.t()) :: Ecto.Changeset.t()
+  def validate_path(changeset) do
+    validate_format(changeset, :path, ~r{^/[a-zA-Z0-9_/.-]+\.(ex|md)$},
       message: "must start with / and end with .ex or .md (e.g. /src/handler.ex, /README.md)"
     )
-    |> unique_constraint([:api_id, :path])
   end
 end

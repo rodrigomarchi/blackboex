@@ -70,7 +70,8 @@ list_for_project(project_id, opts \\ []) :: [Api.t()]                 # ordered 
 get_api(org_id, api_id) :: Api.t() | nil    # ALWAYS both args — bare id is IDOR
 get_for_org(org_id, api_id) :: Api.t() | nil  # org-scoped fetch by id; returns nil when not found or cross-org
 update_api(Api.t(), map()) :: {:ok, Api.t()} | {:error, Ecto.Changeset.t()}
-move_api(Api.t(), new_project_id) :: {:ok, Api.t()} | {:error, Ecto.Changeset.t()} | {:error, :forbidden}  # moves API to a different project within the same org; validates ownership via ensure_project_in_org
+move_api(Api.t(), new_project_id) :: {:ok, Api.t()} | {:error, Ecto.Changeset.t() | :forbidden | :connected}  # `:connected` when a flow of its project uses it
+forget_code(Api.t()) :: :ok  # after its files change outside the agent; the next call compiles them
 delete_api(Api.t()) :: {:ok, Api.t()} | {:error, Ecto.Changeset.t()}
 
 # Lifecycle (delegated to Apis.Lifecycle)
@@ -113,9 +114,6 @@ Agent runs start in `Blackboex.Agent`, not here.
 
 ### `Apis.Registry`
 GenServer. ETS-backed O(1) lookups. `lookup/1` bypasses GenServer (direct ETS read). The database finds the API of a path: two projects can have the same slug. Writes go through `GenServer.call`. Recompiles all published APIs on startup from `source_code`.
-
-### `Apis.Deployer`
-Zero-downtime hot-reload: `compile → smoke_test → register`.
 
 ### `Apis.DashboardQueries`
 Numbers of the dashboards: `overview_summary/1`, `api_metrics/2`, `flow_metrics/2`. What AI cost is in `LLM.spending_report/2`. They read a list of project ids: one, or the ones that the person can enter (`Projects.list_user_projects/2`). `list_apis_with_stats/2` is the list of APIs of a project.

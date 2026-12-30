@@ -137,6 +137,13 @@ defmodule Blackboex.Samples.Activity do
     {:ok, _project} = Projects.update_project(project, %{ai_limit_micros: "20"})
   end
 
+  # The first event, so that its table has what a second one finds
+  defp first_time!({:flow, "webhook_idempotent"} = key, records, _user) do
+    flow = Flows.get_flow(org_id(records), records[key].id)
+    event = %{"event_id" => "evt_001", "event_type" => "order.created"}
+    {:ok, _execution} = FlowExecutor.execute_async(flow, event)
+  end
+
   # A person downloads it to try the flow, so it stays without being used
   defp first_time!({:flow, "invoice_reader"} = key, records, _user),
     do: add_file!(records[key].project_id, "invoice.pdf", true)

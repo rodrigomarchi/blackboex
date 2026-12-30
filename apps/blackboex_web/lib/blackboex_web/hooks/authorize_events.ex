@@ -76,6 +76,9 @@ defmodule BlackboexWeb.Hooks.AuthorizeEvents do
              new_webhook_secret),
         :flow_update
       ),
+    # To send a flow, the policy of the project that receives it decides
+    BlackboexWeb.FlowLive.Copy => %{"duplicate" => :flow_create},
+    BlackboexWeb.FlowLive.Import => %{"import" => :flow_create},
     BlackboexWeb.ApprovalLive.Index => %{"decide" => :flow_update},
     BlackboexWeb.ScheduleLive.Index => Map.from_keys(~w(toggle run_now delete), :flow_update),
     BlackboexWeb.ScheduleLive.Edit => %{"save" => :flow_update},

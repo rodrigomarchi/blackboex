@@ -9,6 +9,7 @@ import {
   buildLiveSocket,
   csrfToken,
 } from "../../../js/lib/bootstrap/live_socket";
+import { keepTypedValue } from "../../../js/lib/bootstrap/typed_values";
 
 describe("live_socket", () => {
   it("reads the CSRF token from meta tags", () => {
@@ -39,5 +40,6 @@ describe("live_socket", () => {
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     });
     expect(captured.opts.hooks).toBe(hooks);
+    expect(captured.opts.dom.onBeforeElUpdated).toBe(keepTypedValue);
   });
 });

@@ -15,6 +15,7 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
   attr :saved, :boolean, default: false
   attr :chat_open, :boolean, default: false
   attr :guide_path, :string, default: nil
+  attr :copy_path, :string, required: true
 
   @spec flow_header(map()) :: Phoenix.LiveView.Rendered.t()
   def flow_header(assigns) do
@@ -119,6 +120,12 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
           icon_class="text-accent-emerald"
         />
         <.action
+          navigate={@copy_path}
+          label="Copy"
+          icon="hero-document-duplicate"
+          icon_class="text-accent-sky"
+        />
+        <.action
           event="request_json_preview"
           label="JSON"
           icon="hero-code-bracket"
@@ -153,7 +160,8 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
     """
   end
 
-  attr :event, :string, required: true
+  attr :event, :string, default: nil
+  attr :navigate, :string, default: nil
   attr :label, :string, required: true
   attr :icon, :string, required: true
   attr :icon_class, :string, required: true
@@ -166,6 +174,7 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
       variant={if @on, do: "primary", else: "outline"}
       size="sm"
       phx-click={@event}
+      navigate={@navigate}
       title={@label}
       data-testid={"flow-action-#{String.downcase(@label)}"}
     >

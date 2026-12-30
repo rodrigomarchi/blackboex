@@ -321,13 +321,16 @@ defmodule Blackboex.Samples.Workspace do
   end
 
   defp upsert_flow!(project, user, sample) do
+    user_id = user && user.id
+    {:ok, definition} = Flows.bring(sample.definition, sample[:needs], project, user_id)
+
     attrs = %{
       name: sample.name,
       description: sample.description,
       organization_id: project.organization_id,
       project_id: project.id,
-      user_id: user && user.id,
-      definition: sample.definition,
+      user_id: user_id,
+      definition: definition,
       sample_uuid: sample.sample_uuid,
       sample_manifest_version: Manifest.version()
     }

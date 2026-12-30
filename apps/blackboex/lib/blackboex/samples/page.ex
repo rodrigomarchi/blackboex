@@ -86,6 +86,17 @@ defmodule Blackboex.Samples.Page do
       category: "Automate"
     },
     %{
+      id: "flow_copies",
+      under: "flows",
+      title: "Copy and send flows",
+      description:
+        "From a test project to the real one, or to a file, with all that a flow needs",
+      icon: "hero-paper-airplane",
+      color: "accent-sky",
+      category: "Automate",
+      screens: ["/flows/import"]
+    },
+    %{
       id: "schedules",
       title: "Schedules",
       description: "Flows that run by themselves",

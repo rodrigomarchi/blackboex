@@ -81,6 +81,7 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | A field for a value whose type comes from data: a column, or a field of a form | `<.value_field>`, `<.value_input>` | `shared/value_field.ex` |
 | A file inside a text, a row or a message | `<.file_chip>`, `<.file_chips>`, `<.file_picture>` | `shared/file_chip.ex` |
 | Where a person drops or chooses files | `<.file_drop>`, `<.chosen_files>` | `shared/file_drop.ex` |
+| What a flow takes to another project or a file | `<.transfer_route>`, `<.transfer_plan>`, `<.package_contents>` | `flow_editor/transfer_plan.ex` |
 | One file of the project: its card, and its panel with what uses it | `<.file_card>`, `<.file_drawer>` | `files/file_card.ex`, `files/file_drawer.ex` |
 | How something ended: an icon, a title and what to do next | `<.outcome>` | `shared/outcome.ex` |
 | The lines that changed in a text | `<.text_diff>` | `shared/text_diff.ex` |
@@ -1804,7 +1805,7 @@ One-time API key display banner with copy-friendly code block and dismiss button
     |---|---|---|
     | page → other parent page (same project) | same project | YES — `Pages.move_page/3` |
     | page → other project | — | NO — `:forbidden` |
-    | api / flow / playground → other project (same org) | same org | YES — `Apis.move_api/2`, `Flows.move_flow/2`, `Playgrounds.move_playground/2` |
+    | api / flow / playground → other project (same org) | same org | YES — `Apis.move_api/2`, `Flows.move_flow/2`, `Playgrounds.move_playground/2`. Not a flow or an API that works together with others of its project |
     | any → other org | — | NO — `:forbidden` |
     | cross-type (api → flows group, etc.) | — | NO — `:invalid_target_type` |
   - **Security:** `@create_actions`, `@update_actions`, `@delete_actions` are compile-time whitelists mapping type strings to LetMe action atoms — no `String.to_atom/1` on user input. `fetch_owned_item/3` verifies resource belongs to `scope.organization.id` before any mutation (IDOR defense in depth). Confirm-to-delete pattern prevents accidental destructive actions. `@valid_move_combos` is a compile-time list of `{node_type, parent_type}` tuples; any unrecognised combination is rejected before hitting the DB.

@@ -59,7 +59,9 @@ defmodule Blackboex.Flows.Changes do
   defp describe(node, change, fields),
     do: %{id: node["id"], type: node["type"], name: name(node), change: change, fields: fields}
 
-  defp fields(old, new) do
+  @doc "What is different between two maps of values, as the fields of a step."
+  @spec fields(map(), map() | nil) :: [field()]
+  def fields(old, new) do
     keys = Enum.uniq(Map.keys(old) ++ Map.keys(new || %{}))
 
     for key <- Enum.sort(keys),

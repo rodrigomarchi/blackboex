@@ -19,6 +19,7 @@ defmodule BlackboexWeb.Components.FlowEditor.VersionsDrawer do
     "edited" => %{label: "Edited", icon: "hero-pencil-square", color: "accent-sky"},
     "ai" => %{label: "Changed by the AI", icon: "hero-sparkles", color: "accent-violet"},
     "restored" => %{label: "Went back", icon: "hero-arrow-uturn-left", color: "accent-amber"},
+    "copied" => %{label: "Sent here", icon: "hero-paper-airplane", color: "accent-blue"},
     "sample" => %{label: "Sample updated", icon: "hero-gift", color: "accent-teal"}
   }
 

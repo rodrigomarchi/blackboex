@@ -1,6 +1,8 @@
 /**
  * @file Phoenix LiveSocket construction helpers for browser entrypoints.
  */
+import { keepTypedValue } from "./typed_values";
+
 /**
  * Reads the Phoenix CSRF token from the document meta tag.
  * @param {Document} [doc=document] - Document to inspect.
@@ -26,5 +28,6 @@ export function buildLiveSocket(LiveSocket, Socket, hooks, opts = {}) {
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     },
     hooks,
+    dom: { onBeforeElUpdated: keepTypedValue },
   });
 }

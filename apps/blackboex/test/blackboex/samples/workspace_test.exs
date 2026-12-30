@@ -27,6 +27,10 @@ defmodule Blackboex.Samples.WorkspaceTest do
   defp count(kinds),
     do: kinds |> Enum.flat_map(&Manifest.list_by_kind/1) |> length()
 
+  # Without the ones that another sample needs and brings
+  defp sample_flows(project),
+    do: project.id |> Flows.list_for_project() |> Enum.filter(& &1.sample_uuid)
+
   defp pages(project), do: project.id |> Pages.list_page_tree() |> flatten()
   defp flatten(tree), do: Enum.flat_map(tree, &[&1.page | flatten(&1.children)])
 
@@ -48,7 +52,7 @@ defmodule Blackboex.Samples.WorkspaceTest do
 
       assert length(Apis.list_for_project(project.id)) == length(Manifest.list_by_kind(:api))
 
-      assert length(Flows.list_for_project(project.id)) ==
+      assert length(sample_flows(project)) ==
                count([:flow, :form, :chat])
 
       assert length(pages(project)) == length(Manifest.list_by_kind(:page))
@@ -66,9 +70,12 @@ defmodule Blackboex.Samples.WorkspaceTest do
                api.status == "compiled" and is_binary(api.sample_uuid)
              end)
 
-      flows = Flows.list_for_project(project.id)
-      assert Enum.all?(flows, &is_binary(&1.sample_uuid))
-      assert Enum.any?(flows, &(&1.name == "Echo Transform" and &1.status == "active"))
+      assert flow_named(project, "Payment Validator")
+
+      assert Enum.any?(
+               sample_flows(project),
+               &(&1.name == "Echo Transform" and &1.status == "active")
+             )
     end
 
     test "preserves page hierarchy and renders flow tokens in playgrounds" do
@@ -104,9 +111,10 @@ defmodule Blackboex.Samples.WorkspaceTest do
         assert length(Interfaces.list(project.id, kind)) == length(Interfaces.starters(kind))
       end
 
+      for job <- all_enqueued(worker: FlowExecutionWorker), do: run(job)
       tables = Tables.list(project.id)
       counts = Tables.row_counts(project.id)
-      assert length(tables) == 8
+      assert length(tables) == 9
       for table <- tables, do: assert(counts[table.id] > 0, table.name)
     end
 
@@ -238,7 +246,7 @@ defmodule Blackboex.Samples.WorkspaceTest do
 
       assert length(Apis.list_for_project(project.id)) == length(Manifest.list_by_kind(:api))
 
-      assert length(Flows.list_for_project(project.id)) ==
+      assert length(sample_flows(project)) ==
                count([:flow, :form, :chat])
 
       assert length(pages(project)) == length(Manifest.list_by_kind(:page))

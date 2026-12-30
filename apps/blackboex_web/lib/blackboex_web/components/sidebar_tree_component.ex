@@ -1530,6 +1530,10 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
 
   @spec humanize_move_error(atom()) :: String.t()
   defp humanize_move_error(:forbidden), do: "Move not allowed."
+
+  defp humanize_move_error(:connected),
+    do: "It works together with other things of its project. Open the flow and choose Copy."
+
   defp humanize_move_error(:invalid_target_type), do: "Cannot move to that location."
   defp humanize_move_error(:invalid_params), do: "Invalid move request."
   defp humanize_move_error(:self_parent), do: "A page cannot be its own parent."

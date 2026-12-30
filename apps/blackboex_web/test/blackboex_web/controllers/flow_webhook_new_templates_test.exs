@@ -15,6 +15,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
   use Oban.Testing, repo: Blackboex.Repo
 
   alias Blackboex.FlowExecutions
+  alias Blackboex.Tables
 
   # ── Support Ticket Router ───────────────────────────────────
 
@@ -367,9 +368,21 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
     end
 
     test "an event that came before is not, and its id can be in the header", %{flow: flow} do
-      conn = put_req_header(build_conn(), "webhook-id", "dup_001")
-      conn = webhook_post(conn, flow, %{"event_type" => "order.created"})
-      assert json_response(conn, 200)["output"] == %{"is_duplicate" => true}
+      send_event = fn ->
+        conn = put_req_header(build_conn(), "webhook-id", "evt_002")
+        webhook_post(conn, flow, %{"event_type" => "order.created"})
+      end
+
+      assert json_response(send_event.(), 200)["output"]["is_duplicate"] == false
+      assert json_response(send_event.(), 200)["output"] == %{"is_duplicate" => true}
+
+      table = Tables.get_by_slug(flow.project_id, "processed-events")
+      assert {:ok, 1} = Tables.count_rows(table)
+    end
+
+    test "an event without an id is refused", %{flow: flow} do
+      conn = webhook_post(build_conn(), flow, %{"event_type" => "order.created"})
+      assert json_response(conn, 422)["error"] =~ "The event has no id"
     end
   end
 

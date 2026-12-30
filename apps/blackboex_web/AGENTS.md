@@ -175,6 +175,7 @@ def handle_info({:agent_run_failed, %{run_id: run_id, reason: reason}}, socket),
 | `assets/js/app.js` | User-facing LiveSocket bootstrap; imports every public hook used by the main layout before `LiveSocket` is created |
 | `assets/js/hooks/**` | Hook wiring only: DOM listeners, lifecycle, `pushEvent`, `handleEvent` |
 | `assets/js/lib/**` | Testable logic for bootstrap, browser adapters, editors, flow, Tiptap, UI helpers |
+| `assets/js/lib/bootstrap/typed_values.js` | Keeps what was typed before the LiveView connected, in every form. Do not add a hook or `phx-update="ignore"` for it |
 | `assets/test/**` | Vitest/jsdom tests mirroring hooks and libs |
 
 Use `make test.js` for Vitest and `make lint.js` for ESLint plus Prettier checks.

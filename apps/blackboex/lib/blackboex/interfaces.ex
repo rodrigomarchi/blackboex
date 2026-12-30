@@ -99,22 +99,22 @@ defmodule Blackboex.Interfaces do
   @doc "The tables that its flow uses, in a table step or as a tool of the AI, with their rows."
   @spec tables(Interface.t()) :: [{DataTable.t(), non_neg_integer()}]
   def tables(%{flow: flow}) do
-    ids = used_ids(flow, "table", "table_id")
+    references = Flows.references(flow)
     counts = Tables.row_counts(flow.project_id)
 
     for table <- Tables.list(flow.project_id),
-        table.id in ids,
+        {"table", table.id} in references,
         do: {table, Map.get(counts, table.id, 0)}
   end
 
   @doc "The collections of documents that its flow searches, with how many documents they have."
   @spec collections(Interface.t()) :: [{Collection.t(), non_neg_integer()}]
   def collections(%{flow: flow}) do
-    ids = used_ids(flow, "knowledge", "collection_id")
+    references = Flows.references(flow)
     counts = Knowledge.counts(flow.project_id)
 
     for collection <- Knowledge.list(flow.project_id),
-        collection.id in ids,
+        {"knowledge", collection.id} in references,
         do: {collection, (counts[collection.id] || %{}) |> Map.values() |> Enum.sum()}
   end
 
@@ -298,19 +298,6 @@ defmodule Blackboex.Interfaces do
   # ── Private ──────────────────────────────────────────────────
 
   # In a step of its own, or as a tool of the AI
-  defp used_ids(flow, type, field) do
-    Enum.flat_map(flow.definition["nodes"] || [], fn
-      %{"type" => ^type, "data" => data} ->
-        [data[field]]
-
-      %{"type" => "ai", "data" => data} ->
-        for %{"type" => ^type, "id" => id} <- data["tools"] || [], do: id
-
-      _other ->
-        []
-    end)
-  end
-
   defp activate(%{status: "active"} = flow), do: {:ok, flow}
   defp activate(flow), do: Flows.activate_flow(flow)
 

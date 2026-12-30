@@ -6,6 +6,7 @@ defmodule Blackboex.Flows.FlowVersion do
   - `edited`: a person saved it in the editor
   - `ai`: a person accepted what the agent proposed
   - `restored`: a person went back to an earlier version
+  - `copied`: it came from another project or from a file (`Blackboex.Flows.Transfer`)
   - `sample`: an update of Blackboex brought a new version of a sample flow
   """
 
@@ -13,7 +14,7 @@ defmodule Blackboex.Flows.FlowVersion do
   import Ecto.Changeset
 
   @type t :: %__MODULE__{}
-  @origins ~w(created edited ai restored sample)
+  @origins ~w(created edited ai restored copied sample)
 
   @primary_key {:id, :binary_id, autogenerate: true}
   @foreign_key_type :binary_id

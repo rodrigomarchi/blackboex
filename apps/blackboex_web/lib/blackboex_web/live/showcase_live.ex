@@ -158,6 +158,7 @@ defmodule BlackboexWeb.ShowcaseLive do
       {"editor-overview", "Editor Overview", :editor, Sections.EditorOverview},
       {"flow-header", "Flow Header", :flow_editor, Sections.FlowHeader},
       {"json-preview-modal", "JSON Preview Modal", :flow_editor, Sections.JsonPreviewModal},
+      {"transfer-plan", "Transfer Plan", :flow_editor, Sections.TransferPlan},
       {"run-modal", "Run Modal", :flow_editor, Sections.RunModal},
       {"flow-editor-overview", "Flow Editor Overview", :flow_editor, Sections.FlowEditorOverview}
     ]

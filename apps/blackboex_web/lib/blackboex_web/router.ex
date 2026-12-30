@@ -186,6 +186,8 @@ defmodule BlackboexWeb.Router do
       live "/settings/general", ProjectSettingsLive, :general
       live "/apis", ApiLive.Index, :index
       live "/flows", FlowLive.Index, :index
+      live "/flows/import", FlowLive.Import, :import
+      live "/flows/:id/copy", FlowLive.Copy, :copy
       live "/approvals", ApprovalLive.Index, :index
       live "/schedules", ScheduleLive.Index, :index
       live "/schedules/new", ScheduleLive.Edit, :new

@@ -160,6 +160,10 @@ defmodule BlackboexWeb.FlowLive.Index do
              to: flow_edit_path(socket.assigns.current_scope, flow)
            )}
 
+        # What the template needs does not fit in the project
+        {:error, message} when is_binary(message) ->
+          {:noreply, assign(socket, create_error: message)}
+
         {:error, changeset} ->
           {:noreply, assign(socket, create_error: format_changeset_errors(changeset))}
       end
@@ -175,6 +179,13 @@ defmodule BlackboexWeb.FlowLive.Index do
     ~H"""
     <.page_header icon="hero-arrow-path" icon_class="text-accent-violet" title="Flows">
       <:actions>
+        <.button
+          variant="outline"
+          navigate={project_path(@current_scope, "/flows/import")}
+          data-testid="flow-index-import"
+        >
+          <.icon name="hero-arrow-up-tray" class="mr-2 size-4 text-accent-sky" /> Import
+        </.button>
         <.button variant="primary" phx-click="open_create_modal" data-testid="flow-index-create">
           <.icon name="hero-plus" class="mr-2 size-4 text-accent-emerald" /> Create Flow
         </.button>
@@ -234,12 +245,18 @@ defmodule BlackboexWeb.FlowLive.Index do
             </span>
           </:col>
           <:action :let={flow}>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-4">
               <.link
                 navigate={flow_edit_path(@current_scope, flow)}
                 class="inline-flex items-center link-primary"
               >
                 <.icon name="hero-pencil-square-mini" class="mr-1 size-3" /> Edit
+              </.link>
+              <.link
+                navigate={project_path(@current_scope, "/flows/#{flow.id}/copy")}
+                class="inline-flex items-center link-primary"
+              >
+                <.icon name="hero-document-duplicate-mini" class="mr-1 size-3" /> Copy
               </.link>
               <.button
                 phx-click="request_confirm"

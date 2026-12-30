@@ -7,7 +7,7 @@ Facade: `Blackboex.Flows` (`flows.ex`). All web/worker code calls through this f
 | Module | Purpose | File |
 |--------|---------|------|
 | `Flows.Flow` | Ecto schema — name, slug, description, status, definition (JSONB) | `flows/flow.ex` |
-| `Flows.FlowVersion` | The flow after each change: `number`, `definition`, `origin` (`created`, `edited`, `ai`, `restored`, `sample`), `summary`, `created_by_id` | `flows/flow_version.ex` |
+| `Flows.FlowVersion` | The flow after each change: `number`, `definition`, `origin` (`created`, `edited`, `ai`, `restored`, `copied`, `sample`), `summary`, `created_by_id` | `flows/flow_version.ex` |
 
 ## Query Modules
 
@@ -37,7 +37,7 @@ Facade: `Blackboex.Flows` (`flows.ex`). All web/worker code calls through this f
 | `get_for_org(org_id, flow_id)` | Org-scoped fetch by id; returns `nil` when not found or cross-org |
 | `get_flow_by_public_ref(org_id, project_id, slug)` | Resolves the canonical public webhook reference |
 | `update_flow(flow, attrs, meta \\ %{})` | Update name/description/status. A new definition makes a version |
-| `move_flow(flow, new_project_id)` | Move flow to a different project within the same org; validates org membership via `ensure_project_in_org`; returns `{:error, :forbidden}` on cross-org attempt |
+| `move_flow(flow, new_project_id)` | Moves it to another project of the organization. `{:error, :forbidden}` across organizations, and `{:error, :connected}` when it uses other things of its project or another flow uses it |
 | `update_definition(flow, definition, meta \\ %{})` | Save the graph. `meta` says who and why: `:origin`, `:summary`, `:user_id` |
 | `list_versions(flow)`, `get_version(flow, number)` | The versions, the last one first |
 | `version_number(flow, definition)` | The version with that definition, or `nil` |
@@ -73,13 +73,40 @@ Facade: `Blackboex.Flows` (`flows.ex`). All web/worker code calls through this f
 - Communication: `export_definition` (server→client), `save_definition` (client→server)
 - Canvas element uses `phx-update="ignore"` to prevent LiveView DOM interference
 
+## Copies
+
+A **package** (`Flows.Package`) is a flow with all that it needs and without ids: everything is named by
+its slug, which is the identity of a thing in every project. The file, another project and the templates
+use the same one.
+
+| Function | What it does |
+|---|---|
+| `references(flow)` | `{kind, id}` of what its steps use: `flow`, `table`, `knowledge`, `api` (`Flows.References`) |
+| `users_of(project_id, reference)` | The flows that use something |
+| `duplicate_flow(flow, name, user_id)` | A draft in the same project, that shares tables and sub-flows |
+| `pack(flow)` | The package, without secrets (`Flows.Secrets`) |
+| `encode_package(package)`, `decode_package(content)` | The JSON file. The error is a text for people |
+| `plan_transfer(package, project)` | `%Transfer{items, missing}`: each item is `:create`, `:update`, `:same` or `:conflict` |
+| `transfer(plan, user_id, from)` | Does exactly the plan, or nothing: `{:error, :changed}` when it is no longer true |
+| `bring(definition, needs, project, user_id)` | Creates what a template needs, and gives its definition with ids |
+
+- A new kind of step that points to something of the project goes in `References.@steps`, and its kind in
+  `Package` and `Transfer`. A new field of a step that can hold a secret goes in `Secrets`.
+- A transfer only adds: no column, row or flow is deleted.
+
 ## Templates
+
+A template can have `needs: %{tables: [...], flows: [...]}`, with the shape of a package, and its
+definition names them by slug. See `WebhookIdempotent` and `SubFlowOrchestrator`.
+
 
 | Module | ID | Description |
 |--------|----|-------------|
 | `Samples.FlowTemplates.HelloWorld` | `hello_world` | Contact Router — 3-branch flow (email/phone/error) |
 | `Samples.FlowTemplates.Notification` | `notification` | Simple sub-flow: start → format → end |
 | `Samples.FlowTemplates.AllNodesDemo` | `all_nodes_demo` | Many kinds of step in one flow |
+| `Samples.FlowTemplates.SubFlowOrchestrator` | `sub_flow_orchestrator` | Two sub-flows, that come with it |
+| `Samples.FlowTemplates.WebhookIdempotent` | `webhook_idempotent` | A table, that comes with it |
 | `Samples.FlowTemplates.FailureAlert` | `failure_alert` | The error flow of Advanced Features: prepares a message about the failure |
 
 Registry: `Flows.Templates` — `list/0`, `get/1`, `list_by_category/0`

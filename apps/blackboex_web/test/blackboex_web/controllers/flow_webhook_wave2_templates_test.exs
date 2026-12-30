@@ -608,7 +608,7 @@ defmodule BlackboexWeb.FlowWebhookWave2TemplatesTest do
       output = resp["output"]
       assert is_map(output["payment_result"])
       assert is_map(output["inventory_result"])
-      assert output["payment_result"]["simulated"] == true
+      assert output["payment_result"] == %{"valid" => true, "reason" => "Payment authorized"}
     end
 
     test "missing order_id → 422 schema validation", %{flow: flow} do

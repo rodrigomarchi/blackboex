@@ -31,6 +31,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and `make ci` for dependencies with known vulnerabilities
 
 ### Added
+- Copies of a flow: in its project, in another one or in a file, with its sub-flows, APIs, tables and
+  collections. A list shows first what is new, what changes and what is missing. To send it again updates
+  the copy. No secret leaves the project
+- Templates bring what they need: Webhook Idempotent creates its table, and Sub-flow Orchestrator its two flows
 - AI spending: what each flow, chat, agent and model cost in a month, and a monthly limit for a project
   and for each flow. The pages warn from 80% on, and at the limit no call to a model starts
 - LLM providers: each project chooses among more than 50, such as Anthropic, OpenAI, DeepSeek,
@@ -64,6 +68,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - OpenTelemetry tracing, Prometheus metrics, and structured JSON logging
 
 ### Changed
+- A sub-flow and the flow that runs after a failure have to be in the same project
+- A flow or an API that others in its project use can no longer be moved to another project. Copy it instead
 - Anthropic keys saved before this version are removed. Add the provider again in LLM Integrations
 - Failures of a provider pause only the LLM integration that has them. `/health/ready` no longer checks it
 - The default port is 4010 instead of 4000, which other Phoenix apps also use. Set `PORT=4000` to keep the old one
@@ -77,6 +83,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- What a person types before a page connects is no longer deleted, as in the login on a slow connection
 - The sidebar lists everything in a project, and not only the first 50 items, and updates when
   something is renamed or deleted in its own screen
 - When the AI fixes the tests of an API, its changes to the code are no longer lost. A run that ends its

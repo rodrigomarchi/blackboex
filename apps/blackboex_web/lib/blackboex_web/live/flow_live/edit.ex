@@ -1461,6 +1461,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
         saved={@saved}
         chat_open={@chat_open}
         guide_path={guide_path(@current_scope, "/flows")}
+        copy_path={"#{@project_path}/flows/#{@flow.id}/copy"}
       />
 
       <%!-- Editor area --%>
@@ -1584,7 +1585,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
         />
       </div>
 
-      <.json_preview_modal :if={@show_json_modal} flow={@flow} json_preview={@json_preview} />
+      <.json_preview_modal :if={@show_json_modal} json_preview={@json_preview} />
     </div>
     """
   end

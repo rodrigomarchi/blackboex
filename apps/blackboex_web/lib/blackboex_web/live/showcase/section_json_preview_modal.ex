@@ -27,7 +27,6 @@ defmodule BlackboexWeb.Showcase.Sections.JsonPreviewModal do
   <%!-- Rendered when show_json_preview is true in the LiveView --%>
   <.json_preview_modal
     :if={@show_json_preview}
-    flow={@flow}
     json_preview={@json_preview}
   />
   """

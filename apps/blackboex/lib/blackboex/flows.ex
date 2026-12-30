@@ -7,6 +7,10 @@ defmodule Blackboex.Flows do
 
   alias Blackboex.Flows.Flow
   alias Blackboex.Flows.FlowQueries
+  alias Blackboex.Flows.Package
+  alias Blackboex.Flows.References
+  alias Blackboex.Flows.Templates
+  alias Blackboex.Flows.Transfer
   alias Blackboex.Flows.Versions
   alias Blackboex.Flows.Webhook
   alias Blackboex.Flows.WebhookForm
@@ -58,14 +62,14 @@ defmodule Blackboex.Flows do
   end
 
   @doc """
-  Moves a Flow to a different project within the same organization.
-
-  Validates that `new_project_id` belongs to the same org as the flow.
+  Moves a flow to a different project of the same organization. A flow that uses other things of
+  its project, or that another flow uses, would break: `transfer/3` copies it with all of them.
   """
   @spec move_flow(Flow.t(), Ecto.UUID.t()) ::
-          {:ok, Flow.t()} | {:error, Ecto.Changeset.t()} | {:error, :forbidden}
+          {:ok, Flow.t()} | {:error, Ecto.Changeset.t() | :forbidden | :connected}
   def move_flow(%Flow{} = flow, new_project_id) do
-    with :ok <- Projects.ensure_in_org(new_project_id, flow.organization_id) do
+    with :ok <- Projects.ensure_in_org(new_project_id, flow.organization_id),
+         :ok <- alone(flow) do
       flow
       |> Flow.move_project_changeset(%{project_id: new_project_id})
       |> Repo.update()
@@ -78,7 +82,7 @@ defmodule Blackboex.Flows do
   def set_error_flow(%Flow{id: id}, id), do: {:error, :not_found}
 
   def set_error_flow(%Flow{} = flow, error_flow_id) do
-    if error_flow_id == nil or get_flow(flow.organization_id, error_flow_id),
+    if error_flow_id == nil or get_project_flow(flow.project_id, error_flow_id),
       do: flow |> Ecto.Changeset.change(error_flow_id: error_flow_id) |> Repo.update(),
       else: {:error, :not_found}
   end
@@ -90,7 +94,7 @@ defmodule Blackboex.Flows do
 
   @spec error_flow(Flow.t()) :: Flow.t() | nil
   def error_flow(%Flow{error_flow_id: nil}), do: nil
-  def error_flow(%Flow{} = flow), do: get_flow(flow.organization_id, flow.error_flow_id)
+  def error_flow(%Flow{} = flow), do: get_project_flow(flow.project_id, flow.error_flow_id)
 
   @doc "Changes what the flow does. `meta` describes the new version: who and why."
   @spec update_definition(Flow.t(), map(), Versions.meta()) ::
@@ -100,6 +104,45 @@ defmodule Blackboex.Flows do
     |> Flow.definition_changeset(%{definition: definition})
     |> Versions.save(meta)
   end
+
+  # ── Copies ─────────────────────────────────────────────────
+
+  @doc "What the steps of the flow use from its project."
+  @spec references(Flow.t()) :: [References.t()]
+  def references(%Flow{definition: definition}), do: References.list(definition)
+
+  @doc "The flows of the project that use something of it."
+  @spec users_of(Ecto.UUID.t(), References.t()) :: [Flow.t()]
+  def users_of(project_id, {kind, id} = reference) do
+    for flow <- list_for_project(project_id),
+        reference in references(flow) or (kind == "flow" and flow.error_flow_id == id),
+        do: flow
+  end
+
+  @doc "Another flow that does the same, in the same project. It is a draft."
+  @spec duplicate_flow(Flow.t(), String.t(), integer()) ::
+          {:ok, Flow.t()} | {:error, Ecto.Changeset.t()}
+  def duplicate_flow(%Flow{} = flow, name, user_id) do
+    Repo.transact(fn ->
+      attrs =
+        flow
+        |> Map.take([:description, :definition, :organization_id, :project_id])
+        |> Map.merge(%{name: name, user_id: user_id, summary: "Copy of #{flow.name}"})
+
+      with {:ok, copy} <- create_flow(attrs) do
+        copy
+        |> Ecto.Changeset.change(Map.take(flow, [:error_flow_id, :ai_limit_micros]))
+        |> Repo.update()
+      end
+    end)
+  end
+
+  defdelegate pack(flow), to: Package, as: :build
+  defdelegate encode_package(package), to: Package, as: :encode
+  defdelegate decode_package(content), to: Package, as: :decode
+  defdelegate plan_transfer(package, project), to: Transfer, as: :plan
+  defdelegate transfer(plan, user_id, from), to: Transfer, as: :run
+  defdelegate bring(definition, needs, project, user_id), to: Transfer
 
   # ── Webhook ────────────────────────────────────────────────
 
@@ -180,26 +223,33 @@ defmodule Blackboex.Flows do
 
   @spec create_flow_from_template(map(), String.t()) ::
           {:ok, Flow.t()}
-          | {:error, :template_not_found}
-          | {:error, Ecto.Changeset.t()}
+          | {:error, :template_not_found | :forbidden | String.t() | Ecto.Changeset.t()}
   def create_flow_from_template(attrs, template_id) do
-    alias Blackboex.Flows.Templates
-
     case Templates.get(template_id) do
-      nil ->
-        {:error, :template_not_found}
-
-      template ->
-        attrs =
-          Map.merge(attrs, %{
-            definition: template.definition
-          })
-
-        create_flow(attrs)
+      nil -> {:error, :template_not_found}
+      template -> Repo.transact(fn -> create_with_needs(attrs, template) end)
     end
   end
 
   # ── Private ────────────────────────────────────────────────
+
+  defp create_with_needs(attrs, template) do
+    with %{} = project <- Projects.get_project(attrs.organization_id, attrs.project_id),
+         {:ok, definition} <-
+           Transfer.bring(template.definition, template[:needs], project, attrs[:user_id]) do
+      create_flow(Map.put(attrs, :definition, definition))
+    else
+      nil -> {:error, :forbidden}
+      error -> error
+    end
+  end
+
+  defp alone(flow) do
+    if references(flow) == [] and flow.error_flow_id == nil and
+         users_of(flow.project_id, {"flow", flow.id}) == [],
+       do: :ok,
+       else: {:error, :connected}
+  end
 
   defp create_flow_with_lock(attrs, org_id) do
     Repo.transact(fn ->
@@ -209,9 +259,14 @@ defmodule Blackboex.Flows do
     end)
   end
 
+  # `:id` when others already point to it, and `:summary` of its first version
   defp insert_flow(attrs) do
-    %Flow{}
+    %Flow{id: attrs[:id]}
     |> Flow.changeset(attrs)
-    |> Versions.save(%{origin: "created", user_id: attrs[:user_id] || attrs["user_id"]})
+    |> Versions.save(%{
+      origin: "created",
+      summary: attrs[:summary],
+      user_id: attrs[:user_id] || attrs["user_id"]
+    })
   end
 end

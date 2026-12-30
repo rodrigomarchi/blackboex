@@ -20,8 +20,7 @@ defmodule Blackboex.FlowAgent.Prompts.Examples do
   @examples [
     {"Example 1 - hello_world (3-way conditional routing)", HelloWorld.template().definition},
     {"Example 2 - rest_api_crud (HTTP chaining: POST + GET)", RestApiCrud.template().definition},
-    {"Example 3 - all_nodes_demo (advanced node type showcase)",
-     AllNodesDemo.template().definition},
+    {"Example 3 - all_nodes_demo (advanced node type showcase)", AllNodesDemo.definition("")},
     {"Example 4 - support_assistant (AI answer with fields, approved by a person)",
      SupportAssistant.template().definition}
   ]

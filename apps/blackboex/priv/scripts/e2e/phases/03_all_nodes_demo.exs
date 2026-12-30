@@ -1,11 +1,10 @@
 defmodule E2E.Phase.AllNodesDemo do
   import E2E.Helpers
 
-  def run(user, org, notif_flow) do
+  def run(user, org) do
     IO.puts(cyan("\n▸ Phase 3: All Nodes Demo (auto-approve branch)"))
 
-    # Create all_nodes_demo from template, patch sub_flow node with real notification flow_id
-    demo_flow = create_and_activate_all_nodes_demo("E2E AllNodes", user, org, notif_flow.id)
+    demo_flow = create_and_activate_template("all_nodes_demo", "E2E AllNodes", user, org)
 
     results = [
       run_test("AllNodes: auto-approve with items", fn ->
@@ -23,8 +22,8 @@ defmodule E2E.Phase.AllNodesDemo do
 
         assert_eq!(
           output["approval_status"],
-          "pending",
-          "approval_status stays pending on auto-approve"
+          "auto_approved",
+          "approval_status"
         )
 
         :ok
@@ -72,35 +71,4 @@ defmodule E2E.Phase.AllNodesDemo do
   end
 
   def stress_scenarios, do: []
-
-  defp create_and_activate_all_nodes_demo(name_prefix, user, org, notif_flow_id) do
-    ts = System.system_time(:second)
-    name = "#{name_prefix} #{ts}"
-
-    # Create from template
-    {:ok, flow} =
-      Blackboex.Flows.create_flow_from_template(
-        %{name: name, organization_id: org.id, project_id: Blackboex.Projects.get_default_project(org.id).id, user_id: user.id},
-        "all_nodes_demo"
-      )
-
-    # Patch the sub_flow node (n9) with the real notification flow_id
-    definition = flow.definition
-
-    patched_nodes =
-      Enum.map(definition["nodes"], fn
-        %{"id" => "n9", "type" => "sub_flow"} = node ->
-          put_in(node, ["data", "flow_id"], notif_flow_id)
-
-        node ->
-          node
-      end)
-
-    {:ok, flow} =
-      Blackboex.Flows.update_definition(flow, %{definition | "nodes" => patched_nodes})
-
-    {:ok, flow} = Blackboex.Flows.activate_flow(flow)
-    IO.puts("  Created+activated: #{flow.name} (token: #{flow})")
-    flow
-  end
 end

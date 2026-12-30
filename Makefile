@@ -1,4 +1,4 @@
-.PHONY: help setup deps server stress-server iex routes app.tree \
+.PHONY: help setup deps server iex routes app.tree \
        e2e e2e.stress e2e.full-stress \
        e2e.browser e2e.browser.headless e2e.browser.ui \
        e2e.browser.feature e2e.browser.feature.headed \
@@ -89,9 +89,6 @@ db.gen.migration: ## Generate a migration (usage: make db.gen.migration NAME=cre
 server: ## Start Phoenix dev server at localhost:4010
 	mix phx.server
 
-stress-server: ## Start Phoenix without code reloader + high fd/db limits (for stress tests)
-	ulimit -n 65536 && DISABLE_CODE_RELOAD=true DB_POOL_SIZE=200 mix phx.server
-
 iex: ## Start Phoenix dev server inside IEx
 	iex -S mix phx.server
 
@@ -148,14 +145,15 @@ test.js.watch: ## Run JavaScript tests in watch mode
 	npm run test:watch --prefix $(WEB_APP)/assets
 
 # ── E2E Scripts ────────────────────────────────────────────────────────
-e2e: ## Run full e2e suite (requires make server)
-	mix run apps/blackboex/priv/scripts/e2e_flows.exs
+e2e: ## Run the flows of the templates over HTTP, on the browser test database
+	PORT=4003 MIX_ENV=e2e mix run apps/blackboex/priv/scripts/e2e_flows.exs
 
-e2e.stress: ## Run normal + per-flow stress (requires make stress-server)
-	ulimit -n 65536 && DISABLE_CODE_RELOAD=true DB_POOL_SIZE=200 mix run apps/blackboex/priv/scripts/e2e_flows.exs -- --stress
+e2e.stress: ## The same, and many requests to each flow
+	ulimit -n 65536 && PORT=4003 MIX_ENV=e2e DB_POOL_SIZE=50 mix run apps/blackboex/priv/scripts/e2e_flows.exs -- --stress
 
-e2e.full-stress: ## Run all flows in parallel max stress (requires make stress-server)
-	ulimit -n 65536 && DISABLE_CODE_RELOAD=true DB_POOL_SIZE=200 mix run apps/blackboex/priv/scripts/e2e_flows.exs -- --full-stress --requests 200 --concurrency 50
+# More than 128 new connections at once do not fit in the queue of macOS (kern.ipc.somaxconn)
+e2e.full-stress: ## Many requests to all the flows at the same time
+	ulimit -n 65536 && PORT=4003 MIX_ENV=e2e DB_POOL_SIZE=50 mix run apps/blackboex/priv/scripts/e2e_flows.exs -- --full-stress --requests 200 --concurrency 4
 
 # ── Browser E2E (Playwright) ──────────────────────────────────────────
 e2e.browser: e2e.browser.db.reset ## Run Playwright with VISIBLE browser + slow-mo

@@ -1,5 +1,5 @@
 defmodule E2E.Helpers do
-  @base_url "http://localhost:4010"
+  @base_url "http://localhost:4003"
 
   # ── Colours ──────────────────────────────────────────────────
 
@@ -15,7 +15,7 @@ defmodule E2E.Helpers do
     case Finch.start_link(
            name: E2E.StressFinch,
            pools: %{
-             "http://localhost:4010" => [size: 500, count: 2]
+             "http://localhost:4003" => [size: 500, count: 2]
            }
          ) do
       {:ok, _} -> :ok
@@ -29,10 +29,11 @@ defmodule E2E.Helpers do
     req_opts =
       [
         json: body,
+        auth: {:bearer, flow.webhook_secret},
         receive_timeout: 60_000,
         retry: false
       ]
-      |> then(fn o -> if finch, do: Keyword.put(o, :finch, finch), else: o end)
+      |> then(fn o -> if finch, do: Keyword.put(o, :finch, name: finch), else: o end)
 
     Req.post(
       "#{@base_url}/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}",

@@ -17,6 +17,8 @@ defmodule Blackboex.Samples.FlowTemplates.Notification do
   def template do
     %{
       id: "notification",
+      # `AllNodesDemo` finds it by this slug
+      slug: "notification-sub-flow",
       name: "Notification Sub-Flow",
       description:
         "A simple sub-flow that formats and returns a notification message via a given channel",

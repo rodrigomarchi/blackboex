@@ -26,6 +26,8 @@ defmodule Blackboex.Samples.FlowTemplates.AllNodesDemo do
 
   import Blackboex.Samples.FlowTemplates.Builder
 
+  alias Blackboex.Samples.FlowTemplates.Notification
+
   @doc "Returns the All Nodes Demo flow template definition."
   @spec template() :: map()
   def template do
@@ -36,15 +38,19 @@ defmodule Blackboex.Samples.FlowTemplates.AllNodesDemo do
         "Code, a condition, an HTTP request, a delay, a list, a sub-flow and an event, all in one flow",
       category: "Getting Started",
       icon: "hero-squares-2x2",
-      definition: definition()
+      definition: definition(),
+      needs: %{
+        flows: [Map.take(Notification.template(), [:slug, :name, :description, :definition])]
+      }
     }
   end
 
   @doc "Returns the raw BlackboexFlow definition map."
-  @spec definition() :: map()
-  def definition, do: definition(nodes(), edges(connections()))
+  @spec definition(String.t()) :: map()
+  def definition(notification \\ Notification.template().slug),
+    do: definition(nodes(notification), edges(connections()))
 
-  defp nodes do
+  defp nodes(notification) do
     [
       # ── n1: Start ──
       node("n1", "start", {50, 350}, %{
@@ -160,21 +166,14 @@ defmodule Blackboex.Samples.FlowTemplates.AllNodesDemo do
       }),
 
       # ── n9: Send Notification (sub_flow) — Branch 1 ──
-      %{
-        "id" => "n9",
-        "type" => "sub_flow",
-        "position" => %{"x" => 1240, "y" => 550},
-        # NOTE: flow_id must be set to a real notification sub-flow UUID before execution.
-        # Users should create or select a sub-flow from the properties drawer.
-        "data" => %{
-          "name" => "Send Notification",
-          "flow_id" => "",
-          "input_mapping" => %{
-            "message" => ~s(state["greeting"]),
-            "channel" => ~s("email")
-          }
+      node("n9", "sub_flow", {1240, 550}, %{
+        "name" => "Send Notification",
+        "flow_id" => notification,
+        "input_mapping" => %{
+          "message" => ~s(state["greeting"]),
+          "channel" => ~s("email")
         }
-      },
+      }),
 
       # ── n10: End (Auto-Approved) — Branch 1 ──
       node("n10", "end", {1470, 550}, %{

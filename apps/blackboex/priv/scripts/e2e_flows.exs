@@ -1,22 +1,18 @@
-# E2E Flow Tests — Full Suite
+# The flows of the templates, over HTTP
 #
-# Runs against the local dev server (localhost:4010).
-# Creates flows on the demo@example.com account, activates them,
-# fires webhook requests, validates outputs, and cleans up.
+# It starts its own server, on the database of the browser tests (MIX_ENV=e2e). It creates an
+# account, activates the flows, sends the webhooks and checks the answers.
 #
-# Usage:
-#   mix run apps/blackboex/priv/scripts/e2e_flows.exs
-#   mix run apps/blackboex/priv/scripts/e2e_flows.exs -- --stress
-#   mix run apps/blackboex/priv/scripts/e2e_flows.exs -- --full-stress [--requests N] [--concurrency C]
-#
-# Prerequisites:
-#   - `make server` running in another terminal (normal mode)
-#   - `make stress-server` running for --stress / --full-stress (disables code reloader)
-#   - User demo@example.com exists in the local DB
+#   make e2e                each flow once
+#   make e2e.stress         also many requests to each flow
+#   make e2e.full-stress    many requests to all of them at the same time
 
 script_dir = __DIR__
 Code.require_file("e2e/helpers.exs", script_dir)
 Code.require_file("e2e/setup.exs", script_dir)
+Code.require_file("e2e/echo.exs", script_dir)
+
+Application.put_env(:blackboex, :flow_http_options, plug: E2E.Echo)
 
 for path <- Path.wildcard(Path.join([script_dir, "e2e/phases/*.exs"])) |> Enum.sort() do
   Code.require_file(path)
@@ -45,19 +41,7 @@ defmodule E2E.Flows do
 
     IO.puts(bold("══════════════════════════════════════════════\n"))
 
-    if mode in [:stress, :full_stress] do
-      IO.puts(
-        IO.ANSI.yellow() <>
-          "  ⚠  Stress mode requirements:\n" <>
-          "     Server: make stress-server  (disables code reloader + raises fd limit)\n" <>
-          "     Runner: make e2e.stress / make e2e.full-stress  (sets ulimit + env)\n" <>
-          IO.ANSI.reset()
-      )
-    end
-
-    with :ok <- check_server(),
-         {:ok, user, org} <- setup_account(),
-         :ok <- cleanup_previous_e2e(org) do
+    with {:ok, user, org} <- setup_account() do
       results =
         case mode do
           :full_stress ->
@@ -94,7 +78,7 @@ defmodule E2E.Flows do
     List.flatten([
       E2E.Phase.HelloWorld.run(hw_flow),
       E2E.Phase.Notification.run(notif_flow),
-      E2E.Phase.AllNodesDemo.run(user, org, notif_flow),
+      E2E.Phase.AllNodesDemo.run(user, org),
       E2E.Phase.DataPipeline.run(user, org),
       E2E.Phase.OrderProcessor.run(user, org),
       E2E.Phase.BatchProcessor.run(user, org),

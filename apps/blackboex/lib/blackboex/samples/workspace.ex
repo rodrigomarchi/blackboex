@@ -337,7 +337,7 @@ defmodule Blackboex.Samples.Workspace do
 
     case Repo.get_by(Flow, project_id: project.id, sample_uuid: sample.sample_uuid) do
       nil ->
-        {:ok, flow} = Flows.create_flow(attrs)
+        {:ok, flow} = attrs |> Map.put(:slug, sample[:slug]) |> Flows.create_flow()
         activate(flow)
 
       flow ->

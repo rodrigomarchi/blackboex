@@ -1,8 +1,5 @@
 import { test, expect } from '@playwright/test';
-import {
-  createConfiguredAllNodesDemo,
-  createNotificationSubFlow,
-} from '../../helpers/flowUiBuilders';
+import { createConfiguredAllNodesDemo } from '../../helpers/flowUiBuilders';
 import { seedWorkspace } from '../../helpers/workspace';
 import { FlowEditorPage } from '../../pages/FlowEditorPage';
 import { LoginPage } from '../../pages/LoginPage';
@@ -19,12 +16,7 @@ test.describe('@feature:flows Flows', () => {
     );
 
     const editor = new FlowEditorPage(page);
-    const notification = await createNotificationSubFlow(editor, workspace);
-    const flow = await createConfiguredAllNodesDemo(
-      editor,
-      workspace,
-      notification.id,
-    );
+    const flow = await createConfiguredAllNodesDemo(editor, workspace);
 
     const response = await editor.callWebhook(flow.webhook, {
       name: 'Waiting User',

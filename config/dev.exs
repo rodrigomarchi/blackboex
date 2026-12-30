@@ -22,7 +22,7 @@ config :blackboex_web, BlackboexWeb.Endpoint,
   # Change to `ip: {0, 0, 0, 0}` to allow access from other machines.
   http: [ip: {127, 0, 0, 1}],
   check_origin: ["//localhost", "//127.0.0.1"],
-  code_reloader: System.get_env("DISABLE_CODE_RELOAD") != "true",
+  code_reloader: true,
   debug_errors: true,
   secret_key_base: "1R2CsayqIa9hKa7syZAcBkUB84/JNZSaEuiRiRoU4prFcgzKfvo+bq2L+VrG61ef",
   watchers: [

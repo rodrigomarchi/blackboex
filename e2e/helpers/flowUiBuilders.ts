@@ -21,7 +21,6 @@ export async function createNotificationSubFlow(
 export async function createConfiguredAllNodesDemo(
   editor: FlowEditorPage,
   workspace: SeededWorkspace,
-  notificationFlowId: string,
   name = 'All Node Matrix',
 ) {
   const flow = await editor.createTemplateFlow(
@@ -35,9 +34,6 @@ export async function createConfiguredAllNodesDemo(
 
   await editor.selectCanvasNode('delay');
   await editor.setTextProperty('duration_ms', '5');
-
-  await editor.selectCanvasNode('sub_flow');
-  await editor.setSelectProperty('flow_id', notificationFlowId);
 
   await editor.saveDefinition();
   await editor.activateFlow();

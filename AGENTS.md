@@ -115,6 +115,7 @@ make test.web     # Web app only
 make test.js      # JavaScript tests (Vitest/jsdom)
 make lint.js      # JavaScript ESLint + format check
 make e2e.browser.headless  # Browser E2E (Playwright) on MIX_ENV=e2e
+make e2e                   # The flows of the templates over HTTP, with its own server and no network
 ```
 
 ## Critical Rules

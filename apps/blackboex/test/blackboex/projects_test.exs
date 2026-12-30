@@ -255,7 +255,7 @@ defmodule Blackboex.ProjectsTest do
       # A form or a chat has a flow too, and so does what a sample needs
       flows = Enum.flat_map([:flow, :form, :chat], &Manifest.list_by_kind/1)
       needed = Enum.flat_map(flows, &(get_in(&1, [:needs, :flows]) || []))
-      assert p2_row.flows_count == length(flows) + length(needed)
+      assert p2_row.flows_count == length(Enum.uniq_by(flows ++ needed, & &1.name))
 
       assert p2_row.playgrounds_count ==
                length(Manifest.list_by_kind(:playground))

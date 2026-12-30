@@ -34,7 +34,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Copies of a flow: in its project, in another one or in a file, with its sub-flows, APIs, tables and
   collections. A list shows first what is new, what changes and what is missing. To send it again updates
   the copy. No secret leaves the project
-- Templates bring what they need: Webhook Idempotent creates its table, and Sub-flow Orchestrator its two flows
+- Templates bring what they need: Webhook Idempotent creates its table, and Sub-flow Orchestrator and All Nodes Demo their flows
 - AI spending: what each flow, chat, agent and model cost in a month, and a monthly limit for a project
   and for each flow. The pages warn from 80% on, and at the limit no call to a model starts
 - LLM providers: each project chooses among more than 50, such as Anthropic, OpenAI, DeepSeek,

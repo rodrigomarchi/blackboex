@@ -39,7 +39,7 @@ defmodule Blackboex.TwoSteps do
   @doc "The code proves that the app has the secret. Gives the recovery codes, which nobody can read again."
   @spec turn_on(User.t(), binary(), String.t()) ::
           {:ok, [String.t()]} | {:error, :wrong_code | :already_on}
-  def turn_on(%User{id: id}, secret, code) do
+  def turn_on(%User{id: id} = user, secret, code) do
     case Codes.find_period(secret, clean(code), 0) do
       nil ->
         {:error, :wrong_code}
@@ -56,7 +56,7 @@ defmodule Blackboex.TwoSteps do
         |> Repo.insert()
         |> case do
           {:ok, _device} ->
-            audit("two_steps.on", id)
+            Audit.record(user, "two_steps.on", by: user)
             {:ok, codes}
 
           {:error, _changeset} ->
@@ -122,7 +122,7 @@ defmodule Blackboex.TwoSteps do
     with {:ok, _used} <- check(user, code) do
       codes = Codes.new_recovery_codes()
       Device |> Repo.get!(id) |> change(recovery_codes: Enum.map(codes, &Codes.hash/1))
-      audit("two_steps.new_recovery_codes", id)
+      Audit.record(user, "two_steps.new_recovery_codes", by: user)
       {:ok, codes}
     end
   end
@@ -131,7 +131,8 @@ defmodule Blackboex.TwoSteps do
   def turn_off(%User{id: id} = user, code) do
     with {:ok, _used} <- check(user, code) do
       delete(id)
-      audit("two_steps.off", id)
+      Audit.record(user, "two_steps.off", by: user)
+      :ok
     end
   end
 
@@ -180,14 +181,7 @@ defmodule Blackboex.TwoSteps do
         organization |> Ecto.Changeset.change(require_two_steps: required?) |> Repo.update!()
 
       action = if required?, do: "two_steps.required", else: "two_steps.optional"
-
-      audit(action, by.id, %{
-        organization_id: organization.id,
-        resource_type: "organization",
-        resource_id: organization.id
-      })
-
-      {:ok, organization}
+      {:ok, Audit.record(organization, action, by: by)}
     end
   end
 
@@ -221,19 +215,10 @@ defmodule Blackboex.TwoSteps do
       delete(person.id)
       UserNotifier.deliver_two_steps_turned_off(person, owner)
 
-      audit("two_steps.off_by_owner", owner.id, %{
-        organization_id: organization.id,
-        resource_type: "user",
-        resource_id: to_string(person.id),
-        metadata: %{"email" => person.email}
-      })
+      Audit.record(organization, "two_steps.off_by_owner", by: owner, name: person.email)
+      :ok
     else
       {:error, :not_allowed}
     end
-  end
-
-  defp audit(action, user_id, attrs \\ %{}) do
-    attrs = Map.merge(%{resource_type: "user", resource_id: to_string(user_id)}, attrs)
-    Audit.log_async(action, Map.put(attrs, :user_id, user_id))
   end
 end

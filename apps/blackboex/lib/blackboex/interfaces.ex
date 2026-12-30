@@ -7,6 +7,7 @@ defmodule Blackboex.Interfaces do
   """
 
   alias Blackboex.Accounts.User
+  alias Blackboex.Audit
   alias Blackboex.FlowExecutions.FlowExecution
   alias Blackboex.Flows
   alias Blackboex.Flows.Flow
@@ -67,10 +68,23 @@ defmodule Blackboex.Interfaces do
   end
 
   @spec update(Interface.t(), map()) :: {:ok, Interface.t()} | {:error, Ecto.Changeset.t()}
-  def update(interface, attrs), do: interface |> change(attrs) |> Repo.update()
+  def update(interface, attrs) do
+    changeset = change(interface, attrs)
+    result = Repo.update(changeset)
+
+    if is_map_key(changeset.changes, :access) or is_map_key(changeset.changes, :sites),
+      do: Audit.record(result, "#{interface.kind}.access_changed", detail: open_to(result)),
+      else: result
+  end
+
+  defp open_to({:ok, %{access: "project"}}), do: "only the project"
+  defp open_to({:ok, %{sites: []}}), do: "anyone with the address"
+  defp open_to({:ok, %{sites: sites}}), do: "anyone, and inside #{Enum.join(sites, ", ")}"
+  defp open_to({:error, _changeset}), do: nil
 
   @spec delete(Interface.t()) :: {:ok, Interface.t()} | {:error, Ecto.Changeset.t()}
-  def delete(interface), do: Repo.delete(interface)
+  def delete(interface),
+    do: interface |> Repo.delete() |> Audit.record("#{interface.kind}.deleted")
 
   @doc """
   Opens the page. It needs an active flow, so a draft one is activated too. A text says why the
@@ -317,8 +331,14 @@ defmodule Blackboex.Interfaces do
   defp activate(%{status: "active"} = flow), do: {:ok, flow}
   defp activate(flow), do: Flows.activate_flow(flow)
 
-  defp set_published(interface, published),
-    do: interface |> Ecto.Changeset.change(published: published) |> Repo.update()
+  defp set_published(interface, published) do
+    action = if published, do: "published", else: "unpublished"
+
+    interface
+    |> Ecto.Changeset.change(published: published)
+    |> Repo.update()
+    |> Audit.record("#{interface.kind}.#{action}")
+  end
 
   defp fits(%{kind: "chat", flow: flow}) do
     case chat_problem(flow) do

@@ -33,7 +33,7 @@ A part is done when:
 | 9 | Quality tests for the AI of a flow | Done |
 | 10 | Chat inside a site, with answers as they are written | Done |
 | 11 | Login in two steps | Done |
-| 12 | Audit screen | To do |
+| 12 | Audit screen | Done |
 | 13 | Approval pages for people without an account | To do |
 
 ## 1. Safe webhooks
@@ -52,7 +52,7 @@ A part is done when:
 - `resume_url` and `status_url` need no secret. The id of the execution cannot be guessed, and the
   flow gives the address to another system, which must not have the secret of the flow.
 - The limit counts only the calls that have the secret. If not, anyone could use it up.
-- No limit for each address: behind a proxy every caller has the same one.
+- No limit for each address: the secret already says who can call.
 - The playground gets its project from the executor and never from the code it runs, because that
   code could ask for the flows of another project.
 
@@ -374,13 +374,30 @@ A flow goes to another project, or to a file, with all that it needs.
 
 ## 12. Audit screen
 
-The data is already recorded, and no screen shows it.
+- [x] Who did what and when, for the organization, only for owners and admins
+- [x] Filter by person, action and period, and export as CSV
+- [x] Record what is still missing: members, roles, keys, env vars, publishing, deletions
+- [x] The old records and the expired logins are deleted, as in part 3
+- [x] Guide, browser test
 
-- [ ] Who did what and when, for the organization, only for owners and admins
-- [ ] Filter by person, action and period, and export as CSV
-- [ ] Record what is still missing: members, roles, keys, env vars, publishing, deletions
-- [ ] The old records and the expired logins are deleted, as in part 3
-- [ ] Guide, browser test
+**Decisions**
+
+- One way to record: `Audit.record/3` at the end of a pipe. The automatic copies of each row are gone, with
+  their dependency: nobody could read them, and they did not know who worked in a LiveView.
+- Who did it is said once for each process, where the user becomes known. Contexts do not receive it.
+- Each action has its words in one list. An action that is not there raises, and a test looks for them.
+- Only what changes who can come in, what is open, secrets, settings, and what is gone. Not each edit.
+- A line is saved with what it is about, in the same transaction, and has a copy of the name.
+- The logins of a person are of the person. An organization sees them only while the person is there.
+
+**Learned**
+
+- An API was recorded as published by who created it, and a new member as added by themselves. The number of
+  the user came from the thing, and not from who was there.
+- Behind a proxy every person had the same address, so the limits of calls were one for all. The address
+  now comes from the proxy, and only when there is one, or anybody could write it.
+- The login had no limit of wrong passwords.
+- A page that draws a line behind an icon needs no layers: a line between the icons is enough.
 
 ## 13. Approval pages for people without an account
 

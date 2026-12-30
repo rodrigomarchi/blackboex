@@ -3,6 +3,7 @@ defmodule BlackboexWeb.UserSessionController do
 
   alias Blackboex.Accounts
   alias Blackboex.TwoSteps
+  alias BlackboexWeb.Plugs.RateLimiter
   alias BlackboexWeb.UserAuth
 
   @spec create(Plug.Conn.t(), map()) :: Plug.Conn.t()
@@ -35,17 +36,27 @@ defmodule BlackboexWeb.UserSessionController do
   defp create(conn, %{"user" => user_params}, info) do
     %{"email" => email, "password" => password} = user_params
 
-    if user = Accounts.get_user_by_email_and_password(email, password) do
+    with :ok <- RateLimiter.check_passwords(conn),
+         %{} = user <- Accounts.get_user_by_email_and_password(email, password) do
       conn
       |> put_flash(:info, info)
       |> UserAuth.log_in_user(user, user_params)
     else
       # In order to prevent user enumeration attacks, don't disclose whether the email is registered.
-      conn
-      |> put_flash(:error, "Invalid email or password")
-      |> put_flash(:email, String.slice(email, 0, 160))
-      |> redirect(to: ~p"/users/log-in")
+      nil ->
+        RateLimiter.wrong_password(conn)
+        reject(conn, email, "Invalid email or password")
+
+      {:error, :rate_limited} ->
+        reject(conn, email, "Too many wrong passwords. Wait some minutes and try again.")
     end
+  end
+
+  defp reject(conn, email, message) do
+    conn
+    |> put_flash(:error, message)
+    |> put_flash(:email, String.slice(email, 0, 160))
+    |> redirect(to: ~p"/users/log-in")
   end
 
   @doc "The second step: the code of the app, or a recovery code."
@@ -85,8 +96,7 @@ defmodule BlackboexWeb.UserSessionController do
     conn
     |> put_session(:user_return_to, ~p"/users/settings")
     |> put_flash(:info, "Password updated successfully!")
-    # This person is already in, and just proved who they are
-    |> UserAuth.finish_log_in(user)
+    |> UserAuth.renew_log_in(user)
   end
 
   @spec delete(Plug.Conn.t(), map()) :: Plug.Conn.t()

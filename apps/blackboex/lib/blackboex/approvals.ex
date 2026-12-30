@@ -10,6 +10,7 @@ defmodule Blackboex.Approvals do
   alias Blackboex.Accounts.User
   alias Blackboex.Approvals.Approval
   alias Blackboex.Approvals.ApprovalQueries
+  alias Blackboex.Audit
   alias Blackboex.FlowExecutions
   alias Blackboex.Repo
   alias Blackboex.Workers.FlowExecutionWorker
@@ -62,7 +63,10 @@ defmodule Blackboex.Approvals do
     changeset = Approval.decision_changeset(approval, attrs)
 
     with {:ok, %{note: note}} <- Ecto.Changeset.apply_action(changeset, :update),
-         do: close(approval, status: "#{decision}", decided_by_id: user.id, note: note)
+         do:
+           approval
+           |> close(status: "#{decision}", decided_by_id: user.id, note: note)
+           |> Audit.record("approval.#{decision}", by: user)
   end
 
   @doc "Closes the approvals whose time ended. Their flows continue without the approval."

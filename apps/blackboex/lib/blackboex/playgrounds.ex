@@ -6,6 +6,7 @@ defmodule Blackboex.Playgrounds do
 
   import Ecto.Query, warn: false
 
+  alias Blackboex.Audit
   alias Blackboex.Playgrounds.ExecutionQueries
   alias Blackboex.Playgrounds.Executor
   alias Blackboex.Playgrounds.Playground
@@ -73,13 +74,14 @@ defmodule Blackboex.Playgrounds do
       playground
       |> Playground.move_project_changeset(%{project_id: new_project_id})
       |> Repo.update()
+      |> Audit.record("playground.moved")
     end
   end
 
   @spec delete_playground(Playground.t()) ::
           {:ok, Playground.t()} | {:error, Ecto.Changeset.t()}
   def delete_playground(%Playground{} = playground) do
-    Repo.delete(playground)
+    playground |> Repo.delete() |> Audit.record("playground.deleted")
   end
 
   @spec change_playground(Playground.t(), map()) :: Ecto.Changeset.t()

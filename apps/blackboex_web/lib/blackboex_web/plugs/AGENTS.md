@@ -112,26 +112,6 @@ plug Plug.Parsers,
 
 ---
 
-### `BlackboexWeb.Plugs.AuditContext`
-
-**File:** `audit_context.ex`
-
-**Purpose:** Injects the current authenticated user (actor ID + IP address) into ExAudit's process-level tracking data. Every Ecto changeset audited during the same process will automatically record who made the change.
-
-**Position:** Router pipeline `:audit_context`, used in every authenticated scope.
-
-**`init/1` options:** None.
-
-**`call/2` behavior:** Reads `conn.assigns[:current_scope]`. If the scope has a non-nil `user`, calls `Blackboex.Audit.track(actor_id: ..., ip_address: ...)`. If there is no scope or no user, passes through silently.
-
-**Conn assigns added:** none (side-effect is ExAudit process dictionary only).
-
-**Error responses:** none.
-
-**Dependency:** Must run after a plug that sets `conn.assigns[:current_scope]` (i.e., after `fetch_current_scope_for_user`).
-
----
-
 ### `BlackboexWeb.Plugs.RequireSetup`
 
 **File:** `require_setup.ex`
@@ -219,6 +199,8 @@ Note: query-parameter auth (`?api_key=...`) is intentionally not supported.
 **Purpose:** ETS-backed sliding-window rate limiting for dynamic API requests. Like `ApiAuth`, exposes functions rather than implementing `call/2`. Called inline from `DynamicApiRouter`.
 
 **Backend:** `BlackboexWeb.RateLimiterBackend` (ETS-based, in-process, not distributed).
+
+**Passwords:** `check_passwords/1` stops an address after 20 wrong passwords in 15 minutes, and `wrong_password/1` counts one. `UserSessionController` uses both.
 
 **Layers for published APIs:**
 
@@ -380,7 +362,7 @@ See `router.ex` for pipeline definitions.
 
 1. Create `apps/blackboex_web/lib/blackboex_web/plugs/<name>.ex` implementing `@behaviour Plug` with `init/1` and `call/2`. Add `@spec` on every public function.
 2. Wire it in: endpoint (every request), a `pipeline` block in `Router`, a `pipe_through` list, or inline in `DynamicApiRouter.run_pipeline/5` for structured `{:ok}/{:error}` returns.
-3. Order matters: plugs that set assigns must precede plugs that read them (`fetch_current_scope_for_user` before `AuditContext`; `TraceContext` after `Plug.RequestId`).
+3. Order matters: plugs that set assigns must precede plugs that read them (`fetch_current_scope_for_user` before `SetOrganizationFromUrl`; `TraceContext` after `Plug.RequestId`).
 4. Write tests in `test/blackboex_web/plugs/<name>_test.exs` using `BlackboexWeb.ConnCase`.
 5. Run `make lint` — Dialyzer and Credo must be clean before merging.
 
@@ -408,11 +390,10 @@ The internal accumulator expression `&[body | &1 || []]` exploits the fact that 
 
 ### Remote IP behind a reverse proxy
 
-`conn.remote_ip` is set by Bandit based on the TCP connection source. Behind nginx, a load balancer, or a Kubernetes ingress, this will be the proxy IP — not the end-user's IP. This affects:
-- `RateLimiter` — all requests appear to come from the proxy; rate limiting is effectively per-proxy not per-client.
-- `AuditContext` — audit logs record the proxy IP.
-
-The endpoint has a comment describing two options to fix this (the `remote_ip` Hex package or an `X-Forwarded-For` plug). Neither is currently wired in — add `RemoteIp` before `TraceContext` in the endpoint if deploying behind a proxy in production.
+`BlackboexWeb.ClientIp` runs in the endpoint, before the router, and puts the address of the person in
+`conn.remote_ip`. Behind a proxy it comes from the end of `x-forwarded-for`, which only counts when the connection
+comes from a private network and `APP_URL` is https. A LiveView gets it with `ClientIp.of_socket/1`, while it mounts.
+Never read `x-forwarded-for` in another place: anybody can write it.
 
 ### ApiAuth is not a Plug module
 

@@ -2,21 +2,20 @@ defmodule Blackboex.Tables.Csv do
   @moduledoc """
   Tables as CSV files, with the names of the columns in the first line.
 
-  A spreadsheet runs a text that starts with `=`, `+`, `-` or `@`. An export puts a `'` before
-  these texts, and an import takes it out.
+  `Blackboex.Csv` puts a `'` before a text that a spreadsheet would run, and an import takes it out.
   """
 
+  alias Blackboex.Csv
   alias Blackboex.Tables.DataTable
   alias Blackboex.Tables.Row
 
-  @formula ~r/\A[=+\-@\t\r]/
   @escaped ~r/\A'(?=[=+\-@\t\r])/
 
   @spec header(DataTable.t()) :: iodata()
-  def header(table), do: line(Enum.map(table.columns, & &1.name))
+  def header(table), do: Csv.line(Enum.map(table.columns, & &1.name))
 
   @spec row(DataTable.t(), Row.t()) :: iodata()
-  def row(table, row), do: line(Enum.map(table.columns, &text(row.data[&1.name])))
+  def row(table, row), do: Csv.line(Enum.map(table.columns, &value(row.data[&1.name])))
 
   @doc """
   Reads a file. Each row is a map of the names in the first line to texts. The separator can be a
@@ -42,19 +41,8 @@ defmodule Blackboex.Tables.Csv do
 
   # ── Private ──────────────────────────────────────────────────
 
-  defp line(values), do: [values |> Enum.map(&quote_value/1) |> Enum.intersperse(","), "\r\n"]
-
-  defp quote_value(value) do
-    if String.contains?(value, [",", ";", "\"", "\n", "\r", "\t"]),
-      do: [?", String.replace(value, "\"", "\"\""), ?"],
-      else: value
-  end
-
-  defp text(nil), do: ""
-  defp text(%{"file_id" => _id, "name" => name}), do: text(name)
-  defp text(value) when is_map(value) or is_list(value), do: Jason.encode!(value)
-  defp text(value) when not is_binary(value), do: to_string(value)
-  defp text(value), do: if(value =~ @formula, do: "'" <> value, else: value)
+  defp value(%{"file_id" => _id, "name" => name}), do: name
+  defp value(value), do: value
 
   defp check_names(names) do
     cond do

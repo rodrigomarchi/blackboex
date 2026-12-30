@@ -9,7 +9,9 @@ defmodule BlackboexWeb.UserAuth do
 
   alias Blackboex.Accounts
   alias Blackboex.Accounts.Scope
+  alias Blackboex.Audit
   alias Blackboex.TwoSteps
+  alias BlackboexWeb.ClientIp
 
   # Make the remember me cookie valid for 14 days. This should match
   # the session validity setting in UserToken.
@@ -69,13 +71,22 @@ defmodule BlackboexWeb.UserAuth do
   def waiting_for_code(_session), do: nil
 
   @doc """
-  Creates the session of the user.
+  Creates the session of the user, after everything that the login asks.
 
   Redirects to the session's `:user_return_to` path
   or falls back to the `signed_in_path/1`.
   """
   @spec finish_log_in(Plug.Conn.t(), Accounts.User.t(), map()) :: Plug.Conn.t()
   def finish_log_in(conn, user, params \\ %{}) do
+    Audit.record(user, "login.done", by: user)
+    start_session(conn, user, params)
+  end
+
+  @doc "Another session for who is already in, after the ones from before stopped working."
+  @spec renew_log_in(Plug.Conn.t(), Accounts.User.t()) :: Plug.Conn.t()
+  def renew_log_in(conn, user), do: start_session(conn, user, %{})
+
+  defp start_session(conn, user, params) do
     user_return_to = get_session(conn, :user_return_to)
 
     conn
@@ -119,6 +130,13 @@ defmodule BlackboexWeb.UserAuth do
     else
       nil -> assign(conn, :current_scope, Scope.for_user(nil))
     end
+    |> track()
+  end
+
+  # From here, what this process does is the work of this person
+  defp track(%{assigns: %{current_scope: scope}} = conn) do
+    Audit.track(user_id: scope && scope.user.id, ip_address: ClientIp.to_text(conn.remote_ip))
+    conn
   end
 
   defp ensure_user_token(conn) do
@@ -297,14 +315,19 @@ defmodule BlackboexWeb.UserAuth do
   end
 
   defp mount_current_scope(socket, session) do
-    Phoenix.Component.assign_new(socket, :current_scope, fn ->
-      {user, _} =
-        if user_token = session["user_token"] do
-          Accounts.get_user_by_session_token(user_token)
-        end || {nil, nil}
+    socket =
+      Phoenix.Component.assign_new(socket, :current_scope, fn ->
+        {user, _} =
+          if user_token = session["user_token"] do
+            Accounts.get_user_by_session_token(user_token)
+          end || {nil, nil}
 
-      Scope.for_user(user)
-    end)
+        Scope.for_user(user)
+      end)
+
+    scope = socket.assigns.current_scope
+    Audit.track(user_id: scope && scope.user.id, ip_address: ClientIp.of_socket(socket))
+    socket
   end
 
   @doc "Returns the path to redirect to after log in."

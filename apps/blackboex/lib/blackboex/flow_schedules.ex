@@ -3,6 +3,7 @@ defmodule Blackboex.FlowSchedules do
 
   import Ecto.Query, only: [lock: 2, select: 3]
 
+  alias Blackboex.Audit
   alias Blackboex.FlowExecutions.FlowExecution
   alias Blackboex.FlowExecutor
   alias Blackboex.Flows.Flow
@@ -40,10 +41,19 @@ defmodule Blackboex.FlowSchedules do
     do: %FlowSchedule{flow_id: flow.id, flow: flow} |> change(attrs) |> Repo.insert()
 
   @spec update(FlowSchedule.t(), map()) :: {:ok, FlowSchedule.t()} | {:error, Ecto.Changeset.t()}
-  def update(schedule, attrs), do: schedule |> change(attrs) |> Repo.update()
+  def update(schedule, attrs) do
+    changeset = change(schedule, attrs)
+    result = Repo.update(changeset)
+
+    case changeset.changes do
+      %{enabled: true} -> Audit.record(result, "schedule.resumed")
+      %{enabled: false} -> Audit.record(result, "schedule.paused")
+      _others -> result
+    end
+  end
 
   @spec delete(FlowSchedule.t()) :: {:ok, FlowSchedule.t()} | {:error, Ecto.Changeset.t()}
-  def delete(schedule), do: Repo.delete(schedule)
+  def delete(schedule), do: schedule |> Repo.delete() |> Audit.record("schedule.deleted")
 
   @doc "Runs the flow now, the way the schedule does it."
   @spec run_now(FlowSchedule.t()) :: {:ok, %{execution_id: Ecto.UUID.t()}} | {:error, term()}

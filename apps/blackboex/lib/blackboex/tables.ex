@@ -6,6 +6,7 @@ defmodule Blackboex.Tables do
   migration, and `Blackboex.Tables.Rows` is the only place that writes a row.
   """
 
+  alias Blackboex.Audit
   alias Blackboex.Projects.Project
   alias Blackboex.Repo
   alias Blackboex.Tables.Column
@@ -63,7 +64,7 @@ defmodule Blackboex.Tables do
 
   @doc "Deletes the table and all its rows."
   @spec delete(DataTable.t()) :: {:ok, DataTable.t()} | {:error, Ecto.Changeset.t()}
-  def delete(table), do: Repo.delete(table)
+  def delete(table), do: table |> Repo.delete() |> Audit.record("table.deleted")
 
   @doc "The tables with their columns, for the prompt of an agent."
   @spec describe([DataTable.t()]) :: String.t()
@@ -117,21 +118,15 @@ defmodule Blackboex.Tables do
   """
   @spec export_csv(DataTable.t(), acc, (iodata(), acc -> acc)) :: acc when acc: term()
   def export_csv(table, acc, fun) do
-    {:ok, acc} =
-      Repo.transaction(
-        fn ->
-          table.id
-          |> TableQueries.rows()
-          |> TableQueries.sort({:asc, "inserted_at"})
-          |> Repo.stream(max_rows: 500)
-          |> Stream.map(&Csv.row(table, &1))
-          |> Stream.chunk_every(100)
-          |> Enum.reduce(fun.(Csv.header(table), acc), fun)
-        end,
-        timeout: :infinity
-      )
-
-    acc
+    table.id
+    |> TableQueries.rows()
+    |> TableQueries.sort({:asc, "inserted_at"})
+    |> Blackboex.Csv.export(
+      Csv.header(table),
+      fn rows -> Enum.map(rows, &Csv.row(table, &1)) end,
+      acc,
+      fun
+    )
   end
 
   @doc "Adds the rows of a CSV file, or none when something is wrong. The error is for people."

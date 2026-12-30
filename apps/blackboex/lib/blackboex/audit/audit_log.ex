@@ -1,51 +1,30 @@
 defmodule Blackboex.Audit.AuditLog do
   @moduledoc """
-  Schema for operation-level audit logs.
-  Records explicit business actions performed by users.
+  One thing that somebody did. Nobody changes it later. `name` and `detail` are written at that
+  time, because the thing can get another name or go away. Without a `user`, the server did it.
   """
-
-  use Ecto.Schema
-  import Ecto.Changeset
+  use Blackboex.Schema
 
   alias Blackboex.Accounts.User
   alias Blackboex.Organizations.Organization
+  alias Blackboex.Projects.Project
 
   @type t :: %__MODULE__{}
 
   @primary_key {:id, :binary_id, autogenerate: true}
   @foreign_key_type :binary_id
   schema "audit_logs" do
+    field :action, :string
+    field :thing_id, :string
+    field :name, :string
+    field :detail, :string
+    field :ip_address, :string
+
     belongs_to :user, User, type: :id
     belongs_to :organization, Organization
-    field :action, :string
-    field :resource_type, :string
-    field :resource_id, :string
-    field :metadata, :map, default: %{}
-    field :ip_address, :string
-    field :project_id, :binary_id
+    # Not a foreign key: this stays after the project goes away
+    belongs_to :project, Project
 
     timestamps(type: :utc_datetime_usec, updated_at: false)
-  end
-
-  @spec changeset(t(), map()) :: Ecto.Changeset.t()
-  def changeset(audit_log, attrs) do
-    audit_log
-    |> cast(attrs, [
-      :user_id,
-      :organization_id,
-      :project_id,
-      :action,
-      :resource_type,
-      :resource_id,
-      :metadata,
-      :ip_address
-    ])
-    |> validate_required([:action])
-    |> validate_length(:action, max: 255)
-    |> validate_length(:resource_type, max: 255)
-    |> validate_length(:resource_id, max: 255)
-    |> validate_length(:ip_address, max: 45)
-    |> foreign_key_constraint(:user_id)
-    |> foreign_key_constraint(:organization_id)
   end
 end

@@ -19,6 +19,7 @@ defmodule Blackboex.Apis do
   alias Blackboex.Apis.Api
   alias Blackboex.Apis.ApiQueries
   alias Blackboex.Apis.Registry
+  alias Blackboex.Audit
   alias Blackboex.CodeGen.Compiler
   alias Blackboex.Flows
   alias Blackboex.Projects
@@ -69,10 +70,18 @@ defmodule Blackboex.Apis do
 
   @spec update_api(Api.t(), map()) :: {:ok, Api.t()} | {:error, Ecto.Changeset.t()}
   def update_api(%Api{} = api, attrs) do
-    api
-    |> Api.update_changeset(attrs)
-    |> Repo.update()
+    changeset = Api.update_changeset(api, attrs)
+    result = Repo.update(changeset)
+
+    case changeset.changes do
+      %{requires_auth: true} -> access_changed(result, "it needs a key")
+      %{requires_auth: false} -> access_changed(result, "anyone")
+      _others -> result
+    end
   end
+
+  defp access_changed(result, detail),
+    do: Audit.record(result, "api.access_changed", detail: detail)
 
   @doc """
   Moves an API to a different project of the same organization, unless a flow of its project uses
@@ -86,6 +95,7 @@ defmodule Blackboex.Apis do
       api
       |> Api.move_project_changeset(%{project_id: new_project_id})
       |> Repo.update()
+      |> Audit.record("api.moved")
     else
       [_flow | _more] -> {:error, :connected}
       error -> error
@@ -99,7 +109,7 @@ defmodule Blackboex.Apis do
       Compiler.unload(api)
     end
 
-    Repo.delete(api)
+    api |> Repo.delete() |> Audit.record("api.deleted")
   end
 
   @doc "Forgets the compiled code. The next call compiles the files as they are."

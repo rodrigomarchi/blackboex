@@ -56,7 +56,7 @@ defmodule Blackboex.FlowExecutor.Template do
   defp get("link", %{"file_id" => id} = map, project_id)
        when project_id != nil and not is_map_key(map, "link") do
     with %{} = file <- Files.get(project_id, id) do
-      {_file, address} = Files.share(file, @link_days)
+      {_file, address} = Files.open_link(file, @link_days)
       address
     end
   end

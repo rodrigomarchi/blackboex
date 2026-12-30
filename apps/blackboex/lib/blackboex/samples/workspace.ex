@@ -10,6 +10,7 @@ defmodule Blackboex.Samples.Workspace do
 
   alias Blackboex.Apis
   alias Blackboex.Apis.{Api, Files}
+  alias Blackboex.Audit
   alias Blackboex.Flows
   alias Blackboex.Flows.Flow
   alias Blackboex.Interfaces
@@ -47,13 +48,16 @@ defmodule Blackboex.Samples.Workspace do
   def provision_for_org(org, user, opts \\ []) do
     materialize? = Keyword.get(opts, :materialize, materialize_by_default?())
 
-    Repo.transaction(fn ->
+    quiet_transaction(fn ->
       project = insert_sample_project!(org)
       membership = insert_project_membership!(project, user)
       if materialize?, do: sync_project!(project, user)
       %{project: project, membership: membership}
     end)
   end
+
+  # Nobody did what the examples have
+  defp quiet_transaction(fun), do: Audit.without(fn -> Repo.transaction(fun) end)
 
   defp materialize_by_default? do
     Application.get_env(:blackboex, __MODULE__, [])
@@ -65,7 +69,7 @@ defmodule Blackboex.Samples.Workspace do
   def sync_workspace(project, user \\ nil)
 
   def sync_workspace(%Project{sample_workspace: true, id: id}, user) do
-    Repo.transaction(fn ->
+    quiet_transaction(fn ->
       # Nobody deletes it, and no other server updates it, until this ends
       case Repo.one(from p in Project, where: p.id == ^id, lock: "FOR UPDATE") do
         nil -> Repo.rollback(:deleted)

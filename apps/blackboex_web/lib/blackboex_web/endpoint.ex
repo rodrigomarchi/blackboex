@@ -12,8 +12,8 @@ defmodule BlackboexWeb.Endpoint do
   ]
 
   socket "/live", Phoenix.LiveView.Socket,
-    websocket: [connect_info: [session: @session_options]],
-    longpoll: [connect_info: [session: @session_options]]
+    websocket: [connect_info: [:peer_data, :x_headers, session: @session_options]],
+    longpoll: [connect_info: [:peer_data, :x_headers, session: @session_options]]
 
   # Inside another site a browser does not send the cookie. These pages have no user and need none.
   # The code that a site gets always has the public address of this server
@@ -65,17 +65,6 @@ defmodule BlackboexWeb.Endpoint do
   plug Plug.Head
   plug Plug.Session, @session_options
 
-  # Proxy trust: when deployed behind a reverse proxy (nginx, load balancer),
-  # conn.remote_ip will be the proxy's IP, not the client's. To fix this:
-  #
-  # Option 1 (recommended): Add {:remote_ip, "~> 1.2"} to deps and
-  #   plug RemoteIp here, configured with your proxy's trusted CIDR ranges.
-  #
-  # Option 2: Configure your proxy to set X-Forwarded-For and use a plug like:
-  #   plug RemoteIp, headers: ["x-forwarded-for"], proxies: ["10.0.0.0/8"]
-  #
-  # Without this, rate limiting (RateLimiter) and audit logging (AuditContext)
-  # will see the proxy IP instead of the real client IP.
-
+  plug BlackboexWeb.ClientIp
   plug BlackboexWeb.Router
 end

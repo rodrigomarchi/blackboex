@@ -178,6 +178,7 @@ roll back a destructive migration manually via `bin/blackboex eval`.
   - New JS hook → update `assets/js/hooks/AGENTS.md`
   - New on_mount hook → update `hooks/AGENTS.md`
   - New feature or screen → a page of the guide (`priv/samples/guide/`) and an example that works in the Examples project (`samples/AGENTS.md`)
+  - New thing that opens, closes, protects or deletes something → `Audit.record/3` (`audit/AGENTS.md`)
 
 ## Code Style
 
@@ -353,7 +354,7 @@ AGENTS.md                                          — Root: stack, structure, c
 │   ├── lib/blackboex/interfaces/AGENTS.md         — Pages where people start a flow: forms and chats
 │   ├── lib/blackboex/flow_agent/AGENTS.md         — Flow AI agent (NL → JSON)
 │   ├── lib/blackboex/plans/AGENTS.md              — Plan before implementing: draft, approve, execute
-│   └── lib/blackboex/audit/AGENTS.md              — ExAudit, AuditLog
+│   └── lib/blackboex/audit/AGENTS.md              — Who did what in an organization, and how to record it
 ├── apps/blackboex_web/AGENTS.md                   — Web: routing, auth flow, plugs
 │   ├── lib/blackboex_web/components/AGENTS.md     — FULL component catalog (ui + shared + editor)
 │   ├── lib/blackboex_web/live/AGENTS.md           — LiveView patterns + catalog of all views

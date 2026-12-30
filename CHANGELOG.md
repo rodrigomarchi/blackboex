@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Code in APIs, API tests, flows and playgrounds can only use an allowlist of modules. Before,
   it could reach the database, other projects and the server. Flow expressions and API tests
   had no checks at all. Code that uses other modules no longer compiles: the error names them
+- An address waits after 20 wrong passwords
+- Behind a proxy, the limits of calls count each person. Before, everyone had the address of the proxy
 - Login in two steps, with an app of codes and recovery codes. An owner can require it for the organization,
   and turn it off for a person who lost the phone
 - Code in APIs cannot read the cookies or the credentials of the request
@@ -33,6 +35,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and `make ci` for dependencies with known vulnerabilities
 
 ### Added
+- Activity: who did what in the organization and when, for owners and admins, with filters and a CSV file.
+  Each organization says for how long it stays
 - Forms and chats inside other sites, with one line of code. Each one has the list of the sites that can
   show it. The chat is a button in the corner, and the form is as tall as it needs
 - The answer of a chat appears while the AI writes it

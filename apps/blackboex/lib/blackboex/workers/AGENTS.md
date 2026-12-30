@@ -31,8 +31,8 @@ the installed version. Queue `:analytics`. It does nothing when every project is
 
 ### `Blackboex.Workers.HistoryWorker` (`lib/blackboex/workers/history_worker.ex`)
 
-Runs `History.prune/1` each hour: it deletes what is older than each project keeps. Queue `:analytics`,
-one attempt, because the next hour does the rest. Only one waits at a time.
+Runs each hour and deletes the history older than each project keeps, the files that nothing uses, the old
+activity, and the logins and invitations that expired. Queue `:analytics`, one attempt, because the next hour does the rest. Only one waits at a time.
 
 ### `Blackboex.Workers.KnowledgeWorker` (`lib/blackboex/workers/knowledge_worker.ex`)
 

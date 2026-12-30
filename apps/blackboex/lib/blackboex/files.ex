@@ -17,6 +17,7 @@ defmodule Blackboex.Files do
   import Ecto.Query, only: [limit: 2, lock: 2, select: 3, exclude: 2]
 
   alias Blackboex.Accounts.User
+  alias Blackboex.Audit
   alias Blackboex.Files.Content
   alias Blackboex.Files.ContentType
   alias Blackboex.Files.FileQueries
@@ -348,8 +349,8 @@ defmodule Blackboex.Files do
   The address where anyone can download the file, for some days. A file has one address: asking
   again gives the same one, with more time.
   """
-  @spec share(StoredFile.t(), pos_integer()) :: {StoredFile.t(), String.t()}
-  def share(%StoredFile{} = file, days) do
+  @spec open_link(StoredFile.t(), pos_integer()) :: {StoredFile.t(), String.t()}
+  def open_link(%StoredFile{} = file, days) do
     now = DateTime.utc_now()
     wanted = DateTime.add(now, days, :day)
     open? = file.link_expires_at != nil and DateTime.after?(file.link_expires_at, now)
@@ -364,14 +365,27 @@ defmodule Blackboex.Files do
     {file, shared_url(file)}
   end
 
+  @doc "A person opens the file to who has the address, for some days. See `open_link/2`."
+  @spec share(StoredFile.t(), pos_integer()) :: {StoredFile.t(), String.t()}
+  def share(file, days) do
+    {file, address} = open_link(file, days)
+    {Audit.record(file, "file.shared", detail: "for #{days} days"), address}
+  end
+
   @doc "The address of a file that `share/2` opened."
   @spec shared_url(StoredFile.t()) :: String.t()
   def shared_url(%StoredFile{link_token: token}), do: "#{config(:base_url)}/d/#{token}"
 
   @doc "The address stops working at once."
   @spec stop_sharing(StoredFile.t()) :: StoredFile.t()
+  def stop_sharing(%{link_token: nil} = file), do: file
+
   def stop_sharing(file),
-    do: file |> Ecto.Changeset.change(link_token: nil, link_expires_at: nil) |> Repo.update!()
+    do:
+      file
+      |> Ecto.Changeset.change(link_token: nil, link_expires_at: nil)
+      |> Repo.update!()
+      |> Audit.record("file.unshared")
 
   @spec get_shared(String.t()) :: StoredFile.t() | nil
   def get_shared(token), do: token |> FileQueries.by_link(DateTime.utc_now()) |> Repo.one()
@@ -385,7 +399,7 @@ defmodule Blackboex.Files do
   @doc "Deletes a file at once, also when something uses it."
   @spec delete(StoredFile.t()) :: :ok
   def delete(%StoredFile{} = file) do
-    _deleted = Repo.delete(file, allow_stale: true)
+    file |> Repo.delete(allow_stale: true) |> Audit.record("file.deleted")
     :ok
   end
 

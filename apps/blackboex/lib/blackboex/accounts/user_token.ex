@@ -27,6 +27,18 @@ defmodule Blackboex.Accounts.UserToken do
 
   @type t :: %__MODULE__{}
 
+  @doc "The tokens that expired, of every kind."
+  @spec expired_query() :: Ecto.Query.t()
+  def expired_query do
+    from t in UserToken,
+      where:
+        (t.context == "session" and t.inserted_at < ago(@session_validity_in_days, "day")) or
+          (t.context == "login" and
+             t.inserted_at < ago(@magic_link_validity_in_minutes, "minute")) or
+          (like(t.context, "change:%") and
+             t.inserted_at < ago(@change_email_validity_in_days, "day"))
+  end
+
   @doc """
   Generates a token that will be stored in a signed place,
   such as session or cookie. As they are signed, those

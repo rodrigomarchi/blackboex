@@ -98,6 +98,18 @@ Sends a table as a CSV file in chunks, so a large table never is whole in memory
 
 ---
 
+### `BlackboexWeb.ActivityController`
+
+**File:** `controllers/activity_controller.ex`
+
+| Action | Method | Path | Auth |
+|--------|--------|------|------|
+| `export/2` | GET | `/orgs/:org_slug/activity/export` | Owner or admin of the organization |
+
+The CSV file of the activity, with the filters of the screen (`ActivityFilters`). `CsvDownload` sends it, as it does for tables.
+
+---
+
 ### `BlackboexWeb.UserSessionController`
 
 **File:** `controllers/user_session_controller.ex`

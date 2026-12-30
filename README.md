@@ -30,7 +30,7 @@ No setting is required. To change one, copy [`.env.example`](.env.example) to `.
 | `MAX_FILE_MB`, `MAX_PROJECT_FILES_MB` | `25`, `5000` | The size of one file, and the space for all the files of a project |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | none | OpenTelemetry collector that receives traces |
 
-To serve it on a domain, set `APP_URL=https://your-domain` and put a reverse proxy that terminates TLS (Caddy, nginx, Traefik) in front of the port. The proxy must support WebSockets and send `x-forwarded-proto`.
+To serve it on a domain, set `APP_URL=https://your-domain` and put a reverse proxy that terminates TLS (Caddy, nginx, Traefik) in front of the port. The proxy must support WebSockets and send `x-forwarded-proto` and `x-forwarded-for`.
 
 ### Update
 

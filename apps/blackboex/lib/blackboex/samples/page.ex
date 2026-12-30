@@ -269,6 +269,15 @@ defmodule Blackboex.Samples.Page do
       screens: []
     },
     %{
+      id: "activity",
+      title: "Activity",
+      description: "Who did what in the organization, and when",
+      icon: "hero-queue-list",
+      color: "accent-blue",
+      category: "Project",
+      screens: ["/activity"]
+    },
+    %{
       id: "self_hosting",
       title: "Run it on your server",
       description: "Address, email, updates and backups",

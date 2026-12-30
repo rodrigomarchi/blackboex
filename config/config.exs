@@ -96,16 +96,6 @@ config :llm_db,
     ]
   }
 
-# ExAudit row-level audit tracking
-config :ex_audit,
-  ecto_repos: [Blackboex.Repo],
-  version_schema: Blackboex.Audit.Version,
-  tracked_schemas: [
-    Blackboex.Apis.Api,
-    Blackboex.Apis.ApiKey,
-    Blackboex.Organizations.Organization
-  ]
-
 # Playground API self-call base URL (override via PLAYGROUND_BASE_URL in prod)
 config :blackboex, Blackboex.Playgrounds.Http, base_url: "http://localhost:4010"
 

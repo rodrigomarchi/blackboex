@@ -98,8 +98,10 @@ defmodule Blackboex.LLM.Integrations do
   def update(%Integration{} = integration, attrs), do: save(integration, Map.take(attrs, @fields))
 
   defp save(integration, attrs) do
+    action = if integration.id, do: "integration.updated", else: "integration.created"
+
     with {:ok, saved} <- integration |> Integration.changeset(attrs) |> Repo.insert_or_update() do
-      changed(saved, "llm_integration.saved")
+      changed(saved, action)
       {:ok, saved}
     end
   end
@@ -121,7 +123,7 @@ defmodule Blackboex.LLM.Integrations do
       end)
 
     with {:ok, active} <- result do
-      changed(active, "llm_integration.activated")
+      changed(active, "integration.activated")
       {:ok, active}
     end
   end
@@ -129,7 +131,7 @@ defmodule Blackboex.LLM.Integrations do
   @spec delete(Integration.t()) :: :ok
   def delete(%Integration{} = integration) do
     {:ok, deleted} = Repo.delete(integration, allow_stale: true)
-    changed(deleted, "llm_integration.deleted")
+    changed(deleted, "integration.deleted")
   end
 
   defp summary(integration) do
@@ -176,18 +178,7 @@ defmodule Blackboex.LLM.Integrations do
   defp changed(integration, action) do
     CircuitBreaker.reset({integration.project_id, integration.id})
 
-    Audit.log_async(action, %{
-      resource_type: "llm_integration",
-      resource_id: integration.id,
-      organization_id: integration.organization_id,
-      project_id: integration.project_id,
-      metadata: %{
-        name: integration.name,
-        provider: integration.provider,
-        model: integration.model
-      }
-    })
-
+    Audit.record(integration, action, detail: integration.model)
     :ok
   end
 end

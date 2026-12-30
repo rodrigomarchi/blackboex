@@ -47,6 +47,12 @@ defmodule Blackboex.Policy do
       allow org_role: :owner
       allow org_role: :admin
     end
+
+    # Who did what, with the addresses that they came from
+    action :audit do
+      allow org_role: :owner
+      allow org_role: :admin
+    end
   end
 
   object :project do

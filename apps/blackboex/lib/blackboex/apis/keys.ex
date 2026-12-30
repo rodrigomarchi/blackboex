@@ -28,20 +28,9 @@ defmodule Blackboex.Apis.Keys do
         key_prefix: key_prefix
       })
 
-    case %ApiKey{}
-         |> ApiKey.changeset(changeset_attrs)
-         |> Repo.insert() do
-      {:ok, api_key} ->
-        Audit.log_async("api_key.created", %{
-          resource_type: "api_key",
-          resource_id: api_key.id,
-          organization_id: api_key.organization_id
-        })
-
-        {:ok, plain_key, api_key}
-
-      {:error, changeset} ->
-        {:error, changeset}
+    with {:ok, api_key} <- %ApiKey{} |> ApiKey.changeset(changeset_attrs) |> Repo.insert() do
+      Audit.record(api_key, "api_key.created", detail: api.name)
+      {:ok, plain_key, api_key}
     end
   end
 
@@ -119,28 +108,17 @@ defmodule Blackboex.Apis.Keys do
 
   @spec revoke_key(ApiKey.t()) :: {:ok, ApiKey.t()} | {:error, Ecto.Changeset.t()}
   def revoke_key(%ApiKey{} = api_key) do
-    case api_key
-         |> ApiKey.changeset(%{revoked_at: DateTime.utc_now()})
-         |> Repo.update() do
-      {:ok, revoked_key} ->
-        Audit.log_async("api_key.revoked", %{
-          resource_type: "api_key",
-          resource_id: revoked_key.id,
-          organization_id: revoked_key.organization_id
-        })
+    api = Repo.preload(api_key, :api).api
 
-        {:ok, revoked_key}
-
-      {:error, changeset} ->
-        {:error, changeset}
-    end
+    api_key
+    |> ApiKey.changeset(%{revoked_at: DateTime.utc_now()})
+    |> Repo.update()
+    |> Audit.record("api_key.revoked", detail: api.name)
   end
 
   @spec rotate_key(ApiKey.t()) :: {:ok, String.t(), ApiKey.t()} | {:error, Ecto.Changeset.t()}
   def rotate_key(%ApiKey{} = old_key) do
     old_key = Repo.preload(old_key, :api)
-
-    revoke_changeset = ApiKey.changeset(old_key, %{revoked_at: DateTime.utc_now()})
 
     new_key_attrs = %{
       label: old_key.label,
@@ -150,7 +128,7 @@ defmodule Blackboex.Apis.Keys do
 
     result =
       Repo.transact(fn ->
-        with {:ok, _revoked_key} <- Repo.update(revoke_changeset),
+        with {:ok, _revoked_key} <- revoke_key(old_key),
              {:ok, plain_key, api_key} <- create_key(old_key.api, new_key_attrs) do
           {:ok, {plain_key, api_key}}
         end

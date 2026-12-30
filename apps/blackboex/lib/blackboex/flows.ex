@@ -5,6 +5,7 @@ defmodule Blackboex.Flows do
   Each flow stores its graph definition as JSONB (Drawflow export format).
   """
 
+  alias Blackboex.Audit
   alias Blackboex.Flows.Flow
   alias Blackboex.Flows.FlowQueries
   alias Blackboex.Flows.Package
@@ -73,6 +74,7 @@ defmodule Blackboex.Flows do
       flow
       |> Flow.move_project_changeset(%{project_id: new_project_id})
       |> Repo.update()
+      |> Audit.record("flow.moved")
     end
   end
 
@@ -149,7 +151,11 @@ defmodule Blackboex.Flows do
   @doc "Uses the secret that another system gave. The one before stops working at once."
   @spec set_webhook_secret(Flow.t(), String.t()) :: {:ok, Flow.t()} | {:error, Ecto.Changeset.t()}
   def set_webhook_secret(%Flow{} = flow, secret),
-    do: flow |> Flow.webhook_secret_changeset(%{webhook_secret: secret}) |> Repo.update()
+    do:
+      flow
+      |> Flow.webhook_secret_changeset(%{webhook_secret: secret})
+      |> Repo.update()
+      |> Audit.record("flow.secret_changed")
 
   @spec new_webhook_secret(Flow.t()) :: {:ok, Flow.t()} | {:error, Ecto.Changeset.t()}
   def new_webhook_secret(%Flow{} = flow), do: set_webhook_secret(flow, Webhook.new_secret())
@@ -171,7 +177,7 @@ defmodule Blackboex.Flows do
 
   @spec delete_flow(Flow.t()) :: {:ok, Flow.t()} | {:error, Ecto.Changeset.t()}
   def delete_flow(%Flow{} = flow) do
-    Repo.delete(flow)
+    flow |> Repo.delete() |> Audit.record("flow.deleted")
   end
 
   @spec get_flow_by_public_ref(Ecto.UUID.t(), Ecto.UUID.t(), String.t()) :: Flow.t() | nil
@@ -198,7 +204,7 @@ defmodule Blackboex.Flows do
     with :ok <- BlackboexFlow.validate(definition),
          {:ok, parsed} <- DefinitionParser.parse(definition),
          :ok <- CodeValidator.validate_flow(parsed) do
-      update_flow(flow, %{status: "active"})
+      flow |> update_flow(%{status: "active"}) |> Audit.record("flow.activated")
     else
       {:error, reason} when is_binary(reason) -> {:error, reason}
       {:error, errors} when is_list(errors) -> {:error, format_validation_errors(errors)}
@@ -208,7 +214,7 @@ defmodule Blackboex.Flows do
 
   @spec deactivate_flow(Flow.t()) :: {:ok, Flow.t()} | {:error, Ecto.Changeset.t()}
   def deactivate_flow(%Flow{} = flow) do
-    update_flow(flow, %{status: "draft"})
+    flow |> update_flow(%{status: "draft"}) |> Audit.record("flow.deactivated")
   end
 
   defp format_validation_errors(errors) when is_list(errors) do

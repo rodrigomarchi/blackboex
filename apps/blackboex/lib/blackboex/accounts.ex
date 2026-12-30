@@ -4,6 +4,7 @@ defmodule Blackboex.Accounts do
   """
 
   alias Blackboex.Accounts.{User, UserNotifier, UserQueries, UserToken}
+  alias Blackboex.Audit
   alias Blackboex.Organizations.{Membership, Organization}
   alias Blackboex.Repo
   alias Blackboex.Samples
@@ -231,7 +232,7 @@ defmodule Blackboex.Accounts do
            {:ok, user} <- Repo.update(User.email_changeset(user, %{email: email})),
            {_count, _result} <-
              Repo.delete_all(UserQueries.user_tokens_by_context(user.id, context)) do
-        {:ok, user}
+        {:ok, Audit.record(user, "email.changed", by: user, name: email)}
       else
         _ -> {:error, :transaction_aborted}
       end
@@ -271,9 +272,18 @@ defmodule Blackboex.Accounts do
   @spec update_user_password(User.t(), map()) ::
           {:ok, {User.t(), [UserToken.t()]}} | {:error, Ecto.Changeset.t()}
   def update_user_password(user, attrs) do
-    user
-    |> User.password_changeset(attrs)
-    |> update_user_and_delete_all_tokens()
+    with {:ok, {user, _tokens}} = changed <-
+           user |> User.password_changeset(attrs) |> update_user_and_delete_all_tokens() do
+      Audit.record(user, "password.changed", by: user)
+      changed
+    end
+  end
+
+  @doc "Deletes the logins and the links by email that nobody can use anymore."
+  @spec delete_old_tokens() :: :ok
+  def delete_old_tokens do
+    Repo.delete_all(UserToken.expired_query())
+    :ok
   end
 
   ## Session

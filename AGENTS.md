@@ -92,7 +92,7 @@ scripts/              — CI and deploy scripts
 - `Blackboex.Samples.Manifest` — single source of truth for platform samples/templates used by APIs, Flows, initial workspaces, seeds, and sync tasks
 - `apps/blackboex/lib/blackboex/workers/AGENTS.md` — Oban background workers (FlowExecutionWorker, HistoryWorker), queue names, enqueue patterns
 - `apps/blackboex/lib/blackboex/testing/AGENTS.md` — TestRunner, TestingQueries
-- `apps/blackboex/lib/blackboex/audit/AGENTS.md` — ExAudit, AuditQueries
+- `apps/blackboex/lib/blackboex/audit/AGENTS.md` — Who did what in an organization: what is recorded, and how
 - `apps/blackboex_web/AGENTS.md` — Web layer, routing, auth flow
 - `apps/blackboex_web/assets/AGENTS.md` — JavaScript assets, hooks/lib split, Vitest contracts
 - `apps/blackboex_web/assets/js/hooks/AGENTS.md` — JavaScript LiveView hook catalog

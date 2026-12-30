@@ -53,6 +53,7 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | Code editor (CodeMirror) | `<.code_editor_field>` | `shared/code_editor_field.ex` |
 | API key flash banner | `<.plain_key_banner>` | `shared/plain_key_banner.ex` |
 | Inline code snippet | `<.inline_code>` | `shared/inline_code.ex` |
+| Who did what, one day after another | `<.activity_feed>` | `shared/activity_feed.ex` |
 | Picture that a phone reads | `<.qr_code>` | `shared/qr_code.ex` |
 | Compact metric box | `<.stat_mini>` | `shared/stat_mini.ex` |
 | Template category pills | `<.category_pills>` | `shared/category_pills.ex` |
@@ -934,7 +935,7 @@ Attrs (`*` required, `:` slot): `title*`, `icon`, `icon_class`, `icon_style`, `o
 Module: `BlackboexWeb.Components.Shared.ChoiceTiles`
 
 Tiles with an icon, to choose one of a few options that deserve a picture.
-Attrs (`*` required, `:` slot): `options*`, `selected*`, `event*`, `field*`, `label*`, `cols` (`"2"`, `"3"`, `"5"` or `"6"`).
+Attrs (`*` required, `:` slot): `options*`, `selected*`, `event*`, `field*`, `label*`, `cols` (`"2"` to `"6"`).
 
 ```heex
 <.choice_tiles
@@ -1122,6 +1123,18 @@ Attrs (`*` required): `url*`, `label`, `open`, `class`, `rest`.
 ```heex
 <.copy_link url="https://example.com/f/abc" class="max-w-md" />
 <.copy_button url="https://example.com/f/abc" />
+```
+
+#### `<.activity_feed>`
+
+Module: `BlackboexWeb.Components.Shared.ActivityFeed`
+
+Who did what, one day after another. Each entry reads as a sentence.
+Attrs (`*` required): `days*`, a list of `{label, entries}`. An entry has `:id`, `:icon`, `:color` (of `<.icon_badge>`),
+`:who`, `:words`, `:name`, `:detail`, `:place`, `:time` and `:title`. The ones without a value are `nil`.
+
+```heex
+<.activity_feed days={[{"Today", @entries}]} />
 ```
 
 #### `<.qr_code>`

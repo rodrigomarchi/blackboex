@@ -7,6 +7,7 @@ defmodule Blackboex.Projects do
 
   alias Blackboex.Accounts.Scope
   alias Blackboex.Accounts.User
+  alias Blackboex.Audit
   alias Blackboex.Organizations
   alias Blackboex.Organizations.Membership
   alias Blackboex.Projects.{Project, ProjectMembership, ProjectQueries}
@@ -26,6 +27,7 @@ defmodule Blackboex.Projects do
     Repo.transact(fn ->
       with {:ok, project} <- Repo.insert(Project.changeset(%Project{}, attrs)),
            {:ok, membership} <- insert_admin_membership(project, user) do
+        Audit.record(project, "project.created")
         {:ok, %{project: project, membership: membership}}
       end
     end)
@@ -142,14 +144,25 @@ defmodule Blackboex.Projects do
 
   @spec update_project(Project.t(), map()) :: {:ok, Project.t()} | {:error, Ecto.Changeset.t()}
   def update_project(%Project{} = project, attrs) do
-    project
-    |> Project.update_changeset(attrs)
-    |> Repo.update()
+    changeset = Project.update_changeset(project, attrs)
+    result = Repo.update(changeset)
+
+    if changeset.changes == %{},
+      do: result,
+      else: Audit.record(result, "project.updated", detail: changed(changeset))
   end
+
+  @names %{
+    history_days: "for how long the history stays",
+    ai_limit_micros: "limit of AI spending"
+  }
+
+  defp changed(%{changes: changes}),
+    do: Enum.map_join(changes, " and ", fn {field, _value} -> @names[field] || "#{field}" end)
 
   @spec delete_project(Project.t()) :: {:ok, Project.t()} | {:error, Ecto.Changeset.t()}
   def delete_project(%Project{} = project) do
-    Repo.delete(project)
+    project |> Repo.delete() |> Audit.record("project.deleted")
   end
 
   @spec add_project_member(Project.t(), Blackboex.Accounts.User.t(), atom()) ::
@@ -162,12 +175,13 @@ defmodule Blackboex.Projects do
       role: role
     })
     |> Repo.insert()
+    |> Audit.record("project_member.added", detail: "#{role}")
   end
 
   @spec remove_project_member(ProjectMembership.t()) ::
           {:ok, ProjectMembership.t()} | {:error, Ecto.Changeset.t()}
   def remove_project_member(%ProjectMembership{} = membership) do
-    Repo.delete(membership)
+    membership |> Repo.delete() |> Audit.record("project_member.removed")
   end
 
   @spec update_project_member_role(ProjectMembership.t(), atom()) ::
@@ -176,6 +190,7 @@ defmodule Blackboex.Projects do
     membership
     |> ProjectMembership.changeset(%{role: role})
     |> Repo.update()
+    |> Audit.record("project_member.role_changed", detail: "#{membership.role} → #{role}")
   end
 
   @spec get_project_membership(Project.t(), Blackboex.Accounts.User.t()) ::

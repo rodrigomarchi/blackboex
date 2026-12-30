@@ -201,4 +201,40 @@ defmodule BlackboexWeb.UserSessionControllerTest do
       assert get_session(conn, :user_token)
     end
   end
+
+  describe "what the activity keeps" do
+    test "each login, and not the session that a new password needs", %{conn: conn} do
+      user = set_password(user_fixture())
+      [org] = Blackboex.Organizations.list_user_organizations(user)
+      logins = fn -> Enum.map(Blackboex.Audit.list(org.id, %{group: :login}), & &1.action) end
+
+      conn =
+        post(conn, ~p"/users/log-in", user: %{email: user.email, password: valid_user_password()})
+
+      assert ["login.done" | before] = logins.()
+
+      assert [%{ip_address: "127.0.0.1"} | _before] =
+               Blackboex.Audit.list(org.id, %{group: :login})
+
+      new = %{password: "another long password", password_confirmation: "another long password"}
+      post(conn, ~p"/users/update-password", user: new)
+      assert logins.() == ["password.changed", "login.done" | before]
+    end
+  end
+
+  test "after many wrong passwords, an address waits", %{conn: conn} do
+    user = set_password(user_fixture())
+    conn = %{conn | remote_ip: {198, 51, 100, 99}}
+    attempt = &post(conn, ~p"/users/log-in", user: %{email: user.email, password: &1})
+
+    for _n <- 1..20, do: attempt.("not the password")
+    assert Phoenix.Flash.get(attempt.(valid_user_password()).assigns.flash, :error) =~ "Too many"
+
+    # Other people are not in the way
+    conn = %{conn | remote_ip: {198, 51, 100, 98}}
+
+    assert conn
+           |> post(~p"/users/log-in", user: %{email: user.email, password: valid_user_password()})
+           |> get_session(:user_token)
+  end
 end

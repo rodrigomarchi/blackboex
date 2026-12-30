@@ -139,6 +139,7 @@ defmodule BlackboexWeb.ShowcaseLive do
       {"pager", "Pager", :shared, Sections.Pager},
       {"color-swatches", "Color Swatches", :shared, Sections.ColorSwatches},
       {"qr-code", "QR Code", :shared, Sections.QrCode},
+      {"activity-feed", "Activity Feed", :shared, Sections.ActivityFeed},
       {"site-preview", "Site Preview", :shared, Sections.SitePreview},
       {"outcome", "Outcome", :shared, Sections.Outcome},
       {"text_diff", "Text Diff", :shared, Sections.TextDiff},

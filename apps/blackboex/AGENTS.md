@@ -120,9 +120,9 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 - Plans are only for `:api`, `:flow`, `:page`, and `:playground`; there is no project-level subject.
 
 ### Audit
-- `log/2` — `(action_string, attrs_map)`
-- `list_logs/2`, `list_recent_activity/2`
-- `track/1` — ExAudit row-level tracking
+- `record/3` — at the end of a pipe: `flow |> Repo.delete() |> Audit.record("flow.deleted")`
+- `track/1` — who works in this process
+- `list/3`, `counts/2`, `export_csv/4` — the activity of an organization
 
 ### CodeGen
 - `compile/2` :: `(Api.t(), String.t()) -> {:ok, module()} | {:error, ...}`
@@ -145,7 +145,7 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 |--------|-------|----------|---------|
 | `Agents.KickoffWorker` | agents (10) | On-demand + each minute | Start a unified agent run (api/flow/page/playground), end the runs that a crash interrupted |
 | `Apis.MetricRollupWorker` | analytics (5) | Hourly | Rollup API metrics |
-| `Workers.HistoryWorker` | analytics (5) | Hourly | Delete the history older than each project keeps |
+| `Workers.HistoryWorker` | analytics (5) | Hourly | Delete the history older than each project keeps, unused files, old activity, and logins and invitations that expired |
 | `Workers.QualityWorker` | quality (3) | On-demand | Try a case of quality of a flow |
 | `Workers.FlowExecutionWorker` | flows (5) | On-demand + each minute | Run a flow, end a wait that timed out, continue the flows a deploy interrupted, start the scheduled ones |
 

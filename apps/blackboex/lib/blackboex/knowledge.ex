@@ -6,6 +6,7 @@ defmodule Blackboex.Knowledge do
   pieces, and a search gives the pieces that answer a question, with the name of their document.
   """
 
+  alias Blackboex.Audit
   alias Blackboex.Files.StoredFile
   alias Blackboex.Knowledge.Collection
   alias Blackboex.Knowledge.Document
@@ -107,7 +108,7 @@ defmodule Blackboex.Knowledge do
 
   @doc "Deletes the collection with its documents. Files and pages of the project stay."
   @spec delete(Collection.t()) :: {:ok, Collection.t()} | {:error, Ecto.Changeset.t()}
-  def delete(collection), do: Repo.delete(collection)
+  def delete(collection), do: collection |> Repo.delete() |> Audit.record("collection.deleted")
 
   @doc "The collections, for the prompt of an agent."
   @spec describe([Collection.t()]) :: String.t()

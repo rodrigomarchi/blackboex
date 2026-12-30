@@ -39,7 +39,7 @@ a file, or use one of another project.
 | `with_author(file)`, `read(file)`, `stream(file)` | file, `{:ok, binary} \| {:error, text}`, pieces | `stream/1` never has all of it in memory |
 | `list(project_id, opts)`, `counts(project_id, search)`, `pages(count)` | | `:kind`, `:search`, `:page` |
 | `max_size()`, `max_space()`, `used_space(project_id)`, `size_text(bytes)` | bytes, text | `MAX_FILE_MB` and `MAX_PROJECT_FILES_MB` |
-| `share(file, days)`, `shared_url(file)`, `stop_sharing(file)` | `{file, url}`, url, file | One address for each file, that anyone can open until a date |
+| `share(file, days)`, `open_link(file, days)`, `shared_url(file)`, `stop_sharing(file)` | `{file, url}`, `{file, url}`, url, file | One address for each file, that anyone can open until a date |
 | `keep(file, kept?)`, `delete(file)`, `clean()` | file, `:ok` | |
 
 ## Rules
@@ -57,7 +57,7 @@ a file, or use one of another project.
 ## Who uses it
 
 - Start step: type `file`, and an `array` with items of the type `file` (`SchemaValidator`).
-- Texts of a flow: `{{input.photo.link}}` shares the file for 7 days (`Template`).
+- Texts of a flow: `{{input.photo.link}}` opens the file for 7 days (`Template`, with `open_link/2`, which is not in the activity).
 - `ai` reads files, `http_request` sends and receives them, `table` keeps them.
 - Forms, chats (`Interfaces.Entry`), webhooks (`Flows.WebhookForm`) and runs by hand save them.
 

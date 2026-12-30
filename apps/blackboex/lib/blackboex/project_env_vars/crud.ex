@@ -21,42 +21,17 @@ defmodule Blackboex.ProjectEnvVars.Crud do
   @doc "Creates an env var."
   @spec create(map()) :: {:ok, ProjectEnvVar.t()} | {:error, Ecto.Changeset.t()}
   def create(attrs) do
-    case %ProjectEnvVar{} |> ProjectEnvVar.changeset(attrs) |> Repo.insert() do
-      {:ok, env_var} = ok ->
-        Audit.log_async("project_env_var.created", %{
-          resource_type: "project_env_var",
-          resource_id: env_var.id,
-          organization_id: env_var.organization_id,
-          project_id: env_var.project_id,
-          metadata: %{name: env_var.name}
-        })
-
-        ok
-
-      {:error, _changeset} = error ->
-        error
-    end
+    %ProjectEnvVar{}
+    |> ProjectEnvVar.changeset(attrs)
+    |> Repo.insert()
+    |> Audit.record("env_var.created")
   end
 
   @doc "Updates an env var."
   @spec update(ProjectEnvVar.t(), map()) ::
           {:ok, ProjectEnvVar.t()} | {:error, Ecto.Changeset.t()}
   def update(%ProjectEnvVar{} = env_var, attrs) do
-    case env_var |> ProjectEnvVar.changeset(attrs) |> Repo.update() do
-      {:ok, updated} = ok ->
-        Audit.log_async("project_env_var.updated", %{
-          resource_type: "project_env_var",
-          resource_id: updated.id,
-          organization_id: updated.organization_id,
-          project_id: updated.project_id,
-          metadata: %{name: updated.name}
-        })
-
-        ok
-
-      {:error, _changeset} = error ->
-        error
-    end
+    env_var |> ProjectEnvVar.changeset(attrs) |> Repo.update() |> Audit.record("env_var.updated")
   end
 
   @doc """
@@ -69,21 +44,7 @@ defmodule Blackboex.ProjectEnvVars.Crud do
   @spec delete(ProjectEnvVar.t()) ::
           {:ok, ProjectEnvVar.t()} | {:error, Ecto.Changeset.t()} | {:error, :stale}
   def delete(%ProjectEnvVar{} = env_var) do
-    case Repo.delete(env_var) do
-      {:ok, deleted} = ok ->
-        Audit.log_async("project_env_var.deleted", %{
-          resource_type: "project_env_var",
-          resource_id: deleted.id,
-          organization_id: deleted.organization_id,
-          project_id: deleted.project_id,
-          metadata: %{name: deleted.name}
-        })
-
-        ok
-
-      {:error, _changeset} = error ->
-        error
-    end
+    env_var |> Repo.delete() |> Audit.record("env_var.deleted")
   rescue
     Ecto.StaleEntryError -> {:error, :stale}
   end

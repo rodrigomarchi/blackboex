@@ -35,10 +35,6 @@ defmodule BlackboexWeb.Router do
     plug :accepts, ["json"]
   end
 
-  pipeline :audit_context do
-    plug BlackboexWeb.Plugs.AuditContext
-  end
-
   pipeline :set_organization_from_url do
     plug BlackboexWeb.Plugs.SetOrganizationFromUrl
   end
@@ -155,8 +151,7 @@ defmodule BlackboexWeb.Router do
     pipe_through [
       :browser,
       :require_authenticated_user,
-      :set_organization_from_url,
-      :audit_context
+      :set_organization_from_url
     ]
 
     live_session :org_scoped,
@@ -175,11 +170,13 @@ defmodule BlackboexWeb.Router do
       live "/settings/spending", OrgSettingsLive, :spending
       live "/settings/general", OrgSettingsLive, :general
       live "/members", OrgMemberLive.Index, :index
+      live "/activity", ActivityLive, :index
       live "/projects", ProjectLive.Index, :index
       live "/projects/new", ProjectLive.New, :new
     end
 
     get "/guide", GuideController, :show
+    get "/activity/export", ActivityController, :export
   end
 
   ## Project-scoped routes: /orgs/:org_slug/projects/:project_slug/...
@@ -189,8 +186,7 @@ defmodule BlackboexWeb.Router do
       :browser,
       :require_authenticated_user,
       :set_organization_from_url,
-      :set_project_from_url,
-      :audit_context
+      :set_project_from_url
     ]
 
     live_session :project_scoped,
@@ -277,7 +273,7 @@ defmodule BlackboexWeb.Router do
   ## Authentication routes
 
   scope "/", BlackboexWeb do
-    pipe_through [:browser, :require_authenticated_user, :audit_context]
+    pipe_through [:browser, :require_authenticated_user]
 
     live_session :require_authenticated_user,
       layout: {BlackboexWeb.Layouts, :app},

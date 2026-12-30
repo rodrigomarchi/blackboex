@@ -6,6 +6,7 @@ defmodule Blackboex.Pages do
 
   import Ecto.Query, warn: false
 
+  alias Blackboex.Audit
   alias Blackboex.Knowledge
   alias Blackboex.Pages.Page
   alias Blackboex.Pages.PageQueries
@@ -78,7 +79,7 @@ defmodule Blackboex.Pages do
 
   @spec delete_page(Page.t()) :: {:ok, Page.t()} | {:error, Ecto.Changeset.t()}
   def delete_page(%Page{} = page) do
-    Repo.delete(page)
+    page |> Repo.delete() |> Audit.record("page.deleted")
   end
 
   @spec change_page(Page.t(), map()) :: Ecto.Changeset.t()

@@ -1,6 +1,8 @@
 defmodule Blackboex.Organizations.Organization do
   @moduledoc """
   Schema for organizations. Each user belongs to at least one organization.
+
+  `activity_days` is for how long `Blackboex.Audit` keeps its activity. `nil` keeps it all.
   """
   use Ecto.Schema
 
@@ -10,6 +12,8 @@ defmodule Blackboex.Organizations.Organization do
 
   @type t :: %__MODULE__{}
 
+  @activity_choices [90, 180, 365]
+
   @primary_key {:id, :binary_id, autogenerate: true}
   @foreign_key_type :binary_id
   schema "organizations" do
@@ -17,6 +21,7 @@ defmodule Blackboex.Organizations.Organization do
     field :slug, :string
     # Only `Blackboex.TwoSteps` changes it
     field :require_two_steps, :boolean, default: false
+    field :activity_days, :integer, default: 365
 
     has_many :memberships, Blackboex.Organizations.Membership
     has_many :users, through: [:memberships, :user]
@@ -28,8 +33,9 @@ defmodule Blackboex.Organizations.Organization do
   @spec changeset(t(), map()) :: Ecto.Changeset.t()
   def changeset(organization, attrs) do
     organization
-    |> cast(attrs, [:name, :slug])
+    |> cast(attrs, [:name, :slug, :activity_days])
     |> validate_required([:name])
+    |> validate_inclusion(:activity_days, @activity_choices)
     |> keep_slug()
     |> Slug.put(:name)
     |> unique_constraint(:slug)

@@ -68,34 +68,27 @@ defmodule Blackboex.Organizations do
   @spec update_organization(Organization.t(), map()) ::
           {:ok, Organization.t()} | {:error, Ecto.Changeset.t()}
   def update_organization(%Organization{} = org, attrs) do
-    org
-    |> Organization.changeset(attrs)
-    |> Repo.update()
+    changeset = Organization.changeset(org, attrs)
+    result = Repo.update(changeset)
+
+    if changeset.changes == %{},
+      do: result,
+      else: Audit.record(result, "organization.updated", detail: changed(changeset))
   end
 
+  @names %{name: "name", activity_days: "for how long the activity stays"}
+
+  defp changed(%{changes: changes}),
+    do: Enum.map_join(changes, " and ", fn {field, _value} -> @names[field] end)
+
+  @doc "A person joins the organization."
   @spec add_member(Organization.t(), User.t(), atom()) ::
           {:ok, Membership.t()} | {:error, Ecto.Changeset.t()}
   def add_member(%Organization{} = org, %User{} = user, role) do
-    case %Membership{}
-         |> Membership.changeset(%{
-           user_id: user.id,
-           organization_id: org.id,
-           role: role
-         })
-         |> Repo.insert() do
-      {:ok, membership} ->
-        Audit.log_async("member.added", %{
-          resource_type: "membership",
-          resource_id: membership.id,
-          organization_id: org.id,
-          user_id: user.id
-        })
-
-        {:ok, membership}
-
-      {:error, changeset} ->
-        {:error, changeset}
-    end
+    %Membership{}
+    |> Membership.changeset(%{user_id: user.id, organization_id: org.id, role: role})
+    |> Repo.insert()
+    |> Audit.record("member.joined", by: user, detail: "#{role}")
   end
 
   @spec remove_member(Organization.t(), Membership.t()) ::
@@ -104,13 +97,15 @@ defmodule Blackboex.Organizations do
     if last_owner?(org.id) do
       {:error, :last_owner}
     else
-      Repo.delete(membership)
+      delete_member(membership)
     end
   end
 
-  def remove_member(%Organization{}, %Membership{} = membership) do
-    Repo.delete(membership)
-  end
+  def remove_member(%Organization{}, %Membership{} = membership), do: delete_member(membership)
+
+  defp delete_member(membership),
+    do:
+      membership |> Repo.delete() |> Audit.record("member.removed", detail: "#{membership.role}")
 
   @spec update_member_role(Membership.t(), atom()) ::
           {:ok, Membership.t()} | {:error, Ecto.Changeset.t() | :last_owner}
@@ -130,6 +125,7 @@ defmodule Blackboex.Organizations do
     membership
     |> Membership.changeset(%{role: role})
     |> Repo.update()
+    |> Audit.record("member.role_changed", detail: "#{membership.role} → #{role}")
   end
 
   defp last_owner?(org_id) do
@@ -184,13 +180,18 @@ defmodule Blackboex.Organizations do
       expires_at: DateTime.add(DateTime.utc_now(), 7, :day)
     }
 
-    case %Invitation{} |> Invitation.changeset(invite_attrs) |> Repo.insert() do
-      {:ok, invitation} ->
-        {:ok, %{invitation: invitation, raw_token: raw_token}}
-
-      {:error, changeset} ->
-        {:error, changeset}
+    with {:ok, invitation} <-
+           %Invitation{} |> Invitation.changeset(invite_attrs) |> Repo.insert() do
+      Audit.record(invitation, "member.invited", detail: "#{invitation.role}")
+      {:ok, %{invitation: invitation, raw_token: raw_token}}
     end
+  end
+
+  @doc "Deletes the invitations that nobody can use anymore."
+  @spec delete_old_invitations() :: :ok
+  def delete_old_invitations do
+    Repo.delete_all(from i in Invitation, where: i.expires_at < ago(1, "day"))
+    :ok
   end
 
   @doc "Emails the invitation link to the invitee."
@@ -272,11 +273,11 @@ defmodule Blackboex.Organizations do
   end
 
   defp finalize_acceptance(%Invitation{} = invitation, attrs) do
+    org = Repo.get!(Organization, invitation.organization_id)
+
     with {:ok, user} <- get_or_create_user(invitation.email, attrs),
-         {:ok, membership} <-
-           ensure_membership(invitation.organization_id, user, invitation.role),
+         {:ok, membership} <- ensure_membership(org, user, invitation.role),
          {:ok, _accepted} <- mark_accepted(invitation) do
-      org = Repo.get!(Organization, invitation.organization_id)
       %{user: user, membership: membership, organization: org}
     else
       {:error, reason} -> Repo.rollback(reason)
@@ -307,19 +308,10 @@ defmodule Blackboex.Organizations do
     |> Repo.update()
   end
 
-  defp ensure_membership(org_id, %User{} = user, role) do
-    case Repo.get_by(Membership, organization_id: org_id, user_id: user.id) do
-      nil ->
-        %Membership{}
-        |> Membership.changeset(%{
-          organization_id: org_id,
-          user_id: user.id,
-          role: role
-        })
-        |> Repo.insert()
-
-      %Membership{} = membership ->
-        {:ok, membership}
+  defp ensure_membership(org, user, role) do
+    case get_user_membership(org, user) do
+      nil -> add_member(org, user, role)
+      membership -> {:ok, membership}
     end
   end
 

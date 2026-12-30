@@ -11,7 +11,7 @@ Data of a project that people, flows, agents and APIs share. Facade: `Blackboex.
 | `TableQueries` | Queries, with the ones that read inside the JSON |
 | `Rows` | Reads and writes rows. The only place that writes one |
 | `Structure` | Changes the columns together with the rows |
-| `Csv` | Reads and writes files |
+| `Csv` | Reads and writes files. `Blackboex.Csv` writes the lines |
 | `Prompt` | The tables as the agents read them |
 
 Types: `text`, `long_text`, `number`, `boolean`, `date`, `datetime` (always UTC), `choice`, `file`, `json`.

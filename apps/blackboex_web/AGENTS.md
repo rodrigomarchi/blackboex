@@ -38,6 +38,7 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 ### Organization (`live_session :org_scoped`, prefix `/orgs/:org_slug`)
 - `/`, `/settings` → `OrgSettingsLive` dashboard; `/settings/{apis,flows,spending,general}` → its other tabs
 - `/members` → `OrgMemberLive.Index`
+- `/activity` → `ActivityLive`, `GET /activity/export` → `ActivityController`: who did what, for owners and admins
 - `/projects`, `/projects/new` → `ProjectLive.Index`, `ProjectLive.New`
 - `GET /guide?screen=/tables` → `GuideController`: the page of the guide that explains a screen
 
@@ -76,7 +77,7 @@ Login → UserSessionController.create → UserAuth.log_in_user/3
   → with the login in two steps: the session keeps who is waiting, /users/log-in/code asks for the code,
     and UserSessionController.check_code → UserAuth.finish_log_in/3
   → generate_user_session_token → store in session + optional remember-me (14d)
-  → per-request: UserAuth.fetch_current_scope_for_user plug
+  → per-request: UserAuth.fetch_current_scope_for_user plug, which also tells Audit.track/1 who it is
   → builds Scope = %{user, organization, membership}
   → LiveView: on_mount :mount_current_scope, :require_authenticated
   → SetOrganizationFromUrl / SetProjectFromUrl hooks load org and project from the URL
@@ -95,7 +96,6 @@ Login → UserSessionController.create → UserAuth.log_in_user/3
 | `ApiAuth` | API key verification (`Authorization: Bearer` or `X-API-Key`) |
 | `RateLimiter` | Per-IP, per-API and per-key limits for dynamic APIs |
 | `TraceContext` | Adds the OpenTelemetry trace ID to Logger metadata |
-| `AuditContext` | Injects user_id + IP into ExAudit process tracking |
 | `ScriptNonce` | Lets inline scripts of the development tools run with a nonce |
 | `RequireSetup` | Mounted in `:browser` pipeline. Redirects to `/setup` until first-run setup is complete; 404s `/setup*` afterwards. |
 | `CacheBodyReader` | Keeps the raw body, used to log the request size |
@@ -104,6 +104,8 @@ Login → UserSessionController.create → UserAuth.log_in_user/3
 | `ApiDocsPlug` | Serves Swagger/OpenAPI docs for published APIs |
 
 ## Rate Limiting
+
+Login: an address waits after 20 wrong passwords in 15 minutes.
 
 Published APIs, enforced in `DynamicApiRouter`:
 1. **Per IP:** 100 req/min, before auth
@@ -211,6 +213,9 @@ Use `make test.js` for Vitest and `make lint.js` for ESLint plus Prettier checks
 | `UploadToProject` | Saves each piece of a file in the project while it arrives. `FileUploads` uses it |
 | `UploadToMemory` | Reads an uploaded file in memory, without a temporary file (CSV of tables) |
 | `MultipartForm` | Reads a form with files of a webhook in memory, after the controller knows who sends it |
+| `ClientIp` | The address of who is on the other side, also behind a proxy. In the endpoint, for `conn.remote_ip` |
+| `ActivityFilters` | The person, kind and period in the address of the activity |
+| `CsvDownload` | Sends a CSV file, a part at a time |
 | `QrCode` | `encode/1`: the dark squares of a QR code, up to 230 bytes. `<.qr_code>` draws it |
 | `LastVisited` | Chooses the org and project a user lands on after login |
 | `PublicURL` | `http?/1`: `force_ssl` (`config/prod.exs`) redirects to HTTPS and sends HSTS only when `APP_URL` is https |

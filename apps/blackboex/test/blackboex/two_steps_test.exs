@@ -104,7 +104,7 @@ defmodule Blackboex.TwoStepsTest do
       refute Projects.can_enter?(member, project)
       assert TwoSteps.required_by(member) == [org.name]
       assert TwoSteps.members_on(org) == MapSet.new([owner.id])
-      assert "two_steps.required" in Enum.map(Audit.list_logs(org.id), & &1.action)
+      assert "two_steps.required" in Enum.map(Audit.list(org.id), & &1.action)
 
       two_steps_fixture(%{user: member})
       assert Projects.can_enter?(member, project)
@@ -120,10 +120,10 @@ defmodule Blackboex.TwoStepsTest do
       assert_received {:email, %{subject: "Your login in two steps is off", to: [{_, to}]}}
       assert to == ctx.member.email
 
-      assert [%{user_id: user_id}] =
-               for(l <- Audit.list_logs(org.id), l.action =~ "off_by", do: l)
+      assert %{user_id: user_id, name: name} =
+               Enum.find(Audit.list(org.id), &(&1.action == "two_steps.off_by_owner"))
 
-      assert user_id == owner.id
+      assert {user_id, name} == {owner.id, ctx.member.email}
     end
 
     # Who invites a person to an organization must not get the way to the other ones

@@ -21,7 +21,7 @@ defmodule Blackboex.Apis.Lifecycle do
           | {:error, :not_compiled | :org_mismatch | Ecto.Changeset.t()}
   def publish(
         %Api{status: "compiled", organization_id: org_id} = api,
-        %Organization{id: org_id} = org
+        %Organization{id: org_id}
       ) do
     case update_status(api, "published") do
       {:ok, published_api} ->
@@ -34,14 +34,7 @@ defmodule Blackboex.Apis.Lifecycle do
           version_label: version_label
         })
 
-        Audit.log_async("api.published", %{
-          resource_type: "api",
-          resource_id: published_api.id,
-          user_id: published_api.user_id,
-          organization_id: org.id
-        })
-
-        {:ok, published_api}
+        {:ok, Audit.record(published_api, "api.published")}
 
       {:error, changeset} ->
         {:error, changeset}
@@ -59,14 +52,7 @@ defmodule Blackboex.Apis.Lifecycle do
 
         Compiler.unload(api)
 
-        Audit.log_async("api.unpublished", %{
-          resource_type: "api",
-          resource_id: api.id,
-          user_id: api.user_id,
-          organization_id: api.organization_id
-        })
-
-        {:ok, updated_api}
+        {:ok, Audit.record(updated_api, "api.unpublished")}
 
       {:error, changeset} ->
         {:error, changeset}

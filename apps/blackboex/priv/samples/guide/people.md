@@ -18,6 +18,8 @@ To protect the accounts, an owner can ask everyone for the [login in two steps](
 | `admin` | See and change all the projects, publish APIs and manage their keys |
 | `member` | Work in the projects where somebody added them |
 
+Owners and admins also see [who did what]({{page:activity}}).
+
 ## Roles in a project
 
 Add people in the [members of the project]({{screen:/members}}).

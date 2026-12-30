@@ -134,7 +134,7 @@ defmodule BlackboexWeb.PublicFormLiveTest do
 
     test "asks to log in, and comes back", %{conn: conn, form: form, owner: owner} do
       {:ok, _view, html} = live(conn, ~p"/f/#{form.token}")
-      assert html =~ "Log in to answer it"
+      assert html =~ "Log in to open it"
       refute html =~ "Private"
 
       conn = get(conn, ~p"/f/#{form.token}/log-in")

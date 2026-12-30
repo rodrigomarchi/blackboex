@@ -70,19 +70,19 @@ defmodule BlackboexWeb.Hooks.AuthorizeEvents do
     BlackboexWeb.FlowLive.Edit =>
       Map.from_keys(
         @chat_events ++
-          ~w(save_definition execute_test_run set_error_flow create_form run_again test_step fix_with_ai
+          ~w(save_definition execute_test_run set_error_flow create_interface run_again test_step fix_with_ai
              test_fix allow_call restore_version),
         :flow_update
       ),
     BlackboexWeb.ApprovalLive.Index => %{"decide" => :flow_update},
     BlackboexWeb.ScheduleLive.Index => Map.from_keys(~w(toggle run_now delete), :flow_update),
     BlackboexWeb.ScheduleLive.Edit => %{"save" => :flow_update},
-    BlackboexWeb.FormLive.Index => %{
+    BlackboexWeb.InterfaceLive.Index => %{
       "start_from" => :flow_create,
       "pick_flow" => :flow_update,
-      "delete_form" => :flow_update
+      "delete" => :flow_update
     },
-    BlackboexWeb.FormLive.Edit => Map.from_keys(~w(save publish unpublish), :flow_update),
+    BlackboexWeb.InterfaceLive.Edit => Map.from_keys(~w(save publish unpublish), :flow_update),
     BlackboexWeb.TableLive.Index => %{"delete_table" => :table_delete},
     BlackboexWeb.TableLive.Edit => %{"save" => :table_update},
     BlackboexWeb.TableLive.Show => Map.from_keys(~w(save_row delete_row import), :table_update)

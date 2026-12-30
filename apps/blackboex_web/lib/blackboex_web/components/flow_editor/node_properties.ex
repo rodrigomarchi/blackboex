@@ -725,6 +725,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           items={tool_items(@tools, @data["tools"])}
           event="toggle_tool"
           option_event="toggle_tool_approval"
+          choice_event="toggle_tool_action"
           option_label="Ask a person first"
         >
           <:empty>
@@ -1057,10 +1058,31 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
         icon: icon,
         color: color,
         checked: tool != nil,
-        option: tool != nil and tool["approval"] == true
+        option: tool_approval(item.type, tool),
+        choices: tool_actions(item.type, tool)
       })
     end
   end
+
+  # Only what changes a table can need a person
+  defp tool_approval("table", tool) when tool != nil do
+    if allowed_actions(tool) == ["find"], do: nil, else: tool["approval"] == true
+  end
+
+  defp tool_approval(_type, tool), do: tool != nil and tool["approval"] == true
+
+  @table_actions [{"find", "Read"}, {"insert", "Add"}, {"update", "Change"}, {"delete", "Delete"}]
+
+  defp tool_actions("table", tool) when tool != nil do
+    allowed = allowed_actions(tool)
+
+    for {value, label} <- @table_actions,
+        do: %{value: value, label: label, checked: value in allowed}
+  end
+
+  defp tool_actions(_type, _tool), do: []
+
+  defp allowed_actions(tool), do: tool["actions"] || ["find"]
 
   # ── Private helper components ─────────────────────────────────────────────
 

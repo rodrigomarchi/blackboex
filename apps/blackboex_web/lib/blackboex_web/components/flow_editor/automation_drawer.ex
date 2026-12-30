@@ -1,6 +1,6 @@
 defmodule BlackboexWeb.Components.FlowEditor.AutomationDrawer do
   @moduledoc """
-  How a flow starts without its editor: its form and its schedules, and the flow that runs when
+  How a flow starts without its editor: its form, its chat and its schedules, and the flow that runs when
   it fails.
   """
   use BlackboexWeb, :html
@@ -23,7 +23,7 @@ defmodule BlackboexWeb.Components.FlowEditor.AutomationDrawer do
   attr :show, :boolean, required: true
   attr :flow, :map, required: true
   attr :schedules, :list, required: true
-  attr :form, :map, default: nil, doc: "the form that starts it"
+  attr :interfaces, :map, required: true, doc: "its form and its chat, by kind"
   attr :flows, :list, required: true, doc: "the flows that can run when this one fails"
   attr :project_path, :string, required: true
 
@@ -43,30 +43,24 @@ defmodule BlackboexWeb.Components.FlowEditor.AutomationDrawer do
     >
       <section class="space-y-3">
         <.section_heading>People start it</.section_heading>
-        <.link_tile
-          :if={@form}
-          navigate={"#{@project_path}/forms/#{@form.id}"}
-          title={@form.title}
-          description={if Interfaces.open?(@form), do: "Takes answers now", else: "Not published"}
-          data-role="flow-form"
-        >
-          <:media><.icon_badge icon="hero-clipboard-document-list" color="accent-rose" /></:media>
-        </.link_tile>
-        <.button
-          :if={!@form}
-          variant="outline"
-          class="h-auto w-full justify-start gap-4 whitespace-normal rounded-lg border-dashed bg-card p-4 text-left hover:border-primary hover:bg-card"
-          phx-click="create_form"
-          data-testid="flow-add-form"
-        >
-          <.icon name="hero-plus-circle" class="size-6 shrink-0 text-accent-rose" />
-          <span>
-            <span class="block text-sm font-semibold">Make a form</span>
-            <span class="block text-xs font-normal text-muted-foreground">
-              People fill in the fields of the Start step
-            </span>
-          </span>
-        </.button>
+        <.interface_entry
+          interface={@interfaces["form"]}
+          kind="form"
+          path={"#{@project_path}/forms"}
+          icon="hero-clipboard-document-list"
+          color="accent-rose"
+          title="Make a form"
+          description="People fill in the fields of the Start step"
+        />
+        <.interface_entry
+          interface={@interfaces["chat"]}
+          kind="chat"
+          path={"#{@project_path}/chats"}
+          icon="hero-chat-bubble-left-right"
+          color="accent-violet"
+          title="Make a chat"
+          description="Each message starts the flow, and its result is the reply"
+        />
       </section>
 
       <section class="space-y-3">
@@ -150,4 +144,45 @@ defmodule BlackboexWeb.Components.FlowEditor.AutomationDrawer do
   end
 
   defp live?(schedule, flow), do: schedule.enabled and flow.status == "active"
+
+  attr :interface, :map, default: nil
+  attr :kind, :string, required: true
+  attr :path, :string, required: true
+  attr :icon, :string, required: true
+  attr :color, :string, required: true
+  attr :title, :string, required: true
+  attr :description, :string, required: true
+
+  defp interface_entry(%{interface: nil} = assigns) do
+    ~H"""
+    <.button
+      variant="outline"
+      class="h-auto w-full justify-start gap-4 whitespace-normal rounded-lg border-dashed bg-card p-4 text-left hover:border-primary hover:bg-card"
+      phx-click="create_interface"
+      phx-value-kind={@kind}
+      data-testid={"flow-add-#{@kind}"}
+    >
+      <.icon_badge icon={@icon} color={@color} />
+      <span>
+        <span class="block text-sm font-semibold">{@title}</span>
+        <span class="block text-xs font-normal text-muted-foreground">{@description}</span>
+      </span>
+    </.button>
+    """
+  end
+
+  defp interface_entry(assigns) do
+    ~H"""
+    <.link_tile
+      navigate={"#{@path}/#{@interface.id}"}
+      title={@interface.title}
+      description={
+        if Interfaces.open?(@interface), do: "People can use it now", else: "Not published"
+      }
+      data-role={"flow-#{@kind}"}
+    >
+      <:media><.icon_badge icon={@icon} color={@color} /></:media>
+    </.link_tile>
+    """
+  end
 end

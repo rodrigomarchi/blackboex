@@ -2,24 +2,27 @@ defmodule Blackboex.Interfaces do
   @moduledoc """
   The Interfaces context: the pages where people start a flow, without knowing that it exists.
 
-  A form has the fields of the Start step of its flow, and each answer is an execution of it.
+  A form has the fields of the Start step of its flow, and each answer is an execution of it. In a
+  chat, each message is one, and gets the conversation before it.
   """
 
   alias Blackboex.Accounts.User
   alias Blackboex.FlowExecutions.FlowExecution
-  alias Blackboex.FlowExecutor
   alias Blackboex.Flows
   alias Blackboex.Flows.Flow
+  alias Blackboex.Interfaces.Conversations
+  alias Blackboex.Interfaces.Entry
   alias Blackboex.Interfaces.FormField
   alias Blackboex.Interfaces.FormFields
   alias Blackboex.Interfaces.Interface
   alias Blackboex.Interfaces.InterfaceQueries
+  alias Blackboex.Interfaces.Result
   alias Blackboex.Interfaces.Starters
-  alias Blackboex.Organizations
+  alias Blackboex.LLM
   alias Blackboex.Projects
   alias Blackboex.Repo
-
-  @type result :: :running | :waiting | :failed | {:done, term()}
+  alias Blackboex.Tables
+  alias Blackboex.Tables.DataTable
 
   # ── Pages ────────────────────────────────────────────────────
 
@@ -67,11 +70,15 @@ defmodule Blackboex.Interfaces do
   @spec delete(Interface.t()) :: {:ok, Interface.t()} | {:error, Ecto.Changeset.t()}
   def delete(interface), do: Repo.delete(interface)
 
-  @doc "Opens the page. It needs an active flow, so a draft one is activated too."
+  @doc """
+  Opens the page. It needs an active flow, so a draft one is activated too. A text says why the
+  flow cannot run.
+  """
   @spec publish(Interface.t()) :: {:ok, Interface.t()} | {:error, term()}
   def publish(%{flow: flow} = interface) do
     Repo.transact(fn ->
-      with {:ok, flow} <- activate(flow),
+      with :ok <- fits(interface),
+           {:ok, flow} <- activate(flow),
            {:ok, interface} <- set_published(interface, true),
            do: {:ok, %{interface | flow: flow}}
     end)
@@ -80,14 +87,33 @@ defmodule Blackboex.Interfaces do
   @spec unpublish(Interface.t()) :: {:ok, Interface.t()} | {:error, Ecto.Changeset.t()}
   def unpublish(interface), do: set_published(interface, false)
 
+  @doc "Whether its flow has an AI step, and the project has no provider to run it."
+  @spec missing_ai?(Interface.t()) :: boolean()
+  def missing_ai?(%{flow: flow}) do
+    Enum.any?(flow.definition["nodes"] || [], &(&1["type"] == "ai")) and
+      not LLM.configured?(flow.project_id)
+  end
+
+  @doc "The tables that its flow uses, in a table step or as a tool of the AI, with their rows."
+  @spec tables(Interface.t()) :: [{DataTable.t(), non_neg_integer()}]
+  def tables(%{flow: flow}) do
+    ids = for node <- flow.definition["nodes"] || [], id <- table_ids(node), do: id
+    counts = Tables.row_counts(flow.project_id)
+
+    for table <- Tables.list(flow.project_id),
+        table.id in ids,
+        do: {table, Map.get(counts, table.id, 0)}
+  end
+
   # ── Starting points ──────────────────────────────────────────
 
-  defdelegate starters(), to: Starters, as: :all
+  @spec starters(String.t()) :: [map()]
+  defdelegate starters(kind), to: Starters, as: :all
 
-  @doc "Creates a table, a flow that writes in it, and the form of this flow."
-  @spec create_from_starter(Projects.Project.t(), User.t(), String.t()) ::
+  @doc "Creates a table when it needs one, a flow that uses it, and the page of this flow."
+  @spec create_from_starter(Projects.Project.t(), User.t(), String.t(), String.t()) ::
           {:ok, Interface.t()} | {:error, term()}
-  defdelegate create_from_starter(project, user, starter_id), to: Starters, as: :create
+  defdelegate create_from_starter(project, user, kind, starter_id), to: Starters, as: :create
 
   # ── Fields of a form ─────────────────────────────────────────
 
@@ -105,19 +131,13 @@ defmodule Blackboex.Interfaces do
   @spec get_by_token(String.t(), String.t()) :: Interface.t() | nil
   def get_by_token(token, kind), do: token |> InterfaceQueries.by_token(kind) |> Repo.one()
 
-  @doc "Whether it starts the flow now. A page that is not published yet or a flow that stopped do not."
   @spec open?(Interface.t()) :: boolean()
-  def open?(%{published: published, flow: flow}), do: published and flow.status == "active"
+  defdelegate open?(interface), to: Entry
 
-  @doc "Needs the interface of `get_by_token/2`."
   @spec allowed?(Interface.t(), User.t() | nil) :: boolean()
-  def allowed?(%{access: "public"}, _user), do: true
-  def allowed?(_interface, nil), do: false
+  defdelegate allowed?(interface, user), to: Entry
 
-  def allowed?(%{flow: %{organization: org, project: project}}, user) do
-    membership = Organizations.get_user_membership(org, user)
-    Projects.user_has_project_access?(org, membership, project, user)
-  end
+  # ── Forms ────────────────────────────────────────────────────
 
   @doc """
   Starts the flow with the answers of a person. `values` has the text of each field, by name.
@@ -127,41 +147,63 @@ defmodule Blackboex.Interfaces do
           {:ok, %{execution_id: Ecto.UUID.t()}}
           | {:error, :closed | :limit | {:fields, %{String.t() => String.t()}}}
   def submit(form, values, user) do
-    schema = Flows.payload_schema(form.flow)
-
-    with {:ok, input} <- FormFields.build_input(schema, fields(form), values) do
-      start(form, input, user)
-    else
-      {:error, errors} -> {:error, {:fields, errors}}
-    end
+    Entry.start(form, user, fn form ->
+      case FormFields.build_input(Flows.payload_schema(form.flow), fields(form), values) do
+        {:ok, input} -> {:ok, input, %{}}
+        {:error, errors} -> {:error, {:fields, errors}}
+      end
+    end)
   end
 
   @doc "How the flow that this page started is now."
-  @spec result(Interface.t(), Ecto.UUID.t()) :: result()
+  @spec result(Interface.t(), Ecto.UUID.t()) :: Result.t()
   def result(interface, execution_id) do
     interface.id
     |> InterfaceQueries.executions()
     |> InterfaceQueries.by_id(execution_id)
     |> Repo.one!()
-    |> case do
-      %{status: "completed", output: output} -> {:done, output}
-      %{status: "failed"} -> :failed
-      %{status: "halted"} -> :waiting
-      _pending_or_running -> :running
-    end
+    |> Result.of()
   end
+
+  @doc "The text to read in what a flow gave, or `nil` when it is data."
+  @spec result_text(term()) :: String.t() | nil
+  defdelegate result_text(output), to: Result, as: :text
+
+  # ── Chats ────────────────────────────────────────────────────
+
+  @spec chat_problem(Flow.t()) :: String.t() | nil
+  defdelegate chat_problem(flow), to: Conversations, as: :problem
+
+  @spec max_message_length() :: pos_integer()
+  defdelegate max_message_length, to: Conversations, as: :max_length
+
+  @doc "Starts the flow with a message. Without a conversation, it creates one."
+  @spec send_message(Interface.t(), String.t() | nil, String.t(), User.t() | nil) ::
+          {:ok, Ecto.UUID.t()} | {:error, :closed | :limit | :busy | :empty | :too_long}
+  defdelegate send_message(chat, conversation_id, text, user), to: Conversations
+
+  @doc "The conversation for the person who has it: messages and answers, oldest first."
+  @spec turns_of(Interface.t(), String.t() | nil, User.t() | nil) :: [Conversations.turn()]
+  defdelegate turns_of(chat, conversation_id, user), to: Conversations
+
+  @doc "The same, for the project."
+  @spec turns(Interface.t(), String.t() | nil) :: [Conversations.turn()]
+  defdelegate turns(chat, conversation_id), to: Conversations
+
+  @spec list_conversations(Interface.t(), keyword()) :: [Conversations.summary()]
+  defdelegate list_conversations(chat, opts \\ []), to: Conversations, as: :list
+
+  @spec count_conversations(Interface.t()) :: non_neg_integer()
+  defdelegate count_conversations(chat), to: Conversations, as: :count
 
   # ── Answers ──────────────────────────────────────────────────
 
   @doc "Newest first. Options: `:limit` and `:offset`."
   @spec list_answers(Interface.t(), keyword()) :: [FlowExecution.t()]
   def list_answers(interface, opts \\ []) do
-    import Ecto.Query, only: [limit: 2, offset: 2]
-
     interface.id
     |> InterfaceQueries.executions()
-    |> limit(^Keyword.get(opts, :limit, 50))
-    |> offset(^Keyword.get(opts, :offset, 0))
+    |> InterfaceQueries.page(Keyword.get(opts, :limit, 50), Keyword.get(opts, :offset, 0))
     |> Repo.all()
   end
 
@@ -174,11 +216,16 @@ defmodule Blackboex.Interfaces do
     end
   end
 
-  @doc "For each one, all its answers and the ones of each of the last `days`, oldest first."
-  @spec answer_counts([Interface.t()], pos_integer()) :: %{
+  # ── How much they are used ───────────────────────────────────
+
+  @doc """
+  For each one, all the times that it started its flow and the ones of each of the last `days`,
+  oldest first.
+  """
+  @spec use_counts([Interface.t()], pos_integer()) :: %{
           Ecto.UUID.t() => %{total: non_neg_integer(), days: [non_neg_integer()]}
         }
-  def answer_counts(interfaces, days) do
+  def use_counts(interfaces, days) do
     ids = Enum.map(interfaces, & &1.id)
     today = Date.utc_today()
     first = Date.add(today, 1 - days)
@@ -198,40 +245,25 @@ defmodule Blackboex.Interfaces do
 
   # ── Private ──────────────────────────────────────────────────
 
+  defp table_ids(%{"type" => "table", "data" => data}), do: [data["table_id"]]
+
+  defp table_ids(%{"type" => "ai", "data" => data}),
+    do: for(%{"type" => "table", "id" => id} <- data["tools"] || [], do: id)
+
+  defp table_ids(_node), do: []
+
   defp activate(%{status: "active"} = flow), do: {:ok, flow}
   defp activate(flow), do: Flows.activate_flow(flow)
 
   defp set_published(interface, published),
     do: interface |> Ecto.Changeset.change(published: published) |> Repo.update()
 
-  # The lock makes the count exact when many people send at the same time
-  defp start(interface, input, user) do
-    Repo.transact(fn ->
-      Repo.get!(Interface, interface.id, lock: "FOR UPDATE")
-      current = get_by_token(interface.token, interface.kind)
-
-      cond do
-        not (open?(current) and allowed?(current, user)) -> {:error, :closed}
-        limit_reached?(current) -> {:error, :limit}
-        true -> run(current, input, user)
-      end
-    end)
+  defp fits(%{kind: "chat", flow: flow}) do
+    case chat_problem(flow) do
+      nil -> :ok
+      problem -> {:error, problem}
+    end
   end
 
-  defp limit_reached?(%{access: "project"}), do: false
-
-  defp limit_reached?(interface) do
-    hour_ago = DateTime.add(DateTime.utc_now(), -1, :hour)
-    query = interface.id |> InterfaceQueries.executions() |> InterfaceQueries.since(hour_ago)
-    Repo.aggregate(query, :count) >= interface.hourly_limit
-  end
-
-  defp run(interface, input, user) do
-    input =
-      if interface.access == "project",
-        do: Map.put(input, "submitted_by", user.email),
-        else: input
-
-    FlowExecutor.execute_async(interface.flow, input, %{interface_id: interface.id})
-  end
+  defp fits(_form), do: :ok
 end

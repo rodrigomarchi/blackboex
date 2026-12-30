@@ -20,7 +20,7 @@ test.describe('@feature:forms Forms', () => {
 
     // From a starting point: a table, a flow and the form
     await page.locator('[data-starter="event"]').click();
-    const preview = page.locator('[data-role="form-preview"]');
+    const preview = page.locator('[data-role="interface-preview"]');
     await expect(preview).toContainText('Save your place');
     await page.getByLabel('Title').fill('Elixir meetup');
     await expect(preview).toContainText('Elixir meetup');
@@ -29,7 +29,7 @@ test.describe('@feature:forms Forms', () => {
     await expect(preview).toContainText('How many are you?');
     await shot(page, 'forms-design');
 
-    await page.getByTestId('form-publish').click();
+    await page.getByTestId('interface-publish').click();
     const share = page.locator('[data-role="share"]');
     await expect(share).toBeVisible();
     await shot(page, 'forms-published');
@@ -77,7 +77,7 @@ test.describe('@feature:forms Forms', () => {
     // It stops
     await page.goto(`${base}/forms`);
     await page.getByRole('link', { name: 'Elixir meetup' }).click();
-    await page.getByTestId('form-unpublish').click();
+    await page.getByTestId('interface-unpublish').click();
     await expect(share).toHaveCount(0);
     await visitor.reload();
     await expect(visitor.getByText('This form is closed')).toBeVisible();

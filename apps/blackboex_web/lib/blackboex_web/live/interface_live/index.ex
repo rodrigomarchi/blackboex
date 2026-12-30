@@ -1,14 +1,18 @@
-defmodule BlackboexWeb.FormLive.Index do
-  @moduledoc "The forms of a project, and the ways to make another one: ready to use, or from a flow."
+defmodule BlackboexWeb.InterfaceLive.Index do
+  @moduledoc """
+  The forms or the chats of a project, and the ways to make another one: ready to use, or from a
+  flow.
+  """
   use BlackboexWeb, :live_view
 
-  on_mount {BlackboexWeb.Hooks.ConfirmDialog, BlackboexWeb.FormLive.Helpers}
+  on_mount {BlackboexWeb.Hooks.ConfirmDialog, BlackboexWeb.InterfaceLive.Helpers}
 
   import BlackboexWeb.Components.Interfaces.InterfaceCard
+  import BlackboexWeb.Components.Interfaces.PagePicture
   import BlackboexWeb.Components.Shared.IconBadge
   import BlackboexWeb.Components.Shared.ItemPicker
   import BlackboexWeb.Components.UI.SectionHeading
-  import BlackboexWeb.FormLive.Helpers
+  import BlackboexWeb.InterfaceLive.Helpers
 
   alias Blackboex.Flows
   alias Blackboex.Interfaces
@@ -18,13 +22,13 @@ defmodule BlackboexWeb.FormLive.Index do
   @impl true
   def mount(_params, _session, socket) do
     scope = socket.assigns.current_scope
+    %{assigns: %{about: about}} = socket = assign_kind(socket)
 
     {:ok,
      socket
      |> assign(
-       page_title: "Forms",
-       base: project_path(scope, "/forms"),
-       starters: Interfaces.starters(),
+       page_title: about.title,
+       starters: Interfaces.starters(about.kind),
        flows: Flows.list_for_project(scope.project.id, limit: 1000),
        search: ""
      )
@@ -32,12 +36,13 @@ defmodule BlackboexWeb.FormLive.Index do
   end
 
   @impl true
-  def handle_params(_params, _uri, socket), do: {:noreply, socket}
+  def handle_params(_params, _uri, socket),
+    do: {:noreply, assign(socket, new?: socket.assigns.live_action in [:new_form, :new_chat])}
 
   @impl true
   def handle_event("start_from", %{"id" => id}, socket) do
-    %{project: project, user: user} = socket.assigns.current_scope
-    created(socket, Interfaces.create_from_starter(project, user, id))
+    %{about: about, current_scope: %{project: project, user: user}} = socket.assigns
+    created(socket, Interfaces.create_from_starter(project, user, about.kind, id))
   end
 
   def handle_event("search_flows", %{"search" => search}, socket),
@@ -46,15 +51,15 @@ defmodule BlackboexWeb.FormLive.Index do
   def handle_event("pick_flow", %{"id" => id}, socket) do
     case Enum.find(socket.assigns.flows, &(&1.id == id)) do
       nil -> {:noreply, put_flash(socket, :error, "Flow not found.")}
-      flow -> created(socket, Interfaces.create(flow, "form"))
+      flow -> created(socket, Interfaces.create(flow, socket.assigns.about.kind))
     end
   end
 
-  def handle_event("delete_form", %{"id" => id}, socket) do
+  def handle_event("delete", %{"id" => id}, socket) do
     {:noreply,
-     with_form(socket, id, fn form ->
-       {:ok, _form} = Interfaces.delete(form)
-       socket |> put_flash(:info, "#{form.title} deleted.") |> load()
+     with_interface(socket, id, fn interface ->
+       {:ok, _interface} = Interfaces.delete(interface)
+       socket |> put_flash(:info, "#{interface.title} deleted.") |> load()
      end)}
   end
 
@@ -62,64 +67,56 @@ defmodule BlackboexWeb.FormLive.Index do
   def render(assigns) do
     ~H"""
     <.page_header
-      icon="hero-clipboard-document-list"
-      icon_class="text-accent-rose"
-      title={if @live_action == :new, do: "New form", else: "Forms"}
-      back_path={@live_action == :new && @base}
-      back_label="All forms"
+      icon={@about.icon}
+      icon_class={"text-#{@about.color}"}
+      title={if @new?, do: "New #{@about.name}", else: @about.title}
+      back_path={@new? && @base}
+      back_label={"All #{String.downcase(@about.title)}"}
     >
       <:actions>
         <.button
-          :if={@live_action == :index and @forms != []}
+          :if={!@new? and @interfaces != []}
           variant="primary"
           size="sm"
           patch={"#{@base}/new"}
-          data-testid="form-new"
+          data-testid="interface-new"
         >
-          <.icon name="hero-plus" class="size-4" /> New form
+          <.icon name="hero-plus" class="size-4" /> New {@about.name}
         </.button>
       </:actions>
     </.page_header>
 
     <.page>
       <.start_points
-        :if={@live_action == :new or @forms == []}
+        :if={@new? or @interfaces == []}
+        about={@about}
         starters={@starters}
         flows={@flows}
         search={@search}
       />
 
       <div
-        :if={@live_action == :index and @forms != []}
+        :if={!@new? and @interfaces != []}
         class="grid gap-5 md:grid-cols-2 xl:grid-cols-3"
       >
         <.interface_card
-          :for={form <- @forms}
-          interface={form}
-          path={"#{@base}/#{form.id}"}
-          uses_path={"#{@base}/#{form.id}/answers"}
-          url={form_url(form)}
-          count={@counts[form.id]}
-          unit={if @counts[form.id].total == 1, do: "answer", else: "answers"}
+          :for={interface <- @interfaces}
+          interface={interface}
+          path={"#{@base}/#{interface.id}"}
+          uses_path={"#{@base}/#{interface.id}/#{@about.uses_path}"}
+          url={public_url(interface)}
+          count={@counts[interface.id]}
+          unit={if @counts[interface.id].total == 1, do: @about.use, else: @about.uses}
         >
-          <:picture>
-            <p class="truncate text-2xs font-semibold">{form.title}</p>
-            <div
-              :for={field <- Enum.take(Interfaces.fields(form), 2)}
-              class="h-3 truncate rounded-sm border bg-background px-1 text-2xs leading-none text-muted-foreground/60"
-            >
-              <span class="sr-only">{field.label}</span>
-            </div>
-            <div class="h-3 rounded-sm bg-primary" />
-          </:picture>
+          <:picture><.page_picture interface={interface} /></:picture>
           <:actions>
             <.button
               variant="ghost-muted"
               size="icon-sm"
               phx-click="request_confirm"
-              phx-value-action="delete_form"
-              phx-value-id={form.id}
-              phx-value-name={form.title}
+              phx-value-action="delete"
+              phx-value-id={interface.id}
+              phx-value-name={interface.title}
               title="Delete"
               aria-label="Delete"
               class="hover:text-destructive"
@@ -142,18 +139,18 @@ defmodule BlackboexWeb.FormLive.Index do
     """
   end
 
+  attr :about, :map, required: true
   attr :starters, :list, required: true
   attr :flows, :list, required: true
   attr :search, :string, required: true
 
   defp start_points(assigns) do
     ~H"""
-    <div class="mx-auto max-w-3xl space-y-10 py-6" data-role="form-start-points">
+    <div class="mx-auto max-w-3xl space-y-10 py-6" data-role="start-points">
       <section>
-        <h2 class="text-2xl font-semibold tracking-tight">Ask people, and a flow does the rest</h2>
+        <h2 class="text-2xl font-semibold tracking-tight">{@about.lead}</h2>
         <p class="mt-2 max-w-xl text-sm text-muted-foreground">
-          Share a link. Each answer starts a flow. These ones come ready, with a table that keeps
-          the answers:
+          {@about.about}
         </p>
         <div class="mt-6 grid gap-3 sm:grid-cols-2">
           <button
@@ -182,10 +179,10 @@ defmodule BlackboexWeb.FormLive.Index do
           Or from a flow that you have
         </.section_heading>
         <p class="mb-3 mt-1 text-muted-caption">
-          The form asks for the fields of its Start step.
+          {@about.from_flow}
         </p>
         <.item_picker
-          id="form-flow"
+          id="interface-flow"
           items={@flows}
           search={@search}
           placeholder="Search flows"
@@ -199,14 +196,15 @@ defmodule BlackboexWeb.FormLive.Index do
     """
   end
 
-  defp created(socket, {:ok, form}),
-    do: {:noreply, push_navigate(socket, to: "#{socket.assigns.base}/#{form.id}")}
+  defp created(socket, {:ok, interface}),
+    do: {:noreply, push_navigate(socket, to: "#{socket.assigns.base}/#{interface.id}")}
 
   defp created(socket, {:error, _reason}),
-    do: {:noreply, put_flash(socket, :error, "The form could not be created.")}
+    do: {:noreply, put_flash(socket, :error, "It could not be created.")}
 
   defp load(socket) do
-    forms = Interfaces.list(socket.assigns.current_scope.project.id, "form")
-    assign(socket, forms: forms, counts: Interfaces.answer_counts(forms, @days))
+    %{about: about, current_scope: scope} = socket.assigns
+    interfaces = Interfaces.list(scope.project.id, about.kind)
+    assign(socket, interfaces: interfaces, counts: Interfaces.use_counts(interfaces, @days))
   end
 end

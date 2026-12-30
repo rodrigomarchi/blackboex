@@ -156,7 +156,8 @@ defmodule Blackboex.FlowExecutor do
         project_id: execution.project_id,
         user_id: execution.flow.user_id,
         env: ProjectEnvVars.load_runtime_map(execution.project_id),
-        depth: FlowExecutions.depth(execution)
+        depth: FlowExecutions.depth(execution),
+        chat: execution.conversation_id != nil
       })
     end
   end

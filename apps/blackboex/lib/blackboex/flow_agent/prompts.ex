@@ -64,7 +64,8 @@ defmodule Blackboex.FlowAgent.Prompts do
     model also receives the input), answer_format ("text"|"fields"), answer_fields (schema
     list, required with "fields"; use constraints {"enum": [...]} to choose between options),
     state_key (string), max_turns (int), tools [{type: "api"|"flow", id: UUID, approval:
-    boolean}]; type can also be "table". The answer is the output (a string, or an object with the fields) and
+    boolean}]; type can also be "table", with actions (some of "find"|"insert"|"update"|"delete",
+    only "find" by default; allow no more than the task needs). The answer is the output (a string, or an object with the fields) and
     state[state_key]. Never invent the id of a tool: without one, leave tools empty and say in
     the summary that the user chooses them in the Tools tab.
     To read, classify, extract, write or decide with language, use this node, not http_request.

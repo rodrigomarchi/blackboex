@@ -109,7 +109,7 @@ type can have a `skip_condition`, and `CodeValidator` checks it.
 ### The `ai` node
 
 `instructions`, `answer_format` (`text` or `fields`), `answer_fields`, `state_key`, `max_turns` (10,
-at most 50) and `tools`: `[{type: "api" | "flow" | "table", id, approval}]`, at most 30, of the same project.
+at most 50) and `tools`: `[{type: "api" | "flow" | "table", id, approval, actions}]`, at most 30, of the same project.
 
 - Without tools it is one question. With tools, the model calls them until it has the answer.
 - With `fields`, a last call turns the answer into an object that `SchemaValidator` checks.
@@ -117,7 +117,8 @@ at most 50) and `tools`: `[{type: "api" | "flow" | "table", id, approval}]`, at 
   the last one, so a deploy or an approval of days repeats at most the step that was running.
 - A tool with `approval` waits for a person. A refusal goes to the model as the result of the call,
   with the note, and it can try something else.
-- A table is one tool with four actions. Only the ones that change it wait for a person.
+- A table is one tool. `actions` says what it can do (`find`, `insert`, `update`, `delete`), and
+  without it, only `find`. Only the ones that change the table wait for a person.
 - An error of a tool also goes to the model. An error of the provider fails the node; the ones that
   pass (rate limit, HTTP 5xx) are retried.
 - What comes from the flow or from a tool is wrapped as untrusted data

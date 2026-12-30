@@ -1,21 +1,20 @@
-defmodule BlackboexWeb.FormLive.Answers do
+defmodule BlackboexWeb.InterfaceLive.Answers do
   @moduledoc "What people answered in a form, and what the flow did with each answer."
   use BlackboexWeb, :live_view
 
   import BlackboexWeb.Components.Interfaces.InterfaceCard, only: [interface_status: 1]
+  import BlackboexWeb.Components.Interfaces.Uses
   import BlackboexWeb.Components.Shared.ColorSwatches, only: [scope_class: 1]
-  import BlackboexWeb.Components.Shared.CopyLink
   import BlackboexWeb.Components.Shared.DataView
   import BlackboexWeb.Components.Shared.Drawer
   import BlackboexWeb.Components.Shared.LinkTabs
   import BlackboexWeb.Components.Shared.LinkTile
-  import BlackboexWeb.Components.Shared.MiniBars
   import BlackboexWeb.Components.Shared.Pager
   import BlackboexWeb.Components.Tables.DataGrid
   import BlackboexWeb.Components.Tables.TableFormat
   import BlackboexWeb.Components.TimeFormat
   import BlackboexWeb.Components.UI.SectionHeading
-  import BlackboexWeb.FormLive.Helpers
+  import BlackboexWeb.InterfaceLive.Helpers
 
   alias Blackboex.Interfaces
   alias Blackboex.Interfaces.FormField
@@ -26,16 +25,15 @@ defmodule BlackboexWeb.FormLive.Answers do
 
   @impl true
   def mount(%{"id" => id}, _session, socket) do
-    base = project_path(socket.assigns.current_scope, "/forms")
-    socket = assign(socket, base: base, form: nil)
+    socket = socket |> assign_kind() |> assign(form: nil)
 
     {:ok,
-     with_form(socket, id, fn form ->
+     with_interface(socket, id, fn form ->
        if connected?(socket), do: :timer.send_interval(@refresh_ms, :refresh)
 
        assign(socket,
          page_title: "Answers of #{form.title}",
-         path: "#{base}/#{form.id}/answers",
+         path: "#{socket.assigns.base}/#{form.id}/answers",
          flow_path: project_path(socket.assigns.current_scope, "/flows/#{form.flow.id}/edit"),
          form: form,
          columns: columns(form)
@@ -69,54 +67,21 @@ defmodule BlackboexWeb.FormLive.Answers do
     <.page_header title={@form.title} back_path={@base} back_label="All forms">
       <:badge><.interface_status interface={@form} /></:badge>
       <:actions>
-        <.link_tabs tabs={tabs(@base, @form, @count.total)} active={:answers} size="sm" />
+        <.link_tabs tabs={tabs(@base, @form, @count.total)} active={:uses} size="sm" />
       </:actions>
     </.page_header>
 
     <div class={["flex min-h-0 flex-1", scope_class(@form.color)]}>
       <div class="flex min-w-0 flex-1 flex-col">
-        <div
-          :if={@count.total > 0}
-          class="flex items-end justify-between gap-4 border-b bg-card px-5 py-4"
-        >
-          <div>
-            <p class="text-2xl font-semibold leading-none tabular-nums" data-role="total">
-              {@count.total}
-            </p>
-            <p class="mt-1 text-xs text-muted-foreground">
-              {Enum.sum(@count.days)} in the last {length(@count.days)} days
-            </p>
-          </div>
-          <.mini_bars
-            values={@count.days}
-            label={"Answers in each of the last #{length(@count.days)} days"}
-            class="h-10 text-primary"
-          />
-        </div>
-
-        <.empty_state
+        <.use_stats :if={@count.total > 0} count={@count} unit="Answers" />
+        <.no_uses
           :if={@count.total == 0}
-          icon="hero-inbox"
-          icon_class="text-primary"
+          interface={@form}
           title="No answers yet"
-          description={
-            if Interfaces.open?(@form),
-              do: "Share the link. Each answer appears here by itself.",
-              else: "Publish the form first. Then you can share its link."
-          }
-          class="m-6 flex-1"
-        >
-          <:actions>
-            <.copy_link :if={Interfaces.open?(@form)} url={form_url(@form)} class="w-96 text-left" />
-            <.button
-              :if={!Interfaces.open?(@form)}
-              variant="primary"
-              navigate={"#{@base}/#{@form.id}"}
-            >
-              Go to the form
-            </.button>
-          </:actions>
-        </.empty_state>
+          icon={@about.uses_icon}
+          url={public_url(@form)}
+          path={"#{@base}/#{@form.id}"}
+        />
 
         <.data_grid
           :if={@answers != []}
@@ -128,9 +93,8 @@ defmodule BlackboexWeb.FormLive.Answers do
           row_path={&page_url(@path, page: @page, answer: &1.id)}
         >
           <:lead :let={row} label="When">
-            <span class="inline-flex items-center gap-2" title={status(row.status)}>
-              <span class={["size-1.5 rounded-full", execution_status_dot(row.status)]} />
-              {since(row.time, @now)}
+            <span class="inline-flex items-center gap-2">
+              <.flow_status status={row.status} label={false} /> {since(row.time, @now)}
             </span>
           </:lead>
         </.data_grid>
@@ -159,10 +123,7 @@ defmodule BlackboexWeb.FormLive.Answers do
         </dl>
         <section class="space-y-3 border-t pt-4">
           <.section_heading>What the flow did</.section_heading>
-          <p class="flex items-center gap-2 text-sm" data-role="answer-status">
-            <span class={["size-2 rounded-full", execution_status_dot(@open.status)]} />
-            {status(@open.status)}
-          </p>
+          <.flow_status status={@open.status} class="text-sm" data-role="answer-status" />
           <.data_view :if={@open.status == "completed"} data={@open.output} />
           <.link_tile
             navigate={"#{@flow_path}?execution=#{@open.id}"}
@@ -180,7 +141,7 @@ defmodule BlackboexWeb.FormLive.Answers do
   # ── Data ─────────────────────────────────────────────────────
 
   defp load(%{assigns: %{form: form, page: page, columns: columns}} = socket) do
-    count = Interfaces.answer_counts([form], @days)[form.id]
+    count = Interfaces.use_counts([form], @days)[form.id]
     offset = (page - 1) * @page_size
     answers = Interfaces.list_answers(form, limit: @page_size, offset: offset)
     open = socket.assigns.open_id && Interfaces.get_answer(form, socket.assigns.open_id)
@@ -208,16 +169,4 @@ defmodule BlackboexWeb.FormLive.Answers do
       do: [%FormField{name: "submitted_by", label: "From", type: "email"} | fields],
       else: fields
   end
-
-  defp page_url(path, params) do
-    params =
-      Enum.reject(params, fn {name, value} -> value == nil or {name, value} == {:page, 1} end)
-
-    if params == [], do: path, else: "#{path}?#{URI.encode_query(params)}"
-  end
-
-  defp status("completed"), do: "The flow ended well"
-  defp status("failed"), do: "The flow failed"
-  defp status("halted"), do: "The flow waits"
-  defp status(_running), do: "The flow is running"
 end

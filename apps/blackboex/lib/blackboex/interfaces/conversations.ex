@@ -1,0 +1,156 @@
+defmodule Blackboex.Interfaces.Conversations do
+  @moduledoc """
+  The conversations of a chat. Each message of a person is an execution of the flow, which gets
+  the message and the history, and what the flow gives is the answer. So a conversation is only
+  the executions with the same `conversation_id`: a `turn` is one of them.
+  """
+
+  alias Blackboex.Accounts.User
+  alias Blackboex.FlowExecutions.FlowExecution
+  alias Blackboex.FlowExecutor.SchemaValidator
+  alias Blackboex.Flows
+  alias Blackboex.Flows.Flow
+  alias Blackboex.Interfaces.Entry
+  alias Blackboex.Interfaces.Interface
+  alias Blackboex.Interfaces.InterfaceQueries
+  alias Blackboex.Interfaces.Result
+  alias Blackboex.Repo
+
+  @max_length 4_000
+  # What a person sees when they come back, and what the flow gets
+  @max_turns 100
+  @max_history 20
+
+  @type turn :: %{
+          id: Ecto.UUID.t(),
+          message: String.t(),
+          from: String.t() | nil,
+          at: DateTime.t(),
+          result: Result.t()
+        }
+
+  @type summary :: %{
+          id: Ecto.UUID.t(),
+          message: String.t(),
+          from: String.t() | nil,
+          turns: pos_integer(),
+          status: String.t(),
+          last_at: DateTime.t()
+        }
+
+  @spec max_length() :: pos_integer()
+  def max_length, do: @max_length
+
+  @doc "Why a chat cannot use the flow, for its author. A chat only gives the message."
+  @spec problem(Flow.t()) :: String.t() | nil
+  def problem(flow) do
+    case SchemaValidator.validate_payload(sample(), Flows.payload_schema(flow)) do
+      {:ok, _input} ->
+        nil
+
+      {:error, [%{field: field, message: message} | _]} ->
+        "A chat only gives the text of the person, in `message`. " <>
+          "In the Start step, `#{field}` #{message}."
+    end
+  end
+
+  @doc "A conversation that does not exist, or is of another person, starts as a new one."
+  @spec send_message(Interface.t(), String.t() | nil, String.t(), User.t() | nil) ::
+          {:ok, Ecto.UUID.t()} | {:error, :closed | :limit | :busy | :empty | :too_long}
+  def send_message(chat, conversation_id, text, user) do
+    with {:ok, text} <- check_text(text),
+         {:ok, %{execution_id: id}} <-
+           Entry.start(chat, user, &prepare(&1, conversation_id, text, user)) do
+      {:ok, Repo.get!(FlowExecution, id).conversation_id}
+    end
+  end
+
+  @doc "For who opens the page: nothing when it is the conversation of another person."
+  @spec turns_of(Interface.t(), String.t() | nil, User.t() | nil) :: [turn()]
+  def turns_of(chat, conversation_id, user) do
+    turns = turns(chat, conversation_id)
+
+    if chat.access == "public" or Enum.all?(turns, &(user != nil and &1.from == user.email)),
+      do: turns,
+      else: []
+  end
+
+  @doc "Oldest first. Only the last #{@max_turns}."
+  @spec turns(Interface.t(), String.t() | nil) :: [turn()]
+  def turns(chat, conversation_id) do
+    case Ecto.UUID.cast(conversation_id) do
+      {:ok, id} ->
+        chat.id
+        |> InterfaceQueries.executions()
+        |> InterfaceQueries.in_conversation(id)
+        |> InterfaceQueries.page(@max_turns, 0)
+        |> Repo.all()
+        |> Enum.reverse()
+        |> Enum.map(&turn/1)
+
+      :error ->
+        []
+    end
+  end
+
+  @doc "The last ones that changed first. Options: `:limit` and `:offset`."
+  @spec list(Interface.t(), keyword()) :: [summary()]
+  def list(chat, opts) do
+    chat.id
+    |> InterfaceQueries.conversations()
+    |> InterfaceQueries.page(Keyword.get(opts, :limit, 50), Keyword.get(opts, :offset, 0))
+    |> Repo.all()
+  end
+
+  @spec count(Interface.t()) :: non_neg_integer()
+  def count(chat), do: chat.id |> InterfaceQueries.conversation_count() |> Repo.one()
+
+  # ── Private ──────────────────────────────────────────────────
+
+  defp turn(execution) do
+    %{
+      id: execution.id,
+      message: execution.input["message"],
+      from: execution.input["submitted_by"],
+      at: execution.inserted_at,
+      result: Result.of(execution)
+    }
+  end
+
+  # PostgreSQL refuses the null character
+  defp check_text(text) do
+    text = text |> String.replace("\0", "") |> String.trim()
+
+    cond do
+      text == "" -> {:error, :empty}
+      String.length(text) > @max_length -> {:error, :too_long}
+      true -> {:ok, text}
+    end
+  end
+
+  defp prepare(chat, conversation_id, text, user) do
+    turns = turns_of(chat, conversation_id, user)
+    id = if turns == [], do: Ecto.UUID.generate(), else: conversation_id
+
+    cond do
+      # The flow changed after the chat was published
+      problem(chat.flow) -> {:error, :closed}
+      Enum.any?(turns, &(&1.result == :running)) -> {:error, :busy}
+      true -> {:ok, input(text, turns, id), %{conversation_id: id}}
+    end
+  end
+
+  defp input(text, turns, id) do
+    history = turns |> Enum.take(-@max_history) |> Enum.flat_map(&messages/1)
+    %{"message" => text, "history" => history, "conversation_id" => id}
+  end
+
+  defp sample, do: input("Hello", [], Ecto.UUID.generate())
+
+  defp messages(%{message: message, result: {:done, output}}) do
+    answer = Result.text(output) || Jason.encode!(output)
+    [%{"role" => "person", "text" => message}, %{"role" => "assistant", "text" => answer}]
+  end
+
+  defp messages(%{message: message}), do: [%{"role" => "person", "text" => message}]
+end

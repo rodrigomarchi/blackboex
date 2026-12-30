@@ -121,23 +121,31 @@ defmodule BlackboexWeb.Hooks.AuthorizeEventsTest do
       assert Blackboex.Tables.row_counts(ctx.project.id) == %{table.id => 1}
     end
 
-    test "a viewer sees the forms but changes nothing", ctx do
-      form = form_fixture(%{user: ctx.user, org: ctx.org, project: ctx.project})
-      path = ctx.project_path <> "/forms"
+    test "a viewer sees the forms and the chats but changes nothing", ctx do
+      place = %{user: ctx.user, org: ctx.org, project: ctx.project}
 
-      for {url, event, params} <- [
-            {path, "start_from", %{id: "contact"}},
-            {path, "pick_flow", %{id: form.flow_id}},
-            {path, "delete_form", %{id: form.id}},
-            {path <> "/#{form.id}", "save", %{}},
-            {path <> "/#{form.id}", "publish", %{}},
-            {path <> "/#{form.id}", "unpublish", %{}}
+      for {kind, interface, starter} <- [
+            {"form", form_fixture(place), "contact"},
+            {"chat", chat_fixture(place), "support"}
           ] do
-        {:ok, lv, _html} = live(ctx.member_conn, url)
-        assert render_hook(lv, event, params) =~ "Not authorized."
-      end
+        path = "#{ctx.project_path}/#{kind}s"
 
-      assert [%{published: true}] = Blackboex.Interfaces.list(ctx.project.id, "form")
+        for {url, event, params} <- [
+              {path, "start_from", %{id: starter}},
+              {path, "pick_flow", %{id: interface.flow_id}},
+              {path, "delete", %{id: interface.id}},
+              {path <> "/#{interface.id}", "save", %{}},
+              {path <> "/#{interface.id}", "publish", %{}},
+              {path <> "/#{interface.id}", "unpublish", %{}},
+              {ctx.project_path <> "/flows/#{interface.flow_id}/edit", "create_interface",
+               %{kind: kind}}
+            ] do
+          {:ok, lv, _html} = live(ctx.member_conn, url)
+          assert render_hook(lv, event, params) =~ "Not authorized."
+        end
+
+        assert [%{published: true}] = Blackboex.Interfaces.list(ctx.project.id, kind)
+      end
     end
 
     test "a viewer cannot approve or discard a plan", ctx do

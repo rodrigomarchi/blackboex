@@ -257,6 +257,23 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
     end)
   end
 
+  @doc "Allows something in a table, or not. The last one stays: a tool always does something."
+  @spec toggle_tool_action([map()] | nil, String.t(), String.t()) :: [map()]
+  def toggle_tool_action(tools, id, action) do
+    Enum.map(tools || [], fn tool ->
+      if tool["type"] == "table" and tool["id"] == id,
+        do: toggle_action(tool, tool["actions"] || ["find"], action),
+        else: tool
+    end)
+  end
+
+  defp toggle_action(tool, [action], action), do: tool
+
+  defp toggle_action(tool, actions, action) do
+    actions = if action in actions, do: actions -- [action], else: actions ++ [action]
+    Map.put(tool, "actions", actions)
+  end
+
   # ── Schema path helpers ────────────────────────────────────────────────
 
   @spec apply_at_path(list(), String.t(), (list() -> list())) :: list()

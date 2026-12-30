@@ -96,5 +96,20 @@ defmodule BlackboexWeb.FlowLive.TableTest do
     view |> element("[data-id='#{table.id}'] [role=checkbox]") |> render_click()
     tool = %{"type" => "table", "id" => table.id, "approval" => false}
     assert_push_event(view, "set_node_data", %{data: %{"tools" => [^tool]}})
+
+    # It only reads until the person allows more, and then a person can be asked first
+    choice = "[data-id='#{table.id}'] button[phx-click=toggle_tool_action]"
+    switch = "[data-id='#{table.id}'] [phx-click=toggle_tool_approval]"
+    refute_has(view, switch)
+    view |> element(choice <> "[value=insert]") |> render_click()
+    tool = Map.put(tool, "actions", ["find", "insert"])
+    assert_push_event(view, "set_node_data", %{data: %{"tools" => [^tool]}})
+    assert_has(view, switch)
+
+    view |> element(choice <> "[value=find]") |> render_click()
+    # The last one stays
+    view |> element(choice <> "[value=insert]") |> render_click()
+    assert_has(view, choice <> "[value=insert][aria-checked=true]")
+    assert_has(view, choice <> "[value=find][aria-checked=false]")
   end
 end

@@ -1,11 +1,13 @@
-defmodule BlackboexWeb.FormLive.Edit do
+defmodule BlackboexWeb.InterfaceLive.Edit do
   @moduledoc """
-  Changes how a form looks, who opens it and what happens after, with the form at the side as
-  people see it. Publishing saves it too.
+  Changes how a form or a chat looks, what it asks or says, and who opens it, with the page at the
+  side as people see it. Publishing saves it too.
   """
   use BlackboexWeb, :live_view
 
-  import BlackboexWeb.Components.Interfaces.FormFieldEditor
+  import BlackboexWeb.Components.Interfaces.ChatSettings
+  import BlackboexWeb.Components.Interfaces.ChatView
+  import BlackboexWeb.Components.Interfaces.FormSettings
   import BlackboexWeb.Components.Interfaces.FormView
   import BlackboexWeb.Components.Interfaces.InterfaceCard, only: [interface_status: 1]
   import BlackboexWeb.Components.Interfaces.PublicFrame
@@ -14,10 +16,11 @@ defmodule BlackboexWeb.FormLive.Edit do
   import BlackboexWeb.Components.Shared.CopyLink
   import BlackboexWeb.Components.Shared.FormSection
   import BlackboexWeb.Components.Shared.Hint
+  import BlackboexWeb.Components.Shared.IconBadge
   import BlackboexWeb.Components.Shared.LinkTabs
   import BlackboexWeb.Components.Shared.LinkTile
   import BlackboexWeb.Components.Shared.Outcome
-  import BlackboexWeb.FormLive.Helpers
+  import BlackboexWeb.InterfaceLive.Helpers
 
   alias Blackboex.Interfaces
   alias Blackboex.Interfaces.Interface
@@ -26,18 +29,20 @@ defmodule BlackboexWeb.FormLive.Edit do
   @impl true
   def mount(%{"id" => id}, _session, socket) do
     scope = socket.assigns.current_scope
-    socket = assign(socket, base: project_path(scope, "/forms"), form: nil)
+    socket = socket |> assign_kind() |> assign(form: nil)
 
     {:ok,
-     with_form(socket, id, fn form ->
-       count = Interfaces.answer_counts([form], 1)[form.id].total
-
+     with_interface(socket, id, fn interface ->
        socket
        |> assign(
-         page_title: form.title,
-         flow_path: project_path(scope, "/flows/#{form.flow.id}/edit"),
-         tabs: tabs(socket.assigns.base, form, count),
-         saved: form,
+         page_title: interface.title,
+         flow_path: project_path(scope, "/flows/#{interface.flow.id}/edit"),
+         tabs: tabs(socket.assigns.base, interface, uses(interface)),
+         tables: Interfaces.tables(interface),
+         tables_path: project_path(scope, "/tables"),
+         missing_ai: Interfaces.missing_ai?(interface),
+         integrations_path: project_path(scope, "/integrations"),
+         saved: interface,
          publish_error: nil
        )
        |> put_params(%{})
@@ -56,15 +61,15 @@ defmodule BlackboexWeb.FormLive.Edit do
 
   def handle_event("save", _params, socket) do
     case save(socket) do
-      {:ok, socket} -> {:noreply, put_flash(socket, :info, "Form saved.")}
+      {:ok, socket} -> {:noreply, put_flash(socket, :info, "Saved.")}
       {:error, socket} -> {:noreply, socket}
     end
   end
 
   def handle_event("publish", _params, socket) do
     with {:ok, socket} <- save(socket),
-         {:ok, form} <- Interfaces.publish(socket.assigns.saved) do
-      {:noreply, assign(socket, saved: form, publish_error: nil)}
+         {:ok, saved} <- Interfaces.publish(socket.assigns.saved) do
+      {:noreply, assign(socket, saved: saved, publish_error: nil)}
     else
       {:error, %Phoenix.LiveView.Socket{} = socket} ->
         {:noreply, socket}
@@ -76,8 +81,8 @@ defmodule BlackboexWeb.FormLive.Edit do
   end
 
   def handle_event("unpublish", _params, socket) do
-    {:ok, form} = Interfaces.unpublish(socket.assigns.saved)
-    {:noreply, assign(socket, saved: form)}
+    {:ok, saved} = Interfaces.unpublish(socket.assigns.saved)
+    {:noreply, assign(socket, saved: saved)}
   end
 
   # ── Render ───────────────────────────────────────────────────
@@ -87,7 +92,11 @@ defmodule BlackboexWeb.FormLive.Edit do
 
   def render(assigns) do
     ~H"""
-    <.page_header title={@saved.title} back_path={@base} back_label="All forms">
+    <.page_header
+      title={@saved.title}
+      back_path={@base}
+      back_label={"All #{String.downcase(@about.title)}"}
+    >
       <:badge><.interface_status interface={@saved} /></:badge>
       <:actions>
         <.link_tabs tabs={@tabs} active={:design} size="sm" />
@@ -96,9 +105,9 @@ defmodule BlackboexWeb.FormLive.Edit do
           variant={if @saved.published, do: "primary", else: "outline"}
           size="sm"
           type="submit"
-          form="form-editor"
+          form="interface-editor"
           disabled={!@changed?}
-          data-testid="form-save"
+          data-testid="interface-save"
         >
           Save
         </.button>
@@ -107,7 +116,7 @@ defmodule BlackboexWeb.FormLive.Edit do
           variant="primary"
           size="sm"
           phx-click="publish"
-          data-testid="form-publish"
+          data-testid="interface-publish"
         >
           <.icon name="hero-rocket-launch" class="size-4" /> Publish
         </.button>
@@ -118,7 +127,7 @@ defmodule BlackboexWeb.FormLive.Edit do
         :if={@publish_error}
         tone="error"
         icon="hero-exclamation-triangle"
-        title="The flow is not ready, so the form was not published"
+        title={"The flow is not ready, so the #{@about.name} was not published"}
         data-role="publish-error"
       >
         <p>{@publish_error}</p>
@@ -126,11 +135,25 @@ defmodule BlackboexWeb.FormLive.Edit do
           <.button variant="outline" size="compact" navigate={@flow_path}>Open the flow</.button>
         </:actions>
       </.outcome>
+      <.outcome
+        :if={@missing_ai}
+        tone="warning"
+        icon="hero-key"
+        title="Its flow uses AI, and this project has no AI provider yet"
+        data-role="missing-ai"
+      >
+        <p>Until you connect one, people get no answer.</p>
+        <:actions>
+          <.button variant="outline" size="compact" navigate={@integrations_path}>
+            Connect a provider
+          </.button>
+        </:actions>
+      </.outcome>
 
       <div class="grid items-start gap-6 lg:grid-cols-[1fr_24rem]">
         <.form
           for={@form}
-          id="form-editor"
+          id="interface-editor"
           phx-change="validate"
           phx-submit="save"
           autocomplete="off"
@@ -155,61 +178,39 @@ defmodule BlackboexWeb.FormLive.Edit do
               </.form_choice>
             </.form_section>
 
-            <.form_section title="Fields" icon="hero-queue-list" icon_class="text-accent-violet">
-              <.link_tile
-                :if={@fields == []}
-                navigate={@flow_path}
-                title="Add fields in the flow"
-                description="The form asks for what the Start step needs, and it has no fields yet"
-                dashed
-              >
-                <:media><.icon name="hero-plus-circle" class="size-6 text-accent-violet" /></:media>
-              </.link_tile>
-              <div :if={@fields != []} class="space-y-3">
-                <.form_field_editor fields={@fields} name="form[fields]" />
-                <.hint :if={Enum.any?(@fields, &(&1.type == "json"))} tone="warning">
-                  People have to write JSON in a field. To avoid it, give the field its own fields
-                  in the Start step.
-                </.hint>
-                <.hint>
-                  They come from the Start step of <.link navigate={@flow_path} class="link-primary">{@draft.flow.name}</.link>. Add
-                  or remove them there.
-                </.hint>
-              </div>
-            </.form_section>
+            <.form_settings
+              :if={@draft.kind == "form"}
+              form={@form}
+              draft={@draft}
+              fields={@fields}
+              flow_path={@flow_path}
+            />
+            <.chat_settings
+              :if={@draft.kind == "chat"}
+              form={@form}
+              draft={@draft}
+              suggestions={@params["suggestions"] || @draft.suggestions}
+              problem={Interfaces.chat_problem(@draft.flow)}
+              flow_path={@flow_path}
+            />
 
             <.form_section
-              title="After"
-              icon="hero-check-circle"
-              icon_class="text-accent-emerald"
+              :if={@tables != []}
+              title="Data"
+              icon="hero-table-cells"
+              icon_class="text-accent-teal"
             >
-              <div class="space-y-4">
-                <.input field={@form[:submit_label]} label="Button" phx-debounce="200" />
-                <.form_choice label="When it is sent, show">
-                  <.choice_tiles
-                    options={[
-                      {"message", "A message", "hero-chat-bubble-bottom-center-text"},
-                      {"result", "The answer of the flow", "hero-sparkles"}
-                    ]}
-                    selected={@draft.ending}
-                    event="choose"
-                    field="ending"
-                    label="What to show after"
-                    cols="2"
-                  />
-                </.form_choice>
-                <.input
-                  :if={@draft.ending == "message"}
-                  field={@form[:done_message]}
-                  type="textarea"
-                  rows="2"
-                  label="Message"
-                  phx-debounce="200"
-                />
-                <.hint :if={@draft.ending == "result"}>
-                  The person waits a little and sees what the End step gives. Do not put there what
-                  only you should see.
-                </.hint>
+              <div class="space-y-3">
+                <.link_tile
+                  :for={{table, rows} <- @tables}
+                  navigate={"#{@tables_path}/#{table.id}"}
+                  title={table.name}
+                  description={if rows == 1, do: "1 row", else: "#{rows} rows"}
+                  data-role="interface-table"
+                >
+                  <:media><.icon_badge icon="hero-table-cells" color="accent-teal" /></:media>
+                </.link_tile>
+                <.hint>Its flow uses this data. Open it to see or change what is there.</.hint>
               </div>
             </.form_section>
 
@@ -232,15 +233,15 @@ defmodule BlackboexWeb.FormLive.Edit do
                     type="number"
                     min="1"
                     max="10000"
-                    label="Answers in one hour, at most"
+                    label={@about.limit}
                     phx-debounce="200"
                   />
                 </div>
                 <.hint :if={@draft.access == "public"}>
-                  After that, the form waits. It protects your flow from abuse.
+                  After that, the {@about.name} waits. It protects your flow from abuse.
                 </.hint>
                 <.hint :if={@draft.access == "project"}>
-                  People log in first. The flow gets the email of who answered in <code class="font-mono text-foreground">submitted_by</code>.
+                  People log in first. The flow gets the email of the person in <code class="font-mono text-foreground">submitted_by</code>.
                 </.hint>
               </div>
             </.form_section>
@@ -249,15 +250,15 @@ defmodule BlackboexWeb.FormLive.Edit do
 
         <aside class="space-y-4 lg:sticky lg:top-0">
           <div :if={Interfaces.open?(@saved)} class="space-y-2" data-role="share">
-            <.copy_link url={form_url(@saved)} />
+            <.copy_link url={public_url(@saved)} />
             <div class="flex items-center justify-between">
-              <.hint :if={@changed?} tone="warning">People still see the last saved form.</.hint>
-              <.hint :if={!@changed?} icon="hero-signal-mini">It takes answers now.</.hint>
+              <.hint :if={@changed?} tone="warning">People still see what you saved last.</.hint>
+              <.hint :if={!@changed?} icon="hero-signal-mini">It works now.</.hint>
               <button
                 type="button"
                 phx-click="unpublish"
                 class="text-xs text-muted-foreground hover:text-foreground hover:underline"
-                data-testid="form-unpublish"
+                data-testid="interface-unpublish"
               >
                 Stop
               </button>
@@ -267,12 +268,15 @@ defmodule BlackboexWeb.FormLive.Edit do
             When you publish it, the flow {@saved.flow.name} becomes active too.
           </.hint>
 
-          <div class="overflow-hidden rounded-xl border" data-role="form-preview">
+          <div class="overflow-hidden rounded-xl border" data-role="interface-preview">
             <div class="flex items-center gap-1.5 border-b bg-card px-3 py-2">
               <span :for={_ <- 1..3} class="size-2 rounded-full bg-muted-foreground/30" />
               <span class="ml-2 text-2xs text-muted-foreground">How people see it</span>
             </div>
-            <.public_frame color={@draft.color} class="p-4">
+            <.public_frame :if={@draft.kind == "chat"} color={@draft.color} class="h-120 p-4">
+              <.chat_view id="chat-preview" chat={@draft} turns={[]} preview />
+            </.public_frame>
+            <.public_frame :if={@draft.kind == "form"} color={@draft.color} class="p-4">
               <.sheet title={@draft.title || ""} description={@draft.description} level="h2">
                 <.form_view id="form-preview" form={@draft} fields={@fields} preview />
               </.sheet>
@@ -286,6 +290,9 @@ defmodule BlackboexWeb.FormLive.Edit do
 
   # ── Data ─────────────────────────────────────────────────────
 
+  defp uses(%{kind: "chat"} = chat), do: Interfaces.count_conversations(chat)
+  defp uses(form), do: Interfaces.use_counts([form], 1)[form.id].total
+
   defp put_params(socket, params) do
     changeset = Interfaces.change(socket.assigns.saved, params)
     draft = Changeset.apply_changes(changeset)
@@ -295,14 +302,14 @@ defmodule BlackboexWeb.FormLive.Edit do
       changed?: changeset.changes != %{},
       form: to_form(changeset, as: :form, action: params != %{} && :validate),
       draft: draft,
-      fields: Interfaces.fields(draft)
+      fields: if(draft.kind == "form", do: Interfaces.fields(draft), else: [])
     )
   end
 
-  defp save(%{assigns: %{saved: form, params: params}} = socket) do
-    case Interfaces.update(form, params) do
-      {:ok, form} ->
-        {:ok, socket |> assign(saved: form, page_title: form.title) |> put_params(%{})}
+  defp save(%{assigns: %{saved: saved, params: params}} = socket) do
+    case Interfaces.update(saved, params) do
+      {:ok, saved} ->
+        {:ok, socket |> assign(saved: saved, page_title: saved.title) |> put_params(%{})}
 
       {:error, changeset} ->
         {:error, assign(socket, form: to_form(changeset, as: :form))}

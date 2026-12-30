@@ -1,4 +1,4 @@
-defmodule BlackboexWeb.FormLiveTest do
+defmodule BlackboexWeb.InterfaceFormLiveTest do
   use BlackboexWeb.ConnCase, async: true
 
   @moduletag :liveview
@@ -42,14 +42,14 @@ defmodule BlackboexWeb.FormLiveTest do
       for _ <- 1..2 do
         {:ok, view, _html} = live(ctx.conn, ctx.path <> "/new")
 
-        assert view |> form("#form-flow-search", %{search: "nothing"}) |> render_change() =~
+        assert view |> form("#interface-flow-search", %{search: "nothing"}) |> render_change() =~
                  "No results"
 
-        view |> form("#form-flow-search", %{search: "refu"}) |> render_change()
+        view |> form("#interface-flow-search", %{search: "refu"}) |> render_change()
 
         {:ok, _view, html} =
           view
-          |> element("#form-flow button[phx-value-id='#{flow.id}']")
+          |> element("#interface-flow button[phx-value-id='#{flow.id}']")
           |> render_click()
           |> follow_redirect(ctx.conn)
 
@@ -70,7 +70,7 @@ defmodule BlackboexWeb.FormLiveTest do
       assert html =~ "Published"
       assert view |> element("[data-role=total]") |> render() =~ "1"
 
-      assert view |> element("button[phx-value-action=delete_form]") |> render_click() =~
+      assert view |> element("button[phx-value-action=delete]") |> render_click() =~
                "Its link stops working"
 
       assert view |> element("#confirm-dialog-accept") |> render_click() =~ "Join us deleted."
@@ -80,7 +80,7 @@ defmodule BlackboexWeb.FormLiveTest do
     test "does not touch the form of another project", ctx do
       other = form_fixture()
       {:ok, view, _html} = live(ctx.conn, ctx.path)
-      render_hook(view, "delete_form", %{id: other.id})
+      render_hook(view, "delete", %{id: other.id})
       assert Interfaces.get_by_token(other.token, "form")
       assert {:error, {:live_redirect, %{to: to}}} = live(ctx.conn, ctx.path <> "/#{other.id}")
       assert to == ctx.path
@@ -96,7 +96,7 @@ defmodule BlackboexWeb.FormLiveTest do
       {:ok, view, _html} = live(ctx.conn, ctx.path <> "/#{form.id}")
 
       view
-      |> form("#form-editor", %{
+      |> form("#interface-editor", %{
         form: %{
           title: "Join the club",
           submit_label: "Join",
@@ -107,12 +107,12 @@ defmodule BlackboexWeb.FormLiveTest do
 
       render_hook(view, "choose", %{field: "color", value: "violet"})
       render_hook(view, "choose", %{field: "ending", value: "result"})
-      preview = view |> element("[data-role=form-preview]") |> render()
+      preview = view |> element("[data-role=interface-preview]") |> render()
       assert preview =~ "Join the club"
       assert preview =~ "As in your badge"
       refute preview =~ "answers[age]"
 
-      assert view |> element("#form-editor") |> render_submit() =~ "Form saved."
+      assert view |> element("#interface-editor") |> render_submit() =~ "Saved."
 
       assert %{title: "Join the club", color: "violet", ending: "result", published: false} =
                saved = Interfaces.get(ctx.project.id, "form", form.id)
@@ -126,12 +126,12 @@ defmodule BlackboexWeb.FormLiveTest do
 
       html =
         view
-        |> form("#form-editor", %{form: %{title: "", hourly_limit: "0"}})
+        |> form("#interface-editor", %{form: %{title: "", hourly_limit: "0"}})
         |> render_change()
 
       assert html =~ "can&#39;t be blank"
       assert html =~ "must be greater than 0"
-      refute view |> element("#form-editor") |> render_submit() =~ "Form saved."
+      refute view |> element("#interface-editor") |> render_submit() =~ "Saved."
       assert Interfaces.get(ctx.project.id, "form", form.id).title == form.title
     end
 
@@ -141,22 +141,22 @@ defmodule BlackboexWeb.FormLiveTest do
       assert html =~ "becomes active too"
       refute_has(view, "[data-role=share]")
 
-      view |> form("#form-editor", %{form: %{title: "New title"}}) |> render_change()
-      view |> element("[data-testid=form-publish]") |> render_click()
+      view |> form("#interface-editor", %{form: %{title: "New title"}}) |> render_change()
+      view |> element("[data-testid=interface-publish]") |> render_click()
       assert view |> element("[data-role=share]") |> render() =~ "/f/#{form.token}"
 
       saved = Interfaces.get(ctx.project.id, "form", form.id)
       assert saved.title == "New title"
       assert Interfaces.open?(saved)
 
-      view |> element("[data-testid=form-unpublish]") |> render_click()
+      view |> element("[data-testid=interface-unpublish]") |> render_click()
       refute Interfaces.open?(Interfaces.get(ctx.project.id, "form", form.id))
     end
 
     test "explains a flow that is not ready", ctx do
       form = new_form(ctx, %{published: false, flow: flow_fixture(ctx.place)})
       {:ok, view, _html} = live(ctx.conn, ctx.path <> "/#{form.id}")
-      view |> element("[data-testid=form-publish]") |> render_click()
+      view |> element("[data-testid=interface-publish]") |> render_click()
       assert view |> element("[data-role=publish-error]") |> render() =~ "The flow is not ready"
     end
 

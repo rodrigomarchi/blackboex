@@ -5,7 +5,8 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
   Each one becomes a tool for the model, with a name, a description and the shape of its
   arguments. The failure of a tool is an answer for the model, which decides what to do.
 
-  A table is one tool with four actions. Only the ones that change it can need a person.
+  A table is one tool with the `actions` that the node allows: only `find` when it says nothing.
+  Only the ones that change it can need a person.
   """
 
   alias Blackboex.Apis
@@ -30,8 +31,13 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
           name: String.t(),
           target: Api.t() | Flow.t() | DataTable.t(),
           target_type: String.t(),
+          actions: [String.t()],
           needs_approval: boolean()
         }
+
+  @doc "What a node can allow in a table."
+  @spec table_actions() :: [String.t()]
+  def table_actions, do: ~w(find insert update delete)
 
   @doc "Finds the tools of a node. They must be in the project of the flow."
   @spec load([map()], Node.context()) :: {:ok, [tool()]} | {:error, String.t()}
@@ -44,12 +50,12 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
   end
 
   @spec definition(tool()) :: ReqLLM.Tool.t()
-  def definition(%{name: name, target: target}) do
+  def definition(%{name: name} = tool) do
     # Only the steps of the node run tools, so the callback is never called
     ReqLLM.Tool.new!(
       name: name,
-      description: description(target),
-      parameter_schema: parameters(target),
+      description: description(tool),
+      parameter_schema: parameters(tool),
       callback: fn _arguments -> {:error, :not_used} end
     )
   end
@@ -73,7 +79,7 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
     end
   end
 
-  def run(%{target: %DataTable{} = table}, step, context) do
+  def run(%{target: %DataTable{} = table, actions: actions}, step, context) do
     arguments = step.arguments
 
     options = [
@@ -90,14 +96,15 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
     # Each call adds its own row, and the same one when it is repeated
     context = %{context | node_execution_id: "#{context.node_execution_id}:#{step.position}"}
 
-    with :ok <- check_action(arguments),
+    with :ok <- check_action(arguments, actions),
          {:ok, %{output: output}} <- Table.run(%{input: %{}, state: %{}}, context, options),
          do: {:ok, output}
   end
 
   @doc "Whether a person must decide before this call."
   @spec needs_approval?(tool(), map()) :: boolean()
-  def needs_approval?(%{target: %DataTable{}}, %{"action" => "find"}), do: false
+  def needs_approval?(%{target: %DataTable{}} = tool, arguments),
+    do: tool.needs_approval and arguments["action"] in (tool.actions -- ["find"])
 
   def needs_approval?(tool, _arguments), do: tool.needs_approval
 
@@ -123,11 +130,12 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
         "#{type}_#{String.slice(slug, max(String.length(slug) - @name_length, 0), @name_length)}",
       target: target,
       target_type: type,
+      actions: spec["actions"] || ["find"],
       needs_approval: spec["approval"] == true
     }
   end
 
-  defp description(%Api{} = api) do
+  defp description(%{target: %Api{} = api}) do
     example =
       if api.example_request not in [nil, %{}],
         do: "Example of arguments: #{Jason.encode!(api.example_request)}"
@@ -135,14 +143,17 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
     join([api.name, api.description, example])
   end
 
-  defp description(%Flow{} = flow), do: join([flow.name, flow.description])
+  defp description(%{target: %Flow{} = flow}), do: join([flow.name, flow.description])
 
-  defp description(%DataTable{} = table) do
+  defp description(%{target: %DataTable{} = table, actions: actions}) do
     join([
-      "The table #{table.name} of the project. Find, insert, update or delete its rows.",
+      "The table #{table.name} of the project. You can #{Enum.join(actions, ", ")} rows.",
       table.description,
-      "Update and delete need filters, and apply to every row that matches all of them. " <>
-        "To point at one row, filter by id."
+      if("update" in actions or "delete" in actions,
+        do:
+          "Update and delete need filters, and apply to every row that matches all of them. " <>
+            "To point at one row, filter by id."
+      )
     ])
   end
 
@@ -150,15 +161,16 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
     texts |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join("\n") |> String.slice(0, 4_000)
   end
 
-  defp parameters(%Flow{} = flow), do: flow |> Flow.payload_schema() |> JsonSchema.from_fields()
+  defp parameters(%{target: %Flow{} = flow}),
+    do: flow |> Flow.payload_schema() |> JsonSchema.from_fields()
 
-  defp parameters(%DataTable{columns: columns}) do
+  defp parameters(%{target: %DataTable{columns: columns}, actions: actions}) do
     names = Enum.map(columns, & &1.name)
 
     %{
       "type" => "object",
       "properties" => %{
-        "action" => %{"type" => "string", "enum" => ~w(find insert update delete)},
+        "action" => %{"type" => "string", "enum" => actions},
         "values" => %{
           "type" => "object",
           "description" => "The values of the row, for insert and update",
@@ -185,7 +197,7 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
     }
   end
 
-  defp parameters(%Api{template_type: "crud"} = api) do
+  defp parameters(%{target: %Api{template_type: "crud"} = api}) do
     %{
       "type" => "object",
       "properties" => %{
@@ -202,7 +214,7 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
     }
   end
 
-  defp parameters(%Api{} = api), do: JsonSchema.from_params(api.param_schema)
+  defp parameters(%{target: %Api{} = api}), do: JsonSchema.from_params(api.param_schema)
 
   @formats %{
     "date" => "A date, such as 2026-12-31",
@@ -220,21 +232,19 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
   defp column(_text), do: %{"type" => "string"}
 
   # The model writes the arguments, so they can have any shape
-  defp check_action(%{"action" => action} = arguments)
-       when action in ~w(find insert update delete) do
+  defp check_action(arguments, actions) do
     checks = [
+      {"action", &(&1 in actions), "one of: #{Enum.join(actions, ", ")}"},
       {"filters", &objects?/1, "a list of objects with column, operator and value"},
       {"values", &is_map/1, "an object"},
       {"limit", &(is_integer(&1) and &1 > 0), "a positive number"}
     ]
 
     Enum.find_value(checks, :ok, fn {name, valid?, rule} ->
-      if arguments[name] != nil and not valid?.(arguments[name]),
+      if (name == "action" or arguments[name] != nil) and not valid?.(arguments[name]),
         do: {:error, "#{name} must be #{rule}"}
     end)
   end
-
-  defp check_action(arguments), do: {:error, "unknown action #{inspect(arguments["action"])}"}
 
   defp objects?(list), do: is_list(list) and Enum.all?(list, &is_map/1)
 

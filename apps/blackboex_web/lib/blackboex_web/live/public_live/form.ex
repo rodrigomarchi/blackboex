@@ -7,25 +7,25 @@ defmodule BlackboexWeb.PublicLive.Form do
 
   import BlackboexWeb.Components.Interfaces.FormView
   import BlackboexWeb.Components.Interfaces.PublicFrame
-  import BlackboexWeb.Components.Shared.DataView
-  import BlackboexWeb.Components.Shared.Markdown
+  import BlackboexWeb.Components.Interfaces.ResultView
 
   alias Blackboex.Interfaces
   alias BlackboexWeb.Components.Shared.ValueField
+  alias BlackboexWeb.PublicLive.Access
 
   @wait_ms 1_000
 
   @impl true
   def mount(%{"token" => token}, _session, socket) do
     form = Interfaces.get_by_token(token, "form")
-    user = socket.assigns.current_scope && socket.assigns.current_scope.user
+    user = Access.user(socket)
 
     {:ok,
      assign(socket,
-       page_title: if(form && Interfaces.allowed?(form, user), do: form.title, else: "Form"),
+       page_title: Access.title(form, user, "Form"),
        form: form,
        user: user,
-       state: state(form, user),
+       state: Access.state(form, user),
        fields: if(form, do: Interfaces.fields(form), else: []),
        values: %{},
        errors: %{},
@@ -74,31 +74,7 @@ defmodule BlackboexWeb.PublicLive.Form do
   @impl true
   def render(%{state: state} = assigns) when state in [:missing, :log_in, :forbidden] do
     ~H"""
-    <.public_frame color="blue" class="min-h-screen justify-center px-4">
-      <div class="mx-auto w-full max-w-md">
-        <.sheet title="">
-          <.notice
-            :if={@state == :missing}
-            icon="hero-magnifying-glass"
-            title="There is nothing here"
-          >
-            Check the link, or ask for a new one.
-          </.notice>
-          <.notice :if={@state == :log_in} icon="hero-lock-closed" title="This form is for the team">
-            <p>Log in to answer it.</p>
-            <.button variant="primary" href={"/f/#{@form.token}/log-in"}>Log in</.button>
-          </.notice>
-          <.notice
-            :if={@state == :forbidden}
-            icon="hero-lock-closed"
-            title="This form is for the team"
-          >
-            Your account cannot see its project. Ask an admin to add you.
-          </.notice>
-        </.sheet>
-        <.made_with />
-      </div>
-    </.public_frame>
+    <.closed_door state={@state} name="form" log_in_path={@form && ~p"/f/#{@form.token}/log-in"} />
     """
   end
 
@@ -138,7 +114,7 @@ defmodule BlackboexWeb.PublicLive.Form do
             <.again />
           </.notice>
           <div :if={@state == :done} class="space-y-6" data-role="result">
-            <.result output={@result} />
+            <.result_view output={@result} />
             <.again />
           </div>
         </.sheet>
@@ -154,37 +130,7 @@ defmodule BlackboexWeb.PublicLive.Form do
     """
   end
 
-  attr :output, :any, required: true
-
-  # One text is an answer to read, and more than that is a list of data
-  defp result(assigns) do
-    text =
-      case assigns.output do
-        text when is_binary(text) -> text
-        %{} = map when map_size(map) == 1 -> map |> Map.values() |> hd()
-        _data -> nil
-      end
-
-    assigns = assign(assigns, :text, is_binary(text) && text)
-
-    ~H"""
-    <.markdown :if={@text} content={@text} class="chat-markdown text-sm leading-relaxed" />
-    <.data_view :if={!@text} data={@output} />
-    <p :if={@output in [nil, "", %{}, []]} class="text-sm text-muted-foreground">Done.</p>
-    """
-  end
-
   # ── Data ─────────────────────────────────────────────────────
-
-  defp state(nil, _user), do: :missing
-
-  defp state(form, user) do
-    cond do
-      Interfaces.allowed?(form, user) -> if Interfaces.open?(form), do: :open, else: :closed
-      user == nil -> :log_in
-      true -> :forbidden
-    end
-  end
 
   defp sent(%{assigns: %{form: %{ending: "result"}}} = socket),
     do: socket |> assign(state: :running) |> check_later()

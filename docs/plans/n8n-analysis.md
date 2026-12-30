@@ -30,12 +30,12 @@ integration is a set of nodes.
 | Area | Blackboex today | n8n | Ahead |
 |---|---|---|---|
 | Visual editor | Drag and drop, 14 node types, with sub-flow, for-each and condition | More mature: pinned data, dragging fields | n8n |
-| Triggers | Webhook, manual and schedules with a time zone | Cron, webhook, form, chat, email | n8n |
+| Triggers | Webhook, manual, form, chat and schedules with a time zone | Cron, webhook, form, chat, email | n8n |
 | Code | Elixir in a sandbox | JavaScript and Python | n8n, by audience |
 | AI that builds | Flows, APIs, pages and playgrounds, with a plan to approve | Workflows | **Blackboex** |
-| AI inside a flow | Agent with APIs and flows as tools, answers with fields, and approval of each tool | Agent with tools, memory, RAG and MCP | n8n, by memory, RAG and MCP |
+| AI inside a flow | Agent with APIs, flows and tables as tools, answers with fields, and approval of each tool | Agent with tools, memory, RAG and MCP | n8n, by memory, RAG and MCP |
 | Creating APIs | Text becomes an API with tests, OpenAPI, versions, keys and metrics | Webhook with a response | **Blackboex** |
-| Data | State while a flow runs | Internal tables, files and binaries | n8n |
+| Data | Tables in each project, for flows, agents and APIs | Internal tables, files and binaries | n8n |
 | Operation | History of each node, error flow, continues after a deploy, runs again, versions, fix with AI | Also runs again and has versions | **Blackboex** |
 | Templates | 28 of flows and 19 of APIs | Thousands, from the community | n8n |
 | Pages and playgrounds | Part of the project | No direct equivalent | **Blackboex** |
@@ -59,7 +59,7 @@ integration is a set of nodes.
 | 3 | Everything becomes a tool | Each API and flow is a tool of the agents (**done**). MCP waits until somebody needs it |
 | 4 | Debug and evolve (**done**) | Run one node, run again from a point, compare versions, "fix with AI" |
 | 5 | Data | Tables in each project, used by flows, APIs and agents (**done**); files |
-| 6 | Interfaces for people | Forms (**done**), chat and approval pages that can be published |
+| 6 | Interfaces for people | Forms and chats that can be published (**done**); approval pages that can be published |
 
 ## Where we can take the lead
 
@@ -126,12 +126,23 @@ leaving the editor:
 - **After:** a message, or the answer of the flow on the same page.
 - **Answers:** one page with who sent what, and what the flow did with it.
 
+**6. Chat (2026-12-29).** People talk with a flow, with the same pages, link and limits of a form:
+
+- **Each message starts the flow**, with the conversation so far. What the flow gives is the reply,
+  so a chat can use AI, tables, APIs, and even the approval of a person.
+- **Ready to use:** support with a table of answers, taking requests, the status of an order, and an
+  assistant only for the team.
+- **Safe for everybody:** in each table, the AI node says what the AI can do: read, add, change or
+  delete. By default it only reads, whatever a person writes.
+- **For the person:** a reload goes on with the conversation, also on a phone.
+- **For the project:** one page with the conversations, and from each reply to the steps of the flow.
+
 ## Proposed order
 
 1. ~~**Run for real:** schedules, retry and error flow.~~ Done.
 2. ~~**Agents:** an AI node with APIs and flows as tools, and approval by people.~~ Done.
 3. ~~**Repair:** running again, versions and "fix with AI".~~ Done.
-4. **Whole system:** tables, forms and chat.
+4. **Whole system** (**done**): tables, forms and chat.
 
 ## Open questions
 
@@ -140,7 +151,7 @@ leaving the editor:
 
 ## Next step
 
-Chat, and then files. MCP is out for now: it has no use yet.
+Files. MCP is out for now: it has no use yet.
 
 ## n8n references
 

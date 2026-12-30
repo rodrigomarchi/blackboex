@@ -51,6 +51,9 @@ defmodule Blackboex.FlowExecutor.Nodes.AiTest do
     |> FlowExecutor.execute_sync(input)
   end
 
+  defp allow(table, actions),
+    do: %{"type" => "table", "id" => table.id, "actions" => actions}
+
   # Each function answers one call to the model
   defp model(answers) do
     for answer <- answers do
@@ -286,11 +289,36 @@ defmodule Blackboex.FlowExecutor.Nodes.AiTest do
       ])
 
       assert {:ok, %{output: "Done"}} =
-               run(ctx, %{"tools" => [%{"type" => "table", "id" => table.id}]})
+               run(ctx, %{"tools" => [allow(table, ~w(find insert update delete))]})
 
       {:ok, rows} = Tables.list_rows(table, sort: {:asc, "name"})
       assert Enum.map(rows, & &1.data["name"]) == ["Ana", "Bia", "Caio"]
       assert hd(rows).data["age"] == 31
+    end
+
+    test "is only read, unless the node allows more", %{name: name, table: table} = ctx do
+      model([
+        fn _messages, options ->
+          assert [%{parameter_schema: %{"properties" => %{"action" => action}}}] = options[:tools]
+          assert action["enum"] == ["find"]
+
+          call([
+            {name, %{"action" => "insert", "values" => %{"name" => "Bia"}}},
+            {name, %{"values" => %{}}}
+          ]).(nil, nil)
+        end,
+        fn messages, _options ->
+          for message <- Enum.take(messages, -2),
+              do: assert(hd(message.content).text =~ "action must be one of: find")
+
+          {:ok, %{content: "No", usage: %{}}}
+        end
+      ])
+
+      # Not even a person is asked
+      tool = %{"type" => "table", "id" => table.id, "approval" => true}
+      assert {:ok, %{output: "No"}} = run(ctx, %{"tools" => [tool]})
+      assert Tables.count_rows(table) == {:ok, 1}
     end
 
     test "asks a person only to change it", %{name: name, table: table} = ctx do
@@ -301,7 +329,7 @@ defmodule Blackboex.FlowExecutor.Nodes.AiTest do
         ])
       ])
 
-      tool = %{"type" => "table", "id" => table.id, "approval" => true}
+      tool = Map.put(allow(table, ~w(find insert)), "approval", true)
       assert {:ok, %{halted: true, execution_id: id}} = run(ctx, %{"tools" => [tool]})
       assert [%{payload: %{"action" => "insert"}}] = Approvals.list_pending(table.project_id)
       assert Enum.map(steps(id), & &1.status) == ~w(completed completed pending)

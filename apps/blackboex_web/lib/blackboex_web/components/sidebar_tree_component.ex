@@ -502,6 +502,15 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
         </li>
         <li>
           <.project_action_link
+            icon="hero-chat-bubble-left-right-micro"
+            icon_class="text-accent-violet"
+            label="Chats"
+            url={project_action_url(@current_scope, @project, "chats")}
+            current_path={@current_path}
+          />
+        </li>
+        <li>
+          <.project_action_link
             icon="hero-table-cells-micro"
             icon_class="text-accent-teal"
             label="Tables"

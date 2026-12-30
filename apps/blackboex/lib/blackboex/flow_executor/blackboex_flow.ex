@@ -21,6 +21,7 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
       }
   """
 
+  alias Blackboex.FlowExecutor.Ai.Tools
   alias Blackboex.FlowExecutor.SchemaValidator
   alias Blackboex.Tables
 
@@ -408,9 +409,15 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
 
   defp validate_tools(%{"tools" => tools}, id) when is_list(tools) do
     cond do
-      length(tools) > @max_tools -> {:error, "node #{id}: more than #{@max_tools} tools"}
-      Enum.all?(tools, &tool?/1) -> :ok
-      true -> {:error, "node #{id}: each tool needs a type (api, flow or table) and an id"}
+      length(tools) > @max_tools ->
+        {:error, "node #{id}: more than #{@max_tools} tools"}
+
+      Enum.all?(tools, &tool?/1) ->
+        :ok
+
+      true ->
+        {:error,
+         "node #{id}: each tool needs a type (api, flow or table) and an id, and a table can have actions"}
     end
   end
 
@@ -420,9 +427,16 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
   defp validate_tools(_data, _id), do: :ok
 
   defp tool?(%{"type" => type, "id" => id} = tool) when type in ~w(api flow table),
-    do: match?({:ok, _id}, Ecto.UUID.cast(id)) and is_boolean(Map.get(tool, "approval", false))
+    do:
+      match?({:ok, _id}, Ecto.UUID.cast(id)) and is_boolean(Map.get(tool, "approval", false)) and
+        actions?(tool)
 
   defp tool?(_tool), do: false
+
+  defp actions?(%{"actions" => [_ | _] = actions, "type" => "table"}),
+    do: actions -- Tools.table_actions() == []
+
+  defp actions?(tool), do: not is_map_key(tool, "actions")
 
   defp validate_max_turns(%{"max_turns" => turns}, id)
        when is_integer(turns) and turns > @max_turns,

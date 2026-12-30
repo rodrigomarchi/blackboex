@@ -251,6 +251,20 @@ Hooks in this project are split by responsibility:
 
 ---
 
+### `ChatComposer` (`hooks/global/chat_composer_hook.js`)
+
+**Purpose:** The field of a public chat. Enter sends and Shift+Enter breaks the line, the field grows with the text, and the text goes away only after the server accepts it. Keeps the id of the conversation in `sessionStorage`, so a reload or a reconnection goes on with it.
+
+**Used by:** `components/interfaces/chat_view.ex`, on the form
+
+**Events:** pushes `resume` with `id`; receives `chat:conversation` with `id` (`null` starts again)
+
+**DOM attributes:** `data-key`, the token of the chat
+
+**Tests:** `test/hooks/global/chat_composer_hook.test.js`
+
+---
+
 ### `ChatAutoScroll` (`hooks/global/chat_auto_scroll_hook.js`)
 
 **Purpose:** Keeps a scrollable chat timeline pinned to the bottom as new messages and streaming tokens arrive. Uses both a `MutationObserver` and a 150 ms polling interval to catch morphdom text patches that the observer may miss. Pauses auto-scroll when the user manually scrolls up.
@@ -259,6 +273,7 @@ Hooks in this project are split by responsibility:
 
 - `components/editor/chat_panel.ex` on `#chat-messages` via `phx-hook="ChatAutoScroll"`
 - `components/editor/chat/panel.ex` (the shared `<.agent_chat_panel>` shell) on every chat timeline (`#flow-chat-timeline`, `#page-chat-timeline`, `#playground-chat-timeline`, `#project-agent-chat-timeline`) via `phx-hook="ChatAutoScroll"`
+- `components/interfaces/chat_view.ex` on the messages of a public chat
 
 **Logic libs:** `lib/global/auto_scroll.js`
 

@@ -5,6 +5,7 @@ defmodule BlackboexWeb.Components.Interfaces.PublicFrame do
   """
   use BlackboexWeb.Component
 
+  import BlackboexWeb.Components.Button
   import BlackboexWeb.Components.Icon
   import BlackboexWeb.Components.Shared.ColorSwatches, only: [scope_class: 1]
   import BlackboexWeb.Logo
@@ -59,6 +60,46 @@ defmodule BlackboexWeb.Components.Interfaces.PublicFrame do
         {render_slot(@inner_block)}
       </div>
     </article>
+    """
+  end
+
+  attr :state, :atom, required: true, values: [:missing, :log_in, :forbidden]
+  attr :name, :string, required: true, doc: ~S|what is behind it: "form"|
+  attr :log_in_path, :string, default: nil
+
+  @doc "The whole page, for who cannot come in. It never says what is inside."
+  @spec closed_door(map()) :: Phoenix.LiveView.Rendered.t()
+  def closed_door(assigns) do
+    ~H"""
+    <.public_frame color="blue" class="min-h-screen justify-center px-4">
+      <div class="mx-auto w-full max-w-md">
+        <.sheet title="">
+          <.notice
+            :if={@state == :missing}
+            icon="hero-magnifying-glass"
+            title="There is nothing here"
+          >
+            Check the link, or ask for a new one.
+          </.notice>
+          <.notice
+            :if={@state == :log_in}
+            icon="hero-lock-closed"
+            title={"This #{@name} is for the team"}
+          >
+            <p>Log in to open it.</p>
+            <.button variant="primary" href={@log_in_path}>Log in</.button>
+          </.notice>
+          <.notice
+            :if={@state == :forbidden}
+            icon="hero-lock-closed"
+            title={"This #{@name} is for the team"}
+          >
+            Your account cannot see its project. Ask an admin to add you.
+          </.notice>
+        </.sheet>
+        <.made_with />
+      </div>
+    </.public_frame>
     """
   end
 

@@ -56,17 +56,19 @@ defmodule BlackboexWeb.Router do
     get "/:org_slug/:api_slug", PublicApiController, :show
   end
 
-  # Forms that people answer. A form for the project asks the person to log in
-  scope "/f", BlackboexWeb do
+  # Forms and chats for people. One that is only for the project asks the person to log in
+  scope "/", BlackboexWeb do
     pipe_through :browser
 
     live_session :public_interface,
       layout: {BlackboexWeb.Layouts, :public},
       on_mount: [{BlackboexWeb.UserAuth, :mount_current_scope}] do
-      live "/:token", PublicLive.Form, :show
+      live "/f/:token", PublicLive.Form, :show
+      live "/c/:token", PublicLive.Chat, :show
     end
 
-    get "/:token/log-in", PublicFormController, :log_in
+    get "/f/:token/log-in", PublicInterfaceController, :form
+    get "/c/:token/log-in", PublicInterfaceController, :chat
   end
 
   # Flow webhooks — public, no auth, no CSRF
@@ -191,10 +193,14 @@ defmodule BlackboexWeb.Router do
       live "/schedules", ScheduleLive.Index, :index
       live "/schedules/new", ScheduleLive.Edit, :new
       live "/schedules/:id/edit", ScheduleLive.Edit, :edit
-      live "/forms", FormLive.Index, :index
-      live "/forms/new", FormLive.Index, :new
-      live "/forms/:id", FormLive.Edit, :edit
-      live "/forms/:id/answers", FormLive.Answers, :index
+      live "/forms", InterfaceLive.Index, :forms
+      live "/forms/new", InterfaceLive.Index, :new_form
+      live "/forms/:id", InterfaceLive.Edit, :form
+      live "/forms/:id/answers", InterfaceLive.Answers, :form
+      live "/chats", InterfaceLive.Index, :chats
+      live "/chats/new", InterfaceLive.Index, :new_chat
+      live "/chats/:id", InterfaceLive.Edit, :chat
+      live "/chats/:id/conversations", InterfaceLive.Conversations, :chat
       live "/tables", TableLive.Index, :index
       live "/tables/new", TableLive.Edit, :new
       live "/tables/:id", TableLive.Show, :show

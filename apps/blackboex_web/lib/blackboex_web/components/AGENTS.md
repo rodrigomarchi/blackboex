@@ -1136,8 +1136,8 @@ Attrs (`*` required, `:` slot): `options*`, `selected*`, `event*`, `field*`, `la
 
 Module: `BlackboexWeb.Components.Shared.PermissionList`
 
-A list of things to allow. What is allowed shows a second option. Both events get `type` and `id`.
-Attrs (`*` required, `:` slot): `items*` (`:type`, `:id`, `:name`, `:description`, `:icon`, `:color`, `:checked`, `:option`), `event*`, `option_event*`, `option_label*`, `:empty*`.
+A list of things to allow. What is allowed shows a second option (`nil` hides it) and its `:choices`: what exactly it allows. The events get `type` and `id`, and the one of a choice also `value`.
+Attrs (`*` required, `:` slot): `items*` (`:type`, `:id`, `:name`, `:description`, `:icon`, `:color`, `:checked`, `:option`, `:choices` with `:value`, `:label`, `:checked`), `event*`, `option_event*`, `choice_event`, `option_label*`, `:empty*`.
 
 ```heex
 <.permission_list items={@tools} event="toggle_tool" option_event="toggle_tool_approval" option_label="Ask a person first">
@@ -1294,8 +1294,15 @@ Attrs (`*` required): `colors*`, `selected*`, `event*`, `field`, `label`.
 | Component | Module | Use |
 |---|---|---|
 | `<.public_frame>`, `<.sheet>`, `<.notice>`, `<.made_with>` | `PublicFrame` | The look of every page for people outside: its color, the sheet with a title, and a message in the place of the content |
+| `<.closed_door>` | `PublicFrame` | The whole page for who cannot come in (`state`: `:missing`, `:log_in`, `:forbidden`) |
+| `<.chat_view>` | `ChatView` | A chat as the person sees it: the public page and the preview (`preview`). It fills the height of its parent |
+| `<.chat_turns>` | `ChatView` | Only the messages and the answers. `:after_turn` adds more about each one, for the project |
+| `<.result_view>` | `ResultView` | What a flow gave: a text to read, or data |
 | `<.form_view>` | `FormView` | A form as the person who answers sees it: the public page and the preview (`preview`) |
 | `<.form_field_editor>` | `FormFieldEditor` | The label, type, help and visibility of each field, inside the form of the editor |
+| `<.form_settings>`, `<.chat_settings>` | `FormSettings`, `ChatSettings` | The sections of the editor that only one kind has |
+| `<.page_picture>` | `PagePicture` | A small drawing of a form or a chat, for its card |
+| `<.use_stats>`, `<.no_uses>`, `<.flow_status>` | `Uses` | How much a page is used, what to do when nobody did, and what the flow did with one use |
 | `<.interface_card>`, `<.interface_status>`, `<.access_label>` | `InterfaceCard` | A published page in a list: a picture, its flow, who opens it and how much it is used |
 
 #### `<.outcome>`

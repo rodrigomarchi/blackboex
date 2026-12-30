@@ -13,7 +13,7 @@ All use `use BlackboexWeb, :html`. Events bubble to the parent `FlowLive.Edit` L
 | `node_properties.ex` | `node_properties/1` | 15 pattern-matched clauses rendering type-specific property forms. Also defines `prop_field/1`, `prop_select/1`, `properties_tabs/1` | ~1350 |
 | `table_properties.ex` | `table_properties/1` | What a table node does: table, operation, conditions and values | ~240 |
 | `json_preview_modal.ex` | `json_preview_modal/1` | Modal with CodeEditor hook showing formatted JSON definition | ~75 |
-| `automation_drawer.ex` | `automation_drawer/1` | The form and the schedules of the flow, and the flow that runs when it fails | ~140 |
+| `automation_drawer.ex` | `automation_drawer/1` | The form, the chat and the schedules of the flow, and the flow that runs when it fails | ~140 |
 | `run_drawer.ex` | `run_drawer/1` | Drawer for test-running a flow with JSON input | ~100 |
 | `executions_drawer.ex` | `executions_drawer/1` | Drawer for execution history, selected execution details, node timeline, and execution errors | ~250 |
 | `repair_panel.ex` | `repair_panel/1` | In an execution: what failed, "Fix with AI", and the plan of a new run | ~125 |

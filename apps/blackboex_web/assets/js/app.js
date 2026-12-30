@@ -13,6 +13,7 @@ import topbar from "../vendor/topbar";
 
 import AutoFocus from "./hooks/global/auto_focus_hook";
 import ChatAutoScroll from "./hooks/global/chat_auto_scroll_hook";
+import ChatComposer from "./hooks/global/chat_composer_hook";
 import CommandPaletteNav from "./hooks/global/command_palette_nav_hook";
 import EditorAutoScroll from "./hooks/global/editor_auto_scroll_hook";
 import FlashTimeout from "./hooks/global/flash_timeout_hook";
@@ -32,6 +33,7 @@ const hooks = {
   KeyboardShortcuts,
   AutoFocus,
   ChatAutoScroll,
+  ChatComposer,
   EditorAutoScroll,
   FlashTimeout,
   CommandPaletteNav,

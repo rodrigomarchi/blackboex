@@ -106,7 +106,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
            drawer_expanded: false,
            show_automation_drawer: false,
            schedules: [],
-           interface_form: nil,
+           interfaces: %{},
            project_path: flow_project_path(org, flow),
            show_executions_drawer: false,
            executions: [],
@@ -569,6 +569,10 @@ defmodule BlackboexWeb.FlowLive.Edit do
   def handle_event("toggle_tool_approval", %{"type" => type, "id" => id}, socket),
     do: change_field(socket, "tools", &EditHelpers.toggle_tool_approval(&1, type, id))
 
+  @impl true
+  def handle_event("toggle_tool_action", %{"id" => id, "value" => action}, socket),
+    do: change_field(socket, "tools", &EditHelpers.toggle_tool_action(&1, id, action))
+
   # ── Table node ───────────────────────────────────────────────────────────
 
   @impl true
@@ -791,7 +795,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
        show_automation_drawer: true,
        show_executions_drawer: false,
        schedules: FlowSchedules.list_for_flow(socket.assigns.flow.id),
-       interface_form: Interfaces.for_flow(socket.assigns.flow.id, "form")
+       interfaces: interfaces(socket.assigns.flow)
      )}
   end
 
@@ -800,9 +804,10 @@ defmodule BlackboexWeb.FlowLive.Edit do
     do: {:noreply, assign(socket, show_automation_drawer: false)}
 
   @impl true
-  def handle_event("create_form", _params, socket) do
-    {:ok, form} = Interfaces.create(socket.assigns.flow, "form")
-    {:noreply, push_navigate(socket, to: "#{socket.assigns.project_path}/forms/#{form.id}")}
+  def handle_event("create_interface", %{"kind" => kind}, socket) when kind in ~w(form chat) do
+    {:ok, interface} = Interfaces.create(socket.assigns.flow, kind)
+    path = "#{socket.assigns.project_path}/#{kind}s/#{interface.id}"
+    {:noreply, push_navigate(socket, to: path)}
   end
 
   @impl true
@@ -1038,6 +1043,9 @@ defmodule BlackboexWeb.FlowLive.Edit do
     do: assign(socket, tools: available_tools(socket.assigns.flow, socket.assigns.org_flows))
 
   defp load_choices(socket, _type), do: socket
+
+  defp interfaces(flow),
+    do: Map.new(~w(form chat), &{&1, Interfaces.for_flow(flow.id, &1)})
 
   # What an AI node of this flow can use: the tables, the other flows and the APIs that can run
   defp available_tools(flow, flows) do
@@ -1431,7 +1439,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
           show={@show_automation_drawer}
           flow={@flow}
           schedules={@schedules}
-          form={@interface_form}
+          interfaces={@interfaces}
           flows={@org_flows}
           project_path={@project_path}
         />

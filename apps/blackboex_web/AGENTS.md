@@ -16,7 +16,7 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 ### Public (no auth)
 - `GET /` → PageController.home
 - `GET /p/:org_slug/:project_slug/:api_slug` → PublicApiController.show_project (public API page)
-- `/f/:token` → `PublicLive.Form` (a form for people), `GET /f/:token/log-in` → `PublicFormController`
+- `/f/:token` → `PublicLive.Form` (a form for people), `/c/:token` → `PublicLive.Chat` (a chat); `GET /f/:token/log-in` and `/c/:token/log-in` → `PublicInterfaceController`
 - `GET /p/:org_slug/:api_slug` → PublicApiController.show (same page, legacy path)
 - `POST /webhooks/flows/:org_id/:project_id/:flow_slug` → FlowWebhookController.execute
 - `GET /webhooks/flows/:org_id/:project_id/:flow_slug/executions/:execution_id` → FlowWebhookController.show_execution
@@ -45,7 +45,7 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 - `/apis`, `/flows` → `ApiLive.Index`, `FlowLive.Index`
 - `/approvals` → `ApprovalLive.Index`: what flows ask people to decide
 - `/schedules` → `ScheduleLive.Index`; `/schedules/new?flow=&cron=`, `/schedules/:id/edit` → `ScheduleLive.Edit`
-- `/forms`, `/forms/new` → `FormLive.Index`; `/forms/:id` → `FormLive.Edit`; `/forms/:id/answers` → `FormLive.Answers`
+- `/forms`, `/forms/new`, `/chats`, `/chats/new` → `InterfaceLive.Index`; `/forms/:id`, `/chats/:id` → `InterfaceLive.Edit`; `/forms/:id/answers` → `InterfaceLive.Answers`; `/chats/:id/conversations` → `InterfaceLive.Conversations`
 - `/tables` → `TableLive.Index`; `/tables/new?from=`, `/tables/:id/columns` → `TableLive.Edit`; `/tables/:id` → `TableLive.Show`; `GET /tables/:id/export` → `TableController`
 - `/pages`, `/playgrounds` → `PageLive.Index`, `PlaygroundLive.Index` (redirect to an editor)
 - `/api-keys`, `/api-keys/:id` → `ProjectLive.ApiKeys`, `ProjectLive.ApiKeyShow`

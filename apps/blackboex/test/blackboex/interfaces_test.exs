@@ -159,7 +159,7 @@ defmodule Blackboex.InterfacesTest do
     end
   end
 
-  test "answer_counts/2 has the total and each day" do
+  test "use_counts/2 has the total and each day" do
     form = by_token(form_fixture())
     empty = form_fixture()
 
@@ -169,7 +169,7 @@ defmodule Blackboex.InterfacesTest do
       Repo.update!(Ecto.Changeset.change(FlowExecutions.get_execution(id), inserted_at: time))
     end
 
-    counts = Interfaces.answer_counts([form, empty], 4)
+    counts = Interfaces.use_counts([form, empty], 4)
     assert counts[form.id] == %{total: 4, days: [0, 1, 0, 2]}
     assert counts[empty.id] == %{total: 0, days: [0, 0, 0, 0]}
   end
@@ -181,8 +181,10 @@ defmodule Blackboex.InterfacesTest do
     end
 
     test "every one publishes and saves its answers in a table", ctx do
-      for starter <- Interfaces.starters() do
-        assert {:ok, form} = Interfaces.create_from_starter(ctx.project, ctx.user, starter.id)
+      for starter <- Interfaces.starters("form") do
+        assert {:ok, form} =
+                 Interfaces.create_from_starter(ctx.project, ctx.user, "form", starter.id)
+
         assert {:ok, form} = Interfaces.publish(form)
 
         values =
@@ -203,12 +205,12 @@ defmodule Blackboex.InterfacesTest do
       end
 
       counts = Tables.row_counts(ctx.project.id)
-      assert map_size(counts) == length(Interfaces.starters())
+      assert map_size(counts) == length(Interfaces.starters("form"))
       assert Enum.all?(counts, fn {_table, count} -> count == 1 end)
     end
 
     test "the approval changes the status of the request", ctx do
-      {:ok, form} = Interfaces.create_from_starter(ctx.project, ctx.user, "request")
+      {:ok, form} = Interfaces.create_from_starter(ctx.project, ctx.user, "form", "request")
       {:ok, form} = Interfaces.publish(form)
       values = %{"title" => "Chair", "kind" => "Purchase", "reason" => "Broken"}
 
@@ -225,14 +227,19 @@ defmodule Blackboex.InterfacesTest do
     end
 
     test "gives another name to a table that exists", ctx do
-      {:ok, _} = Interfaces.create_from_starter(ctx.project, ctx.user, "contact")
-      {:ok, _} = Interfaces.create_from_starter(ctx.project, ctx.user, "contact")
+      {:ok, _} = Interfaces.create_from_starter(ctx.project, ctx.user, "form", "contact")
+      {:ok, _} = Interfaces.create_from_starter(ctx.project, ctx.user, "form", "contact")
 
       assert ctx.project.id |> Tables.list() |> Enum.map(& &1.name) |> Enum.sort() ==
                ["Messages", "Messages 2"]
 
+      for form <- Interfaces.list(ctx.project.id, "form"),
+          do: assert([{%{name: "Messages" <> _}, 0}] = Interfaces.tables(form))
+
+      assert Interfaces.tables(form_fixture()) == []
+
       assert {:error, :not_found} =
-               Interfaces.create_from_starter(ctx.project, ctx.user, "nothing")
+               Interfaces.create_from_starter(ctx.project, ctx.user, "form", "nothing")
     end
   end
 end

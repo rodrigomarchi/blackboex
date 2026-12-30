@@ -471,10 +471,12 @@ end
 | `ApprovalLive.Index` | app | What flows ask people to decide, live, with their data and what was decided. | `note`, `decide` |
 | `ScheduleLive.Index` | app | Flows of a project that run by themselves: the next 24 hours, last runs, next run. Refreshes each 15 s. | `toggle`, `run_now`, `delete` |
 | `ScheduleLive.Edit` | app | Creates or changes a schedule by clicking, with a preview. | `cadence`, `cadence_cron`, `timezone`, `pick_flow`, `input`, `save` |
-| `FormLive.Index` | app | The forms of a project, with their answers of the last 14 days. `:new` has the starting points and the flows. | `start_from`, `search_flows`, `pick_flow`, `delete_form` |
-| `FormLive.Edit` | app | How a form looks, who opens it and what happens after, with a preview. `params` has what is not saved. | `validate`, `choose`, `save`, `publish`, `unpublish` |
-| `FormLive.Answers` | app | The answers as rows, and one in a drawer (`?answer=`). Refreshes each 10 s. | `close` |
+| `InterfaceLive.Index` | app | The forms (`/forms`) or the chats (`/chats`) of a project, with their use in the last 14 days. The live action says the kind, and `InterfaceLive.Helpers` has its words and icons. `:new_*` has the starting points and the flows. | `start_from`, `search_flows`, `pick_flow`, `delete` |
+| `InterfaceLive.Edit` | app | How a form or a chat looks, what it asks or says, its data and who opens it, with a preview. `params` has what is not saved. | `validate`, `choose`, `save`, `publish`, `unpublish` |
+| `InterfaceLive.Answers` | app | The answers of a form as rows, and one in a drawer (`?answer=`). Refreshes each 10 s. | `close` |
+| `InterfaceLive.Conversations` | app | The conversations of a chat, and one open at the side (`?conversation=`). Refreshes each 5 s. | |
 | `PublicLive.Form` | public | `/f/:token`: the form for people. `state` is `:open`, `:closed`, `:sent`, `:running`, `:waiting`, `:done`, `:failed`, `:log_in`, `:forbidden` or `:missing`. | `change`, `send`, `again` |
+| `PublicLive.Chat` | public | `/c/:token`: the chat for people. The browser keeps the id of the conversation (hook `ChatComposer`). Looks for the answer each second. `PublicLive.Access` says who can come in, here and in the form. | `send`, `retry`, `new`, `resume` |
 | `TableLive.Index` | app | The tables of a project, with their columns and how many rows each one has. Offers starting points when there is none (`TableLive.Starters`). | `delete_table` |
 | `TableLive.Edit` | app | Creates a table or changes its columns, with a preview. The columns live in `params` as a list, and each event changes that list. | `validate`, `add_column`, `remove_column`, `move_column`, `save` |
 | `TableLive.Show` | app | The rows: search, conditions, order, pages and a drawer (a row, a CSV file, how to use it). All of it is in the URL. Refreshes each 15 s. | `search`, `filter`, `add_filter`, `remove_filter`, `change_row`, `save_row`, `delete_row`, `import` |

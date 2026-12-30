@@ -113,6 +113,12 @@ Weak assertions to avoid:
   - [x] Somebody without an account sees what is wrong, answers, and answers again on a phone.
   - [x] The answer appears with what the flow did, and the row is in the table.
   - [x] A form that stopped does not take answers.
+- [x] `@feature:chats`
+  - [x] Create a chat from a starting point; it says that AI is missing until there is a provider.
+  - [x] Change how it starts with the preview, and publish it.
+  - [x] Somebody without an account talks with it, and goes on after a reload, on a phone.
+  - [x] The conversation appears with the steps of the flow, and the AI only reads the table.
+  - [x] A chat that stopped does not take messages.
 - [x] `@feature:tables`
   - [x] Create a table from a starting point, with one more column and the preview.
   - [x] Add a row by hand, with its errors, and import and export a CSV file.

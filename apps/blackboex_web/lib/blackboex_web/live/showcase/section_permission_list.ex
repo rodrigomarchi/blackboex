@@ -10,6 +10,7 @@ defmodule BlackboexWeb.Showcase.Sections.PermissionList do
     items={@tools}
     event="toggle_tool"
     option_event="toggle_tool_approval"
+    choice_event="toggle_tool_action"
     option_label="Ask a person first"
   >
     <:empty>There is nothing to allow yet.</:empty>
@@ -17,6 +18,21 @@ defmodule BlackboexWeb.Showcase.Sections.PermissionList do
   """
 
   @items [
+    %{
+      type: "table",
+      id: "0",
+      name: "Customers",
+      description: "Who buys, and how to reach them",
+      icon: "hero-table-cells",
+      color: "accent-teal",
+      checked: true,
+      option: false,
+      choices: [
+        %{value: "find", label: "Read", checked: true},
+        %{value: "insert", label: "Add", checked: true},
+        %{value: "delete", label: "Delete", checked: false}
+      ]
+    },
     %{
       type: "api",
       id: "1",
@@ -46,7 +62,7 @@ defmodule BlackboexWeb.Showcase.Sections.PermissionList do
     ~H"""
     <.section_header
       title="Permission List"
-      description="Things to allow. What is allowed has a second option, such as asking a person first."
+      description="Things to allow. What is allowed can say what exactly, and have a second option, such as asking a person first."
       module="BlackboexWeb.Components.Shared.PermissionList"
     />
     <div class="space-y-10">
@@ -55,6 +71,7 @@ defmodule BlackboexWeb.Showcase.Sections.PermissionList do
           items={@items}
           event="toggle_tool"
           option_event="toggle_tool_approval"
+          choice_event="toggle_tool_action"
           option_label="Ask a person first"
         >
           <:empty>There is nothing to allow yet.</:empty>

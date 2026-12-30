@@ -33,15 +33,16 @@ Checks `conn.assigns[:current_scope]`. If a logged-in user is present, redirects
 
 ---
 
-### `BlackboexWeb.PublicFormController`
+### `BlackboexWeb.PublicInterfaceController`
 
-**File:** `controllers/public_form_controller.ex`
+**File:** `controllers/public_interface_controller.ex`
 
 | Action | Method | Path | Auth |
 |--------|--------|------|------|
-| `log_in/2` | GET | `/f/:token/log-in` | None (public) |
+| `form/2` | GET | `/f/:token/log-in` | None (public) |
+| `chat/2` | GET | `/c/:token/log-in` | None (public) |
 
-Sends a person to log in, and back to the form after.
+Sends a person to log in, and back to the form or the chat after.
 
 ---
 

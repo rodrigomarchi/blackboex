@@ -8,7 +8,7 @@ defmodule Blackboex.Apis.DashboardQueries do
 
   alias Blackboex.AgentConversations.{AgentConversation, AgentRun}
   alias Blackboex.Apis.{Api, ApiKey, InvocationLog, MetricRollup}
-  alias Blackboex.FlowExecutions.FlowExecution
+  alias Blackboex.FlowExecutions.FlowExecutionQueries
   alias Blackboex.Flows.Flow
   alias Blackboex.LLM.Usage, as: LlmUsage
   alias Blackboex.Repo
@@ -317,11 +317,11 @@ defmodule Blackboex.Apis.DashboardQueries do
   end
 
   defp scoped_executions({:org, org_id}) do
-    from(e in FlowExecution, where: e.organization_id == ^org_id)
+    from(e in FlowExecutionQueries.runs(), where: e.organization_id == ^org_id)
   end
 
   defp scoped_executions({:project, project_id}) do
-    from(e in FlowExecution, where: e.project_id == ^project_id)
+    from(e in FlowExecutionQueries.runs(), where: e.project_id == ^project_id)
   end
 
   defp top_flows_for_scope(scope, start_dt) do
@@ -498,7 +498,7 @@ defmodule Blackboex.Apis.DashboardQueries do
     start_dt = DateTime.new!(start_date, ~T[00:00:00], "Etc/UTC")
 
     stats =
-      FlowExecution
+      FlowExecutionQueries.runs()
       |> where([e], e.organization_id == ^org_id and e.inserted_at >= ^start_dt)
       |> select([e], %{
         total: count(e.id),
@@ -516,7 +516,7 @@ defmodule Blackboex.Apis.DashboardQueries do
     series_data = flow_series_data(org_id, start_dt, group_by)
 
     top_flows =
-      FlowExecution
+      FlowExecutionQueries.runs()
       |> join(:inner, [e], f in Flow, on: e.flow_id == f.id)
       |> where([e], e.organization_id == ^org_id and e.inserted_at >= ^start_dt)
       |> group_by([e, f], [f.id, f.name])
@@ -640,7 +640,7 @@ defmodule Blackboex.Apis.DashboardQueries do
     start_dt = DateTime.new!(start_date, ~T[00:00:00], "Etc/UTC")
 
     status_dist =
-      FlowExecution
+      FlowExecutionQueries.runs()
       |> where([e], e.organization_id == ^org_id and e.inserted_at >= ^start_dt)
       |> select([e], %{
         pending: filter(count(e.id), e.status == "pending"),
@@ -652,7 +652,7 @@ defmodule Blackboex.Apis.DashboardQueries do
       |> Repo.one()
 
     longest_executions =
-      FlowExecution
+      FlowExecutionQueries.runs()
       |> join(:inner, [e], f in Flow, on: e.flow_id == f.id)
       |> where(
         [e],
@@ -669,7 +669,7 @@ defmodule Blackboex.Apis.DashboardQueries do
       |> Repo.all()
 
     recent_failures =
-      FlowExecution
+      FlowExecutionQueries.runs()
       |> join(:inner, [e], f in Flow, on: e.flow_id == f.id)
       |> where(
         [e],
@@ -837,7 +837,7 @@ defmodule Blackboex.Apis.DashboardQueries do
   # -- Flow series helpers --
 
   defp flow_series_data(org_id, start_dt, :hourly) do
-    FlowExecution
+    FlowExecutionQueries.runs()
     |> where([e], e.organization_id == ^org_id and e.inserted_at >= ^start_dt)
     |> group_by([e], fragment("EXTRACT(HOUR FROM ?)::integer", e.inserted_at))
     |> order_by([e], fragment("EXTRACT(HOUR FROM ?)::integer", e.inserted_at))
@@ -851,7 +851,7 @@ defmodule Blackboex.Apis.DashboardQueries do
   end
 
   defp flow_series_data(org_id, start_dt, :daily) do
-    FlowExecution
+    FlowExecutionQueries.runs()
     |> where([e], e.organization_id == ^org_id and e.inserted_at >= ^start_dt)
     |> group_by([e], fragment("?::date", e.inserted_at))
     |> order_by([e], fragment("?::date", e.inserted_at))

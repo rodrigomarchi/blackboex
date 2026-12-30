@@ -271,7 +271,8 @@ defmodule Blackboex.Samples.Workspace do
           flow
 
         %Flow{} = existing ->
-          {:ok, flow} = Flows.update_flow(existing, Map.put(attrs, :status, existing.status))
+          attrs = Map.put(attrs, :status, existing.status)
+          {:ok, flow} = Flows.update_flow(existing, attrs, %{origin: "sample"})
           flow
       end
 

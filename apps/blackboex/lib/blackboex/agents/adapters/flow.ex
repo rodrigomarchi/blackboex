@@ -28,10 +28,13 @@ defmodule Blackboex.Agents.Adapters.Flow do
 
   @behaviour Blackboex.Agents.Adapter
 
+  require Logger
+
   alias Blackboex.Agents.FenceStream
   alias Blackboex.Agents.PlanGenerator
   alias Blackboex.ArtifactProposals
   alias Blackboex.FlowAgent.DefinitionPipeline
+  alias Blackboex.FlowAgent.Fix
   alias Blackboex.Flows
   alias Blackboex.Flows.Flow
 
@@ -57,10 +60,15 @@ defmodule Blackboex.Agents.Adapters.Flow do
   def load_subject(run), do: Flows.get_flow(run.organization_id, run.subject_id)
 
   @impl true
-  def build_run_args(%Flow{} = flow, _message, _opts) do
+  def build_run_args(%Flow{} = flow, _message, opts) do
     run_type = if empty_definition?(flow.definition), do: :generate, else: :edit
     # definition_before is read fresh from the DB in run_pipeline/3.
-    %{run_type: run_type, input: %{}}
+    failed_id = opts[:failed_execution_id]
+
+    %{
+      run_type: run_type,
+      input: if(failed_id, do: %{"failed_execution_id" => failed_id}, else: %{})
+    }
   end
 
   @impl true
@@ -71,7 +79,9 @@ defmodule Blackboex.Agents.Adapters.Flow do
         nil -> %{}
       end
 
-    DefinitionPipeline.run(run.run_type, run.trigger_message, definition_before,
+    failed = Fix.failed_execution(run)
+
+    DefinitionPipeline.run(run.run_type, message(run, failed), definition_before,
       run_id: run.id,
       token_callback: token_sink,
       history: opts[:history] || [],
@@ -80,7 +90,21 @@ defmodule Blackboex.Agents.Adapters.Flow do
       user_id: run.user_id
     )
     |> normalize_result()
+    |> test_fix(failed)
   end
+
+  defp message(run, nil), do: run.trigger_message
+  defp message(run, failed), do: run.trigger_message <> "\n\n" <> Fix.prompt(failed)
+
+  # A proposal without a test is still useful: the review shows that nobody tested it
+  defp test_fix({:ok, %{kind: :edit, definition: definition}} = result, %{} = failed) do
+    with {:error, reason} <- Fix.test(failed, definition),
+         do: Logger.warning("Could not test the fix of #{failed.id}: #{inspect(reason)}")
+
+    result
+  end
+
+  defp test_fix(result, _failed), do: result
 
   # Explain results carry `:answer`; give the generic runtime a `:summary` too.
   defp normalize_result({:ok, %{kind: :explain, answer: answer} = result}) do

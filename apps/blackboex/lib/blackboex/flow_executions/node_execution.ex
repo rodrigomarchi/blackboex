@@ -4,6 +4,8 @@ defmodule Blackboex.FlowExecutions.NodeExecution do
 
   `output` is what the node returned: `"output"`, `"state"` and, for a condition, `"branch"`.
   An execution that stopped continues from it.
+
+  `reused`: the result is a copy from the execution that this one runs again.
   """
 
   use Ecto.Schema
@@ -21,6 +23,7 @@ defmodule Blackboex.FlowExecutions.NodeExecution do
     field :output, Blackboex.FlowExecutions.Json
     field :wait_event_type, :string
     field :error, :string
+    field :reused, :boolean, default: false
     field :started_at, :utc_datetime_usec
     field :finished_at, :utc_datetime_usec
     field :duration_ms, :integer

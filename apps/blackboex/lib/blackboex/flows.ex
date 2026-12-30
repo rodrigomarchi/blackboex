@@ -7,6 +7,7 @@ defmodule Blackboex.Flows do
 
   alias Blackboex.Flows.Flow
   alias Blackboex.Flows.FlowQueries
+  alias Blackboex.Flows.Versions
   alias Blackboex.Projects
   alias Blackboex.Repo
 
@@ -24,9 +25,7 @@ defmodule Blackboex.Flows do
       if org_id do
         create_flow_with_lock(attrs, org_id)
       else
-        %Flow{}
-        |> Flow.changeset(attrs)
-        |> Repo.insert()
+        insert_flow(attrs)
       end
     end
   end
@@ -65,11 +64,13 @@ defmodule Blackboex.Flows do
     organization_id |> FlowQueries.by_org_and_id(flow_id) |> Repo.one()
   end
 
-  @spec update_flow(Flow.t(), map()) :: {:ok, Flow.t()} | {:error, Ecto.Changeset.t()}
-  def update_flow(%Flow{} = flow, attrs) do
+  @doc "`meta` describes the new version, when `attrs` has another definition."
+  @spec update_flow(Flow.t(), map(), Versions.meta()) ::
+          {:ok, Flow.t()} | {:error, Ecto.Changeset.t()}
+  def update_flow(%Flow{} = flow, attrs, meta \\ %{}) do
     flow
     |> Flow.update_changeset(attrs)
-    |> Repo.update()
+    |> Versions.save(meta)
   end
 
   @doc """
@@ -102,29 +103,22 @@ defmodule Blackboex.Flows do
   def error_flow(%Flow{error_flow_id: nil}), do: nil
   def error_flow(%Flow{} = flow), do: get_flow(flow.organization_id, flow.error_flow_id)
 
-  @spec update_definition(Flow.t(), map()) :: {:ok, Flow.t()} | {:error, Ecto.Changeset.t()}
-  def update_definition(%Flow{} = flow, definition) do
+  @doc "Changes what the flow does. `meta` describes the new version: who and why."
+  @spec update_definition(Flow.t(), map(), Versions.meta()) ::
+          {:ok, Flow.t()} | {:error, Ecto.Changeset.t()}
+  def update_definition(%Flow{} = flow, definition, meta \\ %{}) do
     flow
     |> Flow.definition_changeset(%{definition: definition})
-    |> Repo.update()
+    |> Versions.save(meta)
   end
 
-  @doc """
-  Persists a definition produced by the Flow AI agent. Scoped variant of
-  `update_definition/2` that enforces organization ownership before touching
-  the row. Used by `Blackboex.Agents.Adapters.Flow.apply_result/2` after a
-  successful LLM run.
-  """
-  @spec record_ai_edit(Flow.t(), map(), map()) ::
-          {:ok, Flow.t()} | {:error, Ecto.Changeset.t() | :unauthorized}
-  def record_ai_edit(%Flow{} = flow, new_definition, %{organization: %{id: org_id}})
-      when is_map(new_definition) do
-    if flow.organization_id == org_id do
-      update_definition(flow, new_definition)
-    else
-      {:error, :unauthorized}
-    end
-  end
+  # ── Versions ───────────────────────────────────────────────
+
+  defdelegate list_versions(flow), to: Versions, as: :list
+  defdelegate get_version(flow, number), to: Versions, as: :get
+  defdelegate version_number(flow, definition), to: Versions, as: :number_of
+  defdelegate restore_version(flow, number, user_id), to: Versions, as: :restore
+  defdelegate changes(before, later), to: Blackboex.Flows.Changes, as: :between
 
   @spec delete_flow(Flow.t()) :: {:ok, Flow.t()} | {:error, Ecto.Changeset.t()}
   def delete_flow(%Flow{} = flow) do
@@ -215,30 +209,16 @@ defmodule Blackboex.Flows do
   # ── Private ────────────────────────────────────────────────
 
   defp create_flow_with_lock(attrs, org_id) do
-    Repo.transaction(fn ->
-      acquire_flow_creation_lock(org_id)
-      check_and_insert_flow(attrs, org_id)
+    Repo.transact(fn ->
+      lock_key = :erlang.phash2({"create_flow", org_id})
+      Repo.query!("SELECT pg_advisory_xact_lock($1)", [lock_key])
+      insert_flow(attrs)
     end)
-    |> case do
-      {:ok, flow} -> {:ok, flow}
-      {:error, %Ecto.Changeset{} = changeset} -> {:error, changeset}
-    end
-  rescue
-    e in Ecto.InvalidChangesetError -> {:error, e.changeset}
   end
 
-  defp acquire_flow_creation_lock(org_id) do
-    lock_key = :erlang.phash2({"create_flow", org_id})
-    Repo.query!("SELECT pg_advisory_xact_lock($1)", [lock_key])
-  end
-
-  defp check_and_insert_flow(attrs, _org_id) do
-    insert_flow!(attrs)
-  end
-
-  defp insert_flow!(attrs) do
+  defp insert_flow(attrs) do
     %Flow{}
     |> Flow.changeset(attrs)
-    |> Repo.insert!()
+    |> Versions.save(%{origin: "created", user_id: attrs[:user_id] || attrs["user_id"]})
   end
 end

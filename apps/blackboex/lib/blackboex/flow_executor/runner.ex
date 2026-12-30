@@ -9,7 +9,10 @@ defmodule Blackboex.FlowExecutor.Runner do
   A node that is already saved does not run again: its saved output is used. That is the only
   way an execution continues, after an event and after a deploy.
 
-  When a node fails, no other node starts. The nodes that completed are undone, last first.
+  When a node fails, no other node starts. The nodes that completed are undone, last first. A
+  result of another execution (`reused`) is never undone, and a test undoes nothing.
+
+  With `:only` in the context, that node runs and no other.
   """
 
   alias Blackboex.FlowExecutions
@@ -40,6 +43,7 @@ defmodule Blackboex.FlowExecutor.Runner do
       do: {:error, "flow exceeds maximum of #{@max_nodes} nodes or #{@max_edges} edges"}
 
   def run(%ParsedFlow{} = flow, input, saved, context) do
+    flow = only(flow, context[:only])
     # Linked to this process: if it dies, the nodes stop too
     {:ok, tasks} = Task.Supervisor.start_link()
 
@@ -47,7 +51,7 @@ defmodule Blackboex.FlowExecutor.Runner do
       restore(saved, %__MODULE__{
         flow: flow,
         nodes: Map.new(flow.nodes, &{&1.id, &1}),
-        children: Enum.group_by(flow.edges, & &1.source),
+        children: if(context[:only], do: %{}, else: Enum.group_by(flow.edges, & &1.source)),
         parents: Map.new(flow.edges, &{&1.target, &1.source}),
         input: input,
         context: context,
@@ -55,10 +59,13 @@ defmodule Blackboex.FlowExecutor.Runner do
         renewed_at: now()
       })
 
-    result = run |> visit(flow.start_node.id) |> await() |> conclude()
+    result = run |> visit(context[:only] || flow.start_node.id) |> await() |> conclude()
     Supervisor.stop(tasks)
     result
   end
+
+  defp only(flow, nil), do: flow
+  defp only(flow, id), do: %{flow | end_node_ids: [id]}
 
   # ── Continue from what is saved ──────────────────────────────
 
@@ -71,6 +78,9 @@ defmodule Blackboex.FlowExecutor.Runner do
   defp earlier?(nil, _other), do: false
   defp earlier?(_one, nil), do: true
   defp earlier?(one, other), do: DateTime.compare(one, other) != :gt
+
+  defp restore_node(%{status: "completed", reused: true} = saved, run),
+    do: put_in(run.results[saved.node_id], saved.output)
 
   defp restore_node(%{status: "completed"} = saved, run),
     do: put_result(run, saved.node_id, saved.output)
@@ -201,7 +211,7 @@ defmodule Blackboex.FlowExecutor.Runner do
   defp conclude(%{error: nil, waiting: waiting}), do: {:halted, waiting}
 
   defp conclude(%{error: error} = run) do
-    _undone = Enum.reduce(run.completed, run, &undo/2)
+    _undone = if run.context[:undo], do: Enum.reduce(run.completed, run, &undo/2)
     {:error, error}
   end
 

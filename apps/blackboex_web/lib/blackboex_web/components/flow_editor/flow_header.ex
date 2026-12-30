@@ -112,6 +112,14 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
         <.button
           variant="outline"
           size="sm"
+          phx-click="open_versions"
+          data-testid="flow-action-versions"
+        >
+          <.icon name="hero-square-3-stack-3d" class="mr-1.5 size-4 text-accent-amber" /> Versions
+        </.button>
+        <.button
+          variant="outline"
+          size="sm"
           phx-click="open_run_drawer"
           data-testid="flow-action-run"
         >

@@ -12,7 +12,8 @@ flow-specific code is the adapter + the reused definition pipeline.
 | Module | Role |
 |--------|------|
 | `Blackboex.FlowAgent` | Facade — `start/3` delegates to `Blackboex.Agents.Engine.start/5` with the `Blackboex.Agents.Adapters.Flow` adapter. |
-| `Blackboex.Agents.Adapters.Flow` | The single flow-specific seam (`@behaviour Blackboex.Agents.Adapter`). subject_type `:flow`, 3-min timeout, authorize = org-ownership **+ definition-size pre-flight** (`:definition_too_large`/`:definition_invalid`), `load_subject` via `Flows.get_flow/2`, `build_run_args` (generate/edit; empty `input`), `run_pipeline` (reads the definition **fresh** → `DefinitionPipeline.run` → normalizes explain to carry `:summary`), `apply_result` (edit → `Flows.record_ai_edit`; explain → no-op), and the `:definition`/`:explain` streaming `parse_stream_chunk/2`. |
+| `Blackboex.Agents.Adapters.Flow` | The single flow-specific seam (`@behaviour Blackboex.Agents.Adapter`). subject_type `:flow`, 3-min timeout, authorize = org-ownership **+ definition-size pre-flight** (`:definition_too_large`/`:definition_invalid`), `load_subject` via `Flows.get_flow/2`, `build_run_args` (generate/edit; empty `input`), `run_pipeline` (reads the definition **fresh** → `DefinitionPipeline.run` → normalizes explain to carry `:summary`), `apply_result` (an edit becomes a proposal; explain → no-op), and the `:definition`/`:explain` streaming `parse_stream_chunk/2`. |
+| `FlowAgent.Fix` | "Fix with AI": the prompt with what failed, the test of the proposal and its verdict. |
 | `FlowAgent.DefinitionPipeline` | Single guarded LLM call. Builds prompts, streams tokens (sink from `Agents.StreamManager`), classifies the response via `DefinitionParser`, runs `AutoLayout`, validates via `BlackboexFlow`. Returns `%{kind: :edit, definition, summary, ...}` or `%{kind: :explain, answer, ...}`. |
 | `FlowAgent.DefinitionParser` | Classifies an LLM response: `~~~json` fence → `{:edit, definition, summary}`; bare prose → `{:explain, answer}`. |
 | `FlowAgent.AutoLayout` | BFS auto-placement of node positions for generated/edited definitions. |
@@ -31,7 +32,7 @@ prose is an **explain**.
 |---|---|---|
 | pipeline result | `%{kind: :edit, definition, summary, ...}` | `%{kind: :explain, answer, ...}` |
 | adapter normalization | (already has `:summary`) | adds `summary: answer` |
-| `apply_result/2` | `Flows.record_ai_edit/3` | no-op (`{:ok, :no_artifact}`) |
+| `apply_result/2` | `Flows.update_definition/3` with the origin `ai`, when a person accepts the proposal | no-op (`{:ok, :no_artifact}`) |
 | unified `output` jsonb | `%{kind: :edit, definition}` | `%{kind: :explain, answer}` |
 | `:agent_run_completed` result | carries `definition` → LiveView reloads canvas | carries `answer` → LiveView shows message, no reload |
 | stream deltas | `kind: :definition` | `kind: :explain` |
@@ -41,8 +42,23 @@ prose is an **explain**.
 | Function | Signature | Returns | Description |
 |----------|-----------|---------|-------------|
 | `start/3` | `(Flow.t(), scope(), term()) :: {:ok, Oban.Job.t()} \| {:error, :invalid_message \| :empty_message \| :message_too_long \| :unauthorized \| :agent_busy \| :definition_too_large \| :definition_invalid \| term()}` | Enqueued Oban job or stable error | Delegates to `Agents.Engine`; the adapter authorizes (org + size), picks run type, enqueues `Agents.KickoffWorker` on `:agents`. |
+| `fix/2` | `(FlowExecution.t(), scope()) :: {:ok, Oban.Job.t()} \| {:error, term()}` | Enqueued job | Asks for a fix of the flow of an execution that failed |
+| `fix_message/1` | `(FlowExecution.t()) :: String.t()` | The request, as the chat shows it | |
+| `test_fix/2` | `(FlowExecution.t(), definition) :: {:ok, FlowExecution.t()} \| {:error, term()}` | The test | Runs it with the input that failed |
+| `review_fix/1` | `(ArtifactProposal.t()) :: Fix.review() \| nil` | What failed, the test and the verdict | `nil` when the proposal is not a fix |
 
 `scope` is `%{user: %{id: term()}, organization: %{id: term()}}`.
+
+## Fix with AI
+
+A fix is a run of this agent with `"failed_execution_id"` in its `input`. The model gets the error,
+the input and what each step did, as untrusted data. When it proposes a change, the adapter tests it
+at once with the input that failed (`FlowExecutor.test_fix/2`), and the editor opens the review.
+
+- A person always approves. Nothing is applied by itself.
+- The test never repeats a call to the outside. A person can allow one: `FlowExecutor.allow_call/2`.
+- The test is found by its definition, so a proposal that a person changes is "not tested".
+- When the problem is outside the flow, the model explains it and proposes nothing.
 
 ## PubSub
 
@@ -63,6 +79,7 @@ One topic, `Topics.subject_topic(:flow, flow_id)`, with the messages of `Blackbo
 
 - `Blackboex.Agents.Adapters.FlowTest` — the pure streaming fence parser (definition + explain).
 - `Blackboex.FlowAgentIntegrationTest` (`@moduletag :integration`) — end-to-end on the unified runtime (start/3, edit happy path, explain answer-only path, failure, cancellation) with a `Mox`-stubbed `Blackboex.LLM.ClientMock`.
+- `Blackboex.FlowAgent.FixTest` — the prompt, the test and the verdicts of a fix.
 - `BlackboexWeb.FlowLive.ChatTest` — LiveView-level chat behavior.
 - `FlowAgent.{AutoLayout,DefinitionParser,DefinitionPipeline,Prompts}Test` — reused pipeline units.
 

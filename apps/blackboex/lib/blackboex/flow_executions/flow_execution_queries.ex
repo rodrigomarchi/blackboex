@@ -9,11 +9,41 @@ defmodule Blackboex.FlowExecutions.FlowExecutionQueries do
   alias Blackboex.FlowExecutions.NodeExecution
   alias Blackboex.FlowExecutions.NodeStep
 
+  @doc "Executions that did the work of a flow, without the tests."
+  @spec runs() :: Ecto.Query.t()
+  def runs, do: from(e in FlowExecution, where: e.kind == "run")
+
   @spec list_for_flow(Ecto.UUID.t()) :: Ecto.Query.t()
   def list_for_flow(flow_id) do
-    FlowExecution
+    runs()
     |> where([e], e.flow_id == ^flow_id)
     |> order_by([e], desc: e.inserted_at)
+  end
+
+  @doc "The last executions that ended and have the result of a node, or any when it is `nil`."
+  @spec with_result_of(Ecto.UUID.t(), String.t() | nil, pos_integer()) :: Ecto.Query.t()
+  def with_result_of(flow_id, node_id, limit) do
+    query =
+      from e in list_for_flow(flow_id),
+        where: e.status in ["completed", "failed"],
+        limit: ^limit
+
+    if node_id do
+      from e in query,
+        join: n in NodeExecution,
+        on: n.flow_execution_id == e.id and n.node_id == ^node_id and n.status == "completed"
+    else
+      query
+    end
+  end
+
+  @doc "The tests of a definition as the fix of an execution, the last one first."
+  @spec fix_tests(Ecto.UUID.t(), map()) :: Ecto.Query.t()
+  def fix_tests(source_id, definition) do
+    from e in FlowExecution,
+      where: e.kind == "fix" and e.source_execution_id == ^source_id,
+      where: e.definition == ^definition,
+      order_by: [desc: e.inserted_at]
   end
 
   @spec by_id(Ecto.UUID.t()) :: Ecto.Query.t()

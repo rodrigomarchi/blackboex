@@ -7,12 +7,14 @@ Facade: `Blackboex.Flows` (`flows.ex`). All web/worker code calls through this f
 | Module | Purpose | File |
 |--------|---------|------|
 | `Flows.Flow` | Ecto schema — name, slug, description, status, definition (JSONB) | `flows/flow.ex` |
+| `Flows.FlowVersion` | The flow after each change: `number`, `definition`, `origin` (`created`, `edited`, `ai`, `restored`, `sample`), `summary`, `created_by_id` | `flows/flow_version.ex` |
 
 ## Query Modules
 
 | Module | Scope | File |
 |--------|-------|------|
 | `Flows.FlowQueries` | Flow record lookups, list, search | `flows/flow_queries.ex` |
+| `Flows.VersionQueries` | Versions of a flow | `flows/version_queries.ex` |
 
 **Rule:** All `Ecto.Query` composition lives in `*Queries` modules. No Repo calls inside queries.
 
@@ -30,9 +32,13 @@ Facade: `Blackboex.Flows` (`flows.ex`). All web/worker code calls through this f
 | `get_flow(org_id, flow_id)` | Get by org + id (IDOR-safe) |
 | `get_for_org(org_id, flow_id)` | Org-scoped fetch by id; returns `nil` when not found or cross-org |
 | `get_flow_by_public_ref(org_id, project_id, slug)` | Resolves the canonical public webhook reference |
-| `update_flow(flow, attrs)` | Update name/description/status |
+| `update_flow(flow, attrs, meta \\ %{})` | Update name/description/status. A new definition makes a version |
 | `move_flow(flow, new_project_id)` | Move flow to a different project within the same org; validates org membership via `ensure_project_in_org`; returns `{:error, :forbidden}` on cross-org attempt |
-| `update_definition(flow, definition)` | Save Drawflow graph JSON |
+| `update_definition(flow, definition, meta \\ %{})` | Save the graph. `meta` says who and why: `:origin`, `:summary`, `:user_id` |
+| `list_versions(flow)`, `get_version(flow, number)` | The versions, the last one first |
+| `version_number(flow, definition)` | The version with that definition, or `nil` |
+| `restore_version(flow, number, user_id)` | Goes back. It makes a new version, so nothing is lost |
+| `changes(before, later)` | What is different between two definitions (`Flows.Changes`): `steps`, `connections`, `moved` |
 | `delete_flow(flow)` | Delete flow |
 
 ## Status Machine
@@ -41,6 +47,7 @@ Facade: `Blackboex.Flows` (`flows.ex`). All web/worker code calls through this f
 
 ## Key Invariants
 
+- **Every change of the definition is a version**: `Flows.Versions.save/2` writes the flow and the version in one transaction. Nothing else may write `definition`
 - **Organization scoping**: Always use `org_id` in lookups — never expose cross-org data
 - **Slug uniqueness**: Per project, auto-generated from name
 - **Definition as opaque JSONB**: Server does not validate Drawflow internal structure

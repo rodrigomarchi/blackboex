@@ -1,7 +1,7 @@
 # Blackboex and n8n: analysis and product direction
 
 > **Date:** 2026-12-29.
-> **Status:** the first two deliveries are done (see "Deliveries"). The rest is a proposal.
+> **Status:** the first three deliveries are done (see "Deliveries"). The rest is a proposal.
 > **Sources:** the Blackboex column comes from reading the code. The n8n one mixes documentation,
 > searches and general knowledge. Check the n8n facts before publishing any comparison.
 
@@ -10,7 +10,7 @@
 Blackboex already has the base of an automation platform. It is ahead of n8n in turning text into
 an API, in how many kinds of things its AI builds, and in the license. It already runs automations
 without anybody watching, with AI agents that use the APIs and flows of the project and ask a person when
-it matters. It still needs better debugging.
+it matters.
 
 Proposed positioning:
 
@@ -29,14 +29,14 @@ integration is a set of nodes.
 
 | Area | Blackboex today | n8n | Ahead |
 |---|---|---|---|
-| Visual editor | Drag and drop, 13 node types, with sub-flow, for-each and condition | More mature: pinned data, running one node, dragging fields | n8n |
+| Visual editor | Drag and drop, 13 node types, with sub-flow, for-each and condition | More mature: pinned data, dragging fields | n8n |
 | Triggers | Webhook, manual and schedules with a time zone | Cron, webhook, form, chat, email | n8n |
 | Code | Elixir in a sandbox | JavaScript and Python | n8n, by audience |
 | AI that builds | Flows, APIs, pages and playgrounds, with a plan to approve | Workflows | **Blackboex** |
 | AI inside a flow | Agent with APIs and flows as tools, answers with fields, and approval of each tool | Agent with tools, memory, RAG and MCP | n8n, by memory, RAG and MCP |
 | Creating APIs | Text becomes an API with tests, OpenAPI, versions, keys and metrics | Webhook with a response | **Blackboex** |
 | Data | State while a flow runs | Internal tables, files and binaries | n8n |
-| Operation | History of each node, error flow, continues after a deploy | Also runs again and has versions | n8n |
+| Operation | History of each node, error flow, continues after a deploy, runs again, versions, fix with AI | Also runs again and has versions | **Blackboex** |
 | Templates | 28 of flows and 19 of APIs | Thousands, from the community | n8n |
 | Pages and playgrounds | Part of the project | No direct equivalent | **Blackboex** |
 | Teams | Organizations, projects and roles, all free | More features, but SSO and environments are paid | Tie |
@@ -57,7 +57,7 @@ integration is a set of nodes.
 | 1 | Flows that run by themselves (**done**) | Schedules, error flow, retry in HTTP, waits of days, continuing after a deploy |
 | 2 | Agents inside a flow (**done**) | An AI node with tools, structured output, human approval |
 | 3 | Everything becomes a tool | Each API and flow is a tool of the agents (**done**), and is exposed over MCP |
-| 4 | Debug and evolve | Run one node, run again from a point, compare versions, "fix with AI" |
+| 4 | Debug and evolve (**done**) | Run one node, run again from a point, compare versions, "fix with AI" |
 | 5 | Data | Tables in each project, used by flows, APIs and agents; files |
 | 6 | Interfaces for people | Forms, chat and approval pages that can be published |
 
@@ -95,23 +95,33 @@ Only the nodes that reach the network retry: for the others, trying again gives 
 Each step of the AI is saved when it happens and appears in the history, with its cost. There is no
 notice by email yet when something waits: people see it in the product.
 
+**3. Debug and repair (2026-12-29).** From an execution that failed to a flow that works, without
+leaving the editor:
+
+- **Run again:** continues from the failure, or from any step, with the flow as it is saved now.
+  What did not change keeps its result. The plan says before what runs and what calls the outside.
+- **Test one step:** with the data it received in a past execution, saved or not.
+- **Versions:** each change is a version, with who made it. They can be compared and restored.
+- **Fix with AI:** the AI reads the error and the data, proposes a change and tests it with the
+  input that failed. The test uses the saved answers, so it repeats nothing outside; when there is
+  no answer, it asks first. A person always approves.
+
 ## Proposed order
 
 1. ~~**Run for real:** schedules, retry and error flow.~~ Done.
 2. ~~**Agents:** an AI node with APIs and flows as tools, and approval by people.~~ Done.
-3. **Repair:** running again, versions and "fix with AI".
+3. ~~**Repair:** running again, versions and "fix with AI".~~ Done.
 4. **Whole system:** tables, forms and chat.
 
 ## Open questions
 
 - Which secrets can code read, and how do we keep them out of the history?
 - Would the language of simple expressions be a subset of Elixir, or our own?
-- Does "fix with AI" always ask for approval, or can it act alone in some cases?
 - Do the tables of a project live in JSONB or in real Postgres tables?
 
 ## Next step
 
-Design the third delivery: running again from a point, comparing versions and "fix with AI".
+Choose the next delivery: MCP (each API and flow as a tool of other AIs), or tables and forms.
 
 ## n8n references
 

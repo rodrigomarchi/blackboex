@@ -10,6 +10,8 @@ defmodule BlackboexWeb.Components.FlowEditor.PropertiesDrawer do
   import BlackboexWeb.Components.Shared.CodeEditorField
   import BlackboexWeb.Components.Shared.Drawer
 
+  alias BlackboexWeb.FlowLive.Debug
+
   attr :node, :map, default: nil
   attr :tab, :string, default: "settings"
   attr :expanded, :boolean, default: false
@@ -82,6 +84,17 @@ defmodule BlackboexWeb.Components.FlowEditor.PropertiesDrawer do
         tools={@tools}
         integrations_url={@integrations_url}
       />
+      <div :if={Debug.testable?(@node.type)} class="border-t pt-4">
+        <.button
+          variant="outline"
+          size="sm"
+          class="w-full"
+          phx-click="open_step_test"
+          data-testid="flow-open-step-test"
+        >
+          <.icon name="hero-beaker" class="mr-1.5 size-4 text-accent-teal" /> Test this step
+        </.button>
+      </div>
     </.drawer>
     """
   end

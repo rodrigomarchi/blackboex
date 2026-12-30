@@ -202,7 +202,7 @@ defmodule Blackboex.ArtifactProposals.Proposals do
     end
   end
 
-  defp apply_pending_proposal(%ArtifactProposal{subject_type: :flow} = proposal, _opts) do
+  defp apply_pending_proposal(%ArtifactProposal{subject_type: :flow} = proposal, opts) do
     definition = payload_value(proposal, "definition")
 
     case Flows.get_flow(proposal.organization_id, proposal.flow_id) do
@@ -210,8 +210,10 @@ defmodule Blackboex.ArtifactProposals.Proposals do
         {:error, :not_found}
 
       %Flow{} = flow ->
-        case Flows.record_ai_edit(flow, definition, %{
-               organization: %{id: proposal.organization_id}
+        case Flows.update_definition(flow, definition, %{
+               origin: "ai",
+               summary: proposal.summary,
+               user_id: resolved_by_id(proposal, opts)
              }) do
           {:ok, updated} -> {:ok, %{flow: updated}}
           {:error, reason} -> {:error, reason}

@@ -9,10 +9,14 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
 
   import BlackboexWeb.Components.Badge
   import BlackboexWeb.Components.FlowEditor.AiSteps
+  import BlackboexWeb.Components.FlowEditor.RepairPanel
+  import BlackboexWeb.Components.FlowEditor.StepList, only: [step_icon: 1]
   import BlackboexWeb.Components.Shared.CodeEditorField
   import BlackboexWeb.Components.Shared.Drawer
   import BlackboexWeb.Components.StatusHelpers
   import BlackboexWeb.FlowLive.ExecutionHelpers
+
+  alias BlackboexWeb.FlowLive.Debug
 
   attr :show, :boolean, default: false
   attr :executions, :list, default: []
@@ -21,6 +25,10 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
   attr :expanded, :boolean, default: false
   attr :node_names, :map, default: %{}
   attr :project_path, :string, required: true
+  attr :version, :integer, default: nil, doc: "the version of the flow that the execution used"
+  attr :rerun, :map, default: nil
+  attr :running, :boolean, default: false
+  attr :configure_url, :string, default: nil
 
   @spec executions_drawer(map()) :: Phoenix.LiveView.Rendered.t()
   def executions_drawer(%{show: false} = assigns) do
@@ -52,6 +60,10 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
           expanded_node={@expanded_exec_node}
           node_names={@node_names}
           project_path={@project_path}
+          version={@version}
+          rerun={@rerun}
+          running={@running}
+          configure_url={@configure_url}
         />
       <% else %>
         <.execution_list executions={@executions} />
@@ -72,7 +84,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
       </div>
       <div class="space-y-1">
         <p class="text-sm font-medium text-muted-foreground">No executions yet</p>
-        <p class="text-xs text-muted-foreground/70">Trigger the flow via webhook to see history</p>
+        <p class="text-xs text-muted-foreground/70">Run the flow to see its history here</p>
       </div>
     </div>
     """
@@ -109,6 +121,9 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
               · <.icon name="hero-arrow-uturn-right-micro" class="size-3 text-accent-red" />
               Another flow failed
             </span>
+            <span :if={exec.source_execution_id} class="inline-flex items-center gap-1">
+              · <.icon name="hero-arrow-path-micro" class="size-3 text-accent-emerald" /> Run again
+            </span>
           </div>
         </div>
         <span class="text-xs font-mono text-muted-foreground shrink-0">
@@ -126,6 +141,10 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
   attr :expanded_node, :string, default: nil
   attr :node_names, :map, default: %{}
   attr :project_path, :string, required: true
+  attr :version, :integer, required: true
+  attr :rerun, :map, required: true
+  attr :running, :boolean, required: true
+  attr :configure_url, :string, required: true
 
   defp execution_detail(assigns) do
     assigns = assign(assigns, :asks, Enum.count(asks(assigns.execution)))
@@ -148,7 +167,34 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
         <span class="text-2xs text-muted-foreground/70">
           {format_time(@execution.inserted_at)}
         </span>
+        <span
+          :if={@version}
+          class="inline-flex items-center gap-1 text-2xs text-muted-foreground"
+          title="The version of the flow that ran"
+          data-role="execution-version"
+        >
+          <.icon name="hero-square-3-stack-3d-micro" class="size-3 text-accent-amber" />
+          Version {@version}
+        </span>
       </div>
+
+      <.link
+        :if={@execution.source_execution_id}
+        patch={"#{@project_path}/flows/#{@execution.flow_id}/edit?execution=#{@execution.source_execution_id}"}
+        class="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+        data-role="execution-source"
+      >
+        <.icon name="hero-arrow-path-micro" class="size-3 text-accent-emerald" />
+        Runs again the execution
+        <span class="font-mono">{short_id(@execution.source_execution_id)}</span>
+      </.link>
+
+      <.repair_panel
+        execution={@execution}
+        rerun={@rerun}
+        running={@running}
+        configure_url={@configure_url}
+      />
 
       <.link
         :if={@asks > 0}
@@ -160,18 +206,6 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
         <span class="flex-1">Waits for a person to decide</span>
         <.icon name="hero-arrow-right-mini" class="size-4 text-accent-sky" />
       </.link>
-
-      <div :if={@execution.error} data-testid="flow-execution-error">
-        <div class="flex items-center gap-1 mb-1.5">
-          <.icon name="hero-exclamation-circle-mini" class="size-3 text-destructive" />
-          <span class="text-2xs font-medium text-muted-foreground uppercase tracking-wide">
-            Error
-          </span>
-        </div>
-        <div class="rounded border border-destructive/20 bg-destructive/10 px-2.5 py-2 text-xs text-destructive-foreground">
-          {@execution.error}
-        </div>
-      </div>
 
       <%!-- Input --%>
       <div>
@@ -215,7 +249,6 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
         </div>
         <div class="rounded-lg border divide-y overflow-hidden">
           <div :for={ne <- @execution.node_executions}>
-            <% meta = node_icon(ne.node_type) %>
             <button
               type="button"
               data-testid="flow-execution-node-row"
@@ -226,14 +259,16 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
               phx-click="toggle_exec_node"
               phx-value-node-id={ne.node_id}
             >
-              <div
-                class="flex size-5 shrink-0 items-center justify-center rounded"
-                style={"background: #{meta.color}20; color: #{meta.color};"}
-              >
-                <.icon name={meta.icon} class="size-3" />
-              </div>
+              <.step_icon type={ne.node_type} class={ne.reused && "opacity-50"} />
               <span class="flex-1 text-xs font-medium truncate">
                 {Map.get(@node_names, ne.node_id, ne.node_id)}
+              </span>
+              <span
+                :if={ne.reused}
+                class="flex shrink-0 items-center gap-1 text-2xs text-muted-foreground"
+                data-role="reused"
+              >
+                <.icon name="hero-archive-box-micro" class="size-3" /> Saved
               </span>
               <div class={"size-1.5 rounded-full shrink-0 #{execution_status_dot(ne.status)}"} />
               <span class="text-2xs font-mono text-muted-foreground w-10 text-right shrink-0">
@@ -271,6 +306,31 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
               <div class="flex gap-3 text-2xs text-muted-foreground/70">
                 <span :if={ne.started_at}>Started: {format_time(ne.started_at)}</span>
                 <span :if={ne.finished_at}>Finished: {format_time(ne.finished_at)}</span>
+              </div>
+              <div
+                :if={@execution.status in ~w(completed failed) and ne.status != "skipped"}
+                class="flex flex-wrap gap-2 pt-1"
+              >
+                <.button
+                  variant="outline"
+                  size="compact"
+                  phx-click="plan_run_again"
+                  phx-value-node-id={ne.node_id}
+                  data-role="run-again-from"
+                >
+                  <.icon name="hero-arrow-path" class="mr-1.5 size-3.5 text-accent-emerald" />
+                  Run again from here
+                </.button>
+                <.button
+                  :if={Debug.testable?(ne.node_type)}
+                  variant="outline"
+                  size="compact"
+                  phx-click="test_step_of_execution"
+                  phx-value-node-id={ne.node_id}
+                  data-role="test-step"
+                >
+                  <.icon name="hero-beaker" class="mr-1.5 size-3.5 text-accent-teal" /> Test this step
+                </.button>
               </div>
             </div>
           </div>

@@ -73,6 +73,16 @@ Except `ConfirmDialog` and `PlanReview`, the hooks in this directory are registe
 
 ---
 
+### `FlowLive.Debug` (`live/flow_live/debug.ex`)
+
+**Purpose:** The part of the flow editor that finds and repairs problems: running an execution again, testing one step, the versions and the review of a proposal. Events that are not its own go on to `FlowLive.Edit`.
+
+**Sets assigns:** `rerun`, `step_test`, `versions`, `selected_version`, `review`, `debug_task`, `debug_expanded`, `open_step`.
+
+**Use when:** Only in `FlowLive.Edit`: `on_mount BlackboexWeb.FlowLive.Debug`. The hooks of the router run first, so `AuthorizeEvents` checks its events.
+
+---
+
 ### `ConfirmDialog` (`hooks/confirm_dialog.ex`)
 
 **Purpose:** Asks before an action runs. Handles `request_confirm` and `dismiss_confirm`, and closes the dialog when the confirmed event arrives.

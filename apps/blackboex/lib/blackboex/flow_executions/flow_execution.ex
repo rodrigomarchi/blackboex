@@ -7,6 +7,11 @@ defmodule Blackboex.FlowExecutions.FlowExecution do
   - `recoveries` counts the times that process died and another one had to continue.
   - `schedule_id` is the schedule that started it.
   - `failed_execution_id` is the execution whose failure started this one.
+  - `kind`: a `run` does the work of the flow. A `node` is the test of one node, and a `fix`
+    the test of a definition that is not saved. They are not part of the history of the flow.
+  - `source_execution_id` is the execution whose data this one uses, and `target_node_id` the
+    node it runs again from, or the only one it tests.
+  - `allowed_nodes`: nodes that can call the outside in the test of a fix.
   - `parent_execution_id` and `parent_node_id` are the sub-flow node that started it.
   """
 
@@ -15,6 +20,7 @@ defmodule Blackboex.FlowExecutions.FlowExecution do
 
   @type t :: %__MODULE__{}
   @valid_statuses ~w(pending running completed failed halted)
+  @kinds ~w(run node fix)
 
   @primary_key {:id, :binary_id, autogenerate: true}
   @foreign_key_type :binary_id
@@ -27,6 +33,9 @@ defmodule Blackboex.FlowExecutions.FlowExecution do
     field :definition, :map, load_in_query: false
     field :lease_until, :utc_datetime_usec
     field :recoveries, :integer, default: 0
+    field :kind, :string, default: "run"
+    field :target_node_id, :string
+    field :allowed_nodes, {:array, :string}, default: []
     field :parent_node_id, :string
     field :wait_event_type, :string
     field :started_at, :utc_datetime_usec
@@ -38,6 +47,7 @@ defmodule Blackboex.FlowExecutions.FlowExecution do
     belongs_to :project, Blackboex.Projects.Project
     belongs_to :parent_execution, __MODULE__
     belongs_to :failed_execution, __MODULE__
+    belongs_to :source_execution, __MODULE__
     belongs_to :schedule, Blackboex.FlowSchedules.FlowSchedule
 
     has_many :node_executions, Blackboex.FlowExecutions.NodeExecution
@@ -61,6 +71,9 @@ defmodule Blackboex.FlowExecutions.FlowExecution do
       :parent_execution_id,
       :parent_node_id,
       :failed_execution_id,
+      :kind,
+      :source_execution_id,
+      :target_node_id,
       :schedule_id,
       :wait_event_type,
       :started_at,
@@ -69,6 +82,7 @@ defmodule Blackboex.FlowExecutions.FlowExecution do
     ])
     |> validate_required([:flow_id, :organization_id, :project_id, :status])
     |> validate_inclusion(:status, @valid_statuses)
+    |> validate_inclusion(:kind, @kinds)
     |> foreign_key_constraint(:flow_id)
     |> foreign_key_constraint(:organization_id)
     |> unique_constraint([:parent_execution_id, :parent_node_id])

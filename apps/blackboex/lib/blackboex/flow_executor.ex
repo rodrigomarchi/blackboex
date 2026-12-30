@@ -16,6 +16,9 @@ defmodule Blackboex.FlowExecutor do
     CodeValidator,
     DefinitionParser,
     EnvResolver,
+    Nodes,
+    Rehearsal,
+    Replay,
     Runner
   }
 
@@ -77,6 +80,35 @@ defmodule Blackboex.FlowExecutor do
     end
   end
 
+  # ── From the data of an execution that ended ─────────────────
+
+  @doc "Creates an execution that continues that work. `execute/1` runs it."
+  @spec run_again(FlowExecution.t(), String.t() | nil) ::
+          {:ok, FlowExecution.t()} | {:error, Replay.error()}
+  defdelegate run_again(execution, from_node_id \\ nil), to: Replay
+
+  @spec reused_nodes(FlowExecution.t(), String.t() | nil) :: [String.t()]
+  defdelegate reused_nodes(execution, from_node_id \\ nil), to: Replay
+
+  @doc "Creates an execution of one node. `execute/1` runs it."
+  @spec test_node(FlowExecution.t(), String.t(), map()) ::
+          {:ok, FlowExecution.t()} | {:error, Replay.error()}
+  defdelegate test_node(execution, node_id, definition), to: Replay
+
+  @doc "Creates an execution that tests a definition. `execute/1` runs it."
+  @spec test_fix(FlowExecution.t(), map()) :: {:ok, FlowExecution.t()} | {:error, Replay.error()}
+  defdelegate test_fix(execution, definition), to: Replay
+
+  @doc "Lets the test of a fix call the outside in the node where it stopped, and continues it."
+  @spec allow_call(FlowExecution.t(), String.t()) :: outcome() | {:error, :not_waiting}
+  def allow_call(%FlowExecution{kind: "fix"} = test, node_id) do
+    with {:ok, _test} <- FlowExecutions.allow_node(test.id, node_id), do: execute(test.id)
+  end
+
+  @doc "Whether a node of this type calls something outside the flow."
+  @spec calls_outside?(atom() | String.t()) :: boolean()
+  defdelegate calls_outside?(type), to: Nodes
+
   @doc "Continues the executions whose process died."
   @spec recover_interrupted() :: :ok
   def recover_interrupted do
@@ -113,8 +145,12 @@ defmodule Blackboex.FlowExecutor do
     with :ok <- BlackboexFlow.validate(definition),
          {:ok, resolved} <- EnvResolver.resolve(definition, execution.project_id),
          {:ok, flow} <- DefinitionParser.parse(resolved),
-         :ok <- CodeValidator.validate_flow(flow) do
+         only = if(execution.kind == "node", do: execution.target_node_id),
+         :ok <- CodeValidator.validate_flow(to_validate(flow, only)) do
       Runner.run(flow, execution.input, execution.node_executions, %{
+        only: only,
+        undo: execution.kind == "run",
+        rehearsal: rehearsal(execution),
         execution_id: execution.id,
         organization_id: execution.organization_id,
         project_id: execution.project_id,
@@ -124,6 +160,20 @@ defmodule Blackboex.FlowExecutor do
       })
     end
   end
+
+  # An error in another node does not stop the test of this one
+  defp to_validate(flow, nil), do: flow
+  defp to_validate(flow, only), do: %{flow | nodes: Enum.filter(flow.nodes, &(&1.id == only))}
+
+  defp rehearsal(%FlowExecution{kind: "fix"} = test) do
+    case FlowExecutions.get_execution(test.source_execution_id) do
+      # Without the execution that failed there are no answers
+      nil -> %{answers: %{}, allowed: test.allowed_nodes}
+      source -> Rehearsal.new(test, FlowExecutions.load_plan(source))
+    end
+  end
+
+  defp rehearsal(_execution), do: nil
 
   defp complete(execution, output) do
     finish(execution, fn execution ->
@@ -144,9 +194,11 @@ defmodule Blackboex.FlowExecutor do
     FlowExecutions.cancel_children(execution.id, "the flow that started this one failed")
   end
 
-  # An error flow that fails does not start another. A sub-flow makes the flow that called it
-  # fail, and that one starts its own
-  defp run_error_flow(%FlowExecution{parent_execution_id: nil, failed_execution_id: nil} = failed) do
+  # An error flow that fails does not start another, and a test does not start one. A sub-flow
+  # makes the flow that called it fail, and that one starts its own
+  defp run_error_flow(
+         %FlowExecution{kind: "run", parent_execution_id: nil, failed_execution_id: nil} = failed
+       ) do
     flow = Flows.get_flow(failed.organization_id, failed.flow_id)
 
     case Flows.error_flow(flow) do

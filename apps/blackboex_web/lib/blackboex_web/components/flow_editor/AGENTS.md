@@ -15,6 +15,12 @@ All use `use BlackboexWeb, :html`. Events bubble to the parent `FlowLive.Edit` L
 | `automation_drawer.ex` | `automation_drawer/1` | The schedules of the flow, and the flow that runs when it fails | ~140 |
 | `run_drawer.ex` | `run_drawer/1` | Drawer for test-running a flow with JSON input | ~100 |
 | `executions_drawer.ex` | `executions_drawer/1` | Drawer for execution history, selected execution details, node timeline, and execution errors | ~250 |
+| `repair_panel.ex` | `repair_panel/1` | In an execution: what failed, "Fix with AI", and the plan of a new run | ~125 |
+| `step_test_drawer.ex` | `step_test_drawer/1` | Tests the selected step with the data of a past execution | ~200 |
+| `versions_drawer.ex` | `versions_drawer/1` | Versions of the flow, what each one changed, and going back | ~190 |
+| `review_drawer.ex` | `review_drawer/1` | What the AI proposes: the test of the fix and the changes | ~190 |
+| `flow_changes.ex` | `flow_changes/1`, `changes_summary/1` | The difference of two definitions, from `Flows.changes/2` | ~160 |
+| `step_list.ex` | `step_list/1`, `step_icon/1` | Steps with their icon and what happens to each one | ~80 |
 | `ai_steps.ex` | `ai_steps/1` | What an AI node did: texts, tools with their data, approvals, tokens and cost | ~125 |
 
 ## Size Exception
@@ -23,6 +29,7 @@ All use `use BlackboexWeb, :html`. Events bubble to the parent `FlowLive.Edit` L
 
 ## Rules
 
+- **Finding and repairing problems** — the events of `repair_panel`, `step_test_drawer`, `versions_drawer` and `review_drawer` live in `FlowLive.Debug`, a hook of the editor.
 - **No socket access** — these are pure function components. Events use `phx-click`, `phx-blur`, `phx-change` which bubble to the parent LiveView.
 - **No business logic** — rendering only. Schema manipulation, field parsing, and state variable extraction live in `FlowLive.EditHelpers`.
 - **Hooks** — `phx-hook="CodeEditor"` and `phx-hook="DrawflowEditor"` bind to the LiveView process, not the component module. They work correctly in function components.

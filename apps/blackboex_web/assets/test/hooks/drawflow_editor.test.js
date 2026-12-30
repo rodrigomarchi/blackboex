@@ -3,7 +3,8 @@
  *
  * Uses a fake Drawflow class to cover mounting without the optional toolbar,
  * dirty-state listener registration, cleanup of vendor listeners and scheduled
- * work on teardown, and conversion/export through the `save_definition`
+ * work on teardown, the marks of a proposal, the view of an execution, which
+ * never becomes the flow, and conversion/export through the `save_definition`
  * LiveView event.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,6 +16,7 @@ const drawflowMock = vi.hoisted(() => {
   class FakeDrawflow {
     constructor(el) {
       this.el = el;
+      this.container = el;
       this.events = {};
       this.precanvas = document.createElement("div");
       this.canvas_x = 0;
@@ -115,6 +117,79 @@ describe("DrawflowEditor hook", () => {
     expect(hook.pushEvent).toHaveBeenCalledWith("save_definition", {
       definition: { version: "1.0", nodes: [], edges: [] },
     });
+
+    hook.destroyed();
+  });
+
+  it("marks the steps that a proposal changes, and removes the marks", () => {
+    const hook = mountHook(DrawflowEditor, {
+      html: '<div id="node-1"></div><div id="node-2"></div>',
+    });
+    const marks = () =>
+      [...hook.el.querySelectorAll("[data-change]")].map((el) => [
+        el.id,
+        el.dataset.change,
+      ]);
+
+    simulateEvent(hook, "highlight_changes", {
+      nodes: [{ id: "n2", change: "changed" }],
+    });
+    vi.advanceTimersByTime(100);
+    expect(marks()).toEqual([["node-2", "changed"]]);
+
+    simulateEvent(hook, "highlight_changes", { nodes: [] });
+    vi.advanceTimersByTime(100);
+    expect(marks()).toEqual([]);
+
+    hook.destroyed();
+  });
+
+  it("selects a step that the server asks for", () => {
+    const hook = mountHook(DrawflowEditor, {
+      html: '<div id="node-1" class="drawflow-node selected"></div><div id="node-2" class="drawflow-node"></div>',
+    });
+    const selected = vi.fn();
+    drawflowMock.instances[0].on("nodeSelected", selected);
+
+    simulateEvent(hook, "select_node", { id: "n2" });
+    vi.advanceTimersByTime(100);
+
+    expect(selected).toHaveBeenCalledOnce();
+    expect(hook.el.querySelector(".selected").id).toBe("node-2");
+
+    hook.destroyed();
+  });
+
+  it("saves the flow, not the execution that the canvas shows", () => {
+    const hook = mountHook(DrawflowEditor);
+    const editor = drawflowMock.instances[0];
+    const step = {
+      id: "n1",
+      type: "start",
+      position: { x: 0, y: 0 },
+      data: {},
+    };
+
+    simulateEvent(hook, "load_execution_view", {
+      definition: { version: "1.0", nodes: [step], edges: [] },
+      nodes: [{ id: "n1", status: "failed", duration_ms: 1 }],
+    });
+    expect(editor.editor_mode).toBe("fixed");
+
+    simulateEvent(hook, "export_definition", {});
+    expect(hook.pushEvent).toHaveBeenLastCalledWith("save_definition", {
+      definition: { version: "1.0", nodes: [], edges: [] },
+    });
+
+    // An answer of the AI ends the view of the execution
+    simulateEvent(hook, "flow_chat:reload_definition", {
+      definition: { version: "1.0", nodes: [step], edges: [] },
+    });
+    simulateEvent(hook, "export_step_test", {});
+    const [name, { definition }] = hook.pushEvent.mock.lastCall;
+    expect(name).toBe("test_step");
+    expect(definition.nodes.map((node) => node.id)).toEqual(["n1"]);
+    expect(editor.editor_mode).toBe("edit");
 
     hook.destroyed();
   });

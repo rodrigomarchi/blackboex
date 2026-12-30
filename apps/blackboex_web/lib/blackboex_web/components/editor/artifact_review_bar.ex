@@ -18,6 +18,7 @@ defmodule BlackboexWeb.Components.Editor.ArtifactReviewBar do
   attr :accept_event, :string, default: "accept_proposal"
   attr :reject_event, :string, default: "reject_proposal"
   attr :disabled, :boolean, default: false
+  slot :actions, doc: "before the decision, such as a button that shows the change"
 
   @spec artifact_review_bar(map()) :: Phoenix.LiveView.Rendered.t()
   def artifact_review_bar(%{proposal: nil} = assigns) do
@@ -45,6 +46,7 @@ defmodule BlackboexWeb.Components.Editor.ArtifactReviewBar do
       </div>
 
       <div class="flex shrink-0 items-center gap-2">
+        {render_slot(@actions)}
         <.button
           type="button"
           variant="ghost-muted"

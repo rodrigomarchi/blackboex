@@ -14,7 +14,7 @@ Each context has its own AGENTS.md — **read it before generating code in that 
 | **Onboarding** | `Blackboex.Onboarding` | — | — |
 | **Apis** | `Blackboex.Apis` | Api, ApiKey, ApiVersion, ApiFile | `ApiQueries`, `FileQueries`, `VersionQueries` |
 | **ArtifactProposals** | `Blackboex.ArtifactProposals` | ArtifactProposal | `ArtifactProposalQueries` |
-| **Flows** | `Blackboex.Flows` | Flow | `FlowQueries` |
+| **Flows** | `Blackboex.Flows` | Flow, FlowVersion | `FlowQueries`, `VersionQueries` |
 | **FlowExecutions** | `Blackboex.FlowExecutions` | FlowExecution, NodeExecution | `FlowExecutionQueries` |
 | **ProjectEnvVars** | `Blackboex.ProjectEnvVars` | ProjectEnvVar | `ProjectEnvVarQueries` |
 | **Projects** | `Blackboex.Projects` | Project, ProjectMembership | `ProjectQueries` |

@@ -25,6 +25,10 @@ Ecto schema representing a single flow run.
 | `recoveries` | `integer` | Times another process had to continue it |
 | `schedule_id` | FK | The schedule that started it |
 | `failed_execution_id` | FK | The execution whose failure started this one |
+| `kind` | `string` | `run`, or a test: `node` (one node) and `fix` (a definition that is not saved) |
+| `source_execution_id` | FK | The execution whose data this one uses |
+| `target_node_id` | `string` | The node it runs again from, or the only one it tests |
+| `allowed_nodes` | `[string]` | Nodes that can call the outside in the test of a fix |
 | `parent_execution_id` / `parent_node_id` | FK / `string` | The sub-flow node that started it |
 | `wait_event_type` | `string` | Event type the execution is waiting for (halted only) |
 | `started_at` | `utc_datetime_usec` | Set when status transitions to `running` |
@@ -45,6 +49,7 @@ Ecto schema representing the execution of a single node within a `FlowExecution`
 | `status` | `string` | State machine value (see below) |
 | `output` | `Json` | What the node returned: `output`, `state` and, for a condition, `branch` |
 | `wait_event_type` | `string` | Event a halted node waits for |
+| `reused` | `boolean` | A copy of the result of the execution that this one runs again |
 | `waits_on` | `[uuid]` | Approvals that a halted node waits for |
 | `error` | `string` | Error message when status is `failed` |
 | `started_at` / `finished_at` | `utc_datetime_usec` | Timing fields |
@@ -70,7 +75,10 @@ Query builders only — no `Repo` calls, no side effects.
 
 | Function | Description |
 |----------|-------------|
-| `list_for_flow/1` | All executions for a flow, newest first |
+| `runs/0` | Executions that did the work of a flow. Every list and number starts here, so tests are not counted |
+| `list_for_flow/1` | The runs of a flow, newest first |
+| `with_result_of/3` | The last runs that have the result of a node |
+| `fix_tests/2` | The tests of a definition as the fix of an execution |
 | `by_id/1` | Single execution by ID |
 | `by_org_and_id/2` | Single execution scoped to org (prevents IDOR) |
 | `with_node_executions/1` | Preloads `node_executions` association |
@@ -112,6 +120,11 @@ skipped   (branch not taken)
 | `claim/1` | `(id)` | `{:ok, FlowExecution.t()} \| :busy` | Takes an execution to run it. One process at a time |
 | `renew_lease/1` | `(id)` | `:ok` | Keeps it |
 | `load_plan/1` | `(execution)` | `FlowExecution.t()` | Loads its definition and saved nodes |
+| `definition/1` | `(id)` | `map()` | The flow as it was when the execution started |
+| `list_executions_with_result/2` | `(flow_id, node_id \| nil)` | `[FlowExecution.t()]` | The last 20 that can give a node its data |
+| `last_fix_test/2` | `(source_id, definition)` | `FlowExecution.t() \| nil` | The last test of a definition as a fix |
+| `allow_node/2` | `(id, node_id)` | `{:ok, NodeExecution.t()} \| {:error, :not_waiting}` | Lets a node of the test of a fix call the outside |
+| `reuse_nodes/3` | `(id, source_id, node_ids)` | `:ok` | Copies the results of some nodes from another execution |
 | `depth/1` | `(execution)` | `integer` | How many executions are above it |
 | `halt/2` | `(id, node_ids)` | `:halted \| :continue` | Stops it, unless a node already got its answer |
 | `resume/3` | `(id, {:event, type} \| {:node, id}, payload)` | `:ok \| {:error, :not_waiting}` | Answers the nodes that wait |

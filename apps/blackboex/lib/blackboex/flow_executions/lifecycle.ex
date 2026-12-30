@@ -61,9 +61,15 @@ defmodule Blackboex.FlowExecutions.Lifecycle do
   @doc "Loads what a run needs: the definition it started with and the nodes already saved."
   @spec load_plan(FlowExecution.t()) :: FlowExecution.t()
   def load_plan(%FlowExecution{id: id} = execution) do
-    definition = Repo.one!(from e in FlowExecution, where: e.id == ^id, select: e.definition)
-    Repo.preload(%{execution | definition: definition}, [:flow, :node_executions], force: true)
+    Repo.preload(%{execution | definition: definition(id)}, [:flow, :node_executions],
+      force: true
+    )
   end
+
+  @doc "The flow as it was when the execution started."
+  @spec definition(Ecto.UUID.t()) :: map() | nil
+  def definition(id),
+    do: Repo.one!(from e in FlowExecution, where: e.id == ^id, select: e.definition)
 
   @doc "How many executions are above this one."
   @spec depth(FlowExecution.t()) :: non_neg_integer()

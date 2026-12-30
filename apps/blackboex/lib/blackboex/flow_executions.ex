@@ -38,6 +38,7 @@ defmodule Blackboex.FlowExecutions do
   defdelegate claim(id), to: Lifecycle
   defdelegate renew_lease(id), to: Lifecycle
   defdelegate load_plan(execution), to: Lifecycle
+  defdelegate definition(id), to: Lifecycle
   defdelegate depth(execution), to: Lifecycle
   defdelegate halt(id, node_ids), to: Lifecycle
   defdelegate resume(id, match, payload), to: Lifecycle
@@ -76,6 +77,41 @@ defmodule Blackboex.FlowExecutions do
   @spec list_executions_for_flow(Ecto.UUID.t()) :: [FlowExecution.t()]
   def list_executions_for_flow(flow_id) do
     flow_id |> FlowExecutionQueries.list_for_flow() |> Repo.all()
+  end
+
+  @doc "The last 20 executions that can give a node its data: the ones where `previous_id` completed."
+  @spec list_executions_with_result(Ecto.UUID.t(), String.t() | nil) :: [FlowExecution.t()]
+  def list_executions_with_result(flow_id, previous_id),
+    do: flow_id |> FlowExecutionQueries.with_result_of(previous_id, 20) |> Repo.all()
+
+  @doc "The last test of a definition as the fix of an execution."
+  @spec last_fix_test(Ecto.UUID.t(), map()) :: FlowExecution.t() | nil
+  def last_fix_test(source_id, definition) do
+    source_id
+    |> FlowExecutionQueries.fix_tests(definition)
+    |> FlowExecutionQueries.with_node_executions()
+    |> limit(1)
+    |> Repo.one()
+  end
+
+  @doc "Lets a node of the test of a fix call the outside. It must be waiting for that."
+  @spec allow_node(Ecto.UUID.t(), String.t()) :: {:ok, NodeExecution.t()} | {:error, :not_waiting}
+  def allow_node(execution_id, node_id) do
+    Lifecycle.answer_wait(execution_id, fn ->
+      halted = [flow_execution_id: execution_id, node_id: node_id, status: "halted"]
+
+      case Repo.get_by(NodeExecution, halted) do
+        nil ->
+          {:error, :not_waiting}
+
+        node ->
+          Repo.update_all(from(e in FlowExecution, where: e.id == ^execution_id),
+            push: [allowed_nodes: node_id]
+          )
+
+          {:ok, node}
+      end
+    end)
   end
 
   @spec complete_execution(FlowExecution.t(), term(), integer()) ::
@@ -143,6 +179,40 @@ defmodule Blackboex.FlowExecutions do
       conflict_target: [:flow_execution_id, :node_id],
       returning: true
     )
+  end
+
+  @doc "Copies the results of some nodes from another execution."
+  @spec reuse_nodes(Ecto.UUID.t(), Ecto.UUID.t(), [String.t()]) :: :ok
+  def reuse_nodes(execution_id, source_id, node_ids) do
+    fields = [
+      :node_id,
+      :node_type,
+      :status,
+      :output,
+      :started_at,
+      :finished_at,
+      :duration_ms,
+      :inserted_at
+    ]
+
+    rows =
+      for node <-
+            Repo.all(
+              from n in NodeExecution,
+                where: n.flow_execution_id == ^source_id and n.node_id in ^node_ids
+            ) do
+        node
+        |> Map.take(fields)
+        |> Map.merge(%{
+          id: Ecto.UUID.generate(),
+          flow_execution_id: execution_id,
+          reused: true,
+          updated_at: DateTime.utc_now()
+        })
+      end
+
+    Repo.insert_all(NodeExecution, rows)
+    :ok
   end
 
   @doc "Records the nodes of a branch that was not taken."

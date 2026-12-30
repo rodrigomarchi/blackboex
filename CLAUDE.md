@@ -233,7 +233,7 @@ Every schema that needs to be inserted in a test MUST use a fixture function —
 | `ApisFixtures` | `api_fixture/1`, `api_key_fixture/2`, `invocation_log_fixture/1`, `metric_rollup_fixture/1`, `create_api/1`, `create_org_and_api/1` | Api, ApiKey, InvocationLog, MetricRollup |
 | `ApiFilesFixtures` | `api_file_fixture/1`, `default_files_fixture/2`, `source_files_with_helpers/0`, `latest_revision/1` | ApiFile, ApiFileRevision |
 | `FlowsFixtures` | `flow_fixture/1`, `flow_from_template_fixture/1`, `active_flow_fixture/1`, `flow_schedule_fixture/1`, `linear_definition/2`, `set_definition!/2`, `create_flow/1`, `create_active_flow/1`, `create_org_and_flow/1` | Flow, FlowSchedule |
-| `FlowExecutionsFixtures` | `flow_execution_fixture/1`, `node_execution_fixture/1` | FlowExecution, NodeExecution |
+| `FlowExecutionsFixtures` | `flow_execution_fixture/1`, `ended_execution_fixture/1`, `node_execution_fixture/1` | FlowExecution, NodeExecution |
 | `ApprovalsFixtures` | `approval_fixture/1` | Approval |
 | `ProjectEnvVarsFixtures` | `project_env_var_fixture/1` | ProjectEnvVar |
 | `LlmIntegrationsFixtures` | `llm_integration_fixture/1` | LLM.Integrations.Integration |
@@ -241,7 +241,7 @@ Every schema that needs to be inserted in a test MUST use a fixture function —
 | `PagesFixtures` | `page_fixture/1`, `create_page/1`, `create_page_tree/1` | Page |
 | `PlaygroundsFixtures` | `playground_fixture/1`, `create_playground/1` | Playground |
 | `PlaygroundExecutionsFixtures` | `execution_fixture/1` | PlaygroundExecution |
-| `AgentConversationsFixtures` | `agent_conversation_fixture/1`, `agent_run_fixture/1`, `agent_event_fixture/1` | AgentConversation, AgentRun, AgentEvent (api, flow, page and playground subjects) |
+| `AgentConversationsFixtures` | `agent_conversation_fixture/1`, `agent_run_fixture/1`, `agent_event_fixture/1`, `fix_proposal_fixture/1` | AgentConversation, AgentRun, AgentEvent (api, flow, page and playground subjects) |
 | `PlansFixtures` | `plan_fixture/1`, `plan_task_fixture/1`, `approved_plan_fixture/1` | Plan, PlanTask |
 | `TestingFixtures` | `test_suite_fixture/1` | TestSuite |
 | `MockDefaults` | `stub_llm_client/1` | — |

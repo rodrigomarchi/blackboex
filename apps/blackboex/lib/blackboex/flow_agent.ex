@@ -10,6 +10,7 @@ defmodule Blackboex.FlowAgent do
 
   alias Blackboex.Agents.Adapters.Flow, as: FlowAdapter
   alias Blackboex.Agents.Engine
+  alias Blackboex.FlowAgent.Fix
   alias Blackboex.Flows.Flow
 
   @type scope :: %{optional(:organization) => map(), optional(:user) => map()}
@@ -29,4 +30,22 @@ defmodule Blackboex.FlowAgent do
   def start(%Flow{} = flow, scope, message, opts \\ []) do
     Engine.start(FlowAdapter, flow, scope, message, opts)
   end
+
+  # ── Fix with AI ─────────────────────────────────────────────
+
+  @doc "Asks the agent to fix the flow of an execution that failed. See `FlowAgent.Fix`."
+  @spec fix(Blackboex.FlowExecutions.FlowExecution.t(), scope()) ::
+          {:ok, Oban.Job.t()} | {:error, term()}
+  defdelegate fix(execution, scope), to: Fix, as: :start
+
+  @doc "The request to fix an execution, as the chat shows it."
+  @spec fix_message(Blackboex.FlowExecutions.FlowExecution.t()) :: String.t()
+  defdelegate fix_message(execution), to: Fix, as: :message
+
+  @spec test_fix(Blackboex.FlowExecutions.FlowExecution.t(), map()) ::
+          {:ok, Blackboex.FlowExecutions.FlowExecution.t()} | {:error, term()}
+  defdelegate test_fix(execution, definition), to: Fix, as: :test
+
+  @spec review_fix(Blackboex.ArtifactProposals.ArtifactProposal.t()) :: Fix.review() | nil
+  defdelegate review_fix(proposal), to: Fix, as: :review
 end

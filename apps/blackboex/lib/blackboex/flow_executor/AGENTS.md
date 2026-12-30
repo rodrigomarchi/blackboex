@@ -18,6 +18,8 @@ FlowExecutor (facade)
   ├── CodeEvaluator     — The only place that evaluates user code
   ├── Template          — `{{input.a.b}}`, `{{state.x}}` and `{{input}}` in texts
   ├── ChildFlow         — Runs another flow for a node: `sub_flow`, or a tool of `ai`
+  ├── Replay            — Creates executions from the data of one that ended
+  ├── Rehearsal         — The answers of the test of a fix, without calling the outside
   └── Ai.Tools          — The APIs and flows that an `ai` node can use
 ```
 
@@ -29,9 +31,15 @@ FlowExecutor (facade)
 | `execute_async(flow, input, origin)` | Creates an execution and leaves it to `FlowExecutionWorker`. `origin` says what started it: `:schedule_id` or `:failed_execution_id` |
 | `execute(execution_id)` | Runs what is missing of an execution. The only way anything runs |
 | `resume(execution_id, event_type, payload)` | Answers the node that waits, also in a sub-flow, and continues |
+| `run_again(execution, from \\ nil)` | Creates an execution that continues one that ended, from a node or from the failure |
+| `reused_nodes(execution, from \\ nil)` | The nodes that `run_again/2` does not run |
+| `test_node(execution, node_id, definition)` | Creates an execution of one node, with what it received |
+| `test_fix(execution, definition)` | Creates an execution that tests a definition that is not saved |
+| `allow_call(test, node_id)` | Lets the test of a fix call the outside where it stopped |
+| `calls_outside?(type)` | Whether a node type calls something outside the flow |
 | `recover_interrupted()` | Enqueues the executions whose process died |
 
-All but `execute_async` and `recover_interrupted` return an outcome: `{:ok, %{output: _}}`,
+`execute_sync`, `execute`, `resume` and `allow_call` return an outcome: `{:ok, %{output: _}}`,
 `{:ok, %{halted: true, event_type: _}}`, `{:ok, %{running: true}}` or `{:error, %{error: _}}`.
 `resume/3` can also return `{:error, :not_waiting}`.
 
@@ -57,6 +65,21 @@ does not run again. So these are the same case:
 - **Sub-flow that ended**: it wakes its parent, whose `sub_flow` node runs again and finds it
 
 An execution keeps the definition it started with. After 20 interruptions it is given up.
+
+## Running again and testing
+
+`Replay` creates the execution and copies saved results to it. `execute/1` runs it like any other,
+so there is no second way of running a flow.
+
+- **A saved result is used again** when nothing that led to it changed: the node, its connection and
+  every node before it. The name and the place of a node do not count. A node with undo runs again,
+  because the failure reverted it.
+- **`run_again`** always uses the flow as it is saved now, and calls the outside. What it reused is
+  never undone.
+- **`test_node`** (`kind: "node"`) runs one node. `approval` and `webhook_wait` cannot be tested.
+- **`test_fix`** (`kind: "fix"`) uses the saved answers of the nodes that reach the outside. Without
+  an answer it stops there, until a person allows that call. Delays do not wait.
+- Tests undo nothing, start no error flow, and are not in the history or in the numbers.
 
 ## Nodes
 
@@ -117,6 +140,7 @@ at most 50) and `tools`: `[{type: "api" | "flow", id, approval}]`, at most 30, o
 | Test | Coverage |
 |------|----------|
 | `runner_test.exs` | Branches, failures, retries, undo |
+| `replay_test.exs` | Running again, the test of a node and of a fix |
 | `resume_test.exs` | Webhooks, timeouts, sub-flows, deploys, leases |
 | `flow_webhook_resume_test.exs` (web) | Start and resume over HTTP |
 | `*_e2e_test.exs` | Templates |

@@ -351,7 +351,7 @@ export class FlowEditorPage {
     return locator;
   }
 
-  private async dismissFlashes() {
+  async dismissFlashes() {
     const flashes = this.page.locator('#flash-group [role="alert"]');
     const count = await flashes.count();
     for (let index = 0; index < count; index += 1) {

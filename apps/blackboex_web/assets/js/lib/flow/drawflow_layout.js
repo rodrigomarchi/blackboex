@@ -59,6 +59,25 @@ export function fitView(editor) {
 }
 
 /**
+ * Brings a node to the middle of the canvas, with the zoom the person chose.
+ *
+ * @param {object} editor - Drawflow editor instance.
+ * @param {string | number} id - Drawflow node id.
+ * @returns {void}
+ */
+export function centerNode(editor, id) {
+  const el = editor.container.querySelector(`#node-${id}`);
+  if (!el) return;
+
+  const { container, precanvas, zoom } = editor;
+  editor.canvas_x =
+    container.clientWidth / 2 - (el.offsetLeft + el.offsetWidth / 2) * zoom;
+  editor.canvas_y =
+    container.clientHeight / 2 - (el.offsetTop + el.offsetHeight / 2) * zoom;
+  precanvas.style.transform = `translate(${editor.canvas_x}px, ${editor.canvas_y}px) scale(${zoom})`;
+}
+
+/**
  * Applies a left-to-right dagre layout to the current Drawflow graph.
  *
  * Drawflow stores node coordinates in its exported JSON, so this mutates the

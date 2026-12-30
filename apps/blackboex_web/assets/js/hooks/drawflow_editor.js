@@ -22,6 +22,7 @@ import {
 } from "../lib/flow/node_catalog";
 import {
   autoLayout,
+  centerNode,
   fitView,
   updateZoomLabel,
 } from "../lib/flow/drawflow_layout";
@@ -31,6 +32,9 @@ import {
   setSidebarDragData,
 } from "../lib/flow/drawflow_interactions";
 import { wireDrawflowToolbar } from "../lib/flow/drawflow_toolbar";
+
+// `n3` in a definition is `3` on the canvas
+const drawflowId = (id) => String(id).replace(/^n/, "");
 
 /**
  * Drawflow canvas hook for the flow editor.
@@ -145,8 +149,27 @@ const DrawflowEditor = {
       }
     });
 
+    // The panels that open next to the canvas must not cover the node in focus. When the
+    // person moves the canvas, it is theirs again
+    if (typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(() => {
+        if (this._focused) centerNode(this.editor, this._focused);
+      });
+      observer.observe(this.el);
+      this.addCleanup(() => observer.disconnect());
+    }
+    ["pointerdown", "wheel"].forEach((event) =>
+      this.addDomListener(this.el, event, () => (this._focused = null), {
+        passive: true,
+      }),
+    );
+
+    // While the canvas shows an execution, the flow is in this backup
+    let execOriginalData = null;
+
     // ── Condition node +/- buttons ──
     this.addDomListener(this.el, "click", (e) => {
+      if (execOriginalData) return;
       const addBtn = e.target.closest(".df-btn-add-output");
       const removeBtn = e.target.closest(".df-btn-remove-output");
 
@@ -175,6 +198,7 @@ const DrawflowEditor = {
 
     // ── Drag-drop from sidebar ──
     this.addDomListener(this.el, "drop", (e) => {
+      if (execOriginalData) return;
       createNodeFromDrop(this.el, this.editor, e, buildNodeHTML);
     });
 
@@ -190,10 +214,32 @@ const DrawflowEditor = {
     });
 
     // ── Save/load events ──
+    const currentDefinition = () =>
+      drawflowToBlackboex(execOriginalData || this.editor.export());
+
     this.handleEvent("export_definition", () => {
-      const drawflowData = this.editor.export();
-      const blackboexData = drawflowToBlackboex(drawflowData);
-      this.pushEvent("save_definition", { definition: blackboexData });
+      this.pushEvent("save_definition", { definition: currentDefinition() });
+    });
+
+    this.handleEvent("export_step_test", () => {
+      this.pushEvent("test_step", { definition: currentDefinition() });
+    });
+
+    // Selects a node as a click does, and brings it to the middle of the canvas
+    this.handleEvent("select_node", ({ id }) => {
+      // An execution view that is closing puts the flow back first
+      this.scheduleTimeout(() => {
+        const el = this.el.querySelector(`#node-${drawflowId(id)}`);
+        if (!el) return;
+        this.el
+          .querySelectorAll(".drawflow-node.selected")
+          .forEach((node) => node.classList.remove("selected"));
+        el.classList.add("selected");
+        this.editor.node_selected = el;
+        this.editor.ele_selected = el;
+        this.editor.dispatch("nodeSelected", drawflowId(id));
+        this.focusNode(id);
+      }, 50);
     });
 
     this.handleEvent("definition_saved", () => {
@@ -202,13 +248,10 @@ const DrawflowEditor = {
 
     // JSON preview modal — show BlackboexFlow format
     this.handleEvent("export_json_preview", () => {
-      const drawflowData = this.editor.export();
-      const blackboexData = drawflowToBlackboex(drawflowData);
-      this.pushEvent("show_json_preview", { definition: blackboexData });
+      this.pushEvent("show_json_preview", { definition: currentDefinition() });
     });
 
     // ── Execution view ───────────────────────────────────────────────────────
-    let execOriginalData = null;
     let execCmViews = [];
 
     // Zoom + pan the canvas so all nodes fit in the viewport with padding.
@@ -219,6 +262,8 @@ const DrawflowEditor = {
         this.editor.clear();
         this.editor.import(execOriginalData);
         execOriginalData = null;
+        this.editor.editor_mode = "edit";
+        updateAllOutputLabels(this.editor);
       }
     };
     this.addCleanup(() => destroyExecutionCodeMirrorViews(execCmViews));
@@ -228,7 +273,9 @@ const DrawflowEditor = {
 
       // ── Phase 1: backup original graph ────────────────────────────────────
       clearExecView();
-      execOriginalData = JSON.parse(JSON.stringify(this.editor.drawflow));
+      execOriginalData = JSON.parse(JSON.stringify(this.editor.export()));
+      // What the canvas shows now is the past: nobody can change it
+      this.editor.editor_mode = "fixed";
 
       // ── Phase 2: build HTML for exec_data nodes, then convert & import ────
       const execHtmlBuilder = (type, outputs, data) => {
@@ -264,11 +311,33 @@ const DrawflowEditor = {
 
         // Apply status highlight + pill on original executed nodes
         applyExecutionHighlights(nodes);
+
+        // A person opens a failure to see where it failed
+        const failed = nodes.find((node) => node.status === "failed");
+        if (failed) this.focusNode(failed.id);
       });
     });
 
     this.handleEvent("clear_execution_view", () => {
       clearExecView();
+    });
+
+    // In an execution, a step opens in the history and its data opens beside the canvas
+    this.addDomListener(this.el, "click", (event) => {
+      if (!execOriginalData) return;
+      const nodeId = event.target.closest(".drawflow-node")?.id.slice(5);
+      const node = nodeId && this.editor.getNodeFromId(nodeId);
+      if (!node) return;
+
+      if (node.class === "df-exec-data-node") {
+        this.pushEvent("node_selected", {
+          id: nodeId,
+          type: node.class,
+          data: node.data || {},
+        });
+      } else {
+        this.pushEvent("open_exec_node", { "node-id": `n${nodeId}` });
+      }
     });
 
     // ── Flow AI Agent: replace canvas with LLM-generated definition ──────────
@@ -287,6 +356,9 @@ const DrawflowEditor = {
         if (!proceed) return;
       }
 
+      // The new flow also takes the place of an execution that is on the canvas
+      if (execOriginalData) clearExecView();
+
       const drawflowData = blackboexToDrawflow(definition, buildNodeHTML);
       this.editor.clear();
       this.editor.import(drawflowData);
@@ -303,8 +375,25 @@ const DrawflowEditor = {
           Object.keys(homeData).forEach((id) =>
             ed.updateConnectionNodes(`node-${id}`),
           );
+          updateAllOutputLabels(ed);
         }, 100);
       });
+    });
+
+    // Marks the steps that a proposal changes. An empty list removes the marks
+    this.handleEvent("highlight_changes", ({ nodes }) => {
+      this.scheduleTimeout(() => {
+        this.el
+          .querySelectorAll("[data-change]")
+          .forEach((el) => el.removeAttribute("data-change"));
+
+        nodes.forEach(({ id, change }) => {
+          this.el
+            .querySelector(`#node-${drawflowId(id)}`)
+            ?.setAttribute("data-change", change);
+        });
+        if (nodes.length > 0) this.focusNode(nodes[0].id);
+      }, 50);
     });
   },
 
@@ -320,6 +409,16 @@ const DrawflowEditor = {
       this.editor.clear();
       this.editor = null;
     }
+  },
+
+  /**
+   * Brings a node to the middle of the canvas and keeps it there while panels open.
+   * @param {string} id - Node id of the definition.
+   * @returns {void}
+   */
+  focusNode(id) {
+    this._focused = drawflowId(id);
+    centerNode(this.editor, this._focused);
   },
 
   /**

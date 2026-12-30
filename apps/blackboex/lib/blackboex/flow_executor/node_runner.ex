@@ -11,6 +11,7 @@ defmodule Blackboex.FlowExecutor.NodeRunner do
   alias Blackboex.FlowExecutor.Nodes
   alias Blackboex.FlowExecutor.Nodes.Helpers
   alias Blackboex.FlowExecutor.ParsedNode
+  alias Blackboex.FlowExecutor.Rehearsal
 
   @default_retries 3
   @skip_timeout_ms 5_000
@@ -22,9 +23,11 @@ defmodule Blackboex.FlowExecutor.NodeRunner do
     if skip?(node.data["skip_condition"], arguments) do
       Json.normalize(%{output: arguments.input, state: arguments.state, skipped: true})
     else
-      {module, options} = Nodes.fetch(node)
-      retries = options[:max_retries] || @default_retries
-      attempt(fn -> module.run(arguments, context, options) end, module, retries, 0)
+      case Rehearsal.answer(node, arguments, context) do
+        :run -> run_module(node, arguments, context)
+        {:ok, answer} -> Json.normalize(answer)
+        {:wait, wait} -> {:wait, wait}
+      end
     end
   end
 
@@ -39,6 +42,12 @@ defmodule Blackboex.FlowExecutor.NodeRunner do
   end
 
   # ── Private ──────────────────────────────────────────────────
+
+  defp run_module(node, arguments, context) do
+    {module, options} = Nodes.fetch(node)
+    retries = options[:max_retries] || @default_retries
+    attempt(fn -> module.run(arguments, context, options) end, module, retries, 0)
+  end
 
   defp attempt(run, module, retries, try) do
     case call(run) do

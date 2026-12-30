@@ -118,6 +118,29 @@ defmodule Blackboex.FlowExecutor.Nodes do
      expires_in_hours: positive(data["expires_in_hours"], nil)}
   end
 
+  @doc "Whether the node reaches something outside the flow, or waits for someone."
+  @spec external?(atom()) :: boolean()
+  def external?(type), do: calls_outside?(type) or type in [:approval, :webhook_wait]
+
+  @doc "Whether the node calls something outside the flow."
+  @spec calls_outside?(atom() | String.t()) :: boolean()
+  def calls_outside?(type), do: to_string(type) in ~w(http_request ai sub_flow)
+
+  @doc "Whether the node reverts what it did when the flow fails later."
+  @spec undoes?(ParsedNode.t()) :: boolean()
+  def undoes?(%ParsedNode{data: %{"undo_code" => code}}) when is_binary(code),
+    do: String.trim(code) != ""
+
+  def undoes?(%ParsedNode{data: %{"undo_config" => %{} = config}}), do: config != %{}
+  def undoes?(_node), do: false
+
+  @doc "Whether two nodes do the same. The name and the place on the canvas do not matter."
+  @spec same?(ParsedNode.t() | nil, ParsedNode.t() | nil) :: boolean()
+  def same?(%ParsedNode{type: type} = one, %ParsedNode{type: type} = other),
+    do: Map.delete(one.data, "name") == Map.delete(other.data, "name")
+
+  def same?(_one, _other), do: false
+
   defp text(value, _default) when is_binary(value) and value != "", do: value
   defp text(_value, default), do: default
 

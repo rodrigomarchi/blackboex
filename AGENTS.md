@@ -58,7 +58,7 @@ scripts/              — CI and deploy scripts
 - `apps/blackboex/lib/blackboex/accounts/AGENTS.md` — Auth, Scope, UserToken, UserQueries
 - `apps/blackboex/lib/blackboex/apis/AGENTS.md` — Core API entity, files, versions, lifecycle, Registry
 - `apps/blackboex/lib/blackboex/artifact_proposals/AGENTS.md` — Unified draft→review→accept proposals for api/flow/page/playground outputs
-- `apps/blackboex/lib/blackboex/flows/AGENTS.md` — Visual workflow flows, Drawflow editor, CRUD
+- `apps/blackboex/lib/blackboex/flows/AGENTS.md` — Visual workflow flows, Drawflow editor, CRUD, versions
 - `apps/blackboex/lib/blackboex/agent/AGENTS.md` — API agent facade and its code pipeline
 - `apps/blackboex/lib/blackboex/agents/AGENTS.md` — Unified agent runtime (Engine/Session/ChainRunner/adapters) + optional planning mode (PlanGenerator)
 - `apps/blackboex/lib/blackboex/plans/AGENTS.md` — Artifact plans (Plan/PlanTask), draft→approve→execute for api/flow/page/playground
@@ -155,6 +155,8 @@ abstraction only to silence the tool.
 | User message, LLM call or streamed block of an agent | `Agents.UserPrompt`, `Agents.SingleCall`, `Agents.FenceStream` |
 | Type and foreign key of what an agent works on | `Agents.Subject` |
 | Run a flow, new or stopped, and save its result | `FlowExecutor.execute/1` |
+| Run a flow again, or test one node or a fix | `FlowExecutor.run_again/2`, `test_node/3`, `test_fix/2` |
+| Difference between two flows | `Flows.changes/2` with `<.flow_changes>` |
 | Nodes and edges of a sample flow | `Samples.FlowTemplates.Builder` |
 | Confirmation dialog | `BlackboexWeb.Hooks.ConfirmDialog` with `<.confirm_dialog>` |
 | Review, cancel and end of an agent run in an editor | `BlackboexWeb.Helpers.AgentChat` |

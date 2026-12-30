@@ -1,7 +1,7 @@
 defmodule Blackboex.FlowsTest do
   use Blackboex.DataCase, async: true
 
-  # Some tests intentionally feed invalid definitions into record_ai_edit and
+  # Some tests intentionally feed invalid definitions into update_definition and
   # similar, which logs warnings about the changeset failure.
   @moduletag :capture_log
 
@@ -189,38 +189,6 @@ defmodule Blackboex.FlowsTest do
       flow = flow_fixture(%{user: user, org: org})
       definition = %{"drawflow" => %{"Home" => %{"data" => %{}}}}
       assert {:error, changeset} = Flows.update_definition(flow, definition)
-      assert %{definition: _} = errors_on(changeset)
-    end
-  end
-
-  describe "record_ai_edit/3" do
-    setup %{user: user, org: org} do
-      flow = flow_fixture(%{user: user, org: org})
-      scope = %{organization: %{id: org.id}}
-      %{flow: flow, scope: scope}
-    end
-
-    test "updates the flow definition when scope org matches", %{flow: flow, scope: scope} do
-      definition = linear_definition()
-
-      assert {:ok, updated} = Flows.record_ai_edit(flow, definition, scope)
-      assert updated.definition["version"] == "1.0"
-      assert length(updated.definition["nodes"]) == 2
-    end
-
-    test "rejects when scope org mismatches flow org", %{flow: flow, user: user} do
-      other_org = org_fixture(%{user: user})
-      scope = %{organization: %{id: other_org.id}}
-
-      definition = linear_definition()
-
-      assert {:error, :unauthorized} = Flows.record_ai_edit(flow, definition, scope)
-    end
-
-    test "propagates validation errors from BlackboexFlow.validate",
-         %{flow: flow, scope: scope} do
-      definition = %{"version" => "9.99", "nodes" => [], "edges" => []}
-      assert {:error, changeset} = Flows.record_ai_edit(flow, definition, scope)
       assert %{definition: _} = errors_on(changeset)
     end
   end

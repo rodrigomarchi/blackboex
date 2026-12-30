@@ -47,4 +47,21 @@ defmodule Blackboex.FlowExecutionsFixtures do
       attrs[:node_type] || "http_request"
     )
   end
+
+  @doc """
+  Saves a definition in a flow, runs it and returns the execution, which can have failed.
+
+  Options: `:definition` (required), `:flow` and `:input`.
+  """
+  @spec ended_execution_fixture(map()) :: Blackboex.FlowExecutions.FlowExecution.t()
+  def ended_execution_fixture(%{definition: definition} = attrs) do
+    flow = attrs[:flow] || Blackboex.FlowsFixtures.flow_fixture()
+
+    {_ok, %{execution_id: id}} =
+      flow
+      |> Blackboex.FlowsFixtures.set_definition!(definition)
+      |> Blackboex.FlowExecutor.execute_sync(attrs[:input] || %{})
+
+    FlowExecutions.get_execution(id)
+  end
 end

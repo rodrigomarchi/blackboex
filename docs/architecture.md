@@ -134,6 +134,10 @@ one that got its webhook and one that a deploy interrupted follow the same path.
 was running when the process died runs again: POST and PATCH requests carry an
 `Idempotency-Key` that does not change.
 
+Running again and testing use the same path: `FlowExecutor.Replay` creates an execution, copies the
+results that are still valid, and `execute/1` does the rest. The test of a fix answers the calls to
+the outside with what was saved, and stops where there is no answer.
+
 ## Supervision Tree
 
 Children in start order.

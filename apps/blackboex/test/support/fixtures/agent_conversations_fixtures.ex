@@ -13,6 +13,8 @@ defmodule Blackboex.AgentConversationsFixtures do
   alias Blackboex.AgentConversations.AgentConversation
   alias Blackboex.AgentConversations.AgentEvent
   alias Blackboex.AgentConversations.AgentRun
+  alias Blackboex.ArtifactProposals
+  alias Blackboex.FlowAgent.Fix
   alias Blackboex.Repo
 
   @doc """
@@ -154,5 +156,31 @@ defmodule Blackboex.AgentConversationsFixtures do
       |> Repo.insert()
 
     event
+  end
+
+  @doc """
+  A proposal of the Flow agent that waits for a decision and fixes an execution that failed.
+
+  Options: `:failed` (the execution), `:definition` (what it proposes) and `:user`.
+  """
+  @spec fix_proposal_fixture(map()) :: Blackboex.ArtifactProposals.ArtifactProposal.t()
+  def fix_proposal_fixture(%{failed: failed, definition: definition, user: user}) do
+    flow = Blackboex.Flows.get_flow(failed.organization_id, failed.flow_id)
+
+    run =
+      agent_run_fixture(%{
+        subject_type: :flow,
+        flow: flow,
+        user: user,
+        run_type: :edit,
+        status: :completed,
+        trigger_message: Fix.message(failed),
+        input: %{"failed_execution_id" => failed.id}
+      })
+
+    {:ok, %{proposal_id: id}} =
+      ArtifactProposals.propose_for_run(flow, run, %{"definition" => definition})
+
+    ArtifactProposals.get_proposal(flow.organization_id, id)
   end
 end

@@ -545,7 +545,16 @@
 .drawflow-node.df-exec-highlight {
   outline: 2px solid var(--exec-color);
   outline-offset: 2px;
-  pointer-events: none; /* pass clicks through to canvas for pan */
+  cursor: pointer; /* opens the step in the history */
+}
+
+/* A step that a proposal of the AI changes */
+.drawflow .drawflow-node[data-change] {
+  outline: 2px solid hsl(var(--accent-amber));
+  outline-offset: 3px;
+}
+.drawflow .drawflow-node[data-change="added"] {
+  outline-color: hsl(var(--success));
 }
 
 /* Drawflow data node — inserted between executed nodes in exec view */

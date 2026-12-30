@@ -93,7 +93,7 @@ Hooks in this project are split by responsibility:
 
 **Logic libs:** `lib/flow/drawflow_converter.js`, `lib/flow/node_catalog.js`, `lib/flow/drawflow_layout.js`, `lib/flow/execution_view.js`
 
-**Tests:** `test/lib/flow/**`
+**Tests:** `test/lib/flow/**`, `test/hooks/drawflow_editor.test.js`
 
 **Used by:** `live/flow_live/edit.ex` via `phx-hook="DrawflowEditor"`
 
@@ -106,6 +106,8 @@ Hooks in this project are split by responsibility:
 - `"node_selected"` — when a node is clicked; payload `%{id: string, type: string, data: map}`
 - `"node_deselected"` — when a node is unselected, removed, or empty canvas is clicked; payload `%{}`
 - `"save_definition"` — response to `"export_definition"` server request; payload `%{definition: BlackboexFlowMap}`
+- `"test_step"` — response to `"export_step_test"`; payload `%{definition: BlackboexFlowMap}`
+- `"open_exec_node"` — when a step of the execution view is clicked; payload `%{"node-id": string}`
 - `"show_json_preview"` — response to `"export_json_preview"` server request; payload `%{definition: BlackboexFlowMap}`
 
 **Handles from LiveView:**
@@ -114,8 +116,14 @@ Hooks in this project are split by responsibility:
 - `"export_definition"` — triggers client to serialize the canvas and push `"save_definition"` back; payload `%{}`
 - `"export_json_preview"` — triggers client to serialize and push `"show_json_preview"` back; payload `%{}`
 - `"load_execution_view"` — replaces the canvas with an execution overlay showing status pills and JSON output per node; payload `%{definition: BlackboexFlowMap, nodes: [%{id, status, duration_ms}]}`
+- `"export_step_test"` — serializes the canvas, saved or not, and pushes `"test_step"` back; payload `%{}`
+- `"select_node"` — selects a node and brings it to the middle; payload `%{id: string}`
+- `"highlight_changes"` — marks the steps that a proposal adds or changes, and shows the first one. An empty list removes the marks; payload `%{nodes: [%{id, change}]}`
+- `"flow_chat:reload_definition"` — replaces the flow on the canvas and ends an execution view; payload `%{definition: BlackboexFlowMap}`
 - `"clear_execution_view"` — restores the canvas to the pre-execution state; payload `%{}`
 - `"definition_saved"` — acknowledged no-op; payload `%{}`
+
+**Execution view:** nobody can change it, and the exports always give the flow, never the execution. It shows the node that failed. A node in focus stays in the middle while panels open, until the person moves the canvas.
 
 **Lifecycle:** `mounted` (starts Drawflow, wires toolbar, drag-drop, and all event handlers), `destroyed` (clears the editor)
 

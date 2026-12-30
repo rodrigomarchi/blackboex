@@ -200,27 +200,6 @@ defmodule Blackboex.LLM.ProviderReplayTest do
     end
   end
 
-  # An AI node keeps the messages in the database and continues the conversation days later
-  defp continue_later(context, recording, settings, messages, tools) do
-    stored =
-      for message <- messages do
-        {:ok, binary} = StoredMessage.dump(message)
-        {:ok, message} = StoredMessage.load(binary)
-        message
-      end
-
-    {expected, answer} =
-      same_request(
-        context,
-        recording,
-        settings,
-        &ReqLLM.generate_text(&1, Context.new(Enum.to_list(messages)), &2 ++ [tools: tools]),
-        &LLM.generate_text(stored, app_options(context, &1) ++ [tools: tools])
-      )
-
-    assert_answer(expected, answer)
-  end
-
   defp scenario(:object_basic, provider, model, context) do
     recording = ReqLLMFixtures.recording(provider, model, "object_basic")
     prompt = "Generate a software engineer profile"
@@ -303,6 +282,27 @@ defmodule Blackboex.LLM.ProviderReplayTest do
       assert_same_response(expected, answer)
       with {:ok, response} when recording.answered? <- answer, do: assert_thought(response)
     end
+  end
+
+  # An AI node keeps the messages in the database and continues the conversation days later
+  defp continue_later(context, recording, settings, messages, tools) do
+    stored =
+      for message <- messages do
+        {:ok, binary} = StoredMessage.dump(message)
+        {:ok, message} = StoredMessage.load(binary)
+        message
+      end
+
+    {expected, answer} =
+      same_request(
+        context,
+        recording,
+        settings,
+        &ReqLLM.generate_text(&1, Context.new(Enum.to_list(messages)), &2 ++ [tools: tools]),
+        &LLM.generate_text(stored, app_options(context, &1) ++ [tools: tools])
+      )
+
+    assert_answer(expected, answer)
   end
 
   # ── Calls ──────────────────────────────────────────────────────

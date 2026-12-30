@@ -422,4 +422,50 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
   defp extract_variable_names(schema) do
     schema |> Enum.map(& &1["name"]) |> Enum.filter(&is_binary/1)
   end
+
+  @doc "The editor of the flow, or one of its executions."
+  @spec edit_path(Phoenix.LiveView.Socket.t(), Ecto.UUID.t() | nil) :: String.t()
+  def edit_path(socket, execution_id \\ nil) do
+    base = "#{socket.assigns.project_path}/flows/#{socket.assigns.flow.id}/edit"
+    if execution_id, do: base <> "?execution=" <> URI.encode_www_form(execution_id), else: base
+  end
+
+  @doc """
+  The nodes of a definition in the order they run. Branches come one after the other. `follow?`
+  says if an edge counts.
+  """
+  @spec walk(map() | nil, (map() -> boolean())) :: [map()]
+  def walk(definition, follow? \\ fn _edge -> true end) do
+    nodes = (definition || %{})["nodes"] || []
+    edges = Enum.filter((definition || %{})["edges"] || [], follow?)
+    children = Enum.group_by(edges, & &1["source"], & &1["target"])
+    start = Enum.find(nodes, &(&1["type"] == "start"))
+    order = if start, do: visit([start["id"]], children, []), else: []
+    by_id = Map.new(nodes, &{&1["id"], &1})
+    for id <- order, node = by_id[id], do: node
+  end
+
+  defp visit([], _children, seen), do: Enum.reverse(seen)
+
+  defp visit([id | rest], children, seen) do
+    if id in seen,
+      do: visit(rest, children, seen),
+      else: visit(Map.get(children, id, []) ++ rest, children, [id | seen])
+  end
+
+  @doc "Puts the data of the selected node, which the canvas may not have yet, in a definition."
+  @spec merge_node_data(map(), map() | nil) :: map()
+  def merge_node_data(%{"nodes" => nodes} = definition, %{id: id, data: %{} = data})
+      when is_list(nodes) do
+    nodes =
+      Enum.map(nodes, fn node ->
+        if to_string(node["id"]) in ["#{id}", "n#{id}"],
+          do: Map.update(node, "data", data, &Map.merge(&1 || %{}, data)),
+          else: node
+      end)
+
+    Map.put(definition, "nodes", nodes)
+  end
+
+  def merge_node_data(definition, _node), do: definition
 end

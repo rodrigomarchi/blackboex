@@ -69,7 +69,9 @@ defmodule BlackboexWeb.Hooks.AuthorizeEvents do
       |> Map.merge(%{"run" => :playground_execute, "new_playground" => :playground_create}),
     BlackboexWeb.FlowLive.Edit =>
       Map.from_keys(
-        @chat_events ++ ~w(save_definition execute_test_run set_error_flow),
+        @chat_events ++
+          ~w(save_definition execute_test_run set_error_flow run_again test_step fix_with_ai
+             test_fix allow_call restore_version),
         :flow_update
       ),
     BlackboexWeb.ApprovalLive.Index => %{"decide" => :flow_update},

@@ -79,6 +79,8 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | A grid of small values that turn on and off, such as hours or days | `<.toggle_grid>` | `shared/toggle_grid.ex` |
 | Parts of a long form: the title at the left and the fields at the right | `<.form_section>`, `<.form_choice>` | `shared/form_section.ex` |
 | A short line of help, warning or error next to what it is about | `<.hint>` | `shared/hint.ex` |
+| How something ended: an icon, a title and what to do next | `<.outcome>` | `shared/outcome.ex` |
+| The lines that changed in a text | `<.text_diff>` | `shared/text_diff.ex` |
 | A card that is a link: a picture, a title and a line that says what comes next | `<.link_tile>` | `shared/link_tile.ex` |
 | Chooses one item of a long list by its name | `<.item_picker>` | `shared/item_picker.ex` |
 | Hours of the day and days of the week at a glance | `<.clock_dial>`, `<.week_strip>` | `shared/clock_dial.ex` |
@@ -125,7 +127,7 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 `Icon`, `Button`, `Flash`/`flash_group`, `FormField` (`<.input>`), `Table`, `Header`, `Helpers`, `StatusHelpers`, `Logo`, `JS`
 
 **Explicit import required** (add to LiveView module):
-`Badge`, `Card`, `Modal`, `DropdownMenu`, `Tabs`, `Avatar`, `Separator`, `Label`, `Input` (raw), `Sheet`, `Sidebar`, `Tooltip`, `UI.Disclosure`, `Spinner`, `Skeleton`, `SectionHeading`, `FieldLabel`, `InlineInput`, `InlineSelect`, `InlineTextarea`, `StatusDot`, `UI.ActionRow`, `UI.Switch`, `Shared.Drawer`, `Shared.ChoiceTiles`, `Shared.ToggleGrid`, `Shared.FormSection`, `Shared.Hint`, `Shared.LinkTile`, `Shared.ItemPicker`, `Shared.ClockDial`, `Shared.DayTimeline`, `Shared.StatusStrip`, `Shared.DayCalendar`, `Shared.UpcomingList`, `Shared.Breadcrumbs`, `Shared.CategoryPills`, `Shared.ChartGrid`, `Shared.Charts`, `Shared.CodeEditorField`, `Shared.DashboardHelpers`, `Shared.DashboardNav`, `Shared.DashboardPageHeader`, `Shared.DashboardSection`, `Shared.DescriptionList`, `Shared.EditorTabPanel`, `Shared.EmptyState`, `Shared.FormActions`, `Shared.IconBadge`, `Shared.InlineCode`, `Shared.ListRow`, `Shared.ModeToggle`, `Shared.Page`, `Shared.Panel`, `Shared.PeriodSelector`, `Shared.PlainKeyBanner`, `Shared.PlaygroundEditorField`, `Shared.ProgressBar`, `Shared.ProjectSwitcher`, `Shared.StatCard`, `Shared.StatChip`, `Shared.StatFigure`, `Shared.StatGrid`, `Shared.StatMini`, `Shared.TemplateGrid`, `Shared.TiptapEditorField`, `Shared.UnderlineTabs`
+`Badge`, `Card`, `Modal`, `DropdownMenu`, `Tabs`, `Avatar`, `Separator`, `Label`, `Input` (raw), `Sheet`, `Sidebar`, `Tooltip`, `UI.Disclosure`, `Spinner`, `Skeleton`, `SectionHeading`, `FieldLabel`, `InlineInput`, `InlineSelect`, `InlineTextarea`, `StatusDot`, `UI.ActionRow`, `UI.Switch`, `Shared.Drawer`, `Shared.ChoiceTiles`, `Shared.ToggleGrid`, `Shared.FormSection`, `Shared.Hint`, `Shared.LinkTile`, `Shared.Outcome`, `Shared.TextDiff`, `Shared.ItemPicker`, `Shared.ClockDial`, `Shared.DayTimeline`, `Shared.StatusStrip`, `Shared.DayCalendar`, `Shared.UpcomingList`, `Shared.Breadcrumbs`, `Shared.CategoryPills`, `Shared.ChartGrid`, `Shared.Charts`, `Shared.CodeEditorField`, `Shared.DashboardHelpers`, `Shared.DashboardNav`, `Shared.DashboardPageHeader`, `Shared.DashboardSection`, `Shared.DescriptionList`, `Shared.EditorTabPanel`, `Shared.EmptyState`, `Shared.FormActions`, `Shared.IconBadge`, `Shared.InlineCode`, `Shared.ListRow`, `Shared.ModeToggle`, `Shared.Page`, `Shared.Panel`, `Shared.PeriodSelector`, `Shared.PlainKeyBanner`, `Shared.PlaygroundEditorField`, `Shared.ProgressBar`, `Shared.ProjectSwitcher`, `Shared.StatCard`, `Shared.StatChip`, `Shared.StatFigure`, `Shared.StatGrid`, `Shared.StatMini`, `Shared.TemplateGrid`, `Shared.TiptapEditorField`, `Shared.UnderlineTabs`
 
 All from `BlackboexWeb.Components.*`.
 
@@ -1195,6 +1197,46 @@ Attrs (`*` required, `:` slot): `tone`, `icon`, `class`, `rest`, `:inner_block*`
 </div>
 ```
 
+#### `<.outcome>`
+
+Module: `BlackboexWeb.Components.Shared.Outcome`
+
+How something ended, in one look. For a short message use `<.alert_banner>`.
+Attrs (`*` required, `:` slot): `tone` (`success`, `error`, `warning`, `ai`, `default`), `icon*`, `busy`, `title*`, `rest`, `:inner_block`, `:actions`.
+
+```heex
+<div class="max-w-md space-y-3">
+  <.outcome tone="success" icon="hero-check" title="The flow works now">
+    It went to the end with the input that failed.
+  </.outcome>
+  <.outcome tone="error" icon="hero-exclamation-triangle" title="This execution failed">
+    The service did not answer.
+    <:actions>
+      <.button size="sm">Run again</.button>
+    </:actions>
+  </.outcome>
+  <.outcome tone="warning" icon="hero-hand-raised" title="It stopped before a call">
+    There is no saved answer for it.
+  </.outcome>
+  <.outcome tone="ai" icon="hero-arrow-path" busy title="Testing the fix" />
+</div>
+```
+
+#### `<.text_diff>`
+
+Module: `BlackboexWeb.Components.Shared.TextDiff`
+
+The lines that changed in a text. Long parts without changes are folded.
+Attrs (`*` required): `lines*` (`{:eq | :ins | :del, lines}` in order, from `Blackboex.Flows.changes/2`), `class`, `rest`.
+
+```heex
+<.text_diff lines={[
+  {:eq, ["name = input[\"name\"]"]},
+  {:del, ["raise \"no mailbox\""]},
+  {:ins, ["{%{\"to\" => input[\"email\"]}, state}"]}
+]} />
+```
+
 #### `<.link_tile>`
 
 Module: `BlackboexWeb.Components.Shared.LinkTile`
@@ -1743,7 +1785,7 @@ Events consumed from parent: `"send_chat"` (form submit, `"message"` field), `"c
 | Component | Module | Required assigns |
 |-----------|--------|-----------------|
 | ChatPanel | `BlackboexWeb.Components.Editor.ChatPanel` | `events`, `streaming_tokens`, `loading`, `run`, `input`, `template_type` |
-| ArtifactReviewBar | `BlackboexWeb.Components.Editor.ArtifactReviewBar` | `proposal` |
+| ArtifactReviewBar | `BlackboexWeb.Components.Editor.ArtifactReviewBar` | `proposal` (slot `:actions` for more buttons) |
 | RequestBuilder | `BlackboexWeb.Components.Editor.RequestBuilder` | `method`, `url`, `loading`, `active_tab`, `params`, `headers`, `body_json`, `body_error`, `api_key` |
 | ResponseViewer | `BlackboexWeb.Components.Editor.ResponseViewer` | `response`, `loading`, `error`, `violations`, `response_tab` |
 

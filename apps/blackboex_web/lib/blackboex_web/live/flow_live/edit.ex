@@ -8,6 +8,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   use BlackboexWeb, :live_view
 
   on_mount BlackboexWeb.Hooks.PlanReview
+  on_mount BlackboexWeb.FlowLive.Debug
 
   require Logger
 
@@ -24,6 +25,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   alias Blackboex.LLM
   alias Blackboex.Policy
   alias Blackboex.Projects
+  alias BlackboexWeb.FlowLive.Debug
   alias BlackboexWeb.FlowLive.EditHelpers
   alias BlackboexWeb.FlowLive.ExecutionGraphMerger
   alias BlackboexWeb.Helpers.AgentChat
@@ -37,7 +39,10 @@ defmodule BlackboexWeb.FlowLive.Edit do
   import BlackboexWeb.Components.FlowEditor.JsonPreviewModal
   import BlackboexWeb.Components.FlowEditor.NodePalette
   import BlackboexWeb.Components.FlowEditor.PropertiesDrawer
+  import BlackboexWeb.Components.FlowEditor.ReviewDrawer
   import BlackboexWeb.Components.FlowEditor.RunDrawer
+  import BlackboexWeb.Components.FlowEditor.StepTestDrawer
+  import BlackboexWeb.Components.FlowEditor.VersionsDrawer
 
   @chat_message_cap 200
   # UI safety net: if no terminal broadcast arrives, reset chat_loading so the
@@ -100,6 +105,8 @@ defmodule BlackboexWeb.FlowLive.Edit do
            show_executions_drawer: false,
            executions: [],
            selected_execution: nil,
+           execution_definition: nil,
+           execution_version: nil,
            expanded_exec_node: nil,
            executions_drawer_expanded: false,
            chat_open: active_run_id != nil,
@@ -196,10 +203,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
       org = socket.assigns.current_scope.organization
 
       case FlowExecutions.get_execution_for_org(org.id, exec_id) do
-        nil ->
-          {:noreply, push_patch(socket, to: flow_edit_path(socket))}
-
-        execution ->
+        %{flow_id: flow_id} = execution when flow_id == socket.assigns.flow.id ->
           sorted = (execution.node_executions || []) |> Enum.sort_by(& &1.inserted_at)
           execution = %{execution | node_executions: sorted}
           node_map = Enum.map(sorted, &node_execution_to_map/1)
@@ -209,13 +213,18 @@ defmodule BlackboexWeb.FlowLive.Edit do
             output: execution.output
           }
 
-          merged_definition =
-            ExecutionGraphMerger.merge(socket.assigns.flow.definition, node_map, execution_io)
+          # The flow as it was that time: it may have changed since
+          definition = FlowExecutions.definition(execution.id) || socket.assigns.flow.definition
+          merged_definition = ExecutionGraphMerger.merge(definition, node_map, execution_io)
 
           {:noreply,
            socket
+           |> Debug.close()
            |> assign(
              selected_execution: execution,
+             execution_definition: definition,
+             execution_version: Flows.version_number(socket.assigns.flow, definition),
+             selected_node: nil,
              expanded_exec_node: nil,
              show_executions_drawer: true
            )
@@ -223,6 +232,9 @@ defmodule BlackboexWeb.FlowLive.Edit do
              definition: merged_definition,
              nodes: node_map
            })}
+
+        _not_of_this_flow ->
+          {:noreply, push_patch(socket, to: EditHelpers.edit_path(socket))}
       end
     end
   end
@@ -232,7 +244,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
     if socket.assigns.selected_execution do
       {:noreply,
        socket
-       |> assign(selected_execution: nil, expanded_exec_node: nil)
+       |> assign(selected_execution: nil, expanded_exec_node: nil, rerun: nil)
        |> push_event("clear_execution_view", %{})}
     else
       {:noreply, socket}
@@ -243,7 +255,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   @impl true
   def handle_event("save_definition", %{"definition" => definition}, socket) do
-    definition = merge_selected_node_data(definition, socket.assigns.selected_node)
+    definition = EditHelpers.merge_node_data(definition, socket.assigns.selected_node)
 
     if socket.assigns.pending_proposal do
       update_pending_flow_proposal(socket, definition)
@@ -305,9 +317,13 @@ defmodule BlackboexWeb.FlowLive.Edit do
                user_id: scope.user.id
              }) do
           {:ok, %{flow: flow}} ->
+            fixed = socket.assigns.review && socket.assigns.review.fix
+
             {:noreply,
              socket
+             |> Debug.close()
              |> assign(flow: flow, pending_proposal: nil)
+             |> offer_run_again(fixed)
              |> push_event("flow_chat:reload_definition", %{definition: flow.definition})
              |> put_flash(:info, "Proposal applied.")}
 
@@ -335,6 +351,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
             {:noreply,
              socket
+             |> Debug.close()
              |> assign(flow: flow, pending_proposal: nil)
              |> push_event("flow_chat:reload_definition", %{definition: flow.definition})
              |> put_flash(:info, "Proposal rejected.")}
@@ -347,6 +364,32 @@ defmodule BlackboexWeb.FlowLive.Edit do
         {:noreply, socket}
     end
   end
+
+  @impl true
+  def handle_event("fix_with_ai", _params, %{assigns: %{selected_execution: %{}}} = socket) do
+    %{selected_execution: execution, current_scope: scope} = socket.assigns
+
+    cond do
+      socket.assigns.pending_proposal ->
+        {:noreply, Debug.open_review(socket)}
+
+      socket.assigns.chat_loading ->
+        {:noreply, assign(socket, chat_open: true)}
+
+      true ->
+        # The proposal shows on the canvas of the flow, not on the one of the execution
+        socket =
+          socket
+          |> assign(show_executions_drawer: false)
+          |> push_patch(to: EditHelpers.edit_path(socket))
+
+        execution
+        |> FlowAgent.fix(scope)
+        |> agent_started(socket, FlowAgent.fix_message(execution))
+    end
+  end
+
+  def handle_event("fix_with_ai", _params, socket), do: {:noreply, socket}
 
   @impl true
   def handle_event("new_chat", _params, socket) do
@@ -415,7 +458,8 @@ defmodule BlackboexWeb.FlowLive.Edit do
       end
 
     {:noreply,
-     assign(socket,
+     socket
+     |> assign(
        selected_node: %{
          id: id,
          type: type,
@@ -426,7 +470,8 @@ defmodule BlackboexWeb.FlowLive.Edit do
        },
        sub_flow_schema: sub_flow_schema,
        properties_tab: "settings"
-     )}
+     )
+     |> Debug.follow_step()}
   end
 
   @impl true
@@ -613,7 +658,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   @impl true
   def handle_event("show_json_preview", %{"definition" => definition}, socket) do
-    definition = merge_selected_node_data(definition, socket.assigns.selected_node)
+    definition = EditHelpers.merge_node_data(definition, socket.assigns.selected_node)
     formatted = Jason.encode!(definition, pretty: true)
     {:noreply, assign(socket, show_json_modal: true, json_preview: formatted)}
   end
@@ -655,14 +700,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
     case Jason.decode(socket.assigns.run_input) do
       {:ok, input} when is_map(input) ->
-        task =
-          Task.Supervisor.async_nolink(Blackboex.TaskSupervisor, fn ->
-            FlowExecutor.execute_sync(flow, input)
-          end)
-
-        {:noreply,
-         socket
-         |> assign(running: true, run_error: nil, run_task_ref: task.ref)}
+        {:noreply, Debug.execute(socket, fn -> FlowExecutor.execute_sync(flow, input) end)}
 
       {:ok, _} ->
         {:noreply, assign(socket, run_error: "Input must be a JSON object")}
@@ -780,17 +818,17 @@ defmodule BlackboexWeb.FlowLive.Edit do
     {:noreply,
      socket
      |> assign(show_executions_drawer: false, executions_drawer_expanded: false)
-     |> push_patch(to: flow_edit_path(socket))}
+     |> push_patch(to: EditHelpers.edit_path(socket))}
   end
 
   @impl true
   def handle_event("select_execution", %{"id" => id}, socket) do
-    {:noreply, push_patch(socket, to: flow_edit_path(socket, id))}
+    {:noreply, push_patch(socket, to: EditHelpers.edit_path(socket, id))}
   end
 
   @impl true
   def handle_event("deselect_execution", _params, socket) do
-    {:noreply, push_patch(socket, to: flow_edit_path(socket))}
+    {:noreply, push_patch(socket, to: EditHelpers.edit_path(socket))}
   end
 
   @impl true
@@ -801,6 +839,10 @@ defmodule BlackboexWeb.FlowLive.Edit do
     {:noreply, assign(socket, expanded_exec_node: expanded)}
   end
 
+  @impl true
+  def handle_event("open_exec_node", %{"node-id" => node_id}, socket),
+    do: {:noreply, assign(socket, expanded_exec_node: node_id, selected_node: nil)}
+
   # ── Private helpers ─────────────────────────────────────────────────────
 
   defp persist_flow_definition(socket, definition) do
@@ -810,7 +852,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
     with :ok <- BlackboexFlow.validate(definition),
          :ok <- Policy.authorize_and_track(:flow_update, scope, org) do
-      case Flows.update_definition(flow, definition) do
+      case Flows.update_definition(flow, definition, %{user_id: scope.user.id}) do
         {:ok, updated_flow} ->
           {:noreply,
            socket
@@ -855,6 +897,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
          saved: true,
          pending_proposal: AgentChat.review(proposal)
        )
+       |> refresh_review()
        |> push_event("definition_saved", %{})}
     else
       {:error, reason} when is_binary(reason) ->
@@ -905,52 +948,20 @@ defmodule BlackboexWeb.FlowLive.Edit do
     }
   end
 
-  defp flow_edit_path(socket, execution_id \\ nil) do
-    base =
-      case socket.assigns.current_scope do
-        %{organization: %{slug: org_slug}, project: %{slug: project_slug}}
-        when is_binary(org_slug) and is_binary(project_slug) ->
-          "/orgs/#{org_slug}/projects/#{project_slug}/flows/#{socket.assigns.flow.id}/edit"
+  # The person fixed the flow because of an execution: the next step is to run it again
+  defp offer_run_again(socket, nil), do: socket
 
-        _ ->
-          "/flows/#{socket.assigns.flow.id}/edit"
-      end
+  defp offer_run_again(socket, %{failed: failed}),
+    do: push_patch(socket, to: EditHelpers.edit_path(socket, failed.id))
 
-    case execution_id do
-      nil -> base
-      id -> base <> "?execution=" <> URI.encode_www_form(to_string(id))
-    end
-  end
+  defp refresh_review(%{assigns: %{review: nil}} = socket), do: socket
+  defp refresh_review(socket), do: Debug.open_review(socket)
 
   defp node_names(definition) do
     definition
     |> Map.get("nodes", [])
     |> Map.new(fn n -> {n["id"], get_in(n, ["data", "name"]) || n["id"]} end)
   end
-
-  defp merge_selected_node_data(definition, nil), do: definition
-
-  defp merge_selected_node_data(%{"nodes" => nodes} = definition, %{id: selected_id, data: data})
-       when is_list(nodes) and is_map(data) do
-    selected_id = to_string(selected_id)
-
-    nodes =
-      Enum.map(nodes, fn
-        %{"id" => id} = node ->
-          if to_string(id) == selected_id do
-            Map.update(node, "data", data, &Map.merge(&1 || %{}, data))
-          else
-            node
-          end
-
-        node ->
-          node
-      end)
-
-    Map.put(definition, "nodes", nodes)
-  end
-
-  defp merge_selected_node_data(definition, _selected_node), do: definition
 
   defp extract_payload_schema("", _socket), do: []
   defp extract_payload_schema(nil, _socket), do: []
@@ -1134,7 +1145,8 @@ defmodule BlackboexWeb.FlowLive.Edit do
          pending_proposal: pending_proposal,
          chat_messages: cap_messages(socket.assigns.chat_messages ++ [assistant_msg])
        )
-       |> push_event("flow_chat:reload_definition", %{definition: definition})}
+       |> push_event("flow_chat:reload_definition", %{definition: definition})
+       |> Debug.review_if_fix()}
     else
       {:noreply, socket}
     end
@@ -1186,14 +1198,12 @@ defmodule BlackboexWeb.FlowLive.Edit do
     Process.demonitor(ref, [:flush])
 
     case result do
-      {:ok, %{execution_id: execution_id}} ->
+      # One that failed also has something to show: the step, its data and how to fix it
+      {_ok, %{execution_id: execution_id}} ->
         {:noreply,
          socket
          |> assign(running: false, run_task_ref: nil, show_run_drawer: false)
-         |> push_patch(to: flow_edit_path(socket, execution_id))}
-
-      {:error, %{error: error_msg}} ->
-        {:noreply, assign(socket, running: false, run_error: error_msg, run_task_ref: nil)}
+         |> push_patch(to: EditHelpers.edit_path(socket, execution_id))}
 
       {:error, reason} ->
         Logger.warning("Flow test run failed: #{inspect(reason)}")
@@ -1230,7 +1240,13 @@ defmodule BlackboexWeb.FlowLive.Edit do
   defp dispatch_send_chat(socket, message) do
     opts = if socket.assigns.plan_first, do: [mode: :plan], else: []
 
-    case FlowAgent.start(socket.assigns.flow, socket.assigns.current_scope, message, opts) do
+    socket.assigns.flow
+    |> FlowAgent.start(socket.assigns.current_scope, message, opts)
+    |> agent_started(socket, message)
+  end
+
+  defp agent_started(result, socket, message) do
+    case result do
       {:ok, _job} ->
         user_msg = %{role: "user", content: message, run_id: nil}
         timer = Process.send_after(self(), :chat_timeout, @chat_timeout_ms)
@@ -1336,7 +1352,19 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
         <%!-- Drawflow canvas --%>
         <div class="flex min-w-0 flex-1 flex-col">
-          <.artifact_review_bar proposal={@pending_proposal} label="Flow proposal ready" />
+          <.artifact_review_bar proposal={@pending_proposal} label="Flow proposal ready">
+            <:actions>
+              <.button
+                :if={!@review}
+                variant="outline"
+                size="compact"
+                phx-click="open_review"
+                data-testid="flow-open-review"
+              >
+                <.icon name="hero-arrows-right-left" class="mr-1.5 size-3" /> See changes
+              </.button>
+            </:actions>
+          </.artifact_review_bar>
 
           <div class="relative min-h-0 flex-1">
             <div
@@ -1379,8 +1407,30 @@ defmodule BlackboexWeb.FlowLive.Edit do
           selected_execution={@selected_execution}
           expanded_exec_node={@expanded_exec_node}
           expanded={@executions_drawer_expanded}
-          node_names={node_names(@flow.definition)}
+          node_names={node_names(@execution_definition || @flow.definition)}
           project_path={@project_path}
+          version={@execution_version}
+          rerun={@rerun}
+          running={@running}
+          configure_url={if !@llm_configured?, do: @configure_url}
+        />
+
+        <.step_test_drawer
+          test={@step_test}
+          running={@debug_task != nil}
+          project_path={@project_path}
+        />
+
+        <.versions_drawer
+          versions={@versions}
+          selected={@selected_version}
+          expanded={@debug_expanded}
+        />
+
+        <.review_drawer
+          review={@review}
+          running={@debug_task != nil}
+          expanded={@debug_expanded}
         />
 
         <%!-- Test Run drawer (right of canvas) --%>

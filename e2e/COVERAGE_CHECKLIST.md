@@ -108,6 +108,13 @@ Weak assertions to avoid:
   - [x] A flow waits, the sidebar counts it, and the count changes with the page open.
   - [x] Approve with a note and reject; the flows continue with the decision.
 
+- [x] `@feature:flow-repair`
+  - [x] A failed run opens on the step that failed.
+  - [x] Test one step with the data of that run, before and after an edit.
+  - [x] Fix with AI (a local model): test, difference, marks on the canvas and approval.
+  - [x] Run again from the failure, with the results that were saved.
+  - [x] Compare versions and go back to one.
+
 - [x] `@feature:projects`
   - [x] Project index loads for an authenticated user.
   - [x] Create a project from the UI.

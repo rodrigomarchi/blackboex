@@ -6,7 +6,11 @@
  * Drawflow zoom event after fitting the graph into the canvas container.
  */
 import { describe, expect, it, vi } from "vitest";
-import { fitView, updateZoomLabel } from "../../../js/lib/flow/drawflow_layout";
+import {
+  centerNode,
+  fitView,
+  updateZoomLabel,
+} from "../../../js/lib/flow/drawflow_layout";
 
 describe("drawflow layout", () => {
   it("updates toolbar zoom labels", () => {
@@ -16,6 +20,33 @@ describe("drawflow layout", () => {
     updateZoomLabel({ zoom: 1.25 }, toolbar);
 
     expect(toolbar.querySelector("[data-zoom-label]").textContent).toBe("125%");
+  });
+
+  it("brings a node to the middle, with the zoom that is there", () => {
+    const container = document.createElement("div");
+    container.innerHTML = '<div id="node-2"></div>';
+    Object.defineProperty(container, "clientWidth", { value: 800 });
+    Object.defineProperty(container, "clientHeight", { value: 600 });
+    const node = container.firstChild;
+    const place = {
+      offsetLeft: 1000,
+      offsetTop: 200,
+      offsetWidth: 200,
+      offsetHeight: 100,
+    };
+    Object.entries(place).forEach(([key, value]) =>
+      Object.defineProperty(node, key, { value }),
+    );
+    const editor = { zoom: 0.5, container, precanvas: { style: {} } };
+
+    centerNode(editor, 2);
+
+    expect(editor.precanvas.style.transform).toBe(
+      "translate(-150px, 175px) scale(0.5)",
+    );
+
+    centerNode(editor, 9);
+    expect(editor.canvas_x).toBe(-150);
   });
 
   it("fits the canvas around exported nodes", () => {

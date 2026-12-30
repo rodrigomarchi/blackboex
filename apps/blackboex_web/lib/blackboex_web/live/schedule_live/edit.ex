@@ -249,12 +249,9 @@ defmodule BlackboexWeb.ScheduleLive.Edit do
     do: assign(socket, flow: nil, input: "{}", input_error: nil)
 
   defp put_flow(socket, flow, input) do
-    nodes = flow.definition["nodes"] || []
-    start = Enum.find(nodes, %{}, &(&1["type"] == "start"))
-
     assign(socket,
       flow: flow,
-      payload: start["data"]["payload_schema"] || [],
+      payload: Flows.payload_schema(flow),
       input: Jason.encode!(input, pretty: true),
       input_error: nil
     )

@@ -79,6 +79,11 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | A grid of small values that turn on and off, such as hours or days | `<.toggle_grid>` | `shared/toggle_grid.ex` |
 | Parts of a long form: the title at the left and the fields at the right | `<.form_section>`, `<.form_choice>` | `shared/form_section.ex` |
 | A short line of help, warning or error next to what it is about | `<.hint>` | `shared/hint.ex` |
+| Tabs that are pages | `<.link_tabs>` | `shared/link_tabs.ex` |
+| An address to share | `<.copy_link>` | `shared/copy_link.ex` |
+| A small chart for a card | `<.mini_bars>` | `shared/mini_bars.ex` |
+| Previous and next, under a long list | `<.pager>` | `shared/pager.ex` |
+| Chooses the color of a page for people | `<.color_swatches>` | `shared/color_swatches.ex` |
 | A field for a value whose type comes from data: a column, or a field of a form | `<.value_field>`, `<.value_input>` | `shared/value_field.ex` |
 | How something ended: an icon, a title and what to do next | `<.outcome>` | `shared/outcome.ex` |
 | The lines that changed in a text | `<.text_diff>` | `shared/text_diff.ex` |
@@ -161,6 +166,7 @@ Durable cancel controls also belong in this shared shell: adapters pass `show_ca
 |--------|----------|-------------|
 | `app` | Standard authenticated pages | `use BlackboexWeb, :live_view` (default) — provides nav bar, `max-w-6xl` container |
 | `auth` | Login/registration pages | `on_mount` auth hooks + `:auth` layout |
+| `public` | Pages for people outside the platform | `/f/:token`: only the flash; the page brings its look with `<.public_frame>` |
 | `editor` | Full-screen API editor | `@layout {BlackboexWeb.Layouts, :editor}` in router — bare `h-screen overflow-hidden` |
 
 Flash: always use `put_flash/3` in handlers. `<.flash_group flash={@flash} />` is embedded in all layouts — do not place `<.flash>` directly in page templates.
@@ -1207,9 +1213,10 @@ Attrs (`*` required, `:` slot): `tone`, `icon`, `class`, `rest`, `:inner_block*`
 
 Module: `BlackboexWeb.Components.Shared.ValueField`
 
-A field for a value whose type comes from data. Types: the ones of `Blackboex.Tables.Column`.
-`<.value_input>` is only the input. `ValueField.from_input/2` reads what the field sent.
-Attrs (`*` required, `:` slot): `id*`, `name*`, `type*`, `label*`, `value`, `options`, `required`, `help`, `error`, `:icon`.
+A field for a value whose type comes from data. Types: the ones of `Blackboex.Tables.Column`,
+and `email` and `list` (one in each line) for forms. `<.value_input>` is only the input.
+`ValueField.from_inputs/2` reads what a whole form sent.
+Attrs (`*` required, `:` slot): `id*`, `name*`, `type*`, `label*`, `value`, `options`, `required`, `help`, `error`, `pills` (few options as buttons), `:icon`.
 
 ```heex
 <.value_field id="f-name" name="f[name]" type="text" label="Name" required />
@@ -1217,6 +1224,79 @@ Attrs (`*` required, `:` slot): `id*`, `name*`, `type*`, `label*`, `value`, `opt
 <.value_field id="f-since" name="f[since]" type="date" label="Since" help="The first order" />
 <.value_field id="f-age" name="f[age]" type="number" label="Age" value="x" error="must be a number" />
 ```
+
+#### `<.link_tabs>`
+
+Module: `BlackboexWeb.Components.Shared.LinkTabs`
+
+Tabs that are pages: each one is a link. For tabs inside a page use underline_tabs.
+Attrs (`*` required): `tabs*`, `active*`, `size`.
+
+```heex
+<.link_tabs
+  active={:design}
+  size="sm"
+  tabs={[
+    %{key: :design, label: "Design", icon: "hero-paint-brush", path: "#"},
+    %{key: :answers, label: "Answers", icon: "hero-inbox", path: "#", count: 12}
+  ]}
+/>
+```
+
+#### `<.copy_link>`
+
+Module: `BlackboexWeb.Components.Shared.CopyLink`
+
+An address to share: read it, copy it with a click, or open it in another tab.
+Attrs (`*` required): `url*`, `label`, `open`, `class`, `rest`.
+
+```heex
+<.copy_link url="https://example.com/f/abc" class="max-w-md" />
+<.copy_button url="https://example.com/f/abc" />
+```
+
+#### `<.mini_bars>`
+
+Module: `BlackboexWeb.Components.Shared.MiniBars`
+
+A small chart for a card: one bar for each day, without axes. The color is the text color.
+Attrs (`*` required): `values*`, `label*`, `class`.
+
+```heex
+<.mini_bars values={[0, 2, 5, 3, 0, 8, 6]} label="Answers in each day" class="text-accent-violet" />
+```
+
+#### `<.pager>`
+
+Module: `BlackboexWeb.Components.Shared.Pager`
+
+Previous and next, under a long list. It is not there when everything fits in one page.
+Attrs (`*` required): `page*`, `pages*`, `path*`.
+
+```heex
+<.pager page={2} pages={5} path={fn page -> "#page-#{page}" end} />
+```
+
+#### `<.color_swatches>`
+
+Module: `BlackboexWeb.Components.Shared.ColorSwatches`
+
+Chooses the color of a page for people. scope_class/1 paints all that is inside with it.
+Attrs (`*` required): `colors*`, `selected*`, `event*`, `field`, `label`.
+
+```heex
+<.color_swatches colors={~w(blue violet teal amber)} selected="violet" event="choose" />
+<div class={scope_class("violet")}><.button variant="primary">Its color</.button></div>
+```
+
+### Pages for people (`components/interfaces/`)
+
+| Component | Module | Use |
+|---|---|---|
+| `<.public_frame>`, `<.sheet>`, `<.notice>`, `<.made_with>` | `PublicFrame` | The look of every page for people outside: its color, the sheet with a title, and a message in the place of the content |
+| `<.form_view>` | `FormView` | A form as the person who answers sees it: the public page and the preview (`preview`) |
+| `<.form_field_editor>` | `FormFieldEditor` | The label, type, help and visibility of each field, inside the form of the editor |
+| `<.interface_card>`, `<.interface_status>`, `<.access_label>` | `InterfaceCard` | A published page in a list: a picture, its flow, who opens it and how much it is used |
 
 #### `<.outcome>`
 

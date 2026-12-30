@@ -22,6 +22,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   alias Blackboex.Flows
   alias Blackboex.Flows.SampleInput
   alias Blackboex.FlowSchedules
+  alias Blackboex.Interfaces
   alias Blackboex.LLM
   alias Blackboex.Policy
   alias Blackboex.Projects
@@ -105,6 +106,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
            drawer_expanded: false,
            show_automation_drawer: false,
            schedules: [],
+           interface_form: nil,
            project_path: flow_project_path(org, flow),
            show_executions_drawer: false,
            executions: [],
@@ -788,13 +790,20 @@ defmodule BlackboexWeb.FlowLive.Edit do
      |> assign(
        show_automation_drawer: true,
        show_executions_drawer: false,
-       schedules: FlowSchedules.list_for_flow(socket.assigns.flow.id)
+       schedules: FlowSchedules.list_for_flow(socket.assigns.flow.id),
+       interface_form: Interfaces.for_flow(socket.assigns.flow.id, "form")
      )}
   end
 
   @impl true
   def handle_event("close_automation_drawer", _params, socket),
     do: {:noreply, assign(socket, show_automation_drawer: false)}
+
+  @impl true
+  def handle_event("create_form", _params, socket) do
+    {:ok, form} = Interfaces.create(socket.assigns.flow, "form")
+    {:noreply, push_navigate(socket, to: "#{socket.assigns.project_path}/forms/#{form.id}")}
+  end
 
   @impl true
   def handle_event("set_error_flow", %{"error_flow_id" => id}, socket) do
@@ -1422,6 +1431,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
           show={@show_automation_drawer}
           flow={@flow}
           schedules={@schedules}
+          form={@interface_form}
           flows={@org_flows}
           project_path={@project_path}
         />

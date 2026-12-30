@@ -56,6 +56,19 @@ defmodule BlackboexWeb.Router do
     get "/:org_slug/:api_slug", PublicApiController, :show
   end
 
+  # Forms that people answer. A form for the project asks the person to log in
+  scope "/f", BlackboexWeb do
+    pipe_through :browser
+
+    live_session :public_interface,
+      layout: {BlackboexWeb.Layouts, :public},
+      on_mount: [{BlackboexWeb.UserAuth, :mount_current_scope}] do
+      live "/:token", PublicLive.Form, :show
+    end
+
+    get "/:token/log-in", PublicFormController, :log_in
+  end
+
   # Flow webhooks — public, no auth, no CSRF
   scope "/webhooks", BlackboexWeb do
     pipe_through :api
@@ -178,6 +191,10 @@ defmodule BlackboexWeb.Router do
       live "/schedules", ScheduleLive.Index, :index
       live "/schedules/new", ScheduleLive.Edit, :new
       live "/schedules/:id/edit", ScheduleLive.Edit, :edit
+      live "/forms", FormLive.Index, :index
+      live "/forms/new", FormLive.Index, :new
+      live "/forms/:id", FormLive.Edit, :edit
+      live "/forms/:id/answers", FormLive.Answers, :index
       live "/tables", TableLive.Index, :index
       live "/tables/new", TableLive.Edit, :new
       live "/tables/:id", TableLive.Show, :show

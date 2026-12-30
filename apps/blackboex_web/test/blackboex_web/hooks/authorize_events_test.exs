@@ -121,6 +121,25 @@ defmodule BlackboexWeb.Hooks.AuthorizeEventsTest do
       assert Blackboex.Tables.row_counts(ctx.project.id) == %{table.id => 1}
     end
 
+    test "a viewer sees the forms but changes nothing", ctx do
+      form = form_fixture(%{user: ctx.user, org: ctx.org, project: ctx.project})
+      path = ctx.project_path <> "/forms"
+
+      for {url, event, params} <- [
+            {path, "start_from", %{id: "contact"}},
+            {path, "pick_flow", %{id: form.flow_id}},
+            {path, "delete_form", %{id: form.id}},
+            {path <> "/#{form.id}", "save", %{}},
+            {path <> "/#{form.id}", "publish", %{}},
+            {path <> "/#{form.id}", "unpublish", %{}}
+          ] do
+        {:ok, lv, _html} = live(ctx.member_conn, url)
+        assert render_hook(lv, event, params) =~ "Not authorized."
+      end
+
+      assert [%{published: true}] = Blackboex.Interfaces.list(ctx.project.id, "form")
+    end
+
     test "a viewer cannot approve or discard a plan", ctx do
       page = page_fixture(%{user: ctx.user, org: ctx.org, project: ctx.project})
       {:ok, lv, _html} = live(ctx.member_conn, ctx.project_path <> "/pages/#{page.slug}/edit")

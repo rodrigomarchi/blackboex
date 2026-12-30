@@ -23,6 +23,7 @@ graph TD
     Docs["Docs"]
     EnvVars["ProjectEnvVars<br/>(env vars)"]
     Tables["Tables<br/>(data of a project)"]
+    Interfaces["Interfaces<br/>(forms)"]
     Accounts["Accounts"]
     Organizations["Organizations"]
     Projects["Projects"]
@@ -44,6 +45,8 @@ graph TD
     FlowExecutor --> Flows
     FlowExecutor --> EnvVars
     FlowExecutor --> Tables
+    Interfaces --> FlowExecutor
+    Interfaces --> Tables
     CodeGen --> Tables
     Accounts --> Organizations
     Organizations --> Projects

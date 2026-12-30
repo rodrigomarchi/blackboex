@@ -12,6 +12,7 @@ defmodule BlackboexWeb.TableLive.Show do
 
   import BlackboexWeb.Components.Badge
   import BlackboexWeb.Components.Shared.Hint
+  import BlackboexWeb.Components.Shared.Pager
   import BlackboexWeb.Components.Tables.DataGrid
   import BlackboexWeb.Components.Tables.FilterRows
   import BlackboexWeb.Components.Tables.TableDrawers
@@ -108,7 +109,7 @@ defmodule BlackboexWeb.TableLive.Show do
   def handle_event("save_row", params, %{assigns: assigns} = socket) do
     values = params["row"] || %{}
 
-    with {:ok, data} <- read_values(assigns.table, values),
+    with {:ok, data} <- ValueField.from_inputs(assigns.table.columns, values),
          {:ok, row} <- save_row(assigns.table, assigns.row, data) do
       message = if assigns.row, do: "Row saved.", else: "Row added."
       {:noreply, socket |> put_flash(:info, message) |> load() |> go(open: row.id)}
@@ -265,30 +266,7 @@ defmodule BlackboexWeb.TableLive.Show do
           title="No row matches."
         />
 
-        <div
-          :if={@pages > 1}
-          class="flex items-center justify-between border-t bg-card px-4 py-2 text-xs text-muted-foreground"
-        >
-          <span class="tabular-nums">Page {@view.page} of {@pages}</span>
-          <div class="flex gap-1">
-            <.button
-              variant="outline"
-              size="compact"
-              patch={@view.page > 1 && page_url(@view, page: @view.page - 1)}
-              disabled={@view.page == 1}
-            >
-              Previous
-            </.button>
-            <.button
-              variant="outline"
-              size="compact"
-              patch={@view.page < @pages && page_url(@view, page: @view.page + 1)}
-              disabled={@view.page >= @pages}
-            >
-              Next
-            </.button>
-          </div>
-        </div>
+        <.pager page={@view.page} pages={@pages} path={&page_url(@view, page: &1)} />
       </div>
 
       <.row_drawer
@@ -363,18 +341,6 @@ defmodule BlackboexWeb.TableLive.Show do
   defp row_gone(socket),
     do: socket |> put_flash(:error, "This row no longer exists.") |> go(open: nil)
 
-  defp read_values(table, values) do
-    {data, errors} =
-      Enum.reduce(table.columns, {%{}, %{}}, fn %{name: name, type: type}, {data, errors} ->
-        case ValueField.from_input(type, values[name]) do
-          {:ok, value} -> {Map.put(data, name, value), errors}
-          {:error, message} -> {data, Map.put(errors, name, message)}
-        end
-      end)
-
-    if errors == %{}, do: {:ok, data}, else: {:error, errors}
-  end
-
   defp save_row(table, nil, data), do: Tables.insert_row(table, data)
   defp save_row(table, row, data), do: Tables.update_row(table, row.id, data)
 
@@ -423,11 +389,4 @@ defmodule BlackboexWeb.TableLive.Show do
   defp next_sort({:asc, name}, name), do: {:desc, name}
   defp next_sort({:desc, name}, name), do: nil
   defp next_sort(_sort, name), do: {:asc, name}
-
-  defp read_page(text) do
-    case is_binary(text) and Integer.parse(text) do
-      {page, ""} when page in 1..1_000_000 -> page
-      _none_or_wrong -> 1
-    end
-  end
 end

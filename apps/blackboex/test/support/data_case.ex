@@ -43,6 +43,7 @@ defmodule Blackboex.DataCase do
       import Blackboex.LlmFixtures
       import Blackboex.LlmIntegrationsFixtures
       import Blackboex.InstanceSettingsFixtures
+      import Blackboex.InterfacesFixtures
       import Blackboex.OrgInvitationsFixtures
       import Blackboex.MockDefaults
     end

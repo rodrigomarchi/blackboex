@@ -8,6 +8,7 @@ defmodule Blackboex.Tables do
 
   alias Blackboex.Projects.Project
   alias Blackboex.Repo
+  alias Blackboex.Tables.Column
   alias Blackboex.Tables.Csv
   alias Blackboex.Tables.DataTable
   alias Blackboex.Tables.Prompt
@@ -89,6 +90,11 @@ defmodule Blackboex.Tables do
 
   @spec delete_row(DataTable.t(), Ecto.UUID.t()) :: {:ok, Row.t()} | {:error, :not_found}
   defdelegate delete_row(table, id), to: Rows, as: :delete
+
+  @doc "Turns a value into what a column of this type keeps. An empty one is `nil`."
+  @spec cast_value(%{:type => String.t(), optional(atom()) => term()}, term()) ::
+          {:ok, term()} | {:error, String.t()}
+  defdelegate cast_value(column, value), to: Column
 
   @doc "The row as a flow, an agent or an API sees it."
   @spec row_map(Row.t()) :: map()

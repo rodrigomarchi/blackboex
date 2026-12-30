@@ -49,6 +49,7 @@ defmodule BlackboexWeb.ConnCase do
       import Blackboex.ProjectEnvVarsFixtures
       import Blackboex.LlmIntegrationsFixtures
       import Blackboex.InstanceSettingsFixtures
+      import Blackboex.InterfacesFixtures
       import Blackboex.OrgInvitationsFixtures
       import Blackboex.MockDefaults
     end

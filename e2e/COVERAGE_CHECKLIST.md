@@ -108,6 +108,11 @@ Weak assertions to avoid:
   - [x] A flow waits, the sidebar counts it, and the count changes with the page open.
   - [x] Approve with a note and reject; the flows continue with the decision.
 
+- [x] `@feature:forms`
+  - [x] Create a form from a starting point, change its look with the preview, and publish it.
+  - [x] Somebody without an account sees what is wrong, answers, and answers again on a phone.
+  - [x] The answer appears with what the flow did, and the row is in the table.
+  - [x] A form that stopped does not take answers.
 - [x] `@feature:tables`
   - [x] Create a table from a starting point, with one more column and the preview.
   - [x] Add a row by hand, with its errors, and import and export a CSV file.

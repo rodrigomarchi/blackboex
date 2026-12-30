@@ -16,7 +16,8 @@ defmodule Blackboex.FlowExecutions do
 
   @doc """
   `origin` says which execution started it: `%{parent_execution_id: _, parent_node_id: _}` for a
-  sub-flow, `%{failed_execution_id: _}` for an error flow, `%{schedule_id: _}` for a schedule.
+  sub-flow, `%{failed_execution_id: _}` for an error flow, `%{schedule_id: _}` for a schedule,
+  `%{interface_id: _}` for a form.
   """
   @spec create_execution(Blackboex.Flows.Flow.t(), term(), map()) ::
           {:ok, FlowExecution.t()} | {:error, Ecto.Changeset.t()}

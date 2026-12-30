@@ -10,6 +10,7 @@ defmodule BlackboexWeb.Showcase.Sections.ValueField do
   <.value_field id="f-plan" name="f[plan]" type="choice" label="Plan" options={["Free", "Pro"]} />
   <.value_field id="f-since" name="f[since]" type="date" label="Since" help="The first order" />
   <.value_field id="f-age" name="f[age]" type="number" label="Age" value="x" error="must be a number" />
+  <.value_field id="f-size" name="f[size]" type="choice" label="Size" options={~w(S M L)} pills />
   """
 
   @spec render(map()) :: Phoenix.LiveView.Rendered.t()
@@ -47,6 +48,14 @@ defmodule BlackboexWeb.Showcase.Sections.ValueField do
             label="Age"
             value="x"
             error="must be a number"
+          />
+          <.value_field
+            id="f-size"
+            name="f[size]"
+            type="choice"
+            label="Size"
+            options={~w(S M L)}
+            pills
           />
         </div>
       </.showcase_block>

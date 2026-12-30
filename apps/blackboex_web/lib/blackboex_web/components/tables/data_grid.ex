@@ -9,13 +9,21 @@ defmodule BlackboexWeb.Components.Tables.DataGrid do
   import BlackboexWeb.Components.Tables.TableFormat
 
   attr :id, :string, required: true
-  attr :columns, :list, required: true
+
+  attr :columns, :list,
+    required: true,
+    doc: "columns of a table, or maps like them with a `:label`"
+
   attr :rows, :list, required: true, doc: "maps with `:id` and `:data`"
   attr :selected, :string, default: nil, doc: "id of the row that is open"
   attr :sort, :any, default: nil, doc: "`{:asc | :desc, column}`"
   attr :sort_path, :any, default: nil, doc: "receives the name of a column"
   attr :row_path, :any, default: nil, doc: "receives a row"
   attr :class, :any, default: nil
+
+  slot :lead, doc: "a column before the others, that receives the row" do
+    attr :label, :string
+  end
 
   @spec data_grid(map()) :: Phoenix.LiveView.Rendered.t()
   def data_grid(assigns) do
@@ -24,6 +32,12 @@ defmodule BlackboexWeb.Components.Tables.DataGrid do
       <table id={@id} class="w-full border-separate border-spacing-0 text-sm">
         <thead>
           <tr>
+            <th
+              :for={lead <- @lead}
+              class="sticky top-0 z-10 border-b bg-card px-4 py-2.5 text-left text-xs font-medium text-muted-foreground"
+            >
+              {lead.label}
+            </th>
             <th
               :for={column <- @columns}
               aria-sort={aria_sort(@sort, column.name)}
@@ -37,7 +51,7 @@ defmodule BlackboexWeb.Components.Tables.DataGrid do
                 class="inline-flex max-w-60 items-center gap-1.5 whitespace-nowrap"
               >
                 <.type_icon type={column.type} />
-                <span class="truncate">{column_label(column.name)}</span>
+                <span class="truncate">{Map.get(column, :label) || column_label(column.name)}</span>
                 <span :if={column.required} class="text-destructive" title="Required">*</span>
                 <.icon
                   :if={sort_icon(@sort, column.name)}
@@ -59,6 +73,12 @@ defmodule BlackboexWeb.Components.Tables.DataGrid do
               row.id == @selected && "bg-primary/10 hover:bg-primary/10"
             ]}
           >
+            <td
+              :for={lead <- @lead}
+              class="whitespace-nowrap border-b border-border/60 px-4 py-2.5 text-xs text-muted-foreground"
+            >
+              {render_slot(lead, row)}
+            </td>
             <td
               :for={{column, index} <- Enum.with_index(@columns)}
               class={[

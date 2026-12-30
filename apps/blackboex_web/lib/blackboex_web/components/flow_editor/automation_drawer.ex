@@ -1,6 +1,7 @@
 defmodule BlackboexWeb.Components.FlowEditor.AutomationDrawer do
   @moduledoc """
-  What a flow does without anybody: its schedules, and the flow that runs when it fails.
+  How a flow starts without its editor: its form and its schedules, and the flow that runs when
+  it fails.
   """
   use BlackboexWeb, :html
 
@@ -9,6 +10,7 @@ defmodule BlackboexWeb.Components.FlowEditor.AutomationDrawer do
   import BlackboexWeb.Components.Shared.ClockDial
   import BlackboexWeb.Components.Shared.Drawer
   import BlackboexWeb.Components.Shared.Hint
+  import BlackboexWeb.Components.Shared.IconBadge
   import BlackboexWeb.Components.Shared.LinkTile
   import BlackboexWeb.Components.Shared.Panel
   import BlackboexWeb.Components.UI.SectionHeading
@@ -16,10 +18,12 @@ defmodule BlackboexWeb.Components.FlowEditor.AutomationDrawer do
 
   alias Blackboex.FlowSchedules
   alias Blackboex.FlowSchedules.Cadence
+  alias Blackboex.Interfaces
 
   attr :show, :boolean, required: true
   attr :flow, :map, required: true
   attr :schedules, :list, required: true
+  attr :form, :map, default: nil, doc: "the form that starts it"
   attr :flows, :list, required: true, doc: "the flows that can run when this one fails"
   attr :project_path, :string, required: true
 
@@ -37,6 +41,34 @@ defmodule BlackboexWeb.Components.FlowEditor.AutomationDrawer do
       body_class="space-y-8 p-4"
       data-testid="flow-automation-drawer"
     >
+      <section class="space-y-3">
+        <.section_heading>People start it</.section_heading>
+        <.link_tile
+          :if={@form}
+          navigate={"#{@project_path}/forms/#{@form.id}"}
+          title={@form.title}
+          description={if Interfaces.open?(@form), do: "Takes answers now", else: "Not published"}
+          data-role="flow-form"
+        >
+          <:media><.icon_badge icon="hero-clipboard-document-list" color="accent-rose" /></:media>
+        </.link_tile>
+        <.button
+          :if={!@form}
+          variant="outline"
+          class="h-auto w-full justify-start gap-4 whitespace-normal rounded-lg border-dashed bg-card p-4 text-left hover:border-primary hover:bg-card"
+          phx-click="create_form"
+          data-testid="flow-add-form"
+        >
+          <.icon name="hero-plus-circle" class="size-6 shrink-0 text-accent-rose" />
+          <span>
+            <span class="block text-sm font-semibold">Make a form</span>
+            <span class="block text-xs font-normal text-muted-foreground">
+              People fill in the fields of the Start step
+            </span>
+          </span>
+        </.button>
+      </section>
+
       <section class="space-y-3">
         <.section_heading>
           Runs by itself
@@ -72,7 +104,7 @@ defmodule BlackboexWeb.Components.FlowEditor.AutomationDrawer do
           :if={@schedules == []}
           navigate={"#{@project_path}/schedules/new?flow=#{@flow.id}"}
           title="Add a schedule"
-          description="Today only the webhook starts this flow"
+          description="It runs at the times that you choose"
           dashed
           data-testid="flow-add-schedule"
         >

@@ -12,7 +12,8 @@ defmodule BlackboexWeb.Components.Shared.Hint do
 
   @spec hint(map()) :: Phoenix.LiveView.Rendered.t()
   def hint(assigns) do
-    assigns = assign(assigns, :icon, assigns.icon || icon_name(assigns.tone))
+    # Another name than `:icon`: when only the tone changes, LiveView would keep the old icon
+    assigns = assign(assigns, :shown, assigns.icon || icon_name(assigns.tone))
 
     ~H"""
     <p
@@ -20,7 +21,7 @@ defmodule BlackboexWeb.Components.Shared.Hint do
       role={if @tone == "error", do: "alert"}
       {@rest}
     >
-      <.icon :if={@icon} name={@icon} class="mt-px size-3.5 shrink-0" />
+      <.icon :if={@shown} name={@shown} class="mt-px size-3.5 shrink-0" />
       <span>{render_slot(@inner_block)}</span>
     </p>
     """

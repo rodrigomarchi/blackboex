@@ -15,7 +15,14 @@ defmodule BlackboexWeb.Components.Tables.TableFormat do
     {"choice", "Choice", "hero-tag", "text-accent-violet"},
     {"json", "JSON", "hero-code-bracket", "text-accent-orange"}
   ]
-  @by_type Map.new(@types, fn {type, label, icon, color} -> {type, {label, icon, color}} end)
+  # Only the forms have these
+  @form_types [
+    {"email", "Email", "hero-at-symbol", "text-accent-sky"},
+    {"list", "List, one in each line", "hero-list-bullet", "text-accent-orange"}
+  ]
+  @by_type Map.new(@types ++ @form_types, fn {type, label, icon, color} ->
+             {type, {label, icon, color}}
+           end)
 
   @choice_colors [
     "bg-accent-violet/15 text-accent-violet",
@@ -42,6 +49,10 @@ defmodule BlackboexWeb.Components.Tables.TableFormat do
 
   @spec type_label(String.t()) :: String.t()
   def type_label(type), do: elem(@by_type[type], 0)
+
+  @doc "Some of the types as options of a select."
+  @spec type_options([String.t()]) :: [{String.t(), String.t()}]
+  def type_options(types), do: Enum.map(types, &{type_label(&1), &1})
 
   @doc ~S|"full_name" is "Full name".|
   @spec column_label(String.t()) :: String.t()
@@ -123,31 +134,46 @@ defmodule BlackboexWeb.Components.Tables.TableFormat do
   def cell(%{column: %{type: "json"}} = assigns),
     do: ~H|<code class="font-mono text-xs text-muted-foreground">{Jason.encode!(@value)}</code>|
 
-  def cell(%{column: %{type: "date"}, value: value} = assigns) do
-    assigns =
-      assign(assigns, :text, value |> Date.from_iso8601!() |> Calendar.strftime("%b %-d, %Y"))
+  def cell(%{column: %{type: "list"}, value: value} = assigns) when is_list(value),
+    do: ~H|{Enum.join(@value, ", ")}|
 
+  def cell(%{column: %{type: "date"}, value: value} = assigns) do
+    # An old answer of a form can have a text here
+    text =
+      case Date.from_iso8601(value) do
+        {:ok, date} -> Calendar.strftime(date, "%b %-d, %Y")
+        _not_a_date -> value
+      end
+
+    assigns = assign(assigns, :text, text)
     ~H|<span class="tabular-nums">{@text}</span>|
   end
 
   def cell(%{column: %{type: "datetime"}, value: value} = assigns) do
-    {:ok, time, _offset} = DateTime.from_iso8601(value)
+    case DateTime.from_iso8601(value) do
+      {:ok, time, _offset} ->
+        assigns =
+          assign(assigns,
+            day: Calendar.strftime(time, "%b %-d, %Y"),
+            clock: Calendar.strftime(time, "%H:%M")
+          )
 
-    assigns =
-      assign(assigns,
-        day: Calendar.strftime(time, "%b %-d, %Y"),
-        clock: Calendar.strftime(time, "%H:%M")
-      )
+        ~H"""
+        <span class="tabular-nums" title="In UTC">
+          {@day} <span class="text-muted-foreground">{@clock}</span>
+        </span>
+        """
 
-    ~H"""
-    <span class="tabular-nums" title="In UTC">
-      {@day} <span class="text-muted-foreground">{@clock}</span>
-    </span>
-    """
+      _not_a_time ->
+        ~H|{@value}|
+    end
   end
 
   def cell(%{column: %{type: "number"}} = assigns),
     do: ~H|<span class="tabular-nums">{to_string(@value)}</span>|
+
+  def cell(%{value: value} = assigns) when is_map(value) or is_list(value),
+    do: cell(assign(assigns, :column, %{type: "json"}))
 
   def cell(assigns), do: ~H|{@value}|
 

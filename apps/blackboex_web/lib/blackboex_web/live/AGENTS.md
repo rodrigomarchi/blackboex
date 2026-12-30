@@ -471,6 +471,10 @@ end
 | `ApprovalLive.Index` | app | What flows ask people to decide, live, with their data and what was decided. | `note`, `decide` |
 | `ScheduleLive.Index` | app | Flows of a project that run by themselves: the next 24 hours, last runs, next run. Refreshes each 15 s. | `toggle`, `run_now`, `delete` |
 | `ScheduleLive.Edit` | app | Creates or changes a schedule by clicking, with a preview. | `cadence`, `cadence_cron`, `timezone`, `pick_flow`, `input`, `save` |
+| `FormLive.Index` | app | The forms of a project, with their answers of the last 14 days. `:new` has the starting points and the flows. | `start_from`, `search_flows`, `pick_flow`, `delete_form` |
+| `FormLive.Edit` | app | How a form looks, who opens it and what happens after, with a preview. `params` has what is not saved. | `validate`, `choose`, `save`, `publish`, `unpublish` |
+| `FormLive.Answers` | app | The answers as rows, and one in a drawer (`?answer=`). Refreshes each 10 s. | `close` |
+| `PublicLive.Form` | public | `/f/:token`: the form for people. `state` is `:open`, `:closed`, `:sent`, `:running`, `:waiting`, `:done`, `:failed`, `:log_in`, `:forbidden` or `:missing`. | `change`, `send`, `again` |
 | `TableLive.Index` | app | The tables of a project, with their columns and how many rows each one has. Offers starting points when there is none (`TableLive.Starters`). | `delete_table` |
 | `TableLive.Edit` | app | Creates a table or changes its columns, with a preview. The columns live in `params` as a list, and each event changes that list. | `validate`, `add_column`, `remove_column`, `move_column`, `save` |
 | `TableLive.Show` | app | The rows: search, conditions, order, pages and a drawer (a row, a CSV file, how to use it). All of it is in the URL. Refreshes each 15 s. | `search`, `filter`, `add_filter`, `remove_filter`, `change_row`, `save_row`, `delete_row`, `import` |

@@ -5,7 +5,7 @@ defmodule Blackboex.FlowExecutions.FlowExecution do
   - `definition` is the flow as it was when the execution started. It is not loaded by default.
   - `lease_until`: while it is in the future, one process is running the execution.
   - `recoveries` counts the times that process died and another one had to continue.
-  - `schedule_id` is the schedule that started it.
+  - `schedule_id` is the schedule that started it, and `interface_id` the form.
   - `failed_execution_id` is the execution whose failure started this one.
   - `kind`: a `run` does the work of the flow. A `node` is the test of one node, and a `fix`
     the test of a definition that is not saved. They are not part of the history of the flow.
@@ -49,6 +49,7 @@ defmodule Blackboex.FlowExecutions.FlowExecution do
     belongs_to :failed_execution, __MODULE__
     belongs_to :source_execution, __MODULE__
     belongs_to :schedule, Blackboex.FlowSchedules.FlowSchedule
+    belongs_to :interface, Blackboex.Interfaces.Interface
 
     has_many :node_executions, Blackboex.FlowExecutions.NodeExecution
 
@@ -75,6 +76,7 @@ defmodule Blackboex.FlowExecutions.FlowExecution do
       :source_execution_id,
       :target_node_id,
       :schedule_id,
+      :interface_id,
       :wait_event_type,
       :started_at,
       :finished_at,

@@ -97,6 +97,13 @@ defmodule Blackboex.Flows.Flow do
     |> validate_definition_structure()
   end
 
+  @doc "The fields that the Start step asks for."
+  @spec payload_schema(t()) :: [map()]
+  def payload_schema(%{definition: definition}) do
+    start = Enum.find(definition["nodes"] || [], %{}, &(&1["type"] == "start"))
+    start["data"]["payload_schema"] || []
+  end
+
   defp validate_definition_structure(changeset) do
     case get_change(changeset, :definition) do
       nil ->

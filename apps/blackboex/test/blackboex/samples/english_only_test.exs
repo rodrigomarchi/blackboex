@@ -45,7 +45,7 @@ defmodule Blackboex.Samples.EnglishOnlyTest do
   end
 
   defp tracked_files do
-    {output, 0} = System.cmd("git", ["ls-files"], cd: @root)
+    {output, 0} = System.cmd("git", ~w(ls-files --cached --others --exclude-standard), cd: @root)
 
     output
     |> String.split("\n", trim: true)

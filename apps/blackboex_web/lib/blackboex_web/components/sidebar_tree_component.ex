@@ -493,6 +493,15 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
         </li>
         <li>
           <.project_action_link
+            icon="hero-clipboard-document-list-micro"
+            icon_class="text-accent-rose"
+            label="Forms"
+            url={project_action_url(@current_scope, @project, "forms")}
+            current_path={@current_path}
+          />
+        </li>
+        <li>
+          <.project_action_link
             icon="hero-table-cells-micro"
             icon_class="text-accent-teal"
             label="Tables"

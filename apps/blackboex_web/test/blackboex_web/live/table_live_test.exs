@@ -80,8 +80,8 @@ defmodule BlackboexWeb.TableLiveTest do
       {:ok, view, _html} = live(ctx.conn, ctx.path <> "/new")
 
       # Names become names of code while the user types
-      html = type(view, %{name: "Clientes", columns: %{"0" => %{name: "Data de Criação"}}})
-      assert html =~ ~s(value="data_de_criacao")
+      html = type(view, %{name: "Clientes", columns: %{"0" => %{name: "Tamaño (cm)"}}})
+      assert html =~ ~s(value="tamano_cm")
 
       view |> element("button", "Add column") |> render_click()
       type(view, %{columns: %{"1" => %{name: "plan", type: "choice"}}})
@@ -99,7 +99,7 @@ defmodule BlackboexWeb.TableLiveTest do
       assert html =~ "No rows yet"
       assert [%{name: "Clientes", columns: [plan, date]}] = Tables.list(ctx.project.id)
       assert {plan.name, plan.options} == {"plan", ["free", "paid"]}
-      assert date.name == "data_de_criacao"
+      assert date.name == "tamano_cm"
     end
 
     test "says what is missing", ctx do

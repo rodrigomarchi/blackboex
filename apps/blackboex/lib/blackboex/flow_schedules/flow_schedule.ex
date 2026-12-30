@@ -10,6 +10,7 @@ defmodule Blackboex.FlowSchedules.FlowSchedule do
   import Ecto.Changeset
 
   alias Blackboex.FlowExecutor.SchemaValidator
+  alias Blackboex.Flows.Flow
   alias Blackboex.FlowSchedules.Cron
 
   @type t :: %__MODULE__{}
@@ -23,7 +24,7 @@ defmodule Blackboex.FlowSchedules.FlowSchedule do
     field :enabled, :boolean, default: true
     field :next_run_at, :utc_datetime_usec
 
-    belongs_to :flow, Blackboex.Flows.Flow
+    belongs_to :flow, Flow
 
     timestamps(type: :utc_datetime_usec)
   end
@@ -55,13 +56,9 @@ defmodule Blackboex.FlowSchedules.FlowSchedule do
     do: if(Cron.timezone?(timezone), do: [], else: [timezone: "does not exist"])
 
   defp check_input(changeset) do
-    nodes = changeset.data.flow.definition["nodes"] || []
-    start = Enum.find(nodes, %{}, &(&1["type"] == "start"))
+    input = get_field(changeset, :input) || %{}
 
-    case SchemaValidator.validate_payload(
-           get_field(changeset, :input) || %{},
-           start["data"]["payload_schema"]
-         ) do
+    case SchemaValidator.validate_payload(input, Flow.payload_schema(changeset.data.flow)) do
       {:ok, _input} ->
         changeset
 

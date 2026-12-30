@@ -9,7 +9,7 @@ defmodule BlackboexWeb.Components.Shared.DashboardNav do
   """
   use BlackboexWeb.Component
 
-  import BlackboexWeb.Components.Icon
+  import BlackboexWeb.Components.Shared.LinkTabs
 
   attr :active, :atom,
     required: true,
@@ -27,25 +27,8 @@ defmodule BlackboexWeb.Components.Shared.DashboardNav do
 
   @spec dashboard_nav(map()) :: Phoenix.LiveView.Rendered.t()
   def dashboard_nav(assigns) do
-    assigns = assign(assigns, :tabs, @tabs)
-
-    ~H"""
-    <div class="inline-flex h-10 items-center justify-center rounded-md bg-muted p-1 text-muted-foreground">
-      <.link
-        :for={tab <- @tabs}
-        navigate={@base_path <> tab.suffix}
-        class={[
-          "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-          if(@active == tab.key,
-            do: "bg-background text-foreground shadow-sm",
-            else: "hover:bg-background/50"
-          )
-        ]}
-      >
-        <.icon name={tab.icon} class="size-3.5" />
-        {tab.label}
-      </.link>
-    </div>
-    """
+    tabs = for tab <- @tabs, do: Map.put(tab, :path, assigns.base_path <> tab.suffix)
+    assigns = assign(assigns, :tabs, tabs)
+    ~H|<.link_tabs tabs={@tabs} active={@active} />|
   end
 end

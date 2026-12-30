@@ -151,6 +151,12 @@ defmodule Blackboex.Flows do
     |> Repo.one()
   end
 
+  # ── Input ──────────────────────────────────────────────────
+
+  @doc "The fields that the Start step asks for."
+  @spec payload_schema(Flow.t()) :: [map()]
+  defdelegate payload_schema(flow), to: Flow
+
   # ── Activation ─────────────────────────────────────────────
 
   @spec activate_flow(Flow.t()) :: {:ok, Flow.t()} | {:error, String.t() | Ecto.Changeset.t()}

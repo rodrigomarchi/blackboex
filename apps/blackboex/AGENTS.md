@@ -31,6 +31,7 @@ Each context has its own AGENTS.md — **read it before generating code in that 
 | **FlowSchedules** | `Blackboex.FlowSchedules` | FlowSchedule | `FlowScheduleQueries` |
 | **Approvals** | `Blackboex.Approvals` | Approval | `ApprovalQueries` |
 | **Tables** | `Blackboex.Tables` | DataTable, Column (embedded), Row | `TableQueries` |
+| **Interfaces** | `Blackboex.Interfaces` | Interface, FormField (embedded) | `InterfaceQueries` |
 | **FlowExecutor** | `Blackboex.FlowExecutor` | — | — |
 | **Eval** | `Blackboex.Eval` | — | — |
 | **CodeGen** | `Blackboex.CodeGen` | — | — |

@@ -5,6 +5,9 @@
 @source "../css";
 @source "../js";
 @source "../../lib/blackboex_web";
+/* Templates and starting points name their icons */
+@source "../../../blackboex/lib/blackboex/interfaces";
+@source "../../../blackboex/lib/blackboex/samples";
 
 /* A Tailwind plugin that makes "hero-#{ICON}" classes available.
    The heroicons installation itself is managed by your mix.exs */

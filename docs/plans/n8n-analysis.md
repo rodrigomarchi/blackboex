@@ -59,7 +59,7 @@ integration is a set of nodes.
 | 3 | Everything becomes a tool | Each API and flow is a tool of the agents (**done**). MCP waits until somebody needs it |
 | 4 | Debug and evolve (**done**) | Run one node, run again from a point, compare versions, "fix with AI" |
 | 5 | Data | Tables in each project, used by flows, APIs and agents (**done**); files |
-| 6 | Interfaces for people | Forms, chat and approval pages that can be published |
+| 6 | Interfaces for people | Forms (**done**), chat and approval pages that can be published |
 
 ## Where we can take the lead
 
@@ -67,7 +67,8 @@ integration is a set of nodes.
    proposes a fix, tests it with the real data and asks for approval. The history, the agents and
    the approval of plans already exist. This is the strongest bet.
 2. **One request, a whole system.** "I want a refund process" creates the table, the form, the
-   flow, the API and the documentation. Flows, APIs and pages exist; tables and forms do not.
+   flow, the API and the documentation. All of them exist, but not yet the agent that builds them
+   together.
 3. **Agents that live long.** Each agent can be a supervised process, with live streaming. Its
    state has to stay in Postgres to survive a restart.
 
@@ -115,6 +116,16 @@ leaving the editor:
   the approval of a person.
 - **For APIs:** the code uses the tables by name, and the AI that writes APIs knows them.
 
+**5. Forms (2026-12-29).** People start a flow without knowing that it exists:
+
+- **From the flow:** the fields come from its Start step, so the form and the flow never disagree.
+  Each field has a label, a type and a help for people, with a preview at the side.
+- **Ready to use:** contact, event, feedback and a request with approval. One click creates the
+  table, the flow and the form.
+- **Who opens it:** anyone with the link, with a limit in each hour, or only the project.
+- **After:** a message, or the answer of the flow on the same page.
+- **Answers:** one page with who sent what, and what the flow did with it.
+
 ## Proposed order
 
 1. ~~**Run for real:** schedules, retry and error flow.~~ Done.
@@ -129,7 +140,7 @@ leaving the editor:
 
 ## Next step
 
-Design the whole system, in this order: tables, forms, chat. MCP is out for now: it has no use yet.
+Chat, and then files. MCP is out for now: it has no use yet.
 
 ## n8n references
 

@@ -207,7 +207,7 @@ defmodule BlackboexWeb.TableLive.Edit do
     |> Map.update("options", [], &String.split(&1, ",", trim: true))
   end
 
-  # "Data de criação" is "data_de_criacao"
+  # "Tamaño (cm)" is "tamano_cm"
   defp code_name(name) do
     name
     |> String.normalize(:nfd)

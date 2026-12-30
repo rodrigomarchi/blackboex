@@ -112,6 +112,18 @@ defmodule BlackboexWeb.Layouts do
     """
   end
 
+  @doc "Pages for people outside the platform. Each one brings its own look."
+  attr :flash, :map, required: true
+  attr :current_scope, :map, default: nil
+
+  @spec public(map()) :: Phoenix.LiveView.Rendered.t()
+  def public(assigns) do
+    ~H"""
+    {@inner_content}
+    <.flash_group flash={@flash} />
+    """
+  end
+
   @doc """
   Editor layout for the API code editor page.
   Full-width, full-height, minimal chrome — the editor page manages its own toolbar.

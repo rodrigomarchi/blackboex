@@ -252,7 +252,7 @@ defmodule Blackboex.TablesTest do
       rows = [
         %{"name" => "Lima, \"Ana\"", "age" => 30, "plan" => "free"},
         %{"name" => "=1+1\nline", "email" => "a@b.c"},
-        %{"name" => "José"}
+        %{"name" => "Zoë"}
       ]
 
       for row <- rows, do: row_fixture(table, row)

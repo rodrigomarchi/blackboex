@@ -39,7 +39,8 @@ defmodule BlackboexWeb.Components.Shared.ItemPicker do
   end
 
   def item_picker(assigns) do
-    assigns = assign(assigns, :items, matching(assigns.items, assigns.search))
+    # Another name than `:items`: when only the search changes, LiveView would keep the old list
+    assigns = assign(assigns, :found, matching(assigns.items, assigns.search))
 
     ~H"""
     <div id={@id}>
@@ -54,8 +55,8 @@ defmodule BlackboexWeb.Components.Shared.ItemPicker do
         />
       </form>
       <ul class="mt-2 max-h-64 divide-y overflow-y-auto rounded-lg border">
-        <li :if={@items == []} class="p-4 text-center text-muted-caption">No results.</li>
-        <li :for={item <- @items}>
+        <li :if={@found == []} class="p-4 text-center text-muted-caption">No results.</li>
+        <li :for={item <- @found}>
           <.button
             type="button"
             variant="ghost"

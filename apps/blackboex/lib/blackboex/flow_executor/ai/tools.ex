@@ -150,10 +150,7 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
     texts |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join("\n") |> String.slice(0, 4_000)
   end
 
-  defp parameters(%Flow{definition: definition}) do
-    start = Enum.find(definition["nodes"] || [], &(&1["type"] == "start"))
-    JsonSchema.from_fields(start["data"]["payload_schema"])
-  end
+  defp parameters(%Flow{} = flow), do: flow |> Flow.payload_schema() |> JsonSchema.from_fields()
 
   defp parameters(%DataTable{columns: columns}) do
     names = Enum.map(columns, & &1.name)

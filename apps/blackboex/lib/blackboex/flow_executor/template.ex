@@ -8,9 +8,9 @@ defmodule Blackboex.FlowExecutor.Template do
 
   alias Blackboex.FlowExecutor.Node
 
-  @placeholder ~r/\{\{\s*(input|state)((?:\.\w+)*)\s*\}\}/
+  @placeholder ~r/\{\{\s*(input|state)((?:\.[\w-]+)*)\s*\}\}/
 
-  @only_placeholder ~r/\A\s*\{\{\s*(input|state)((?:\.\w+)*)\s*\}\}\s*\z/
+  @only_placeholder ~r/\A\s*\{\{\s*(input|state)((?:\.[\w-]+)*)\s*\}\}\s*\z/
 
   @doc "Fills the text. `fun` receives each value before it goes in, for example to encode it."
   @spec render(String.t(), Node.arguments(), (String.t() -> String.t())) :: String.t()

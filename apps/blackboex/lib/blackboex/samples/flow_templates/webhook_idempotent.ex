@@ -2,17 +2,14 @@ defmodule Blackboex.Samples.FlowTemplates.WebhookIdempotent do
   @moduledoc """
   Webhook Idempotent template.
 
-  API infrastructure pattern: verifies an incoming webhook signature, checks
-  for duplicate delivery, processes the event only if new, and fails with a
-  clear error when the signature is invalid.
+  Other systems can send the same event twice. This flow reads its id, from the header or from the
+  body, and processes each event once. The secret of the flow already checks who sent it.
 
   ## Flow graph
 
-      Start → Verify Signature → Is Valid?
-        → 1: Fail
-        → 0: Check Idempotency → Already Processed?
-            → 0: Process Event → Mark Processed → End (Processed)
-            → 1: End (Already Processed)
+      Start → Check Idempotency → Already Processed?
+          → 0: Process Event → Mark Processed → End (Processed)
+          → 1: End (Already Processed)
   """
 
   import Blackboex.Samples.FlowTemplates.Builder
@@ -23,7 +20,7 @@ defmodule Blackboex.Samples.FlowTemplates.WebhookIdempotent do
     %{
       id: "webhook_idempotent",
       name: "Webhook Idempotent",
-      description: "Signature-verified, idempotent webhook ingestion pipeline with dedup",
+      description: "Reads the headers of a webhook, and ignores an event that comes twice",
       category: "API Infrastructure",
       icon: "hero-finger-print",
       definition: definition()
@@ -37,15 +34,12 @@ defmodule Blackboex.Samples.FlowTemplates.WebhookIdempotent do
       definition(
         nodes(),
         edges([
-          {"n1", "n2"},
-          {"n2", "n3"},
-          {"n3", "n4"},
+          {"n1", "n4"},
           {"n4", "n5"},
           {"n5", "n6"},
           {"n6", "n7"},
           {"n7", "n8"},
-          {"n5", 1, "n9"},
-          {"n3", 1, "n10"}
+          {"n5", 1, "n9"}
         ])
       )
 
@@ -56,48 +50,20 @@ defmodule Blackboex.Samples.FlowTemplates.WebhookIdempotent do
         "execution_mode" => "sync",
         "timeout" => 30_000,
         "payload_schema" => [
-          field("event_id", "string", true, %{"min_length" => 1}),
+          field("event_id", "string", false),
           field("event_type", "string", true, %{"min_length" => 1}),
-          field("payload", "object", false),
-          field("signature", "string", false)
+          field("payload", "object", false)
         ],
         "state_schema" => [
-          variable("signature_valid", "boolean", false),
           variable("is_duplicate", "boolean", false),
           variable("processed_at", "string", ""),
           variable("processing_result", "string", "")
         ]
       }),
-      node("n2", "elixir_code", {260, 300}, %{
-        "name" => "Verify Signature",
-        "code" => ~S"""
-        signature = input["signature"]
-
-        valid =
-          cond do
-            is_nil(signature) -> true
-            is_binary(signature) and String.starts_with?(signature, "valid_") -> true
-            is_binary(signature) and String.starts_with?(signature, "invalid_") -> false
-            true -> false
-          end
-
-        new_state = Map.put(state, "signature_valid", valid)
-        result = Map.put(input, "signature_valid", valid)
-        {result, new_state}
-        """
-      }),
-      node("n3", "condition", {470, 300}, %{
-        "name" => "Is Valid?",
-        "expression" => ~S|if input["signature_valid"] == true, do: 0, else: 1|,
-        "branch_labels" => %{
-          "0" => "Valid",
-          "1" => "Invalid"
-        }
-      }),
       node("n4", "elixir_code", {700, 180}, %{
         "name" => "Check Idempotency",
         "code" => ~S"""
-        event_id = input["event_id"] || ""
+        event_id = state["request"]["headers"]["webhook-id"] || input["event_id"] || ""
         is_dup = String.starts_with?(event_id, "dup_")
         new_state = Map.put(state, "is_duplicate", is_dup)
         result = Map.put(input, "is_duplicate", is_dup)
@@ -131,13 +97,11 @@ defmodule Blackboex.Samples.FlowTemplates.WebhookIdempotent do
       node("n8", "end", {1560, 80}, %{
         "name" => "End (Processed)",
         "response_schema" => [
-          field("signature_valid", "boolean", true),
           field("is_duplicate", "boolean", true),
           field("processed_at", "string", true),
           field("processing_result", "string", true)
         ],
         "response_mapping" => [
-          mapping("signature_valid"),
           mapping("is_duplicate"),
           mapping("processed_at"),
           mapping("processing_result")
@@ -146,18 +110,11 @@ defmodule Blackboex.Samples.FlowTemplates.WebhookIdempotent do
       node("n9", "end", {1130, 280}, %{
         "name" => "End (Already Processed)",
         "response_schema" => [
-          field("signature_valid", "boolean", true),
           field("is_duplicate", "boolean", true)
         ],
         "response_mapping" => [
-          mapping("signature_valid"),
           mapping("is_duplicate")
         ]
-      }),
-      node("n10", "fail", {700, 460}, %{
-        "name" => "Invalid Signature",
-        "message" => ~S|"Invalid webhook signature for event #{input["event_id"]}"|,
-        "include_state" => false
       })
     ]
   end

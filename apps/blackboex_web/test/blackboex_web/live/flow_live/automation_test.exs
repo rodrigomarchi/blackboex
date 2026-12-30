@@ -48,6 +48,32 @@ defmodule BlackboexWeb.FlowLive.AutomationTest do
     assert Flows.get_flow(ctx.org.id, ctx.flow.id).error_flow_id == nil
   end
 
+  describe "the address for other systems" do
+    test "shows the secret only when somebody asks", ctx do
+      view = open(ctx)
+      assert render(view) =~ "/webhooks/flows/#{ctx.org.id}/#{ctx.project.id}/#{ctx.flow.slug}"
+      refute render(view) =~ ctx.flow.webhook_secret
+
+      view |> element("[data-testid=flow-webhook-show]") |> render_click()
+      assert_has(view, "[data-testid=flow-webhook-secret][value='#{ctx.flow.webhook_secret}']")
+    end
+
+    test "uses the secret of the other system, or creates another", ctx do
+      view = open(ctx)
+      view |> element("[data-testid=flow-webhook-show]") |> render_click()
+      form = element(view, "#flow-webhook-form")
+
+      render_submit(form, %{"secret" => "whsec_from_the_other"})
+      assert Flows.get_flow(ctx.org.id, ctx.flow.id).webhook_secret == "whsec_from_the_other"
+
+      assert render_submit(form, %{"secret" => "short"}) =~ "from 16 to 500"
+      assert Flows.get_flow(ctx.org.id, ctx.flow.id).webhook_secret == "whsec_from_the_other"
+
+      view |> element("[phx-click=new_webhook_secret]") |> render_click()
+      refute Flows.get_flow(ctx.org.id, ctx.flow.id).webhook_secret == "whsec_from_the_other"
+    end
+  end
+
   test "opens a step of a past run", ctx do
     run = flow_execution_fixture(%{flow: ctx.flow, user: ctx.user, org: ctx.org})
     node_execution_fixture(%{flow_execution: run, node_id: "n1"})

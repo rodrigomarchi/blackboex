@@ -166,7 +166,11 @@ defmodule Blackboex.FlowExecutor.Replay do
   defp node(%ParsedFlow{nodes: nodes}, id), do: Enum.find(nodes, &(&1.id == id))
 
   defp create(flow, source, origin, reused) do
-    origin = Map.put(origin, :source_execution_id, source.id)
+    origin =
+      Map.merge(origin, %{
+        source_execution_id: source.id,
+        shared_state: Map.take(source.shared_state, ["request"])
+      })
 
     Repo.transact(fn ->
       with {:ok, execution} <- FlowExecutions.create_execution(flow, source.input, origin) do

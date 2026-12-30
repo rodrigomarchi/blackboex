@@ -35,7 +35,7 @@ defmodule Blackboex.Playgrounds.Executor do
   @spec execute(String.t()) :: {:ok, String.t()} | {:error, String.t()}
   def execute(source_code) when is_binary(source_code) do
     with {:ok, ast} <- validate(source_code) do
-      run_sandboxed(ast, %{})
+      run_sandboxed(ast, %{}, nil)
     end
   end
 
@@ -55,7 +55,7 @@ defmodule Blackboex.Playgrounds.Executor do
     with :ok <- check_rate_limit(user_id),
          {:ok, ast} <- validate(source_code) do
       env_map = load_env_map(project_id)
-      run_sandboxed(ast, env_map)
+      run_sandboxed(ast, env_map, project_id)
     end
   end
 
@@ -84,12 +84,13 @@ defmodule Blackboex.Playgrounds.Executor do
     end
   end
 
-  defp run_sandboxed(ast, env_map) do
+  defp run_sandboxed(ast, env_map, project_id) do
     task =
       Task.Supervisor.async_nolink(
         Blackboex.SandboxTaskSupervisor,
         fn ->
           Process.flag(:max_heap_size, %{size: @max_heap_size, kill: true, error_logger: false})
+          Process.put(:playground_project_id, project_id)
 
           try do
             {:ok, string_io} = StringIO.open("")

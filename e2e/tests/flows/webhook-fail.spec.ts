@@ -24,11 +24,13 @@ test.describe('@feature:flows Flows', () => {
     );
     await editor.activateFlow();
 
-    const response = await page.request.post(flow.webhookPath, {
-      data: {
-        name: 'Failure User',
-        strict_mode: true,
-      },
+    // Nothing runs without the secret of the flow
+    const refused = await page.request.post(flow.webhook.path, { data: {} });
+    expect(refused.status()).toBe(401);
+
+    const response = await editor.callWebhook(flow.webhook, {
+      name: 'Failure User',
+      strict_mode: true,
     });
     expect(response.status()).toBe(422);
     const body = await response.json();

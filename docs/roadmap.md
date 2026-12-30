@@ -1,0 +1,178 @@
+# Roadmap
+
+What is missing in the product, in the order to build it. This file also records the progress and
+what each part taught us, so read it before you continue the work.
+
+**Out for now:** OAuth connections, SSO, and email as a step or a trigger.
+
+## How to use this file
+
+- Work from the top. Finish one part before the next one starts.
+- `[ ]` to do, `[~]` started, `[x]` done and verified. Mark a task in the same commit as its code.
+- Write each decision and each surprise under **Decisions** or **Learned** of the part.
+
+A part is done when:
+
+1. The tests came first, and the whole suite, `make lint` and the browser tests pass.
+2. Its screens use the shared components, with icons, and somebody looked at the screenshots.
+3. The guide explains it, and the Examples project has an example that works.
+4. The `AGENTS.md` files, the changelog and this file say what changed.
+
+## Progress
+
+| # | Part | Status |
+|---|------|--------|
+| 1 | Safe webhooks | Done |
+| 2 | One way to do each thing | To do |
+| 3 | History that does not grow forever | To do |
+| 4 | Files | To do |
+| 5 | Knowledge base | To do |
+| 6 | Branches that join again | To do |
+| 7 | Limit of AI spending | To do |
+| 8 | Copy, import and promote flows | To do |
+| 9 | Quality tests for the AI of a flow | To do |
+| 10 | Chat inside a site, with answers as they are written | To do |
+| 11 | Login in two steps | To do |
+| 12 | Audit screen | To do |
+| 13 | Approval pages for people without an account | To do |
+
+## 1. Safe webhooks
+
+- [x] Each flow has a secret. The caller sends it, or signs the raw body with it
+- [x] The usual signatures work without any setting
+- [x] The flow reads the headers and the query in `state["request"]`, without the secret ones
+- [x] A limit of calls for each flow, with `429` and `retry-after`
+- [x] See, copy and change the secret in **Automation**
+- [x] Guide, example, browser test
+
+**Decisions**
+
+- One way only: no open flows and no choice of protection. The header of the request says if it has
+  the secret or a signature.
+- `resume_url` and `status_url` need no secret. The id of the execution cannot be guessed, and the
+  flow gives the address to another system, which must not have the secret of the flow.
+- The limit counts only the calls that have the secret. If not, anyone could use it up.
+- No limit for each address: behind a proxy every caller has the same one.
+- The playground gets its project from the executor and never from the code it runs, because that
+  code could ask for the flows of another project.
+
+**Learned**
+
+- `Webhook Idempotent` only pretends to know the events of before, by a prefix in the id. It needs a
+  table, and a flow template cannot create one yet. Part 8 brings this.
+
+## 2. One way to do each thing
+
+Nobody uses the product yet, so nothing has to keep working as before. Remove what is there only
+for an older version, and never add more of it.
+
+- [ ] One address for each screen: without the routes with no organization, `/apis/new` and `/apis/:slug`
+- [ ] One address for each API: `/api/:org/:project/:api`
+- [ ] One name for the env vars in a flow: `{{env.NAME}}`
+- [ ] The functions, formats and files that only repeat another one
+
+## 3. History that does not grow forever
+
+Today no execution is ever deleted, and the drawer of the flow loads all of them.
+
+- [ ] Delete old executions of flows, calls of APIs and agent runs, in small batches
+- [ ] Never delete one that still runs or waits
+- [ ] Choose for how long to keep them, for each project, with a default that works
+- [ ] The history loads by page, with a filter by status
+- [ ] Guide, browser test
+
+## 4. Files
+
+- [ ] Keep files in the data volume, with their project, type, size and who sent them
+- [ ] A limit of size and of space, and the files that nobody uses are deleted
+- [ ] Download only with access to the project, or with a signed address that expires
+- [ ] A file field in the Start step, so forms, webhooks and runs by hand accept files
+- [ ] Send files in chats
+- [ ] The AI step reads images and PDF files
+- [ ] The HTTP step sends and receives files
+- [ ] A file column in tables
+- [ ] A Files screen in the project
+- [ ] Guide, example, browser test
+
+## 5. Knowledge base
+
+- [ ] Collections of documents: files, pages of the project and text
+- [ ] Split and index in the background, with the state of each document on the screen
+- [ ] Search by meaning and by words together
+- [ ] Works without a provider of embeddings, only by words
+- [ ] A tool of the AI step, and a step of its own
+- [ ] The answer says which documents it used, and the chat shows them
+- [ ] Try a search on the screen of the collection
+- [ ] Guide, example, browser test
+
+## 6. Branches that join again
+
+Today a step with two entries is refused, so what comes after a branch is repeated in each one.
+
+- [ ] A step can have many entries. It runs once, after all the branches that are active
+- [ ] What it receives when one branch arrives, and when many do
+- [ ] Undo, resume, run again from a step and the test of a fix still work
+- [ ] The editor connects them, and the AI that builds flows knows it
+- [ ] Guide, example, browser test
+
+## 7. Limit of AI spending
+
+The cost of each call is recorded, and nothing stops it.
+
+- [ ] A monthly limit for each project, and an optional one for each flow
+- [ ] Refuse the next call when the limit is reached, with a clear message
+- [ ] Warn before it, on the screen
+- [ ] Show what each flow, chat and agent spent
+- [ ] Guide, browser test
+
+## 8. Copy, import and promote flows
+
+Today a flow can only be downloaded as JSON.
+
+- [ ] Duplicate a flow
+- [ ] Export a flow with what it needs: sub-flows, tables without rows, names of env vars
+- [ ] Import it, and see first what will be created and what is missing
+- [ ] Send a flow from one project to another and update it there later, with the changes in view
+- [ ] Never export secrets or their values
+- [ ] Guide, browser test
+
+## 9. Quality tests for the AI of a flow
+
+- [ ] A set of cases for a flow: the input, and what a good answer has
+- [ ] Create a case from an execution of the history
+- [ ] Checks by rule (has, equals, matches a field) and by an AI that grades
+- [ ] Run all of them on a version and compare with the one before
+- [ ] No real call to the outside, as in the test of a fix
+- [ ] Guide, example, browser test
+
+## 10. Chat inside a site, with answers as they are written
+
+- [ ] The answer appears while the AI writes it
+- [ ] A small script that opens the chat inside another site
+- [ ] Choose which sites can show it
+- [ ] Forms inside another site, in the same way
+- [ ] Guide, browser test
+
+## 11. Login in two steps
+
+- [ ] Turn it on with an app of codes, and keep recovery codes
+- [ ] Ask for the code after the password and after the link by email
+- [ ] An owner can require it for the organization
+- [ ] An owner can turn it off for somebody who lost the device
+- [ ] Guide, browser test
+
+## 12. Audit screen
+
+The data is already recorded, and no screen shows it.
+
+- [ ] Who did what and when, for the organization, only for owners and admins
+- [ ] Filter by person, action and period, and export as CSV
+- [ ] Record what is still missing: members, roles, keys, env vars, publishing, deletions
+- [ ] Guide, browser test
+
+## 13. Approval pages for people without an account
+
+- [ ] An approval can have a page with its own address, which expires
+- [ ] The page shows what the flow asks, and takes one decision only
+- [ ] The flow receives the address, to send it to the person
+- [ ] Guide, example, browser test

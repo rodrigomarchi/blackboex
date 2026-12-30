@@ -6,6 +6,8 @@ defmodule Blackboex.FlowExecutor.Nodes.Start do
   Options (from node data via Nodes):
     - `payload_schema` — validates incoming payload against schema
     - `state_schema` — initializes state variables from schema initial values
+
+  A flow that a webhook started has its headers and query in `state["request"]`.
   """
 
   @behaviour Blackboex.FlowExecutor.Node
@@ -15,14 +17,13 @@ defmodule Blackboex.FlowExecutor.Nodes.Start do
 
   @impl true
   @spec run(Node.arguments(), Node.context(), keyword()) :: {:ok, map()} | {:error, String.t()}
-  def run(arguments, _context, options) do
+  def run(arguments, context, options) do
     payload = arguments.input
     payload_schema = Keyword.get(options, :payload_schema)
     state_schema = Keyword.get(options, :state_schema)
 
     with :ok <- validate_payload(payload, payload_schema) do
-      initial_state = build_state(state_schema)
-      {:ok, %{output: payload, state: initial_state}}
+      {:ok, %{output: payload, state: state_schema |> build_state() |> put_request(context)}}
     end
   end
 
@@ -35,6 +36,9 @@ defmodule Blackboex.FlowExecutor.Nodes.Start do
       {:error, errors} -> {:error, format_errors(errors)}
     end
   end
+
+  defp put_request(state, %{request: %{} = request}), do: Map.put(state, "request", request)
+  defp put_request(state, _context), do: state
 
   defp build_state(nil), do: %{}
   defp build_state([]), do: %{}

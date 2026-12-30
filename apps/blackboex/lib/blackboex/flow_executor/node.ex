@@ -8,6 +8,7 @@ defmodule Blackboex.FlowExecutor.Node do
   - `:execution_id`, `:node_id` and `:node_execution_id`
   - `:organization_id`, `:project_id` and `:user_id`, the owner of the flow
   - `:env`, the env vars of the project
+  - `:request`, the headers and the query of the webhook that started the flow, or `nil`
   - `:depth`, how many flows are above this one
   """
 

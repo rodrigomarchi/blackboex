@@ -1,5 +1,11 @@
 import { expect, Locator, Page } from '@playwright/test';
-import { SeededFlow, SeededProject, SeededWorkspace } from '../helpers/workspace';
+import { shot } from '../helpers/shots';
+import {
+  SeededFlow,
+  SeededProject,
+  SeededWorkspace,
+  Webhook,
+} from '../helpers/workspace';
 
 export class FlowEditorPage {
   readonly page: Page;
@@ -73,7 +79,7 @@ export class FlowEditorPage {
       slug: '',
       description: null,
       status: 'draft',
-      webhookPath: await this.webhookPath(),
+      webhook: await this.webhook(),
     } satisfies SeededFlow;
   }
 
@@ -102,7 +108,7 @@ export class FlowEditorPage {
       slug: '',
       description: null,
       status: 'draft',
-      webhookPath: await this.webhookPath(),
+      webhook: await this.webhook(),
     } satisfies SeededFlow;
   }
 
@@ -112,17 +118,34 @@ export class FlowEditorPage {
     return match[1];
   }
 
-  async webhookPath() {
-    const webhook = this.page.getByTestId('flow-webhook-url');
-    await expect(webhook).toBeVisible();
-    return (await webhook.innerText()).trim();
+  /** The address and the secret of the flow, as a person reads them in Automation. */
+  async webhook(): Promise<Webhook> {
+    const drawer = this.page.getByTestId('flow-automation-drawer');
+    await this.page.getByTestId('flow-action-automation').click();
+    const url = await drawer
+      .locator('[data-role="flow-webhook"] [data-role="url"]')
+      .innerText();
+    await drawer.getByTestId('flow-webhook-show').click();
+    const secret = await drawer.getByTestId('flow-webhook-secret').inputValue();
+    await shot(this.page, 'flow-webhook-secret');
+    await this.page
+      .locator('[phx-click="close_automation_drawer"]')
+      .first()
+      .click();
+    await expect(drawer).toBeHidden();
+    return { path: new URL(url).pathname, secret };
+  }
+
+  callWebhook({ path, secret }: Webhook, data: object) {
+    return this.page.request.post(path, {
+      data,
+      headers: { authorization: `Bearer ${secret}` },
+    });
   }
 
   async activateFlow() {
     await this.page.getByTestId('flow-action-activate').click();
-    await expect(
-      this.page.getByText('Flow activated.'),
-    ).toBeVisible();
+    await expect(this.page.getByText('Flow activated.')).toBeVisible();
   }
 
   async waitForEditor() {
@@ -152,14 +175,19 @@ export class FlowEditorPage {
   async expectCanvasNodeTypes(nodeTypes: readonly string[]) {
     for (const nodeType of nodeTypes) {
       await expect(
-        this.canvas.locator(
-          `[data-testid="flow-canvas-node"][data-node-type="${nodeType}"]`,
-        ).first(),
+        this.canvas
+          .locator(
+            `[data-testid="flow-canvas-node"][data-node-type="${nodeType}"]`,
+          )
+          .first(),
       ).toBeVisible();
     }
   }
 
-  async addNodeFromPalette(nodeType: string, position: { x: number; y: number }) {
+  async addNodeFromPalette(
+    nodeType: string,
+    position: { x: number; y: number },
+  ) {
     const existingCount = await this.canvas
       .locator(`[data-testid="flow-canvas-node"][data-node-type="${nodeType}"]`)
       .count();
@@ -192,7 +220,9 @@ export class FlowEditorPage {
     const outputBox = await output.boundingBox();
     const inputBox = await input.boundingBox();
     if (!outputBox || !inputBox) {
-      throw new Error(`Could not locate ports for ${sourceType} -> ${targetType}.`);
+      throw new Error(
+        `Could not locate ports for ${sourceType} -> ${targetType}.`,
+      );
     }
 
     const start = {
@@ -216,7 +246,10 @@ export class FlowEditorPage {
     await expect(node).toBeVisible();
     await node.click();
     await expect(this.propertiesDrawer).toBeVisible();
-    await expect(this.propertiesDrawer).toHaveAttribute('data-node-type', nodeType);
+    await expect(this.propertiesDrawer).toHaveAttribute(
+      'data-node-type',
+      nodeType,
+    );
   }
 
   async setTextProperty(field: string, value: string) {
@@ -296,7 +329,8 @@ export class FlowEditorPage {
   }
 
   async replaceRunInput(input: Record<string, unknown> | string) {
-    const value = typeof input === 'string' ? input : JSON.stringify(input, null, 2);
+    const value =
+      typeof input === 'string' ? input : JSON.stringify(input, null, 2);
     const editor = this.page.locator(
       '#run-drawer-input .cm-content[contenteditable="true"]',
     );
@@ -315,7 +349,9 @@ export class FlowEditorPage {
   }
 
   async selectFirstExecution() {
-    const firstRow = this.executionsDrawer.getByTestId('flow-execution-row').first();
+    const firstRow = this.executionsDrawer
+      .getByTestId('flow-execution-row')
+      .first();
     await expect(firstRow).toBeVisible();
     await firstRow.click();
     await expect(this.executionsDrawer).toContainText('Execution');

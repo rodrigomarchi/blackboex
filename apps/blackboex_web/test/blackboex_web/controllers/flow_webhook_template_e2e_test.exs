@@ -17,16 +17,11 @@ defmodule BlackboexWeb.FlowWebhookTemplateE2eTest do
     %{user: user, org: org, flow: flow}
   end
 
-  defp webhook_path(flow) do
-    "/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}"
-  end
-
   describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — sync via template" do
     test "email route returns 200 with correct output", %{flow: flow} do
       conn =
         build_conn()
-        |> put_req_header("content-type", "application/json")
-        |> post(webhook_path(flow), %{
+        |> webhook_post(flow, %{
           "name" => "John",
           "email" => "john@test.com"
         })
@@ -46,8 +41,7 @@ defmodule BlackboexWeb.FlowWebhookTemplateE2eTest do
     test "phone route returns 200 with mapped response", %{flow: flow} do
       conn =
         build_conn()
-        |> put_req_header("content-type", "application/json")
-        |> post(webhook_path(flow), %{
+        |> webhook_post(flow, %{
           "name" => "Maria",
           "phone" => "11999887766"
         })
@@ -62,9 +56,7 @@ defmodule BlackboexWeb.FlowWebhookTemplateE2eTest do
 
     test "no contact returns 200 with error in output (pass-through, no mapping)", %{flow: flow} do
       conn =
-        build_conn()
-        |> put_req_header("content-type", "application/json")
-        |> post(webhook_path(flow), %{"name" => "Ana"})
+        build_conn() |> webhook_post(flow, %{"name" => "Ana"})
 
       resp = json_response(conn, 200)
       # End (Error) has no response_mapping — pass-through from elixir_code output
@@ -74,9 +66,7 @@ defmodule BlackboexWeb.FlowWebhookTemplateE2eTest do
 
     test "missing name returns 422 with schema validation error", %{flow: flow} do
       conn =
-        build_conn()
-        |> put_req_header("content-type", "application/json")
-        |> post(webhook_path(flow), %{"phone" => "123"})
+        build_conn() |> webhook_post(flow, %{"phone" => "123"})
 
       resp = json_response(conn, 422)
       assert resp["error"] =~ "Payload validation failed"
@@ -87,8 +77,7 @@ defmodule BlackboexWeb.FlowWebhookTemplateE2eTest do
     test "creates FlowExecution with correct records", %{flow: flow} do
       conn =
         build_conn()
-        |> put_req_header("content-type", "application/json")
-        |> post(webhook_path(flow), %{
+        |> webhook_post(flow, %{
           "name" => "Test",
           "email" => "t@test.com"
         })
@@ -123,8 +112,7 @@ defmodule BlackboexWeb.FlowWebhookTemplateE2eTest do
     test "returns 202 with execution_id", %{flow: flow} do
       conn =
         build_conn()
-        |> put_req_header("content-type", "application/json")
-        |> post(webhook_path(flow), %{
+        |> webhook_post(flow, %{
           "name" => "Async Test",
           "email" => "async@test.com"
         })

@@ -38,9 +38,9 @@ defmodule Blackboex.FlowExecutor do
           | {:error, %{error: String.t(), execution_id: Ecto.UUID.t()}}
 
   @doc "Runs a flow and waits for it to end, or to stop at a node that waits."
-  @spec execute_sync(Flow.t(), term()) :: outcome() | {:error, Ecto.Changeset.t()}
-  def execute_sync(%Flow{} = flow, input) do
-    with {:ok, execution} <- FlowExecutions.create_execution(flow, input),
+  @spec execute_sync(Flow.t(), term(), map()) :: outcome() | {:error, Ecto.Changeset.t()}
+  def execute_sync(%Flow{} = flow, input, origin \\ %{}) do
+    with {:ok, execution} <- FlowExecutions.create_execution(flow, input, origin),
          do: execute(execution.id)
   end
 
@@ -152,6 +152,7 @@ defmodule Blackboex.FlowExecutor do
         undo: execution.kind == "run",
         rehearsal: rehearsal(execution),
         execution_id: execution.id,
+        request: execution.shared_state["request"],
         organization_id: execution.organization_id,
         project_id: execution.project_id,
         user_id: execution.flow.user_id,

@@ -357,65 +357,19 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
       %{flow: active_flow_fixture("webhook_idempotent")}
     end
 
-    test "valid signature + new event → processed", %{flow: flow} do
-      conn =
-        webhook_post(build_conn(), flow, %{
-          "event_id" => "evt_001",
-          "event_type" => "order.created",
-          "signature" => "valid_abc"
-        })
+    test "a new event is processed", %{flow: flow} do
+      event = %{"event_id" => "evt_001", "event_type" => "order.created"}
+      output = json_response(webhook_post(build_conn(), flow, event), 200)["output"]
 
-      resp = json_response(conn, 200)
-      output = resp["output"]
-      assert output["signature_valid"] == true
       assert output["is_duplicate"] == false
       assert output["processing_result"] =~ "order.created"
       assert output["processed_at"] != ""
     end
 
-    test "valid signature + duplicate → ack without processing", %{flow: flow} do
-      conn =
-        webhook_post(build_conn(), flow, %{
-          "event_id" => "dup_001",
-          "event_type" => "order.created",
-          "signature" => "valid_abc"
-        })
-
-      resp = json_response(conn, 200)
-      output = resp["output"]
-      assert output["is_duplicate"] == true
-      assert output["signature_valid"] == true
-    end
-
-    test "invalid signature → fail 422", %{flow: flow} do
-      conn =
-        webhook_post(build_conn(), flow, %{
-          "event_id" => "evt_002",
-          "event_type" => "order.created",
-          "signature" => "invalid_xyz"
-        })
-
-      resp = json_response(conn, 422)
-      assert resp["error"] =~ "Invalid webhook signature"
-    end
-
-    test "no signature (nil) → treated as valid", %{flow: flow} do
-      conn =
-        webhook_post(build_conn(), flow, %{
-          "event_id" => "evt_003",
-          "event_type" => "test"
-        })
-
-      resp = json_response(conn, 200)
-      assert resp["output"]["signature_valid"] == true
-    end
-
-    test "missing event_id → 422", %{flow: flow} do
-      conn =
-        webhook_post(build_conn(), flow, %{"event_type" => "test"})
-
-      resp = json_response(conn, 422)
-      assert resp["error"] =~ "Payload validation failed"
+    test "an event that came before is not, and its id can be in the header", %{flow: flow} do
+      conn = put_req_header(build_conn(), "webhook-id", "dup_001")
+      conn = webhook_post(conn, flow, %{"event_type" => "order.created"})
+      assert json_response(conn, 200)["output"] == %{"is_duplicate" => true}
     end
   end
 

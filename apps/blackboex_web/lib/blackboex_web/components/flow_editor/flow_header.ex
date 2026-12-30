@@ -173,9 +173,4 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
     </.button>
     """
   end
-
-  defp webhook_url(flow) do
-    BlackboexWeb.Endpoint.url() <>
-      "/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}"
-  end
 end

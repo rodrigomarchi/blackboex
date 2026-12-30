@@ -115,12 +115,13 @@ Consumes a token issued by `BlackboexWeb.SetupTokens` (setup wizard or invitatio
 
 | Action | Method | Path | Auth |
 |--------|--------|------|------|
-| `execute/2` | POST | `/webhooks/flows/:org_id/:project_id/:flow_slug` | None |
+| `execute/2` | POST | `/webhooks/flows/:org_id/:project_id/:flow_slug` | The secret of the flow, sent as `authorization: Bearer` or used to sign the body |
 | `show_execution/2` | GET | `/webhooks/flows/:org_id/:project_id/:flow_slug/executions/:execution_id` | None |
 | `resume/2` | POST | `/webhooks/flows/:org_id/:project_id/:flow_slug/executions/:execution_id/resume/:event_type` | None |
 
 Flow webhook URLs are deterministic and resolved by organization id, project id,
-and flow slug. Do not add token-based flow webhook routes or token rotation UI.
+and flow slug. 401 without the secret or a signature, 429 with `retry-after` above the limit of the flow.
+The addresses of an execution need no secret: its id cannot be guessed, and the flow gives it to who continues it.
 Resume callbacks must include `execution_id` so the exact halted run is resumed. The payload is
 the input of the next node. `execute/2` and `resume/2` answer the same way: 200 with the output,
 200 `halted` with a `status_url` (and a `resume_url` when it waits for a webhook, not for a person), 202 when another process is running it, 422 when it failed.

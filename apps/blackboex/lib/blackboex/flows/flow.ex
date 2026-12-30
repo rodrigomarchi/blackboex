@@ -10,6 +10,7 @@ defmodule Blackboex.Flows.Flow do
   alias Blackboex.Slug
 
   alias Blackboex.FlowExecutor.BlackboexFlow
+  alias Blackboex.Flows.Webhook
 
   @type t :: %__MODULE__{}
 
@@ -25,6 +26,10 @@ defmodule Blackboex.Flows.Flow do
     field :definition, :map, default: %{}
     field :sample_uuid, Ecto.UUID
     field :sample_manifest_version, :string
+
+    field :webhook_secret, Blackboex.Encrypted.Binary,
+      redact: true,
+      autogenerate: {Webhook, :new_secret, []}
 
     belongs_to :organization, Blackboex.Organizations.Organization
     belongs_to :project, Blackboex.Projects.Project
@@ -95,6 +100,15 @@ defmodule Blackboex.Flows.Flow do
     |> cast(attrs, [:definition])
     |> validate_required([:definition])
     |> validate_definition_structure()
+  end
+
+  @spec webhook_secret_changeset(t(), map()) :: Ecto.Changeset.t()
+  def webhook_secret_changeset(flow, attrs) do
+    flow
+    |> cast(attrs, [:webhook_secret])
+    |> validate_required([:webhook_secret])
+    |> update_change(:webhook_secret, &String.trim/1)
+    |> validate_length(:webhook_secret, min: 16, max: 500)
   end
 
   @doc "The fields that the Start step asks for."

@@ -15,7 +15,6 @@ export async function createNotificationSubFlow(
   return {
     ...flow,
     status: 'active',
-    webhookPath: await editor.webhookPath(),
   } satisfies SeededFlow;
 }
 
@@ -25,7 +24,11 @@ export async function createConfiguredAllNodesDemo(
   notificationFlowId: string,
   name = 'All Node Matrix',
 ) {
-  const flow = await editor.createTemplateFlow(workspace, 'All Nodes Demo', name);
+  const flow = await editor.createTemplateFlow(
+    workspace,
+    'All Nodes Demo',
+    name,
+  );
 
   await editor.selectCanvasNode('http_request');
   await editor.setTextProperty('url', 'http://127.0.0.1:4003/health/startup');
@@ -42,7 +45,6 @@ export async function createConfiguredAllNodesDemo(
   return {
     ...flow,
     status: 'active',
-    webhookPath: await editor.webhookPath(),
   } satisfies SeededFlow;
 }
 

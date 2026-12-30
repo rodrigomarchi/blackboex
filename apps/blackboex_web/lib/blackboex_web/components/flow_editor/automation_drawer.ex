@@ -1,19 +1,21 @@
 defmodule BlackboexWeb.Components.FlowEditor.AutomationDrawer do
   @moduledoc """
-  How a flow starts without its editor: its form, its chat and its schedules, and the flow that runs when
-  it fails.
+  How a flow starts without its editor: its form, its chat, its schedules and its address for other
+  systems, and the flow that runs when it fails.
   """
   use BlackboexWeb, :html
 
   import BlackboexWeb.Components.Schedules.ScheduleFormat
   import BlackboexWeb.Components.TimeFormat
   import BlackboexWeb.Components.Shared.ClockDial
+  import BlackboexWeb.Components.Shared.CopyLink
   import BlackboexWeb.Components.Shared.Drawer
   import BlackboexWeb.Components.Shared.Hint
   import BlackboexWeb.Components.Shared.IconBadge
   import BlackboexWeb.Components.Shared.LinkTile
   import BlackboexWeb.Components.Shared.Panel
   import BlackboexWeb.Components.UI.SectionHeading
+  import BlackboexWeb.Components.UI.InlineInput
   import BlackboexWeb.Components.UI.InlineSelect
 
   alias Blackboex.FlowSchedules
@@ -26,6 +28,10 @@ defmodule BlackboexWeb.Components.FlowEditor.AutomationDrawer do
   attr :interfaces, :map, required: true, doc: "its form and its chat, by kind"
   attr :flows, :list, required: true, doc: "the flows that can run when this one fails"
   attr :project_path, :string, required: true
+
+  attr :webhook_secret, :string,
+    default: nil,
+    doc: "only after a person who can change the flow asked to see it"
 
   @spec automation_drawer(map()) :: Phoenix.LiveView.Rendered.t()
   def automation_drawer(assigns) do
@@ -106,6 +112,16 @@ defmodule BlackboexWeb.Components.FlowEditor.AutomationDrawer do
         </.link_tile>
       </section>
 
+      <section class="space-y-3" data-role="flow-webhook">
+        <.section_heading>Another system starts it</.section_heading>
+        <.copy_link url={webhook_url(@flow)} open={false} label="Copy the address" />
+        <.webhook_secret secret={@webhook_secret} />
+        <.hint icon="hero-shield-check-mini">
+          The other system sends the secret in the header Authorization, after the word Bearer. Or
+          it signs the request with it, as GitHub, Stripe, Shopify and Slack do.
+        </.hint>
+      </section>
+
       <section class="space-y-3">
         <.section_heading>When it fails</.section_heading>
         <div>
@@ -132,6 +148,63 @@ defmodule BlackboexWeb.Components.FlowEditor.AutomationDrawer do
         </.hint>
       </section>
     </.drawer>
+    """
+  end
+
+  attr :secret, :string, default: nil
+
+  defp webhook_secret(%{secret: nil} = assigns) do
+    ~H"""
+    <.panel padding="sm" class="flex items-center gap-3">
+      <.icon name="hero-key" class="size-4 shrink-0 text-accent-amber" />
+      <span class="flex-1 text-sm">Secret</span>
+      <.button
+        variant="outline"
+        size="compact"
+        phx-click="show_webhook_secret"
+        data-testid="flow-webhook-show"
+      >
+        <.icon name="hero-eye-mini" class="size-3.5" /> Show
+      </.button>
+    </.panel>
+    """
+  end
+
+  defp webhook_secret(assigns) do
+    ~H"""
+    <.panel padding="sm">
+      <form id="flow-webhook-form" phx-submit="save_webhook_secret" class="space-y-3">
+        <div class="flex items-center gap-2">
+          <.icon name="hero-key" class="size-4 shrink-0 text-accent-amber" />
+          <.inline_input
+            name="secret"
+            value={@secret}
+            aria-label="Secret"
+            autocomplete="off"
+            class="font-mono text-xs"
+            data-testid="flow-webhook-secret"
+          />
+          <.copy_button url={@secret} label="Copy the secret" />
+        </div>
+        <p class="text-xs text-muted-foreground">
+          When the other system gives you a secret, write it here.
+        </p>
+        <div class="flex gap-2">
+          <.button type="submit" variant="outline" size="compact">
+            <.icon name="hero-check-mini" class="size-3.5" /> Save the secret
+          </.button>
+          <.button
+            type="button"
+            variant="ghost-muted"
+            size="compact"
+            phx-click="new_webhook_secret"
+            data-confirm="The systems that use this secret stop working until you give them the new one."
+          >
+            <.icon name="hero-arrow-path-mini" class="size-3.5" /> Create another
+          </.button>
+        </div>
+      </form>
+    </.panel>
     """
   end
 

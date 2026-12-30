@@ -28,7 +28,8 @@ defmodule Blackboex.PlaygroundAgent.Prompts do
   CUSTOM HELPERS (explicit alias):
   - Blackboex.Playgrounds.Http — get/2, post/3, put/3, patch/3, delete/2.
     Returns {:ok, %{status, headers, body}} | {:error, reason}.
-  - Blackboex.Playgrounds.Api — call_flow/2, call_api/5 (auth helpers).
+  - Blackboex.Playgrounds.Api — call_flow/4 (org_id, project_id, flow_slug, input; a flow of
+    this project, no key needed), call_api/5 (with the key of the API).
 
   REQUIRED STYLE:
   - English comments explaining the "why"

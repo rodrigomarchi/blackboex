@@ -25,12 +25,10 @@ test.describe('@feature:flows Flows', () => {
       notification.id,
     );
 
-    const response = await page.request.post(flow.webhookPath, {
-      data: {
-        name: 'Webhook User',
-        needs_approval: false,
-        items: ['one', 'two'],
-      },
+    const response = await editor.callWebhook(flow.webhook, {
+      name: 'Webhook User',
+      needs_approval: false,
+      items: ['one', 'two'],
     });
     expect(response.status()).toBe(200);
     const body = await response.json();

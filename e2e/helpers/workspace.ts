@@ -1,13 +1,15 @@
 import { spawnSync } from "node:child_process";
 import { basename, resolve } from "node:path";
 
+export type Webhook = { path: string; secret: string };
+
 export type SeededFlow = {
   id: string;
   name: string;
   slug: string;
   description: string | null;
   status: string;
-  webhookPath: string;
+  webhook: Webhook;
 };
 
 export type SeededProject = {

@@ -1,6 +1,67 @@
 defmodule BlackboexWeb.FlowWebhookControllerTest do
   use BlackboexWeb.ConnCase, async: true
 
+  describe "who can start a flow" do
+    setup [:setup_org_and_flow]
+    setup %{flow: flow}, do: %{flow: set_flow_active(flow, "sync")}
+
+    defp call(flow, body, headers) do
+      conn =
+        for {name, value} <- [{"content-type", "application/json"} | headers],
+            reduce: build_conn(),
+            do: (conn -> put_req_header(conn, name, value))
+
+      path = "/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}?page=2"
+      post(conn, path, body)
+    end
+
+    test "nobody without the secret, and nothing runs", %{flow: flow} do
+      for headers <- [[], [{"authorization", "Bearer wrong"}]] do
+        assert %{"error" => _} = flow |> call("{}", headers) |> json_response(401)
+      end
+
+      assert Blackboex.FlowExecutions.list_executions_for_flow(flow.id) == []
+    end
+
+    test "whoever signs the exact body", %{flow: flow} do
+      body = ~s({"name":  "Ana"})
+      mac = :crypto.mac(:hmac, :sha256, flow.webhook_secret, body)
+      signature = {"x-hub-signature-256", "sha256=" <> Base.encode16(mac, case: :lower)}
+
+      assert %{"execution_id" => _} = flow |> call(body, [signature]) |> json_response(200)
+      assert flow |> call(~s({"name": "Eva"}), [signature]) |> json_response(401)
+    end
+
+    test "the flow reads the headers and the query, without the secret", %{flow: flow} do
+      key = {"authorization", "Bearer #{flow.webhook_secret}"}
+      conn = call(flow, "{}", [key, {"x-github-event", "push"}])
+      execution = Blackboex.FlowExecutions.get_execution(json_response(conn, 200)["execution_id"])
+
+      assert %{"headers" => headers, "query" => %{"page" => "2"}, "method" => "POST"} =
+               execution.shared_state["request"]
+
+      assert headers["x-github-event"] == "push"
+      refute inspect(execution.shared_state) =~ flow.webhook_secret
+
+      start = Enum.find(execution.node_executions, &(&1.node_type == "start"))
+      assert start.output["state"]["request"]["headers"]["x-github-event"] == "push"
+
+      {:ok, again} = Blackboex.FlowExecutor.run_again(execution)
+      assert again.shared_state["request"]["headers"]["x-github-event"] == "push"
+    end
+
+    test "a flow has a limit of calls, and wrong keys do not use it", %{flow: flow} do
+      call(flow, "{}", [{"authorization", "Bearer wrong"}])
+      BlackboexWeb.RateLimiterBackend.set("flow:#{flow.id}", :timer.minutes(1), 299)
+      assert build_conn() |> webhook_post(flow, %{}) |> json_response(200)
+
+      conn = webhook_post(build_conn(), flow, %{})
+      assert json_response(conn, 429)
+      assert [seconds] = get_resp_header(conn, "retry-after")
+      assert String.to_integer(seconds) > 0
+    end
+  end
+
   describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug" do
     setup [:setup_org_and_flow]
 
@@ -8,9 +69,7 @@ defmodule BlackboexWeb.FlowWebhookControllerTest do
       flow = set_flow_active(flow, "sync")
 
       conn =
-        build_conn()
-        |> put_req_header("content-type", "application/json")
-        |> post(webhook_path(flow), %{"name" => "hello"})
+        build_conn() |> webhook_post(flow, %{"name" => "hello"})
 
       resp = json_response(conn, 200)
       assert resp["execution_id"]
@@ -34,9 +93,7 @@ defmodule BlackboexWeb.FlowWebhookControllerTest do
       {:ok, flow} = Blackboex.Flows.update_flow(flow, %{status: "archived"})
 
       conn =
-        build_conn()
-        |> put_req_header("content-type", "application/json")
-        |> post(webhook_path(flow), %{})
+        build_conn() |> webhook_post(flow, %{})
 
       resp = json_response(conn, 422)
       assert resp["error"] =~ "not active"
@@ -48,9 +105,7 @@ defmodule BlackboexWeb.FlowWebhookControllerTest do
       assert flow.status == "draft"
 
       conn =
-        build_conn()
-        |> put_req_header("content-type", "application/json")
-        |> post(webhook_path(flow), %{})
+        build_conn() |> webhook_post(flow, %{})
 
       resp = json_response(conn, 422)
       assert resp["error"] =~ "not active"
@@ -60,9 +115,7 @@ defmodule BlackboexWeb.FlowWebhookControllerTest do
       flow = set_flow_active(flow, "async")
 
       conn =
-        build_conn()
-        |> put_req_header("content-type", "application/json")
-        |> post(webhook_path(flow), %{"name" => "hello"})
+        build_conn() |> webhook_post(flow, %{"name" => "hello"})
 
       resp = json_response(conn, 202)
       assert resp["execution_id"]
@@ -75,9 +128,7 @@ defmodule BlackboexWeb.FlowWebhookControllerTest do
       flow = set_flow_active_with_bad_code(flow)
 
       conn =
-        build_conn()
-        |> put_req_header("content-type", "application/json")
-        |> post(webhook_path(flow), %{"name" => "test"})
+        build_conn() |> webhook_post(flow, %{"name" => "test"})
 
       resp = json_response(conn, 422)
       assert resp["error"]
@@ -88,9 +139,7 @@ defmodule BlackboexWeb.FlowWebhookControllerTest do
       flow = set_flow_active(flow, "sync")
 
       conn =
-        build_conn()
-        |> put_req_header("content-type", "application/json")
-        |> post(webhook_path(flow), %{})
+        build_conn() |> webhook_post(flow, %{})
 
       # Should still execute (empty input is valid)
       resp = json_response(conn, 200)
@@ -101,9 +150,7 @@ defmodule BlackboexWeb.FlowWebhookControllerTest do
       flow = set_flow_active(flow, "sync")
 
       conn =
-        build_conn()
-        |> put_req_header("content-type", "application/json")
-        |> post(webhook_path(flow), %{"input" => "test"})
+        build_conn() |> webhook_post(flow, %{"input" => "test"})
 
       resp = json_response(conn, 200)
       assert exec_id = resp["execution_id"]
@@ -117,10 +164,6 @@ defmodule BlackboexWeb.FlowWebhookControllerTest do
     {user, org} = Blackboex.OrganizationsFixtures.user_and_org_fixture()
     flow = flow_fixture(%{user: user, org: org})
     %{user: user, org: org, flow: flow}
-  end
-
-  defp webhook_path(flow) do
-    "/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}"
   end
 
   defp set_flow_active(flow, execution_mode) do

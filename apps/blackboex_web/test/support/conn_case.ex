@@ -110,6 +110,7 @@ defmodule BlackboexWeb.ConnCase do
   def webhook_post(conn, flow, payload) do
     conn
     |> Plug.Conn.put_req_header("content-type", "application/json")
+    |> Plug.Conn.put_req_header("authorization", "Bearer #{flow.webhook_secret}")
     |> Phoenix.ConnTest.dispatch(
       BlackboexWeb.Endpoint,
       :post,

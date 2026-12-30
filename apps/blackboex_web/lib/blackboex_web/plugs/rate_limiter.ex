@@ -21,6 +21,8 @@ defmodule BlackboexWeb.Plugs.RateLimiter do
   @key_scale :timer.minutes(1)
   @api_global_limit 1000
   @api_scale :timer.minutes(1)
+  @flow_limit 300
+  @flow_scale :timer.minutes(1)
   @draft_ip_limit 20
   @draft_ip_scale :timer.minutes(1)
 
@@ -90,6 +92,19 @@ defmodule BlackboexWeb.Plugs.RateLimiter do
             Events.emit_rate_limit_rejected(%{type: :api_key, key: api_key.id})
             {:error, :rate_limited, div(retry_after_ms, 1000)}
         end
+    end
+  end
+
+  @doc "Limit of a flow, #{@flow_limit} a minute. Count only the calls that have its secret."
+  @spec check_flow_rate(Ecto.UUID.t()) :: :ok | {:error, :rate_limited, pos_integer()}
+  def check_flow_rate(flow_id) do
+    case BlackboexWeb.RateLimiterBackend.hit("flow:#{flow_id}", @flow_scale, @flow_limit) do
+      {:allow, _count} ->
+        :ok
+
+      {:deny, retry_after_ms} ->
+        Events.emit_rate_limit_rejected(%{type: :flow, key: flow_id})
+        {:error, :rate_limited, max(div(retry_after_ms, 1000), 1)}
     end
   end
 

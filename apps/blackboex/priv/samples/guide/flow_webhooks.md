@@ -2,19 +2,26 @@ Each flow has an address. When another system sends JSON to it, the flow starts 
 
 ## Try it
 
-1. Open [Echo Transform]({{flow:echo_transform}}) and copy its address from the top of the editor.
+1. Open [Echo Transform]({{flow:echo_transform}}) and choose **Automation**. The address is there, and **Show** opens its secret.
 2. Send something to it:
 
 ```bash
 curl -X POST "http://localhost:4010/webhooks/flows/ORGANIZATION/PROJECT/FLOW" \
+  -H "authorization: Bearer SECRET" \
   -H "content-type: application/json" \
   -d '{"message": "Hello"}'
 ```
 
 The answer has what the flow returned. The flow must be active.
 
-> [!IMPORTANT]
-> Whoever knows the address can start the flow. When that matters, ask for a secret in the input, compare it with an [env var]({{page:env_vars}}) in the first step, and stop with a Fail step. Or use an [API]({{page:apis}}), which has keys.
+## The secret
+
+Only who has the secret of the flow can start it. There are two ways to use it, and you do not need to choose one:
+
+- Your own system sends it in the header `authorization`, as above.
+- A service that signs its webhooks uses it to sign each request. Blackboex knows the signatures of GitHub, Stripe, Shopify, Slack, and every service that follows Standard Webhooks.
+
+When the service asks for a secret, copy the one of the flow. When it gives you one, write it in the flow and choose **Save the secret**. **Create another** makes the one before stop working at once.
 
 ## The answers
 
@@ -22,14 +29,26 @@ The answer has what the flow returned. The flow must be active.
 |---|---|
 | 200 | It ended, and the answer has the result. Or it waits, and the answer says so |
 | 202 | It is still running. `status_url` says where to ask |
+| 401 | The secret or the signature is missing, or is wrong |
 | 404 | No flow has this address |
 | 422 | The flow is not active, the input does not fit, or the flow failed |
+| 429 | More than 300 calls in a minute. `retry-after` says how many seconds to wait |
 
 To receive 202 at once, choose the asynchronous **Execution Mode** in the Start step. Then ask `status_url` until it ends.
 
+## Read the headers
+
+Some systems say in a header what happened. The flow has them in its variables, with names in lowercase:
+
+| Where | How |
+|---|---|
+| A text | `{{state.request.headers.x-github-event}}` |
+| Code | `state["request"]["headers"]["x-github-event"]` |
+| The address, after the `?` | `state["request"]["query"]` |
+
 ## Wait for another system
 
-The step Webhook Wait stops the flow until an event arrives. The answer of the call that started it has a `resume_url`. Whoever sends JSON there continues the flow, and the next step receives that JSON.
+The step Webhook Wait stops the flow until an event arrives. The answer of the call that started it has a `resume_url`. Whoever sends JSON there continues the flow, without the secret, and the next step receives that JSON.
 
 When the event does not come before **Timeout (ms)**, the flow continues with `{"timed_out": true}`.
 
@@ -48,5 +67,5 @@ See [Escalation Approval]({{flow:escalation_approval}}) and [Human Approval with
 
 ## Real cases
 
-- [Webhook Idempotent]({{flow:webhook_idempotent}}) checks a signature, and ignores an event that comes twice.
+- [Webhook Idempotent]({{flow:webhook_idempotent}}) reads the id of an event in a header, and ignores one that comes twice.
 - [GitHub CI Responder]({{flow:github_ci_responder}}) does something different for each kind of event.

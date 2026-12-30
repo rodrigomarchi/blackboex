@@ -40,7 +40,7 @@ Interactive single-cell Elixir REPL within projects for code experimentation.
 
 ## Api Module (Flow/API Invocation)
 
-- `Api.call_flow(org_id, project_id, flow_slug, input)` — POST to `/webhooks/flows/:org_id/:project_id/:flow_slug`, returns parsed JSON
+- `Api.call_flow(org_id, project_id, flow_slug, input)` — POST to `/webhooks/flows/:org_id/:project_id/:flow_slug`, returns parsed JSON. Only for flows of the project that runs the code: `Executor` puts the project in the process, and `Api` sends the secret of the flow
 - `Api.call_api(org, project, api, params, api_key)` — POST to `/api/:org/:project/:api` with Bearer auth
 - Uses `Http` internally — all SSRF protections, rate limits, and timeouts apply
 - Self-calls go through HTTP (not direct context invocation) so all middleware runs (auth, rate limiting)

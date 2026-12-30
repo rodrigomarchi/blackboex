@@ -76,6 +76,13 @@ defmodule BlackboexWeb.Components.Helpers do
   def page_path(%{slug: slug, sample_uuid: nil}), do: "/pages/#{slug}/edit"
   def page_path(%{slug: slug}), do: "/pages/#{slug}"
 
+  @doc "The address that other systems call to start a flow."
+  @spec webhook_url(Blackboex.Flows.Flow.t()) :: String.t()
+  def webhook_url(flow) do
+    BlackboexWeb.Endpoint.url() <>
+      "/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}"
+  end
+
   @doc "The page of the guide that explains the screen of a path."
   @spec guide_path(map(), String.t() | nil) :: String.t()
   def guide_path(scope, current_path),

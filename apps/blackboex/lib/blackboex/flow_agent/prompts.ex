@@ -76,6 +76,10 @@ defmodule Blackboex.FlowAgent.Prompts do
     is in state["approval"]: status, note, decided_by. To wait for another system, use
     webhook_wait.
 
+  - A flow that a webhook started has its request in the state: state["request"]["headers"] (names in
+    lowercase, as "x-github-event") and state["request"]["query"]. The platform already checks the
+    secret and the signature: never add steps for that.
+
   - table: reads or changes a table of the project. table_id (UUID, required), operation
     ("find"|"insert"|"update"|"delete"), filters [{column, operator, value}] (operators: eq, neq,
     contains, gt, gte, lt, lte, empty, not_empty; a row must match all of them; required to update

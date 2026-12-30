@@ -1,5 +1,5 @@
-import { test, expect, Page } from '@playwright/test';
-import { seedWorkspace } from '../../helpers/workspace';
+import { test, expect } from '@playwright/test';
+import { seedWorkspace, Webhook } from '../../helpers/workspace';
 import { EnvVarsPage } from '../../pages/EnvVarsPage';
 import { FlowEditorPage } from '../../pages/FlowEditorPage';
 import { LoginPage } from '../../pages/LoginPage';
@@ -16,7 +16,10 @@ test.describe('@feature:env-vars Project Env Vars', () => {
     );
 
     const flowEditor = new FlowEditorPage(page);
-    const flow = await flowEditor.createBlankFlow(workspace, 'Env Runtime Flow');
+    const flow = await flowEditor.createBlankFlow(
+      workspace,
+      'Env Runtime Flow',
+    );
     await flowEditor.addNodeFromPalette('start', { x: 160, y: 180 });
     await flowEditor.addNodeFromPalette('elixir_code', { x: 420, y: 180 });
     await flowEditor.addNodeFromPalette('end', { x: 680, y: 180 });
@@ -38,24 +41,24 @@ test.describe('@feature:env-vars Project Env Vars', () => {
     await envVars.open(workspace);
     await envVars.create('E2E_GREETING', 'flow-env-initial');
 
-    await expectFlowEnvValue(page, flow.webhookPath, 'flow-env-initial');
+    await expectFlowEnvValue(flowEditor, flow.webhook, 'flow-env-initial');
 
     await envVars.open(workspace);
     await envVars.update('E2E_GREETING', 'flow-env-updated');
-    await expectFlowEnvValue(page, flow.webhookPath, 'flow-env-updated');
+    await expectFlowEnvValue(flowEditor, flow.webhook, 'flow-env-updated');
 
     await envVars.open(workspace);
     await envVars.delete('E2E_GREETING');
-    await expectFlowEnvValue(page, flow.webhookPath, 'missing-env');
+    await expectFlowEnvValue(flowEditor, flow.webhook, 'missing-env');
   });
 });
 
 async function expectFlowEnvValue(
-  page: Page,
-  webhookPath: string,
+  editor: FlowEditorPage,
+  webhook: Webhook,
   expected: string,
 ) {
-  const response = await page.request.post(webhookPath, { data: {} });
+  const response = await editor.callWebhook(webhook, {});
   expect(response.status()).toBe(200);
   const body = await response.json();
   expect(body.output.env_value).toBe(expected);

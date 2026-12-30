@@ -1,7 +1,10 @@
 defmodule BlackboexWeb.FlowWebhookController do
   @moduledoc """
-  Controller for processing flow webhook executions.
-  Public endpoint — no authentication required.
+  The address of a flow, for other systems.
+
+  Starting a flow needs its secret, sent or used to sign the body (`Blackboex.Flows.Webhook`).
+  The addresses of an execution have an id that nobody can guess, and need nothing else: the
+  flow gives them to whoever continues it.
   """
 
   use BlackboexWeb, :controller
@@ -9,31 +12,54 @@ defmodule BlackboexWeb.FlowWebhookController do
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutor
   alias Blackboex.Flows
+  alias BlackboexWeb.Plugs.CacheBodyReader
+  alias BlackboexWeb.Plugs.RateLimiter
 
   require Logger
 
   @spec execute(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def execute(conn, params) do
-    case fetch_flow(params) do
-      {:ok, %{status: status}} when status != "active" ->
-        conn |> put_status(422) |> json(%{error: "flow is not active (status: #{status})"})
+    headers = Map.new(conn.req_headers)
 
-      {:ok, flow} ->
-        input = conn.body_params || %{}
-        execution_mode = get_execution_mode(flow)
-
-        case execution_mode do
-          "async" -> execute_async(conn, flow, input)
-          _sync -> execute_sync(conn, flow, input)
-        end
-
+    with {:ok, flow} <- fetch_flow(params),
+         :ok <- check_secret(conn, flow, headers),
+         :ok <- RateLimiter.check_flow_rate(flow.id),
+         %{status: "active"} <- flow do
+      request = Flows.webhook_request(conn.method, headers, conn.query_params)
+      start(conn, flow, %{shared_state: %{"request" => request}})
+    else
       {:error, :not_found} ->
         not_found(conn)
+
+      {:error, :not_allowed} ->
+        conn |> put_status(401) |> json(%{error: "missing or wrong key or signature"})
+
+      {:error, :rate_limited, seconds} ->
+        conn
+        |> put_resp_header("retry-after", to_string(seconds))
+        |> put_status(429)
+        |> json(%{error: "too many calls"})
+
+      %{status: status} ->
+        conn |> put_status(422) |> json(%{error: "flow is not active (status: #{status})"})
     end
   end
 
-  defp execute_sync(conn, flow, input),
-    do: render_outcome(conn, flow, FlowExecutor.execute_sync(flow, input))
+  defp check_secret(conn, flow, headers) do
+    if Flows.webhook_allowed?(flow, headers, CacheBodyReader.get_raw_body(conn)),
+      do: :ok,
+      else: {:error, :not_allowed}
+  end
+
+  defp start(conn, flow, origin) do
+    case get_execution_mode(flow) do
+      "async" ->
+        execute_async(conn, flow, origin)
+
+      _sync ->
+        render_outcome(conn, flow, FlowExecutor.execute_sync(flow, conn.body_params, origin))
+    end
+  end
 
   defp render_outcome(conn, _flow, {:ok, %{output: _} = outcome}), do: json(conn, outcome)
 
@@ -60,8 +86,8 @@ defmodule BlackboexWeb.FlowWebhookController do
   defp render_outcome(conn, _flow, {:error, %{error: _} = error}),
     do: conn |> put_status(422) |> json(error)
 
-  defp execute_async(conn, flow, input) do
-    case FlowExecutor.execute_async(flow, input) do
+  defp execute_async(conn, flow, origin) do
+    case FlowExecutor.execute_async(flow, conn.body_params, origin) do
       {:ok, %{execution_id: exec_id}} ->
         conn
         |> put_status(202)

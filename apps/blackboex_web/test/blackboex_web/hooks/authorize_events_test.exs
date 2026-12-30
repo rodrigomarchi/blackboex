@@ -148,6 +148,20 @@ defmodule BlackboexWeb.Hooks.AuthorizeEventsTest do
       end
     end
 
+    test "a viewer of a flow does not get the secret of its webhook", ctx do
+      flow = flow_fixture(%{user: ctx.user, org: ctx.org, project: ctx.project})
+      {:ok, lv, _html} = live(ctx.member_conn, ctx.project_path <> "/flows/#{flow.id}/edit")
+      render_hook(lv, "open_automation_drawer", %{})
+
+      for event <- ~w(show_webhook_secret new_webhook_secret save_webhook_secret) do
+        html = render_hook(lv, event, %{secret: "a-secret-of-somebody"})
+        assert html =~ "Not authorized."
+        refute html =~ flow.webhook_secret
+      end
+
+      assert Blackboex.Repo.reload!(flow).webhook_secret == flow.webhook_secret
+    end
+
     test "a viewer cannot approve or discard a plan", ctx do
       page = page_fixture(%{user: ctx.user, org: ctx.org, project: ctx.project})
       {:ok, lv, _html} = live(ctx.member_conn, ctx.project_path <> "/pages/#{page.slug}/edit")

@@ -105,6 +105,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
            run_task_ref: nil,
            drawer_expanded: false,
            show_automation_drawer: false,
+           webhook_secret: nil,
            schedules: [],
            interfaces: %{},
            project_path: flow_project_path(org, flow),
@@ -793,6 +794,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
      socket
      |> assign(
        show_automation_drawer: true,
+       webhook_secret: nil,
        show_executions_drawer: false,
        schedules: FlowSchedules.list_for_flow(socket.assigns.flow.id),
        interfaces: interfaces(socket.assigns.flow)
@@ -801,7 +803,19 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   @impl true
   def handle_event("close_automation_drawer", _params, socket),
-    do: {:noreply, assign(socket, show_automation_drawer: false)}
+    do: {:noreply, assign(socket, show_automation_drawer: false, webhook_secret: nil)}
+
+  @impl true
+  def handle_event("show_webhook_secret", _params, socket),
+    do: {:noreply, assign(socket, webhook_secret: socket.assigns.flow.webhook_secret)}
+
+  @impl true
+  def handle_event("save_webhook_secret", %{"secret" => secret}, socket),
+    do: {:noreply, put_webhook_secret(socket, &Flows.set_webhook_secret(&1, secret))}
+
+  @impl true
+  def handle_event("new_webhook_secret", _params, socket),
+    do: {:noreply, put_webhook_secret(socket, &Flows.new_webhook_secret/1)}
 
   @impl true
   def handle_event("create_interface", %{"kind" => kind}, socket) when kind in ~w(form chat) do
@@ -1361,6 +1375,18 @@ defmodule BlackboexWeb.FlowLive.Edit do
     )
   end
 
+  defp put_webhook_secret(socket, change) do
+    case change.(socket.assigns.flow) do
+      {:ok, flow} ->
+        socket
+        |> assign(flow: flow, webhook_secret: flow.webhook_secret)
+        |> put_flash(:info, "Secret saved. The one before does not work anymore.")
+
+      {:error, _changeset} ->
+        put_flash(socket, :error, "The secret needs from 16 to 500 characters.")
+    end
+  end
+
   defp assign_finished_chat(socket) do
     assign(socket,
       chat_loading: false,
@@ -1438,6 +1464,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
         <.automation_drawer
           show={@show_automation_drawer}
+          webhook_secret={@webhook_secret}
           flow={@flow}
           schedules={@schedules}
           interfaces={@interfaces}

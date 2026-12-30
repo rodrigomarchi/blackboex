@@ -23,26 +23,22 @@ defmodule Blackboex.Playgrounds.Api do
       {:ok, result} = Api.call_api("my-org", "my-project", "my-api", %{"key" => "val"}, "api-key-here")
   """
 
+  alias Blackboex.Flows
+  alias Blackboex.Flows.Flow
   alias Blackboex.Playgrounds.Http
 
+  @doc """
+  Runs a flow of the same project and gives its result.
+  """
   @spec call_flow(String.t(), String.t(), String.t(), map()) ::
           {:ok, map()} | {:error, String.t()}
   def call_flow(org_id, project_id, flow_slug, input \\ %{})
       when is_binary(org_id) and is_binary(project_id) and is_binary(flow_slug) do
     url = "#{Http.base_url()}/webhooks/flows/#{org_id}/#{project_id}/#{flow_slug}"
 
-    case Http.post(url, Jason.encode!(input), [{"content-type", "application/json"}]) do
-      {:ok, %{status: status, body: body}} when status in 200..299 ->
-        {:ok, decode_body(body)}
+    headers = [{"content-type", "application/json"} | key(org_id, project_id, flow_slug)]
 
-      {:ok, %{status: status, body: body}} ->
-        decoded = decode_body(body)
-        error_msg = extract_error(decoded, status)
-        {:error, error_msg}
-
-      {:error, reason} ->
-        {:error, reason}
-    end
+    post(url, input, headers)
   end
 
   @spec call_api(String.t(), String.t(), String.t(), map(), String.t()) ::
@@ -57,18 +53,28 @@ defmodule Blackboex.Playgrounds.Api do
       {"authorization", "Bearer #{api_key}"}
     ]
 
-    case Http.post(url, Jason.encode!(params), headers) do
-      {:ok, %{status: status, body: body}} when status in 200..299 ->
-        {:ok, decode_body(body)}
+    post(url, params, headers)
+  end
 
-      {:ok, %{status: status, body: body}} ->
-        decoded = decode_body(body)
-        error_msg = extract_error(decoded, status)
-        {:error, error_msg}
+  defp post(url, body, headers) do
+    case Http.post(url, Jason.encode!(body), headers) do
+      {:ok, %{status: status, body: answer}} when status in 200..299 ->
+        {:ok, decode_body(answer)}
+
+      {:ok, %{status: status, body: answer}} ->
+        {:error, answer |> decode_body() |> extract_error(status)}
 
       {:error, reason} ->
         {:error, reason}
     end
+  end
+
+  # `Playgrounds.Executor` says which project the code runs in
+  defp key(org_id, project_id, flow_slug) do
+    with ^project_id <- Process.get(:playground_project_id),
+         %Flow{} = flow <- Flows.get_flow_by_public_ref(org_id, project_id, flow_slug),
+         do: [{"authorization", "Bearer #{flow.webhook_secret}"}],
+         else: (_other_project -> [])
   end
 
   defp decode_body(body) when is_binary(body) do

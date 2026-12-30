@@ -56,6 +56,7 @@ start another one, so there are no loops.
 does not run again. So these are the same case:
 
 - **New**: nothing is saved
+- **Request**: a flow that a webhook started has `state["request"]` (method, headers, query). It is in `shared_state` of the execution, and `run_again` and the tests keep it
 - **Webhook**: `FlowExecutions.resume/3` saves the payload as the output of the `webhook_wait` node
 - **Wait that timed out**: the same, with `%{"timed_out" => true}`
 - **Deploy or crash**: the lease (60 s, renewed every 20 s) expires, and the job that runs each

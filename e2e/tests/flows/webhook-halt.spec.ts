@@ -26,12 +26,10 @@ test.describe('@feature:flows Flows', () => {
       notification.id,
     );
 
-    const response = await page.request.post(flow.webhookPath, {
-      data: {
-        name: 'Waiting User',
-        needs_approval: true,
-        items: ['later'],
-      },
+    const response = await editor.callWebhook(flow.webhook, {
+      name: 'Waiting User',
+      needs_approval: true,
+      items: ['later'],
     });
     expect(response.status()).toBe(200);
     const body = await response.json();
@@ -39,7 +37,7 @@ test.describe('@feature:flows Flows', () => {
     expect(body.resume_url).toContain('/resume/approval');
 
     const statusResponse = await page.request.get(
-      `${flow.webhookPath}/executions/${body.execution_id}`,
+      `${flow.webhook.path}/executions/${body.execution_id}`,
     );
     expect(statusResponse.status()).toBe(200);
     const statusBody = await statusResponse.json();

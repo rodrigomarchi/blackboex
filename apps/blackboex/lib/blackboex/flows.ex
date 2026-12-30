@@ -8,6 +8,7 @@ defmodule Blackboex.Flows do
   alias Blackboex.Flows.Flow
   alias Blackboex.Flows.FlowQueries
   alias Blackboex.Flows.Versions
+  alias Blackboex.Flows.Webhook
   alias Blackboex.Projects
   alias Blackboex.Repo
 
@@ -111,6 +112,19 @@ defmodule Blackboex.Flows do
     |> Flow.definition_changeset(%{definition: definition})
     |> Versions.save(meta)
   end
+
+  # ── Webhook ────────────────────────────────────────────────
+
+  @doc "Uses the secret that another system gave. The one before stops working at once."
+  @spec set_webhook_secret(Flow.t(), String.t()) :: {:ok, Flow.t()} | {:error, Ecto.Changeset.t()}
+  def set_webhook_secret(%Flow{} = flow, secret),
+    do: flow |> Flow.webhook_secret_changeset(%{webhook_secret: secret}) |> Repo.update()
+
+  @spec new_webhook_secret(Flow.t()) :: {:ok, Flow.t()} | {:error, Ecto.Changeset.t()}
+  def new_webhook_secret(%Flow{} = flow), do: set_webhook_secret(flow, Webhook.new_secret())
+
+  defdelegate webhook_allowed?(flow, headers, body), to: Webhook, as: :allowed?
+  defdelegate webhook_request(method, headers, query), to: Webhook, as: :request
 
   # ── Versions ───────────────────────────────────────────────
 

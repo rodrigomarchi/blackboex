@@ -248,6 +248,8 @@ Note: query-parameter auth (`?api_key=...`) is intentionally not supported.
 
 `check_rate/2` runs before auth. `check_key_rate/1` runs after it, because it needs `conn.assigns.api_key`; without a key it lets the request through. The first denial short-circuits; subsequent layers are not checked.
 
+**Flow webhooks (`check_flow_rate/1`):** `"flow:<flow.id>"`, 300 a minute. `FlowWebhookController` calls it after it checks the secret, so wrong calls do not use the limit of the flow.
+
 **Draft API rate limit (`check_rate_draft/1`):**
 
 | Bucket key | Limit | Window |

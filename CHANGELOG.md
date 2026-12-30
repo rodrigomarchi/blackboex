@@ -18,6 +18,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   with the address could call it. Playgrounds need the API to be published
 - Only owners manage members, and the last owner cannot be demoted
 - Pages send a Content Security Policy that blocks inline scripts and scripts from other sites
+- Starting a flow by its address needs the secret of the flow, sent or used to sign the request. The
+  signatures of GitHub, Stripe, Shopify, Slack and Standard Webhooks work without any setting
+- Webhooks of flows have a limit of calls
 - API responses are always JSON and cannot be read by a browser as a page of this site
 - Names in flows and in user code no longer create atoms, which could stop the server
 - `make lint` and `make ci` look for security problems (Sobelow) and duplicated code (ExDNA),
@@ -33,6 +36,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - API code reads project env vars with `env("NAME")`. Their values are removed from error messages
 - Forms and chats: pages where people start a flow, open to anyone or only to the project
 - Approvals, schedules and tables, each with its screens
+- A flow reads the headers and the query of the webhook that started it
 - A guide inside the product. It explains every screen, and links to examples that you can run
 - The Examples project has forms, chats, tables, a schedule, a failed run and a request that waits
   for approval. It updates itself with each version and keeps the examples that you changed

@@ -10,9 +10,14 @@ const rows = (page: Page) => page.locator('[data-role="table-row"]');
 test.describe('@feature:tables Tables', () => {
   test.setTimeout(90_000);
 
-  test('a person makes a table, and a flow writes and reads the same rows', async ({ page }) => {
+  test('a person makes a table, and a flow writes and reads the same rows', async ({
+    page,
+  }) => {
     const workspace = seedWorkspace();
-    await new LoginPage(page).loginWithPassword(workspace.email, workspace.password);
+    await new LoginPage(page).loginWithPassword(
+      workspace.email,
+      workspace.password,
+    );
     const base = `/orgs/${workspace.org.slug}/projects/${workspace.project.slug}`;
 
     await page.goto(`${base}/tables`);
@@ -26,7 +31,9 @@ test.describe('@feature:tables Tables', () => {
     const added = page.locator('[data-role="column"]').last();
     await added.getByLabel('Name of the column').fill('Último pedido');
     await added.getByLabel('Name of the column').blur();
-    await expect(added.getByLabel('Name of the column')).toHaveValue('ultimo_pedido');
+    await expect(added.getByLabel('Name of the column')).toHaveValue(
+      'ultimo_pedido',
+    );
     await added.getByLabel('Type of the column').selectOption('number');
     await expect(page.locator('[data-role="preview"]')).toContainText('128.5');
     await shot(page, 'tables-columns');
@@ -56,12 +63,19 @@ test.describe('@feature:tables Tables', () => {
       'Bia Souza,bia@example.com,Enterprise,2025-11-20,1200.5',
       'Caio Reis,caio@example.com,Pro,2026-02-10,',
     ].join('\n');
-    await page
-      .locator('#import-form input[type="file"]')
-      .setInputFiles({ name: 'customers.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
-    await expect(page.locator('[data-role="file-name"]')).toHaveText('customers.csv');
+    await page.locator('#import-form input[type="file"]').setInputFiles({
+      name: 'customers.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(csv),
+    });
+    await expect(page.locator('[data-role="file-name"]')).toHaveText(
+      'customers.csv',
+    );
     await shot(page, 'tables-import');
-    await page.locator('#import-form').getByRole('button', { name: 'Import' }).click();
+    await page
+      .locator('#import-form')
+      .getByRole('button', { name: 'Import' })
+      .click();
     await expect(rows(page)).toHaveCount(4);
 
     // Order, condition and search
@@ -82,10 +96,14 @@ test.describe('@feature:tables Tables', () => {
     const downloading = page.waitForEvent('download');
     await page.getByTestId('table-export').click();
     const file = await (await downloading).path();
-    expect(readFileSync(file, 'utf8')).toContain('Bia Souza,bia@example.com,Enterprise');
+    expect(readFileSync(file, 'utf8')).toContain(
+      'Bia Souza,bia@example.com,Enterprise',
+    );
 
     await page.getByRole('link', { name: 'Use it' }).click();
-    await expect(page.locator('[data-role="use-drawer"]')).toContainText('table_find("customers"');
+    await expect(page.locator('[data-role="use-drawer"]')).toContainText(
+      'table_find("customers"',
+    );
     await shot(page, 'tables-use');
 
     // A flow that writes in it
@@ -98,7 +116,9 @@ test.describe('@feature:tables Tables', () => {
     await editor.connectNodes('table', 'end');
     await editor.selectCanvasNode('table');
     const table = editor.propertiesDrawer;
-    await table.getByTestId('flow-prop-table_id').selectOption({ label: 'Customers' });
+    await table
+      .getByTestId('flow-prop-table_id')
+      .selectOption({ label: 'Customers' });
     await table.getByRole('radio', { name: 'Change' }).click();
     await table.getByRole('button', { name: 'Add condition' }).click();
     await table.getByLabel('Column').selectOption('email');
@@ -113,10 +133,14 @@ test.describe('@feature:tables Tables', () => {
     await editor.saveDefinition();
     await editor.activateFlow();
 
-    const response = await page.request.post(await editor.webhookPath(), {
-      data: { name: 'Eva Prado', email: 'eva@example.com' },
+    const response = await editor.callWebhook(flow.webhook, {
+      name: 'Eva Prado',
+      email: 'eva@example.com',
     });
-    expect((await response.json()).output).toMatchObject({ name: 'Eva Prado', plan: 'Free' });
+    expect((await response.json()).output).toMatchObject({
+      name: 'Eva Prado',
+      plan: 'Free',
+    });
     expect(flow.name).toBe('New customers');
 
     await page.goto(`${base}/tables`);

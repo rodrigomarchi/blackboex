@@ -6,9 +6,14 @@ import { LoginPage } from '../../pages/LoginPage';
 test.describe('@feature:approvals Approvals', () => {
   test.setTimeout(90_000);
 
-  test('a flow asks a person, who decides, and the flow continues', async ({ page }) => {
+  test('a flow asks a person, who decides, and the flow continues', async ({
+    page,
+  }) => {
     const workspace = seedWorkspace();
-    await new LoginPage(page).loginWithPassword(workspace.email, workspace.password);
+    await new LoginPage(page).loginWithPassword(
+      workspace.email,
+      workspace.password,
+    );
 
     const editor = new FlowEditorPage(page);
     const flow = await editor.createTemplateFlow(
@@ -22,8 +27,10 @@ test.describe('@feature:approvals Approvals', () => {
     await editor.activateFlow();
 
     const run = async (request: string, amount: number) => {
-      const response = await page.request.post(flow.webhookPath, {
-        data: { request, amount, auto_approve_below: 100 },
+      const response = await editor.callWebhook(flow.webhook, {
+        request,
+        amount,
+        auto_approve_below: 100,
       });
       const body = await response.json();
       expect(body.status).toBe('halted');
@@ -35,7 +42,9 @@ test.describe('@feature:approvals Approvals', () => {
 
     const base = `/orgs/${workspace.org.slug}/projects/${workspace.project.slug}`;
     await page.goto(`${base}/flows`);
-    const count = page.locator('#app-sidebar-desktop [data-role="sidebar-count"]');
+    const count = page.locator(
+      '#app-sidebar-desktop [data-role="sidebar-count"]',
+    );
     await expect(count).toHaveText('1');
 
     // The second one arrives while the page is open
@@ -48,7 +57,9 @@ test.describe('@feature:approvals Approvals', () => {
     const card = (title: string) =>
       page.locator('[data-role="approval"]').filter({ hasText: title });
     await expect(card('Laptop: 2400')).toContainText('Purchases');
-    await card('Laptop: 2400').getByPlaceholder('Add a note').fill('Within the budget');
+    await card('Laptop: 2400')
+      .getByPlaceholder('Add a note')
+      .fill('Within the budget');
     await card('Laptop: 2400').getByRole('button', { name: 'Approve' }).click();
     await expect(card('Laptop: 2400')).toHaveCount(0);
     await card('Chairs: 900').getByRole('button', { name: 'Reject' }).click();
@@ -61,11 +72,13 @@ test.describe('@feature:approvals Approvals', () => {
       const body = await (await page.request.get(url)).json();
       return body.data.output;
     };
-    await expect.poll(() => decision(laptop), { timeout: 15_000 }).toMatchObject({
-      decision: 'approved',
-      reason: 'Within the budget',
-      approved_by: workspace.email,
-    });
+    await expect
+      .poll(() => decision(laptop), { timeout: 15_000 })
+      .toMatchObject({
+        decision: 'approved',
+        reason: 'Within the budget',
+        approved_by: workspace.email,
+      });
     await expect
       .poll(() => decision(chairs), { timeout: 15_000 })
       .toMatchObject({ decision: 'rejected' });

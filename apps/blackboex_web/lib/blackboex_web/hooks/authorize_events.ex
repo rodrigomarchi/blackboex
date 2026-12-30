@@ -72,7 +72,8 @@ defmodule BlackboexWeb.Hooks.AuthorizeEvents do
       Map.from_keys(
         @chat_events ++
           ~w(save_definition execute_test_run set_error_flow create_interface run_again test_step fix_with_ai
-             test_fix allow_call restore_version),
+             test_fix allow_call restore_version show_webhook_secret save_webhook_secret
+             new_webhook_secret),
         :flow_update
       ),
     BlackboexWeb.ApprovalLive.Index => %{"decide" => :flow_update},

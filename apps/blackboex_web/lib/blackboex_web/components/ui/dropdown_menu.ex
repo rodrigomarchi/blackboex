@@ -7,7 +7,6 @@ defmodule BlackboexWeb.Components.DropdownMenu do
   @doc """
   Render dropdown menu
 
-
   ## Examples:
 
       <.dropdown_menu>
@@ -93,30 +92,6 @@ defmodule BlackboexWeb.Components.DropdownMenu do
         {render_slot(@inner_block)}
       </div>
     </div>
-    """
-  end
-
-  @doc """
-  Render
-  """
-  attr(:class, :string, default: nil)
-  attr(:rest, :global)
-  slot(:inner_block, required: true)
-
-  @spec dropdown_menu_shortcut(map()) :: Phoenix.LiveView.Rendered.t()
-  def dropdown_menu_shortcut(assigns) do
-    ~H"""
-    <span
-      class={
-        classes([
-          "ml-auto text-xs tracking-widest opacity-60",
-          @class
-        ])
-      }
-      {@rest}
-    >
-      {render_slot(@inner_block)}
-    </span>
     """
   end
 

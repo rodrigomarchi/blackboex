@@ -129,7 +129,7 @@ defmodule BlackboexWeb.OrgSettingsLive do
     <nav class="flex gap-1 border-b">
       <.settings_tab
         label="Dashboard"
-        href={org_path(@current_scope, "/settings")}
+        href={org_path(@current_scope)}
         active={@active == "dashboard"}
       />
       <.settings_tab

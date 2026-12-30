@@ -52,7 +52,7 @@ defmodule BlackboexWeb.Components.Editor.ChatPanelTest do
   defp sample_run(overrides \\ %{}) do
     Map.merge(
       %{
-        run_type: "generation",
+        run_type: "generate",
         status: "completed",
         model: "claude-3-5-sonnet-20241022",
         started_at: ~U[2024-01-01 10:00:00Z],
@@ -239,17 +239,6 @@ defmodule BlackboexWeb.Components.Editor.ChatPanelTest do
       assert html =~ "Run Tests"
     end
 
-    test "renders format tool name" do
-      events = [
-        tool_call_event("format_code"),
-        tool_result_event("format_code", true)
-      ]
-
-      html = render_panel(%{events: events})
-
-      assert html =~ "Format"
-    end
-
     test "renders lint tool name" do
       events = [
         tool_call_event("lint_code"),
@@ -362,43 +351,9 @@ defmodule BlackboexWeb.Components.Editor.ChatPanelTest do
       html = render_panel(%{events: events})
       assert html =~ "Generate Docs"
     end
-
-    test "renders read_source tool" do
-      events = [
-        tool_call_event("read_source"),
-        tool_result_event("read_source", true)
-      ]
-
-      html = render_panel(%{events: events})
-      assert html =~ "Read Source"
-    end
-
-    test "renders edit_source tool" do
-      events = [
-        tool_call_event("edit_source"),
-        tool_result_event("edit_source", true)
-      ]
-
-      html = render_panel(%{events: events})
-      assert html =~ "Edit Source"
-    end
   end
 
   describe "run summary edge cases" do
-    test "renders test_only run type" do
-      run = sample_run(%{run_type: "test_only"})
-      html = render_panel(%{run: run, loading: false, events: [user_message_event()]})
-
-      assert html =~ "Test Only"
-    end
-
-    test "renders doc_only run type" do
-      run = sample_run(%{run_type: "doc_only"})
-      html = render_panel(%{run: run, loading: false, events: [user_message_event()]})
-
-      assert html =~ "Docs Only"
-    end
-
     test "renders unknown run type with fallback label" do
       run = sample_run(%{run_type: "unknown_type"})
       html = render_panel(%{run: run, loading: false, events: [user_message_event()]})

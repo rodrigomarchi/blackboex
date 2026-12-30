@@ -19,5 +19,4 @@ defmodule Blackboex.Samples do
 
   defdelegate guide(project_id), to: Guide, as: :list
   defdelegate guide_page(organization_id, screen), to: Guide, as: :find
-  defdelegate guide_for(screen), to: Guide, as: :sample_for
 end

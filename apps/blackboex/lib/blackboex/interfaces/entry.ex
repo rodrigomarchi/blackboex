@@ -10,7 +10,6 @@ defmodule Blackboex.Interfaces.Entry do
   alias Blackboex.FlowExecutor
   alias Blackboex.Interfaces.Interface
   alias Blackboex.Interfaces.InterfaceQueries
-  alias Blackboex.Organizations
   alias Blackboex.Projects
   alias Blackboex.Repo
 
@@ -23,10 +22,7 @@ defmodule Blackboex.Interfaces.Entry do
   def allowed?(%{access: "public"}, _user), do: true
   def allowed?(_interface, nil), do: false
 
-  def allowed?(%{flow: %{organization: org, project: project}}, user) do
-    membership = Organizations.get_user_membership(org, user)
-    Projects.user_has_project_access?(org, membership, project, user)
-  end
+  def allowed?(%{flow: %{project: project}}, user), do: Projects.can_enter?(user, project)
 
   @doc """
   Starts the flow with what `prepare` returns: the input and more about the execution. It gets

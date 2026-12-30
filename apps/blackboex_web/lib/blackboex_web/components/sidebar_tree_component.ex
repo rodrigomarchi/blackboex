@@ -96,6 +96,17 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
     "playground" => "playgrounds"
   }
 
+  # The sidebars of `Layouts`. A page has only those of its layout, and the others are ignored
+  @sidebars ~w(app-sidebar-desktop-tree app-sidebar-mobile-tree editor-sidebar-tree)
+
+  @doc "Reads the sidebar of the page again, after a change that it shows, such as a name."
+  @spec refresh(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  def refresh(socket) do
+    assigns = Map.take(socket.assigns, [:current_scope, :current_path])
+    for id <- @sidebars, do: send_update(__MODULE__, Map.put(assigns, :id, id))
+    socket
+  end
+
   @impl true
   def mount(socket) do
     {:ok,
@@ -146,7 +157,7 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
         assign(
           socket,
           :tree_children,
-          preload_expanded_children(socket.assigns.tree_children, expanded)
+          preload_expanded_children(projects, expanded)
         )
       end
 
@@ -222,7 +233,8 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
       {:noreply, socket}
     else
       new_expanded = [key | socket.assigns.expanded]
-      new_children = load_children(socket.assigns.tree_children, type, id)
+      %{projects: projects, tree_children: children} = socket.assigns
+      new_children = load_children(children, projects, type, id)
       persist_expanded_async(socket.assigns.current_scope, new_expanded)
       {:noreply, assign(socket, expanded: new_expanded, tree_children: new_children)}
     end
@@ -261,7 +273,7 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
     parent_id = params["parent_id"]
     project = find_project(socket.assigns.projects, project_id)
 
-    with :ok <- authorize(@create_actions, type, scope),
+    with :ok <- authorize(@create_actions, type, scope, project_id),
          {:ok, resource} <- do_create(type, scope, project_id, parent_id, name) do
       url = canonical_url_for_create(type, scope, project, resource)
       {:noreply, socket |> assign(:create_modal, nil) |> push_navigate(to: url)}
@@ -366,13 +378,12 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
     with {:ok, rules} <- parse_move(params),
          {:ok, resource} <- authorize_move(rules, socket.assigns.current_scope),
          {:ok, updated} <- apply_move(rules, resource) do
-      # Pass old_project_id from the pre-move resource so refresh can clear the source group
-      old_project_id = resource.project_id
-
+      # `resource` is from before the move, so its group is the one that lost the item
       {:noreply,
        socket
        |> assign(:move_error, nil)
-       |> refresh_tree_after_move(rules, updated, old_project_id)}
+       |> refresh_children(rules.node_type, resource)
+       |> refresh_children(rules.node_type, updated)}
     else
       {:error, reason} ->
         {:noreply,
@@ -951,10 +962,14 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
 
   # ── Private helpers ────────────────────────────────────────────────────────
 
-  @spec authorize(%{String.t() => atom()}, String.t(), term()) :: :ok | {:error, :forbidden}
-  defp authorize(actions, type, scope) do
+  # With the role that the person has in the project of the item, which can be another one than
+  # the project that is open
+  @spec authorize(%{String.t() => atom()}, String.t(), term(), Ecto.UUID.t()) ::
+          :ok | {:error, :forbidden}
+  defp authorize(actions, type, scope, project_id) do
     with action when not is_nil(action) <- actions[type],
-         :ok <- Policy.authorize_and_track(action, scope, scope && scope.organization) do
+         {:ok, scope} <- Projects.enter(scope, project_id),
+         :ok <- Policy.authorize_and_track(action, scope, scope.organization) do
       :ok
     else
       _missing_or_denied -> {:error, :forbidden}
@@ -1010,7 +1025,7 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
   defp canonical_url_for_create("api", scope, project, resource) do
     org_slug = scope.organization.slug
     project_slug = project && project.slug
-    "/orgs/#{org_slug}/projects/#{project_slug}/apis/#{resource.slug}/edit"
+    "/orgs/#{org_slug}/projects/#{project_slug}/apis/#{resource.slug}/edit/chat"
   end
 
   defp canonical_url_for_create("flow", scope, project, resource) do
@@ -1064,9 +1079,8 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
   defp load_projects(nil), do: []
   defp load_projects(%{organization: nil}), do: []
 
-  defp load_projects(%{organization: org}) do
-    Projects.list_projects_with_counts(org)
-  end
+  defp load_projects(%{organization: org, user: user}),
+    do: Projects.list_user_projects_with_counts(org.id, user.id)
 
   defp load_expanded_prefs(nil), do: []
   defp load_expanded_prefs(%{user: nil}), do: []
@@ -1102,41 +1116,26 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
     end
   end
 
-  defp load_children(cache, "project", _id), do: cache
-
-  defp load_children(cache, "pages", project_id) do
-    Map.put_new_lazy(cache, "pages:#{project_id}", fn ->
-      Pages.list_page_tree(project_id)
-    end)
+  # `type` and `project_id` come from the browser: only the projects of the person have children
+  defp load_children(cache, projects, type, project_id) do
+    if type in Map.values(@plural) and find_project(projects, project_id) != nil,
+      do: Map.put_new_lazy(cache, "#{type}:#{project_id}", fn -> list(type, project_id) end),
+      else: cache
   end
 
-  defp load_children(cache, "apis", project_id) do
-    Map.put_new_lazy(cache, "apis:#{project_id}", fn ->
-      Apis.list_for_project(project_id)
-    end)
-  end
-
-  defp load_children(cache, "flows", project_id) do
-    Map.put_new_lazy(cache, "flows:#{project_id}", fn ->
-      Flows.list_for_project(project_id)
-    end)
-  end
-
-  defp load_children(cache, "playgrounds", project_id) do
-    Map.put_new_lazy(cache, "playgrounds:#{project_id}", fn ->
-      Playgrounds.list_for_project(project_id)
-    end)
-  end
-
-  defp load_children(cache, _, _), do: cache
+  @spec list(String.t(), Ecto.UUID.t()) :: [map()]
+  defp list("pages", project_id), do: Pages.list_page_tree(project_id)
+  defp list("apis", project_id), do: Apis.list_for_project(project_id)
+  defp list("flows", project_id), do: Flows.list_for_project(project_id)
+  defp list("playgrounds", project_id), do: Playgrounds.list_for_project(project_id)
 
   # Pre-populate children for every group key present in `expanded` so auto-expanded
   # groups (from URL) render their items instead of showing "No items".
-  @spec preload_expanded_children(map(), [String.t()]) :: map()
-  defp preload_expanded_children(cache, expanded) do
-    Enum.reduce(expanded, cache, fn key, acc ->
+  @spec preload_expanded_children([map()], [String.t()]) :: map()
+  defp preload_expanded_children(projects, expanded) do
+    Enum.reduce(expanded, %{}, fn key, acc ->
       case String.split(key, ":", parts: 2) do
-        [type, id] -> load_children(acc, type, id)
+        [type, id] -> load_children(acc, projects, type, id)
         _ -> acc
       end
     end)
@@ -1289,8 +1288,8 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
   defp do_confirmed_delete(socket, type, id) do
     scope = socket.assigns.current_scope
 
-    with :ok <- authorize(@delete_actions, type, scope),
-         {:ok, item} <- fetch_owned_item(type, scope, id),
+    with {:ok, item} <- fetch_owned_item(type, scope, id),
+         :ok <- authorize(@delete_actions, type, scope, item.project_id),
          {:ok, _} <- do_delete(type, item) do
       socket =
         socket
@@ -1300,7 +1299,7 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
       if viewing_item?(socket.assigns.current_path, type, item) do
         {:noreply, push_navigate(socket, to: project_overview_url(scope))}
       else
-        {:noreply, socket}
+        {:noreply, reload_list(socket, type)}
       end
     else
       {:error, :forbidden} -> {:noreply, assign(socket, :delete_modal, nil)}
@@ -1313,13 +1312,14 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
   defp do_submit_rename(socket, type, id, new_name) do
     scope = socket.assigns.current_scope
 
-    with :ok <- authorize(@update_actions, type, scope),
-         {:ok, item} <- fetch_owned_item(type, scope, id),
+    with {:ok, item} <- fetch_owned_item(type, scope, id),
+         :ok <- authorize(@update_actions, type, scope, item.project_id),
          {:ok, _updated} <- do_update(type, item, new_name) do
       {:noreply,
        socket
        |> assign(renaming: nil, rename_error: nil)
-       |> refresh_children(type, item)}
+       |> refresh_children(type, item)
+       |> reload_list(type)}
     else
       {:error, :forbidden} ->
         {:noreply, assign(socket, renaming: nil, rename_error: nil)}
@@ -1339,10 +1339,10 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
   @spec fetch_owned_item(String.t(), term(), String.t()) ::
           {:ok, map()} | {:error, :forbidden}
   defp fetch_owned_item("api", scope, id),
-    do: nil_to_forbidden(Apis.get_for_org(scope.organization.id, id))
+    do: nil_to_forbidden(Apis.get_api(scope.organization.id, id))
 
   defp fetch_owned_item("flow", scope, id),
-    do: nil_to_forbidden(Flows.get_for_org(scope.organization.id, id))
+    do: nil_to_forbidden(Flows.get_flow(scope.organization.id, id))
 
   defp fetch_owned_item("page", scope, id),
     do: nil_to_forbidden(Pages.get_for_org(scope.organization.id, id))
@@ -1374,21 +1374,21 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
   # Refreshes the children for the group that contains the mutated item.
   @spec refresh_children(Phoenix.LiveView.Socket.t(), String.t(), map()) ::
           Phoenix.LiveView.Socket.t()
-  defp refresh_children(socket, type, item) do
-    plural = Map.get(@plural, type, "#{type}s")
-    project_id = item.project_id
-    key = "#{plural}:#{project_id}"
+  defp refresh_children(socket, type, %{project_id: project_id}) do
+    group = Map.fetch!(@plural, type)
 
-    new_children =
-      case type do
-        "api" -> Apis.list_for_project(project_id)
-        "flow" -> Flows.list_for_project(project_id)
-        "page" -> Pages.list_page_tree(project_id)
-        "playground" -> Playgrounds.list_for_project(project_id)
-        _ -> Map.get(socket.assigns.tree_children, key, [])
-      end
+    children =
+      Map.put(socket.assigns.tree_children, "#{group}:#{project_id}", list(group, project_id))
 
-    assign(socket, :tree_children, Map.put(socket.assigns.tree_children, key, new_children))
+    assign(socket, :tree_children, children)
+  end
+
+  # The screen that lists the items of the type must show the change too
+  @spec reload_list(Phoenix.LiveView.Socket.t(), String.t()) :: Phoenix.LiveView.Socket.t()
+  defp reload_list(%{assigns: %{current_path: path}} = socket, type) do
+    if is_binary(path) and String.ends_with?(path, "/" <> Map.fetch!(@plural, type)),
+      do: push_navigate(socket, to: path),
+      else: socket
   end
 
   # Returns true if the user is currently viewing the item, i.e. the path has a
@@ -1459,41 +1459,22 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
          scope
        ) do
     with {:ok, resource} <- fetch_owned_item(nt, scope, node_id),
-         :ok <- check_destination_scope(nt, pt, parent_id, resource, scope),
-         :ok <- authorize(@update_actions, nt, scope) do
+         :ok <- authorize(@update_actions, nt, scope, resource.project_id),
+         :ok <- authorize_destination(nt, pt, parent_id, resource, scope) do
       {:ok, resource}
     end
   end
 
-  @spec check_destination_scope(String.t(), String.t(), String.t(), map(), term()) ::
+  @spec authorize_destination(String.t(), String.t(), String.t(), map(), term()) ::
           :ok | {:error, atom()}
-  defp check_destination_scope("page", pt, parent_id, resource, _scope) do
+  defp authorize_destination("page", pt, parent_id, resource, _scope) do
     if destination_in_same_project?(pt, parent_id, resource),
       do: :ok,
       else: {:error, :forbidden}
   end
 
-  defp check_destination_scope(nt, _pt, parent_id, _resource, scope)
-       when nt in ["api", "flow", "playground"] do
-    if destination_in_same_org?(parent_id, scope),
-      do: :ok,
-      else: {:error, :forbidden}
-  end
-
-  defp check_destination_scope(_nt, _pt, _parent_id, _resource, _scope),
-    do: {:error, :forbidden}
-
-  # Checks whether the destination project is in the current scope's org.
-  @spec destination_in_same_org?(String.t(), term()) :: boolean()
-  defp destination_in_same_org?(destination_project_id, scope) do
-    org_id = scope && scope.organization && scope.organization.id
-
-    if org_id do
-      Projects.get_project(org_id, destination_project_id) != nil
-    else
-      false
-    end
-  end
+  defp authorize_destination(type, _pt, project_id, _resource, scope),
+    do: authorize(@create_actions, type, scope, project_id)
 
   # Checks whether the destination (for a page move) is in the same project as the resource.
   # pt is "pages" (group, meaning root of same project) or "page" (new parent page).
@@ -1528,51 +1509,6 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
 
   defp apply_move(%{node_type: "playground", parent_id: new_project_id}, playground),
     do: Playgrounds.move_playground(playground, new_project_id)
-
-  # Refreshes the tree children for both the source and destination groups
-  # after a successful move. Receives the updated resource and the pre-move project_id
-  # directly — no second DB fetch.
-  @spec refresh_tree_after_move(Phoenix.LiveView.Socket.t(), map(), map(), String.t() | nil) ::
-          Phoenix.LiveView.Socket.t()
-  defp refresh_tree_after_move(socket, %{node_type: "page"}, updated_page, _old_project_id) do
-    key = "pages:#{updated_page.project_id}"
-    new_list = Pages.list_page_tree(updated_page.project_id)
-    assign(socket, :tree_children, Map.put(socket.assigns.tree_children, key, new_list))
-  end
-
-  defp refresh_tree_after_move(
-         socket,
-         %{node_type: nt, parent_id: new_project_id},
-         _updated,
-         old_project_id
-       )
-       when nt in ["api", "flow", "playground"] do
-    plural = Map.get(@plural, nt, "#{nt}s")
-    dest_key = "#{plural}:#{new_project_id}"
-
-    new_list = list_for_move(nt, new_project_id)
-    tree = Map.put(socket.assigns.tree_children, dest_key, new_list)
-
-    # Also refresh source group if project changed
-    tree =
-      if old_project_id && old_project_id != new_project_id do
-        src_key = "#{plural}:#{old_project_id}"
-        src_list = list_for_move(nt, old_project_id)
-        Map.put(tree, src_key, src_list)
-      else
-        tree
-      end
-
-    assign(socket, :tree_children, tree)
-  end
-
-  defp refresh_tree_after_move(socket, _rules, _updated, _old_project_id), do: socket
-
-  @spec list_for_move(String.t(), String.t()) :: [map()]
-  defp list_for_move("api", project_id), do: Apis.list_for_project(project_id)
-  defp list_for_move("flow", project_id), do: Flows.list_for_project(project_id)
-  defp list_for_move("playground", project_id), do: Playgrounds.list_for_project(project_id)
-  defp list_for_move(_, _), do: []
 
   @spec humanize_move_error(atom()) :: String.t()
   defp humanize_move_error(:forbidden), do: "Move not allowed."

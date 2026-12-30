@@ -127,6 +127,7 @@ defmodule Blackboex.Agent.Pipeline.Budget do
     Process.put(:pipeline_output_tokens, 0)
     Process.put(:pipeline_cost_cents, 0)
     Process.put(:pipeline_log, [])
+    Process.put({:partial, :source_files}, [])
     Process.put(:pipeline_max_llm_calls, @max_total_llm_calls)
   end
 
@@ -201,42 +202,32 @@ defmodule Blackboex.Agent.Pipeline.Budget do
     :ok
   end
 
-  @spec save_partial(atom(), term()) :: :ok
-  def save_partial(key, value) do
-    Process.put({:partial, key}, value)
+  @doc "Keeps the source files that are ready, for `build_partial_result/0`."
+  @spec save_partial([map()]) :: :ok
+  def save_partial(source_files) do
+    Process.put({:partial, :source_files}, source_files)
     :ok
   end
 
-  @spec build_partial_result() :: term()
+  # What is ready when the calls of the run end
+  @spec build_partial_result() :: {:ok, map()} | {:error, String.t()}
   def build_partial_result do
-    handler_code = Process.get({:partial, :handler}, "")
-    source_files = Process.get({:partial, :source_files}, [])
+    case Process.get({:partial, :source_files}, []) do
+      [] ->
+        {:error, "The limit of LLM calls ended before there was any code"}
 
-    files =
-      if source_files != [] do
-        source_files
-      else
-        if handler_code != "" do
-          [%{path: "/src/handler.ex", content: handler_code, file_type: "source"}]
-        else
-          []
-        end
-      end
-
-    if files == [] do
-      {:error, "Pipeline exceeded LLM call budget with no code generated"}
-    else
-      {:ok,
-       %{
-         code: handler_code,
-         test_code: "",
-         files: files,
-         test_files: [],
-         documentation_md: "",
-         summary: "Partial result — LLM call budget exhausted",
-         partial: true,
-         usage: get_accumulated_usage()
-       }}
+      files ->
+        {:ok,
+         %{
+           code: Enum.find_value(files, "", &(&1.path == "/src/handler.ex" && &1.content)),
+           test_code: "",
+           files: files,
+           test_files: [],
+           documentation_md: "",
+           summary: "Partial result — LLM call budget exhausted",
+           partial: true,
+           usage: get_accumulated_usage()
+         }}
     end
   end
 

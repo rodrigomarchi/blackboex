@@ -107,7 +107,7 @@ defmodule Blackboex.FlowExecutor.Nodes.EndNodeTest do
       assert msg =~ "counter"
     end
 
-    test "passes through last output when no mapping defined (backward compatible)" do
+    test "passes through last output when no mapping defined" do
       args = %{input: "pass_through", state: %{"a" => 1}}
       assert {:ok, %{output: "pass_through"}} = EndNode.run(args, %{}, [])
     end

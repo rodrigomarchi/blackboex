@@ -7,27 +7,6 @@ defmodule Blackboex.PlansTest do
 
   defp api_subject(api), do: %{type: :api, id: api.id, project_id: api.project_id}
 
-  describe "list/get active plans" do
-    test "lists plans for project and finds active plan by artifact", %{
-      project: project,
-      api: api
-    } do
-      _draft = plan_fixture(%{project: project, api: api})
-      approved = approved_plan_fixture(%{project: project, api: api})
-
-      ids = Plans.list_plans_for_project(project.id) |> Enum.map(& &1.id)
-      assert approved.id in ids
-
-      assert Plans.get_plan!(approved.id).id == approved.id
-      assert Plans.get_active_plan(api_subject(api)).id == approved.id
-    end
-
-    test "returns nil when only drafts exist", %{project: project, api: api} do
-      _draft = plan_fixture(%{project: project, api: api})
-      assert Plans.get_active_plan(api_subject(api)) == nil
-    end
-  end
-
   describe "create_draft_plan/3" do
     test "inserts plan + review steps atomically", %{user: user, api: api} do
       assert {:ok, plan} =
@@ -96,16 +75,6 @@ defmodule Blackboex.PlansTest do
 
       assert {:error, :already_terminal} = Plans.mark_plan_running(done)
       assert {:error, :already_terminal} = Plans.mark_plan_failed(done, "x")
-    end
-  end
-
-  describe "review steps" do
-    test "list_tasks/1 returns ordered steps", %{project: project, api: api} do
-      plan = plan_fixture(%{project: project, api: api})
-      _second = plan_task_fixture(%{plan: plan, order: 1, title: "Second"})
-      _first = plan_task_fixture(%{plan: plan, order: 0, title: "First"})
-
-      assert Plans.list_tasks(plan) |> Enum.map(& &1.title) == ["First", "Second"]
     end
   end
 end

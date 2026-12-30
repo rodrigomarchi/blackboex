@@ -11,8 +11,6 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLive do
   alias Blackboex.Apis
   alias Blackboex.Apis.Analytics
   alias Blackboex.Apis.Keys
-  alias Blackboex.Projects
-  alias BlackboexWeb.ApiLive.Edit.Helpers, as: EditHelpers
   alias BlackboexWeb.ApiLive.Edit.Shared
 
   @command_palette_events ~w(toggle_command_palette toggle_chat close_panels command_palette_search
@@ -29,7 +27,7 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <.editor_shell {shared_shell_assigns(assigns)} active_tab="publish">
+    <.editor_shell {Shared.shell_assigns(assigns)} active_tab="publish">
       <.editor_tab_panel max_width="3xl" padding="sm">
         <.status_header api={@api} org={@org} published_version={@published_version} />
 
@@ -196,15 +194,12 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLive do
   @spec init_assigns(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   defp init_assigns(socket) do
     api = socket.assigns.api
-    org = socket.assigns.org
-    project = api.project_id && org && Projects.get_project(org.id, api.project_id)
 
     socket
     |> assign(
       metrics: nil,
       published_version: Apis.published_version(api.id),
-      keys_summary: Keys.keys_summary(api.id),
-      project: project
+      keys_summary: Keys.keys_summary(api.id)
     )
     |> load_metrics(api)
   end
@@ -229,21 +224,4 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLive do
           {:ok, Apis.Api.t()} | {:error, term()}
   defp ensure_compiled_and_publish(%{status: "compiled"} = api, org), do: Apis.publish(api, org)
   defp ensure_compiled_and_publish(_, _), do: {:error, :not_compiled}
-
-  @spec shared_shell_assigns(map()) :: map()
-  defp shared_shell_assigns(assigns) do
-    assigns
-    |> Map.take([
-      :api,
-      :versions,
-      :selected_version,
-      :generation_status,
-      :validation_report,
-      :test_summary,
-      :command_palette_open,
-      :command_palette_query,
-      :command_palette_selected
-    ])
-    |> Map.put(:tab_paths, EditHelpers.edit_tab_paths(assigns))
-  end
 end

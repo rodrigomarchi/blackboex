@@ -45,8 +45,8 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLiveTest do
   end
 
   describe "mount" do
-    test "renders metrics tab with period selector", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+    test "renders metrics tab with period selector", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "metrics"))
 
       assert html =~ "Metrics"
       assert html =~ "24h"
@@ -54,8 +54,8 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLiveTest do
       assert html =~ "30d"
     end
 
-    test "shows stat cards with zeros when no data", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+    test "shows stat cards with zeros when no data", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "metrics"))
 
       assert html =~ "Invocations"
       assert html =~ "Errors"
@@ -63,14 +63,14 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLiveTest do
       assert html =~ "Avg Latency"
     end
 
-    test "shows no data message when no invocations exist", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+    test "shows no data message when no invocations exist", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "metrics"))
 
       assert html =~ "No metrics data yet"
     end
 
-    test "defaults to 7d period", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+    test "defaults to 7d period", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "metrics"))
 
       # 7d button should have the active class (bg-primary)
       assert html =~ ~r/bg-primary[^>]*>(\s*)7d/
@@ -78,8 +78,8 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLiveTest do
   end
 
   describe "change_metrics_period" do
-    test "switching to 24h updates the view", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+    test "switching to 24h updates the view", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "metrics"))
 
       html = render_click(lv, "change_metrics_period", %{"period" => "24h"})
 
@@ -87,8 +87,8 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLiveTest do
       assert html =~ "24h"
     end
 
-    test "switching to 30d updates the view", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+    test "switching to 30d updates the view", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "metrics"))
 
       html = render_click(lv, "change_metrics_period", %{"period" => "30d"})
 
@@ -96,8 +96,8 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLiveTest do
       assert html =~ "30d"
     end
 
-    test "switching to 7d updates the view", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+    test "switching to 7d updates the view", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "metrics"))
 
       # First switch away then back
       render_click(lv, "change_metrics_period", %{"period" => "24h"})
@@ -106,8 +106,8 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLiveTest do
       assert is_binary(html)
     end
 
-    test "invalid period is ignored", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+    test "invalid period is ignored", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "metrics"))
 
       # Should not crash — the guard clause on change_metrics_period only allows known periods
       html = render(lv)
@@ -116,62 +116,62 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLiveTest do
   end
 
   describe "command palette events" do
-    test "toggle_command_palette opens the palette", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+    test "toggle_command_palette opens the palette", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "metrics"))
 
       html = render_click(lv, "toggle_command_palette", %{})
       assert is_binary(html)
     end
 
-    test "close_panels closes the palette", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+    test "close_panels closes the palette", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "metrics"))
 
       render_click(lv, "toggle_command_palette", %{})
       html = render_click(lv, "close_panels", %{})
       assert is_binary(html)
     end
 
-    test "close_panels when already closed is a no-op", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+    test "close_panels when already closed is a no-op", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "metrics"))
 
       html = render_click(lv, "close_panels", %{})
       assert is_binary(html)
     end
 
-    test "command_palette_search filters by query", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+    test "command_palette_search filters by query", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "metrics"))
 
       render_click(lv, "toggle_command_palette", %{})
       html = render_click(lv, "command_palette_search", %{"command_query" => "metrics"})
       assert is_binary(html)
     end
 
-    test "command_palette_navigate down advances selection", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+    test "command_palette_navigate down advances selection", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "metrics"))
 
       render_click(lv, "toggle_command_palette", %{})
       html = render_click(lv, "command_palette_navigate", %{"direction" => "down"})
       assert is_binary(html)
     end
 
-    test "command_palette_navigate up moves selection back", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+    test "command_palette_navigate up moves selection back", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "metrics"))
 
       render_click(lv, "toggle_command_palette", %{})
       html = render_click(lv, "command_palette_navigate", %{"direction" => "up"})
       assert is_binary(html)
     end
 
-    test "command_palette_exec navigates to a tab", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+    test "command_palette_exec navigates to a tab", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "metrics"))
 
       render_click(lv, "toggle_command_palette", %{})
       result = render_click(lv, "command_palette_exec", %{"event" => "switch_tab_run"})
       assert is_binary(result) or match?({:error, {:live_redirect, _}}, result)
     end
 
-    test "command_palette_exec_first executes first command", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+    test "command_palette_exec_first executes first command", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "metrics"))
 
       render_click(lv, "toggle_command_palette", %{})
       result = render_click(lv, "command_palette_exec_first", %{})
@@ -180,15 +180,15 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLiveTest do
   end
 
   describe "24h period (period_atom :day)" do
-    test "switching to 24h period uses :day atom for analytics", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+    test "switching to 24h period uses :day atom for analytics", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "metrics"))
 
       html = render_click(lv, "change_metrics_period", %{"period" => "24h"})
       assert is_binary(html)
       assert html =~ "24h"
     end
 
-    test "24h period with rollup data loads correctly", %{conn: conn, org: org, api: api} do
+    test "24h period with rollup data loads correctly", %{conn: conn, api: api} do
       insert_rollup(api, %{
         date: Date.utc_today(),
         hour: 0,
@@ -198,7 +198,7 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLiveTest do
         p95_duration_ms: 500.0
       })
 
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "metrics"))
       html = render_click(lv, "change_metrics_period", %{"period" => "24h"})
 
       assert html =~ "15" or is_binary(html)
@@ -208,7 +208,6 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLiveTest do
   describe "format_time_ago coverage" do
     test "recent_errors with sub-minute time shows seconds ago", %{
       conn: conn,
-      org: org,
       api: api,
       user: user
     } do
@@ -223,49 +222,46 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLiveTest do
         error_message: "Something went wrong"
       })
 
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+      {:ok, _lv, html} = live(conn, api_editor(api, "metrics"))
       assert is_binary(html)
     end
 
     test "format_time_ago shows minutes ago for errors ~2 minutes old", %{
       conn: conn,
-      org: org,
       api: api
     } do
       two_minutes_ago = DateTime.add(DateTime.utc_now(), -130, :second)
       insert_invocation_log(api, two_minutes_ago)
 
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+      {:ok, _lv, html} = live(conn, api_editor(api, "metrics"))
       assert html =~ "m ago"
     end
 
     test "format_time_ago shows hours ago for errors ~2 hours old", %{
       conn: conn,
-      org: org,
       api: api
     } do
       two_hours_ago = DateTime.add(DateTime.utc_now(), -7300, :second)
       insert_invocation_log(api, two_hours_ago)
 
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+      {:ok, _lv, html} = live(conn, api_editor(api, "metrics"))
       assert html =~ "h ago"
     end
 
     test "format_time_ago shows days ago for errors ~2 days old", %{
       conn: conn,
-      org: org,
       api: api
     } do
       two_days_ago = DateTime.add(DateTime.utc_now(), -172_800, :second)
       insert_invocation_log(api, two_days_ago)
 
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+      {:ok, _lv, html} = live(conn, api_editor(api, "metrics"))
       assert html =~ "d ago"
     end
   end
 
   describe "with invocation data" do
-    test "shows charts section when rollup data exists", %{conn: conn, org: org, api: api} do
+    test "shows charts section when rollup data exists", %{conn: conn, api: api} do
       insert_rollup(api, %{
         date: Date.add(Date.utc_today(), -1),
         hour: 12,
@@ -275,7 +271,7 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLiveTest do
         p95_duration_ms: 300.0
       })
 
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+      {:ok, _lv, html} = live(conn, api_editor(api, "metrics"))
 
       # Charts are rendered when invocation_data is non-empty
       assert html =~ "Invocations"
@@ -283,17 +279,16 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLiveTest do
       refute html =~ "No metrics data yet"
     end
 
-    test "counts calls before the hourly aggregation", %{conn: conn, org: org, api: api} do
+    test "counts calls before the hourly aggregation", %{conn: conn, api: api} do
       for _ <- 1..3, do: invocation_log_fixture(%{api_id: api.id})
 
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+      {:ok, _lv, html} = live(conn, api_editor(api, "metrics"))
 
       assert html =~ ~r/Invocations.*?>\s*3\s*</s
     end
 
     test "shows errors section when recent errors exist", %{
       conn: conn,
-      org: org,
       api: api,
       user: user
     } do
@@ -308,22 +303,22 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLiveTest do
         duration_ms: 100
       })
 
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+      {:ok, _lv, html} = live(conn, api_editor(api, "metrics"))
 
       # The page renders without crash
       assert is_binary(html)
     end
 
-    test "calculates error rate correctly", %{conn: conn, org: org, api: api} do
+    test "calculates error rate correctly", %{conn: conn, api: api} do
       for _ <- 1..4, do: invocation_log_fixture(%{api_id: api.id})
       invocation_log_fixture(%{api_id: api.id, status_code: 500})
 
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+      {:ok, _lv, html} = live(conn, api_editor(api, "metrics"))
 
       assert html =~ "20.0%"
     end
 
-    test "period switch reloads data correctly", %{conn: conn, org: org, api: api} do
+    test "period switch reloads data correctly", %{conn: conn, api: api} do
       # Insert rollup in the past 7 days range
       insert_rollup(api, %{
         date: Date.add(Date.utc_today(), -3),
@@ -334,7 +329,7 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLiveTest do
         p95_duration_ms: 120.0
       })
 
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "metrics"))
 
       html = render_click(lv, "change_metrics_period", %{"period" => "30d"})
       assert is_binary(html)

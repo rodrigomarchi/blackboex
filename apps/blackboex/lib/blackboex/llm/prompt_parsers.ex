@@ -2,7 +2,7 @@ defmodule Blackboex.LLM.PromptParsers do
   @moduledoc """
   Canonical source for LLM response parsing and prompt sanitization utilities.
 
-  All response format parsing (code blocks, SEARCH/REPLACE, section markers)
+  All response format parsing (code blocks, SEARCH/REPLACE)
   and input sanitization (code fence escaping, field truncation) live here.
   Prompt modules delegate to these functions rather than defining their own.
   """
@@ -32,40 +32,6 @@ defmodule Blackboex.LLM.PromptParsers do
     |> Enum.map(fn [_, search, replace] ->
       %{search: String.trim_trailing(search, "\n"), replace: String.trim_trailing(replace, "\n")}
     end)
-  end
-
-  @doc "Parse the ---CODE--- / ---TESTS--- format with SEARCH/REPLACE blocks."
-  @spec parse_test_fix_edits(String.t()) ::
-          {[%{search: String.t(), replace: String.t()}],
-           [%{search: String.t(), replace: String.t()}]}
-          | :error
-  def parse_test_fix_edits(response) do
-    code_section =
-      case Regex.run(~r/---CODE---\s*\n(.*?)(?=---TESTS---|$)/s, response) do
-        [_, section] -> parse_search_replace_blocks(section)
-        nil -> []
-      end
-
-    test_section =
-      case Regex.run(~r/---TESTS---\s*\n(.*)/s, response) do
-        [_, section] -> parse_search_replace_blocks(section)
-        nil -> []
-      end
-
-    if code_section == [] and test_section == [] do
-      :error
-    else
-      {code_section, test_section}
-    end
-  end
-
-  @doc "Parse the ---CODE--- / ---TESTS--- format from test fix responses (legacy full-code format)."
-  @spec parse_code_and_tests(String.t()) :: {String.t(), String.t()} | :error
-  def parse_code_and_tests(response) do
-    case Regex.run(~r/---CODE---\s*\n(.*?)---TESTS---\s*\n(.*)/s, response) do
-      [_, code, tests] -> {String.trim(code), String.trim(tests)}
-      nil -> :error
-    end
   end
 
   # ── Sanitization ──────────────────────────────────────────────

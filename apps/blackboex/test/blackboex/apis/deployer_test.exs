@@ -67,26 +67,4 @@ defmodule Blackboex.Apis.DeployerTest do
       assert {:error, _} = Deployer.deploy(api, org)
     end
   end
-
-  describe "rollback_deploy/3" do
-    test "rolls back to a previous version", %{api: api, user: user} do
-      # Create initial version
-      {:ok, _v1} =
-        Apis.create_version(api, %{
-          source: "manual_edit"
-        })
-
-      # Create v2
-      {:ok, _v2} =
-        Apis.create_version(api, %{
-          source: "manual_edit"
-        })
-
-      assert {:ok, _api} = Deployer.rollback_deploy(api, 1, user.id)
-    end
-
-    test "fails when target version doesn't exist", %{api: api, user: user} do
-      assert {:error, :version_not_found} = Deployer.rollback_deploy(api, 999, user.id)
-    end
-  end
 end

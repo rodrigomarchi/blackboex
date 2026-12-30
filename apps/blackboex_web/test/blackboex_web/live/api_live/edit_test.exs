@@ -42,14 +42,14 @@ defmodule BlackboexWeb.ApiLive.EditTest do
   end
 
   describe "mount" do
-    test "renders editor with API name", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+    test "renders editor with API name", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "chat"))
 
       assert html =~ "Calculator"
     end
 
-    test "shows all tabs in tab bar", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+    test "shows all tabs in tab bar", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "chat"))
 
       assert html =~ "Chat"
       assert html =~ "Validation"
@@ -62,8 +62,8 @@ defmodule BlackboexWeb.ApiLive.EditTest do
       refute html =~ "Versions"
     end
 
-    test "shows API info in info tab", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+    test "shows API info in info tab", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "info"))
 
       assert html =~ "calculator"
       assert html =~ "computation"
@@ -71,7 +71,7 @@ defmodule BlackboexWeb.ApiLive.EditTest do
   end
 
   describe "versions" do
-    test "shows version history in publish tab", %{conn: conn, org: org, api: api, user: user} do
+    test "shows version history in publish tab", %{conn: conn, api: api, user: user} do
       # Create a version first
       Apis.create_version(api, %{
         code: "def handle(_), do: %{v: 1}",
@@ -79,7 +79,7 @@ defmodule BlackboexWeb.ApiLive.EditTest do
         created_by_id: user.id
       })
 
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/publish?org=#{org.id}")
+      {:ok, _lv, html} = live(conn, api_editor(api, "publish"))
 
       assert html =~ "v1"
       assert html =~ "generation"
@@ -103,13 +103,15 @@ defmodule BlackboexWeb.ApiLive.EditTest do
           user_id: other_user.id
         })
 
-      assert {:error, {:live_redirect, %{to: "/apis", flash: %{"error" => "API not found"}}}} =
-               live(conn, ~p"/apis/#{other_api.id}/edit/chat?org=#{other_org.id}")
+      assert {:error, {:live_redirect, %{to: to, flash: %{"error" => "API not found"}}}} =
+               live(conn, home(conn, "/apis/#{other_api.slug}/edit/chat"))
+
+      assert to == home(conn, "/apis")
     end
   end
 
   describe "view_version" do
-    test "view_version shows selected version", %{conn: conn, org: org, api: api, user: user} do
+    test "view_version shows selected version", %{conn: conn, api: api, user: user} do
       {:ok, _v1} =
         Apis.create_version(api, %{
           code: "def handle(_), do: %{v: 1}",
@@ -117,7 +119,7 @@ defmodule BlackboexWeb.ApiLive.EditTest do
           created_by_id: user.id
         })
 
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/publish?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "publish"))
 
       html =
         lv

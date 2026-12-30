@@ -8,7 +8,7 @@ test.describe('@feature:guards Route guards and setup boundaries', () => {
   }) => {
     const workspace = seedWorkspace();
     const otherWorkspace = seedWorkspace();
-    const protectedPath = `/orgs/${workspace.org.slug}/projects/${workspace.project.slug}/settings`;
+    const protectedPath = `/orgs/${workspace.org.slug}/projects/${workspace.project.slug}`;
 
     await page.goto(protectedPath);
     await expect(page).toHaveURL(/\/users\/log-in/);
@@ -16,7 +16,9 @@ test.describe('@feature:guards Route guards and setup boundaries', () => {
     const setupResponse = await page.request.get('/setup');
     expect(setupResponse.status()).toBe(404);
 
-    const publicResponse = await page.goto('/p/not-real-org/not-real-api');
+    const publicResponse = await page.goto(
+      '/p/not-real-org/not-real-project/not-real-api',
+    );
     expect(publicResponse?.status()).toBe(404);
     await expect(page).not.toHaveURL(/\/users\/log-in/);
 
@@ -26,13 +28,13 @@ test.describe('@feature:guards Route guards and setup boundaries', () => {
     );
 
     const wrongOrgResponse = await page.goto(
-      `/orgs/${otherWorkspace.org.slug}/projects/${otherWorkspace.project.slug}/settings`,
+      `/orgs/${otherWorkspace.org.slug}/projects/${otherWorkspace.project.slug}`,
     );
     expect(wrongOrgResponse?.status()).toBe(404);
     await expect(page.getByText('Not Found', { exact: true })).toBeVisible();
 
     const wrongProjectResponse = await page.goto(
-      `/orgs/${workspace.org.slug}/projects/not-a-real-project/settings`,
+      `/orgs/${workspace.org.slug}/projects/not-a-real-project`,
     );
     expect(wrongProjectResponse?.status()).toBe(404);
     await expect(page.getByText('Not Found', { exact: true })).toBeVisible();
@@ -42,7 +44,9 @@ test.describe('@feature:guards Route guards and setup boundaries', () => {
     );
     await expect(page.getByText('Flow not found.')).toBeVisible();
     await expect(page).toHaveURL(
-      new RegExp(`/orgs/${workspace.org.slug}/projects/${workspace.project.slug}/flows$`),
+      new RegExp(
+        `/orgs/${workspace.org.slug}/projects/${workspace.project.slug}/flows$`,
+      ),
     );
   });
 });

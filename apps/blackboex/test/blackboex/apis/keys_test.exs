@@ -108,20 +108,6 @@ defmodule Blackboex.Apis.KeysTest do
     end
   end
 
-  describe "list_keys/1" do
-    test "returns keys for api without plain key", %{api: api, org: org} do
-      {:ok, _plain, _key1} =
-        Keys.create_key(api, %{label: "Key 1", organization_id: org.id})
-
-      {:ok, _plain, _key2} =
-        Keys.create_key(api, %{label: "Key 2", organization_id: org.id})
-
-      keys = Keys.list_keys(api.id)
-      assert length(keys) == 2
-      assert Enum.all?(keys, &(&1.api_id == api.id))
-    end
-  end
-
   describe "revoke_key/1" do
     test "marks key as revoked", %{api: api, org: org} do
       {:ok, _plain, api_key} =
@@ -182,56 +168,11 @@ defmodule Blackboex.Apis.KeysTest do
       {:ok, _plain, _key} =
         Keys.create_key(api, %{label: "Cascade", organization_id: org.id})
 
-      assert length(Keys.list_keys(api.id)) == 1
+      assert length(Keys.list_keys_for_project(api.project_id)) == 1
 
       Blackboex.Repo.delete!(api)
 
-      assert Keys.list_keys(api.id) == []
-    end
-  end
-
-  describe "list_org_keys/1" do
-    test "returns keys across multiple APIs in the same org", %{api: api, org: org, user: user} do
-      {:ok, other_api} =
-        Apis.create_api(%{
-          name: "Other API",
-          organization_id: org.id,
-          project_id: Blackboex.Projects.get_default_project(org.id).id,
-          user_id: user.id
-        })
-
-      {:ok, _plain, _k1} =
-        Keys.create_key(api, %{label: "Org Key 1", organization_id: org.id})
-
-      {:ok, _plain, _k2} =
-        Keys.create_key(other_api, %{label: "Org Key 2", organization_id: org.id})
-
-      keys = Keys.list_org_keys(org.id)
-      assert length(keys) == 2
-      assert Enum.all?(keys, &(&1.organization_id == org.id))
-      assert Enum.all?(keys, &(&1.api != nil))
-    end
-
-    test "does not return keys from a different org", %{api: api, org: org} do
-      {other_user, other_org} = user_and_org_fixture()
-
-      {:ok, other_api} =
-        Apis.create_api(%{
-          name: "Other Org API",
-          organization_id: other_org.id,
-          project_id: Blackboex.Projects.get_default_project(other_org.id).id,
-          user_id: other_user.id
-        })
-
-      {:ok, _plain, _k1} =
-        Keys.create_key(api, %{label: "My Key", organization_id: org.id})
-
-      {:ok, _plain, _k2} =
-        Keys.create_key(other_api, %{label: "Their Key", organization_id: other_org.id})
-
-      keys = Keys.list_org_keys(org.id)
-      assert length(keys) == 1
-      assert hd(keys).label == "My Key"
+      assert Keys.list_keys_for_project(api.project_id) == []
     end
   end
 

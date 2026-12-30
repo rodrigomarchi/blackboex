@@ -36,9 +36,6 @@ defmodule Blackboex.Flows.Changes do
     }
   end
 
-  @spec none?(t()) :: boolean()
-  def none?(changes), do: changes.steps == [] and changes.connections == []
-
   # ── Steps ────────────────────────────────────────────────────
 
   defp nodes(definition), do: Map.new(definition["nodes"] || [], &{&1["id"], &1})

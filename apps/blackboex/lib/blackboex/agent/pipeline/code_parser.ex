@@ -5,9 +5,6 @@ defmodule Blackboex.Agent.Pipeline.CodeParser do
 
   require Logger
 
-  alias Blackboex.Agent.FixPrompts
-  alias Blackboex.CodeGen.DiffEngine
-
   @spec extract_code(String.t()) :: String.t()
   def extract_code(response) do
     code =
@@ -26,69 +23,7 @@ defmodule Blackboex.Agent.Pipeline.CodeParser do
     end
   end
 
-  # Tries to apply SEARCH/REPLACE edits from LLM response.
-  # On failure, tries full code extraction from ```elixir blocks.
-  # As last resort, keeps the original code unchanged so downstream fixes
-  # operate on valid code instead of corrupted text.
-  @spec apply_edits_or_extract(String.t(), String.t()) :: String.t()
-  def apply_edits_or_extract(original_code, response) do
-    blocks = FixPrompts.parse_search_replace_blocks(response)
-
-    if blocks != [] do
-      apply_parsed_edits(original_code, blocks, response)
-    else
-      safe_extract_or_keep(original_code, response)
-    end
-  end
-
-  @spec apply_parsed_edits(String.t(), list(), String.t()) :: String.t()
-  defp apply_parsed_edits(original_code, blocks, response) do
-    case DiffEngine.apply_search_replace(original_code, blocks) do
-      {:ok, patched} ->
-        validate_patched_code(original_code, patched, blocks)
-
-      {:error, :search_not_found, search_snippet} ->
-        Logger.warning(
-          "Search/replace failed (match not found: #{String.slice(search_snippet, 0, 80)}), trying full extraction"
-        )
-
-        safe_extract_or_keep(original_code, response)
-    end
-  end
-
-  @spec validate_patched_code(String.t(), String.t(), list()) :: String.t()
-  defp validate_patched_code(original_code, patched, blocks) do
-    cond do
-      String.contains?(patched, "<<<<<<< SEARCH") or
-          String.contains?(patched, ">>>>>>> REPLACE") ->
-        Logger.warning("Search/replace markers leaked into patched code, keeping original")
-        original_code
-
-      code_looks_corrupted?(original_code, patched) ->
-        Logger.warning("Patched code looks corrupted (size ratio off), keeping original")
-        original_code
-
-      true ->
-        Logger.debug("Applied #{length(blocks)} search/replace edit(s)")
-        patched
-    end
-  end
-
-  # Extracts code from ```elixir blocks, but validates it looks like real code.
-  # Falls back to original code if extraction yields garbage.
-  @spec safe_extract_or_keep(String.t(), String.t()) :: String.t()
-  defp safe_extract_or_keep(original_code, response) do
-    extracted = extract_code(response)
-
-    if extracted != "" and not code_looks_corrupted?(original_code, extracted) do
-      extracted
-    else
-      Logger.warning("Extracted code looks invalid, keeping original code unchanged")
-      original_code
-    end
-  end
-
-  # Detects if patched/extracted code is likely corrupted by checking
+  # Detects if patched code is likely corrupted by checking
   # it still looks like valid Elixir and hasn't wildly changed in size.
   @spec code_looks_corrupted?(String.t(), String.t()) :: boolean()
   def code_looks_corrupted?(original, candidate) do

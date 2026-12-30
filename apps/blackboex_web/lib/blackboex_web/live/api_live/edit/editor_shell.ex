@@ -10,13 +10,16 @@ defmodule BlackboexWeb.ApiLive.Edit.EditorShell do
   import BlackboexWeb.Components.Editor.Toolbar
   import BlackboexWeb.Components.Editor.StatusBar
   import BlackboexWeb.Components.Editor.CommandPalette
+
+  alias BlackboexWeb.ApiLive.Edit.Helpers
+
   attr :api, :map, required: true
   attr :active_tab, :string, required: true
   attr :versions, :list, default: []
   attr :selected_version, :map, default: nil
   attr :generation_status, :string, default: nil
   attr :validation_report, :map, default: nil
-  attr :tab_paths, :map, default: %{}
+  attr :current_scope, :map, required: true
   attr :command_palette_open, :boolean, default: false
   attr :command_palette_query, :string, default: ""
   attr :command_palette_selected, :integer, default: 0
@@ -39,6 +42,7 @@ defmodule BlackboexWeb.ApiLive.Edit.EditorShell do
     <div class="flex flex-col h-full" id="editor-root" phx-hook="KeyboardShortcuts">
       <.editor_toolbar
         api={@api}
+        back_path={project_path(@current_scope, "/apis")}
         selected_version={@selected_version}
         generation_status={@generation_status}
       />
@@ -49,7 +53,7 @@ defmodule BlackboexWeb.ApiLive.Edit.EditorShell do
           <div class="flex items-center border-b px-2 shrink-0 bg-card">
             <.link
               :for={tab <- @tabs}
-              navigate={tab_path(@tab_paths, tab.id, @api)}
+              navigate={Helpers.edit_tab_path(@current_scope, @api, tab.id)}
               class={[
                 "flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border-b-2 transition-colors",
                 if(tab.id == @active_tab,
@@ -111,8 +115,4 @@ defmodule BlackboexWeb.ApiLive.Edit.EditorShell do
   defp tab_icon_color("publish"), do: "text-accent-emerald"
   defp tab_icon_color("info"), do: "text-accent-blue"
   defp tab_icon_color(_), do: "text-muted-foreground"
-
-  defp tab_path(tab_paths, tab_id, api) when is_map(tab_paths) do
-    Map.get(tab_paths, tab_id) || "/apis/#{api.id}/edit/#{tab_id}"
-  end
 end

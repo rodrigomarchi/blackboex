@@ -40,6 +40,22 @@ defmodule Blackboex.OrganizationsFixtures do
   end
 
   @doc """
+  An organization of the user with a known address: its slug, and `default` for its project.
+  """
+  @spec org_at_fixture(Blackboex.Accounts.User.t(), String.t()) ::
+          Blackboex.Organizations.Organization.t()
+  def org_at_fixture(user, slug) do
+    org = org_fixture(%{user: user, slug: slug})
+
+    org.id
+    |> Blackboex.Projects.get_default_project()
+    |> Ecto.Changeset.change(slug: "default")
+    |> Blackboex.Repo.update!()
+
+    org
+  end
+
+  @doc """
   Creates a user and organization together.
 
   Returns `{user, org}` tuple.

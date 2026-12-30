@@ -40,8 +40,8 @@ All new LiveViews MUST follow these patterns. Read every section before writing 
 | `:auth`     | First-run setup wizard                                        | `:setup` |
 | `:showcase` | Component showcase (development only)                         | `:showcase` |
 
-`:require_authenticated_user` and `:editor` hold user settings and the legacy flat
-routes (`/apis`, `/flows`). Put new pages in the org or project sessions.
+`:require_authenticated_user` holds only the user settings. Put new pages in the org or project
+sessions.
 
 The layout is set at the `live_session` level in the router — **not** in the LiveView
 itself. When adding a new route, place it in the correct `live_session` block.
@@ -341,8 +341,6 @@ These are **not** LiveComponents — they are stateless function components rend
 | `<.command_palette>` | `Editor.CommandPalette` | `api` | `open`, `query`, `selected_index` |
 | `<.validation_dashboard>` | `Editor.ValidationDashboard` | — | `report`, `loading` |
 | `<.status_bar>` | `Editor.StatusBar` | `api` | `versions`, `selected_version` |
-| `<.right_panel>` | `Editor.RightPanel` | `mode` | — (requires `:inner_block` slot) |
-| `<.bottom_panel>` | `Editor.BottomPanel` | — | `active_tab`, `validation_report` (requires `:inner_block` slot) |
 | `<.code_viewer>` | `Editor.CodeViewer` | `code` | `label`, `class` |
 | `<.file_tree>` | `Editor.FileTree` | `files` | `selected_path`, `generating` |
 | `<.file_editor>` | `Editor.FileEditor` | — | `file`, `live_content`, `streaming`, `read_only`, `class` |
@@ -352,7 +350,6 @@ These are **not** LiveComponents — they are stateless function components rend
 
 | Function | Module | Required attrs | Optional attrs |
 |----------|--------|----------------|----------------|
-| `<.playground_tree>` | `Editor.PlaygroundTree` | `playgrounds` | `current_playground_id` |
 | `<.execution_history>` | `Editor.ExecutionHistory` | `executions` | `selected_execution_id` |
 | `<.terminal_output>` | `Editor.TerminalOutput` | — | `output`, `status`, `duration_ms`, `run_number` |
 
@@ -455,8 +452,6 @@ end
 | LiveView | Layout | Purpose | Key Events |
 |----------|--------|---------|------------|
 | `ApiLive.Index` | app | Lists all org APIs with 24h stats. Inline create modal triggers agent generation on submit. | `search`, `delete`, `open_create_modal`, `close_create_modal`, `create_api` |
-| `ApiLive.Show` | app | Redirects to the API editor. Kept for old links. | — |
-| `ApiLive.New` | app | Redirect shim to `/apis`. Creation now happens via modal on Index. | — |
 | `ApiLive.Edit.ChatLive` | editor | AI agent chat with 3-panel workspace layout (file tree left, file editor center, chat right): conversation history, streaming tokens, pipeline status, and pending artifact proposal review in the primary editor shell via `ArtifactReviewBar`. Mount reloads pending `ArtifactProposal` rows through `Blackboex.ArtifactProposals`; accept/reject delegate to `accept_proposal/3` and `reject_proposal/3`. Manifest and file streaming events add virtual in-memory file rows only, must include the active `run_id`, and must not create `ApiFile` rows before proposal acceptance. Cancel delegates to `Blackboex.Agents.Engine.cancel/1` when a durable `current_run_id` exists; late run-scoped manifest/file events after cancel are ignored. Runs on the unified `Blackboex.Agents` runtime — follows the topic of the API with `AgentChat.follow/3`: `:agent_run_started`, intermediate `:agent_streaming`/`:agent_action`/`:tool_result`/`:file_*`/`:manifest_ready`/`:stream_reset`, and the end, `:agent_run_completed` with a result map or `:agent_run_failed`. | `send_chat`, `accept_proposal`, `reject_proposal`, `quick_action`, `clear_conversation`, `cancel_pipeline` |
 | `ApiLive.Edit.ValidationLive` | editor | `ValidationDashboard` component: compilation, format, credo, test pass/fail from `validation_report`. | command palette only |
 | `ApiLive.Edit.RunLive` | editor | HTTP request builder + response viewer. Request history, code snippets. `Task.async` -> `RequestExecutor.execute/2`. | `send_request`, `quick_test`, `generate_sample`, `copy_snippet`, `update_test_*`, `add/remove_param`, `add/remove_header`, `switch_*_tab`, `load_history_item`, `clear_history` |
@@ -487,7 +482,6 @@ end
 | `PageLive.Edit` | editor | Tiptap page editor with agent chat and draft review. A page of the guide goes to `PageLive.Show`. | `update_content`, `save_title`, `toggle_status`, `send_chat`, `accept_proposal`, `reject_proposal` |
 | `PlaygroundLive.Index` | app | Redirects to the first playground, creating one when there is none. | — |
 | `PlaygroundLive.Edit` | editor | Single-cell code editor with execution history, agent chat and draft review. | `run`, `save`, `format_code`, `select_execution`, `send_chat`, `accept_proposal`, `reject_proposal` |
-| `ApiLive.Edit.RedirectLive` | editor | Redirects bare `/edit` to `/edit/chat`. | — |
 | `SetupLive` | auth | First-run setup form (owner account + first organization). Reachable only when `Blackboex.Settings.setup_completed?/0` is `false` — afterwards `RequireSetup` returns 404. On submit, calls `Blackboex.Onboarding.complete_first_run/1` and hops through `/setup/finish` to log the new admin in. | `validate`, `next`, `back`, `complete` |
 | `InvitationLive.Accept` | auth | Replaces the removed public registration. Accepts `/invitations/:token`: new users set a password, existing users join the inviting org. Calls `Blackboex.Organizations.accept_invitation/2`. | `accept` |
 | `UserLive.Login` | auth | Dual-mode login: password form (`phx-trigger-action`) and magic link form. | `submit_password`, `submit_magic` |
@@ -505,7 +499,7 @@ end
 Private helpers (`defp`) in a LiveView are only for:
 1. **Formatting values for display** — e.g., `format_latency/1`, `format_number/1`,
    `relative_time/1`. These are pure functions, no side effects.
-2. **Data extraction from assigns** — e.g., `shared_shell_assigns/1`, `load_tab_data/2`.
+2. **Data extraction from assigns**.
 3. **Inline component definitions** — `attr`/`slot` + `defp name(assigns)` for small,
    single-use components local to this LiveView.
 

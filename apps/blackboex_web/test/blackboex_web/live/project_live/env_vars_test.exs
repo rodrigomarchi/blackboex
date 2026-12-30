@@ -152,7 +152,7 @@ defmodule BlackboexWeb.ProjectLive.EnvVarsTest do
         "env_var" => %{"value" => "new"}
       })
 
-      assert {:ok, "new"} = ProjectEnvVars.get_env_value(project.id, "TO_UPDATE")
+      assert ProjectEnvVars.get_env_var(project.id, "TO_UPDATE").encrypted_value == "new"
     end
   end
 

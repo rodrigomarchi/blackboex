@@ -46,9 +46,8 @@ test.describe('@feature:guide Guide', () => {
     for (const href of links) {
       const response = await page.request.get(href);
       expect(response.status(), href).toBe(200);
-      const landed = new URL(response.url()).pathname;
-      if (!/\/pages$/.test(href))
-        expect(landed.startsWith(href), href).toBe(true);
+      const { pathname } = new URL(href, response.url());
+      expect(new URL(response.url()).pathname, href).toBe(pathname);
     }
 
     // The examples have something to see

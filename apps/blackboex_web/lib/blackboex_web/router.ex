@@ -31,10 +31,6 @@ defmodule BlackboexWeb.Router do
     plug BlackboexWeb.Plugs.AuditContext
   end
 
-  pipeline :set_organization do
-    plug BlackboexWeb.Plugs.SetOrganization
-  end
-
   pipeline :set_organization_from_url do
     plug BlackboexWeb.Plugs.SetOrganizationFromUrl
   end
@@ -52,8 +48,7 @@ defmodule BlackboexWeb.Router do
   # Public API landing pages — no auth required
   scope "/p", BlackboexWeb do
     pipe_through :browser
-    get "/:org_slug/:project_slug/:api_slug", PublicApiController, :show_project
-    get "/:org_slug/:api_slug", PublicApiController, :show
+    get "/:org_slug/:project_slug/:api_slug", PublicApiController, :show
   end
 
   # Forms and chats for people. One that is only for the project asks the person to log in
@@ -146,7 +141,6 @@ defmodule BlackboexWeb.Router do
         {BlackboexWeb.Hooks.TrackLastVisited, :default}
       ] do
       live "/", OrgSettingsLive, :dashboard
-      live "/settings", OrgSettingsLive, :dashboard
       live "/settings/apis", OrgSettingsLive, :apis
       live "/settings/flows", OrgSettingsLive, :flows
       live "/settings/llm", OrgSettingsLive, :llm
@@ -182,14 +176,11 @@ defmodule BlackboexWeb.Router do
         {BlackboexWeb.Hooks.TrackLastVisited, :default}
       ] do
       live "/", ProjectSettingsLive, :dashboard
-      live "/settings", ProjectSettingsLive, :dashboard
       live "/settings/apis", ProjectSettingsLive, :apis
       live "/settings/flows", ProjectSettingsLive, :flows
       live "/settings/llm", ProjectSettingsLive, :llm
       live "/settings/general", ProjectSettingsLive, :general
       live "/apis", ApiLive.Index, :index
-      live "/apis/new", ApiLive.New, :new
-      live "/apis/:api_slug", ApiLive.Show, :show
       live "/flows", FlowLive.Index, :index
       live "/approvals", ApprovalLive.Index, :index
       live "/schedules", ScheduleLive.Index, :index
@@ -228,7 +219,6 @@ defmodule BlackboexWeb.Router do
         {BlackboexWeb.Hooks.PendingApprovals, :default},
         {BlackboexWeb.Hooks.TrackLastVisited, :default}
       ] do
-      live "/apis/:api_slug/edit", ApiLive.Edit.RedirectLive
       live "/apis/:api_slug/edit/chat", ApiLive.Edit.ChatLive
       live "/apis/:api_slug/edit/validation", ApiLive.Edit.ValidationLive
       live "/apis/:api_slug/edit/run", ApiLive.Edit.RunLive
@@ -252,33 +242,11 @@ defmodule BlackboexWeb.Router do
       layout: {BlackboexWeb.Layouts, :app},
       on_mount: [
         {BlackboexWeb.UserAuth, :require_authenticated},
-        {BlackboexWeb.Hooks.SetOrganization, :default},
+        {BlackboexWeb.Hooks.SetPreferredProject, :default},
         {BlackboexWeb.Hooks.TrackCurrentPath, :default}
       ] do
-      live "/apis", ApiLive.Index, :index
-      live "/apis/new", ApiLive.New, :new
-      live "/apis/:id", ApiLive.Show, :show
-      live "/flows", FlowLive.Index, :index
       live "/users/settings", UserLive.Settings, :edit
       live "/users/settings/confirm-email/:token", UserLive.Settings, :confirm_email
-    end
-
-    live_session :editor,
-      layout: {BlackboexWeb.Layouts, :editor},
-      on_mount: [
-        {BlackboexWeb.UserAuth, :require_authenticated},
-        {BlackboexWeb.Hooks.SetOrganization, :default},
-        {BlackboexWeb.Hooks.AuthorizeEvents, :default},
-        {BlackboexWeb.Hooks.TrackCurrentPath, :default}
-      ] do
-      live "/apis/:id/edit", ApiLive.Edit.RedirectLive
-      live "/apis/:id/edit/chat", ApiLive.Edit.ChatLive
-      live "/apis/:id/edit/validation", ApiLive.Edit.ValidationLive
-      live "/apis/:id/edit/run", ApiLive.Edit.RunLive
-      live "/apis/:id/edit/metrics", ApiLive.Edit.MetricsLive
-      live "/apis/:id/edit/publish", ApiLive.Edit.PublishLive
-      live "/apis/:id/edit/info", ApiLive.Edit.InfoLive
-      live "/flows/:id/edit", FlowLive.Edit, :edit
     end
 
     post "/users/update-password", UserSessionController, :update_password

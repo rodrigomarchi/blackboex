@@ -1,38 +1,48 @@
 defmodule BlackboexWeb.Hooks.SetPreferredProject do
   @moduledoc """
-  LiveView on_mount hook used on org-scoped routes (e.g. the org dashboard).
+  LiveView on_mount hook of the pages that are not inside a project, such as the organization
+  and the settings of the user.
 
-  When the scope carries an organization but no project, populates the scope
-  with the user's last-visited project for that org (or falls back to the
-  Default/first accessible project) so the sidebar can continue to reflect
-  the current project context even on org-level pages.
+  Fills the scope with what the address does not say, from the last visit of the user, so the
+  sidebar continues to show the project where they were.
   """
 
   import Phoenix.Component, only: [assign: 3]
 
   alias Blackboex.Accounts.Scope
+  alias Blackboex.Organizations
   alias Blackboex.Projects
   alias BlackboexWeb.LastVisited
 
   @spec on_mount(atom(), map(), map(), Phoenix.LiveView.Socket.t()) ::
           {:cont, Phoenix.LiveView.Socket.t()}
-  def on_mount(:default, _params, _session, socket) do
-    scope = socket.assigns[:current_scope]
+  def on_mount(:default, _params, _session, %{assigns: %{current_scope: scope}} = socket),
+    do: {:cont, assign(socket, :current_scope, fill(scope))}
 
-    case scope do
-      %Scope{user: user, organization: org, project: nil}
-      when not is_nil(user) and not is_nil(org) ->
-        case LastVisited.resolve_project_for_org(user, org) do
-          {:ok, project} ->
-            pm = Projects.get_project_membership(project, user)
-            {:cont, assign(socket, :current_scope, Scope.with_project(scope, project, pm))}
-
-          :none ->
-            {:cont, socket}
-        end
-
-      _ ->
-        {:cont, socket}
+  defp fill(%Scope{user: user, organization: nil} = scope) do
+    case LastVisited.resolve(user) do
+      {:ok, organization, project} -> scope |> put(organization) |> put(project)
+      {:org_only, organization} -> put(scope, organization)
+      :none -> scope
     end
+  end
+
+  defp fill(%Scope{user: user, organization: organization, project: nil} = scope) do
+    case LastVisited.resolve_project_for_org(user, organization) do
+      {:ok, project} -> put(scope, project)
+      :none -> scope
+    end
+  end
+
+  defp fill(scope), do: scope
+
+  defp put(scope, %Organizations.Organization{} = organization) do
+    membership = Organizations.get_user_membership(organization, scope.user)
+    Scope.with_organization(scope, organization, membership)
+  end
+
+  defp put(scope, %Projects.Project{} = project) do
+    {:ok, scope} = Projects.enter(scope, project)
+    scope
   end
 end

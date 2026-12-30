@@ -23,8 +23,7 @@ defmodule BlackboexWeb.Plugs.CacheBodyReader do
   def get_raw_body(conn) do
     case conn.assigns[:raw_body] do
       nil -> ""
-      list when is_list(list) -> list |> Enum.reverse() |> Enum.join()
-      binary when is_binary(binary) -> binary
+      chunks -> chunks |> Enum.reverse() |> Enum.join()
     end
   end
 end

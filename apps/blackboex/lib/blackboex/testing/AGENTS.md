@@ -15,13 +15,12 @@ API test framework. Facade: `Blackboex.Testing` (`testing.ex`).
 
 | Module | Purpose |
 |--------|---------|
-| `Testing` | Facade: CRUD for TestSuite + TestRequest, security transforms |
-| `TestingQueries` | Query builders for suites and requests |
+| `Testing` | Facade: the requests of the Run tab, and what is hidden in them |
+| `TestingQueries` | Query builders of the requests |
 | `TestGenerator` | Guarded LLM call via `Blackboex.LLM.Operation` + syntax/runner compile validation retry (max 3 retries), returning token/cost usage |
 | `TestRunner` | Executes tests in isolated sandbox (30s timeout, 20MB heap) |
-| `TestSuite` | Schema: `test_suites`. One per generation run per API. |
 | `TestRequest` | Schema: `test_requests`. One per manual HTTP request from UI. |
-| `TestPrompts` | Prompt builders: `system_prompt/0`, `build_generation_prompt/3`, `build_retry_prompt/2`, `edit_system_prompt/0`, `parse_response/1` |
+| `TestPrompts` | Prompt builders: `system_prompt/0`, `build_generation_prompt/3`, `build_retry_prompt/2`, `parse_response/1` |
 | `SandboxCase` | Replaces `use ExUnit.Case` in generated tests (prevents ExUnit registration) |
 | `ResponseValidator` | Checks manual test responses: 2xx status and JSON body |
 | `ContractValidator` | Full OpenAPI contract validation via ExJsonSchema |
@@ -39,12 +38,6 @@ API test framework. Facade: `Blackboex.Testing` (`testing.ex`).
 ## Public API (Facade)
 
 ```elixir
-# TestSuite
-create_test_suite(map()) :: {:ok, TestSuite.t()} | {:error, Ecto.Changeset.t()}
-update_test_suite(TestSuite.t(), map()) :: {:ok, TestSuite.t()} | {:error, Ecto.Changeset.t()}
-list_test_suites(api_id, limit) :: [TestSuite.t()]
-get_latest_test_suite(api_id) :: TestSuite.t() | nil
-
 # TestRequest
 create_test_request(map()) :: {:ok, TestRequest.t()} | {:error, Ecto.Changeset.t()}
 list_test_requests(api_id, limit) :: [TestRequest.t()]

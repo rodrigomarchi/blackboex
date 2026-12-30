@@ -5,7 +5,7 @@ defmodule BlackboexWeb.GuideTest do
   """
   use ExUnit.Case, async: true
 
-  alias Blackboex.Samples
+  alias Blackboex.Samples.Guide
   alias Blackboex.Samples.GuideContent
   alias Blackboex.Samples.Manifest
   alias BlackboexWeb.FlowLive.EditHelpers
@@ -34,7 +34,7 @@ defmodule BlackboexWeb.GuideTest do
   test "every screen of a project and of an organization has a page" do
     for path <- screens() do
       screen = path |> String.replace(@project, "") |> String.replace(@organization, "")
-      assert Samples.guide_for(screen), "no page of the guide explains #{path}"
+      assert Guide.sample_for(screen), "no page of the guide explains #{path}"
     end
   end
 

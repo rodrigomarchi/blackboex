@@ -30,20 +30,15 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | Action trigger | `<.button>` | `ui/button.ex` |
 | Status indicator | `<.badge>` | `ui/badge.ex` |
 | Empty content | `<.empty_state>` | `shared/empty_state.ex` |
-| Loading state | `<.skeleton>` / `<.spinner>` | `ui/skeleton.ex`, `ui/spinner.ex` |
+| Loading state | `<.spinner>` | `ui/spinner.ex` |
 | Modal dialog | `<.modal>` | `ui/modal.ex` |
-| Slide-out panel | `<.sheet>` | `ui/sheet.ex` |
-| Navigation tabs | `<.tabs>` | `ui/tabs.ex` |
 | Metrics display | `<.stat_card>` | `shared/stat_card.ex` |
 | Charts | `<.bar_chart>` / `<.line_chart>` | `shared/charts.ex` |
 | Key-value pairs | `<.description_list>` | `shared/description_list.ex` |
 | Usage meter | `<.progress_bar>` | `shared/progress_bar.ex` |
 | Dropdown actions | `<.dropdown_menu>` | `ui/dropdown_menu.ex` |
-| Hover info | `<.tooltip>` | `ui/tooltip.ex` |
 | Section that opens and closes | `<.disclosure>` | `ui/disclosure.ex` |
 | Content sections | `<.card>` | `ui/card.ex` |
-| Dividers | `<.separator>` | `ui/separator.ex` |
-| User avatar | `<.avatar>` | `ui/avatar.ex` |
 | Virtual file tree | `<.file_tree>` | `editor/file_tree.ex` |
 | File editor display | `<.file_editor>` | `editor/file_editor.ex` |
 | Section title | `<.section_heading>` | `ui/section_heading.ex` |
@@ -52,10 +47,7 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | Form-free select | `<.inline_select>` | `ui/inline_select.ex` |
 | Form-free textarea | `<.inline_textarea>` | `ui/inline_textarea.ex` |
 | Status dot | `<.status_dot>` | `ui/status_dot.ex` |
-| Dashboard card section | `<.dashboard_section>` | `shared/dashboard_section.ex` |
 | Code editor (CodeMirror) | `<.code_editor_field>` | `shared/code_editor_field.ex` |
-| Period buttons (24h/7d/30d) | `<.period_selector>` | `shared/period_selector.ex` |
-| Dashboard page header | `<.dashboard_page_header>` | `shared/dashboard_page_header.ex` |
 | API key flash banner | `<.plain_key_banner>` | `shared/plain_key_banner.ex` |
 | Inline code snippet | `<.inline_code>` | `shared/inline_code.ex` |
 | Compact metric box | `<.stat_mini>` | `shared/stat_mini.ex` |
@@ -64,8 +56,6 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | Icon marker (colored chip) | `<.icon_badge>` | `shared/icon_badge.ex` |
 | Execution history sidebar | `<.execution_history>` | `editor/execution_history.ex` |
 | Terminal-style output pane | `<.terminal_output>` | `editor/terminal_output.ex` |
-| Breadcrumb nav | `<.breadcrumbs>` | `shared/breadcrumbs.ex` |
-| Two-column chart grid | `<.chart_grid>` | `shared/chart_grid.ex` |
 | Dashboard tab nav | `<.dashboard_nav>` | `shared/dashboard_nav.ex` |
 | Editor tab scroll wrapper | `<.editor_tab_panel>` | `shared/editor_tab_panel.ex` |
 | Form/modal button row | `<.form_actions>` | `shared/form_actions.ex` |
@@ -103,14 +93,11 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | Page content wrapper | `<.page>` / `<.page_section>` | `shared/page.ex` |
 | Flat internal panel | `<.panel>` | `shared/panel.ex` |
 | Elixir playground editor | `<.playground_editor_field>` | `shared/playground_editor_field.ex` |
-| Project switcher sidebar | `<.project_switcher>` | `shared/project_switcher.ex` |
 | Inline key-value chip | `<.stat_chip>` | `shared/stat_chip.ex` |
-| Wrapper-less metric value | `<.stat_figure>` | `shared/stat_figure.ex` |
 | Responsive stat card grid | `<.stat_grid>` | `shared/stat_grid.ex` |
 | WYSIWYG rich text editor | `<.tiptap_editor_field>` | `shared/tiptap_editor_field.ex` |
 | Underline-style tab bar | `<.underline_tabs>` | `shared/underline_tabs.ex` |
 | Code language micro-label | `<.code_label>` | `editor/code_label.ex` |
-| Playground list sidebar | `<.playground_tree>` | `editor/playground_tree.ex` |
 | Auto-save state indicator | `<.save_indicator>` | `editor/save_indicator.ex` |
 | Unified AI chat (Flow/Page/Playground) | `<.agent_chat variant={...}>` | `editor/agent_chat.ex` |
 | Unified agent chat shell + timeline | `<.agent_chat_panel>` / `<.basic_timeline>` | `editor/chat/panel.ex` |
@@ -138,12 +125,12 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 `Icon`, `Button`, `Flash`/`flash_group`, `FormField` (`<.input>`), `Table`, `Header`, `Helpers`, `StatusHelpers`, `Logo`, `JS`
 
 **Explicit import required** (add to LiveView module):
-`Badge`, `Card`, `Modal`, `DropdownMenu`, `Tabs`, `Avatar`, `Separator`, `Label`, `Input` (raw), `Sheet`, `Sidebar`, `Tooltip`, `UI.Disclosure`, `Spinner`, `Skeleton`, `SectionHeading`, `FieldLabel`, `InlineInput`, `InlineSelect`, `InlineTextarea`, `StatusDot`, `UI.ActionRow`, `UI.Switch`, `Shared.Drawer`, `Shared.ChoiceTiles`, `Shared.ToggleGrid`, `Shared.FormSection`, `Shared.Hint`, `Shared.LinkTile`, `Shared.Outcome`, `Shared.TextDiff`, `Shared.ItemPicker`, `Shared.ClockDial`, `Shared.DayTimeline`, `Shared.StatusStrip`, `Shared.DayCalendar`, `Shared.UpcomingList`, `Shared.Breadcrumbs`, `Shared.CategoryPills`, `Shared.ChartGrid`, `Shared.Charts`, `Shared.CodeEditorField`, `Shared.DashboardHelpers`, `Shared.DashboardNav`, `Shared.DashboardPageHeader`, `Shared.DashboardSection`, `Shared.DescriptionList`, `Shared.EditorTabPanel`, `Shared.EmptyState`, `Shared.FormActions`, `Shared.IconBadge`, `Shared.InlineCode`, `Shared.ListRow`, `Shared.ModeToggle`, `Shared.Page`, `Shared.Panel`, `Shared.PeriodSelector`, `Shared.PlainKeyBanner`, `Shared.PlaygroundEditorField`, `Shared.ProgressBar`, `Shared.ProjectSwitcher`, `Shared.StatCard`, `Shared.StatChip`, `Shared.StatFigure`, `Shared.StatGrid`, `Shared.StatMini`, `Shared.TemplateGrid`, `Shared.TiptapEditorField`, `Shared.UnderlineTabs`
+`Badge`, `Card`, `Modal`, `DropdownMenu`, `Label`, `Input` (raw), `UI.Disclosure`, `Spinner`, `SectionHeading`, `FieldLabel`, `InlineInput`, `InlineSelect`, `InlineTextarea`, `StatusDot`, `UI.ActionRow`, `UI.Switch`, `Shared.Drawer`, `Shared.ChoiceTiles`, `Shared.ToggleGrid`, `Shared.FormSection`, `Shared.Hint`, `Shared.LinkTile`, `Shared.Outcome`, `Shared.TextDiff`, `Shared.ItemPicker`, `Shared.ClockDial`, `Shared.DayTimeline`, `Shared.StatusStrip`, `Shared.DayCalendar`, `Shared.UpcomingList`, `Shared.CategoryPills`, `Shared.Charts`, `Shared.CodeEditorField`, `Shared.DashboardHelpers`, `Shared.DashboardNav`, `Shared.DescriptionList`, `Shared.EditorTabPanel`, `Shared.EmptyState`, `Shared.FormActions`, `Shared.IconBadge`, `Shared.InlineCode`, `Shared.ListRow`, `Shared.ModeToggle`, `Shared.Page`, `Shared.Panel`, `Shared.PlainKeyBanner`, `Shared.PlaygroundEditorField`, `Shared.ProgressBar`, `Shared.StatCard`, `Shared.StatChip`, `Shared.StatGrid`, `Shared.StatMini`, `Shared.TemplateGrid`, `Shared.TiptapEditorField`, `Shared.UnderlineTabs`
 
 All from `BlackboexWeb.Components.*`.
 
 **Editor function components** (import `BlackboexWeb.Components.Editor.*`):
-`Toolbar` → `<.editor_toolbar>`, `CommandPalette` → `<.command_palette>`, `ValidationDashboard` → `<.validation_dashboard>`, `StatusBar` → `<.status_bar>`, `RightPanel` → `<.right_panel>`, `BottomPanel` → `<.bottom_panel>`, `CodeViewer` → `<.code_viewer>`, `CodeLabel` → `<.code_label>`, `PageHeader` → `<.editor_page_header>`, `PlaygroundTree` → `<.playground_tree>`, `SaveIndicator` → `<.save_indicator>`, `AgentChat` → `<.agent_chat variant={:flow \| :page \| :playground}>`
+`Toolbar` → `<.editor_toolbar>`, `CommandPalette` → `<.command_palette>`, `ValidationDashboard` → `<.validation_dashboard>`, `StatusBar` → `<.status_bar>`, `CodeViewer` → `<.code_viewer>`, `CodeLabel` → `<.code_label>`, `SaveIndicator` → `<.save_indicator>`, `AgentChat` → `<.agent_chat variant={:flow \| :page \| :playground}>`
 
 **Agent chat UI rule**:
 All user-facing AI chat surfaces (API, Page, Playground, Flow) MUST compose `BlackboexWeb.Components.Editor.Chat.Panel` (`<.agent_chat_panel>`, `<.basic_timeline>`, and common timeline steps). Agent-specific chat modules are adapters only: they may map domain events and preserve LiveView event contracts, but they must not duplicate shell, composer, empty state, message bubble, streaming, or thinking markup.
@@ -153,10 +140,10 @@ Durable cancel controls also belong in this shared shell: adapters pass `show_ca
 `Editor.ChatPanel`, `Editor.RequestBuilder`, `Editor.ResponseViewer`
 
 **Editor pure-Elixir helpers** (import, no HEEx):
-`Editor.ChatPanelHelpers` — `tool_icon/1`, `format_tool_display_name/1`, `group_events/1`, `has_active_tool_call?/1`, `format_timestamp/1`, `format_tokens/1`, `format_cost/1`, `short_model/1`, `run_type_icon/1`, `run_type_label/1`, `diff_line_class/1`, `diff_prefix/1`, `format_diff_summary/1`, `test_summary/1`, `quick_actions/1`, `looks_like_code?/1`
+`Editor.ChatPanelHelpers` — `tool_icon/1`, `format_tool_display_name/1`, `group_events/1`, `has_active_tool_call?/1`, `format_timestamp/1`, `format_tokens/1`, `format_cost/1`, `short_model/1`, `run_type_icon/1`, `run_type_label/1`, `format_diff_summary/1`, `test_summary/1`, `quick_actions/1`, `looks_like_code?/1`
 
 **Shared pure-Elixir helpers** (import, no HEEx):
-`Shared.DashboardHelpers` — `period_label/1`, `format_number/1`, `format_cost/1`, `format_tokens/1`, `format_duration/1`, `format_latency/1`
+`Shared.DashboardHelpers` — `format_number/1`, `format_cost/1`, `format_tokens/1`, `format_duration/1`, `format_latency/1`
 
 ---
 
@@ -303,7 +290,6 @@ Module: `BlackboexWeb.Logo`
 |-----------|-------|-------------|
 | `<.logo_icon>` | `class` (default `"size-6"`) | Hexagon + pipe symbol SVG |
 | `<.logo_full>` | `class` (default `"h-7"`) | Icon + "BlackBoex" wordmark, wrapped in `<a href="/">` |
-| `<.logo_wordmark>` | `class` (default `"text-lg"`) | Text-only "BlackBoex" span |
 
 ---
 
@@ -316,7 +302,6 @@ Elixir functions, not components. Use to build `class` attribute values on `<.ba
 | `api_status_classes/1` | `"draft"`, `"compiled"`, `"published"`, `"archived"` | Full badge classes (border + bg + text) |
 | `api_status_border/1` | same | Border + text only (for inline chips) |
 | `process_status_classes/1` | `"pending"`, `"generating"`, `"validating"`, `"running"` | Badge classes for agent process states |
-| `result_classes/1` | `"pass"/:pass`, `"fail"/:fail`, `"skip"/:skip`, `"passed"`, `"failed"` | Pass/fail badge classes |
 
 | `api_key_status_classes/1` | `"Active"`, `"Expired"`, `"Revoked"` | API key status badge classes |
 | `execution_status_classes/1` | `"completed"`, `"running"`, `"failed"`, `"pending"`, `"cancelled"`, `"halted"` | Flow execution badge classes |
@@ -326,7 +311,6 @@ Elixir functions, not components. Use to build `class` attribute values on `<.ba
 
 ```heex
 <.badge class={api_status_classes(@api.status)}>{@api.status}</.badge>
-<.badge class={result_classes(:pass)}>Passed</.badge>
 <.badge class={execution_status_classes("completed")}>completed</.badge>
 ```
 
@@ -589,11 +573,6 @@ Module: `BlackboexWeb.Components.DropdownMenu`
 | `<.dropdown_menu>` | `class` |
 | `<.dropdown_menu_trigger>` | `as_tag` (default `"div"`) |
 | `<.dropdown_menu_content>` | `side` (`"top"/"right"/"bottom"/"left"`, default `"bottom"`), `align` (`"start"/"center"/"end"`, default `"start"`) |
-| `<.dropdown_menu_label>` | `class` |
-| `<.dropdown_menu_separator>` | `class` |
-| `<.dropdown_menu_group>` | `class` |
-| `<.dropdown_menu_item>` | `class` |
-| `<.dropdown_menu_shortcut>` | `class` |
 
 Trigger uses `phx-click` + `phx-click-away` for show/hide. No JS setup needed.
 
@@ -603,137 +582,11 @@ Trigger uses `phx-click` + `phx-click-away` for show/hide. No JS setup needed.
     <.button variant="ghost" size="icon"><.icon name="hero-ellipsis-horizontal" /></.button>
   </.dropdown_menu_trigger>
   <.dropdown_menu_content align="end">
-    <.dropdown_menu_item phx-click="edit" phx-value-id={@item.id}>Edit</.dropdown_menu_item>
-    <.dropdown_menu_separator />
-    <.dropdown_menu_item phx-click="delete" phx-value-id={@item.id}>Delete</.dropdown_menu_item>
+    <.button variant="ghost" size="list-item" phx-click="edit" phx-value-id={@item.id}>Edit</.button>
+    <.button variant="ghost" size="list-item" phx-click="delete" phx-value-id={@item.id}>Delete</.button>
   </.dropdown_menu_content>
 </.dropdown_menu>
 ```
-
----
-
-#### `<.tabs>`, `<.tabs_list>`, `<.tabs_trigger>`, `<.tabs_content>`
-
-Module: `BlackboexWeb.Components.Tabs`
-
-| Component | Key Attrs |
-|-----------|-----------|
-| `<.tabs>` | `id` (required), `default` (initial active tab value), `class`; yields `builder` via `:let` |
-| `<.tabs_list>` | `class` |
-| `<.tabs_trigger>` | `builder` (required, from `:let`), `value` (required), `class` |
-| `<.tabs_content>` | `value` (required, matches trigger), `class` |
-
-```heex
-<.tabs id="api-tabs" default="overview" :let={builder}>
-  <.tabs_list>
-    <.tabs_trigger builder={builder} value="overview">Overview</.tabs_trigger>
-    <.tabs_trigger builder={builder} value="analytics">Analytics</.tabs_trigger>
-  </.tabs_list>
-  <.tabs_content value="overview">...</.tabs_content>
-  <.tabs_content value="analytics">...</.tabs_content>
-</.tabs>
-```
-
----
-
-#### `<.avatar>`, `<.avatar_image>`, `<.avatar_fallback>`
-
-Module: `BlackboexWeb.Components.Avatar`
-
-| Component | Key Attrs |
-|-----------|-----------|
-| `<.avatar>` | `class` (default `h-10 w-10 rounded-full`) |
-| `<.avatar_image>` | `src` (required), `alt` (required), `class` |
-| `<.avatar_fallback>` | `class`; inner_block for initials/icon |
-
-```heex
-<.avatar>
-  <.avatar_image src={@user.avatar_url} alt={@user.name} />
-  <.avatar_fallback>{String.first(@user.name)}</.avatar_fallback>
-</.avatar>
-```
-
----
-
-#### `<.separator>`
-
-Module: `BlackboexWeb.Components.Separator` — attrs: `orientation` (`"horizontal"` default), `class`.
-
-```heex
-<.separator />
-<.separator orientation="vertical" class="h-6" />
-```
-
----
-
-#### `<.sheet>` and sub-components
-
-Module: `BlackboexWeb.Components.Sheet`
-
-Slide-in side panel. Wire trigger to content via shared `id`/`target`.
-
-| Component | Key Attrs |
-|-----------|-----------|
-| `<.sheet>` | `class` (wrapper, default `"inline-block"`) |
-| `<.sheet_trigger>` | `target` (required — id of content), `class` |
-| `<.sheet_content>` | `id` (required), `side` (`"left"/"right"/"top"/"bottom"`, default `"right"`), `class` |
-| `<.sheet_header>` | `class` |
-| `<.sheet_title>` | `class` |
-| `<.sheet_description>` | `class` |
-| `<.sheet_footer>` | `class` |
-| `<.sheet_close>` | `target` (required — id to close), `class` |
-
-```heex
-<.sheet>
-  <.sheet_trigger target="settings-sheet">
-    <.button variant="outline">Settings</.button>
-  </.sheet_trigger>
-  <.sheet_content id="settings-sheet" side="right">
-    <.sheet_header>
-      <.sheet_title>Settings</.sheet_title>
-    </.sheet_header>
-    <div class="py-4"><%# content %></div>
-    <.sheet_footer>
-      <.sheet_close target="settings-sheet"><.button variant="outline">Cancel</.button></.sheet_close>
-      <.button variant="primary" phx-click="save">Save</.button>
-    </.sheet_footer>
-  </.sheet_content>
-</.sheet>
-```
-
----
-
-#### Sidebar components
-
-Module: `BlackboexWeb.Components.Sidebar`
-
-A full sidebar system for app-level navigation panels.
-
-| Component | Key Attrs |
-|-----------|-----------|
-| `<.sidebar_provider>` | `class`, `style` — wraps entire sidebar+content layout |
-| `<.sidebar>` | `id` (required), `side` (`"left"/"right"`), `variant` (`"sidebar"/"floating"/"inset"`), `collapsible` (`"offcanvas"/"icon"/"none"`), `state` (`"expanded"/"collapsed"`) |
-| `<.sidebar_trigger>` | `target` (required — sidebar id), `as_tag` |
-| `<.sidebar_rail>` | click target to toggle collapse |
-| `<.sidebar_inset>` | wraps the main content area next to the sidebar |
-| `<.sidebar_header>` | top section |
-| `<.sidebar_footer>` | bottom section |
-| `<.sidebar_content>` | scrollable middle section |
-| `<.sidebar_group>` | logical group within content |
-| `<.sidebar_group_label>` | `as_tag` — section label |
-| `<.sidebar_group_action>` | action button for the group |
-| `<.sidebar_group_content>` | wrapper for group items |
-| `<.sidebar_menu>` | `<ul>` list of items |
-| `<.sidebar_menu_item>` | `<div>` wrapper for a menu button |
-| `<.sidebar_menu_button>` | `variant` (`"default"/"outline"`), `size` (`"default"/"sm"/"lg"`), `is_active`, `tooltip`, `as_tag` |
-| `<.sidebar_menu_action>` | `show_on_hover` |
-| `<.sidebar_menu_badge>` | numeric badge on menu item |
-| `<.sidebar_menu_skeleton>` | `show_icon` — loading placeholder |
-| `<.sidebar_menu_sub>` | nested sub-menu list |
-| `<.sidebar_menu_sub_item>` | `<li>` |
-| `<.sidebar_menu_sub_button>` | `size` (`"sm"/"md"`), `is_active`, `as_tag` |
-| `<.sidebar_separator>` | horizontal line in sidebar |
-| `<.sidebar_input>` | search input styled for sidebar |
 
 ---
 
@@ -762,34 +615,12 @@ Slots: `inner_block` (required), `description`.
 
 ---
 
-#### `<.tooltip>`, `<.tooltip_trigger>`, `<.tooltip_content>`
+#### `<.spinner>`
 
-Module: `BlackboexWeb.Components.Tooltip`
-
-CSS-only hover tooltip (no JS).
-
-| Component | Key Attrs |
-|-----------|-----------|
-| `<.tooltip>` | `class` |
-| `<.tooltip_trigger>` | — renders slot only |
-| `<.tooltip_content>` | `side` (`"top"/"right"/"bottom"/"left"`, default `"top"`), `class` |
-
-```heex
-<.tooltip>
-  <.tooltip_trigger><.button variant="ghost" size="icon"><.icon name="hero-information-circle" /></.button></.tooltip_trigger>
-  <.tooltip_content>Click to view details</.tooltip_content>
-</.tooltip>
-```
-
----
-
-#### `<.spinner>` / `<.skeleton>`
-
-`Spinner` — `class` (default `"size-4"`). `Skeleton` — `class` (nil default, set `h-*` and `w-*`).
+`Spinner` — `class` (default `"size-4"`).
 
 ```heex
 <.spinner class="size-6 text-primary" />
-<.skeleton class="h-4 w-32" />
 ```
 
 ---
@@ -816,29 +647,6 @@ Module: `BlackboexWeb.Components.Shared.StatCard`
 <.stat_card label="Total Requests" value="12,345" />
 <.stat_card label="Error Rate" value="5.2%" color="destructive" />
 <.stat_card label="APIs" value={@api_count} icon="hero-bolt" icon_class="text-accent-blue" href={~p"/apis"} />
-```
-
----
-
-#### `<.dashboard_section>`
-
-Module: `BlackboexWeb.Components.Shared.DashboardSection`
-
-Card with icon+title header and content area. Replaces the repeated card+label pattern in dashboards.
-
-| Attr | Type | Default | Description |
-|------|------|---------|-------------|
-| `title` | `:string` | required | Section title text |
-| `icon` | `:string` | required | Hero icon name |
-| `icon_class` | `:string` | `nil` | Icon accent color (e.g. `"text-accent-violet"`) |
-| `class` | `:any` | `nil` | Additional card classes |
-
-Slot: `:inner_block` (required)
-
-```heex
-<.dashboard_section icon="hero-sparkles-mini" icon_class="text-accent-violet" title="LLM Calls">
-  <.bar_chart data={@data} />
-</.dashboard_section>
 ```
 
 ---
@@ -922,47 +730,6 @@ Use `chart_color/1` from `StatusHelpers` for semantic colors that respond to the
 ```heex
 <.bar_chart data={@daily_requests} title="Requests per Day" color={chart_color(:primary)} />
 <.line_chart data={@error_rates} title="Error Rate" color={chart_color(:error)} />
-```
-
----
-
-#### `<.breadcrumbs>`
-
-Module: `BlackboexWeb.Components.Shared.Breadcrumbs`
-
-Breadcrumb navigation showing hierarchy (e.g. Org > Project > Section). Each item is `%{label: "...", href: "..."}` or `%{label: "..."}` for the current (non-linked) item.
-
-| Attr | Type | Default | Description |
-|------|------|---------|-------------|
-| `items` | `:list` | required | List of `%{label, href}` maps; omit `href` for current page |
-
-```heex
-<.breadcrumbs items={[
-  %{label: "APIs", href: ~p"/apis"},
-  %{label: @api.name}
-]} />
-```
-
----
-
-#### `<.chart_grid>`
-
-Module: `BlackboexWeb.Components.Shared.ChartGrid`
-
-Responsive two- or three-column grid for dashboard chart sections. Replaces `<div class="grid gap-4 lg:grid-cols-2">`.
-
-| Attr | Type | Default | Description |
-|------|------|---------|-------------|
-| `cols` | `:string` | `"2"` | `"2"` or `"3"` columns at `lg` breakpoint |
-| `class` | `:any` | `nil` | Additional classes |
-
-Slot: `:inner_block` (required)
-
-```heex
-<.chart_grid>
-  <.dashboard_section title="Calls" icon="hero-bolt">...</.dashboard_section>
-  <.dashboard_section title="Errors" icon="hero-x-circle">...</.dashboard_section>
-</.chart_grid>
 ```
 
 ---
@@ -1570,24 +1337,6 @@ Elixir code editor for Playgrounds, backed by the `PlaygroundEditor` JS hook. Pr
 
 ---
 
-#### `<.project_switcher>`
-
-Module: `BlackboexWeb.Components.Shared.ProjectSwitcher`
-
-Sidebar project switcher showing current org name, active project, and a list of all projects with navigation links.
-
-| Attr | Type | Default | Description |
-|------|------|---------|-------------|
-| `org` | `:map` | required | Current organization (`%{name, slug}`) |
-| `project` | `:map` | `nil` | Currently active project (`%{id, name, slug}`) |
-| `projects` | `:list` | `[]` | All projects in the org |
-
-```heex
-<.project_switcher org={@org} project={@current_project} projects={@projects} />
-```
-
----
-
 #### `<.stat_chip>`
 
 Module: `BlackboexWeb.Components.Shared.StatChip`
@@ -1605,26 +1354,6 @@ Inline bordered chip showing a key-value pair with an optional icon. Use for met
 ```heex
 <.stat_chip icon="hero-clock" label="Duration" value="1.2s" />
 <.stat_chip icon="hero-squares-2x2" label="Nodes" value="5" />
-```
-
----
-
-#### `<.stat_figure>`
-
-Module: `BlackboexWeb.Components.Shared.StatFigure`
-
-Wrapper-less metric value + label pair. Unlike `<.stat_card>`, has no border/background — intended to be placed inside an existing `<.card>` or `<.dashboard_section>`.
-
-| Attr | Type | Default | Description |
-|------|------|---------|-------------|
-| `label` | `:string` | required | Metric label |
-| `value` | `:any` | required | Metric value |
-| `color` | `:string` | `nil` | Tailwind text color class (e.g. `"text-status-failed-foreground"`) |
-| `class` | `:any` | `nil` | Wrapper div classes |
-
-```heex
-<.stat_figure label="Running" value={@running_count} />
-<.stat_figure label="Failed" value={@failed_count} color="text-status-failed-foreground" />
 ```
 
 ---
@@ -1745,8 +1474,6 @@ Module: `BlackboexWeb.Components.Editor.ValidationDashboard`
 
 The `report` map must have: `overall` (`:pass`/`:fail`), `compilation`, `format`, `credo`, `tests` (`:pass`/`:fail`/`:skipped`/`:warn`), plus `compilation_errors`, `format_issues`, `credo_issues`, `test_results` lists.
 
-Also exports `<.validation_badge check="Compile" status={:pass} detail={nil} />`.
-
 ---
 
 #### `<.status_bar>`
@@ -1758,31 +1485,6 @@ Module: `BlackboexWeb.Components.Editor.StatusBar`
 | `api` | `:map` | required |
 | `versions` | `:list` | `[]` |
 | `selected_version` | `:map` | `nil` |
-
----
-
-#### `<.right_panel>`
-
-Module: `BlackboexWeb.Components.Editor.RightPanel`
-
-| Attr | Type | Default |
-|------|------|---------|
-| `mode` | `:atom` | required — `:chat` or `:config` |
-
-Slot: `:inner_block` (required)
-
----
-
-#### `<.bottom_panel>`
-
-Module: `BlackboexWeb.Components.Editor.BottomPanel`
-
-| Attr | Type | Default |
-|------|------|---------|
-| `active_tab` | `:string` | `"test"` — `"test"`, `"validation"`, `"versions"` |
-| `validation_report` | `:map` | `nil` |
-
-Slot: `:inner_block` (required)
 
 ---
 
@@ -1820,25 +1522,6 @@ Slot: `:inner_block` (required)
 ```heex
 <.code_label>elixir</.code_label>
 <.code_label variant="dark">json</.code_label>
-```
-
----
-
-#### `<.playground_tree>`
-
-Module: `BlackboexWeb.Components.Editor.PlaygroundTree`
-
-Flat playground list sidebar for the playground editor. Displays all project playgrounds with selection state and hover delete action.
-
-| Attr | Type | Default | Description |
-|------|------|---------|-------------|
-| `playgrounds` | `:list` | required | Flat list of playground maps (`%{id, name, slug}`) |
-| `current_playground_id` | `:string` | `nil` | ID of the currently selected playground |
-
-Events emitted: `"select_playground"` (`phx-value-slug`), `"new_playground"`, `"request_confirm"` (delete, `phx-value-id/slug/name`).
-
-```heex
-<.playground_tree playgrounds={@playgrounds} current_playground_id={@playground.id} />
 ```
 
 ---
@@ -1935,35 +1618,6 @@ Wrapper for the CodeMirror `phx-hook="CodeEditor"` pattern. **All CodeMirror edi
 
 ---
 
-#### `<.period_selector>`
-
-Module: `BlackboexWeb.Components.Shared.PeriodSelector`
-
-Period toggle buttons (24h/7d/30d) for dashboard views. Emits `"set_period"` event.
-
-| Attr | Type | Default | Description |
-|------|------|---------|-------------|
-| `period` | `:string` | required | Currently active period |
-
----
-
-#### `<.dashboard_page_header>`
-
-Module: `BlackboexWeb.Components.Shared.DashboardPageHeader`
-
-Standard dashboard page header with icon, title, subtitle, navigation tabs, and period selector.
-
-| Attr | Type | Default | Description |
-|------|------|---------|-------------|
-| `icon` | `:string` | required | Hero icon name |
-| `icon_class` | `:string` | required | Icon color class |
-| `title` | `:string` | required | Page title |
-| `subtitle` | `:string` | required | Page subtitle |
-| `active_tab` | `:string` | required | Active dashboard nav tab |
-| `period` | `:string` | required | Current period for selector |
-
----
-
 #### `<.plain_key_banner>`
 
 Module: `BlackboexWeb.Components.Shared.PlainKeyBanner`
@@ -1984,7 +1638,6 @@ One-time API key display banner with copy-friendly code block and dismiss button
 - **`<.card_content>`** — added `standalone` boolean (restores top padding when no card_header), `size="compact"`.
 - **`<.card_header>`** — added `size="compact"` (tighter padding for dense layouts).
 - **`<.card_title>`** — added `size="label"` (small uppercase tracking style).
-- **StatusHelpers** — added `execution_status_text_class/1` for text color classes.
 - **DashboardHelpers** — added `format_latency/1`, extended `format_duration/1` to handle minutes (>60s).
 
 ### New Components
@@ -1998,7 +1651,7 @@ One-time API key display banner with copy-friendly code block and dismiss button
 
 ### New Helpers
 
-- **`FlowLive.ExecutionHelpers`** — shared `status_badge/1`, `status_icon/1`, `short_id/1`, `format_duration/1`, `format_time/1` for flow execution views.
+- **`FlowLive.ExecutionHelpers`** — shared `status_icon/1`, `short_id/1`, `format_duration/1`, `format_time/1` for flow execution views.
 
 ### CSS Tokens
 
@@ -2012,7 +1665,7 @@ One-time API key display banner with copy-friendly code block and dismiss button
   - **Type:** `live_component` — use `<.live_component module={SidebarTreeComponent} ...>`
   - **Assigns:** `:id` (required, string), `:current_scope` (map | nil), `:current_path` (string), `:collapsed` (boolean, accepted but ignored — sidebar hides us when collapsed)
   - **Internal state:**
-    - `:projects` — list of `%{project: %Project{}, pages_count: int, apis_count: int, flows_count: int, playgrounds_count: int}` from `Projects.list_projects_with_counts/1`, loaded in `update/2`
+    - `:projects` — list of `%{project: %Project{}, pages_count: int, apis_count: int, flows_count: int, playgrounds_count: int, approvals_count: int}` from `Projects.list_user_projects_with_counts/2`, loaded in `update/2`
     - `:expanded` — list of string keys (e.g. `"project:uuid"`, `"apis:uuid"`) merged from `Accounts.get_user_preference/3` at `["sidebar_tree", "expanded"]` and auto-expand from current path
     - `:tree_children` — map `%{"apis:<project_id>" => [%Api{}], ...}` populated lazily on expand
   - **ID key convention:** `"project:<uuid>"` (project row), `"pages:<uuid>"`, `"apis:<uuid>"`, `"flows:<uuid>"`, `"playgrounds:<uuid>"` (group rows, keyed by project_id)

@@ -9,8 +9,8 @@ defmodule BlackboexWeb.Plugs.DraftAccess do
   alias Blackboex.Accounts.Scope
   alias Blackboex.Accounts.User
   alias Blackboex.Apis.Api
-  alias Blackboex.Organizations
   alias Blackboex.Projects
+  alias Blackboex.Projects.Project
   alias BlackboexWeb.UserAuth
 
   @preview_user :blackboex_preview_user
@@ -31,10 +31,8 @@ defmodule BlackboexWeb.Plugs.DraftAccess do
 
   def allowed?(conn, %Api{} = api) do
     with %User{} = user <- user(conn),
-         org when not is_nil(org) <- Organizations.get_organization(api.organization_id),
-         membership when not is_nil(membership) <- Organizations.get_user_membership(org, user),
-         project when not is_nil(project) <- Projects.get_project(org.id, api.project_id) do
-      Projects.user_has_project_access?(org, membership, project, user)
+         %Project{} = project <- Projects.get_project(api.organization_id, api.project_id) do
+      Projects.can_enter?(user, project)
     else
       nil -> false
     end

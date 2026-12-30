@@ -8,8 +8,8 @@ defmodule BlackboexWeb.Components.Editor.RequestBuilderTest do
   setup [:register_and_log_in_user, :create_org_and_api]
 
   describe "RequestBuilder rendering" do
-    test "renders method selector with all HTTP methods", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "renders method selector with all HTTP methods", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
       html = render(lv)
 
       assert html =~ "GET"
@@ -19,15 +19,15 @@ defmodule BlackboexWeb.Components.Editor.RequestBuilderTest do
       assert html =~ "DELETE"
     end
 
-    test "renders URL field pre-filled with API path", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "renders URL field pre-filled with API path", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
       html = render(lv)
 
-      assert html =~ "/api/#{org.slug}/#{api.slug}"
+      assert html =~ api_call(api)
     end
 
-    test "renders sub-tabs for Params, Headers, Body, Auth", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "renders sub-tabs for Params, Headers, Body, Auth", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
       html = render(lv)
 
       assert html =~ "Params"
@@ -36,8 +36,8 @@ defmodule BlackboexWeb.Components.Editor.RequestBuilderTest do
       assert html =~ "Auth"
     end
 
-    test "renders Send button", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "renders Send button", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
       html = render(lv)
 
       assert html =~ "Send"
@@ -67,7 +67,7 @@ defmodule BlackboexWeb.Components.Editor.RequestBuilderTest do
         })
 
       # Open edit page for the FIRST api
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       # Try to load history item from the OTHER api — should be rejected
       html = render_click(lv, "load_history_item", %{"id" => other_request.id})
@@ -77,8 +77,8 @@ defmodule BlackboexWeb.Components.Editor.RequestBuilderTest do
   end
 
   describe "input validation" do
-    test "ignores invalid method values", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "ignores invalid method values", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       # Send an invalid method — should be ignored
       render_click(lv, "update_test_method", %{"method" => "INVALID"})
@@ -87,8 +87,8 @@ defmodule BlackboexWeb.Components.Editor.RequestBuilderTest do
       refute html =~ "INVALID"
     end
 
-    test "ignores invalid snippet language", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "ignores invalid snippet language", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       # Should not crash
       render_click(lv, "copy_snippet", %{"language" => "php"})

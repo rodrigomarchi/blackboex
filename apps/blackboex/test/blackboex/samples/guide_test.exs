@@ -8,6 +8,7 @@ defmodule Blackboex.Samples.GuideTest do
   alias Blackboex.Playgrounds.Executor
   alias Blackboex.Projects
   alias Blackboex.Samples
+  alias Blackboex.Samples.Guide
   alias Blackboex.Samples.GuideContent
   alias Blackboex.Samples.Manifest
   alias Blackboex.Tables.Column
@@ -79,13 +80,13 @@ defmodule Blackboex.Samples.GuideTest do
     end
   end
 
-  describe "guide_for/1" do
+  describe "sample_for/1" do
     test "finds the page of a screen, also for the ones inside it" do
-      assert Samples.guide_for("/tables").id == "tables"
-      assert Samples.guide_for("/tables/new").id == "tables"
-      assert Samples.guide_for("/api-keys").id == "api_test_publish"
-      assert Samples.guide_for("/apis/my-api/edit/chat").id == "apis"
-      assert Samples.guide_for("/nothing") == nil
+      assert Guide.sample_for("/tables").id == "tables"
+      assert Guide.sample_for("/tables/new").id == "tables"
+      assert Guide.sample_for("/api-keys").id == "api_test_publish"
+      assert Guide.sample_for("/apis/my-api/edit/chat").id == "apis"
+      assert Guide.sample_for("/nothing") == nil
     end
   end
 

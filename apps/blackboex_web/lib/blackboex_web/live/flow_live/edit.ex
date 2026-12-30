@@ -25,7 +25,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
   alias Blackboex.Interfaces
   alias Blackboex.LLM
   alias Blackboex.Policy
-  alias Blackboex.Projects
   alias Blackboex.Tables
   alias BlackboexWeb.Components.FlowEditor.TableProperties
   alias BlackboexWeb.Components.Tables.FilterRows
@@ -56,14 +55,13 @@ defmodule BlackboexWeb.FlowLive.Edit do
   @impl true
   def mount(%{"id" => id}, _session, socket) do
     scope = socket.assigns.current_scope
-    org = scope.organization
 
-    case get_flow_for_scope(scope, id) do
+    case Flows.get_project_flow(scope.project.id, id) do
       nil ->
         {:ok,
          socket
          |> put_flash(:error, "Flow not found.")
-         |> push_navigate(to: flow_index_path(scope))}
+         |> push_navigate(to: project_path(scope, "/flows"))}
 
       flow ->
         active_run_id = AgentChat.follow(socket, :flow, flow.id)
@@ -71,17 +69,14 @@ defmodule BlackboexWeb.FlowLive.Edit do
         flow = flow_with_pending_payload(flow, pending_proposal)
 
         org_flows =
-          org.id
-          |> Flows.list_flows()
-          |> Enum.filter(
-            &(&1.project_id == flow.project_id && &1.id != flow.id &&
-                &1.status in ~w(draft active))
-          )
+          flow.project_id
+          |> Flows.list_for_project()
+          |> Enum.filter(&(&1.id != flow.id && &1.status in ~w(draft active)))
           |> Enum.map(&%{id: &1.id, name: &1.name, description: &1.description})
 
         chat_messages = load_chat_history(flow.id)
 
-        {llm_configured?, configure_url} = resolve_llm_context(org, flow.project_id)
+        llm_configured? = LLM.configured?(flow.project_id)
 
         {:ok,
          assign(socket,
@@ -108,7 +103,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
            webhook_secret: nil,
            schedules: [],
            interfaces: %{},
-           project_path: flow_project_path(org, flow),
+           project_path: project_path(scope, ""),
            show_executions_drawer: false,
            executions: [],
            selected_execution: nil,
@@ -128,47 +123,9 @@ defmodule BlackboexWeb.FlowLive.Edit do
            plan_first: false,
            pending_plan: nil,
            llm_configured?: llm_configured?,
-           configure_url: configure_url
+           configure_url: project_path(scope, "/integrations")
          )}
     end
-  end
-
-  defp get_flow_for_scope(%{organization: nil}, _id), do: nil
-
-  defp get_flow_for_scope(%{organization: org, project: project}, id) do
-    case Flows.get_flow(org.id, id) do
-      nil -> nil
-      flow when is_nil(project) -> flow
-      flow when flow.project_id == project.id -> flow
-      _flow -> nil
-    end
-  end
-
-  defp flow_project_path(org, flow) do
-    project = Projects.get_project(org.id, flow.project_id)
-    "/orgs/#{org.slug}/projects/#{project.slug}"
-  end
-
-  defp flow_index_path(%{organization: %{slug: org_slug}, project: %{slug: project_slug}})
-       when is_binary(org_slug) and is_binary(project_slug) do
-    "/orgs/#{org_slug}/projects/#{project_slug}/flows"
-  end
-
-  defp flow_index_path(_scope), do: ~p"/flows"
-
-  @spec resolve_llm_context(map(), Ecto.UUID.t() | nil) :: {boolean(), String.t() | nil}
-  defp resolve_llm_context(_org, nil), do: {false, nil}
-
-  defp resolve_llm_context(org, project_id) do
-    configured? = LLM.configured?(project_id)
-
-    url =
-      case Projects.get_project(org.id, project_id) do
-        nil -> nil
-        project -> ~p"/orgs/#{org.slug}/projects/#{project.slug}/integrations"
-      end
-
-    {configured?, url}
   end
 
   defp flow_subject(flow) do
@@ -1008,9 +965,9 @@ defmodule BlackboexWeb.FlowLive.Edit do
   defp extract_payload_schema(nil, _socket), do: []
 
   defp extract_payload_schema(flow_id, socket) do
-    org = socket.assigns.current_scope.organization
+    project = socket.assigns.current_scope.project
 
-    case org && Flows.get_flow(org.id, flow_id) do
+    case Flows.get_project_flow(project.id, flow_id) do
       nil ->
         []
 
@@ -1064,7 +1021,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   # What an AI node of this flow can use: the tables, the other flows and the APIs that can run
   defp available_tools(flow, flows) do
     apis =
-      for api <- Apis.list_apis_for_project(flow.project_id),
+      for api <- Apis.list_for_project(flow.project_id),
           api.status in ~w(compiled published),
           do: %{type: "api", id: api.id, name: api.name, description: api.description}
 
@@ -1408,6 +1365,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
     >
       <.flow_header
         flow={@flow}
+        back_path={"#{@project_path}/flows"}
         saving={@saving}
         saved={@saved}
         chat_open={@chat_open}

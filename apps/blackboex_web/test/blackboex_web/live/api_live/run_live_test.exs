@@ -71,15 +71,15 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
   end
 
   describe "mount" do
-    test "renders run tab with request builder", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "renders run tab with request builder", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "run"))
 
       assert html =~ "History"
       assert html =~ "No requests yet"
     end
 
-    test "shows snippet language buttons", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "shows snippet language buttons", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "run"))
 
       assert html =~ "curl"
       assert html =~ "python"
@@ -89,14 +89,14 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
       assert html =~ "go"
     end
 
-    test "initialises URL from org and api slug", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "initialises URL from org and api slug", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "run"))
 
-      assert html =~ "/api/#{org.slug}/#{api.slug}"
+      assert html =~ api_call(api)
     end
 
-    test "pre-populates body from example_request", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "pre-populates body from example_request", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "run"))
 
       # example_request is %{"a" => 1, "b" => 2} — JSON is HTML-escaped inside the textarea,
       # so double-quotes become &quot;
@@ -105,8 +105,8 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
   end
 
   describe "generate_sample" do
-    test "populates body with generated sample data", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "populates body with generated sample data", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "generate_sample", %{})
 
@@ -114,8 +114,8 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
       assert is_binary(html)
     end
 
-    test "clears body error after generating sample", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "clears body error after generating sample", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       # First introduce a JSON error
       render_click(lv, "update_test_body", %{"test_body_json" => "{bad json"})
@@ -125,8 +125,8 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
       refute html =~ "Invalid JSON"
     end
 
-    test "switches to body tab", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "switches to body tab", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       # Switch to params tab first
       render_click(lv, "switch_request_tab", %{"tab" => "params"})
@@ -140,13 +140,12 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
   describe "load_history_item" do
     test "loads a previous request into the builder", %{
       conn: conn,
-      org: org,
       api: api,
       user: user
     } do
       tr = insert_test_request(api, user, %{method: "POST", body: ~s({"loaded": true})})
 
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "load_history_item", %{"id" => tr.id})
 
@@ -165,14 +164,14 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
 
       other_tr = insert_test_request(other_api, user)
 
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "load_history_item", %{"id" => other_tr.id})
       assert html =~ "not found" or html =~ "error"
     end
 
-    test "shows error flash when item does not exist", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "shows error flash when item does not exist", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "load_history_item", %{"id" => Ecto.UUID.generate()})
       assert html =~ "not found" or html =~ "error"
@@ -182,14 +181,13 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
   describe "clear_history" do
     test "removes all history items from the view", %{
       conn: conn,
-      org: org,
       api: api,
       user: user
     } do
       insert_test_request(api, user)
       insert_test_request(api, user, %{method: "GET", path: "/api/test/other"})
 
-      {:ok, lv, html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+      {:ok, lv, html} = live(conn, api_editor(api, "run"))
 
       # History should be present
       refute html =~ "No requests yet"
@@ -198,37 +196,36 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
       assert html =~ "No requests yet"
     end
 
-    test "deletes records from the database", %{conn: conn, org: org, api: api, user: user} do
+    test "deletes records from the database", %{conn: conn, api: api, user: user} do
       insert_test_request(api, user)
 
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
       render_click(lv, "clear_history", %{})
 
       assert Testing.list_test_requests(api.id) == []
     end
 
-    test "clear button is hidden when history is empty", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "clear button is hidden when history is empty", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "run"))
 
       refute html =~ ~s(phx-value-action="clear_history")
     end
 
     test "clear button is visible when history exists", %{
       conn: conn,
-      org: org,
       api: api,
       user: user
     } do
       insert_test_request(api, user)
 
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+      {:ok, _lv, html} = live(conn, api_editor(api, "run"))
       assert html =~ ~s(phx-value-action="clear_history")
     end
   end
 
   describe "quick_test" do
-    test "quick_test with GET method sets method to GET", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "quick_test with GET method sets method to GET", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "quick_test", %{"method" => "GET"})
 
@@ -236,8 +233,8 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
       assert is_binary(html)
     end
 
-    test "quick_test with POST generates sample body", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "quick_test with POST generates sample body", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "quick_test", %{"method" => "POST"})
 
@@ -245,8 +242,8 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
       assert is_binary(html)
     end
 
-    test "quick_test while loading is a no-op", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "quick_test while loading is a no-op", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       # First quick_test sets loading
       render_click(lv, "quick_test", %{"method" => "GET"})
@@ -256,8 +253,8 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
       assert is_binary(html)
     end
 
-    test "quick_test with DELETE method fires request", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "quick_test with DELETE method fires request", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "quick_test", %{"method" => "DELETE"})
       assert is_binary(html)
@@ -265,8 +262,8 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
   end
 
   describe "update_test_api_key" do
-    test "stores the key in assigns", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "stores the key in assigns", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "update_test_api_key", %{"test_api_key" => "sk-test-key-123"})
 
@@ -274,8 +271,8 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
       assert is_binary(html)
     end
 
-    test "empty key is accepted", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "empty key is accepted", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "update_test_api_key", %{"test_api_key" => ""})
       assert is_binary(html)
@@ -283,15 +280,15 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
   end
 
   describe "update_test_method" do
-    test "valid method updates assign", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "valid method updates assign", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "update_test_method", %{"method" => "DELETE"})
       assert is_binary(html)
     end
 
-    test "invalid method is ignored", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "invalid method is ignored", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "update_test_method", %{"method" => "INVALID"})
       assert is_binary(html)
@@ -299,8 +296,8 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
   end
 
   describe "update_test_url" do
-    test "updates the URL assign", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "updates the URL assign", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "update_test_url", %{"url" => "/api/custom/path"})
       assert is_binary(html)
@@ -308,8 +305,8 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
   end
 
   describe "update_test_body" do
-    test "valid JSON clears body error", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "valid JSON clears body error", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       # First set invalid JSON
       render_click(lv, "update_test_body", %{"test_body_json" => "{bad"})
@@ -319,8 +316,8 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
       refute html =~ "Invalid JSON"
     end
 
-    test "accepts code editor hook field/value payload", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "accepts code editor hook field/value payload", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html =
         render_click(lv, "update_test_body", %{
@@ -331,15 +328,15 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
       refute html =~ "Invalid JSON"
     end
 
-    test "invalid JSON sets body error", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "invalid JSON sets body error", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "update_test_body", %{"test_body_json" => "not json"})
       assert html =~ "Invalid JSON"
     end
 
-    test "empty string is invalid JSON and shows error", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "empty string is invalid JSON and shows error", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "update_test_body", %{"test_body_json" => ""})
       assert html =~ "Invalid JSON"
@@ -347,29 +344,29 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
   end
 
   describe "switch_request_tab" do
-    test "switches to params tab", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "switches to params tab", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "switch_request_tab", %{"tab" => "params"})
       assert is_binary(html)
     end
 
-    test "switches to headers tab", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "switches to headers tab", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "switch_request_tab", %{"tab" => "headers"})
       assert is_binary(html)
     end
 
-    test "switches to auth tab", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "switches to auth tab", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "switch_request_tab", %{"tab" => "auth"})
       assert is_binary(html)
     end
 
-    test "invalid tab is ignored", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "invalid tab is ignored", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "switch_request_tab", %{"tab" => "invalid"})
       assert is_binary(html)
@@ -377,23 +374,23 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
   end
 
   describe "switch_response_tab" do
-    test "switches to headers tab", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "switches to headers tab", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "switch_response_tab", %{"tab" => "headers"})
       assert is_binary(html)
     end
 
-    test "switches to body tab", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "switches to body tab", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       render_click(lv, "switch_response_tab", %{"tab" => "headers"})
       html = render_click(lv, "switch_response_tab", %{"tab" => "body"})
       assert is_binary(html)
     end
 
-    test "invalid response tab is ignored", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "invalid response tab is ignored", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "switch_response_tab", %{"tab" => "invalid"})
       assert is_binary(html)
@@ -401,15 +398,15 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
   end
 
   describe "add_param / remove_param / update_param_key / update_param_value" do
-    test "add_param adds a new empty parameter row", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "add_param adds a new empty parameter row", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "add_param", %{})
       assert is_binary(html)
     end
 
-    test "remove_param removes a parameter by id", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "remove_param removes a parameter by id", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       render_click(lv, "add_param", %{})
 
@@ -421,8 +418,8 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
       assert is_binary(html)
     end
 
-    test "update_param_key updates the key of a parameter", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "update_param_key updates the key of a parameter", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       render_click(lv, "add_param", %{})
       %{test_params: params} = :sys.get_state(lv.pid).socket.assigns
@@ -432,8 +429,8 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
       assert is_binary(html)
     end
 
-    test "update_param_value updates the value of a parameter", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "update_param_value updates the value of a parameter", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       render_click(lv, "add_param", %{})
       %{test_params: params} = :sys.get_state(lv.pid).socket.assigns
@@ -447,15 +444,15 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
   end
 
   describe "add_header / remove_header / update_header_key / update_header_value" do
-    test "add_header adds a new empty header row", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "add_header adds a new empty header row", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "add_header", %{})
       assert is_binary(html)
     end
 
-    test "remove_header removes an existing header", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "remove_header removes an existing header", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       render_click(lv, "add_header", %{})
       %{test_headers: headers} = :sys.get_state(lv.pid).socket.assigns
@@ -466,8 +463,8 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
       assert is_binary(html)
     end
 
-    test "update_header_key updates the key of a header", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "update_header_key updates the key of a header", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       %{test_headers: headers} = :sys.get_state(lv.pid).socket.assigns
       [header | _] = headers
@@ -478,8 +475,8 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
       assert is_binary(html)
     end
 
-    test "update_header_value updates the value of a header", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "update_header_value updates the value of a header", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       %{test_headers: headers} = :sys.get_state(lv.pid).socket.assigns
       [header | _] = headers
@@ -495,7 +492,7 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
   end
 
   describe "send_request" do
-    test "calls an API that is not published yet", %{conn: conn, org: org, api: api} do
+    test "calls an API that is not published yet", %{conn: conn, api: api} do
       {:ok, _module} =
         Compiler.compile(api, "def handle(_), do: %{preview: 42}")
 
@@ -508,7 +505,7 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
       ])
 
       {:ok, _api} = Apis.update_api(api, %{status: "compiled"})
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       render_click(lv, "send_request", %{})
       assert wait_for_response(lv).body =~ "42"
@@ -516,10 +513,9 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
 
     test "send_request starts loading and second click is guarded", %{
       conn: conn,
-      org: org,
       api: api
     } do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       # First send starts loading
       html1 = render_click(lv, "send_request", %{})
@@ -532,8 +528,8 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
   end
 
   describe "copy_snippet" do
-    test "valid language copies snippet", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "valid language copies snippet", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       render_click(lv, "copy_snippet", %{"language" => "curl"})
 
@@ -541,15 +537,15 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
       assert snippet =~ BlackboexWeb.Endpoint.url() <> "/api/"
     end
 
-    test "invalid language is a no-op", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "invalid language is a no-op", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "copy_snippet", %{"language" => "haskell"})
       assert is_binary(html)
     end
 
-    test "all valid snippet languages work", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "all valid snippet languages work", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       for lang <- ~w(curl python javascript elixir ruby go) do
         html = render_click(lv, "copy_snippet", %{"language" => lang})
@@ -561,7 +557,6 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
   describe "history display" do
     test "history items show method, path, and status", %{
       conn: conn,
-      org: org,
       api: api,
       user: user
     } do
@@ -572,7 +567,7 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
         duration_ms: 99
       })
 
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+      {:ok, _lv, html} = live(conn, api_editor(api, "run"))
 
       assert html =~ "POST"
       assert html =~ "200"
@@ -581,7 +576,6 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
 
     test "multiple history items are all shown", %{
       conn: conn,
-      org: org,
       api: api,
       user: user
     } do
@@ -593,7 +587,7 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
         response_status: 422
       })
 
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+      {:ok, _lv, html} = live(conn, api_editor(api, "run"))
 
       assert html =~ "200"
       assert html =~ "422"

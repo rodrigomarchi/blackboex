@@ -145,7 +145,7 @@ defmodule Blackboex.FlowExecutor.Integration.SchemaExecutionTest do
     end
 
     @tag :integration
-    test "backward compatible: flow without schemas executes as before", %{flow: flow} do
+    test "a flow without schemas runs", %{flow: flow} do
       definition = linear_definition([{"elixir_code", %{"code" => ~S|input["value"]|}}])
 
       flow = set_definition!(flow, definition)

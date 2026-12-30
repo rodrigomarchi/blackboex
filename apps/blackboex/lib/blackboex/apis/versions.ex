@@ -47,11 +47,6 @@ defmodule Blackboex.Apis.Versions do
     api_id |> VersionQueries.latest_published() |> Repo.one()
   end
 
-  @spec get_latest_version(Api.t()) :: ApiVersion.t() | nil
-  def get_latest_version(%Api{id: api_id}) do
-    api_id |> VersionQueries.latest() |> Repo.one()
-  end
-
   @spec rollback_to_version(Api.t(), integer(), integer() | nil) ::
           {:ok, ApiVersion.t()} | {:error, :version_not_found | Ecto.Changeset.t()}
   def rollback_to_version(%Api{} = api, target_version_number, created_by_id \\ nil) do

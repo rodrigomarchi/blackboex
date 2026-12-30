@@ -22,7 +22,7 @@ defmodule BlackboexWeb.Helpers.AgentChatTest do
 
     %{
       subjects: %{
-        api: {api, "/apis/#{api.id}/edit/chat?org=#{org.id}"},
+        api: {api, "#{base}/apis/#{api.slug}/edit/chat"},
         flow: {flow, "#{base}/flows/#{flow.id}/edit"},
         page: {page, "#{base}/pages/#{page.slug}/edit"},
         playground: {playground, "#{base}/playgrounds/#{playground.slug}/edit"}

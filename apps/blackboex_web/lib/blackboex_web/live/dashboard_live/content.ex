@@ -119,7 +119,7 @@ defmodule BlackboexWeb.DashboardLive.Content do
       >
         <.link
           :for={p <- @valid_periods}
-          patch={"#{@base_path}/apis?period=#{p}"}
+          patch={"#{@base_path}/settings/apis?period=#{p}"}
           class={[
             "inline-flex items-center justify-center rounded-sm px-3 py-1 text-xs font-medium transition-all",
             if(@period == p,
@@ -209,7 +209,7 @@ defmodule BlackboexWeb.DashboardLive.Content do
       >
         <.link
           :for={p <- @valid_periods}
-          patch={"#{@base_path}/flows?period=#{p}"}
+          patch={"#{@base_path}/settings/flows?period=#{p}"}
           class={[
             "inline-flex items-center justify-center rounded-sm px-3 py-1 text-xs font-medium transition-all",
             if(@period == p,
@@ -296,7 +296,7 @@ defmodule BlackboexWeb.DashboardLive.Content do
       <span class="text-xs text-muted-foreground uppercase tracking-wide">Period</span>
       <.link
         :for={p <- ~w(24h 7d 30d)}
-        patch={"#{@base_path}/llm?period=#{p}"}
+        patch={"#{@base_path}/settings/llm?period=#{p}"}
         class={[
           "rounded-md border px-2 py-1 text-xs font-medium",
           if(@period == p,

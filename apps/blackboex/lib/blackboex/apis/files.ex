@@ -42,11 +42,6 @@ defmodule Blackboex.Apis.Files do
     api_id |> FileQueries.by_path(path) |> Repo.one()
   end
 
-  @spec get_file!(Ecto.UUID.t()) :: ApiFile.t()
-  def get_file!(file_id) do
-    Repo.get!(ApiFile, file_id)
-  end
-
   @spec create_file(Api.t(), map()) :: {:ok, ApiFile.t()} | {:error, Ecto.Changeset.t()}
   def create_file(%Api{} = api, attrs) do
     Repo.transaction(fn ->
@@ -96,11 +91,6 @@ defmodule Blackboex.Apis.Files do
   @spec delete_file(ApiFile.t()) :: {:ok, ApiFile.t()} | {:error, Ecto.Changeset.t()}
   def delete_file(%ApiFile{} = file) do
     Repo.delete(file)
-  end
-
-  @spec list_file_revisions(Ecto.UUID.t()) :: [ApiFileRevision.t()]
-  def list_file_revisions(file_id) do
-    file_id |> FileQueries.revisions_for_file() |> Repo.all()
   end
 
   @doc """

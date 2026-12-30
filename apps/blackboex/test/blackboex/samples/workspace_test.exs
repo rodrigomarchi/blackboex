@@ -23,8 +23,11 @@ defmodule Blackboex.Samples.WorkspaceTest do
   defp count(kinds),
     do: kinds |> Enum.flat_map(&Manifest.list_by_kind/1) |> length()
 
+  defp pages(project), do: project.id |> Pages.list_page_tree() |> flatten()
+  defp flatten(tree), do: Enum.flat_map(tree, &[&1.page | flatten(&1.children)])
+
   defp flow_named(project, name),
-    do: Enum.find(Flows.list_flows_for_project(project.id), &(&1.name == name))
+    do: Enum.find(Flows.list_for_project(project.id), &(&1.name == name))
 
   describe "provision_for_org/2" do
     test "creates the managed Examples project and all manifest samples" do
@@ -39,14 +42,14 @@ defmodule Blackboex.Samples.WorkspaceTest do
       assert project.sample_manifest_version == Manifest.version()
       assert project.sample_synced_at
 
-      assert length(Apis.list_apis_for_project(project.id)) == length(Manifest.list_by_kind(:api))
+      assert length(Apis.list_for_project(project.id)) == length(Manifest.list_by_kind(:api))
 
-      assert length(Flows.list_flows_for_project(project.id)) ==
+      assert length(Flows.list_for_project(project.id)) ==
                count([:flow, :form, :chat])
 
-      assert length(Pages.list_pages(project.id)) == length(Manifest.list_by_kind(:page))
+      assert length(pages(project)) == length(Manifest.list_by_kind(:page))
 
-      assert length(Playgrounds.list_playgrounds(project.id)) ==
+      assert length(Playgrounds.list_for_project(project.id)) ==
                length(Manifest.list_by_kind(:playground))
     end
 
@@ -55,11 +58,11 @@ defmodule Blackboex.Samples.WorkspaceTest do
       org = org_fixture(%{user: user, materialize_samples: true})
       project = Projects.get_default_project(org.id)
 
-      assert Enum.all?(Apis.list_apis_for_project(project.id), fn api ->
+      assert Enum.all?(Apis.list_for_project(project.id), fn api ->
                api.status == "compiled" and is_binary(api.sample_uuid)
              end)
 
-      flows = Flows.list_flows_for_project(project.id)
+      flows = Flows.list_for_project(project.id)
       assert Enum.all?(flows, &is_binary(&1.sample_uuid))
       assert Enum.any?(flows, &(&1.name == "Echo Transform" and &1.status == "active"))
     end
@@ -69,7 +72,7 @@ defmodule Blackboex.Samples.WorkspaceTest do
       org = org_fixture(%{user: user, materialize_samples: true})
       project = Projects.get_default_project(org.id)
 
-      pages = Pages.list_pages(project.id)
+      pages = pages(project)
       child = Enum.find(pages, &(&1.title == "Every step of a flow"))
       parent = Enum.find(pages, &(&1.title == "Flows"))
 
@@ -77,7 +80,7 @@ defmodule Blackboex.Samples.WorkspaceTest do
 
       playground =
         Enum.find(
-          Playgrounds.list_playgrounds(project.id),
+          Playgrounds.list_for_project(project.id),
           &(&1.name =~ "Calling a Project Flow")
         )
 
@@ -164,8 +167,8 @@ defmodule Blackboex.Samples.WorkspaceTest do
     test "leaves alone the examples that a person changed", %{project: project} do
       flow = flow_named(project, "Hello World")
       other = flow_named(project, "Order Processor")
-      [playground | _] = Playgrounds.list_playgrounds(project.id)
-      [api | _] = Apis.list_apis_for_project(project.id)
+      [playground | _] = Playgrounds.list_for_project(project.id)
+      [api | _] = Apis.list_for_project(project.id)
       [file | _] = Apis.list_files(api.id)
 
       {:ok, _} = Flows.update_flow(flow, %{description: "mine"})
@@ -202,14 +205,14 @@ defmodule Blackboex.Samples.WorkspaceTest do
       assert {:ok, _} = Samples.sync_workspace(project)
       assert {:ok, _} = Samples.sync_workspace(Repo.reload!(project))
 
-      assert length(Apis.list_apis_for_project(project.id)) == length(Manifest.list_by_kind(:api))
+      assert length(Apis.list_for_project(project.id)) == length(Manifest.list_by_kind(:api))
 
-      assert length(Flows.list_flows_for_project(project.id)) ==
+      assert length(Flows.list_for_project(project.id)) ==
                count([:flow, :form, :chat])
 
-      assert length(Pages.list_pages(project.id)) == length(Manifest.list_by_kind(:page))
+      assert length(pages(project)) == length(Manifest.list_by_kind(:page))
 
-      assert length(Playgrounds.list_playgrounds(project.id)) ==
+      assert length(Playgrounds.list_for_project(project.id)) ==
                length(Manifest.list_by_kind(:playground))
     end
 
@@ -219,9 +222,7 @@ defmodule Blackboex.Samples.WorkspaceTest do
       project = Projects.get_default_project(org.id)
 
       sample_page =
-        project.id
-        |> Pages.list_pages()
-        |> Enum.find(& &1.sample_uuid)
+        project |> pages() |> Enum.find(& &1.sample_uuid)
 
       {:ok, _} = Pages.update_page(sample_page, %{content: "changed by user"})
       untouched = page_fixture(%{user: user, org: org, project: project, title: "User note"})
@@ -264,7 +265,7 @@ defmodule Blackboex.Samples.WorkspaceTest do
 
       assert {:ok, _} = Projects.delete_project(project)
       assert {:ok, []} = Samples.sync_all_workspaces(org_id: org.id)
-      assert [] = Projects.list_projects(org.id)
+      assert [] = Projects.list_user_projects(org.id, user.id)
     end
   end
 end

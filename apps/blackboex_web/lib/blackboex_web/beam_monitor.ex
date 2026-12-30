@@ -25,11 +25,6 @@ defmodule BlackboexWeb.BeamMonitor do
     GenServer.start_link(__MODULE__, opts, name: __MODULE__)
   end
 
-  @spec check_now() :: :ok
-  def check_now do
-    GenServer.cast(__MODULE__, :check)
-  end
-
   # Server callbacks
 
   @impl true
@@ -55,12 +50,6 @@ defmodule BlackboexWeb.BeamMonitor do
   end
 
   def handle_info(_msg, state) do
-    {:noreply, state}
-  end
-
-  @impl true
-  def handle_cast(:check, state) do
-    scan_processes(state.threshold)
     {:noreply, state}
   end
 

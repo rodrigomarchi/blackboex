@@ -99,7 +99,7 @@ Hooks in this project are split by responsibility:
 
 **DOM attributes:**
 
-- `data-definition` — JSON string of the flow in **BlackboexFlow** canonical format (`{version, nodes, edges}`) or legacy raw Drawflow JSON
+- `data-definition` — JSON string of the flow in **BlackboexFlow** canonical format (`{version, nodes, edges}`)
 
 **Pushes to LiveView:**
 
@@ -328,15 +328,6 @@ Hooks in this project are split by responsibility:
 **Handles from LiveView:** none
 
 **Lifecycle:** `mounted` (focuses element, attaches `keydown` listener), `updated` (re-focuses element, scrolls selected item into view)
-
----
-
-## Note on `drawflow_converter.js`
-
-`hooks/drawflow_converter.js` is a compatibility shim, not a hook. The canonical implementation is `lib/flow/drawflow_converter.js` and exports two pure utility functions used internally by `DrawflowEditor`:
-
-- `drawflowToBlackboex(drawflowData)` — converts Drawflow's internal JSON export to the canonical **BlackboexFlow** format (`{version, nodes, edges}`) stored in the database.
-- `blackboexToDrawflow(blackboex, buildHTML)` — converts BlackboexFlow back to Drawflow import format, reconstructing port counts and connection maps.
 
 ---
 

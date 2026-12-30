@@ -30,30 +30,6 @@ defmodule Blackboex.Pages do
     end
   end
 
-  @spec list_root_pages_for_project(Ecto.UUID.t(), keyword()) :: [Page.t()]
-  def list_root_pages_for_project(project_id, opts \\ []) do
-    project_id |> PageQueries.root_pages_for_project(opts) |> Repo.all()
-  end
-
-  @spec list_pages(Ecto.UUID.t()) :: [Page.t()]
-  def list_pages(project_id) do
-    project_id |> PageQueries.list_for_project() |> Repo.all()
-  end
-
-  @spec list_pages(Ecto.UUID.t(), keyword()) :: [Page.t()]
-  def list_pages(project_id, opts) do
-    query = PageQueries.list_for_project(project_id)
-
-    query =
-      case Keyword.get(opts, :search) do
-        nil -> query
-        "" -> query
-        term -> PageQueries.search(query, term)
-      end
-
-    Repo.all(query)
-  end
-
   @spec get_page(Ecto.UUID.t(), Ecto.UUID.t()) :: Page.t() | nil
   def get_page(project_id, page_id) do
     project_id |> PageQueries.by_project_and_id(page_id) |> Repo.one()
@@ -125,7 +101,7 @@ defmodule Blackboex.Pages do
   Validates depth limit (max #{@max_depth}), self-parenting, and circular references.
   """
   @spec move_page(Page.t(), Ecto.UUID.t() | nil, non_neg_integer()) ::
-          {:ok, Page.t()} | {:error, atom()}
+          {:ok, Page.t()} | {:error, atom() | Ecto.Changeset.t()}
   def move_page(%Page{} = page, new_parent_id, position) do
     cond do
       new_parent_id == page.id ->

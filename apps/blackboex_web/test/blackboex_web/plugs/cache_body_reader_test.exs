@@ -72,14 +72,6 @@ defmodule BlackboexWeb.Plugs.CacheBodyReaderTest do
       assert CacheBodyReader.get_raw_body(conn) == "chunk1chunk2"
     end
 
-    test "get_raw_body/1 handles binary assign directly" do
-      conn =
-        build_conn(:get, "/")
-        |> Plug.Conn.assign(:raw_body, "direct-binary")
-
-      assert CacheBodyReader.get_raw_body(conn) == "direct-binary"
-    end
-
     test "preserves body integrity for webhook signature verification" do
       # This is the primary use-case: raw body must match exactly for HMAC
       payload = ~s({"type":"payment_intent.succeeded","data":{"object":{"id":"pi_123"}}})

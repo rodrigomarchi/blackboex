@@ -29,7 +29,7 @@ defmodule BlackboexWeb.Components.QuickActionsTest do
         %{path: "/src/handler.ex", content: "def handle(params), do: params", file_type: "source"}
       ])
 
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat(lv)
 
       html = render(lv)
@@ -59,7 +59,7 @@ defmodule BlackboexWeb.Components.QuickActionsTest do
         }
       ])
 
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat(lv)
 
       html = render(lv)
@@ -90,7 +90,7 @@ defmodule BlackboexWeb.Components.QuickActionsTest do
         }
       ])
 
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat(lv)
 
       html = render(lv)

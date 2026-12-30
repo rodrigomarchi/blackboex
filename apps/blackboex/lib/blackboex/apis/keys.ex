@@ -117,14 +117,6 @@ defmodule Blackboex.Apis.Keys do
     %{active_keys: active, active_count: length(active), revoked_count: revoked_count}
   end
 
-  @spec list_keys(Ecto.UUID.t()) :: [ApiKey.t()]
-  def list_keys(api_id) do
-    ApiKey
-    |> where([k], k.api_id == ^api_id)
-    |> order_by([k], desc: k.inserted_at)
-    |> Repo.all()
-  end
-
   @spec revoke_key(ApiKey.t()) :: {:ok, ApiKey.t()} | {:error, Ecto.Changeset.t()}
   def revoke_key(%ApiKey{} = api_key) do
     case api_key
@@ -185,16 +177,6 @@ defmodule Blackboex.Apis.Keys do
     end
 
     :ok
-  end
-
-  @doc "Lists all API keys for an organization, with preloaded API association."
-  @spec list_org_keys(Ecto.UUID.t()) :: [ApiKey.t()]
-  def list_org_keys(organization_id) do
-    ApiKey
-    |> where([k], k.organization_id == ^organization_id)
-    |> order_by([k], desc: k.inserted_at)
-    |> preload(:api)
-    |> Repo.all()
   end
 
   @doc "Lists all API keys for a project, with preloaded API association."

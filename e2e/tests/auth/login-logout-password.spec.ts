@@ -28,7 +28,7 @@ test.describe('@feature:auth Authentication and account', () => {
     await expect(page).toHaveURL(/\/users\/log-in/);
 
     await page.goto(
-      `/orgs/${workspace.org.slug}/projects/${workspace.project.slug}/settings`,
+      `/orgs/${workspace.org.slug}/projects/${workspace.project.slug}`,
     );
     await expect(page).toHaveURL(/\/users\/log-in/);
 
@@ -44,7 +44,9 @@ test.describe('@feature:auth Authentication and account', () => {
       .getByLabel('Confirm new password', { exact: true })
       .fill(nextPassword);
     await page.getByRole('button', { name: 'Save Password' }).click();
-    await expect(page.getByText('Password updated successfully!')).toBeVisible();
+    await expect(
+      page.getByText('Password updated successfully!'),
+    ).toBeVisible();
 
     await page.getByRole('link', { name: 'Log out' }).click();
 

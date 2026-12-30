@@ -100,36 +100,6 @@ defmodule BlackboexWeb.Components.StatusHelpersTest do
 
   # ── result_classes ────────────────────────────────────────────────────
 
-  describe "result_classes/1" do
-    test "returns success classes for pass variants" do
-      expected = "bg-success/10 text-success-foreground"
-      assert StatusHelpers.result_classes("pass") == expected
-      assert StatusHelpers.result_classes(:pass) == expected
-      assert StatusHelpers.result_classes("passed") == expected
-    end
-
-    test "returns destructive classes for fail variants" do
-      expected = "bg-destructive/10 text-destructive"
-      assert StatusHelpers.result_classes("fail") == expected
-      assert StatusHelpers.result_classes(:fail) == expected
-      assert StatusHelpers.result_classes("failed") == expected
-      assert StatusHelpers.result_classes("error") == expected
-    end
-
-    test "returns muted classes for skip variants" do
-      expected = "bg-muted text-muted-foreground"
-      assert StatusHelpers.result_classes("skip") == expected
-      assert StatusHelpers.result_classes(:skip) == expected
-      assert StatusHelpers.result_classes("skipped") == expected
-      assert StatusHelpers.result_classes("pending") == expected
-    end
-
-    test "returns muted classes for unknown result" do
-      assert StatusHelpers.result_classes("unknown") == "bg-muted text-muted-foreground"
-      assert StatusHelpers.result_classes("") == "bg-muted text-muted-foreground"
-    end
-  end
-
   # ── api_key_status_classes ────────────────────────────────────────────
 
   describe "api_key_status_classes/1" do
@@ -157,35 +127,4 @@ defmodule BlackboexWeb.Components.StatusHelpersTest do
   end
 
   # ── chart_color ───────────────────────────────────────────────────────
-
-  describe "chart_color/1" do
-    test "returns chart-1 for :primary" do
-      assert StatusHelpers.chart_color(:primary) == "var(--color-chart-1)"
-    end
-
-    test "returns chart-4 for :error" do
-      assert StatusHelpers.chart_color(:error) == "var(--color-chart-4)"
-    end
-
-    test "returns chart-3 for :warning" do
-      assert StatusHelpers.chart_color(:warning) == "var(--color-chart-3)"
-    end
-
-    test "returns chart-2 for :success" do
-      assert StatusHelpers.chart_color(:success) == "var(--color-chart-2)"
-    end
-
-    test "returns chart-5 for :accent" do
-      assert StatusHelpers.chart_color(:accent) == "var(--color-chart-5)"
-    end
-
-    test "returns currentColor for :axis" do
-      assert StatusHelpers.chart_color(:axis) == "currentColor"
-    end
-
-    test "returns chart-1 as fallback for unknown atoms" do
-      assert StatusHelpers.chart_color(:unknown) == "var(--color-chart-1)"
-      assert StatusHelpers.chart_color(:other) == "var(--color-chart-1)"
-    end
-  end
 end

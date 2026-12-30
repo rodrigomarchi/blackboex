@@ -44,7 +44,7 @@ defmodule BlackboexWeb.ApiLive.PublishFlowTest do
       compile_directly(api)
 
       # Mount on publish tab
-      {:ok, lv, html} = live(conn, ~p"/apis/#{api.id}/edit/publish?org=#{org.id}")
+      {:ok, lv, html} = live(conn, api_editor(api, "publish"))
 
       assert html =~ "Publish API"
 
@@ -69,30 +69,30 @@ defmodule BlackboexWeb.ApiLive.PublishFlowTest do
   end
 
   describe "draft state" do
-    test "shows draft message when API is in draft status", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/publish?org=#{org.id}")
+    test "shows draft message when API is in draft status", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "publish"))
 
       # Draft API shows the 'Save first' message
       assert html =~ "Save the API to compile it"
     end
 
-    test "does not show Publish button for draft API", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/publish?org=#{org.id}")
+    test "does not show Publish button for draft API", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "publish"))
 
       # No publish button for draft
       refute html =~ ~s(phx-click="publish")
     end
 
     test "shows API URL in publication card", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/publish?org=#{org.id}")
+      {:ok, _lv, html} = live(conn, api_editor(api, "publish"))
 
       assert html =~ "/api/#{org.slug}/#{api.slug}"
     end
   end
 
   describe "save_publish_settings" do
-    test "saves requires_auth setting via form", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/publish?org=#{org.id}")
+    test "saves requires_auth setting via form", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "publish"))
 
       html =
         lv
@@ -104,8 +104,8 @@ defmodule BlackboexWeb.ApiLive.PublishFlowTest do
       assert html =~ "Settings saved" or is_binary(html)
     end
 
-    test "save_publish_settings updates requires_auth", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/publish?org=#{org.id}")
+    test "save_publish_settings updates requires_auth", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "publish"))
 
       html =
         render_click(lv, "save_publish_settings", %{
@@ -115,8 +115,8 @@ defmodule BlackboexWeb.ApiLive.PublishFlowTest do
       assert is_binary(html)
     end
 
-    test "save_publish_settings with requires_auth false", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/publish?org=#{org.id}")
+    test "save_publish_settings with requires_auth false", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "publish"))
 
       html = render_click(lv, "save_publish_settings", %{})
 
@@ -131,7 +131,7 @@ defmodule BlackboexWeb.ApiLive.PublishFlowTest do
       project = Blackboex.Projects.get_project(ctx.org.id, ctx.api.project_id)
       page = ~p"/p/#{ctx.org.slug}/#{project.slug}/#{ctx.api.slug}"
 
-      {:ok, lv, _html} = live(ctx.conn, ~p"/apis/#{ctx.api.id}/edit/publish?org=#{ctx.org.id}")
+      {:ok, lv, _html} = live(ctx.conn, api_editor(ctx.api, "publish"))
       refute_has(lv, "a[href='#{page}']")
       assert build_conn() |> get(page) |> html_response(404)
 
@@ -147,8 +147,8 @@ defmodule BlackboexWeb.ApiLive.PublishFlowTest do
   end
 
   describe "copy_url" do
-    test "copy_url pushes copy_to_clipboard event", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/publish?org=#{org.id}")
+    test "copy_url pushes copy_to_clipboard event", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "publish"))
 
       html = render_click(lv, "copy_url", %{})
       assert is_binary(html)
@@ -156,15 +156,15 @@ defmodule BlackboexWeb.ApiLive.PublishFlowTest do
   end
 
   describe "command palette on publish tab" do
-    test "toggle_command_palette works on publish tab", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/publish?org=#{org.id}")
+    test "toggle_command_palette works on publish tab", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "publish"))
 
       html = render_click(lv, "toggle_command_palette", %{})
       assert is_binary(html)
     end
 
-    test "close_panels works on publish tab", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/publish?org=#{org.id}")
+    test "close_panels works on publish tab", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "publish"))
 
       render_click(lv, "toggle_command_palette", %{})
       html = render_click(lv, "close_panels", %{})
@@ -178,7 +178,7 @@ defmodule BlackboexWeb.ApiLive.PublishFlowTest do
       compile_directly(api)
 
       # Mount on publish tab and publish
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/publish?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "publish"))
       lv |> element(~s(button[phx-click="publish"])) |> render_click()
 
       # Verify it's published
@@ -186,7 +186,7 @@ defmodule BlackboexWeb.ApiLive.PublishFlowTest do
       assert updated_api.status == "published"
 
       # Remount to get fresh published state
-      {:ok, lv, html} = live(conn, ~p"/apis/#{api.id}/edit/publish?org=#{org.id}")
+      {:ok, lv, html} = live(conn, api_editor(api, "publish"))
 
       assert html =~ "Unpublish"
 

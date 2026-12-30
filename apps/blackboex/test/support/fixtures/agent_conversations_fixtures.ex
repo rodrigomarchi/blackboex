@@ -5,8 +5,7 @@ defmodule Blackboex.AgentConversationsFixtures do
   `agent_conversation_fixture/1` defaults to an **api** subject (auto-creating the
   api via `ApisFixtures`); pass `:subject_type` + the matching entity to build a
   conversation for another family. Conversations/runs are inserted via their
-  changesets; events use `AgentConversations.next_sequence/1` (same pattern as the
-  per-family event fixtures).
+  changesets, events with `AgentConversations.append_event/2`.
   """
 
   alias Blackboex.AgentConversations
@@ -101,7 +100,7 @@ defmodule Blackboex.AgentConversationsFixtures do
       organization_id: conversation.organization_id,
       project_id: conversation.project_id,
       user_id: user.id,
-      run_type: :generation,
+      run_type: :generate,
       status: :pending
     }
 
@@ -117,7 +116,7 @@ defmodule Blackboex.AgentConversationsFixtures do
   end
 
   @doc """
-  Creates an `AgentEvent` for a run. Auto-assigns the next sequence unless given.
+  Creates an `AgentEvent` for a run.
   """
   @spec agent_event_fixture(map()) :: AgentEvent.t()
   def agent_event_fixture(attrs \\ %{}) do
@@ -140,20 +139,11 @@ defmodule Blackboex.AgentConversationsFixtures do
         :playground
       ])
 
-    sequence = Map.get(extra, :sequence, AgentConversations.next_sequence(run.id))
-
-    default = %{
-      run_id: run.id,
-      conversation_id: run.conversation_id,
-      sequence: sequence,
-      event_type: :user_message,
-      content: "hello"
-    }
-
     {:ok, event} =
-      %AgentEvent{}
-      |> AgentEvent.changeset(Map.merge(default, Map.put(extra, :sequence, sequence)))
-      |> Repo.insert()
+      AgentConversations.append_event(
+        run,
+        Map.merge(%{event_type: :user_message, content: "hello"}, extra)
+      )
 
     event
   end

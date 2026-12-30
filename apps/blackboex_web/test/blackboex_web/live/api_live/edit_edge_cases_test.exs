@@ -49,10 +49,9 @@ defmodule BlackboexWeb.ApiLive.EditEdgeCasesTest do
   describe "info tab update_info" do
     test "update with empty name shows error or keeps old name", %{
       conn: conn,
-      org: org,
       api: api
     } do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "info"))
 
       html =
         lv
@@ -63,8 +62,8 @@ defmodule BlackboexWeb.ApiLive.EditEdgeCasesTest do
       assert html =~ "Edge Test API" or html =~ "can't be blank" or html =~ "error"
     end
 
-    test "update with very long name is handled", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+    test "update with very long name is handled", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "info"))
 
       long_name = String.duplicate("a", 300)
 
@@ -83,16 +82,14 @@ defmodule BlackboexWeb.ApiLive.EditEdgeCasesTest do
   describe "versions tab" do
     test "shows 'No versions yet' for API without versions", %{
       conn: conn,
-      org: org,
       api: api
     } do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/publish?org=#{org.id}")
+      {:ok, _lv, html} = live(conn, api_editor(api, "publish"))
       assert html =~ "No versions yet"
     end
 
     test "view_version shows code for a specific version", %{
       conn: conn,
-      org: org,
       api: api,
       user: user
     } do
@@ -103,7 +100,7 @@ defmodule BlackboexWeb.ApiLive.EditEdgeCasesTest do
           created_by_id: user.id
         })
 
-      {:ok, lv, html} = live(conn, ~p"/apis/#{api.id}/edit/publish?org=#{org.id}")
+      {:ok, lv, html} = live(conn, api_editor(api, "publish"))
       assert html =~ "v1"
 
       # Click view
@@ -117,7 +114,6 @@ defmodule BlackboexWeb.ApiLive.EditEdgeCasesTest do
 
     test "publish_version with non-existent version number doesn't crash", %{
       conn: conn,
-      org: org,
       api: api,
       user: user
     } do
@@ -128,7 +124,7 @@ defmodule BlackboexWeb.ApiLive.EditEdgeCasesTest do
           created_by_id: user.id
         })
 
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/publish?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "publish"))
 
       # Try publishing version 999 which doesn't exist
       html = render_click(lv, "publish_version", %{"number" => "999"})
@@ -140,37 +136,37 @@ defmodule BlackboexWeb.ApiLive.EditEdgeCasesTest do
   # ── Run tab edge cases ───────────────────────────────────────
 
   describe "run tab edge cases" do
-    test "switch to invalid request tab is ignored", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "switch to invalid request tab is ignored", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "switch_request_tab", %{"tab" => "nonexistent"})
       # Should not crash
       assert is_binary(html)
     end
 
-    test "switch to invalid response tab is ignored", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "switch to invalid response tab is ignored", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "switch_response_tab", %{"tab" => "nonexistent"})
       assert is_binary(html)
     end
 
-    test "copy_snippet with invalid language is ignored", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "copy_snippet with invalid language is ignored", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "copy_snippet", %{"language" => "brainfuck"})
       assert is_binary(html)
     end
 
-    test "copy_snippet with valid language works", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "copy_snippet with valid language works", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "copy_snippet", %{"language" => "curl"})
       assert is_binary(html)
     end
 
-    test "update_test_url updates the URL", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "update_test_url updates the URL", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "update_test_url", %{"url" => "/custom/path"})
       assert html =~ "/custom/path"
@@ -180,8 +176,8 @@ defmodule BlackboexWeb.ApiLive.EditEdgeCasesTest do
   # ── Publish tab edge cases ───────────────────────────────────
 
   describe "publish tab edge cases" do
-    test "publish button not available for draft API", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/publish?org=#{org.id}")
+    test "publish button not available for draft API", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "publish"))
 
       # Draft APIs can't be published — should show compile first message
       assert html =~ "compile" or html =~ "Compile" or html =~ "draft"
@@ -193,7 +189,7 @@ defmodule BlackboexWeb.ApiLive.EditEdgeCasesTest do
       {:ok, module} = Compiler.compile(api, code)
       {:ok, _api} = Apis.update_api(api, %{status: "compiled"})
 
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/publish?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "publish"))
 
       html =
         render_click(lv, "save_publish_settings", %{
@@ -214,13 +210,13 @@ defmodule BlackboexWeb.ApiLive.EditEdgeCasesTest do
   # ── Metrics tab ──────────────────────────────────────────────
 
   describe "metrics tab" do
-    test "renders metrics tab without data", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+    test "renders metrics tab without data", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "metrics"))
       assert is_binary(html)
     end
 
-    test "change_metrics_period updates period", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/metrics?org=#{org.id}")
+    test "change_metrics_period updates period", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "metrics"))
 
       html = render_click(lv, "change_metrics_period", %{"period" => "7d"})
       assert is_binary(html)

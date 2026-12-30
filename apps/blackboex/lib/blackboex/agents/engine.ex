@@ -7,7 +7,7 @@ defmodule Blackboex.Agents.Engine do
   Two modes (`opts[:mode]`, default `:direct`):
 
     * `:direct` — straight to implementation (today's behavior); run_type is the
-      adapter's `build_run_args` type (`:generation`/`:edit`/`:generate`/…).
+      adapter's `build_run_args` type (`:generate` or `:edit`).
     * `:plan` — produce a reviewable plan first; run_type is `:plan`. Only
       allowed for adapters that export `plan_pipeline/3` (and whose
       `supports_planning?/0`, if exported, returns true) — otherwise
@@ -120,33 +120,13 @@ defmodule Blackboex.Agents.Engine do
   defp approve_and_enqueue(adapter, subject, scope, plan, user, opts) do
     with {:ok, approved} <- Plans.approve_plan(plan, user, approval_attrs(plan, opts)),
          {:ok, job} <-
-           start(adapter, subject, scope, approved.user_message,
-             approved_plan_id: approved.id,
-             run_type: requested_run_type(plan)
-           ) do
+           start(adapter, subject, scope, approved.user_message, approved_plan_id: approved.id) do
       {:ok, approved, job}
     end
   end
 
   defp unwrap_transaction({:ok, {approved, job}}), do: {:ok, approved, job}
   defp unwrap_transaction({:error, reason}), do: {:error, reason}
-
-  # The execute run_type the plan was drafted for, stashed in the plan run's input
-  # (see `maybe_stash_requested_run_type/3`). Kept for adapters with meaningful
-  # run variants; the API adapter normalizes direct execution to :edit.
-  defp requested_run_type(%Plan{run_id: run_id}) when is_binary(run_id) do
-    case AgentConversations.get_run(run_id) do
-      %AgentRun{input: %{"requested_run_type" => rt}} when is_binary(rt) -> safe_run_type(rt)
-      _ -> nil
-    end
-  end
-
-  defp requested_run_type(_plan), do: nil
-
-  defp safe_run_type("generation"), do: :generation
-  defp safe_run_type("generate"), do: :generate
-  defp safe_run_type("edit"), do: :edit
-  defp safe_run_type(_other), do: nil
 
   defp ensure_idle(adapter, subject) do
     case AgentConversations.get_active_run(adapter.subject_type(), subject.id) do
@@ -181,7 +161,6 @@ defmodule Blackboex.Agents.Engine do
     input =
       input
       |> maybe_put_approved_plan(opts[:approved_plan_id])
-      |> maybe_stash_requested_run_type(opts[:mode], requested_type)
 
     args = %{
       "adapter" => to_string(adapter),
@@ -203,14 +182,6 @@ defmodule Blackboex.Agents.Engine do
 
   defp maybe_put_approved_plan(input, nil), do: input
   defp maybe_put_approved_plan(input, plan_id), do: Map.put(input, "approved_plan_id", plan_id)
-
-  # When planning, remember the execute run_type the approval should run. Families
-  # that derive generate-vs-edit from subject state may ignore it; the API adapter
-  # currently normalizes execution to :edit.
-  defp maybe_stash_requested_run_type(input, :plan, requested_type),
-    do: Map.put(input, "requested_run_type", to_string(requested_type))
-
-  defp maybe_stash_requested_run_type(input, _mode, _requested_type), do: input
 
   # ── approval helpers (leaf) ────────────────────────────────────
 

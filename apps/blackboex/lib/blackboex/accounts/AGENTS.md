@@ -23,10 +23,10 @@ User identity, authentication, session lifecycle, and the `Scope` struct. Facade
 
 ```elixir
 Scope.for_user(user)                          # step 1: after session lookup
-Scope.with_organization(scope, org, membership) # step 2: after SetOrganization hook
+Scope.with_organization(scope, org, membership) # step 2: in SetOrganizationFromUrl
 ```
 
-Flow: `fetch_current_scope_for_user` plug → `SetOrganization` hook → `socket.assigns.current_scope`
+Flow: `fetch_current_scope_for_user` plug → `SetOrganizationFromUrl` and `SetProjectFromUrl` → `socket.assigns.current_scope`
 
 ## Key Public Functions
 
@@ -90,6 +90,5 @@ Only paths whose first segment is in this list are accepted. Add new roots here 
 1. **Never compare session tokens with `==`** — use `Plug.Crypto.secure_compare/2`.
 2. **`authenticated_at` is a virtual field** — populated from token at session load. Not in DB.
 3. **Magic link includes `sent_to == user.email` check** — stale links invalidated on email change.
-4. **`get_user!/1` is not for external input** — raises on not found. Use `get_user/1` for user-facing lookups.
-5. **Bcrypt truncates at 72 bytes** — `password_changeset` validates `max: 72, count: :bytes`.
-6. **No token pruning job** — expired tokens accumulate until password change or magic-link confirmation.
+4. **Bcrypt truncates at 72 bytes** — `password_changeset` validates `max: 72, count: :bytes`.
+5. **No token pruning job** — expired tokens accumulate until password change or magic-link confirmation.

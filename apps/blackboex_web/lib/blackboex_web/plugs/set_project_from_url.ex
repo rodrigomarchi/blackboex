@@ -6,8 +6,7 @@ defmodule BlackboexWeb.Plugs.SetProjectFromUrl do
   that `current_scope` already carries the organization and membership.
 
   - Returns 404 when the project slug is invalid.
-  - Returns 403 when the user has no access to the project.
-  - Org owners and admins get implicit access (project_membership = nil).
+  - Returns 403 when the user cannot enter the project (`Blackboex.Projects.enter/2`).
   """
 
   import Plug.Conn
@@ -23,57 +22,32 @@ defmodule BlackboexWeb.Plugs.SetProjectFromUrl do
 
   @impl Plug
   @spec call(Plug.Conn.t(), keyword()) :: Plug.Conn.t()
-  def call(conn, _opts) do
+  def call(%{params: %{"project_slug" => slug}} = conn, _opts) do
     case conn.assigns[:current_scope] do
-      %Scope{organization: org, membership: membership} = scope
-      when not is_nil(org) and not is_nil(membership) ->
-        project_slug = conn.params["project_slug"]
-        set_project(conn, scope, org, membership, project_slug)
+      %Scope{organization: %{id: org_id}} = scope ->
+        enter(conn, scope, Projects.get_project_by_slug(org_id, slug))
 
-      _ ->
+      _no_organization ->
         conn
     end
   end
 
-  defp set_project(conn, scope, org, membership, project_slug) when is_binary(project_slug) do
-    case Projects.get_project_by_slug(org.id, project_slug) do
-      nil ->
-        conn
-        |> put_status(404)
-        |> Phoenix.Controller.put_view(
-          html: BlackboexWeb.ErrorHTML,
-          json: BlackboexWeb.ErrorJSON
-        )
-        |> Phoenix.Controller.render(:"404")
-        |> halt()
+  def call(conn, _opts), do: conn
 
-      project ->
-        resolve_access(conn, scope, membership, project)
+  defp enter(conn, _scope, nil), do: refuse(conn, 404, :"404")
+
+  defp enter(conn, scope, project) do
+    case Projects.enter(scope, project) do
+      {:ok, scope} -> assign(conn, :current_scope, scope)
+      {:error, :forbidden} -> refuse(conn, 403, :"403")
     end
   end
 
-  defp set_project(conn, _scope, _org, _membership, _nil), do: conn
-
-  defp resolve_access(conn, scope, membership, project) do
-    if membership.role in [:owner, :admin] do
-      assign(conn, :current_scope, Scope.with_project(scope, project, nil))
-    else
-      user = scope.user
-
-      case Projects.get_project_membership(project, user) do
-        nil ->
-          conn
-          |> put_status(403)
-          |> Phoenix.Controller.put_view(
-            html: BlackboexWeb.ErrorHTML,
-            json: BlackboexWeb.ErrorJSON
-          )
-          |> Phoenix.Controller.render(:"403")
-          |> halt()
-
-        project_membership ->
-          assign(conn, :current_scope, Scope.with_project(scope, project, project_membership))
-      end
-    end
+  defp refuse(conn, status, template) do
+    conn
+    |> put_status(status)
+    |> Phoenix.Controller.put_view(html: BlackboexWeb.ErrorHTML, json: BlackboexWeb.ErrorJSON)
+    |> Phoenix.Controller.render(template)
+    |> halt()
   end
 end

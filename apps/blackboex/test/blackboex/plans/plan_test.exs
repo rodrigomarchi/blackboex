@@ -112,7 +112,7 @@ defmodule Blackboex.Plans.PlanTest do
       plan = approved_plan_fixture(%{project: ctx.project, api: ctx.api})
       assert plan.status == "approved"
       assert plan.approved_at
-      assert [_task] = Blackboex.Plans.list_tasks(plan)
+      assert [_task] = Repo.preload(plan, :tasks).tasks
     end
   end
 end

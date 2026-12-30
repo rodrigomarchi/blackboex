@@ -33,54 +33,54 @@ defmodule BlackboexWeb.ApiLive.PanelsTest do
   end
 
   describe "tab switching" do
-    test "chat tab shows conversation panel", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+    test "chat tab shows conversation panel", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "chat"))
       assert html =~ "Describe what you want"
     end
 
-    test "publish tab shows publication section", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/publish?org=#{org.id}")
+    test "publish tab shows publication section", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "publish"))
       assert html =~ "Versions"
       assert html =~ "Authentication"
     end
 
-    test "info tab shows API information", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+    test "info tab shows API information", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "info"))
       assert html =~ "calculator"
       assert html =~ "computation"
     end
 
-    test "run tab shows request builder", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "run tab shows request builder", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "run"))
       assert html =~ "History"
     end
 
-    test "switching between tabs", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/validation?org=#{org.id}")
+    test "switching between tabs", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "validation"))
       assert html =~ "Validation"
 
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/publish?org=#{org.id}")
+      {:ok, _lv, html} = live(conn, api_editor(api, "publish"))
       assert html =~ "No versions yet"
 
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+      {:ok, _lv, html} = live(conn, api_editor(api, "run"))
       assert html =~ "History"
 
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+      {:ok, _lv, html} = live(conn, api_editor(api, "chat"))
       # Chat is the default tab — its label appears in the tab bar.
       assert html =~ "Chat"
     end
 
-    test "switching from chat to publish shows publish content", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+    test "switching from chat to publish shows publish content", %{conn: conn, api: api} do
+      {:ok, _lv, _html} = live(conn, api_editor(api, "chat"))
 
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/publish?org=#{org.id}")
+      {:ok, _lv, html} = live(conn, api_editor(api, "publish"))
       assert html =~ "Versions"
     end
   end
 
   describe "command palette" do
-    test "opens and closes via toggle event", %{conn: conn, org: org, api: api} do
-      {:ok, lv, html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+    test "opens and closes via toggle event", %{conn: conn, api: api} do
+      {:ok, lv, html} = live(conn, api_editor(api, "chat"))
 
       refute html =~ "Search commands"
 
@@ -91,8 +91,8 @@ defmodule BlackboexWeb.ApiLive.PanelsTest do
       refute html =~ "Search commands"
     end
 
-    test "search filters commands", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+    test "search filters commands", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
 
       lv |> element(~s(button[phx-click="toggle_command_palette"])) |> render_click()
 
@@ -103,7 +103,7 @@ defmodule BlackboexWeb.ApiLive.PanelsTest do
 
     test "executing a command closes palette and runs action", %{conn: conn, org: org, api: api} do
       conn_with_org = Plug.Conn.put_session(conn, :organization_id, org.id)
-      {:ok, lv, _html} = live(conn_with_org, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+      {:ok, lv, _html} = live(conn_with_org, api_editor(api, "chat"))
 
       lv |> element(~s(button[phx-click="toggle_command_palette"])) |> render_click()
 
@@ -118,7 +118,7 @@ defmodule BlackboexWeb.ApiLive.PanelsTest do
 
     test "exec_first executes first match", %{conn: conn, org: org, api: api} do
       conn_with_org = Plug.Conn.put_session(conn, :organization_id, org.id)
-      {:ok, lv, _html} = live(conn_with_org, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+      {:ok, lv, _html} = live(conn_with_org, api_editor(api, "chat"))
 
       lv |> element(~s(button[phx-click="toggle_command_palette"])) |> render_click()
       lv |> render_hook("command_palette_search", %{"command_query" => "chat"})
@@ -132,8 +132,8 @@ defmodule BlackboexWeb.ApiLive.PanelsTest do
       assert html =~ "Describe the changes"
     end
 
-    test "exec_first with no matches keeps palette open", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+    test "exec_first with no matches keeps palette open", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
 
       lv |> element(~s(button[phx-click="toggle_command_palette"])) |> render_click()
       lv |> render_hook("command_palette_search", %{"command_query" => "zzzzz_nonexistent"})
@@ -142,8 +142,8 @@ defmodule BlackboexWeb.ApiLive.PanelsTest do
       assert html =~ "No commands found"
     end
 
-    test "escape closes palette before other panels", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+    test "escape closes palette before other panels", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
 
       lv |> element(~s(button[phx-click="toggle_command_palette"])) |> render_click()
 
@@ -152,8 +152,8 @@ defmodule BlackboexWeb.ApiLive.PanelsTest do
       assert html =~ "Describe what you want"
     end
 
-    test "shows publish command only when compiled", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+    test "shows publish command only when compiled", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
 
       html = lv |> element(~s(button[phx-click="toggle_command_palette"])) |> render_click()
       refute html =~ "Publish API"
@@ -164,7 +164,7 @@ defmodule BlackboexWeb.ApiLive.PanelsTest do
       {:ok, _module} = Compiler.compile(api, code)
       {:ok, _api} = Apis.update_api(api, %{status: "compiled"})
 
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
 
       html = lv |> element(~s(button[phx-click="toggle_command_palette"])) |> render_click()
       assert html =~ "Publish API"
@@ -176,8 +176,8 @@ defmodule BlackboexWeb.ApiLive.PanelsTest do
   end
 
   describe "test history" do
-    test "shows history section with snippets", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "shows history section with snippets", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "run"))
 
       assert html =~ "History"
       assert html =~ "curl"
@@ -186,22 +186,22 @@ defmodule BlackboexWeb.ApiLive.PanelsTest do
       assert html =~ "No requests yet"
     end
 
-    test "clear button hidden when no history", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "clear button hidden when no history", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "run"))
       refute html =~ "Limpar"
     end
   end
 
   describe "compile state after save" do
-    test "status badge updates after successful compile", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+    test "status badge updates after successful compile", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "chat"))
       assert html =~ "draft"
 
       code = "def handle(_), do: %{ok: true}"
       {:ok, _module} = Compiler.compile(api, code)
       {:ok, _api} = Apis.update_api(api, %{status: "compiled"})
 
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+      {:ok, _lv, html} = live(conn, api_editor(api, "chat"))
 
       assert html =~ "compiled"
 

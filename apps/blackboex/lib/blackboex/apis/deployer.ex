@@ -8,7 +8,6 @@ defmodule Blackboex.Apis.Deployer do
 
   alias Blackboex.Apis
   alias Blackboex.Apis.Api
-  alias Blackboex.Apis.Files
   alias Blackboex.Apis.Registry
   alias Blackboex.CodeGen.Compiler
   alias Blackboex.Organizations.Organization
@@ -38,34 +37,6 @@ defmodule Blackboex.Apis.Deployer do
   end
 
   def deploy(%Api{}, _org), do: {:error, :not_published}
-
-  @spec rollback_deploy(Api.t(), integer(), integer() | nil) ::
-          {:ok, Api.t()} | {:error, term()}
-  def rollback_deploy(%Api{} = api, target_version, created_by_id \\ nil) do
-    case Apis.rollback_to_version(api, target_version, created_by_id) do
-      {:ok, version} ->
-        source_files =
-          version.file_snapshots
-          |> Enum.filter(&(Files.infer_file_type(&1["path"] || &1[:path] || "") == "source"))
-          |> Enum.map(&%{path: &1["path"] || &1[:path], content: &1["content"] || &1[:content]})
-
-        case Compiler.compile_files(api, source_files) do
-          {:ok, module} ->
-            Registry.register(api.id, module,
-              requires_auth: api.requires_auth,
-              visibility: api.visibility
-            )
-
-            {:ok, api}
-
-          {:error, _} = error ->
-            error
-        end
-
-      {:error, _} = error ->
-        error
-    end
-  end
 
   defp smoke_test(module, api) do
     sample_input = api.example_request || %{}

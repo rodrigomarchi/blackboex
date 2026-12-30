@@ -6,7 +6,7 @@ defmodule BlackboexWeb.Components.Shared.EmptyState do
 
       <.empty_state icon="hero-inbox" title="No APIs yet" description="Create your first API to get started.">
         <:actions>
-          <.button variant="primary" navigate={~p"/apis/new"}>New API</.button>
+          <.button variant="primary" phx-click="open_create_modal">New API</.button>
         </:actions>
       </.empty_state>
   """

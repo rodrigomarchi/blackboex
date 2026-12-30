@@ -100,10 +100,9 @@ defmodule Blackboex.Samples.ManifestTest do
   end
 
   describe "lookups" do
-    test "get_by_uuid/1 and get_by_kind_and_id/2 return manifest samples" do
+    test "get_by_kind_and_id/2 finds a sample" do
       sample = Manifest.list() |> hd()
 
-      assert Manifest.get_by_uuid(sample.sample_uuid) == sample
       assert Manifest.get_by_kind_and_id(sample.kind, sample.id) == sample
     end
 

@@ -14,23 +14,23 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLiveTest do
   end
 
   describe "mount" do
-    test "renders info tab with API details", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+    test "renders info tab with API details", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "info"))
 
       assert html =~ "API Information"
       assert html =~ "Info Test API"
       assert html =~ "computation"
     end
 
-    test "shows danger zone with archive button", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+    test "shows danger zone with archive button", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "info"))
 
       assert html =~ "Archive this API"
       assert html =~ "archive_api"
     end
 
-    test "shows code stats section", %{conn: conn, org: org, api: api} do
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+    test "shows code stats section", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "info"))
 
       assert html =~ "Source Lines"
       assert html =~ "Test Lines"
@@ -39,8 +39,8 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLiveTest do
   end
 
   describe "update_info" do
-    test "with valid name and description updates the API", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+    test "with valid name and description updates the API", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "info"))
 
       html =
         lv
@@ -50,8 +50,8 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLiveTest do
       assert html =~ "Updated Name"
     end
 
-    test "shows success flash after update", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+    test "shows success flash after update", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "info"))
 
       html =
         lv
@@ -62,7 +62,7 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLiveTest do
     end
 
     test "persists name change in database", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "info"))
 
       lv
       |> element("form")
@@ -73,7 +73,7 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLiveTest do
     end
 
     test "trims whitespace from name and description", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "info"))
 
       lv
       |> element("form")
@@ -86,10 +86,9 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLiveTest do
 
     test "update with empty name shows error or keeps old name", %{
       conn: conn,
-      org: org,
       api: api
     } do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "info"))
 
       html =
         lv
@@ -107,15 +106,17 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLiveTest do
     # button click and fire the already-confirmed archive_api event directly.
     # This still exercises the real handle_event path end-to-end.
 
-    test "marks API as archived and redirects to /apis", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+    test "marks API as archived and goes back to the list", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "info"))
 
-      assert {:error, {:live_redirect, %{to: "/apis"}}} =
+      assert {:error, {:live_redirect, %{to: to}}} =
                render_click(lv, "archive_api", %{})
+
+      assert to == project_url(api, "/apis")
     end
 
     test "sets status to archived in database", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "info"))
 
       render_click(lv, "archive_api", %{})
 
@@ -123,8 +124,8 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLiveTest do
       assert archived.status == "archived"
     end
 
-    test "shows info flash before redirect", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+    test "shows info flash before redirect", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "info"))
 
       result = render_click(lv, "archive_api", %{})
 
@@ -139,8 +140,8 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLiveTest do
   end
 
   describe "copy_url" do
-    test "triggers JS copy_to_clipboard event", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+    test "triggers JS copy_to_clipboard event", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "info"))
 
       # The event should not crash; it pushes a client-side event
       html = render_click(lv, "copy_url", %{})
@@ -149,15 +150,15 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLiveTest do
   end
 
   describe "command palette events" do
-    test "toggle_command_palette opens the palette", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+    test "toggle_command_palette opens the palette", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "info"))
 
       html = render_click(lv, "toggle_command_palette", %{})
       assert is_binary(html)
     end
 
-    test "close_panels closes the palette when open", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+    test "close_panels closes the palette when open", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "info"))
 
       render_click(lv, "toggle_command_palette", %{})
       html = render_click(lv, "close_panels", %{})
@@ -166,41 +167,40 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLiveTest do
 
     test "close_panels is a no-op when palette is already closed", %{
       conn: conn,
-      org: org,
       api: api
     } do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "info"))
 
       html = render_click(lv, "close_panels", %{})
       assert is_binary(html)
     end
 
-    test "command_palette_search filters commands", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+    test "command_palette_search filters commands", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "info"))
 
       render_click(lv, "toggle_command_palette", %{})
       html = render_click(lv, "command_palette_search", %{"command_query" => "info"})
       assert is_binary(html)
     end
 
-    test "command_palette_navigate down moves selection", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+    test "command_palette_navigate down moves selection", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "info"))
 
       render_click(lv, "toggle_command_palette", %{})
       html = render_click(lv, "command_palette_navigate", %{"direction" => "down"})
       assert is_binary(html)
     end
 
-    test "command_palette_navigate up moves selection back", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+    test "command_palette_navigate up moves selection back", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "info"))
 
       render_click(lv, "toggle_command_palette", %{})
       html = render_click(lv, "command_palette_navigate", %{"direction" => "up"})
       assert is_binary(html)
     end
 
-    test "command_palette_exec navigates to given tab", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+    test "command_palette_exec navigates to given tab", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "info"))
 
       render_click(lv, "toggle_command_palette", %{})
       result = render_click(lv, "command_palette_exec", %{"event" => "switch_tab_run"})
@@ -209,10 +209,9 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLiveTest do
 
     test "command_palette_exec_first executes first matched command", %{
       conn: conn,
-      org: org,
       api: api
     } do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "info"))
 
       render_click(lv, "toggle_command_palette", %{})
       result = render_click(lv, "command_palette_exec_first", %{})
@@ -221,24 +220,24 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLiveTest do
   end
 
   describe "api info display" do
-    test "shows param_schema when present", %{conn: conn, org: org, api: api} do
+    test "shows param_schema when present", %{conn: conn, api: api} do
       {:ok, _} = Apis.update_api(api, %{param_schema: %{"type" => "object"}})
 
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+      {:ok, _lv, html} = live(conn, api_editor(api, "info"))
       assert html =~ "Param Schema" or html =~ "object"
     end
 
-    test "shows example_request when present", %{conn: conn, org: org, api: api} do
+    test "shows example_request when present", %{conn: conn, api: api} do
       {:ok, _} = Apis.update_api(api, %{example_request: %{"x" => 1}})
 
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+      {:ok, _lv, html} = live(conn, api_editor(api, "info"))
       assert html =~ "Example Request" or html =~ "x"
     end
 
-    test "shows example_response when present", %{conn: conn, org: org, api: api} do
+    test "shows example_response when present", %{conn: conn, api: api} do
       {:ok, _} = Apis.update_api(api, %{example_response: %{"result" => "ok"}})
 
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/info?org=#{org.id}")
+      {:ok, _lv, html} = live(conn, api_editor(api, "info"))
       assert html =~ "Example Response" or html =~ "result"
     end
   end

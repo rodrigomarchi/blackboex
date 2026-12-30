@@ -77,7 +77,7 @@ defmodule Blackboex.AgentConversations.SchemasTest do
           organization_id: uuid(),
           project_id: uuid(),
           user_id: 1,
-          run_type: "generation"
+          run_type: "generate"
         },
         extra
       )
@@ -108,8 +108,8 @@ defmodule Blackboex.AgentConversations.SchemasTest do
       assert errors_on(cs)[:subject_type]
     end
 
-    test "accepts every run_type in the superset" do
-      for rt <- ~w(generation edit test_only doc_only generate plan execute) do
+    test "accepts every run_type" do
+      for rt <- ~w(generate edit plan) do
         assert AgentRun.changeset(%AgentRun{}, run_attrs(%{run_type: rt})).valid?,
                "expected run_type #{rt} to be valid"
       end

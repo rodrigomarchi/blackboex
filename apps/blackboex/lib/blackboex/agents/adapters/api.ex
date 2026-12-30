@@ -87,7 +87,7 @@ defmodule Blackboex.Agents.Adapters.Api do
       |> Apis.get_tests_for_running()
       |> Enum.map(&%{path: &1.path, content: &1.content, file_type: "test"})
 
-    CodePipeline.run_multi_file_edit(
+    CodePipeline.run(
       api,
       run.trigger_message,
       current_files,
@@ -117,11 +117,11 @@ defmodule Blackboex.Agents.Adapters.Api do
 
     case load_subject(run) do
       nil -> {:error, :api_not_found}
-      %Api{} = api -> apply_for(run.run_type, api, run, result, status)
+      %Api{} = api -> propose(api, run, result, status)
     end
   end
 
-  defp apply_for(_run_type, api, run, result, status) do
+  defp propose(api, run, result, status) do
     files = files_from_result(result)
 
     if files == [] do

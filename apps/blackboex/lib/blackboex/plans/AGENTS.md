@@ -16,7 +16,6 @@ There is no project-level plan subject and no project-level agent/orchestrator.
 |--------|------|
 | `Blackboex.Plans` | Public facade. External callers use only this module. |
 | `Blackboex.Plans.Plans` | Sub-context for creation, approval, state transitions, and race translation. |
-| `Blackboex.Plans.PlanQueries` | Pure query builders: `for_project/2`, `active_for_subject/2`, `for_conversation/2`, `active_for_conversation/1`, `tasks_for_plan/1`. No `Repo.*`. |
 | `Blackboex.Plans.Plan` | Schema. Artifact subject (`subject_type` + one artifact FK + generated `subject_id`). Statuses: `"draft"`, `"approved"`, `"running"`, `"done"`, `"failed"`. |
 | `Blackboex.Plans.PlanTask` | Schema. Ordered review step with `title` and `acceptance_criteria`. Not dispatched individually. |
 

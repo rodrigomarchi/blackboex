@@ -15,8 +15,8 @@ defmodule BlackboexWeb.ApiLive.EditEventsTest do
   # --- Request Builder Events (Test Tab) ---
 
   describe "add_param" do
-    test "adds a parameter row", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "adds a parameter row", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
       render_click(lv, "switch_request_tab", %{"tab" => "params"})
 
       # Initially there are no params
@@ -26,8 +26,8 @@ defmodule BlackboexWeb.ApiLive.EditEventsTest do
       assert html =~ "remove_param"
     end
 
-    test "respects the 50 item limit", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "respects the 50 item limit", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
       render_click(lv, "switch_request_tab", %{"tab" => "params"})
 
       # Add 50 params to reach the limit
@@ -43,8 +43,8 @@ defmodule BlackboexWeb.ApiLive.EditEventsTest do
   end
 
   describe "remove_param" do
-    test "removes a parameter by id", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "removes a parameter by id", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
       render_click(lv, "switch_request_tab", %{"tab" => "params"})
 
       # Add two params
@@ -68,8 +68,8 @@ defmodule BlackboexWeb.ApiLive.EditEventsTest do
   end
 
   describe "add_header" do
-    test "adds a header row", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "adds a header row", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       # Switch to headers sub-tab
       render_click(lv, "switch_request_tab", %{"tab" => "headers"})
@@ -84,8 +84,8 @@ defmodule BlackboexWeb.ApiLive.EditEventsTest do
       assert new_count == initial_count + 1
     end
 
-    test "respects the 50 item limit", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "respects the 50 item limit", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
       render_click(lv, "switch_request_tab", %{"tab" => "headers"})
 
       # Already has 1 default header (Content-Type), so add 49 more to reach 50
@@ -101,8 +101,8 @@ defmodule BlackboexWeb.ApiLive.EditEventsTest do
   end
 
   describe "remove_header" do
-    test "removes a header by id", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "removes a header by id", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
       render_click(lv, "switch_request_tab", %{"tab" => "headers"})
 
       # Add a header (there's already 1 default Content-Type header)
@@ -126,8 +126,8 @@ defmodule BlackboexWeb.ApiLive.EditEventsTest do
   end
 
   describe "update_test_method" do
-    test "changes the HTTP method", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "changes the HTTP method", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       # Default method comes from api.method || "GET"
       html = render_click(lv, "update_test_method", %{"method" => "POST"})
@@ -135,8 +135,8 @@ defmodule BlackboexWeb.ApiLive.EditEventsTest do
       assert html =~ "POST"
     end
 
-    test "ignores invalid method", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "ignores invalid method", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       render_click(lv, "update_test_method", %{"method" => "HACK"})
       html = render(lv)
@@ -145,16 +145,16 @@ defmodule BlackboexWeb.ApiLive.EditEventsTest do
   end
 
   describe "update_test_body" do
-    test "invalid JSON shows error", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "invalid JSON shows error", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
       render_click(lv, "switch_request_tab", %{"tab" => "body"})
 
       html = render_click(lv, "update_test_body", %{"test_body_json" => "{invalid json"})
       assert html =~ "Invalid JSON"
     end
 
-    test "valid JSON clears error", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "valid JSON clears error", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
       render_click(lv, "switch_request_tab", %{"tab" => "body"})
 
       # First set invalid JSON
@@ -168,8 +168,8 @@ defmodule BlackboexWeb.ApiLive.EditEventsTest do
   # --- send_request ---
 
   describe "send_request" do
-    test "send_request sets loading state", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+    test "send_request sets loading state", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       # Send request (the API is not compiled, so it will return an error via async)
       html = render_click(lv, "send_request")
@@ -186,10 +186,9 @@ defmodule BlackboexWeb.ApiLive.EditEventsTest do
 
     test "send_request guard prevents concurrent requests", %{
       conn: conn,
-      org: org,
       api: api
     } do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/run?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       # First send sets test_loading: true
       render_click(lv, "send_request")

@@ -17,8 +17,6 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouter do
   alias BlackboexWeb.Plugs.DraftAccess
   alias BlackboexWeb.Plugs.RateLimiter
 
-  @doc_paths ~w(docs openapi.json openapi.yaml)
-
   @impl true
   @spec init(keyword()) :: keyword()
   def init(opts), do: opts
@@ -26,64 +24,32 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouter do
   @impl true
   @spec call(Plug.Conn.t(), keyword()) :: Plug.Conn.t()
   def call(conn, _opts) do
-    case conn.path_info do
-      [org_slug, project_slug, slug | rest]
-      when project_slug not in @doc_paths ->
-        dispatch(conn, org_slug, project_slug, slug, rest)
+    with [org_slug, project_slug, slug | rest] <- conn.path_info,
+         {:ok, module, metadata, api} <- resolve_api(conn, org_slug, project_slug, slug) do
+      respond(conn, module, metadata, api, rest)
+    else
+      {:error, :shutting_down} ->
+        send_json(conn, 503, %{error: "Service is shutting down"})
 
-      [org_slug, slug | rest] ->
-        dispatch_legacy(conn, org_slug, slug, rest)
+      {:error, :compilation_failed} ->
+        send_json(conn, 500, %{error: "The code of this API does not compile"})
 
-      _ ->
+      _not_found ->
         send_json(conn, 404, %{error: "API not found"})
     end
   end
 
-  # 3-part path: /api/:org_slug/:project_slug/:api_slug/*rest
-  # Falls back to legacy 2-part dispatch when the triple-key lookup fails,
-  # preserving backward compat for /api/:org/:api/:sub-path URLs.
-  defp dispatch(conn, org_slug, project_slug, slug, rest) do
-    case resolve_api(conn, [org_slug, project_slug, slug]) do
-      {:error, :not_found} ->
-        # project_slug may actually be the api_slug in the legacy 2-part format
-        dispatch_legacy(conn, org_slug, project_slug, [slug | rest])
+  defp respond(conn, _module, _metadata, api, ["docs"]),
+    do: ApiDocsPlug.serve_swagger_ui(conn, api)
 
-      result ->
-        respond(conn, result, org_slug, slug, rest)
-    end
-  end
+  defp respond(conn, _module, _metadata, api, ["openapi.json"]),
+    do: ApiDocsPlug.serve_spec_json(conn, api)
 
-  # Legacy 2-part path: /api/:org_slug/:api_slug/*rest (backward compat)
-  defp dispatch_legacy(conn, org_slug, slug, rest),
-    do: respond(conn, resolve_api(conn, [org_slug, slug]), org_slug, slug, rest)
+  defp respond(conn, _module, _metadata, api, ["openapi.yaml"]),
+    do: ApiDocsPlug.serve_spec_yaml(conn, api)
 
-  defp respond(conn, {:ok, _module, _metadata, api}, org_slug, slug, [doc_path])
-       when doc_path in @doc_paths,
-       do: serve_docs(conn, api, org_slug, slug, doc_path)
-
-  defp respond(conn, {:ok, module, metadata, api}, _org_slug, _slug, rest),
+  defp respond(conn, module, metadata, api, rest),
     do: run_pipeline(conn, module, metadata, api, rest)
-
-  defp respond(conn, {:error, :shutting_down}, _org_slug, _slug, _rest),
-    do: send_json(conn, 503, %{error: "Service is shutting down"})
-
-  defp respond(conn, {:error, :not_found}, _org_slug, _slug, _rest),
-    do: send_json(conn, 404, %{error: "API not found"})
-
-  defp respond(conn, {:error, :compilation_failed}, _org_slug, _slug, _rest),
-    do: send_json(conn, 500, %{error: "The code of this API does not compile"})
-
-  defp serve_docs(conn, api, org_slug, slug, "docs") do
-    ApiDocsPlug.serve_swagger_ui(conn, api, org_slug, slug)
-  end
-
-  defp serve_docs(conn, api, org_slug, slug, "openapi.json") do
-    ApiDocsPlug.serve_spec_json(conn, api, org_slug, slug)
-  end
-
-  defp serve_docs(conn, api, org_slug, slug, "openapi.yaml") do
-    ApiDocsPlug.serve_spec_yaml(conn, api, org_slug, slug)
-  end
 
   defp run_pipeline(conn, module, metadata, api, rest) do
     start_time = System.monotonic_time(:millisecond)
@@ -154,9 +120,8 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouter do
     send_json(conn, 401, %{error: "API key has expired"})
   end
 
-  # `path` is `[org_slug, project_slug, api_slug]`, or `[org_slug, api_slug]` in the legacy format
-  defp resolve_api(conn, path) do
-    with %{} = api <- Apis.get_callable_api_by_path(path),
+  defp resolve_api(conn, org_slug, project_slug, slug) do
+    with %{} = api <- Apis.get_callable_api_by_path(org_slug, project_slug, slug),
          true <- DraftAccess.allowed?(conn, api) do
       with {:ok, module, metadata} <- Invocation.load(api), do: {:ok, module, metadata, api}
     else

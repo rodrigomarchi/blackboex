@@ -29,7 +29,7 @@ defmodule BlackboexWeb.InterfaceLive.Index do
      |> assign(
        page_title: about.title,
        starters: Interfaces.starters(about.kind),
-       flows: Flows.list_for_project(scope.project.id, limit: 1000),
+       flows: Flows.list_for_project(scope.project.id),
        search: ""
      )
      |> load()}

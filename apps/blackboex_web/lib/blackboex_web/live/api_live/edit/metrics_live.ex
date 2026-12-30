@@ -12,7 +12,6 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLive do
 
   alias Blackboex.Apis.Analytics
   alias Blackboex.Apis.MetricRollup
-  alias BlackboexWeb.ApiLive.Edit.Helpers, as: EditHelpers
   alias BlackboexWeb.ApiLive.Edit.Shared
 
   @metric_periods %{"24h" => 1, "7d" => 7, "30d" => 30}
@@ -35,7 +34,7 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <.editor_shell {shared_shell_assigns(assigns)} active_tab="metrics">
+    <.editor_shell {Shared.shell_assigns(assigns)} active_tab="metrics">
       <.editor_tab_panel>
         <.section_heading level="h2" compact>
           Metrics
@@ -283,21 +282,5 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLive do
       diff < 86_400 -> "#{div(diff, 3600)}h ago"
       true -> "#{div(diff, 86_400)}d ago"
     end
-  end
-
-  defp shared_shell_assigns(assigns) do
-    assigns
-    |> Map.take([
-      :api,
-      :versions,
-      :selected_version,
-      :generation_status,
-      :validation_report,
-      :test_summary,
-      :command_palette_open,
-      :command_palette_query,
-      :command_palette_selected
-    ])
-    |> Map.put(:tab_paths, EditHelpers.edit_tab_paths(assigns))
   end
 end

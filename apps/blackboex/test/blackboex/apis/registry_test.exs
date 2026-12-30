@@ -191,19 +191,6 @@ defmodule Blackboex.Apis.RegistryTest do
     end
   end
 
-  describe "legacy ETS format compatibility" do
-    test "lookup returns default metadata when ETS entry has module-only format" do
-      api_id = Ecto.UUID.generate()
-      # Insert in legacy format (module atom without metadata wrapper)
-      :ets.insert(:api_registry, {api_id, LegacyMod})
-
-      assert {:ok, LegacyMod, metadata} = Registry.lookup(api_id)
-      assert metadata.requires_auth == true
-      assert metadata.visibility == "private"
-      assert metadata.api_id == api_id
-    end
-  end
-
   describe "register/3 — full metadata opts" do
     test "all metadata opts are stored and returned correctly" do
       api_id = Ecto.UUID.generate()
@@ -281,23 +268,6 @@ defmodule Blackboex.Apis.RegistryTest do
       Registry.shutdown()
 
       # Module should be purged after shutdown
-      refute Code.ensure_loaded?(module_name)
-    end
-
-    test "shutdown with legacy ETS format (module-only) unloads the module" do
-      module_name = :"Elixir.Blackboex.Test.DynLegacyUnload#{System.unique_integer([:positive])}"
-
-      {:module, ^module_name, _, _} =
-        Module.create(module_name, quote(do: def(answer, do: 99)), __ENV__)
-
-      assert Code.ensure_loaded?(module_name)
-
-      api_id = Ecto.UUID.generate()
-      # Insert in legacy format directly into ETS
-      :ets.insert(:api_registry, {api_id, module_name})
-
-      Registry.shutdown()
-
       refute Code.ensure_loaded?(module_name)
     end
 

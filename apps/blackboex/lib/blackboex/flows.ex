@@ -31,38 +31,20 @@ defmodule Blackboex.Flows do
     end
   end
 
-  @spec list_flows(Ecto.UUID.t()) :: [Flow.t()]
-  def list_flows(organization_id) do
-    organization_id |> FlowQueries.list_for_org() |> Repo.all()
-  end
-
-  @spec list_flows_for_project(Ecto.UUID.t()) :: [Flow.t()]
-  def list_flows_for_project(project_id) do
-    project_id |> FlowQueries.list_for_project() |> Repo.all()
-  end
-
-  @spec list_for_project(Ecto.UUID.t(), keyword()) :: [Flow.t()]
-  def list_for_project(project_id, opts \\ []) do
-    project_id |> FlowQueries.list_for_project_sorted(opts) |> Repo.all()
-  end
-
-  @spec list_flows(Ecto.UUID.t(), keyword()) :: [Flow.t()]
-  def list_flows(organization_id, opts) do
-    query = FlowQueries.list_for_org(organization_id)
-
-    query =
-      case Keyword.get(opts, :search) do
-        nil -> query
-        "" -> query
-        term -> FlowQueries.search(query, term)
-      end
-
-    Repo.all(query)
-  end
+  @doc "The flows of a project, by name."
+  @spec list_for_project(Ecto.UUID.t()) :: [Flow.t()]
+  def list_for_project(project_id),
+    do: project_id |> FlowQueries.list_for_project() |> Repo.all()
 
   @spec get_flow(Ecto.UUID.t(), Ecto.UUID.t()) :: Flow.t() | nil
   def get_flow(organization_id, flow_id) do
     organization_id |> FlowQueries.by_org_and_id(flow_id) |> Repo.one()
+  end
+
+  @doc "A flow of a project, or `nil`."
+  @spec get_project_flow(Ecto.UUID.t(), Ecto.UUID.t()) :: Flow.t() | nil
+  def get_project_flow(project_id, flow_id) do
+    project_id |> FlowQueries.by_project_and_id(flow_id) |> Repo.one()
   end
 
   @doc "`meta` describes the new version, when `attrs` has another definition."
@@ -137,25 +119,6 @@ defmodule Blackboex.Flows do
   @spec delete_flow(Flow.t()) :: {:ok, Flow.t()} | {:error, Ecto.Changeset.t()}
   def delete_flow(%Flow{} = flow) do
     Repo.delete(flow)
-  end
-
-  @doc """
-  Fetches a Flow by organization_id and flow_id. Returns `nil` when not found or
-  the flow does not belong to the given organization.
-  """
-  @spec get_for_org(Ecto.UUID.t(), Ecto.UUID.t()) :: Flow.t() | nil
-  def get_for_org(org_id, flow_id) do
-    org_id |> FlowQueries.by_org_and_id_only(flow_id) |> Repo.one()
-  end
-
-  @spec get_flow_by_slug(Ecto.UUID.t(), String.t()) :: Flow.t() | nil
-  def get_flow_by_slug(organization_id, slug) do
-    organization_id |> FlowQueries.by_org_and_slug(slug) |> Repo.one()
-  end
-
-  @spec get_flow_by_project_slug(Ecto.UUID.t(), String.t()) :: Flow.t() | nil
-  def get_flow_by_project_slug(project_id, slug) do
-    project_id |> FlowQueries.by_project_and_slug(slug) |> Repo.one()
   end
 
   @spec get_flow_by_public_ref(Ecto.UUID.t(), Ecto.UUID.t(), String.t()) :: Flow.t() | nil

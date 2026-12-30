@@ -44,8 +44,6 @@ Sub-contexts surfaced via `defdelegate`:
 | Flow — ElixirCode | `FlowExecutor` context → step bindings | `env` binding alongside `input`, `state` |
 | Flow — HttpRequest/etc. | `EnvResolver.resolve/2` (pre-parse) | `{{env.NAME}}` placeholder in strings |
 
-Flow placeholders also accept the legacy `{{secrets.NAME}}` syntax.
-
 ## Security
 
 - Plaintext values **never** appear in audit payloads (only `encrypted_value`).

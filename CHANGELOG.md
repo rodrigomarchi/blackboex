@@ -21,6 +21,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Starting a flow by its address needs the secret of the flow, sent or used to sign the request. The
   signatures of GitHub, Stripe, Shopify, Slack and Standard Webhooks work without any setting
 - Webhooks of flows have a limit of calls
+- The sidebar checks the role in the project of each item. Before, it used the role in the open project,
+  so a person could change things in a project they could only see, or see the names in a closed one
+- The dashboard of an organization counts and names only what is in the projects that the person can enter
+- A page can only be below a page of the same project
 - API responses are always JSON and cannot be read by a browser as a page of this site
 - Names in flows and in user code no longer create atoms, which could stop the server
 - `make lint` and `make ci` look for security problems (Sobelow) and duplicated code (ExDNA),
@@ -62,8 +66,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
-- `/api/:org/:api` works when two projects of the organization have an API with the same name:
-  the published one answers, and a draft can no longer take its place
+- The sidebar lists everything in a project, and not only the first 50 items, and updates when
+  something is renamed or deleted in its own screen
+- When the AI fixes the tests of an API, its changes to the code are no longer lost. A run that ends its
+  budget keeps what it did
 - An API that does not compile answers with a clear error
 - The names of the tests that users write no longer use up memory that the server never frees
 - A flow that waits for a webhook works when it runs in the background, and a repeated job no
@@ -91,6 +97,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Modals are exposed to assistive technology as dialogs
 
 ### Removed
+- The addresses that repeated others: `/apis`, `/flows` and `/api/:org/:api` without the project, and
+  `/settings` for the dashboards. `{{secrets.NAME}}` in flows is now only `{{env.NAME}}`
 - Admin panel at `/admin` and the Backpex dependency, with its JS/CSS bundles and `admin_changeset/3` functions
 - Unused `langchain` and `earmark` dependencies, and `salad_ui` (its helpers now live in `BlackboexWeb.ComponentHelpers`)
 - Plans, plan limits (including the hourly cap on AI generations) and the pricing section

@@ -5,7 +5,8 @@ defmodule BlackboexWeb.FlowLive.IndexTest do
 
   describe "unauthenticated" do
     test "redirects to login", %{conn: conn} do
-      assert {:error, {:redirect, %{to: "/users/log-in"}}} = live(conn, ~p"/flows")
+      assert {:error, {:redirect, %{to: "/users/log-in"}}} =
+               live(conn, "/orgs/any/projects/any/flows")
     end
   end
 
@@ -23,18 +24,18 @@ defmodule BlackboexWeb.FlowLive.IndexTest do
           user_id: user.id
         })
 
-      {:ok, _view, html} = live(conn, ~p"/flows")
+      {:ok, _view, html} = live(conn, home(conn, "/flows"))
       assert html =~ "My Test Flow"
       assert html =~ "draft"
     end
 
     test "shows empty state when no flows", %{conn: conn} do
-      {:ok, _view, html} = live(conn, ~p"/flows")
+      {:ok, _view, html} = live(conn, home(conn, "/flows"))
       assert html =~ "No flows"
     end
 
     test "has button to create new flow", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/flows")
+      {:ok, view, _html} = live(conn, home(conn, "/flows"))
       assert has_element?(view, "button[phx-click='open_create_modal']")
     end
 
@@ -50,7 +51,7 @@ defmodule BlackboexWeb.FlowLive.IndexTest do
           user_id: user.id
         })
 
-      {:ok, _view, html} = live(conn, ~p"/flows")
+      {:ok, _view, html} = live(conn, home(conn, "/flows"))
       assert html =~ "Processes incoming webhooks"
     end
 
@@ -65,7 +66,7 @@ defmodule BlackboexWeb.FlowLive.IndexTest do
           user_id: user.id
         })
 
-      {:ok, view, _html} = live(conn, ~p"/flows")
+      {:ok, view, _html} = live(conn, home(conn, "/flows"))
       assert render(view) =~ "Delete Me"
 
       # Delete is gated by a request_confirm modal in the UI. Fire the
@@ -77,7 +78,7 @@ defmodule BlackboexWeb.FlowLive.IndexTest do
     end
 
     test "create modal has template and blank tabs", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/flows")
+      {:ok, view, _html} = live(conn, home(conn, "/flows"))
 
       # Fire the open_create_modal event directly — the page has more than
       # one "Create Flow" button (header + empty state) so an element
@@ -90,7 +91,7 @@ defmodule BlackboexWeb.FlowLive.IndexTest do
     end
 
     test "template tab shows Hello World template", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/flows")
+      {:ok, view, _html} = live(conn, home(conn, "/flows"))
 
       view |> element("header button[phx-click='open_create_modal']") |> render_click()
       view |> element("button[phx-value-mode='template']") |> render_click()
@@ -101,7 +102,7 @@ defmodule BlackboexWeb.FlowLive.IndexTest do
     end
 
     test "creating from template creates flow with definition", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/flows")
+      {:ok, view, _html} = live(conn, home(conn, "/flows"))
 
       view |> element("header button[phx-click='open_create_modal']") |> render_click()
       view |> element("button[phx-value-mode='template']") |> render_click()
@@ -135,7 +136,7 @@ defmodule BlackboexWeb.FlowLive.IndexTest do
           user_id: user.id
         })
 
-      {:ok, view, _html} = live(conn, ~p"/flows")
+      {:ok, view, _html} = live(conn, home(conn, "/flows"))
       assert render(view) =~ "Payment Flow"
       assert render(view) =~ "Auth Flow"
 
@@ -143,8 +144,8 @@ defmodule BlackboexWeb.FlowLive.IndexTest do
       |> form("form", %{search: "Payment"})
       |> render_change()
 
-      assert render(view) =~ "Payment Flow"
-      refute render(view) =~ "Auth Flow"
+      assert_has(view, "#flows", "Payment Flow")
+      refute_has(view, "#flows", "Auth Flow")
     end
   end
 end

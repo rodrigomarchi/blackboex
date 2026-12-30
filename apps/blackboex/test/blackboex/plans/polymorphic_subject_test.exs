@@ -40,7 +40,7 @@ defmodule Blackboex.Plans.PolymorphicSubjectTest do
 
         assert plan.subject_type == type
         assert plan.subject_id == artifact.id
-        assert [%PlanTask{title: "Add validation"}] = Plans.list_tasks(plan)
+        assert [%PlanTask{title: "Add validation"}] = Repo.preload(plan, :tasks).tasks
       end
     end
   end

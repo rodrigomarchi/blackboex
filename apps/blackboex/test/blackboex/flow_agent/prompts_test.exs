@@ -157,7 +157,7 @@ defmodule Blackboex.FlowAgent.PromptsTest do
 
       for [raw_json] <- blocks do
         fenced = "~~~json\n#{raw_json}\n~~~"
-        assert {:ok, definition} = DefinitionParser.extract_definition(fenced)
+        assert {:edit, definition, _summary} = DefinitionParser.classify(fenced)
 
         assert :ok = BlackboexFlow.validate(definition),
                "Example failed BlackboexFlow.validate: #{inspect(definition, limit: :infinity)}"

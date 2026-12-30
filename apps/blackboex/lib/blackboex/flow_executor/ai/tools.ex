@@ -111,15 +111,12 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
   # ── Private ──────────────────────────────────────────────────
 
   defp find(%{"type" => "api", "id" => id}, context),
-    do: in_project(Apis.get_api(context.organization_id, id), context)
+    do: Apis.get_project_api(context.project_id, id)
 
   defp find(%{"type" => "flow", "id" => id}, context),
-    do: in_project(Flows.get_flow(context.organization_id, id), context)
+    do: Flows.get_project_flow(context.project_id, id)
 
   defp find(%{"type" => "table", "id" => id}, context), do: Tables.get(context.project_id, id)
-
-  defp in_project(%{project_id: id} = target, %{project_id: id}), do: target
-  defp in_project(_missing_or_other, _context), do: nil
 
   defp tool(%{"type" => type} = spec, target) do
     slug = String.replace(target.slug, ~r/[^a-zA-Z0-9_]/, "_")

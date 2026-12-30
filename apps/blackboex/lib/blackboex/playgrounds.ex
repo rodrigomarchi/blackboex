@@ -29,29 +29,10 @@ defmodule Blackboex.Playgrounds do
     end
   end
 
-  @spec list_playgrounds(Ecto.UUID.t()) :: [Playground.t()]
-  def list_playgrounds(project_id) do
-    project_id |> PlaygroundQueries.list_for_project() |> Repo.all()
-  end
-
-  @spec list_for_project(Ecto.UUID.t(), keyword()) :: [Playground.t()]
-  def list_for_project(project_id, opts \\ []) do
-    project_id |> PlaygroundQueries.list_for_project_sorted(opts) |> Repo.all()
-  end
-
-  @spec list_playgrounds(Ecto.UUID.t(), keyword()) :: [Playground.t()]
-  def list_playgrounds(project_id, opts) do
-    query = PlaygroundQueries.list_for_project(project_id)
-
-    query =
-      case Keyword.get(opts, :search) do
-        nil -> query
-        "" -> query
-        term -> PlaygroundQueries.search(query, term)
-      end
-
-    Repo.all(query)
-  end
+  @doc "The playgrounds of a project, by name."
+  @spec list_for_project(Ecto.UUID.t()) :: [Playground.t()]
+  def list_for_project(project_id),
+    do: project_id |> PlaygroundQueries.list_for_project() |> Repo.all()
 
   @spec get_playground(Ecto.UUID.t(), Ecto.UUID.t()) :: Playground.t() | nil
   def get_playground(project_id, playground_id) do
@@ -107,26 +88,6 @@ defmodule Blackboex.Playgrounds do
   end
 
   # ── Execution ──────────────────────────────────────────────
-
-  @spec execute_code(Playground.t(), String.t()) ::
-          {:ok, Playground.t()} | {:error, String.t()}
-  def execute_code(%Playground{} = playground, source_code) do
-    case Executor.execute(source_code, playground.user_id, playground.project_id) do
-      {:ok, output} ->
-        {:ok, _updated} =
-          playground
-          |> Playground.update_changeset(%{code: source_code, last_output: output})
-          |> Repo.update()
-
-      {:error, reason} ->
-        _save_result =
-          playground
-          |> Playground.update_changeset(%{code: source_code, last_output: "Error: #{reason}"})
-          |> Repo.update()
-
-        {:error, reason}
-    end
-  end
 
   @doc "Executes code in the sandbox without persisting results."
   @spec execute_code_raw(Playground.t(), String.t()) ::

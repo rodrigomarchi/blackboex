@@ -82,17 +82,6 @@ defmodule Blackboex.AgentConversations.AgentConversationQueries do
     )
   end
 
-  @spec recent_events_for_subject(atom(), Ecto.UUID.t(), pos_integer()) :: Ecto.Query.t()
-  def recent_events_for_subject(subject_type, subject_id, limit) do
-    from(e in AgentEvent,
-      join: r in AgentRun,
-      on: e.run_id == r.id,
-      where: r.subject_type == ^subject_type and r.subject_id == ^subject_id,
-      order_by: [asc: r.inserted_at, asc: e.sequence],
-      limit: ^limit
-    )
-  end
-
   @spec event_count(Ecto.UUID.t()) :: Ecto.Query.t()
   def event_count(run_id) do
     from(e in AgentEvent, where: e.run_id == ^run_id, select: count(e.id))

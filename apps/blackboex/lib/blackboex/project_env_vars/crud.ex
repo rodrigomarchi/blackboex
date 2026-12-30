@@ -18,21 +18,6 @@ defmodule Blackboex.ProjectEnvVars.Crud do
     project_id |> ProjectEnvVarQueries.by_project_and_name(name) |> Repo.one()
   end
 
-  @doc """
-  Returns the decrypted plaintext value for a env var by name.
-
-  **Do not expose the return value to end users** — intended for the
-  execution engines (API sandbox, Flow runtime, Playground eval).
-  """
-  @spec get_env_value(Ecto.UUID.t(), String.t()) ::
-          {:ok, String.t()} | {:error, :not_found}
-  def get_env_value(project_id, name) do
-    case get_env_var(project_id, name) do
-      nil -> {:error, :not_found}
-      env_var -> {:ok, env_var.encrypted_value}
-    end
-  end
-
   @doc "Creates an env var."
   @spec create(map()) :: {:ok, ProjectEnvVar.t()} | {:error, Ecto.Changeset.t()}
   def create(attrs) do

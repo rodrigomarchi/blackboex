@@ -8,27 +8,25 @@ defmodule BlackboexWeb.Components.Editor.ChatPanelHelpers do
   @spec tool_icon(String.t()) :: String.t()
   def tool_icon("generate_code"), do: "hero-sparkles"
   def tool_icon("compile_code"), do: "hero-cog-6-tooth"
-  def tool_icon("format_code"), do: "hero-paint-brush"
+  def tool_icon("plan_files"), do: "hero-map"
+  def tool_icon("generate_helpers"), do: "hero-squares-plus"
   def tool_icon("lint_code"), do: "hero-magnifying-glass"
   def tool_icon("generate_tests"), do: "hero-beaker"
   def tool_icon("run_tests"), do: "hero-play"
   def tool_icon("submit_code"), do: "hero-check-circle"
   def tool_icon("generate_docs"), do: "hero-document-text"
-  def tool_icon("read_source"), do: "hero-document-text"
-  def tool_icon("edit_source"), do: "hero-pencil-square"
   def tool_icon(_), do: "hero-wrench"
 
   @spec format_tool_display_name(String.t()) :: String.t()
   def format_tool_display_name("generate_code"), do: "Generate Code"
   def format_tool_display_name("compile_code"), do: "Compile"
-  def format_tool_display_name("format_code"), do: "Format"
+  def format_tool_display_name("plan_files"), do: "Plan Files"
+  def format_tool_display_name("generate_helpers"), do: "Generate Helpers"
   def format_tool_display_name("lint_code"), do: "Lint"
   def format_tool_display_name("generate_tests"), do: "Generate Tests"
   def format_tool_display_name("run_tests"), do: "Run Tests"
   def format_tool_display_name("submit_code"), do: "Submit"
   def format_tool_display_name("generate_docs"), do: "Generate Docs"
-  def format_tool_display_name("read_source"), do: "Read Source"
-  def format_tool_display_name("edit_source"), do: "Edit Source"
   def format_tool_display_name(name), do: name
 
   @spec step_node_class(map() | nil) :: String.t()
@@ -40,9 +38,8 @@ defmodule BlackboexWeb.Components.Editor.ChatPanelHelpers do
   @spec compact_summary(String.t(), map() | nil) :: String.t() | nil
   def compact_summary(tool, nil) when tool in ~w(run_tests lint_code), do: nil
 
-  def compact_summary("lint_code", %{success: true, content: content}) do
-    if String.contains?(content, "No issues"), do: nil, else: parse_lint_count(content)
-  end
+  def compact_summary("lint_code", %{success: true, content: content}),
+    do: parse_lint_count(content)
 
   def compact_summary("run_tests", %{content: content}) do
     parse_test_count(content)
@@ -114,33 +111,17 @@ defmodule BlackboexWeb.Components.Editor.ChatPanelHelpers do
   def run_type_icon(type) when is_atom(type) and not is_nil(type),
     do: run_type_icon(Atom.to_string(type))
 
-  def run_type_icon("generation"), do: "hero-bolt"
   def run_type_icon("generate"), do: "hero-bolt"
   def run_type_icon("edit"), do: "hero-pencil-square"
-  def run_type_icon("test_only"), do: "hero-beaker"
-  def run_type_icon("doc_only"), do: "hero-document-text"
   def run_type_icon(_), do: "hero-bolt"
 
   @spec run_type_label(String.t() | atom()) :: String.t()
   def run_type_label(type) when is_atom(type) and not is_nil(type),
     do: run_type_label(Atom.to_string(type))
 
-  def run_type_label("generation"), do: "Generation"
   def run_type_label("generate"), do: "Generation"
   def run_type_label("edit"), do: "Edit"
-  def run_type_label("test_only"), do: "Test Only"
-  def run_type_label("doc_only"), do: "Docs Only"
   def run_type_label(_), do: "Run"
-
-  @spec diff_line_class(atom()) :: String.t()
-  def diff_line_class(:ins), do: "bg-success/10 text-success-foreground"
-  def diff_line_class(:del), do: "bg-destructive/10 text-destructive"
-  def diff_line_class(:eq), do: ""
-
-  @spec diff_prefix(atom()) :: String.t()
-  def diff_prefix(:ins), do: "+"
-  def diff_prefix(:del), do: "-"
-  def diff_prefix(:eq), do: " "
 
   @spec format_diff_summary(list()) :: String.t()
   def format_diff_summary(diff), do: DiffEngine.format_diff_summary(diff)

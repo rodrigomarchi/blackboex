@@ -8,6 +8,7 @@ defmodule BlackboexWeb.Components.Editor.Toolbar do
   import BlackboexWeb.Components.Badge
 
   attr :api, :map, required: true
+  attr :back_path, :string, required: true
   attr :selected_version, :map, default: nil
   attr :generation_status, :string, default: nil
 
@@ -16,7 +17,7 @@ defmodule BlackboexWeb.Components.Editor.Toolbar do
     ~H"""
     <header class="flex h-12 shrink-0 items-center border-b bg-card px-4 gap-3">
       <.link
-        navigate={~p"/apis"}
+        navigate={@back_path}
         class="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-accent"
         title="Back to APIs"
       >

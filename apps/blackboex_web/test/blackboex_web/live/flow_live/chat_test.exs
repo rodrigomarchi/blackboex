@@ -62,7 +62,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
 
   describe "plan-first mode" do
     defp open_flow_chat(conn, flow) do
-      {:ok, view, _} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _} = live(conn, flow_editor(flow))
       view |> element("button", "Agent") |> render_click()
       view
     end
@@ -154,14 +154,14 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
   describe "mount" do
     test "chat is closed by default", %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       refute has_element?(view, "#flow-chat-timeline")
     end
 
     test "'Agent' button is visible in header", %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
-      {:ok, _view, html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, _view, html} = live(conn, flow_editor(flow))
 
       assert html =~ "Agent"
     end
@@ -170,7 +170,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
   describe "toggle_chat" do
     test "clicking 'Agent' button opens the chat drawer", %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       view |> element("button", "Agent") |> render_click()
 
@@ -179,7 +179,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
 
     test "clicking 'Agent' twice closes the chat drawer", %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       view |> element("button", "Agent") |> render_click()
       assert has_element?(view, "#flow-chat-timeline")
@@ -192,7 +192,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
   describe "send_chat" do
     test "empty message is a noop (no Oban job enqueued)", %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
       view |> element("button", "Agent") |> render_click()
 
       view
@@ -205,7 +205,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
     test "valid message enqueues the unified KickoffWorker and shows loading",
          %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
       view |> element("button", "Agent") |> render_click()
 
       html =
@@ -228,7 +228,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
 
     test "second concurrent message shows busy error", %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
       view |> element("button", "Agent") |> render_click()
 
       scope = %{user: %{id: user.id}, organization: %{id: flow.organization_id}}
@@ -247,7 +247,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
     test "{:agent_run_started} sets chat_loading",
          %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       run_id = Ecto.UUID.generate()
 
@@ -265,7 +265,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
     test "{:agent_delta, kind: :explain} streams markdown into the panel",
          %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       run_id = Ecto.UUID.generate()
 
@@ -294,7 +294,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
     test "{:agent_delta, kind: :definition} appends to the stream view",
          %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       run_id = Ecto.UUID.generate()
 
@@ -320,7 +320,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
     test "{:agent_run_completed, kind: :explain} appends assistant message, NO canvas reload",
          %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
       view |> element("button", "Agent") |> render_click()
 
       # Simulate a user having sent a message that's currently loading.
@@ -355,7 +355,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
     test "{:agent_run_completed, kind: :edit} updates flow and pushes reload",
          %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       run_id = Ecto.UUID.generate()
 
@@ -388,7 +388,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
 
     test "{:agent_run_failed} shows system message", %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       run_id = Ecto.UUID.generate()
 
@@ -417,7 +417,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
       {_conv, run} = seed_active_run(flow, user, %{trigger_message: "cancel me"})
       {:ok, _} = AgentConversations.mark_run_running(run)
 
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       send(view.pid, {:agent_run_started, %{run_id: run.id, run_type: :edit}})
 
@@ -438,7 +438,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
   describe "llm_not_configured banner" do
     test "shows banner in drawer when project has no LLM provider", %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       view |> element("button", "Agent") |> render_click()
 
@@ -452,7 +452,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
         project: Blackboex.Repo.get!(Blackboex.Projects.Project, flow.project_id)
       })
 
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
       view |> element("button", "Agent") |> render_click()
 
       refute_has(view, ~s([data-role="llm-not-configured-banner"]))
@@ -466,7 +466,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
       {:ok, _} = AgentConversations.append_event(run, %{event_type: :user_message, content: "oi"})
       {:ok, _} = AgentConversations.complete_run(run, %{})
 
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
       view |> element("button", "Agent") |> render_click()
       assert render(view) =~ "oi"
 

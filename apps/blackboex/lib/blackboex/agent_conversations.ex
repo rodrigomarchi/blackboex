@@ -246,12 +246,6 @@ defmodule Blackboex.AgentConversations do
   defp apply_plan_transition(plan, :done), do: Plans.mark_plan_done(plan)
   defp apply_plan_transition(plan, {:failed, reason}), do: Plans.mark_plan_failed(plan, reason)
 
-  @spec update_run_metrics(AgentRun.t(), map()) ::
-          {:ok, AgentRun.t()} | {:error, Ecto.Changeset.t()}
-  def update_run_metrics(run, attrs) do
-    run |> AgentRun.metrics_changeset(attrs) |> Repo.update()
-  end
-
   @spec touch_run(Ecto.UUID.t()) :: :ok
   def touch_run(run_id) do
     run_id |> Q.touch_run() |> Repo.update_all(set: [updated_at: DateTime.utc_now()])
@@ -321,29 +315,10 @@ defmodule Blackboex.AgentConversations do
     end
   end
 
-  @spec next_sequence(Ecto.UUID.t()) :: non_neg_integer()
-  def next_sequence(run_id) do
-    event_count = locked_event_count(run_id)
-
-    case Repo.get(AgentRun, run_id) do
-      %AgentRun{event_count: run_event_count} when is_integer(run_event_count) ->
-        max(run_event_count, event_count)
-
-      _other ->
-        event_count
-    end
-  end
-
   @spec list_events(Ecto.UUID.t(), keyword()) :: [AgentEvent.t()]
   def list_events(run_id, opts \\ []) do
     limit = Keyword.get(opts, :limit, 1000)
     run_id |> Q.events_for_run(limit) |> Repo.all()
-  end
-
-  @spec list_recent_events_for_subject(subject_ref(), keyword()) :: [AgentEvent.t()]
-  def list_recent_events_for_subject(%{type: type, id: id}, opts \\ []) do
-    limit = Keyword.get(opts, :limit, 200)
-    type |> Q.recent_events_for_subject(id, limit) |> Repo.all()
   end
 
   @spec list_active_conversation_events(subject_ref(), keyword()) :: [AgentEvent.t()]

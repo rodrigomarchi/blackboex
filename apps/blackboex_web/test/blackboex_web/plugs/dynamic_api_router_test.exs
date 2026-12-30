@@ -15,8 +15,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
 
     user = user_fixture()
 
-    {:ok, %{organization: org}} =
-      Blackboex.Organizations.create_organization(user, %{name: "Test Org", slug: "testorg"})
+    org = org_at_fixture(user, "testorg")
 
     %{conn: log_in_user(conn, user), user: user, org: org}
   end
@@ -58,20 +57,20 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
     {api, module}
   end
 
-  describe "requests to /api/:username/:slug" do
+  describe "requests to /api/:org/:project/:slug" do
     test "returns 200 for compiled API", %{conn: conn, org: org, user: user} do
       create_and_compile_api(org, user)
 
       conn =
         conn
         |> put_req_header("content-type", "application/json")
-        |> post("/api/testorg/calculator", Jason.encode!(%{"a" => 1, "b" => 2}))
+        |> post("/api/testorg/default/calculator", Jason.encode!(%{"a" => 1, "b" => 2}))
 
       assert json_response(conn, 200) == %{"result" => 3}
     end
 
     test "returns 404 for nonexistent API", %{conn: conn} do
-      conn = get(conn, "/api/nobody/nothing")
+      conn = get(conn, "/api/nobody/none/nothing")
 
       assert json_response(conn, 404) == %{"error" => "API not found"}
     end
@@ -90,7 +89,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       # Draft APIs are NOT registered in Registry
       assert api.status == "draft"
 
-      conn = get(conn, "/api/testorg/draft-api")
+      conn = get(conn, "/api/testorg/default/draft-api")
       assert json_response(conn, 404) == %{"error" => "API not found"}
     end
 
@@ -100,7 +99,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       conn =
         conn
         |> put_req_header("content-type", "application/json")
-        |> post("/api/testorg/calculator", Jason.encode!(%{"a" => 5, "b" => 10}))
+        |> post("/api/testorg/default/calculator", Jason.encode!(%{"a" => 5, "b" => 10}))
 
       response = json_response(conn, 200)
       assert is_map(response)
@@ -121,7 +120,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       conn =
         conn
         |> put_req_header("content-type", "application/json")
-        |> post("/api/testorg/error-api", Jason.encode!(%{}))
+        |> post("/api/testorg/default/error-api", Jason.encode!(%{}))
 
       response = json_response(conn, 500)
       assert response["error"] =~ "execution" or response["error"] =~ "handler error"
@@ -132,7 +131,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       assert json_response(conn, 404) == %{"error" => "API not found"}
     end
 
-    test "returns 404 for /api/username with only one segment", %{conn: conn} do
+    test "returns 404 without the project", %{conn: conn} do
       conn = get(conn, "/api/testorg")
       assert json_response(conn, 404) == %{"error" => "API not found"}
     end
@@ -152,7 +151,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
         """
       })
 
-      conn = get(conn, "/api/testorg/crud-api/some-item-id")
+      conn = get(conn, "/api/testorg/default/crud-api/some-item-id")
       assert json_response(conn, 200)["id"] == "some-item-id"
     end
 
@@ -168,18 +167,18 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       assert_raise Plug.Parsers.ParseError, fn ->
         conn
         |> put_req_header("content-type", "application/json")
-        |> post("/api/testorg/calculator", "not valid json{{{")
+        |> post("/api/testorg/default/calculator", "not valid json{{{")
       end
     end
 
-    test "GET /api/:username/:slug returns info for computation API", %{
+    test "GET /api/:org/:project/:slug returns info for computation API", %{
       conn: conn,
       org: org,
       user: user
     } do
       create_and_compile_api(org, user)
 
-      conn = get(conn, "/api/testorg/calculator")
+      conn = get(conn, "/api/testorg/default/calculator")
 
       assert json_response(conn, 200) == %{"status" => "ok", "type" => "computation"}
     end
@@ -198,7 +197,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
         :persistent_term.put(:api_registry_shutting_down, false)
       end)
 
-      conn = get(conn, "/api/testorg/calculator")
+      conn = get(conn, "/api/testorg/default/calculator")
       assert json_response(conn, 503) == %{"error" => "Service is shutting down"}
 
       # Restore immediately for remaining tests in this run
@@ -216,21 +215,21 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
 
     test "does not exist for who is not logged in" do
       for path <- ["", "/docs", "/openapi.json", "/openapi.yaml"] do
-        conn = get(build_conn(), "/api/testorg/calculator" <> path)
+        conn = get(build_conn(), "/api/testorg/default/calculator" <> path)
         assert json_response(conn, 404) == %{"error" => "API not found"}
       end
     end
 
     test "does not exist for users of other organizations" do
       {other_user, _org} = user_and_org_fixture()
-      conn = build_conn() |> log_in_user(other_user) |> get("/api/testorg/calculator")
+      conn = build_conn() |> log_in_user(other_user) |> get("/api/testorg/default/calculator")
       assert json_response(conn, 404)
     end
 
     test "answers to a member only with access to the project", %{org: org, api: api} do
       member = user_fixture()
       org_member_fixture(%{org: org, user: member, role: :member})
-      path = "/api/testorg/calculator"
+      path = "/api/testorg/default/calculator"
       assert build_conn() |> log_in_user(member) |> get(path) |> json_response(404)
 
       project = Blackboex.Projects.get_project(org.id, api.project_id)
@@ -240,7 +239,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
 
     test "answers to everyone once it is published", %{api: api} do
       {:ok, _api} = Apis.update_api(api, %{status: "published", requires_auth: false})
-      assert build_conn() |> get("/api/testorg/calculator") |> json_response(200)
+      assert build_conn() |> get("/api/testorg/default/calculator") |> json_response(200)
     end
   end
 
@@ -250,7 +249,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       # Ensure API has some documentation
       Apis.update_api(api, %{documentation_md: "# Calculator\nAdds numbers."})
 
-      conn = get(conn, "/api/testorg/calculator/docs")
+      conn = get(conn, "/api/testorg/default/calculator/docs")
 
       # Swagger UI returns HTML
       assert conn.status == 200
@@ -264,7 +263,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
     } do
       create_and_compile_api(org, user)
 
-      conn = get(conn, "/api/testorg/calculator/openapi.json")
+      conn = get(conn, "/api/testorg/default/calculator/openapi.json")
 
       assert conn.status == 200
       assert get_resp_header(conn, "content-type") |> hd() =~ "application/json"
@@ -277,7 +276,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
     } do
       create_and_compile_api(org, user)
 
-      conn = get(conn, "/api/testorg/calculator/openapi.yaml")
+      conn = get(conn, "/api/testorg/default/calculator/openapi.yaml")
 
       assert conn.status == 200
     end
@@ -304,7 +303,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       conn =
         conn
         |> put_req_header("content-type", "application/json")
-        |> post("/api/testorg/nil-api", Jason.encode!(%{}))
+        |> post("/api/testorg/default/nil-api", Jason.encode!(%{}))
 
       # Should get a response (either 200 with nil-ish body or 500)
       assert conn.status in [200, 500]
@@ -328,7 +327,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       conn =
         conn
         |> put_req_header("content-type", "application/json")
-        |> post("/api/testorg/status-map-api", Jason.encode!(%{}))
+        |> post("/api/testorg/default/status-map-api", Jason.encode!(%{}))
 
       # Module builder hardcodes HTTP 200 — handler's :status key is just data
       response = json_response(conn, 200)
@@ -342,19 +341,19 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       conn =
         conn
         |> put_req_header("content-type", "application/json")
-        |> post("/api/testorg/calculator", Jason.encode!(%{}))
+        |> post("/api/testorg/default/calculator", Jason.encode!(%{}))
 
       # Empty params: a and b default to 0
       assert json_response(conn, 200) == %{"result" => 0}
     end
 
     test "returns 404 for nonexistent org slug", %{conn: conn} do
-      conn = get(conn, "/api/nonexistent-org/some-api")
+      conn = get(conn, "/api/nonexistent-org/default/some-api")
       assert json_response(conn, 404) == %{"error" => "API not found"}
     end
 
     test "returns 404 for valid org but nonexistent slug", %{conn: conn, org: _org} do
-      conn = get(conn, "/api/testorg/nonexistent-api")
+      conn = get(conn, "/api/testorg/default/nonexistent-api")
       assert json_response(conn, 404) == %{"error" => "API not found"}
     end
   end
@@ -390,7 +389,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       conn =
         conn
         |> put_req_header("content-type", "application/json")
-        |> post("/api/testorg/unregistered-api", Jason.encode!(%{}))
+        |> post("/api/testorg/default/unregistered-api", Jason.encode!(%{}))
 
       assert json_response(conn, 200) == %{"hello" => "world"}
     end
@@ -407,11 +406,11 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
 
       # Exhaust the draft IP limit (20 req/min)
       for _ <- 1..20 do
-        get(%{conn | remote_ip: ip}, "/api/testorg/calculator")
+        get(%{conn | remote_ip: ip}, "/api/testorg/default/calculator")
       end
 
       conn = %{conn | remote_ip: ip}
-      conn = get(conn, "/api/testorg/calculator")
+      conn = get(conn, "/api/testorg/default/calculator")
 
       assert conn.status == 429
       response = json_response(conn, 429)
@@ -427,11 +426,11 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
 
       # Exhaust draft limit
       for _ <- 1..20 do
-        get(%{conn | remote_ip: ip}, "/api/testorg/calculator")
+        get(%{conn | remote_ip: ip}, "/api/testorg/default/calculator")
       end
 
       conn = %{conn | remote_ip: ip}
-      conn = get(conn, "/api/testorg/calculator")
+      conn = get(conn, "/api/testorg/default/calculator")
 
       # Status may be 429 if limit still active
       if conn.status == 429 do
@@ -489,7 +488,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
     } do
       create_published_api(org, user)
 
-      conn = get(conn, "/api/testorg/published-api")
+      conn = get(conn, "/api/testorg/default/published-api")
 
       assert conn.status == 401
       response = json_response(conn, 401)
@@ -507,7 +506,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       conn =
         conn
         |> put_req_header("authorization", "Bearer bb_live_invalidkeyxxxxxxxxxxxxxxxxxxxx")
-        |> get("/api/testorg/published-api")
+        |> get("/api/testorg/default/published-api")
 
       assert conn.status == 401
       assert json_response(conn, 401)["error"] == "Invalid API key"
@@ -524,7 +523,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
         conn
         |> put_req_header("content-type", "application/json")
         |> put_req_header("authorization", "Bearer #{plain_key}")
-        |> post("/api/testorg/limited", Jason.encode!(%{"a" => 1, "b" => 2}))
+        |> post("/api/testorg/default/limited", Jason.encode!(%{"a" => 1, "b" => 2}))
       end
 
       assert json_response(call.(), 200)
@@ -546,7 +545,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
         conn
         |> put_req_header("authorization", "Bearer #{plain_key}")
         |> put_req_header("content-type", "application/json")
-        |> post("/api/testorg/published-api", Jason.encode!(%{}))
+        |> post("/api/testorg/default/published-api", Jason.encode!(%{}))
 
       assert json_response(conn, 200) == %{"result" => "published"}
     end
@@ -562,7 +561,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       conn =
         conn
         |> put_req_header("authorization", "Bearer #{plain_key}")
-        |> get("/api/testorg/published-api")
+        |> get("/api/testorg/default/published-api")
 
       assert conn.status == 401
       assert json_response(conn, 401)["error"] == "API key has been revoked"
@@ -582,7 +581,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       conn =
         conn
         |> put_req_header("authorization", "Bearer #{plain_key}")
-        |> get("/api/testorg/published-api")
+        |> get("/api/testorg/default/published-api")
 
       assert conn.status == 401
       assert json_response(conn, 401)["error"] == "API key has expired"
@@ -602,7 +601,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       conn =
         conn
         |> put_req_header("content-type", "application/json")
-        |> post("/api/testorg/public-api", Jason.encode!(%{}))
+        |> post("/api/testorg/default/public-api", Jason.encode!(%{}))
 
       assert json_response(conn, 200) == %{"result" => "published"}
     end
@@ -615,14 +614,14 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
         conn
         |> put_req_header("x-api-key", plain_key)
         |> put_req_header("content-type", "application/json")
-        |> post("/api/testorg/published-api", Jason.encode!(%{}))
+        |> post("/api/testorg/default/published-api", Jason.encode!(%{}))
 
       assert json_response(conn, 200) == %{"result" => "published"}
     end
   end
 
   describe "accepted API artifact proposal runtime promotion" do
-    test "updates the registered published API runtime for legacy and project routes", %{
+    test "updates the registered published API runtime", %{
       conn: conn,
       org: org,
       user: user
@@ -656,20 +655,15 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
           ]
         })
 
-      assert invoke_api(conn, "/api/#{org.slug}/#{api.slug}") == %{"version" => 1}
+      assert invoke_api(conn, api_call(api)) == %{"version" => 1}
 
       assert {:ok, %{proposal: %{status: "accepted"}}} =
                ArtifactProposals.accept_proposal(org.id, proposal.id, %{user_id: user.id})
 
       assert Blackboex.Repo.reload!(api).status == "published"
-      assert invoke_api(build_conn(), "/api/#{org.slug}/#{api.slug}") == %{"version" => 2}
+      assert invoke_api(build_conn(), api_call(api)) == %{"version" => 2}
 
-      project = Blackboex.Projects.get_default_project(org.id)
       assert {:ok, _module, _metadata} = Registry.lookup(api.id)
-
-      assert invoke_api(build_conn(), "/api/#{org.slug}/#{project.slug}/#{api.slug}") == %{
-               "version" => 2
-             }
     end
 
     test "compile failure leaves files proposal versions and runtime unchanged", %{
@@ -707,7 +701,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
           ]
         })
 
-      assert invoke_api(conn, "/api/#{org.slug}/#{api.slug}") == %{"version" => 1}
+      assert invoke_api(conn, api_call(api)) == %{"version" => 1}
 
       assert {:error, :compilation_failed} =
                ArtifactProposals.accept_proposal(org.id, proposal.id, %{user_id: user.id})
@@ -716,7 +710,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       assert Apis.list_versions(api.id) == []
       assert ArtifactProposals.get_proposal(org.id, proposal.id).status == "pending"
       assert Blackboex.Repo.reload!(api).status == "published"
-      assert invoke_api(build_conn(), "/api/#{org.slug}/#{api.slug}") == %{"version" => 1}
+      assert invoke_api(build_conn(), api_call(api)) == %{"version" => 1}
     end
   end
 
@@ -748,7 +742,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       conn =
         conn
         |> put_req_header("content-type", "application/json")
-        |> post("/api/testorg/exception-api", Jason.encode!(%{}))
+        |> post("/api/testorg/default/exception-api", Jason.encode!(%{}))
 
       assert conn.status == 500
       response = json_response(conn, 500)
@@ -774,7 +768,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       conn =
         conn
         |> put_req_header("content-type", "application/json")
-        |> post("/api/testorg/error-detail-api", Jason.encode!(%{}))
+        |> post("/api/testorg/default/error-detail-api", Jason.encode!(%{}))
 
       assert conn.status == 500
       response = json_response(conn, 500)
@@ -802,7 +796,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
     defp call_api(conn, slug) do
       conn
       |> put_req_header("content-type", "application/json")
-      |> post("/api/testorg/#{slug}", "{}")
+      |> post("/api/testorg/default/#{slug}", "{}")
     end
 
     test "the handler reads them with env/1", %{conn: conn, org: org, user: user} do
@@ -846,11 +840,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
     test "an API does not see the variables of another project", %{conn: conn} do
       other_user = user_fixture()
 
-      {:ok, %{organization: other_org}} =
-        Blackboex.Organizations.create_organization(other_user, %{
-          name: "Other Org",
-          slug: "otherorg"
-        })
+      other_org = org_at_fixture(other_user, "otherorg")
 
       create_and_compile_api(other_org, other_user, %{
         source_code: ~S|def handle(_), do: %{token: env("TOKEN")}|
@@ -860,40 +850,15 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
         conn
         |> log_in_user(other_user)
         |> put_req_header("content-type", "application/json")
-        |> post("/api/otherorg/calculator", "{}")
+        |> post("/api/otherorg/default/calculator", "{}")
 
       assert json_response(conn, 200) == %{"token" => nil}
     end
   end
 
-  # ── 3-part path: /api/:org/:project/:api ──────────────────────
+  # ── addresses that do not exist ──────────────────────────────
 
-  describe "3-part path /api/:org_slug/:project_slug/:api_slug" do
-    test "POST /api/org/project/api resolves and executes correctly", %{
-      conn: conn,
-      org: org,
-      user: user
-    } do
-      project = Blackboex.Projects.get_default_project(org.id)
-      {api, module} = create_and_compile_api(org, user)
-
-      # Re-register with project_slug so the triple-key lookup works
-      Registry.register(
-        api.id,
-        module
-      )
-
-      conn =
-        conn
-        |> put_req_header("content-type", "application/json")
-        |> post(
-          "/api/#{org.slug}/#{project.slug}/#{api.slug}",
-          Jason.encode!(%{"a" => 3, "b" => 4})
-        )
-
-      assert json_response(conn, 200) == %{"result" => 7}
-    end
-
+  describe "addresses that do not exist" do
     test "POST /api/org/invalid-project/api returns 404", %{conn: conn} do
       conn =
         conn
@@ -925,12 +890,12 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       ])
 
       Registry.clear()
-      conn = get(conn, "/api/#{org.slug}/#{api.slug}")
+      conn = get(conn, api_call(api))
 
       assert %{"error" => "The code of this API does not compile"} = json_response(conn, 500)
     end
 
-    test "the short path calls the published API when a draft of another project has its name", %{
+    test "an API of another project can have the same name", %{
       org: org,
       user: user
     } do
@@ -950,12 +915,11 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
 
       {:ok, draft} = Apis.update_api(draft, %{status: "compiled"})
 
-      # The member runs the draft, which loads it after the published API
       member = log_in_user(build_conn(), user)
       path = "/api/#{org.slug}/#{other.slug}/#{draft.slug}"
       assert member |> post(path) |> json_response(200) == %{"draft" => true}
 
-      body = build_conn() |> post("/api/#{org.slug}/#{api.slug}") |> json_response(200)
+      body = build_conn() |> post(api_call(api)) |> json_response(200)
       assert Map.has_key?(body, "result")
     end
   end

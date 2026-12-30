@@ -66,7 +66,7 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 
 ### Organizations
 - `create_organization/2` :: `(User.t(), map()) -> {:ok, %{organization, membership}} | {:error, ...}`
-- `list_user_organizations/1`, `get_organization!/1`, `get_organization/1`
+- `list_user_organizations/1`, `get_organization/1`
 - `add_member/3`, `get_user_membership/2`
 - `invite_member/3`, `accept_invitation/2` — invitation-based onboarding for new/existing users
 - New organizations receive one managed sample project named `"Examples"` via `Blackboex.Samples`.
@@ -79,7 +79,7 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 - `complete_first_run/1` — atomic first-run wizard transaction (admin user + org + project + instance settings)
 
 ### Apis
-- `create_api/1`, `list_apis/1`, `get_api/2`, `update_api/2`, `delete_api/1`
+- `create_api/1`, `list_for_project/1`, `get_api/2`, `update_api/2`, `delete_api/1`
 - `publish/2`, `unpublish/1` — lifecycle transitions
 - `create_version/2`, `rollback_to_version/3`, `list_versions/1`
 - `list_files/1`, `create_file/2`, `update_file_content/3`, `upsert_files/3`
@@ -96,9 +96,8 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 - The sample pages are the guide of the product. A new feature needs a page and an example that works: see `samples/AGENTS.md`.
 
 ### Agent
-- `Agent.start_generation/3` — compatibility alias for the API change flow; enqueues the same `:edit` run as `start_edit/3`
 - `Agent.start_edit/3` — `(Api.t(), scope, instruction)`, validates scope/message and enqueues the unified API change agent
-- `Agent.start_plan/4` — drafts a reviewable plan first, without touching the API
+- `Agent.start_plan/3` — drafts a reviewable plan first, without touching the API
 - `FlowAgent.start/3`, `PageAgent.start/3`, `PlaygroundAgent.start/3` — same contract for the other artifacts
 
 ### AgentConversations
@@ -108,8 +107,7 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 - Everything is addressed by a `subject` (`:api`, `:flow`, `:page` or `:playground`). See `agent_conversations/AGENTS.md`
 
 ### Plans
-- `list_plans_for_project/2`, `get_plan!/1`, `get_active_plan/1`, `list_tasks/1`, `get_task!/1`
-- `list_plans_for_conversation/2`, `get_active_plan_for_conversation/1`
+- `get_plan!/1`
 - `create_draft_plan/3` — atomic insert of artifact-scoped `Plan` + ordered review-step `PlanTask` rows in `:draft`
 - `attach_run/2`, `discard_plan/1`
 - `approve_plan/3` — transitions `:draft → :approved`, persists reviewed markdown, and translates active-plan unique violations as `{:error, :concurrent_active_plan}`
@@ -124,7 +122,7 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 ### CodeGen
 - `compile/2` :: `(Api.t(), String.t()) -> {:ok, module()} | {:error, ...}`
 - `unload/1`, `loaded_module/1`, `module_name_for/1`
-- `compile_files/2`, `lint/1`, `auto_format/1`, `validate_ast/1`
+- `compile_files/2`, `lint/1`, `auto_format/1`
 - `execute_plug/3` — runs a compiled module in the sandbox and sends its response from the calling process
 - `extract_schema_attrs/1` — facade helper used after runtime compilation to derive `param_schema`, `example_request`, and `example_response`
 

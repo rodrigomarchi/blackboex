@@ -134,11 +134,10 @@ the input of the next node. `execute/2` and `resume/2` answer the same way: 200 
 
 | Action | Method | Path | Auth |
 |--------|--------|------|------|
-| `show_project/2` | GET | `/p/:org_slug/:project_slug/:api_slug` | None (public) |
-| `show/2` | GET | `/p/:org_slug/:api_slug` (legacy) | None (public) |
+| `show/2` | GET | `/p/:org_slug/:project_slug/:api_slug` | None (public) |
 
 Serves public documentation for a published API:
-1. `Apis.get_public_api_by_path/1` finds the API: published, with `visibility: "public"`.
+1. `Apis.get_public_api_by_path/3` finds the API: published, with `visibility: "public"`.
 2. On a miss → render `ErrorHTML` with status 404 (prevents leaking existence of unpublished/private APIs).
 
 The "Public page" setting of the publish tab changes `visibility` and shows the link.

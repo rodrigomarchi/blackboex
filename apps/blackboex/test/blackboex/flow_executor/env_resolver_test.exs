@@ -90,43 +90,6 @@ defmodule Blackboex.FlowExecutor.EnvResolverTest do
     end
   end
 
-  describe "resolve/2 — legacy {{secrets.NAME}} alias" do
-    test "resolves legacy secrets placeholder", %{org: org, project: project} do
-      project_env_var_fixture(%{
-        organization_id: org.id,
-        project_id: project.id,
-        name: "legacy_key",
-        value: "legacy-value"
-      })
-
-      definition = %{"data" => %{"k" => "{{secrets.legacy_key}}"}}
-
-      assert {:ok, resolved} = EnvResolver.resolve(definition, project.id)
-      assert get_in(resolved, ["data", "k"]) == "legacy-value"
-    end
-
-    test "resolves mixed env and secrets in same string", %{org: org, project: project} do
-      project_env_var_fixture(%{
-        organization_id: org.id,
-        project_id: project.id,
-        name: "A",
-        value: "valA"
-      })
-
-      project_env_var_fixture(%{
-        organization_id: org.id,
-        project_id: project.id,
-        name: "B",
-        value: "valB"
-      })
-
-      definition = %{"data" => "{{env.A}}-{{secrets.B}}"}
-
-      assert {:ok, resolved} = EnvResolver.resolve(definition, project.id)
-      assert resolved["data"] == "valA-valB"
-    end
-  end
-
   describe "resolve/2 — regex edge cases" do
     test "does not match {{env.X-Y}} (hyphen)", %{project: project} do
       definition = %{"data" => "{{env.X-Y}}"}
@@ -165,13 +128,6 @@ defmodule Blackboex.FlowExecutor.EnvResolverTest do
       definition = %{"data" => %{"api_key" => "{{env.missing_key}}"}}
 
       assert {:error, {:missing_env, "missing_key"}} =
-               EnvResolver.resolve(definition, project.id)
-    end
-
-    test "fails fast on first missing env (legacy placeholder)", %{project: project} do
-      definition = %{"data" => %{"api_key" => "{{secrets.other_key}}"}}
-
-      assert {:error, {:missing_env, "other_key"}} =
                EnvResolver.resolve(definition, project.id)
     end
 

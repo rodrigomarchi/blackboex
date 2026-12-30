@@ -10,6 +10,7 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
   import BlackboexWeb.Components.UI.SectionHeading
 
   attr :flow, :map, required: true
+  attr :back_path, :string, required: true
   attr :saving, :boolean, default: false
   attr :saved, :boolean, default: false
   attr :chat_open, :boolean, default: false
@@ -24,7 +25,7 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
           <.logo_icon class="size-7" />
         </.link>
         <.link
-          navigate={~p"/flows"}
+          navigate={@back_path}
           class="link-muted"
         >
           <.icon name="hero-arrow-left" class="size-5" />

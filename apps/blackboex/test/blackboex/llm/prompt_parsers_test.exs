@@ -131,64 +131,6 @@ defmodule Blackboex.LLM.PromptParsersTest do
     end
   end
 
-  # ── parse_test_fix_edits/1 ────────────────────────────────────
-
-  describe "parse_test_fix_edits/1" do
-    test "parses both CODE and TESTS sections" do
-      response = """
-      ---CODE---
-      <<<<<<< SEARCH
-      def handle(p), do: p
-      =======
-      def handle(p), do: Map.put(p, "ok", true)
-      >>>>>>> REPLACE
-
-      ---TESTS---
-      <<<<<<< SEARCH
-      assert result == %{}
-      =======
-      assert result == %{"ok" => true}
-      >>>>>>> REPLACE
-      """
-
-      {code_edits, test_edits} = PromptParsers.parse_test_fix_edits(response)
-      assert length(code_edits) == 1
-      assert length(test_edits) == 1
-    end
-
-    test "returns :error when neither section has edits" do
-      assert :error = PromptParsers.parse_test_fix_edits("no sections")
-    end
-
-    test "returns :error for empty string" do
-      assert :error = PromptParsers.parse_test_fix_edits("")
-    end
-  end
-
-  # ── parse_code_and_tests/1 ────────────────────────────────────
-
-  describe "parse_code_and_tests/1" do
-    test "parses both sections with full code" do
-      response = """
-      ---CODE---
-      def handle(params), do: params
-      ---TESTS---
-      defmodule HandlerTest do
-        use ExUnit.Case
-      end
-      """
-
-      {code, tests} = PromptParsers.parse_code_and_tests(response)
-      assert code =~ "def handle(params)"
-      assert tests =~ "defmodule HandlerTest"
-    end
-
-    test "returns :error when sections missing" do
-      assert :error = PromptParsers.parse_code_and_tests("")
-      assert :error = PromptParsers.parse_code_and_tests("just text")
-    end
-  end
-
   # ── sanitize_code_fence/1 ─────────────────────────────────────
 
   describe "sanitize_code_fence/1" do

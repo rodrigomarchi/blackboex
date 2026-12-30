@@ -5,8 +5,8 @@ defmodule Blackboex.ApisTest do
 
   alias Blackboex.Apis
   alias Blackboex.Apis.Api
+  alias Blackboex.Apis.ApiFileRevision
   alias Blackboex.Apis.ApiVersion
-  alias Blackboex.CodeGen.GenerationResult
 
   setup :create_user_and_org
 
@@ -105,42 +105,6 @@ defmodule Blackboex.ApisTest do
   end
 
   # ---------------------------------------------------------------------------
-  # list_apis/1
-  # ---------------------------------------------------------------------------
-
-  describe "list_apis/1" do
-    test "returns APIs for the given org", %{user: user, org: org} do
-      api_fixture(%{user: user, org: org})
-      apis = Apis.list_apis(org.id)
-      assert length(apis) == 1
-    end
-
-    test "returns multiple APIs ordered by newest first", %{user: user, org: org} do
-      _a1 = api_fixture(%{user: user, org: org})
-      _a2 = api_fixture(%{user: user, org: org})
-      apis = Apis.list_apis(org.id)
-      assert length(apis) == 2
-    end
-
-    test "does not return APIs from other orgs", %{org: org} do
-      other_user = user_fixture()
-
-      {:ok, %{organization: other_org}} =
-        Blackboex.Organizations.create_organization(other_user, %{
-          name: "Other Org #{System.unique_integer([:positive])}"
-        })
-
-      api_fixture(%{user: other_user, org: other_org})
-
-      assert Apis.list_apis(org.id) == []
-    end
-
-    test "returns empty list for org with no APIs", %{org: org} do
-      assert Apis.list_apis(org.id) == []
-    end
-  end
-
-  # ---------------------------------------------------------------------------
   # get_api/2
   # ---------------------------------------------------------------------------
 
@@ -226,8 +190,8 @@ defmodule Blackboex.ApisTest do
       assert updated.content == ""
 
       assert ["initial", ""] =
-               file.id
-               |> Apis.list_file_revisions()
+               ApiFileRevision
+               |> Repo.all_by(api_file_id: file.id)
                |> Enum.sort_by(& &1.revision_number)
                |> Enum.map(& &1.content)
     end
@@ -577,30 +541,6 @@ defmodule Blackboex.ApisTest do
   end
 
   # ---------------------------------------------------------------------------
-  # get_latest_version/1
-  # ---------------------------------------------------------------------------
-
-  describe "get_latest_version/1" do
-    test "returns nil when no versions exist", %{user: user, org: org} do
-      api = api_fixture(%{user: user, org: org})
-      assert Apis.get_latest_version(api) == nil
-    end
-
-    test "returns the version with the highest number", %{user: user, org: org} do
-      api = api_fixture(%{user: user, org: org})
-      Apis.upsert_files(api, [%{path: "/src/handler.ex", content: "v1", file_type: "source"}])
-      {:ok, _v1} = Apis.create_version(api, %{source: "manual_edit"})
-      api = Apis.get_api(org.id, api.id)
-      Apis.upsert_files(api, [%{path: "/src/handler.ex", content: "v2", file_type: "source"}])
-      {:ok, v2} = Apis.create_version(api, %{source: "generation"})
-
-      latest = Apis.get_latest_version(api)
-      assert latest.id == v2.id
-      assert latest.version_number == 2
-    end
-  end
-
-  # ---------------------------------------------------------------------------
   # rollback_to_version/3
   # ---------------------------------------------------------------------------
 
@@ -646,60 +586,6 @@ defmodule Blackboex.ApisTest do
                Apis.rollback_to_version(api, 1, user.id)
 
       assert rollback_v.created_by_id == user.id
-    end
-  end
-
-  # ---------------------------------------------------------------------------
-  # create_api_from_generation/5
-  # ---------------------------------------------------------------------------
-
-  describe "create_api_from_generation/5" do
-    test "creates Api from GenerationResult", %{user: user, org: org, project: project} do
-      result = %GenerationResult{
-        code: "def call(conn, params), do: json(conn, %{ok: true})",
-        template: :computation,
-        description: "A simple API",
-        provider: "anthropic",
-        model: "anthropic:claude-sonnet-5-6",
-        tokens_used: 300,
-        duration_ms: 1500,
-        method: "POST",
-        example_request: %{"key" => "value"},
-        example_response: %{"ok" => true},
-        param_schema: %{"type" => "object"}
-      }
-
-      assert {:ok, %Api{} = api} =
-               Apis.create_api_from_generation(result, org.id, user.id, "simple-api", project.id)
-
-      assert api.template_type == "computation"
-      assert api.description == "A simple API"
-      assert api.method == "POST"
-      assert api.status == "draft"
-      assert api.example_request == %{"key" => "value"}
-      assert api.example_response == %{"ok" => true}
-      assert api.param_schema == %{"type" => "object"}
-    end
-
-    test "method defaults to POST when nil in result", %{user: user, org: org, project: project} do
-      result = %GenerationResult{
-        code: "def handle(p), do: p",
-        template: :computation,
-        description: "No method",
-        provider: "anthropic",
-        model: "anthropic:claude-sonnet-5-6",
-        tokens_used: 100,
-        duration_ms: 500,
-        method: nil,
-        example_request: nil,
-        example_response: nil,
-        param_schema: nil
-      }
-
-      assert {:ok, api} =
-               Apis.create_api_from_generation(result, org.id, user.id, "no-method", project.id)
-
-      assert api.method == "POST"
     end
   end
 
@@ -875,7 +761,7 @@ defmodule Blackboex.ApisTest do
     end
   end
 
-  describe "list_for_project/2" do
+  describe "list_for_project/1" do
     test "returns only apis belonging to the given project", %{user: user, org: org} do
       project_a = project_fixture(%{user: user, org: org, name: "Project A"})
       project_b = project_fixture(%{user: user, org: org, name: "Project B"})
@@ -894,6 +780,13 @@ defmodule Blackboex.ApisTest do
       assert Enum.all?(results_a, &(&1.project_id == project_a.id))
     end
 
+    test "returns all of them, also in a project with many", %{user: user, org: org} do
+      project = project_fixture(%{user: user, org: org, name: "Big Project"})
+      for n <- 1..51, do: api_fixture(%{user: user, org: org, project: project, name: "API #{n}"})
+
+      assert length(Apis.list_for_project(project.id)) == 51
+    end
+
     test "returns apis ordered by name ASC", %{user: user, org: org} do
       project = project_fixture(%{user: user, org: org, name: "Sorted Project"})
 
@@ -905,18 +798,6 @@ defmodule Blackboex.ApisTest do
       names = Enum.map(results, & &1.name)
 
       assert names == Enum.sort(names)
-    end
-
-    test "respects :limit option", %{user: user, org: org} do
-      project = project_fixture(%{user: user, org: org, name: "Limited Project"})
-
-      api_fixture(%{user: user, org: org, project: project, name: "API One"})
-      api_fixture(%{user: user, org: org, project: project, name: "API Two"})
-      api_fixture(%{user: user, org: org, project: project, name: "API Three"})
-
-      results = Apis.list_for_project(project.id, limit: 2)
-
-      assert length(results) == 2
     end
   end
 

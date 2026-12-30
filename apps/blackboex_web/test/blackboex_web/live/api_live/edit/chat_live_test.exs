@@ -46,7 +46,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
   describe "durable artifact proposals" do
     test "reloads a pending proposal after an unaccepted completed run", %{
       conn: conn,
-      org: org,
       api: api,
       user: user
     } do
@@ -63,7 +62,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
           ]
         })
 
-      {:ok, _lv, html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+      {:ok, _lv, html} = live(conn, api_editor(api, "chat"))
 
       assert html =~ "API proposal ready"
       assert html =~ "Pending durable change"
@@ -93,7 +92,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
           ]
         })
 
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
 
       render_click(lv, "reject_proposal")
 
@@ -112,7 +111,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
 
     test "accept applies the proposed files exactly once", %{
       conn: conn,
-      org: org,
       api: api,
       user: user
     } do
@@ -130,7 +128,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
           validation_metadata: %{"compilation" => "pass"}
         })
 
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
 
       render_click(lv, "accept_proposal")
       render_click(lv, "accept_proposal")
@@ -150,11 +148,10 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
   describe "streaming placeholders" do
     test "manifest_ready shows virtual planned files without creating ApiFiles", %{
       conn: conn,
-      org: org,
       api: api,
       user: user
     } do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       run = start_agent_run(lv, api, user)
 
       manifest = [
@@ -173,11 +170,10 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
 
     test "file_started selects a virtual streaming file without creating an ApiFile", %{
       conn: conn,
-      org: org,
       api: api,
       user: user
     } do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       run = start_agent_run(lv, api, user)
 
       send(lv.pid, {:file_started, %{run_id: run.id, path: "/src/streamed_helper.ex"}})
@@ -188,11 +184,10 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
 
     test "late manifest and file events after cancel are ignored", %{
       conn: conn,
-      org: org,
       api: api,
       user: user
     } do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       run = start_agent_run(lv, api, user)
 
       render_click(lv, "cancel_pipeline")
@@ -218,16 +213,16 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
   end
 
   describe "plan-first mode" do
-    defp chat_path(org, api), do: ~p"/apis/#{api.id}/edit/chat?org=#{org.id}"
+    defp chat_path(api), do: api_editor(api, "chat")
 
-    test "toggling plan-first flips the composer toggle", %{conn: conn, org: org, api: api} do
-      {:ok, lv, html} = live(conn, chat_path(org, api))
+    test "toggling plan-first flips the composer toggle", %{conn: conn, api: api} do
+      {:ok, lv, html} = live(conn, chat_path(api))
       assert html =~ "Plan first: off"
       assert render_click(lv, "toggle_plan_first") =~ "Plan first: on"
     end
 
-    test "a plan-first send enqueues a :plan run", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _} = live(conn, chat_path(org, api))
+    test "a plan-first send enqueues a :plan run", %{conn: conn, api: api} do
+      {:ok, lv, _} = live(conn, chat_path(api))
       render_click(lv, "toggle_plan_first")
 
       lv
@@ -241,14 +236,14 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
     end
 
     test "a drafted plan renders the review card and approving enqueues the execute run",
-         %{conn: conn, org: org, api: api, user: user} do
+         %{conn: conn, api: api, user: user} do
       plan =
         plan_fixture(%{
           subject: %{type: :api, id: api.id, project_id: api.project_id},
           title: "Add validation"
         })
 
-      {:ok, lv, _} = live(conn, chat_path(org, api))
+      {:ok, lv, _} = live(conn, chat_path(api))
       run = start_agent_run(lv, api, user)
       {:ok, _} = Blackboex.AgentConversations.complete_run(run, %{})
 
@@ -280,14 +275,14 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
     end
 
     test "discarding a drafted plan clears the card and deletes the draft row",
-         %{conn: conn, org: org, api: api, user: user} do
+         %{conn: conn, api: api, user: user} do
       plan =
         plan_fixture(%{
           subject: %{type: :api, id: api.id, project_id: api.project_id},
           title: "Throwaway"
         })
 
-      {:ok, lv, _} = live(conn, chat_path(org, api))
+      {:ok, lv, _} = live(conn, chat_path(api))
       run = start_agent_run(lv, api, user)
 
       send(

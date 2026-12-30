@@ -2,7 +2,7 @@ defmodule Blackboex.Apis.Registry do
   @moduledoc """
   ETS-based registry for compiled API modules.
 
-  Provides O(1) lookup by api_id. `Apis.get_callable_api_by_path/1` finds the API of a path.
+  Provides O(1) lookup by api_id. `Apis.get_callable_api_by_path/3` finds the API of a path.
   Stores module and metadata (requires_auth, visibility) for each API.
   Reloads compiled/published APIs from the database on init.
   """
@@ -41,8 +41,6 @@ defmodule Blackboex.Apis.Registry do
 
     case :ets.lookup(@table, api_id) do
       [{^api_id, {module, metadata}}] -> {:ok, module, metadata}
-      # Legacy format compatibility (module without metadata)
-      [{^api_id, module}] when is_atom(module) -> {:ok, module, default_metadata(api_id)}
       [] -> {:error, :not_found}
     end
   rescue
@@ -194,10 +192,6 @@ defmodule Blackboex.Apis.Registry do
     end
   end
 
-  defp default_metadata(api_id) do
-    %{requires_auth: true, visibility: "private", api_id: api_id}
-  end
-
   defp drain_sandbox_tasks(remaining) when remaining <= 0 do
     Logger.warning("Registry drain timeout reached, proceeding with shutdown")
   end
@@ -239,17 +233,9 @@ defmodule Blackboex.Apis.Registry do
   defp unload_all_modules do
     entries = :ets.tab2list(@table)
 
-    Enum.each(entries, fn
-      {_api_id, {module, _metadata}} when is_atom(module) ->
-        :code.purge(module)
-        :code.delete(module)
-
-      {_api_id, module} when is_atom(module) ->
-        :code.purge(module)
-        :code.delete(module)
-
-      _ ->
-        :ok
+    Enum.each(entries, fn {_api_id, {module, _metadata}} ->
+      :code.purge(module)
+      :code.delete(module)
     end)
   end
 end

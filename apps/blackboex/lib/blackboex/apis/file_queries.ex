@@ -35,13 +35,6 @@ defmodule Blackboex.Apis.FileQueries do
     |> where([f], f.api_id == ^api_id and f.path == ^path)
   end
 
-  @spec revisions_for_file(Ecto.UUID.t()) :: Ecto.Query.t()
-  def revisions_for_file(file_id) do
-    ApiFileRevision
-    |> where([r], r.api_file_id == ^file_id)
-    |> order_by([r], desc: r.revision_number)
-  end
-
   @spec max_revision_number(Ecto.UUID.t()) :: Ecto.Query.t()
   def max_revision_number(file_id) do
     ApiFileRevision

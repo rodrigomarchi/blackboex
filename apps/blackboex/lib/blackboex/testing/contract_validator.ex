@@ -16,14 +16,6 @@ defmodule Blackboex.Testing.ContractValidator do
   # Non-map bodies (nil, binary) can't be schema-validated
   def validate(_response, _openapi_spec), do: []
 
-  @spec extract_response_schema(map(), integer()) :: map() | nil
-  def extract_response_schema(openapi_spec, status_code) do
-    case find_responses(openapi_spec) do
-      nil -> nil
-      responses -> extract_schema_from_responses(responses, to_string(status_code))
-    end
-  end
-
   # --- Private ---
 
   defp validate_status(responses, status_str, body) do

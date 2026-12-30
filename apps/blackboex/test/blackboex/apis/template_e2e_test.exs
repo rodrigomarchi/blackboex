@@ -17,11 +17,7 @@ defmodule Blackboex.Apis.TemplateE2ETest do
 
     user = user_fixture()
 
-    {:ok, %{organization: org}} =
-      Blackboex.Organizations.create_organization(user, %{
-        name: "Template Test Org",
-        slug: "tmpl-test"
-      })
+    org = org_at_fixture(user, "tmpl-test")
 
     %{user: user, org: org}
   end
@@ -177,7 +173,7 @@ defmodule Blackboex.Apis.TemplateE2ETest do
         conn =
           conn
           |> put_req_header("content-type", "application/json")
-          |> post("/api/#{org.slug}/#{api.slug}", Jason.encode!(t.example_request))
+          |> post("/api/#{org.slug}/default/#{api.slug}", Jason.encode!(t.example_request))
 
         response = json_response(conn, 200)
 
@@ -208,7 +204,7 @@ defmodule Blackboex.Apis.TemplateE2ETest do
         conn
         |> put_req_header("content-type", "application/json")
         |> post(
-          "/api/#{org.slug}/#{api.slug}",
+          "/api/#{org.slug}/default/#{api.slug}",
           Jason.encode!(template.example_request)
         )
 
@@ -254,7 +250,7 @@ defmodule Blackboex.Apis.TemplateE2ETest do
         conn
         |> log_in_user(user)
         |> put_req_header("content-type", "application/json")
-        |> post("/api/#{org.slug}/#{api.slug}", Jason.encode!(%{}))
+        |> post("/api/#{org.slug}/default/#{api.slug}", Jason.encode!(%{}))
 
       response = json_response(conn, 200)
       assert response["error"] == "Validation failed"

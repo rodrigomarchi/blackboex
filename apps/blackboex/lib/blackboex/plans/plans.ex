@@ -2,15 +2,13 @@ defmodule Blackboex.Plans.Plans do
   @moduledoc """
   Sub-context implementing the artifact plan state machine and data access.
 
-  External callers use `Blackboex.Plans` (the facade). Query composition lives in
-  `Blackboex.Plans.PlanQueries`.
+  External callers use `Blackboex.Plans` (the facade).
   """
 
   import Ecto.Query, warn: false
 
   alias Blackboex.Agents.Subject
   alias Blackboex.Plans.Plan
-  alias Blackboex.Plans.PlanQueries
   alias Blackboex.Plans.PlanTask
   alias Blackboex.Repo
 
@@ -34,46 +32,8 @@ defmodule Blackboex.Plans.Plans do
 
   # ── Query helpers ──────────────────────────────────────────────
 
-  @spec list_plans_for_project(Ecto.UUID.t(), keyword()) :: [Plan.t()]
-  def list_plans_for_project(project_id, opts \\ []) do
-    project_id
-    |> PlanQueries.for_project(opts)
-    |> Repo.all()
-  end
-
   @spec get_plan!(Ecto.UUID.t()) :: Plan.t()
   def get_plan!(id), do: Repo.get!(Plan, id)
-
-  @spec get_active_plan(subject()) :: Plan.t() | nil
-  def get_active_plan(%{type: type, id: id}) when type in @subject_types do
-    type
-    |> PlanQueries.active_for_subject(id)
-    |> Repo.one()
-  end
-
-  @spec list_plans_for_conversation(Ecto.UUID.t(), keyword()) :: [Plan.t()]
-  def list_plans_for_conversation(conversation_id, opts \\ []) do
-    conversation_id
-    |> PlanQueries.for_conversation(opts)
-    |> Repo.all()
-  end
-
-  @spec get_active_plan_for_conversation(Ecto.UUID.t()) :: Plan.t() | nil
-  def get_active_plan_for_conversation(conversation_id) do
-    conversation_id
-    |> PlanQueries.active_for_conversation()
-    |> Repo.one()
-  end
-
-  @spec list_tasks(Plan.t()) :: [PlanTask.t()]
-  def list_tasks(%Plan{id: id}) do
-    id
-    |> PlanQueries.tasks_for_plan()
-    |> Repo.all()
-  end
-
-  @spec get_task!(Ecto.UUID.t()) :: PlanTask.t()
-  def get_task!(id), do: Repo.get!(PlanTask, id)
 
   # ── Plan creation ─────────────────────────────────────────────
 

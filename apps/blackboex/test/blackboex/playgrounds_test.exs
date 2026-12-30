@@ -52,7 +52,6 @@ defmodule Blackboex.PlaygroundsTest do
       assert {:ok, %Playground{} = pg} = Playgrounds.create_playground(attrs)
       assert pg.name == "My Elixir REPL"
       assert pg.code == ""
-      assert pg.last_output == nil
       assert pg.project_id == project.id
       assert pg.slug =~ ~r/^my-elixir-repl-[a-z0-9]{6}$/
     end
@@ -89,28 +88,6 @@ defmodule Blackboex.PlaygroundsTest do
 
       assert {:error, changeset} = Playgrounds.create_playground(attrs)
       assert %{slug: ["has already been taken"]} = errors_on(changeset)
-    end
-  end
-
-  describe "list_playgrounds/1" do
-    setup [:create_project]
-
-    test "returns playgrounds for a project", %{user: user, org: org, project: project} do
-      pg = playground_fixture(%{user: user, org: org, project: project})
-
-      assert [found] = Playgrounds.list_playgrounds(project.id)
-      assert found.id == pg.id
-    end
-
-    test "does not return playgrounds from other projects", %{
-      user: user,
-      org: org,
-      project: project
-    } do
-      other_project = project_fixture(%{user: user, org: org, name: "Other Project"})
-      _pg = playground_fixture(%{user: user, org: org, project: project})
-
-      assert [] = Playgrounds.list_playgrounds(other_project.id)
     end
   end
 
@@ -261,7 +238,7 @@ defmodule Blackboex.PlaygroundsTest do
     end
   end
 
-  describe "list_for_project/2" do
+  describe "list_for_project/1" do
     test "returns only playgrounds belonging to the given project", %{user: user, org: org} do
       project_a = project_fixture(%{user: user, org: org, name: "PG Project A"})
       project_b = project_fixture(%{user: user, org: org, name: "PG Project B"})
@@ -291,18 +268,6 @@ defmodule Blackboex.PlaygroundsTest do
       names = Enum.map(results, & &1.name)
 
       assert names == Enum.sort(names)
-    end
-
-    test "respects :limit option", %{user: user, org: org} do
-      project = project_fixture(%{user: user, org: org, name: "Limited PGs"})
-
-      playground_fixture(%{user: user, org: org, project: project, name: "PG One"})
-      playground_fixture(%{user: user, org: org, project: project, name: "PG Two"})
-      playground_fixture(%{user: user, org: org, project: project, name: "PG Three"})
-
-      results = Playgrounds.list_for_project(project.id, limit: 2)
-
-      assert length(results) == 2
     end
   end
 

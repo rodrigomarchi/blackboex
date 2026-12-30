@@ -120,17 +120,6 @@ defmodule Blackboex.ProjectEnvVars.CrudTest do
     end
   end
 
-  describe "get_env_value/2" do
-    test "returns decrypted plaintext", %{project: project} do
-      project_env_var_fixture(%{project_id: project.id, name: "DB_PASS", value: "super"})
-      assert {:ok, "super"} = ProjectEnvVars.get_env_value(project.id, "DB_PASS")
-    end
-
-    test "returns not_found for unknown", %{project: project} do
-      assert {:error, :not_found} = ProjectEnvVars.get_env_value(project.id, "MISSING")
-    end
-  end
-
   describe "list_env_vars/1" do
     test "returns only rows ordered by name", %{project: project} do
       project_env_var_fixture(%{project_id: project.id, name: "Z_KEY", value: "v"})

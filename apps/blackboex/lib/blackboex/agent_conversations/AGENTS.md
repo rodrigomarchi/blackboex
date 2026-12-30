@@ -17,12 +17,12 @@ Everything is addressed by a `subject` —
   `get_active_conversation/1`, `increment_conversation_stats/2`.
 - Runs: `create_run/1`, `get_run/1`, `get_run!/1`,
   `mark_run_running/1`, `complete_run/2`, `fail_run/2`, `cancel_run/1` (FOR UPDATE
-  lock; terminal-state safe; appends a `:canceled` event), `update_run_metrics/2`,
+  lock; terminal-state safe; appends a `:canceled` event),
   `touch_run/1` (liveness), `list_stale_runs/1`, `list_runs/2`, `get_active_run/2` (the run
   of a subject that did not end). To cancel from a screen use `Agents.Engine.cancel/1`, which
   also stops the work.
 - Events: `append_event/2` (assigns `sequence` under a run-row `FOR UPDATE` lock),
-  `next_sequence/1`, `list_events/2`, `list_recent_events_for_subject/2`,
+  `list_events/2`,
   `list_active_conversation_events/2`, `thread_history/2`.
 
 Query builders live in `AgentConversationQueries` (pure, no `Repo`).

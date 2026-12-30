@@ -6,7 +6,7 @@ Documentation generation for user-defined APIs. Facade: `Blackboex.Docs` (`docs.
 
 | Module | Purpose | File |
 |--------|---------|------|
-| `Docs` | Facade: `generate/2`, `generate_openapi/2` | `docs.ex` |
+| `Docs` | Facade: `generate/2` | `docs.ex` |
 | `DocGenerator` | LLM-driven Markdown docs (batch or streaming) | `doc_generator.ex` |
 | `OpenApiGenerator` | Deterministic OpenAPI 3.1 map (no LLM) | `open_api_generator.ex` |
 | `DocPrompts` | Prompt builders + sanitization | `doc_prompts.ex` |
@@ -50,7 +50,7 @@ Deterministic, no LLM. Returns plain `map()` (JSON-serializable).
 
 - `Agent.CodePipeline` → `Docs.generate/2` (streaming, `token_callback` broadcasts to PubSub)
 - `Agent.CodePipeline` → `Docs.generate/2` (via Generation.step_generate_docs)
-- `Testing.TestGenerator` → `Docs.generate_openapi/2` (for test prompt context)
+- `Testing.TestGenerator` → `OpenApiGenerator.generate/2` (for test prompt context)
 
 ## Gotchas
 

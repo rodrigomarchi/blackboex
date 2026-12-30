@@ -4,18 +4,6 @@ defmodule BlackboexWeb.Showcase.Sections.DropdownMenu do
 
   import BlackboexWeb.Showcase.Helpers
   import BlackboexWeb.Components.DropdownMenu
-  import BlackboexWeb.Components.Separator
-
-  @code_shortcut ~S"""
-  <.dropdown_menu_item>
-    Profile
-    <.dropdown_menu_shortcut>⌘P</.dropdown_menu_shortcut>
-  </.dropdown_menu_item>
-  <.dropdown_menu_item>
-    Settings
-    <.dropdown_menu_shortcut>⌘S</.dropdown_menu_shortcut>
-  </.dropdown_menu_item>
-  """
 
   @code_side_align ~S"""
   <%!-- side: top | bottom (default) | left | right --%>
@@ -40,14 +28,13 @@ defmodule BlackboexWeb.Showcase.Sections.DropdownMenu do
   def render(assigns) do
     assigns =
       assigns
-      |> assign(:code_shortcut, @code_shortcut)
       |> assign(:code_side_align, @code_side_align)
       |> assign(:code_as_tag, @code_as_tag)
 
     ~H"""
     <.section_header
       title="Dropdown Menu"
-      description="Click-triggered dropdown with menu items, shortcuts, separators. Uses JS toggle for open/close state."
+      description="Click-triggered dropdown with menu items. Uses JS toggle for open/close state."
       module="BlackboexWeb.Components.DropdownMenu"
     />
     <div class="space-y-10">
@@ -65,38 +52,9 @@ defmodule BlackboexWeb.Showcase.Sections.DropdownMenu do
             <.button variant="ghost" size="list-item">
               <.icon name="hero-document-duplicate" class="size-4" /> Duplicate
             </.button>
-            <.separator />
+            <div class="my-1 border-t"></div>
             <.button variant="ghost" size="list-item" class="text-destructive">
               <.icon name="hero-trash" class="size-4" /> Delete
-            </.button>
-          </.dropdown_menu_content>
-        </.dropdown_menu>
-      </.showcase_block>
-
-      <.showcase_block title="With Shortcuts" code={@code_shortcut}>
-        <.dropdown_menu>
-          <.dropdown_menu_trigger>
-            <.button variant="outline">
-              Account <.icon name="hero-chevron-down" class="size-3 ml-1" />
-            </.button>
-          </.dropdown_menu_trigger>
-          <.dropdown_menu_content>
-            <.button variant="ghost" size="list-item">
-              Profile
-              <.dropdown_menu_shortcut>⌘P</.dropdown_menu_shortcut>
-            </.button>
-            <.button variant="ghost" size="list-item">
-              Usage
-              <.dropdown_menu_shortcut>⌘B</.dropdown_menu_shortcut>
-            </.button>
-            <.separator />
-            <.button variant="ghost" size="list-item">
-              Settings
-              <.dropdown_menu_shortcut>⌘S</.dropdown_menu_shortcut>
-            </.button>
-            <.button variant="ghost" size="list-item">
-              Keyboard shortcuts
-              <.dropdown_menu_shortcut>⌘K</.dropdown_menu_shortcut>
             </.button>
           </.dropdown_menu_content>
         </.dropdown_menu>

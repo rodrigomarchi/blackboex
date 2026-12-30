@@ -51,7 +51,12 @@ defmodule BlackboexWeb.PageLive.ShowTest do
     {:error, {:live_redirect, %{to: to}}} =
       view |> element(~s([data-testid="guide-copy"])) |> render_click()
 
-    copy = Enum.find(Pages.list_pages(ctx.project.id), &(&1.title == "Copy of Tables"))
+    copy =
+      ctx.project.id
+      |> Pages.list_page_tree()
+      |> Enum.map(& &1.page)
+      |> Enum.find(&(&1.title == "Copy of Tables"))
+
     assert to == "#{ctx.base}/pages/#{copy.slug}/edit"
     assert copy.content == page.content
     assert copy.sample_uuid == nil

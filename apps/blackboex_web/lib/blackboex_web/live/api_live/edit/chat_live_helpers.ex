@@ -70,7 +70,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveHelpers do
   @spec agent_tool_to_status(String.t()) :: atom()
   def agent_tool_to_status("generate_code"), do: :generating
   def agent_tool_to_status("compile_code"), do: :compiling
-  def agent_tool_to_status("format_code"), do: :formatting
   def agent_tool_to_status("lint_code"), do: :linting
   def agent_tool_to_status("generate_tests"), do: :generating_tests
   def agent_tool_to_status("run_tests"), do: :running_tests
@@ -109,7 +108,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveHelpers do
   end
 
   defp streaming_target_for(status, :source)
-       when status in [:generating, :compiling, :formatting, :linting],
+       when status in [:generating, :compiling, :linting],
        do: :streaming_source
 
   defp streaming_target_for(status, :test) when status in [:generating_tests, :running_tests],

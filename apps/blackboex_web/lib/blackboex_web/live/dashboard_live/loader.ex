@@ -4,7 +4,7 @@ defmodule BlackboexWeb.DashboardLive.Loader do
   import Phoenix.Component, only: [assign: 2]
 
   alias Blackboex.Apis.DashboardQueries
-  alias BlackboexWeb.DashboardLive.Scope
+  alias Blackboex.Projects
 
   @periods ~w(24h 7d 30d)
   @default_period "24h"
@@ -14,7 +14,6 @@ defmodule BlackboexWeb.DashboardLive.Loader do
   @spec init(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   def init(socket) do
     assign(socket,
-      scope: nil,
       base_path: "",
       period: @default_period,
       summary: nil,
@@ -23,35 +22,39 @@ defmodule BlackboexWeb.DashboardLive.Loader do
     )
   end
 
-  @doc "Loads a tab. The URL says the period, and if the numbers are of the project."
+  @doc "Loads a tab. The URL says the period, and if the numbers are of one project."
   @spec load(Phoenix.LiveView.Socket.t(), tab(), map()) :: Phoenix.LiveView.Socket.t()
   def load(socket, tab, params) do
-    scope = Scope.from_socket(socket, params)
+    {base_path, project_ids} = scope(socket.assigns.current_scope, params)
     period = if params["period"] in @periods, do: params["period"], else: @default_period
 
     socket
-    |> assign(
-      page_title: "Dashboard",
-      scope: scope,
-      base_path: base_path(scope, socket.assigns.current_scope),
-      period: period
-    )
-    |> assign(data(tab, scope, period))
+    |> assign(page_title: "Dashboard", base_path: base_path, period: period)
+    |> assign(data(tab, project_ids, period))
   end
 
-  defp base_path(nil, _current), do: ""
+  defp scope(%{organization: org, project: project}, %{"project_slug" => _slug}),
+    do: {"/orgs/#{org.slug}/projects/#{project.slug}", [project.id]}
 
-  defp base_path(scope, current),
-    do: Scope.base_path(scope, current.organization, current.project)
+  # A person sees here only the numbers and names of the projects they can enter
+  defp scope(%{organization: org, user: user}, _params) do
+    project_ids = org.id |> Projects.list_user_projects(user.id) |> Enum.map(& &1.id)
+    {"/orgs/#{org.slug}", project_ids}
+  end
 
-  defp data(:dashboard, scope, _period), do: %{summary: DashboardQueries.overview_summary(scope)}
-  defp data(:apis, scope, period), do: %{metrics: DashboardQueries.api_metrics(scope, period)}
-  defp data(:flows, scope, period), do: %{metrics: DashboardQueries.flow_metrics(scope, period)}
+  defp data(:dashboard, project_ids, _period),
+    do: %{summary: DashboardQueries.overview_summary(project_ids)}
 
-  defp data(:llm, scope, period) do
+  defp data(:apis, project_ids, period),
+    do: %{metrics: DashboardQueries.api_metrics(project_ids, period)}
+
+  defp data(:flows, project_ids, period),
+    do: %{metrics: DashboardQueries.flow_metrics(project_ids, period)}
+
+  defp data(:llm, project_ids, period) do
     %{
-      metrics: DashboardQueries.llm_metrics(scope, period),
-      series: DashboardQueries.llm_usage_series(scope, period)
+      metrics: DashboardQueries.llm_metrics(project_ids, period),
+      series: DashboardQueries.llm_usage_series(project_ids, period)
     }
   end
 end

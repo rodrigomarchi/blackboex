@@ -7,8 +7,8 @@ defmodule BlackboexWeb.Components.SidebarTreeTestWrapper do
 
   @impl true
   def mount(_params, session, socket) do
-    user = Accounts.get_user!(session["user_id"])
-    org = Organizations.get_organization!(session["org_id"])
+    user = Accounts.get_user(session["user_id"])
+    org = Organizations.get_organization(session["org_id"])
     membership = Organizations.get_user_membership(org, user)
     scope = Scope.for_user(user) |> Scope.with_organization(org, membership)
 

@@ -79,7 +79,9 @@ defmodule BlackboexWeb.ProjectLive.ApiKeys do
           <:col :let={key} label="API">
             <%= if key.api do %>
               <.link
-                navigate={~p"/orgs/#{@org.slug}/projects/#{@project.slug}/apis/#{key.api.slug}"}
+                navigate={
+                  ~p"/orgs/#{@org.slug}/projects/#{@project.slug}/apis/#{key.api.slug}/edit/chat"
+                }
                 class="link-entity"
               >
                 {key.api.name}
@@ -154,8 +156,7 @@ defmodule BlackboexWeb.ProjectLive.ApiKeys do
     project = scope.project
 
     with :ok <- Policy.authorize_and_track(:api_key_create, scope, org),
-         api when not is_nil(api) <- Apis.get_api(org.id, api_id),
-         true <- api.project_id == project.id do
+         api when not is_nil(api) <- Apis.get_project_api(project.id, api_id) do
       case Keys.create_key(api, %{
              label: label,
              organization_id: org.id,
@@ -177,7 +178,6 @@ defmodule BlackboexWeb.ProjectLive.ApiKeys do
     else
       {:error, _reason} -> {:noreply, put_flash(socket, :error, "Not authorized.")}
       nil -> {:noreply, put_flash(socket, :error, "API not found")}
-      false -> {:noreply, put_flash(socket, :error, "API does not belong to this project")}
     end
   end
 

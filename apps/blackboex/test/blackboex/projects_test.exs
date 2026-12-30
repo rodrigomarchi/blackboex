@@ -1,6 +1,7 @@
 defmodule Blackboex.ProjectsTest do
   use Blackboex.DataCase, async: true
 
+  alias Blackboex.Accounts.Scope
   alias Blackboex.Projects
   alias Blackboex.Projects.{Project, ProjectMembership}
   alias Blackboex.Samples.Manifest
@@ -27,34 +28,6 @@ defmodule Blackboex.ProjectsTest do
 
       assert project.slug != nil
       assert String.length(project.slug) > 0
-    end
-  end
-
-  describe "create_default_project/2" do
-    test "creates project with Default name" do
-      user = user_fixture()
-      org = org_fixture(%{user: user})
-
-      {:ok, %{project: project}} = Projects.create_default_project(org, user)
-
-      assert project.name == "Default"
-      assert project.organization_id == org.id
-    end
-  end
-
-  describe "list_projects/1" do
-    test "returns all organization projects" do
-      user = user_fixture()
-      org = org_fixture(%{user: user})
-
-      {:ok, %{project: p1}} = Projects.create_project(org, user, %{name: "Project 1"})
-      {:ok, %{project: p2}} = Projects.create_project(org, user, %{name: "Project 2"})
-
-      projects = Projects.list_projects(org.id)
-      project_ids = Enum.map(projects, & &1.id)
-
-      assert p1.id in project_ids
-      assert p2.id in project_ids
     end
   end
 
@@ -190,51 +163,64 @@ defmodule Blackboex.ProjectsTest do
     end
   end
 
-  describe "user_has_project_access?/3" do
-    test "returns true for direct project member" do
-      user = user_fixture()
-      org = org_fixture(%{user: user})
-      {:ok, %{project: project}} = Projects.create_project(org, user, %{name: "Project"})
-      member = user_fixture()
-      Projects.add_project_member(project, member, :viewer)
-      membership = Blackboex.Organizations.get_user_membership(org, member)
-
-      assert Projects.user_has_project_access?(org, membership, project, member)
+  describe "who can enter a project" do
+    setup do
+      owner = user_fixture()
+      org = org_fixture(%{user: owner})
+      {:ok, %{project: project}} = Projects.create_project(org, owner, %{name: "Project"})
+      %{org: org, project: project, owner: owner}
     end
 
-    test "returns true for org owner without project membership" do
-      user = user_fixture()
-      org = org_fixture(%{user: user})
-      {:ok, %{project: project}} = Projects.create_project(org, user, %{name: "Project"})
+    defp person(org, role), do: org_member_fixture(%{org: org, role: role}).user_id |> user()
+    defp user(id), do: Blackboex.Accounts.get_user(id)
+
+    defp scope(user, org) do
       membership = Blackboex.Organizations.get_user_membership(org, user)
-
-      assert Projects.user_has_project_access?(org, membership, project, user)
+      user |> Scope.for_user() |> Scope.with_organization(org, membership)
     end
 
-    test "returns true for org admin without project membership" do
-      owner = user_fixture()
-      org = org_fixture(%{user: owner})
-      admin = user_fixture()
-      Blackboex.Organizations.add_member(org, admin, :admin)
-      {:ok, %{project: project}} = Projects.create_project(org, owner, %{name: "Project"})
-      membership = Blackboex.Organizations.get_user_membership(org, admin)
-
-      assert Projects.user_has_project_access?(org, membership, project, admin)
+    test "the owners and the admins of the organization, with all the roles", ctx do
+      for user <- [ctx.owner, person(ctx.org, :admin)] do
+        assert Projects.can_enter?(user, ctx.project)
+        assert {:ok, scope} = Projects.enter(scope(user, ctx.org), ctx.project)
+        assert scope.project.id == ctx.project.id
+        assert Scope.project_role(scope) == :implicit_admin
+      end
     end
 
-    test "returns false for org member without project membership" do
-      owner = user_fixture()
-      org = org_fixture(%{user: owner})
-      member = user_fixture()
-      Blackboex.Organizations.add_member(org, member, :member)
-      {:ok, %{project: project}} = Projects.create_project(org, owner, %{name: "Project"})
-      membership = Blackboex.Organizations.get_user_membership(org, member)
+    test "a member of the project, with the role that they have in it", ctx do
+      user = person(ctx.org, :member)
+      {:ok, _membership} = Projects.add_project_member(ctx.project, user, :viewer)
 
-      refute Projects.user_has_project_access?(org, membership, project, member)
+      assert Projects.can_enter?(user, ctx.project)
+      assert {:ok, scope} = Projects.enter(scope(user, ctx.org), ctx.project.id)
+      assert Scope.project_role(scope) == :viewer
+    end
+
+    test "nobody else of the organization", ctx do
+      user = person(ctx.org, :member)
+      refute Projects.can_enter?(user, ctx.project)
+      assert {:error, :forbidden} = Projects.enter(scope(user, ctx.org), ctx.project)
+    end
+
+    test "nobody of another organization, not even an owner", ctx do
+      {stranger, other_org} = user_and_org_fixture()
+      refute Projects.can_enter?(stranger, ctx.project)
+
+      for project <- [ctx.project, ctx.project.id, Ecto.UUID.generate(), "not-an-id", nil],
+          do: assert({:error, :forbidden} = Projects.enter(scope(stranger, other_org), project))
+    end
+
+    test "nobody who left the organization", ctx do
+      user = user_fixture()
+      project_membership_fixture(%{project: ctx.project, user: user, role: :admin})
+
+      refute Projects.can_enter?(user, ctx.project)
+      assert Projects.list_user_projects(ctx.org.id, user.id) == []
     end
   end
 
-  describe "list_projects_with_counts/1" do
+  describe "list_user_projects_with_counts/2" do
     test "returns counts for each resource type per project" do
       user = user_fixture()
       org = org_fixture(%{user: user, materialize_samples: true})
@@ -251,7 +237,7 @@ defmodule Blackboex.ProjectsTest do
       _api2 = api_fixture(%{user: user, org: org, project: p1})
       _flow1 = flow_fixture(%{user: user, org: org, project: p1})
 
-      results = Projects.list_projects_with_counts(org)
+      results = Projects.list_user_projects_with_counts(org.id, user.id)
 
       assert length(results) == 2
 
@@ -283,19 +269,19 @@ defmodule Blackboex.ProjectsTest do
       {:ok, %{project: _p_a}} = Projects.create_project(org, user, %{name: "Apple"})
       {:ok, %{project: _p_m}} = Projects.create_project(org, user, %{name: "Mango"})
 
-      results = Projects.list_projects_with_counts(org)
+      results = Projects.list_user_projects_with_counts(org.id, user.id)
       names = Enum.map(results, & &1.project.name)
 
       assert names == Enum.sort(names)
     end
 
     test "returns empty list for org with no projects" do
-      org = org_fixture()
+      {user, org} = user_and_org_fixture()
       # delete the default project to get a clean state
       default = Projects.get_default_project(org.id)
       if default, do: Projects.delete_project(default)
 
-      assert [] = Projects.list_projects_with_counts(org)
+      assert [] = Projects.list_user_projects_with_counts(org.id, user.id)
     end
   end
 

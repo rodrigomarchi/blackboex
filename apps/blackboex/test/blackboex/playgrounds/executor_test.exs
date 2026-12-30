@@ -154,7 +154,7 @@ defmodule Blackboex.Playgrounds.ExecutorTest do
       assert {:ok, "0"} = Executor.execute("map_size(env)", "user-2", nil)
     end
 
-    test "execute/2 (legacy arity) still works — no env loaded" do
+    test "execute/2 runs without env vars" do
       assert {:ok, "0"} = Executor.execute("map_size(env)", "user-3")
     end
 

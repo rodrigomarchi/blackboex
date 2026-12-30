@@ -15,9 +15,8 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 
 ### Public (no auth)
 - `GET /` → PageController.home
-- `GET /p/:org_slug/:project_slug/:api_slug` → PublicApiController.show_project (public API page)
+- `GET /p/:org_slug/:project_slug/:api_slug` → PublicApiController.show (public API page)
 - `/f/:token` → `PublicLive.Form` (a form for people), `/c/:token` → `PublicLive.Chat` (a chat); `GET /f/:token/log-in` and `/c/:token/log-in` → `PublicInterfaceController`
-- `GET /p/:org_slug/:api_slug` → PublicApiController.show (same page, legacy path)
 - `POST /webhooks/flows/:org_id/:project_id/:flow_slug` → FlowWebhookController.execute
 - `GET /webhooks/flows/:org_id/:project_id/:flow_slug/executions/:execution_id` → FlowWebhookController.show_execution
 - `POST /webhooks/flows/:org_id/:project_id/:flow_slug/executions/:execution_id/resume/:event_type` → FlowWebhookController.resume
@@ -31,7 +30,7 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 - `GET /invitations/:token` → `InvitationLive.Accept` — replaces the removed public `/users/register` route. New users set a password during accept; existing users are added to the inviting org.
 
 ### Dynamic API Routing
-- `/api/:org_slug/:project_slug/:api_slug/*` → forward to `DynamicApiRouter` (legacy: `/api/:org_slug/:api_slug/*`)
+- `/api/:org_slug/:project_slug/:api_slug/*` → forward to `DynamicApiRouter`
   - Pipeline: resolve → rate limit per IP and API → ApiAuth → rate limit per key → Sandbox
   - On-demand compilation from DB if not in Registry
 
@@ -52,14 +51,10 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 - `/pages/:page_slug` → `PageLive.Show`: a page of the guide, to read. Other pages go to the editor
 - `/api-keys`, `/api-keys/:id` → `ProjectLive.ApiKeys`, `ProjectLive.ApiKeyShow`
 - `/env-vars`, `/integrations`, `/members` → `ProjectLive.EnvVars`, `ProjectLive.LlmIntegrations`, `ProjectMemberLive.Index`
-- `/apis/new`, `/apis/:api_slug` → redirects kept for old links
 
 ### Editors (`live_session :project_editor`, same prefix)
-- `/apis/:api_slug/edit/{chat,validation,run,metrics,publish,info}` → `ApiLive.Edit.*`; bare `/edit` redirects to `chat`
+- `/apis/:api_slug/edit/{chat,validation,run,metrics,publish,info}` → `ApiLive.Edit.*`
 - `/pages/:page_slug/edit`, `/playgrounds/:playground_slug/edit`, `/flows/:id/edit` → `PageLive.Edit`, `PlaygroundLive.Edit`, `FlowLive.Edit`
-
-### Legacy flat routes (organization from the session)
-- `/apis*`, `/flows`, and their editors — `live_session`s `:require_authenticated_user` and `:editor`. Do not add new routes here.
 
 ### Users
 - `GET /users/log-in` → `UserLive.Login`; `GET /users/log-in/:token` → `UserLive.Confirmation` (magic link)
@@ -78,7 +73,6 @@ Login → UserSessionController.create
   → builds Scope = %{user, organization, membership}
   → LiveView: on_mount :mount_current_scope, :require_authenticated
   → SetOrganizationFromUrl / SetProjectFromUrl hooks load org and project from the URL
-    (legacy flat routes: SetOrganization, from the session)
   → after login: LastVisited.resolve/1 picks the project, or the org dashboard
   → Token reissue every 7 days
 ```
@@ -88,7 +82,6 @@ Login → UserSessionController.create
 | Plug | Purpose |
 |------|---------|
 | `UserAuth` | Session/token management, on_mount hooks |
-| `SetOrganization` | Loads org from session (exists as Plug AND Hook — Plug for controllers, Hook for LiveView on_mount) |
 | `SetOrganizationFromUrl`, `SetProjectFromUrl` | Load org and project from the URL slugs and check access |
 | `DynamicApiRouter` | Resolves compiled module, executes in sandbox |
 | `DraftAccess` | Who can call an API that is not published |

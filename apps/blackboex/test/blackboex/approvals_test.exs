@@ -70,7 +70,7 @@ defmodule Blackboex.ApprovalsTest do
     assert approval.message == "Total: 90"
     assert approval.payload == %{"name" => "Ana", "total" => 90}
     assert approval.flow_execution.flow.organization_id == ctx.org.id
-    assert Approvals.count_pending(approval.project_id) == 1
+    assert length(Approvals.list_pending(approval.project_id)) == 1
     assert execution(approval).status == "halted"
   end
 
@@ -92,7 +92,7 @@ defmodule Blackboex.ApprovalsTest do
     assert %{status: "completed", output: "yes", shared_state: state} = execution(approval)
     assert %{"status" => "approved", "note" => "ok", "decided_by" => email} = state["approval"]
     assert email == ctx.user.email
-    assert Approvals.count_pending(approval.project_id) == 0
+    assert Approvals.list_pending(approval.project_id) == []
     assert [%{id: id}] = Approvals.list_closed(approval.project_id)
     assert id == approval.id
   end

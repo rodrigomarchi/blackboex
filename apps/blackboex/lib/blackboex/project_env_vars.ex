@@ -9,7 +9,6 @@ defmodule Blackboex.ProjectEnvVars do
 
   defdelegate list_env_vars(project_id), to: Crud
   defdelegate get_env_var(project_id, name), to: Crud
-  defdelegate get_env_value(project_id, name), to: Crud
   defdelegate create(attrs), to: Crud
   defdelegate update(env_var, attrs), to: Crud
   defdelegate delete(env_var), to: Crud

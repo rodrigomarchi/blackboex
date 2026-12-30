@@ -115,7 +115,7 @@ defmodule BlackboexWeb.ApprovalLiveTest do
 
     assert html =~ "already closed"
     assert Repo.reload!(foreign).status == "pending"
-    assert Approvals.count_pending(ctx.project.id) == 1
+    assert length(Approvals.list_pending(ctx.project.id)) == 1
   end
 
   test "who can only see the project does not decide", ctx do

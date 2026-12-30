@@ -10,7 +10,6 @@ defmodule BlackboexWeb.Logo do
 
   - `:icon` — Hexagon + pipe symbol only (32x32, for favicon, mobile)
   - `:full` — Icon + "BlackBoex" wordmark side by side
-  - `:wordmark` — Text only: "Black" (regular) + "Boex" (bold)
   """
   use Phoenix.Component
 
@@ -77,25 +76,6 @@ defmodule BlackboexWeb.Logo do
         Black<span class="font-bold">Boex</span>
       </span>
     </.link>
-    """
-  end
-
-  @doc """
-  Renders only the BlackBoex wordmark (no icon).
-
-  ## Examples
-
-      <.logo_wordmark class="text-lg" />
-  """
-  attr :class, :string, default: "text-lg"
-  attr :rest, :global
-
-  @spec logo_wordmark(map()) :: Phoenix.LiveView.Rendered.t()
-  def logo_wordmark(assigns) do
-    ~H"""
-    <span class={"font-normal tracking-tight #{@class}"} {@rest}>
-      Black<span class="font-bold">Boex</span>
-    </span>
     """
   end
 end

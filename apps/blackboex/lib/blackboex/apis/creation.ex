@@ -6,7 +6,6 @@ defmodule Blackboex.Apis.Creation do
   alias Blackboex.Apis.Api
   alias Blackboex.Apis.Files
   alias Blackboex.Apis.Templates
-  alias Blackboex.CodeGen.GenerationResult
   alias Blackboex.Projects
   alias Blackboex.Repo
 
@@ -145,35 +144,6 @@ defmodule Blackboex.Apis.Creation do
             error
         end
     end
-  end
-
-  @spec create_api_from_generation(
-          GenerationResult.t(),
-          Ecto.UUID.t(),
-          integer(),
-          String.t(),
-          Ecto.UUID.t()
-        ) ::
-          {:ok, Api.t()} | {:error, Ecto.Changeset.t()}
-  def create_api_from_generation(
-        %GenerationResult{} = result,
-        organization_id,
-        user_id,
-        name,
-        project_id
-      ) do
-    create_api(%{
-      name: name,
-      description: result.description,
-      template_type: to_string(result.template),
-      method: result.method || "POST",
-      organization_id: organization_id,
-      project_id: project_id,
-      user_id: user_id,
-      example_request: result.example_request,
-      example_response: result.example_response,
-      param_schema: result.param_schema
-    })
   end
 
   # ── Private ─────────────────────────────────────────────────

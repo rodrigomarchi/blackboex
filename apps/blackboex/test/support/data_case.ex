@@ -29,7 +29,6 @@ defmodule Blackboex.DataCase do
       import Blackboex.ApisFixtures
       import Blackboex.ApprovalsFixtures
       import Blackboex.TablesFixtures
-      import Blackboex.TestingFixtures
       import Blackboex.ApiFilesFixtures
       import Blackboex.ProjectsFixtures
       import Blackboex.FlowsFixtures

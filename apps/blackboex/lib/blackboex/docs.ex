@@ -4,11 +4,4 @@ defmodule Blackboex.Docs do
   """
 
   defdelegate generate(api, opts \\ []), to: Blackboex.Docs.DocGenerator
-
-  defdelegate generate_openapi(api, opts \\ []),
-    to: Blackboex.Docs.OpenApiGenerator,
-    as: :generate
-
-  defdelegate openapi_to_json(spec), to: Blackboex.Docs.OpenApiGenerator, as: :to_json
-  defdelegate openapi_to_yaml(spec), to: Blackboex.Docs.OpenApiGenerator, as: :to_yaml
 end

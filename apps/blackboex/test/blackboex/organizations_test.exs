@@ -60,17 +60,6 @@ defmodule Blackboex.OrganizationsTest do
     end
   end
 
-  describe "get_organization!/1" do
-    test "returns org by id" do
-      user = user_fixture()
-      {:ok, %{organization: org}} = Organizations.create_organization(user, %{name: "My Org"})
-
-      found = Organizations.get_organization!(org.id)
-      assert found.id == org.id
-      assert found.name == "My Org"
-    end
-  end
-
   describe "add_member/3" do
     test "adds member with role" do
       owner = user_fixture()

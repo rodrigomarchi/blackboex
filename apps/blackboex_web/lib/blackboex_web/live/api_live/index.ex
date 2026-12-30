@@ -1,6 +1,6 @@
 defmodule BlackboexWeb.ApiLive.Index do
   @moduledoc """
-  LiveView listing APIs for the current organization with 24h stats.
+  LiveView listing the APIs of a project with 24h stats.
   Includes inline modal for creating new APIs, with template library support.
   """
 
@@ -8,37 +8,22 @@ defmodule BlackboexWeb.ApiLive.Index do
 
   on_mount {BlackboexWeb.Hooks.ConfirmDialog, BlackboexWeb.ApiLive.IndexHelpers}
 
+  import BlackboexWeb.ApiLive.Edit.Helpers, only: [edit_tab_path: 3]
   import BlackboexWeb.ApiLive.IndexComponents
 
   alias Blackboex.Apis
   alias Blackboex.Apis.DashboardQueries
   alias Blackboex.Apis.Templates
   alias Blackboex.Policy
-  alias BlackboexWeb.ApiLive.Edit.Helpers, as: EditHelpers
+  alias BlackboexWeb.Components.SidebarTreeComponent
 
   @max_description_length 10_000
 
   @impl true
   def mount(_params, _session, socket) do
-    scope = socket.assigns.current_scope
-    org = scope.organization
-
-    {api_rows, org_slug} =
-      cond do
-        scope.project ->
-          {DashboardQueries.list_apis_with_stats_for_project(scope.project.id), org && org.slug}
-
-        org ->
-          {DashboardQueries.list_apis_with_stats(org.id), org.slug}
-
-        true ->
-          {[], nil}
-      end
-
     {:ok,
      assign(socket,
-       api_rows: api_rows,
-       org_slug: org_slug,
+       api_rows: api_rows(socket, ""),
        search: "",
        page_title: "APIs",
        show_create_modal: false,
@@ -56,22 +41,7 @@ defmodule BlackboexWeb.ApiLive.Index do
   @impl true
   def handle_event("search", %{"search" => query}, socket) do
     query = String.slice(query, 0, 200)
-    scope = socket.assigns.current_scope
-    org = scope.organization
-
-    api_rows =
-      cond do
-        scope.project ->
-          DashboardQueries.list_apis_with_stats_for_project(scope.project.id, search: query)
-
-        org ->
-          DashboardQueries.list_apis_with_stats(org.id, search: query)
-
-        true ->
-          []
-      end
-
-    {:noreply, assign(socket, api_rows: api_rows, search: query)}
+    {:noreply, assign(socket, api_rows: api_rows(socket, query), search: query)}
   end
 
   # ── Delete ───────────────────────────────────────────────────────────────
@@ -82,13 +52,16 @@ defmodule BlackboexWeb.ApiLive.Index do
     org = scope.organization
 
     with :ok <- Policy.authorize_and_track(:api_delete, scope, org),
-         api when not is_nil(api) <- org && Apis.get_api(org.id, id) do
+         api when not is_nil(api) <- Apis.get_project_api(scope.project.id, id) do
       case Apis.delete_api(api) do
         {:ok, _api} ->
-          api_rows =
-            DashboardQueries.list_apis_with_stats(org.id, search: socket.assigns.search)
+          api_rows = api_rows(socket, socket.assigns.search)
 
-          {:noreply, socket |> assign(api_rows: api_rows) |> put_flash(:info, "API deleted.")}
+          {:noreply,
+           socket
+           |> assign(api_rows: api_rows)
+           |> SidebarTreeComponent.refresh()
+           |> put_flash(:info, "API deleted.")}
 
         {:error, _changeset} ->
           {:noreply, put_flash(socket, :error, "Could not delete API.")}
@@ -216,28 +189,20 @@ defmodule BlackboexWeb.ApiLive.Index do
     has_description = description != ""
     scope = socket.assigns.current_scope
 
-    project_id =
-      if scope.project do
-        scope.project.id
-      else
-        project = Blackboex.Projects.get_default_project(org.id)
-        project && project.id
-      end
-
     attrs = %{
       name: name,
       description: if(has_description, do: description, else: nil),
       generation_status: if(has_description, do: "pending", else: nil),
       organization_id: org.id,
-      project_id: project_id,
+      project_id: scope.project.id,
       user_id: user.id
     }
 
     case Apis.create_api_with_files(attrs) do
       {:ok, api} ->
-        maybe_enqueue_generation(api, description, Map.put(scope, :organization, org))
+        maybe_enqueue_generation(api, description, scope)
 
-        {:noreply, push_navigate(socket, to: edit_path(socket, api))}
+        {:noreply, push_navigate(socket, to: edit_tab_path(scope, api, "chat"))}
 
       {:error, changeset} ->
         {:noreply, assign(socket, create_error: format_changeset_errors(changeset))}
@@ -247,24 +212,16 @@ defmodule BlackboexWeb.ApiLive.Index do
   defp do_create_from_template(socket, name, template, org, user) do
     scope = socket.assigns.current_scope
 
-    project_id =
-      if scope.project do
-        scope.project.id
-      else
-        project = Blackboex.Projects.get_default_project(org.id)
-        project && project.id
-      end
-
     attrs = %{
       name: name,
       organization_id: org.id,
-      project_id: project_id,
+      project_id: scope.project.id,
       user_id: user.id
     }
 
     case Apis.create_api_from_template(attrs, template.id) do
       {:ok, api} ->
-        {:noreply, push_navigate(socket, to: edit_path(socket, api))}
+        {:noreply, push_navigate(socket, to: edit_tab_path(scope, api, "chat"))}
 
       {:error, :template_not_found} ->
         {:noreply, assign(socket, create_error: "Template not found.")}
@@ -277,14 +234,11 @@ defmodule BlackboexWeb.ApiLive.Index do
   defp maybe_enqueue_generation(_api, "", _scope), do: :ok
 
   defp maybe_enqueue_generation(api, description, scope) do
-    Blackboex.Agent.start_generation(api, scope, description)
+    Blackboex.Agent.start_edit(api, scope, description)
   end
 
-  defp edit_path(socket, api) do
-    socket.assigns
-    |> Map.put(:api, api)
-    |> EditHelpers.edit_tab_path("chat")
-  end
+  defp api_rows(%{assigns: %{current_scope: %{project: project}}}, search),
+    do: DashboardQueries.list_apis_with_stats(project.id, search: search)
 
   # ── Render ───────────────────────────────────────────────────────────────
 
@@ -324,7 +278,7 @@ defmodule BlackboexWeb.ApiLive.Index do
           </:actions>
         </.empty_state>
       <% else %>
-        <.api_table api_rows={@api_rows} org_slug={@org_slug} />
+        <.api_table api_rows={@api_rows} current_scope={@current_scope} />
       <% end %>
 
       <.create_modal

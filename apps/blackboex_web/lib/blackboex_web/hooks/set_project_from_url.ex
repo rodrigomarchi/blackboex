@@ -7,8 +7,7 @@ defmodule BlackboexWeb.Hooks.SetProjectFromUrl do
   that `current_scope` already carries the organization and membership.
 
   - Redirects to login when the project slug is invalid.
-  - Redirects to login when the user has no access to the project.
-  - Org owners and admins get implicit access (project_membership = nil).
+  - Redirects to login when the user cannot enter the project (`Blackboex.Projects.enter/2`).
   """
 
   import Phoenix.Component, only: [assign: 3]
@@ -18,43 +17,22 @@ defmodule BlackboexWeb.Hooks.SetProjectFromUrl do
 
   @spec on_mount(atom(), map(), map(), Phoenix.LiveView.Socket.t()) ::
           {:cont, Phoenix.LiveView.Socket.t()} | {:halt, Phoenix.LiveView.Socket.t()}
-  def on_mount(:default, %{"project_slug" => project_slug}, _session, socket) do
+  def on_mount(:default, %{"project_slug" => slug}, _session, socket) do
     case socket.assigns.current_scope do
-      %Scope{organization: org, membership: membership} = scope
-      when not is_nil(org) and not is_nil(membership) ->
-        set_project(socket, scope, org, membership, project_slug)
+      %Scope{organization: %{id: org_id}} = scope ->
+        enter(socket, scope, Projects.get_project_by_slug(org_id, slug))
 
-      _ ->
+      _no_organization ->
         {:cont, socket}
     end
   end
 
   def on_mount(:default, _params, _session, socket), do: {:cont, socket}
 
-  defp set_project(socket, scope, org, membership, project_slug) do
-    case Projects.get_project_by_slug(org.id, project_slug) do
-      nil ->
-        {:halt, Phoenix.LiveView.redirect(socket, to: "/users/log-in")}
-
-      project ->
-        resolve_access(socket, scope, membership, project)
-    end
-  end
-
-  defp resolve_access(socket, scope, membership, project) do
-    if membership.role in [:owner, :admin] do
-      {:cont, assign(socket, :current_scope, Scope.with_project(scope, project, nil))}
-    else
-      user = scope.user
-
-      case Projects.get_project_membership(project, user) do
-        nil ->
-          {:halt, Phoenix.LiveView.redirect(socket, to: "/users/log-in")}
-
-        project_membership ->
-          {:cont,
-           assign(socket, :current_scope, Scope.with_project(scope, project, project_membership))}
-      end
+  defp enter(socket, scope, project) do
+    case Projects.enter(scope, project) do
+      {:ok, scope} -> {:cont, assign(socket, :current_scope, scope)}
+      {:error, :forbidden} -> {:halt, Phoenix.LiveView.redirect(socket, to: "/users/log-in")}
     end
   end
 end

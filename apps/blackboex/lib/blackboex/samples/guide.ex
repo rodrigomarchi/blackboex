@@ -137,7 +137,7 @@ defmodule Blackboex.Samples.Guide do
     }
   end
 
-  defp path(:api, api), do: "/apis/#{api.slug}"
+  defp path(:api, api), do: "/apis/#{api.slug}/edit/chat"
   defp path(:flow, flow), do: "/flows/#{flow.id}/edit"
   defp path(:form, form), do: "/forms/#{form.id}"
   defp path(:chat, chat), do: "/chats/#{chat.id}"

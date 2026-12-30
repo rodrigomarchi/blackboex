@@ -12,7 +12,7 @@ defmodule BlackboexWeb.Components.Shared.ProjectSettingsTabs do
   use BlackboexWeb, :html
 
   @tab_defs [
-    {:dashboard, "Dashboard", "/settings"},
+    {:dashboard, "Dashboard", ""},
     {:general, "General", "/settings/general"},
     {:members, "Members", "/members"},
     {:api_keys, "API Keys", "/api-keys"},

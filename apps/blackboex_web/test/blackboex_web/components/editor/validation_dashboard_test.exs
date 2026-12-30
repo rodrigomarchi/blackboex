@@ -164,63 +164,6 @@ defmodule BlackboexWeb.Components.Editor.ValidationDashboardTest do
     end
   end
 
-  # ── validation_badge/1 ────────────────────────────────────────────────
-
-  describe "validation_badge/1" do
-    test "renders check name" do
-      html = render_component(&validation_badge/1, check: "Compilation", status: :pass)
-
-      assert html =~ "Compilation"
-    end
-
-    test "renders pass icon for :pass status" do
-      html = render_component(&validation_badge/1, check: "Format", status: :pass)
-
-      assert html =~ "✓"
-    end
-
-    test "renders fail icon for :fail status" do
-      html = render_component(&validation_badge/1, check: "Credo", status: :fail)
-
-      assert html =~ "✗"
-    end
-
-    test "renders skipped icon for :skipped status" do
-      html = render_component(&validation_badge/1, check: "Tests", status: :skipped)
-
-      assert html =~ "—"
-    end
-
-    test "renders warn icon for :warn status" do
-      html = render_component(&validation_badge/1, check: "Lint", status: :warn)
-
-      assert html =~ "⚠"
-    end
-
-    test "renders unknown status with circle icon" do
-      html = render_component(&validation_badge/1, check: "Unknown", status: :unknown)
-
-      assert html =~ "○"
-    end
-
-    test "renders optional detail when provided" do
-      html =
-        render_component(&validation_badge/1,
-          check: "Tests",
-          status: :pass,
-          detail: "3/3"
-        )
-
-      assert html =~ "3/3"
-    end
-
-    test "renders without detail by default" do
-      html = render_component(&validation_badge/1, check: "Tests", status: :pass)
-
-      refute html =~ "nil"
-    end
-  end
-
   # ── Fixtures ──────────────────────────────────────────────────────────
 
   defp all_pass_report do

@@ -4,8 +4,6 @@ defmodule Blackboex.Testing.SnippetGenerator do
   All user-controlled values are properly escaped for each target language.
   """
 
-  @valid_languages ~w(curl python javascript elixir ruby go)a
-
   @spec generate(map(), atom(), map()) :: String.t()
   def generate(_api, :curl, request), do: generate_curl(request)
   def generate(_api, :python, request), do: generate_python(request)
@@ -13,9 +11,6 @@ defmodule Blackboex.Testing.SnippetGenerator do
   def generate(_api, :elixir, request), do: generate_elixir(request)
   def generate(_api, :ruby, request), do: generate_ruby(request)
   def generate(_api, :go, request), do: generate_go(request)
-
-  @spec valid_language?(atom()) :: boolean()
-  def valid_language?(lang), do: lang in @valid_languages
 
   # --- cURL ---
 

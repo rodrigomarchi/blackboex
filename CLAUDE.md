@@ -227,7 +227,7 @@ Every schema that needs to be inserted in a test MUST use a fixture function —
 | Module | Functions | Schemas |
 |--------|-----------|---------|
 | `AccountsFixtures` | `user_fixture/1`, `unconfirmed_user_fixture/1`, `user_scope_fixture/0,1` | User |
-| `OrganizationsFixtures` | `org_fixture/1`, `user_and_org_fixture/1`, `owner_fixture/1`, `org_member_fixture/1`, `create_user_and_org/1`, `create_org/1` | Organization, Membership |
+| `OrganizationsFixtures` | `org_fixture/1`, `org_at_fixture/2`, `user_and_org_fixture/1`, `owner_fixture/1`, `org_member_fixture/1`, `create_user_and_org/1`, `create_org/1` | Organization, Membership |
 | `OrgInvitationsFixtures` | `org_invitation_fixture/1`, `expired_org_invitation_fixture/1` | Invitation |
 | `InstanceSettingsFixtures` | `instance_setting_fixture/0` | InstanceSetting |
 | `ProjectsFixtures` | `project_fixture/1`, `project_membership_fixture/1`, `create_project/1` | Project, ProjectMembership |
@@ -246,7 +246,6 @@ Every schema that needs to be inserted in a test MUST use a fixture function —
 | `PlaygroundExecutionsFixtures` | `execution_fixture/1` | PlaygroundExecution |
 | `AgentConversationsFixtures` | `agent_conversation_fixture/1`, `agent_run_fixture/1`, `agent_event_fixture/1`, `fix_proposal_fixture/1` | AgentConversation, AgentRun, AgentEvent (api, flow, page and playground subjects) |
 | `PlansFixtures` | `plan_fixture/1`, `plan_task_fixture/1`, `approved_plan_fixture/1` | Plan, PlanTask |
-| `TestingFixtures` | `test_suite_fixture/1` | TestSuite |
 | `MockDefaults` | `stub_llm_client/1` | — |
 
 **Other test helpers:** `Blackboex.SchemaFields` (fields of a payload schema, import it),

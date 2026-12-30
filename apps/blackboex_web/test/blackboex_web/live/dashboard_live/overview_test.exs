@@ -23,7 +23,7 @@ defmodule BlackboexWeb.DashboardLive.OverviewTest do
     test "renders overview header and nav with org base_path", %{conn: conn, user: user, org: org} do
       api_fixture(%{user: user, org: org, name: "Org Scope API"})
 
-      {:ok, _lv, html} = live(conn, ~p"/orgs/#{org.slug}/settings")
+      {:ok, _lv, html} = live(conn, ~p"/orgs/#{org.slug}")
 
       assert html =~ "Dashboard"
       assert html =~ "Total APIs"
@@ -33,6 +33,30 @@ defmodule BlackboexWeb.DashboardLive.OverviewTest do
       # Nav links resolve relative to org base_path
       assert html =~ "/orgs/#{org.slug}/settings/apis"
       assert html =~ "/orgs/#{org.slug}/settings/flows"
+    end
+  end
+
+  describe "a member who can enter one of the projects" do
+    test "sees the numbers and the names of that project only", %{conn: conn, user: user} do
+      owner = user_fixture()
+      org = org_fixture(%{user: owner})
+      {:ok, _membership} = Organizations.add_member(org, user, :member)
+
+      [open, _closed] =
+        for name <- ["Open", "Closed"] do
+          project = project_fixture(%{user: owner, org: org, name: name})
+          api = api_fixture(%{user: owner, org: org, project: project, name: "#{name} API"})
+          invocation_log_fixture(%{api_id: api.id, status_code: 200, duration_ms: 42})
+          project
+        end
+
+      project_membership_fixture(%{project: open, user: user, role: :viewer})
+
+      for path <- ["", "/settings/apis"] do
+        {:ok, _lv, html} = live(conn, "/orgs/#{org.slug}#{path}")
+        assert html =~ "Open API"
+        refute html =~ "Closed API"
+      end
     end
   end
 
@@ -47,7 +71,7 @@ defmodule BlackboexWeb.DashboardLive.OverviewTest do
       invocation_log_fixture(%{api_id: api.id, status_code: 200, duration_ms: 42})
 
       {:ok, _lv, html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings")
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}")
 
       assert html =~ "Dashboard"
       assert html =~ "Total APIs"
@@ -70,7 +94,7 @@ defmodule BlackboexWeb.DashboardLive.OverviewTest do
       invocation_log_fixture(%{api_id: other_api.id, status_code: 500, duration_ms: 10})
 
       {:ok, _lv, html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings")
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}")
 
       refute html =~ "Other Project API"
     end
@@ -83,7 +107,7 @@ defmodule BlackboexWeb.DashboardLive.OverviewTest do
       project: project
     } do
       {:ok, _lv, html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings")
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}")
 
       assert html =~ "Total APIs"
       assert html =~ "Total Flows"

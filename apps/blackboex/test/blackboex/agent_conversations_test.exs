@@ -35,7 +35,7 @@ defmodule Blackboex.AgentConversationsTest do
         organization_id: conv.organization_id,
         project_id: conv.project_id,
         user_id: user.id,
-        run_type: :generation
+        run_type: :generate
       },
       extra
     )
@@ -99,7 +99,7 @@ defmodule Blackboex.AgentConversationsTest do
     test "creates a run with valid attrs", %{conv: conv, user: user} do
       assert {:ok, run} = AgentConversations.create_run(run_attrs(conv, user))
       assert run.status == :pending
-      assert run.run_type == :generation
+      assert run.run_type == :generate
     end
 
     test "rejects an invalid run_type", %{conv: conv, user: user} do
@@ -146,7 +146,7 @@ defmodule Blackboex.AgentConversationsTest do
       {:ok, run} =
         AgentConversations.create_run(
           run_attrs(conv, user, %{
-            run_type: :execute,
+            run_type: :edit,
             input: %{"approved_plan_id" => plan.id}
           })
         )
@@ -185,14 +185,6 @@ defmodule Blackboex.AgentConversationsTest do
       {:ok, running} = AgentConversations.mark_run_running(run)
       {:ok, completed} = AgentConversations.complete_run(running, %{})
       assert {:error, :terminal_run} = AgentConversations.cancel_run(completed)
-    end
-
-    test "update_run_metrics updates token counters", %{run: run} do
-      assert {:ok, updated} =
-               AgentConversations.update_run_metrics(run, %{input_tokens: 5, output_tokens: 7})
-
-      assert updated.input_tokens == 5
-      assert updated.output_tokens == 7
     end
 
     test "list_stale_runs finds running runs older than the window; touch_run refreshes",
@@ -301,14 +293,6 @@ defmodule Blackboex.AgentConversationsTest do
     test "list_runs returns runs for the conversation", %{conv: conv, run: run} do
       ids = conv.id |> AgentConversations.list_runs() |> Enum.map(& &1.id)
       assert run.id in ids
-    end
-  end
-
-  describe "next_sequence/1" do
-    test "returns 0 for a run with no events", %{subject: subject, user: user} do
-      {:ok, conv} = AgentConversations.get_or_create_active_conversation(subject)
-      {:ok, run} = AgentConversations.create_run(run_attrs(conv, user))
-      assert AgentConversations.next_sequence(run.id) == 0
     end
   end
 

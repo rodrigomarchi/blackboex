@@ -37,7 +37,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterHttpTest do
       def handle(params), do: %{result: params["a"] + params["b"]}
       """)
 
-    response = Req.post!("#{base_url}/api/#{org.slug}/#{api.slug}", json: %{a: 1, b: 2})
+    response = Req.post!("#{base_url}#{api_call(api)}", json: %{a: 1, b: 2})
 
     assert response.status == 200
     assert response.body == %{"result" => 3}
@@ -53,7 +53,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterHttpTest do
       """)
 
     response =
-      Req.post!("#{ctx.base_url}/api/#{ctx.org.slug}/#{api.slug}", json: %{}, retry: false)
+      Req.post!("#{ctx.base_url}#{api_call(api)}", json: %{}, retry: false)
 
     assert response.status == 500
     assert %{"detail" => "boom"} = response.body

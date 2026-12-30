@@ -115,10 +115,10 @@ Agent runs start in `Blackboex.Agent`, not here.
 GenServer. ETS-backed O(1) lookups. `lookup/1` bypasses GenServer (direct ETS read). The database finds the API of a path: two projects can have the same slug. Writes go through `GenServer.call`. Recompiles all published APIs on startup from `source_code`.
 
 ### `Apis.Deployer`
-Zero-downtime hot-reload: `compile → smoke_test → register`. `rollback_deploy/3` recompiles from a version snapshot.
+Zero-downtime hot-reload: `compile → smoke_test → register`.
 
 ### `Apis.DashboardQueries`
-Org-level aggregated queries. `get_org_summary/1`, `list_apis_with_stats/2`, `search_apis/2`, `get_dashboard_metrics/2`.
+Numbers of the dashboards: `overview_summary/1`, `api_metrics/2`, `flow_metrics/2`, `llm_metrics/2`, `llm_usage_series/2`. They read a list of project ids: one, or the ones that the person can enter (`Projects.list_user_projects/2`). `list_apis_with_stats/2` is the list of APIs of a project.
 
 ## Invariants — Never Violate
 
@@ -130,7 +130,7 @@ Org-level aggregated queries. `get_org_summary/1`, `list_apis_with_stats/2`, `se
 6. Plain API key returned once. Never log, store, or put in a changeset field.
 7. `InvocationLog` is append-only. Never `Repo.update` a log record.
 8. API agent output review lives in `Blackboex.ArtifactProposals`; do not add API-specific proposal state back into this context.
-9. Accepting an API artifact proposal for a compiled or published API must compile the proposed source overlay before writing live files, keep published APIs published, and register the accepted runtime for both legacy and project-scoped API routes.
+9. Accepting an API artifact proposal for a compiled or published API must compile the proposed source overlay before writing live files, keep published APIs published, and register the accepted runtime.
 10. `api.organization_id` must equal its project's `organization_id`. Enforced at the app level by `ensure_project_in_org/2` (used by `create_api`/`move_api`) and at the DB level by a composite FK `(project_id, organization_id) → projects(id, organization_id)` (`apis_project_id_fkey`, `match: :full`). `changeset/2` declares `foreign_key_constraint(:project_id)`, so a tenant-incoherent insert returns `{:error, changeset}` instead of raising. Never drop the composite FK back to a plain `project_id` reference. Locked by `Blackboex.Tenancy.CompositeTenantFkTest`.
 11. `status`/`method`/`template_type`/`visibility` are guarded by DB CHECK constraints (`apis_status_check`, `apis_method_check`, `apis_template_type_check`, `apis_visibility_check`) mirroring the `@valid_*` lists, in addition to the changeset's `validate_inclusion/3`. A raw write (admin/eval) with an out-of-range value raises `Ecto.ConstraintError` (`type: :check`). Keep the CHECK values in sync with `@valid_*` when adding enum values. Locked by `Blackboex.Tenancy.EnumCheckConstraintsTest`.
 

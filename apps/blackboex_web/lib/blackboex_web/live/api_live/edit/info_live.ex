@@ -18,8 +18,8 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLive do
   import BlackboexWeb.Components.Label
 
   alias Blackboex.Apis
-  alias BlackboexWeb.ApiLive.Edit.Helpers, as: EditHelpers
   alias BlackboexWeb.ApiLive.Edit.Shared
+  alias BlackboexWeb.Components.SidebarTreeComponent
 
   @command_palette_events ~w(toggle_command_palette toggle_chat close_panels command_palette_search
     command_palette_navigate command_palette_exec command_palette_exec_first)
@@ -51,7 +51,7 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <.editor_shell {shared_shell_assigns(assigns)} active_tab="info">
+    <.editor_shell {Shared.shell_assigns(assigns)} active_tab="info">
       <.editor_tab_panel max_width="3xl" padding="sm">
         <.section_heading level="h2" compact>API Information</.section_heading>
 
@@ -256,6 +256,7 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLive do
         {:noreply,
          socket
          |> assign(api: api, page_title: "Edit: #{api.name}")
+         |> SidebarTreeComponent.refresh()
          |> put_flash(:info, "API info updated")}
 
       {:error, _changeset} ->
@@ -277,7 +278,7 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLive do
         {:noreply,
          socket
          |> put_flash(:info, "API archived")
-         |> push_navigate(to: ~p"/apis")}
+         |> push_navigate(to: project_path(socket.assigns.current_scope, "/apis"))}
     end
   end
 
@@ -299,21 +300,4 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLive do
   end
 
   def build_confirm(_action, _params), do: nil
-
-  @spec shared_shell_assigns(map()) :: map()
-  defp shared_shell_assigns(assigns) do
-    assigns
-    |> Map.take([
-      :api,
-      :versions,
-      :selected_version,
-      :generation_status,
-      :validation_report,
-      :test_summary,
-      :command_palette_open,
-      :command_palette_query,
-      :command_palette_selected
-    ])
-    |> Map.put(:tab_paths, EditHelpers.edit_tab_paths(assigns))
-  end
 end

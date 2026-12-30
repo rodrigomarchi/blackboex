@@ -124,7 +124,7 @@ defmodule Blackboex.AgentConversations.MigrationTest do
                  dump(api.project_id),
                  subject_id,
                  user.id,
-                 "generation",
+                 "generate",
                  "project"
                )
     end
@@ -188,7 +188,7 @@ defmodule Blackboex.AgentConversations.MigrationTest do
          project_bin,
          subject_id_bin,
          user_id,
-         run_type \\ "generation",
+         run_type \\ "generate",
          subject_type \\ "api"
        ) do
     sql = """

@@ -19,7 +19,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   alias Blackboex.ArtifactProposals
   alias Blackboex.CodeGen.DiffEngine
   alias Blackboex.LLM
-  alias Blackboex.Projects
   alias BlackboexWeb.ApiLive.Edit.ChatLiveHelpers, as: H
   alias BlackboexWeb.ApiLive.Edit.Helpers, as: EditHelpers
   alias BlackboexWeb.ApiLive.Edit.Shared
@@ -43,8 +42,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
         test_content = files_content(files, "test")
         pending_proposal = load_pending_proposal(api, files)
 
-        {llm_configured?, configure_url} = resolve_llm_context(socket.assigns.org, api)
-
         socket =
           assign(socket,
             chat_input: "",
@@ -64,8 +61,8 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
             files: files,
             selected_file: Enum.find(files, &(&1.path == "/src/handler.ex")),
             editor_live_content: nil,
-            llm_configured?: llm_configured?,
-            configure_url: configure_url
+            llm_configured?: LLM.configured?(api.project_id),
+            configure_url: project_path(socket.assigns.current_scope, "/integrations")
           )
           |> recompute_editor_content()
 
@@ -79,7 +76,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <.editor_shell {shared_shell_assigns(assigns)} active_tab="chat">
+    <.editor_shell {Shared.shell_assigns(assigns)} active_tab="chat">
       <div class="flex h-full min-h-0">
         <%!-- File Tree (left) --%>
         <div class="w-48 shrink-0">
@@ -268,7 +265,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
        selected_file: handler_file || socket.assigns.selected_file
      )
      |> recompute_editor_content()
-     |> push_patch(to: edit_tab_path(socket, "chat"))}
+     |> push_patch(to: Shared.edit_tab_path(socket, "chat"))}
   end
 
   def handle_info({:agent_streaming, %{delta: delta} = payload}, socket) do
@@ -513,22 +510,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     end
   end
 
-  defp shared_shell_assigns(assigns) do
-    assigns
-    |> Map.take([
-      :api,
-      :versions,
-      :selected_version,
-      :generation_status,
-      :validation_report,
-      :test_summary,
-      :command_palette_open,
-      :command_palette_query,
-      :command_palette_selected
-    ])
-    |> Map.put(:tab_paths, EditHelpers.edit_tab_paths(assigns))
-  end
-
   defp load_conversation_events(nil), do: {[], nil}
 
   defp load_conversation_events(agent_conversation) do
@@ -625,7 +606,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
 
     start_result =
       if socket.assigns.plan_first do
-        Blackboex.Agent.start_plan(api, agent_scope, message, :edit)
+        Blackboex.Agent.start_plan(api, agent_scope, message)
       else
         Blackboex.Agent.start_edit(api, agent_scope, message)
       end
@@ -904,7 +885,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   end
 
   defp auto_select_file_for_step(socket, status)
-       when status in [:generating, :compiling, :formatting, :linting] do
+       when status in [:generating, :compiling, :linting] do
     file = Enum.find(socket.assigns.files, &(&1.path == "/src/handler.ex"))
     if file, do: assign(socket, selected_file: file), else: socket
   end
@@ -955,10 +936,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     end
   end
 
-  defp edit_tab_path(socket, tab) do
-    EditHelpers.edit_tab_path(socket, tab)
-  end
-
   defp get_selected_content(socket) do
     case socket.assigns.selected_file do
       %{content: content} when is_binary(content) -> content
@@ -976,22 +953,5 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
       current_run_id: nil,
       current_run: canceled_run
     )
-  end
-
-  @spec resolve_llm_context(map() | nil, map()) :: {boolean(), String.t() | nil}
-  defp resolve_llm_context(_org, %{project_id: nil}), do: {false, nil}
-
-  defp resolve_llm_context(nil, _api), do: {false, nil}
-
-  defp resolve_llm_context(org, %{project_id: project_id}) do
-    configured? = LLM.configured?(project_id)
-
-    url =
-      case Projects.get_project(org.id, project_id) do
-        nil -> nil
-        project -> ~p"/orgs/#{org.slug}/projects/#{project.slug}/integrations"
-      end
-
-    {configured?, url}
   end
 end

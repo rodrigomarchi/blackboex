@@ -27,6 +27,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   alias Blackboex.Playgrounds
   alias Blackboex.Playgrounds.Completer
   alias Blackboex.Policy
+  alias BlackboexWeb.Components.SidebarTreeComponent
   alias BlackboexWeb.Helpers.AgentChat
 
   @impl true
@@ -55,7 +56,6 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
            playground: playground,
            form: to_form(Playgrounds.change_playground(playground)),
            page_title: playground.name,
-           output: playground.last_output,
            running: false,
            executions: executions,
            selected_execution_id: selected_id,
@@ -123,6 +123,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
            playground: playground,
            form: to_form(Playgrounds.change_playground(playground))
          )
+         |> SidebarTreeComponent.refresh()
          |> put_flash(:info, "Saved")}
 
       {:error, changeset} ->
@@ -461,11 +462,9 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
 
     case Playgrounds.complete_execution(execution, output, status, duration_ms) do
       {:ok, completed} ->
-        # Also update playground.last_output for backward compat
         {:ok, playground} =
           Playgrounds.update_playground(socket.assigns.playground, %{
-            code: completed.code_snapshot,
-            last_output: output
+            code: completed.code_snapshot
           })
 
         executions =
@@ -486,7 +485,6 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
            running: false,
            executions: executions,
            selected_execution: selected,
-           output: output,
            playground: playground
          )}
 

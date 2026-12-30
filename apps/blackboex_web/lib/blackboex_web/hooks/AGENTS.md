@@ -10,21 +10,6 @@ Except `ConfirmDialog` and `PlanReview`, the hooks in this directory are registe
 
 ## Hook Catalog
 
-### `SetOrganization` (`hooks/set_organization.ex`)
-
-**Purpose:** Resolves the current organization from the Phoenix `session` (key `"organization_id"`) and writes it into `current_scope`. Falls back to the user's first organization when the session has no ID, the org no longer exists, or the user lost membership.
-
-**Sets assigns:**
-- `socket.assigns.current_scope` — enriched with `organization` and `membership` fields via `Scope.with_organization/3`
-
-**Use when:** Routes that are NOT URL-prefixed with `/orgs/:org_slug` but still need an org context (the legacy flat namespace: `/apis`, `/flows`, `/users/settings`).
-
-**Do NOT use when:** The route is under `/orgs/:org_slug/` — use `SetOrganizationFromUrl` instead so the URL slug is the source of truth.
-
-**Side effects:** None. Never redirects; always returns `{:cont, socket}`.
-
----
-
 ### `SetOrganizationFromUrl` (`hooks/set_organization_from_url.ex`)
 
 **Purpose:** Reads `:org_slug` from URL params and resolves the matching organization + membership, writing both into `current_scope`. Redirects to `/users/log-in` when the slug is invalid or the user has no membership in that org.
@@ -34,15 +19,13 @@ Except `ConfirmDialog` and `PlanReview`, the hooks in this directory are registe
 
 **Use when:** All routes under `/orgs/:org_slug/`. Must be listed before any hook that depends on `current_scope.organization` (e.g. `SetProjectFromUrl`, `SetPreferredProject`).
 
-**Do NOT use when:** The route has no `:org_slug` param — use `SetOrganization` instead.
-
 **Side effects:** Redirects to `/users/log-in` (`:halt`) if the org slug is not found or user is not a member.
 
 ---
 
 ### `SetProjectFromUrl` (`hooks/set_project_from_url.ex`)
 
-**Purpose:** Reads `:project_slug` from URL params and resolves the matching project, enforcing access control. Org owners and admins get implicit access (no project membership row required). Regular members must have an explicit `ProjectMembership`.
+**Purpose:** Reads `:project_slug` from URL params and puts the project in the scope with `Projects.enter/2`, the only rule of who can enter a project.
 
 **Requires:** `SetOrganizationFromUrl` (or equivalent) must have run first so `current_scope` already carries `organization` and `membership`.
 
@@ -109,7 +92,7 @@ Except `ConfirmDialog` and `PlanReview`, the hooks in this directory are registe
 
 ### `SetPreferredProject` (`hooks/set_preferred_project.ex`)
 
-**Purpose:** On org-level routes (where no `:project_slug` exists), populates `current_scope` with the user's last-visited project for the current org, falling back to the default/first accessible project. Allows the sidebar to keep showing a meaningful project context on org-wide pages.
+**Purpose:** On routes without `:project_slug`, puts in the scope the last project that the user visited (`LastVisited`), so the sidebar still has a project. In the user settings, which have no `:org_slug`, it also puts the organization.
 
 **Requires:** `SetOrganizationFromUrl` (or equivalent) must have run first.
 
@@ -124,21 +107,6 @@ Except `ConfirmDialog` and `PlanReview`, the hooks in this directory are registe
 
 ---
 
-### `SetDefaultProject` (`hooks/set_default_project.ex`)
-
-**Purpose:** Loads the organization's default project into `current_scope` when the scope has an org but no project. Unlike `SetPreferredProject`, it does not consult last-visited history — it queries `Projects.get_default_project/1` directly.
-
-**Sets assigns:**
-- `socket.assigns.current_scope` — enriched with `project` and `project_membership` when a default project exists; unchanged otherwise
-
-**Use when:** Contexts where you need a project in scope but do not have last-visited history available, and you want the org's designated default rather than any user preference. Currently not wired into any `live_session` in the router — available for one-off use or future sessions.
-
-**Do NOT use when:** Org-scoped live sessions where `SetPreferredProject` is already present (that hook subsumes this one with smarter fallback logic).
-
-**Side effects:** None. Always returns `{:cont, socket}`.
-
----
-
 ### `TrackCurrentPath` (`hooks/track_current_path.ex`)
 
 **Purpose:** Attaches a `handle_params` lifecycle hook that updates `current_path` on every navigation event. The sidebar uses `current_path` to highlight the active nav item.
@@ -146,7 +114,7 @@ Except `ConfirmDialog` and `PlanReview`, the hooks in this directory are registe
 **Sets assigns:**
 - `socket.assigns.current_path` — initialized to `nil` on mount, then set to `URI.parse(url).path` on every `handle_params` call (including live navigations within the same session)
 
-**Use when:** Any `live_session` whose layout contains a sidebar or navigation component that needs to know the active route. Present in all authenticated sessions: `:org_scoped`, `:project_scoped`, `:project_editor`, `:require_authenticated_user`, `:editor`.
+**Use when:** Any `live_session` whose layout contains a sidebar or navigation component that needs to know the active route. Present in all authenticated sessions: `:org_scoped`, `:project_scoped`, `:project_editor`, `:require_authenticated_user`.
 
 **Do NOT use when:** `:current_user` (auth pages) and `:admin` sessions — those layouts do not use a path-sensitive sidebar.
 
@@ -161,8 +129,6 @@ Except `ConfirmDialog` and `PlanReview`, the hooks in this directory are registe
 **Sets assigns:** None.
 
 **Use when:** All sessions where users navigate org/project pages and you want "last visited" to be kept current: `:org_scoped`, `:project_scoped`, `:project_editor`.
-
-**Do NOT use when:** Flat/legacy sessions (`:require_authenticated_user`, `:editor`) — those do not follow the org-slug URL pattern and would record stale or misleading last-visited state.
 
 **Side effects:** Calls `Accounts.touch_last_visited/3` (DB write). Always returns `{:cont, socket}`.
 
@@ -180,9 +146,10 @@ live_session :org_scoped,
   on_mount: [
     {BlackboexWeb.UserAuth, :require_authenticated},           # 1. auth gate
     {BlackboexWeb.Hooks.SetOrganizationFromUrl, :default},     # 2. org from :org_slug param
-    {BlackboexWeb.Hooks.SetPreferredProject, :default},        # 3. best-guess project (last-visited or default)
-    {BlackboexWeb.Hooks.TrackCurrentPath, :default},           # 4. sidebar active state
-    {BlackboexWeb.Hooks.TrackLastVisited, :default}            # 5. persist last-visited workspace
+    {BlackboexWeb.Hooks.SetPreferredProject, :default},        # 3. last-visited project, or the first one
+    {BlackboexWeb.Hooks.AuthorizeEvents, :default},            # 4. policy of each event
+    {BlackboexWeb.Hooks.TrackCurrentPath, :default},           # 5. sidebar active state
+    {BlackboexWeb.Hooks.TrackLastVisited, :default}            # 6. persist last-visited workspace
   ]
 ```
 
@@ -232,36 +199,6 @@ Note: identical hook chain to `:project_scoped`; differs only in layout (`editor
 
 ---
 
-### Legacy flat authenticated routes (`/apis`, `/flows`, etc.) — `:require_authenticated_user`
-
-```elixir
-live_session :require_authenticated_user,
-  layout: {BlackboexWeb.Layouts, :app},
-  on_mount: [
-    {BlackboexWeb.UserAuth, :require_authenticated},   # 1. auth gate
-    {BlackboexWeb.Hooks.SetOrganization, :default},    # 2. org from session (no URL slug)
-    {BlackboexWeb.Hooks.TrackCurrentPath, :default}    # 3. sidebar active state
-  ]
-```
-
-No `TrackLastVisited` — these routes predate the org-slug URL scheme.
-
----
-
-### Legacy flat editor routes — `:editor`
-
-```elixir
-live_session :editor,
-  layout: {BlackboexWeb.Layouts, :editor},
-  on_mount: [
-    {BlackboexWeb.UserAuth, :require_authenticated},   # 1. auth gate
-    {BlackboexWeb.Hooks.SetOrganization, :default},    # 2. org from session
-    {BlackboexWeb.Hooks.TrackCurrentPath, :default}    # 3. sidebar active state
-  ]
-```
-
----
-
 ### Public auth routes (`/users/log-in`, `/invitations/:token`) — `:current_user`
 
 ```elixir
@@ -281,7 +218,6 @@ When composing hooks for a new `live_session`, respect this ordering:
 1. `{BlackboexWeb.UserAuth, :require_authenticated}` — always first; gates everything else
 2. Scope resolution (org then project):
    - URL-based: `SetOrganizationFromUrl` → `SetProjectFromUrl`
-   - Session-based: `SetOrganization` (no project hook needed for flat routes)
    - Org-only with project hint: `SetOrganizationFromUrl` → `SetPreferredProject`
 3. `TrackCurrentPath` — after scope is set (reads nothing from scope, but logically belongs after context is established)
 4. `TrackLastVisited` — always last; depends on fully resolved scope to write correct IDs

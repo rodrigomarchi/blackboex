@@ -11,8 +11,8 @@ defmodule Blackboex.FlowAgent.DefinitionParserTest do
     "edges" => []
   }
 
-  describe "extract_definition/1" do
-    test "returns {:ok, map} when ~~~json fence is present" do
+  describe "the definition in an answer" do
+    test "reads it when ~~~json fence is present" do
       body = """
       I will build the flow:
 
@@ -23,30 +23,21 @@ defmodule Blackboex.FlowAgent.DefinitionParserTest do
       Summary: basic flow
       """
 
-      assert {:ok, parsed} = DefinitionParser.extract_definition(body)
+      assert {:edit, parsed, _summary} = DefinitionParser.classify(body)
       assert parsed["version"] == "1.0"
       assert [%{"id" => "n1"}] = parsed["nodes"]
     end
 
     test "falls back to ~~~ without language tag" do
       body = "~~~\n#{Jason.encode!(@minimal_definition)}\n~~~"
-      assert {:ok, parsed} = DefinitionParser.extract_definition(body)
+      assert {:edit, parsed, _summary} = DefinitionParser.classify(body)
       assert parsed["version"] == "1.0"
     end
 
     test "falls back to ```json (backticks) as last resort" do
       body = "```json\n#{Jason.encode!(@minimal_definition)}\n```"
-      assert {:ok, parsed} = DefinitionParser.extract_definition(body)
+      assert {:edit, parsed, _summary} = DefinitionParser.classify(body)
       assert parsed["version"] == "1.0"
-    end
-
-    test "returns {:error, :no_json_block} when no fence present" do
-      assert {:error, :no_json_block} = DefinitionParser.extract_definition("just prose")
-    end
-
-    test "returns {:error, {:invalid_json, _}} when JSON malformed" do
-      body = "~~~json\n{not valid json\n~~~"
-      assert {:error, {:invalid_json, _reason}} = DefinitionParser.extract_definition(body)
     end
 
     test "ignores prose before and after the fence" do
@@ -61,7 +52,7 @@ defmodule Blackboex.FlowAgent.DefinitionParserTest do
       Any other line.
       """
 
-      assert {:ok, parsed} = DefinitionParser.extract_definition(body)
+      assert {:edit, parsed, _summary} = DefinitionParser.classify(body)
       assert parsed["version"] == "1.0"
     end
 
@@ -80,19 +71,19 @@ defmodule Blackboex.FlowAgent.DefinitionParserTest do
       }
 
       body = "~~~json\n#{Jason.encode!(definition, pretty: true)}\n~~~"
-      assert {:ok, parsed} = DefinitionParser.extract_definition(body)
+      assert {:edit, parsed, _summary} = DefinitionParser.classify(body)
       assert get_in(parsed, ["nodes", Access.at(0), "data", "code"]) == "line1\nline2\nline3"
     end
 
     test "rejects truncated JSON (missing closing brace)" do
       body = "~~~json\n{\"version\": \"1.0\", \"nodes\": [\n~~~"
-      assert {:error, {:invalid_json, _}} = DefinitionParser.extract_definition(body)
+      assert {:error, {:invalid_json, _}} = DefinitionParser.classify(body)
     end
 
     test "accepts closing fence with trailing newline variants" do
       # no trailing newline after closing fence
       body = "~~~json\n#{Jason.encode!(@minimal_definition)}\n~~~"
-      assert {:ok, _} = DefinitionParser.extract_definition(body)
+      assert {:edit, _, _summary} = DefinitionParser.classify(body)
     end
   end
 

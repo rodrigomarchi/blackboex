@@ -35,7 +35,7 @@ defmodule BlackboexWeb.OrgProjectRoutesTest do
       org: org,
       project: project
     } do
-      {:ok, _lv, html} = live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings")
+      {:ok, _lv, html} = live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}")
       assert html =~ "Dashboard" or html =~ "Project"
     end
 

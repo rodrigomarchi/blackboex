@@ -6,8 +6,6 @@ defmodule BlackboexWeb.FlowLive.ExecutionHelpers do
   `EditHelpers.node_types/0` — no duplication.
   """
 
-  import BlackboexWeb.Components.StatusHelpers, only: [execution_status_classes: 1]
-
   alias BlackboexWeb.FlowLive.EditHelpers
 
   # Derived from the canonical node type list — single source of truth
@@ -26,13 +24,6 @@ defmodule BlackboexWeb.FlowLive.ExecutionHelpers do
   def format_json(data), do: Jason.encode!(data, pretty: true)
 
   # ── Status helpers ────────────────────────────────────────────────────
-
-  @spec status_badge(String.t()) :: String.t()
-  def status_badge("completed"), do: execution_status_classes("completed")
-  def status_badge("failed"), do: execution_status_classes("failed")
-  def status_badge("running"), do: execution_status_classes("running")
-  def status_badge("halted"), do: execution_status_classes("halted")
-  def status_badge(_), do: execution_status_classes("pending")
 
   @spec status_icon(String.t()) :: String.t()
   def status_icon("completed"), do: "hero-check-circle-mini"

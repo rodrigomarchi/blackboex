@@ -1,15 +1,13 @@
 defmodule Blackboex.AgentIntegrationTest do
   @moduledoc """
   End-to-end characterization of the API family on the unified `Blackboex.Agents`
-  runtime: `Agent.start_generation/3` / `start_edit/3 → :agents queue →
+  runtime: `Agent.start_edit/3 → :agents queue →
   Agents.KickoffWorker → Agents.Session → Agents.ChainRunner → Adapters.Api
   (real CodePipeline) → AgentConversations + Apis`.
 
-  The CodePipeline / LLM is not deterministically stub-able to a full multi-file
-  success, so (mirroring the Flow integration test) this covers the start/enqueue
-  contract plus the failure path: when the pipeline produces no usable result the
-  run fails (`:agent_run_failed`) and `Adapters.Api.on_failure/2` flips
-  `Api.generation_status` to `"failed"`.
+  `Agent.CodePipelineTest` covers what the pipeline writes. This covers the start and the
+  failure: without a usable result the run fails (`:agent_run_failed`) and
+  `Adapters.Api.on_failure/2` flips `Api.generation_status` to `"failed"`.
   """
   use Blackboex.DataCase, async: false
   use Oban.Testing, repo: Blackboex.Repo
@@ -66,7 +64,7 @@ defmodule Blackboex.AgentIntegrationTest do
             organization_id: api.organization_id,
             project_id: api.project_id,
             user_id: user.id,
-            run_type: :generation,
+            run_type: :edit,
             trigger_message: "build it",
             input: %{}
           },
@@ -80,17 +78,17 @@ defmodule Blackboex.AgentIntegrationTest do
 
   defp session(run), do: %Session{run_id: run.id, adapter: ApiAdapter}
 
-  describe "Agent.start_generation/3 and start_edit/3" do
+  describe "Agent.start_edit/3" do
     setup [:create_user_and_org]
 
-    test "generation facade aliases to the unified edit flow", %{
+    test "enqueues the run and shows that the API is generating", %{
       user: user,
       org: org
     } do
       api = api_fixture(%{user: user, org: org})
       scope = %{user: %{id: user.id}, organization: %{id: org.id}}
 
-      assert {:ok, api_id} = Agent.start_generation(api, scope, "  build a calculator  ")
+      assert {:ok, api_id} = Agent.start_edit(api, scope, "  build a calculator  ")
       assert api_id == api.id
 
       assert_enqueued(
@@ -106,19 +104,6 @@ defmodule Blackboex.AgentIntegrationTest do
 
       # all API agent work flips the in-flight status immediately
       assert Apis.get_api(org.id, api.id).generation_status == "generating"
-    end
-
-    test "edit enqueues the unified KickoffWorker with run_type edit", %{user: user, org: org} do
-      api = api_fixture(%{user: user, org: org})
-      default_files_fixture(api)
-      scope = %{user: %{id: user.id}, organization: %{id: org.id}}
-
-      assert {:ok, _api_id} = Agent.start_edit(api, scope, "add a multiply endpoint")
-
-      assert_enqueued(
-        worker: KickoffWorker,
-        args: %{"subject_id" => api.id, "run_type" => "edit"}
-      )
     end
 
     test "edit on a blank api still runs the unified edit flow", %{
@@ -144,7 +129,7 @@ defmodule Blackboex.AgentIntegrationTest do
       other_org = org_fixture(%{user: user})
 
       assert {:error, :unauthorized} =
-               Agent.start_generation(
+               Agent.start_edit(
                  api,
                  %{user: %{id: user.id}, organization: %{id: other_org.id}},
                  "x"
@@ -153,24 +138,15 @@ defmodule Blackboex.AgentIntegrationTest do
       refute_enqueued(worker: KickoffWorker)
     end
 
-    test "second concurrent start of the SAME run_type returns :agent_busy", %{
+    test "second concurrent start of the returns :agent_busy", %{
       user: user,
       org: org
     } do
       api = api_fixture(%{user: user, org: org})
       scope = %{user: %{id: user.id}, organization: %{id: org.id}}
 
-      assert {:ok, _} = Agent.start_generation(api, scope, "first")
-      assert {:error, :agent_busy} = Agent.start_generation(api, scope, "second")
-    end
-
-    test "generation alias and edit share the same active slot", %{user: user, org: org} do
-      api = api_fixture(%{user: user, org: org})
-      default_files_fixture(api)
-      scope = %{user: %{id: user.id}, organization: %{id: org.id}}
-
-      assert {:ok, _} = Agent.start_generation(api, scope, "build it")
-      assert {:error, :agent_busy} = Agent.start_edit(api, scope, "also edit it")
+      assert {:ok, _} = Agent.start_edit(api, scope, "first")
+      assert {:error, :agent_busy} = Agent.start_edit(api, scope, "second")
     end
   end
 

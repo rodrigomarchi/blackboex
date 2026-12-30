@@ -21,7 +21,6 @@ Ecto schema for a project.
 | `sample_workspace` | `boolean` | True for the managed initial examples project |
 | `sample_manifest_version` | `string` | Last synced sample manifest version |
 | `sample_synced_at` | `utc_datetime_usec` | Last sample sync timestamp |
-| `member_count` | `integer` | Virtual field, populated by `ProjectQueries.with_member_count/1` |
 | `organization_id` | `binary_id` FK | Owning organization |
 
 Unique constraint: `(organization_id, slug)` — slugs are unique per org.
@@ -45,12 +44,10 @@ Query builders only — no `Repo` calls, no side effects.
 
 | Function | Description |
 |----------|-------------|
-| `for_organization/1` | All projects in an org |
 | `by_org_and_slug/2` | Single project by org + slug |
 | `by_org_and_id/2` | Single project by org + id |
 | `for_user/2` | Projects accessible to a user: all projects if user is org owner/admin, otherwise only projects with a `ProjectMembership` |
-| `with_member_count/1` | Composable — adds virtual `member_count` via LEFT JOIN + GROUP BY |
-| `list_with_counts/1` | Returns `Ecto.Query.t()` selecting projects + 4 correlated subquery counts (pages, apis, flows, playgrounds). Called by `Projects.list_projects_with_counts/1` via `Repo.all()`. |
+| `with_counts/1` | Composable: adds to `for_user/2` the counts of pages, APIs, flows, playgrounds and approvals that wait, in one SQL query |
 
 ## Public API
 
@@ -58,12 +55,11 @@ Query builders only — no `Repo` calls, no side effects.
 
 | Function | Signature | Returns | Description |
 |----------|-----------|---------|-------------|
-| `list_projects_with_counts/1` | `(Organization.t())` | `[%{project: Project.t(), pages_count: integer(), apis_count: integer(), flows_count: integer(), playgrounds_count: integer()}]` | All projects for an org with 4 resource counts in ONE SQL query, ordered by name ASC |
 | `create_project/3` | `(org, user, attrs)` | `{:ok, %{project: Project.t(), membership: ProjectMembership.t()}}` | Creates project + adds creator as `:admin` in a transaction |
-| `create_default_project/2` | `(org, user)` | same | Creates a `"Default"` project for new organizations |
-| `list_projects/1` | `(organization_id)` | `[Project.t()]` | All projects in an org |
-| `list_user_projects/2` | `(organization_id, user_id)` | `[Project.t()]` | Projects visible to the user (respects access rules) |
-| `count_projects_for_org/1` | `(organization_id)` | `non_neg_integer()` | Count of projects in an org |
+| `enter/2` | `(scope, project \| project_id)` | `{:ok, Scope.t()} \| {:error, :forbidden}` | **The rule of who enters a project.** The scope that returns has the project and the role of the user in it |
+| `can_enter?/2` | `(user, project)` | `boolean()` | The same rule, without a scope |
+| `list_user_projects/2` | `(organization_id, user_id)` | `[Project.t()]` | The projects that the user can enter |
+| `list_user_projects_with_counts/2` | `(organization_id, user_id)` | `[%{project: Project.t(), pages_count: integer(), ...}]` | The same, with the counts of what each one has |
 | `get_project/2` | `(organization_id, project_id)` | `Project.t() \| nil` | Org-scoped fetch by ID |
 | `ensure_in_org/2` | `(project_id, organization_id)` | `:ok \| {:error, :forbidden}` | Checks that a project belongs to an org. `nil` ids pass: the changeset requires them |
 | `get_project_by_slug/2` | `(organization_id, slug)` | `Project.t() \| nil` | Org-scoped fetch by slug |
@@ -81,14 +77,13 @@ Query builders only — no `Repo` calls, no side effects.
 | `get_project_membership/2` | `(project, user)` | `ProjectMembership.t() \| nil` | Looks up a specific membership |
 | `list_project_members/1` | `(project_id)` | `[ProjectMembership.t()]` | All members with user preloaded |
 | `list_eligible_members/2` | `(org, project)` | `[Membership.t()]` | Org members not yet in the project (for add-member UI) |
-| `user_has_project_access?/4` | `(org, membership, project, user)` | `boolean()` | True if user is org owner/admin OR has a ProjectMembership |
 
 ## Access Rules
 
 - Org `owner` and `admin` roles have implicit access to **all** projects in their org
 - All other org members can only see and access projects where they have an explicit `ProjectMembership`
 - `ProjectQueries.for_user/2` encodes this logic at the query level — always use it for user-facing project lists
-- `user_has_project_access?/4` is the runtime check — call it before allowing project-scoped operations
+- `enter/2` is the check of one project. Never compare roles in another place, and never use the scope of the open project for an item of another project: the role can be different there
 
 ## Invariants
 

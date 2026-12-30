@@ -13,8 +13,7 @@ defmodule BlackboexWeb.Plugs.ApiDocsPlugTest do
 
     user = user_fixture()
 
-    {:ok, %{organization: org}} =
-      Blackboex.Organizations.create_organization(user, %{name: "Docs Org", slug: "docsorg"})
+    org = org_at_fixture(user, "docsorg")
 
     %{user: user, org: org}
   end
@@ -58,7 +57,7 @@ defmodule BlackboexWeb.Plugs.ApiDocsPlugTest do
     api
   end
 
-  describe "GET /api/:org/:slug/openapi.json" do
+  describe "GET /api/:org/:project/:slug/openapi.json" do
     test "returns valid JSON spec for published public API", %{
       conn: conn,
       org: org,
@@ -66,7 +65,7 @@ defmodule BlackboexWeb.Plugs.ApiDocsPlugTest do
     } do
       create_published_api(org, user)
 
-      conn = get(conn, "/api/docsorg/docs-api/openapi.json")
+      conn = get(conn, "/api/docsorg/default/docs-api/openapi.json")
 
       assert conn.status == 200
       assert get_resp_header(conn, "content-type") |> hd() =~ "application/json"
@@ -101,14 +100,14 @@ defmodule BlackboexWeb.Plugs.ApiDocsPlugTest do
 
       on_exit(fn -> Compiler.unload(module) end)
 
-      conn = get(conn, "/api/docsorg/draft-api/openapi.json")
+      conn = get(conn, "/api/docsorg/default/draft-api/openapi.json")
       # Non-published API: docs path goes to run_pipeline which attempts execution
       # The compiled API will try to handle the request normally
       assert conn.status in [200, 404, 500]
     end
 
     test "returns 404 for nonexistent API", %{conn: conn} do
-      conn = get(conn, "/api/docsorg/nonexistent/openapi.json")
+      conn = get(conn, "/api/docsorg/default/nonexistent/openapi.json")
       assert conn.status == 404
     end
 
@@ -119,14 +118,14 @@ defmodule BlackboexWeb.Plugs.ApiDocsPlugTest do
     } do
       create_published_api(org, user, visibility: "private")
 
-      conn = get(conn, "/api/docsorg/docs-api/openapi.json")
+      conn = get(conn, "/api/docsorg/default/docs-api/openapi.json")
       assert conn.status == 200
       assert get_resp_header(conn, "content-type") |> hd() =~ "application/json"
       assert %{"openapi" => _} = Jason.decode!(conn.resp_body)
     end
   end
 
-  describe "GET /api/:org/:slug/docs" do
+  describe "GET /api/:org/:project/:slug/docs" do
     test "returns Swagger UI HTML for published public API", %{
       conn: conn,
       org: org,
@@ -134,7 +133,7 @@ defmodule BlackboexWeb.Plugs.ApiDocsPlugTest do
     } do
       create_published_api(org, user)
 
-      conn = get(conn, "/api/docsorg/docs-api/docs")
+      conn = get(conn, "/api/docsorg/default/docs-api/docs")
 
       assert conn.status == 200
       assert get_resp_header(conn, "content-type") |> hd() =~ "text/html"
@@ -173,18 +172,18 @@ defmodule BlackboexWeb.Plugs.ApiDocsPlugTest do
 
       on_exit(fn -> Compiler.unload(module) end)
 
-      conn = get(conn, "/api/docsorg/xss-test/docs")
+      conn = get(conn, "/api/docsorg/default/xss-test/docs")
       assert conn.status == 200
       refute conn.resp_body =~ "<script>alert"
       assert conn.resp_body =~ "&lt;script&gt;"
     end
   end
 
-  describe "GET /api/:org/:slug/openapi.yaml" do
+  describe "GET /api/:org/:project/:slug/openapi.yaml" do
     test "returns YAML spec for published public API", %{conn: conn, org: org, user: user} do
       create_published_api(org, user)
 
-      conn = get(conn, "/api/docsorg/docs-api/openapi.yaml")
+      conn = get(conn, "/api/docsorg/default/docs-api/openapi.yaml")
 
       assert conn.status == 200
       assert conn.resp_body =~ "openapi:"

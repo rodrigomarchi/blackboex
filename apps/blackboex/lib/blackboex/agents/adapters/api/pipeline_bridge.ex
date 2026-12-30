@@ -209,14 +209,15 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
   end
 
   @spec step_to_validation_attrs(atom(), boolean(), map()) :: map() | nil
-  def step_to_validation_attrs(:formatting, true, _payload),
-    do: %{"format" => "pass", "format_issues" => []}
-
-  def step_to_validation_attrs(:formatting, false, %{content: error}),
-    do: %{"format" => "fail", "format_issues" => [error]}
-
-  def step_to_validation_attrs(:compiling, true, _payload),
-    do: %{"compilation" => "pass", "compilation_errors" => []}
+  # The files are formatted before they compile
+  def step_to_validation_attrs(:compiling, true, _payload) do
+    %{
+      "format" => "pass",
+      "format_issues" => [],
+      "compilation" => "pass",
+      "compilation_errors" => []
+    }
+  end
 
   def step_to_validation_attrs(:compiling, false, %{content: errors}),
     do: %{"compilation" => "fail", "compilation_errors" => String.split(errors, "\n")}
@@ -285,11 +286,9 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
 
   @spec step_to_tool_name(atom()) :: String.t()
   def step_to_tool_name(:generating_code), do: "generate_code"
-  def step_to_tool_name(:formatting), do: "format_code"
   def step_to_tool_name(:compiling), do: "compile_code"
   def step_to_tool_name(:linting), do: "lint_code"
   def step_to_tool_name(:fixing_compilation), do: "compile_code"
-  def step_to_tool_name(:fixing_lint), do: "lint_code"
   def step_to_tool_name(:generating_tests), do: "generate_tests"
   def step_to_tool_name(:generating_docs), do: "generate_docs"
   def step_to_tool_name(:running_tests), do: "run_tests"

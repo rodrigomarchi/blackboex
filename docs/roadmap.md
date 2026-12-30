@@ -23,7 +23,7 @@ A part is done when:
 | # | Part | Status |
 |---|------|--------|
 | 1 | Safe webhooks | Done |
-| 2 | One way to do each thing | To do |
+| 2 | One way to do each thing | Done |
 | 3 | History that does not grow forever | To do |
 | 4 | Files | To do |
 | 5 | Knowledge base | To do |
@@ -66,10 +66,29 @@ A part is done when:
 Nobody uses the product yet, so nothing has to keep working as before. Remove what is there only
 for an older version, and never add more of it.
 
-- [ ] One address for each screen: without the routes with no organization, `/apis/new` and `/apis/:slug`
-- [ ] One address for each API: `/api/:org/:project/:api`
-- [ ] One name for the env vars in a flow: `{{env.NAME}}`
-- [ ] The functions, formats and files that only repeat another one
+- [x] One address for each screen: without the routes with no organization, `/apis/new` and `/apis/:slug`
+- [x] One address for each API: `/api/:org/:project/:api`
+- [x] One name for the env vars in a flow: `{{env.NAME}}`
+- [x] One way for the AI to change the code of an API: a run plans it, and each fix is an edit by file
+- [x] One list of the things of a project, with all of them
+- [x] One rule of who can enter a project: `Projects.enter/2`
+- [x] The functions, components, tables and files that only repeat another one, or that nobody uses
+
+**Decisions**
+
+- The dashboards read a list of projects. The one of the organization has the projects that the person
+  can enter, so it needs no rule of its own.
+- The database refuses a page with a parent in another project. A check in the code would need to be
+  in each function that changes the parent.
+
+**Learned**
+
+- Removing the second way showed bugs that it hid. The sidebar checked the role of the open project for
+  the items of all of them. A list stopped at 50 items. A fix of the AI to the tests lost its change to
+  the code. A run that ended its budget lost what it had done.
+- What nobody uses is easy to find with a script that counts the names. Tests do not count as use.
+- Documents about the code get old in silence. Compare the names in the `AGENTS.md` files with the code
+  after each part.
 
 ## 3. History that does not grow forever
 

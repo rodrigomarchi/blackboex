@@ -91,7 +91,7 @@ defmodule BlackboexWeb.UserSessionControllerTest do
       assert redirected_to(conn) =~ ~r"/orgs/.+/projects/.+"
       assert Phoenix.Flash.get(conn.assigns.flash, :info) =~ "User confirmed successfully."
 
-      assert Accounts.get_user!(user.id).confirmed_at
+      assert Accounts.get_user(user.id).confirmed_at
     end
 
     test "redirects to login page when magic link is invalid", %{conn: conn} do

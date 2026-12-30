@@ -79,24 +79,6 @@ defmodule Blackboex.AgentConversations.AgentConversation do
     )
   end
 
-  @doc """
-  Increments denormalized counters via an update changeset (used by the facade
-  inside `Repo.update_all`-style stat bumps).
-  """
-  @spec stats_changeset(t(), map()) :: Ecto.Changeset.t()
-  def stats_changeset(conversation, attrs) do
-    conversation
-    |> cast(attrs, [
-      :total_runs,
-      :total_events,
-      :total_input_tokens,
-      :total_output_tokens,
-      :total_cost_cents
-    ])
-    |> validate_number(:total_runs, greater_than_or_equal_to: 0)
-    |> validate_number(:total_events, greater_than_or_equal_to: 0)
-  end
-
   @doc "Archives the conversation."
   @spec archive_changeset(t()) :: Ecto.Changeset.t()
   def archive_changeset(conversation) do

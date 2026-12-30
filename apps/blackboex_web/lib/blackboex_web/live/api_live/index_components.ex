@@ -5,6 +5,7 @@ defmodule BlackboexWeb.ApiLive.IndexComponents do
 
   use BlackboexWeb, :html
 
+  import BlackboexWeb.ApiLive.Edit.Helpers, only: [edit_tab_path: 3]
   import BlackboexWeb.Components.Badge
   import BlackboexWeb.Components.Shared.CategoryPills
   import BlackboexWeb.Components.Shared.IconBadge
@@ -35,7 +36,7 @@ defmodule BlackboexWeb.ApiLive.IndexComponents do
   # ── API Table ────────────────────────────────────────────────────────────
 
   attr :api_rows, :list, required: true
-  attr :org_slug, :string, default: nil
+  attr :current_scope, :map, required: true
 
   @spec api_table(map()) :: Phoenix.LiveView.Rendered.t()
   def api_table(assigns) do
@@ -46,7 +47,7 @@ defmodule BlackboexWeb.ApiLive.IndexComponents do
           <.icon_badge icon="hero-cube" color="accent-blue" />
           <div class="min-w-0">
             <.link
-              navigate={~p"/apis/#{row.api.id}/edit"}
+              navigate={edit_tab_path(@current_scope, row.api, "chat")}
               class="font-medium text-sm hover:underline truncate block"
             >
               {row.api.name}
@@ -92,7 +93,7 @@ defmodule BlackboexWeb.ApiLive.IndexComponents do
       <:col :let={row} label="Endpoint">
         <%= if row.api.status == "published" do %>
           <.inline_code class="text-2xs text-accent-emerald">
-            POST /api/{@org_slug}/{row.api.slug}
+            POST {api_path(@current_scope.organization, @current_scope.project, row.api)}
           </.inline_code>
         <% else %>
           <span class="text-xs italic text-muted-foreground">—</span>
@@ -101,7 +102,7 @@ defmodule BlackboexWeb.ApiLive.IndexComponents do
       <:action :let={row}>
         <div class="flex items-center gap-2">
           <.link
-            navigate={~p"/apis/#{row.api.id}/edit"}
+            navigate={edit_tab_path(@current_scope, row.api, "chat")}
             class="inline-flex items-center link-primary"
           >
             <.icon name="hero-pencil-square-mini" class="mr-1 size-3" /> Edit

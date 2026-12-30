@@ -5,6 +5,8 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
 
   alias Blackboex.Apis
   alias Blackboex.Apis.DashboardQueries
+  alias Blackboex.Projects
+  alias Blackboex.Projects.Project
   alias Blackboex.Repo
 
   setup do
@@ -13,7 +15,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
     # tests stay deterministic even when they later create a second project in
     # the same wall-clock second (get_default_project tie-breaks only on the
     # second-precision inserted_at).
-    project = Blackboex.Projects.get_default_project(org.id)
+    project = Projects.get_default_project(org.id)
 
     {:ok, api} =
       Apis.create_api(%{
@@ -29,132 +31,12 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
   end
 
   # ──────────────────────────────────────────────────────────────
-  # get_llm_metrics/2 — conversation/run stats are API-scoped
-  # ──────────────────────────────────────────────────────────────
-
-  describe "get_llm_metrics/2 conversation & run stats (API-only)" do
-    test "conversation stats count only api-subject conversations", %{
-      org: org,
-      api: api,
-      user: user,
-      project: project
-    } do
-      flow = flow_fixture(%{user: user, org: org, project: project})
-
-      _api_conv = agent_conversation_fixture(%{api: api})
-      _flow_conv = agent_conversation_fixture(%{subject_type: :flow, flow: flow})
-
-      metrics = DashboardQueries.get_llm_metrics(org.id)
-
-      assert metrics.conversations.total == 1
-    end
-
-    test "run stats count only api-subject runs", %{
-      org: org,
-      api: api,
-      user: user,
-      project: project
-    } do
-      flow = flow_fixture(%{user: user, org: org, project: project})
-
-      _api_run = agent_run_fixture(%{api: api, user: user, status: :completed})
-
-      _flow_run =
-        agent_run_fixture(%{
-          subject_type: :flow,
-          flow: flow,
-          user: user,
-          run_type: :generate,
-          status: :completed
-        })
-
-      metrics = DashboardQueries.get_llm_metrics(org.id)
-
-      assert metrics.runs.total == 1
-      assert metrics.runs.completed == 1
-    end
-  end
-
-  # ──────────────────────────────────────────────────────────────
-  # get_org_summary/1
-  # ──────────────────────────────────────────────────────────────
-
-  describe "get_org_summary/1" do
-    test "returns zeros for org with no invocations", %{org: org} do
-      summary = DashboardQueries.get_org_summary(org.id)
-
-      assert summary.total_apis == 1
-      assert summary.calls_today == 0
-      assert summary.errors_today == 0
-      assert summary.avg_latency_today == nil
-    end
-
-    test "counts APIs correctly", %{org: org, user: user} do
-      # Create additional API
-      {:ok, _api2} =
-        Apis.create_api(%{
-          name: "API 2",
-          slug: "api-2-#{System.unique_integer([:positive])}",
-          template_type: "computation",
-          organization_id: org.id,
-          project_id: Blackboex.Projects.get_default_project(org.id).id,
-          user_id: user.id
-        })
-
-      summary = DashboardQueries.get_org_summary(org.id)
-      assert summary.total_apis == 2
-    end
-
-    test "counts today's invocations and errors", %{org: org, api: api} do
-      # Insert invocations for today
-      invocation_log_fixture(%{api_id: api.id, status_code: 200, duration_ms: 50})
-      invocation_log_fixture(%{api_id: api.id, status_code: 200, duration_ms: 30})
-      invocation_log_fixture(%{api_id: api.id, status_code: 500, duration_ms: 100})
-
-      summary = DashboardQueries.get_org_summary(org.id)
-
-      assert summary.calls_today == 3
-      assert summary.errors_today == 1
-      assert is_float(summary.avg_latency_today)
-    end
-
-    test "returns nil avg_latency when no invocations", %{org: org} do
-      summary = DashboardQueries.get_org_summary(org.id)
-      assert summary.avg_latency_today == nil
-    end
-
-    test "does not count invocations from other orgs", %{org: org, api: api} do
-      # Create another org with invocations
-      other_user = user_fixture()
-
-      {:ok, %{organization: other_org}} =
-        Blackboex.Organizations.create_organization(other_user, %{name: "Other"})
-
-      {:ok, other_api} =
-        Apis.create_api(%{
-          name: "Other API",
-          slug: "other-#{System.unique_integer([:positive])}",
-          template_type: "computation",
-          organization_id: other_org.id,
-          project_id: Blackboex.Projects.get_default_project(other_org.id).id,
-          user_id: other_user.id
-        })
-
-      invocation_log_fixture(%{api_id: other_api.id, status_code: 200, duration_ms: 50})
-      invocation_log_fixture(%{api_id: api.id, status_code: 200, duration_ms: 30})
-
-      summary = DashboardQueries.get_org_summary(org.id)
-      assert summary.calls_today == 1
-    end
-  end
-
-  # ──────────────────────────────────────────────────────────────
   # list_apis_with_stats/2
   # ──────────────────────────────────────────────────────────────
 
   describe "list_apis_with_stats/2" do
     test "returns API with zero stats when no invocations", %{org: org} do
-      results = DashboardQueries.list_apis_with_stats(org.id)
+      results = DashboardQueries.list_apis_with_stats(Projects.get_default_project(org.id).id)
 
       assert length(results) == 1
       [row] = results
@@ -167,7 +49,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
       invocation_log_fixture(%{api_id: api.id, status_code: 200, duration_ms: 50})
       invocation_log_fixture(%{api_id: api.id, status_code: 404, duration_ms: 30})
 
-      [row] = DashboardQueries.list_apis_with_stats(org.id)
+      [row] = DashboardQueries.list_apis_with_stats(Projects.get_default_project(org.id).id)
 
       assert row.calls_24h == 2
       assert row.errors_24h == 1
@@ -181,12 +63,14 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
           slug: "api-limit-#{i}-#{System.unique_integer([:positive])}",
           template_type: "computation",
           organization_id: org.id,
-          project_id: Blackboex.Projects.get_default_project(org.id).id,
+          project_id: Projects.get_default_project(org.id).id,
           user_id: user.id
         })
       end
 
-      results = DashboardQueries.list_apis_with_stats(org.id, limit: 3)
+      results =
+        DashboardQueries.list_apis_with_stats(Projects.get_default_project(org.id).id, limit: 3)
+
       assert length(results) == 3
     end
 
@@ -197,11 +81,15 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
           slug: "calc-#{System.unique_integer([:positive])}",
           template_type: "computation",
           organization_id: org.id,
-          project_id: Blackboex.Projects.get_default_project(org.id).id,
+          project_id: Projects.get_default_project(org.id).id,
           user_id: user.id
         })
 
-      results = DashboardQueries.list_apis_with_stats(org.id, search: "Calculator")
+      results =
+        DashboardQueries.list_apis_with_stats(Projects.get_default_project(org.id).id,
+          search: "Calculator"
+        )
+
       assert length(results) == 1
       assert hd(results).api.name == "Calculator API"
     end
@@ -213,133 +101,16 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
           slug: "upper-#{System.unique_integer([:positive])}",
           template_type: "computation",
           organization_id: org.id,
-          project_id: Blackboex.Projects.get_default_project(org.id).id,
+          project_id: Projects.get_default_project(org.id).id,
           user_id: user.id
         })
 
-      results = DashboardQueries.list_apis_with_stats(org.id, search: "uppercase")
+      results =
+        DashboardQueries.list_apis_with_stats(Projects.get_default_project(org.id).id,
+          search: "uppercase"
+        )
+
       assert length(results) == 1
-    end
-  end
-
-  # ──────────────────────────────────────────────────────────────
-  # search_apis/2
-  # ──────────────────────────────────────────────────────────────
-
-  describe "search_apis/2" do
-    test "finds APIs by name", %{org: org} do
-      results = DashboardQueries.search_apis(org.id, "Test")
-      assert length(results) == 1
-    end
-
-    test "returns empty for non-matching query", %{org: org} do
-      results = DashboardQueries.search_apis(org.id, "nonexistent_xyz")
-      assert results == []
-    end
-
-    test "sanitizes SQL LIKE wildcards", %{org: org} do
-      # % and _ are LIKE wildcards — they should be escaped
-      results = DashboardQueries.search_apis(org.id, "%_\\")
-      # Should not crash or return unexpected results
-      assert is_list(results)
-    end
-
-    test "handles empty search string", %{org: org} do
-      results = DashboardQueries.search_apis(org.id, "")
-      # Empty string returns all APIs (maybe_search passes through)
-      assert results != []
-    end
-  end
-
-  # ──────────────────────────────────────────────────────────────
-  # get_dashboard_metrics/2
-  # ──────────────────────────────────────────────────────────────
-
-  describe "get_dashboard_metrics/2" do
-    test "returns empty series for org with no rollups", %{org: org} do
-      metrics = DashboardQueries.get_dashboard_metrics(org.id, "24h")
-
-      assert is_list(metrics.calls_series)
-      assert is_list(metrics.errors_series)
-      assert is_list(metrics.latency_avg_series)
-      assert is_list(metrics.latency_p95_series)
-      assert is_list(metrics.top_apis)
-      assert metrics.top_apis == []
-    end
-
-    test "24h period returns 24 hourly buckets", %{org: org} do
-      metrics = DashboardQueries.get_dashboard_metrics(org.id, "24h")
-
-      assert length(metrics.calls_series) == 24
-      # Labels should be "00", "01", ..., "23"
-      labels = Enum.map(metrics.calls_series, & &1.label)
-      assert "00" in labels
-      assert "23" in labels
-    end
-
-    test "7d period returns daily buckets", %{org: org} do
-      metrics = DashboardQueries.get_dashboard_metrics(org.id, "7d")
-
-      # 7 days: today + 6 previous = 7 data points
-      assert length(metrics.calls_series) == 7
-    end
-
-    test "30d period returns daily buckets", %{org: org} do
-      metrics = DashboardQueries.get_dashboard_metrics(org.id, "30d")
-
-      assert length(metrics.calls_series) == 30
-    end
-
-    test "includes rollup data in series", %{org: org, api: api} do
-      today = Date.utc_today()
-
-      insert_metric_rollup(api.id, today, 10, %{
-        invocations: 100,
-        errors: 5,
-        avg_duration_ms: 50.0,
-        p95_duration_ms: 120.0
-      })
-
-      metrics = DashboardQueries.get_dashboard_metrics(org.id, "24h")
-
-      total_calls = Enum.map(metrics.calls_series, & &1.value) |> Enum.sum()
-      assert total_calls == 100
-    end
-
-    test "top_apis returns up to 5 APIs sorted by calls", %{org: org, user: user} do
-      today = Date.utc_today()
-
-      for i <- 1..7 do
-        {:ok, new_api} =
-          Apis.create_api(%{
-            name: "Top API #{i}",
-            slug: "top-#{i}-#{System.unique_integer([:positive])}",
-            template_type: "computation",
-            organization_id: org.id,
-            project_id: Blackboex.Projects.get_default_project(org.id).id,
-            user_id: user.id
-          })
-
-        insert_metric_rollup(new_api.id, today, 0, %{
-          invocations: i * 10,
-          errors: 0,
-          avg_duration_ms: 10.0,
-          p95_duration_ms: 20.0
-        })
-      end
-
-      metrics = DashboardQueries.get_dashboard_metrics(org.id, "24h")
-
-      assert length(metrics.top_apis) == 5
-      # Sorted by calls descending
-      calls = Enum.map(metrics.top_apis, & &1.calls)
-      assert calls == Enum.sort(calls, :desc)
-    end
-
-    test "unknown period defaults to 30d", %{org: org} do
-      metrics = DashboardQueries.get_dashboard_metrics(org.id, "unknown")
-
-      assert length(metrics.calls_series) == 30
     end
   end
 
@@ -347,7 +118,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
   # overview_summary/1
   # ──────────────────────────────────────────────────────────────
 
-  describe "overview_summary/1 with {:org, id}" do
+  describe "overview_summary/1 of all the projects" do
     test "aggregates counts across all projects in org", %{org: org, api: api, user: user} do
       # Default project already has one API
       other_project =
@@ -357,7 +128,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
 
       invocation_log_fixture(%{api_id: api.id, status_code: 200, duration_ms: 50})
 
-      summary = DashboardQueries.overview_summary({:org, org.id})
+      summary = DashboardQueries.overview_summary(project_ids(org))
 
       assert summary.total_apis == 2
       assert summary.invocations_24h == 1
@@ -369,7 +140,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
       invocation_log_fixture(%{api_id: api.id, status_code: 200, duration_ms: 50})
       invocation_log_fixture(%{api_id: api.id, status_code: 500, duration_ms: 10})
 
-      summary = DashboardQueries.overview_summary({:org, org.id})
+      summary = DashboardQueries.overview_summary(project_ids(org))
 
       assert summary.invocations_24h == 2
       assert summary.errors_24h == 1
@@ -378,7 +149,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
     test "recent_activity includes the API name", %{org: org, api: api} do
       invocation_log_fixture(%{api_id: api.id, status_code: 200, duration_ms: 50})
 
-      summary = DashboardQueries.overview_summary({:org, org.id})
+      summary = DashboardQueries.overview_summary(project_ids(org))
 
       assert [entry | _] = summary.recent_activity
       assert entry.api_name == api.name
@@ -395,7 +166,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
           materialize: false
         )
 
-      summary = DashboardQueries.overview_summary({:org, empty_org.id})
+      summary = DashboardQueries.overview_summary(project_ids(empty_org))
 
       assert summary.total_apis == 0
       assert summary.total_flows == 0
@@ -406,7 +177,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
     end
   end
 
-  describe "overview_summary/1 with {:project, id}" do
+  describe "overview_summary/1 of one project" do
     test "excludes rows from other projects in same org",
          %{org: org, api: api, user: user, project: default_project} do
       other_project =
@@ -419,7 +190,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
       invocation_log_fixture(%{api_id: other_api.id, status_code: 200, duration_ms: 50})
       invocation_log_fixture(%{api_id: other_api.id, status_code: 500, duration_ms: 10})
 
-      summary = DashboardQueries.overview_summary({:project, default_project.id})
+      summary = DashboardQueries.overview_summary([default_project.id])
 
       # Only the default project's API and invocation should count
       assert summary.total_apis == 1
@@ -435,9 +206,9 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
   # api_metrics/2
   # ──────────────────────────────────────────────────────────────
 
-  describe "api_metrics/2 with {:org, id}" do
+  describe "api_metrics/2 of all the projects" do
     test "returns zeros for org with no invocations", %{org: org} do
-      metrics = DashboardQueries.api_metrics({:org, org.id}, "24h")
+      metrics = DashboardQueries.api_metrics(project_ids(org), "24h")
 
       assert metrics.invocations_total == 0
       assert metrics.invocations_success == 0
@@ -453,7 +224,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
       invocation_log_fixture(%{api_id: api.id, status_code: 200, duration_ms: 80})
       invocation_log_fixture(%{api_id: api.id, status_code: 500, duration_ms: 120})
 
-      metrics = DashboardQueries.api_metrics({:org, org.id}, "24h")
+      metrics = DashboardQueries.api_metrics(project_ids(org), "24h")
 
       assert metrics.invocations_total == 3
       assert metrics.invocations_success == 2
@@ -475,14 +246,14 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
           slug: "other-org-#{System.unique_integer([:positive])}",
           template_type: "computation",
           organization_id: other_org.id,
-          project_id: Blackboex.Projects.get_default_project(other_org.id).id,
+          project_id: Projects.get_default_project(other_org.id).id,
           user_id: other_user.id
         })
 
       invocation_log_fixture(%{api_id: api.id, status_code: 200, duration_ms: 50})
       invocation_log_fixture(%{api_id: other_api.id, status_code: 200, duration_ms: 80})
 
-      metrics = DashboardQueries.api_metrics({:org, org.id}, "24h")
+      metrics = DashboardQueries.api_metrics(project_ids(org), "24h")
       assert metrics.invocations_total == 1
     end
 
@@ -496,7 +267,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
         set: [inserted_at: old_inserted]
       )
 
-      metrics = DashboardQueries.api_metrics({:org, org.id}, "24h")
+      metrics = DashboardQueries.api_metrics(project_ids(org), "24h")
       assert metrics.invocations_total == 1
     end
 
@@ -509,7 +280,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
               slug: "top-api-#{i}-#{System.unique_integer([:positive])}",
               template_type: "computation",
               organization_id: org.id,
-              project_id: Blackboex.Projects.get_default_project(org.id).id,
+              project_id: Projects.get_default_project(org.id).id,
               user_id: user.id
             })
 
@@ -520,7 +291,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
           api
         end
 
-      metrics = DashboardQueries.api_metrics({:org, org.id}, "24h")
+      metrics = DashboardQueries.api_metrics(project_ids(org), "24h")
 
       assert length(metrics.top_apis) == 10
       counts = Enum.map(metrics.top_apis, & &1.invocations)
@@ -535,7 +306,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
     end
   end
 
-  describe "api_metrics/2 with {:project, id}" do
+  describe "api_metrics/2 of one project" do
     test "filters by project_id and excludes other projects",
          %{org: org, api: api, user: user, project: default_project} do
       other_project =
@@ -547,7 +318,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
       invocation_log_fixture(%{api_id: other_api.id, status_code: 200, duration_ms: 80})
       invocation_log_fixture(%{api_id: other_api.id, status_code: 500, duration_ms: 10})
 
-      metrics = DashboardQueries.api_metrics({:project, default_project.id}, "24h")
+      metrics = DashboardQueries.api_metrics([default_project.id], "24h")
 
       assert metrics.invocations_total == 1
       assert metrics.invocations_success == 1
@@ -562,9 +333,9 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
       {:ok, %{organization: empty_org}} =
         Blackboex.Organizations.create_organization(other_user, %{name: "Empty"})
 
-      project = Blackboex.Projects.get_default_project(empty_org.id)
+      project = Projects.get_default_project(empty_org.id)
 
-      metrics = DashboardQueries.api_metrics({:project, project.id}, "7d")
+      metrics = DashboardQueries.api_metrics([project.id], "7d")
 
       assert metrics.invocations_total == 0
       assert metrics.top_apis == []
@@ -575,9 +346,9 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
   # flow_metrics/2
   # ──────────────────────────────────────────────────────────────
 
-  describe "flow_metrics/2 with {:org, id}" do
+  describe "flow_metrics/2 of all the projects" do
     test "returns zeros for org with no executions", %{org: org} do
-      metrics = DashboardQueries.flow_metrics({:org, org.id}, "24h")
+      metrics = DashboardQueries.flow_metrics(project_ids(org), "24h")
 
       assert metrics.total_flows == 0
       assert metrics.executions_total == 0
@@ -601,7 +372,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
       complete_flow_execution!(flow_b, 200)
       fail_flow_execution!(flow_b)
 
-      metrics = DashboardQueries.flow_metrics({:org, org.id}, "24h")
+      metrics = DashboardQueries.flow_metrics(project_ids(org), "24h")
 
       assert metrics.total_flows == 2
       assert metrics.executions_total == 3
@@ -621,7 +392,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
         end
       end
 
-      metrics = DashboardQueries.flow_metrics({:org, org.id}, "24h")
+      metrics = DashboardQueries.flow_metrics(project_ids(org), "24h")
 
       assert length(metrics.top_flows) == 10
       execs = Enum.map(metrics.top_flows, & &1.executions)
@@ -636,7 +407,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
       flow = flow_fixture(%{user: user, org: org, name: "Pending Flow"})
       _exec = flow_execution_fixture(%{flow: flow})
 
-      metrics = DashboardQueries.flow_metrics({:org, org.id}, "24h")
+      metrics = DashboardQueries.flow_metrics(project_ids(org), "24h")
 
       assert metrics.executions_pending == 1
       assert metrics.executions_total == 1
@@ -653,7 +424,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
       from(e in Blackboex.FlowExecutions.FlowExecution, where: e.id == ^execution.id)
       |> Repo.update_all(set: [inserted_at: old_dt])
 
-      metrics = DashboardQueries.flow_metrics({:org, org.id}, "24h")
+      metrics = DashboardQueries.flow_metrics(project_ids(org), "24h")
 
       assert metrics.executions_total == 0
       # total_flows ignores the period and counts the flow
@@ -661,7 +432,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
     end
   end
 
-  describe "flow_metrics/2 with {:project, id}" do
+  describe "flow_metrics/2 of one project" do
     test "excludes executions from other projects in same org",
          %{org: org, user: user, project: default_project} do
       other_project =
@@ -676,7 +447,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
       complete_flow_execution!(side_flow, 40)
       fail_flow_execution!(side_flow)
 
-      metrics = DashboardQueries.flow_metrics({:project, default_project.id}, "24h")
+      metrics = DashboardQueries.flow_metrics([default_project.id], "24h")
 
       assert metrics.total_flows == 1
       assert metrics.executions_total == 1
@@ -691,9 +462,9 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
   # llm_metrics/2 (scope-aware) — M4
   # ──────────────────────────────────────────────────────────────
 
-  describe "llm_metrics/2 with {:org, id}" do
+  describe "llm_metrics/2 of all the projects" do
     test "returns zeros for org with no usage", %{org: org} do
-      metrics = DashboardQueries.llm_metrics({:org, org.id}, "30d")
+      metrics = DashboardQueries.llm_metrics(project_ids(org), "30d")
 
       assert metrics.total_generations == 0
       assert metrics.total_tokens_input == 0
@@ -703,7 +474,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
     end
 
     test "aggregates across projects in the org", %{org: org, user: user} do
-      default = Blackboex.Projects.get_default_project(org.id)
+      default = Projects.get_default_project(org.id)
 
       other_project =
         Blackboex.ProjectsFixtures.project_fixture(%{user: user, org: org, name: "Side"})
@@ -726,7 +497,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
         cost_cents: 10
       })
 
-      metrics = DashboardQueries.llm_metrics({:org, org.id}, "30d")
+      metrics = DashboardQueries.llm_metrics(project_ids(org), "30d")
 
       assert metrics.total_generations == 2
       assert metrics.total_tokens_input == 300
@@ -735,7 +506,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
     end
 
     test "by_model groups by model and orders by tokens desc", %{org: org} do
-      project = Blackboex.Projects.get_default_project(org.id)
+      project = Projects.get_default_project(org.id)
 
       llm_usage_fixture(%{
         organization_id: org.id,
@@ -755,20 +526,20 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
         cost_cents: 100
       })
 
-      metrics = DashboardQueries.llm_metrics({:org, org.id}, "30d")
+      metrics = DashboardQueries.llm_metrics(project_ids(org), "30d")
 
       assert [%{model: "big", tokens: 1500} | _] = metrics.by_model
       assert Enum.map(metrics.by_model, & &1.model) == ["big", "small"]
     end
 
     test "does not count usage from other orgs", %{org: org} do
-      project = Blackboex.Projects.get_default_project(org.id)
+      project = Projects.get_default_project(org.id)
       other_user = user_fixture()
 
       {:ok, %{organization: other_org}} =
         Blackboex.Organizations.create_organization(other_user, %{name: "Other"})
 
-      other_project = Blackboex.Projects.get_default_project(other_org.id)
+      other_project = Projects.get_default_project(other_org.id)
 
       llm_usage_fixture(%{
         organization_id: other_org.id,
@@ -788,14 +559,14 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
         cost_cents: 1
       })
 
-      metrics = DashboardQueries.llm_metrics({:org, org.id}, "30d")
+      metrics = DashboardQueries.llm_metrics(project_ids(org), "30d")
 
       assert metrics.total_generations == 1
       assert metrics.total_tokens_input == 10
     end
   end
 
-  describe "llm_metrics/2 with {:project, id}" do
+  describe "llm_metrics/2 of one project" do
     test "excludes rows from other projects in the same org",
          %{org: org, user: user, project: default} do
       other_project =
@@ -819,7 +590,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
         cost_cents: 999
       })
 
-      metrics = DashboardQueries.llm_metrics({:project, default.id}, "30d")
+      metrics = DashboardQueries.llm_metrics([default.id], "30d")
 
       assert metrics.total_generations == 1
       assert metrics.total_tokens_input == 10
@@ -833,7 +604,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
 
   describe "llm_usage_series/2" do
     test "returns gap-filled series of expected length", %{org: org} do
-      series = DashboardQueries.llm_usage_series({:org, org.id}, "7d")
+      series = DashboardQueries.llm_usage_series(project_ids(org), "7d")
 
       # 7 days back + today = 8 entries
       assert length(series) == 8
@@ -847,7 +618,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
     end
 
     test "aggregates same-day usage into one bucket", %{org: org} do
-      project = Blackboex.Projects.get_default_project(org.id)
+      project = Projects.get_default_project(org.id)
 
       llm_usage_fixture(%{
         organization_id: org.id,
@@ -865,7 +636,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
         cost_cents: 7
       })
 
-      series = DashboardQueries.llm_usage_series({:org, org.id}, "7d")
+      series = DashboardQueries.llm_usage_series(project_ids(org), "7d")
 
       totals =
         Enum.reduce(series, %{tokens: 0, cost: 0, gens: 0}, fn row, acc ->
@@ -893,7 +664,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
         cost_cents: 999
       })
 
-      series = DashboardQueries.llm_usage_series({:project, default.id}, "7d")
+      series = DashboardQueries.llm_usage_series([default.id], "7d")
       total_tokens = series |> Enum.map(& &1.tokens) |> Enum.sum()
       assert total_tokens == 0
     end
@@ -902,10 +673,6 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
   # ──────────────────────────────────────────────────────────────
   # Helpers
   # ──────────────────────────────────────────────────────────────
-
-  defp insert_metric_rollup(api_id, date, hour, attrs) do
-    metric_rollup_fixture(Map.merge(attrs, %{api_id: api_id, date: date, hour: hour}))
-  end
 
   defp complete_flow_execution!(flow, duration_ms) do
     execution = flow_execution_fixture(%{flow: flow})
@@ -930,4 +697,7 @@ defmodule Blackboex.Apis.DashboardQueriesTest do
     })
     |> Repo.update!()
   end
+
+  defp project_ids(org),
+    do: Repo.all(from(p in Project, where: p.organization_id == ^org.id, select: p.id))
 end

@@ -150,25 +150,6 @@ defmodule Blackboex.Apis.ApiVersionTest do
     end
   end
 
-  describe "get_latest_version/1" do
-    test "returns most recent version", %{api: api, user: user} do
-      Apis.upsert_files(api, [%{path: "/src/handler.ex", content: "v1", file_type: "source"}])
-      {:ok, _} = Apis.create_version(api, %{source: "generation", created_by_id: user.id})
-
-      api = Apis.get_api(api.organization_id, api.id)
-      Apis.upsert_files(api, [%{path: "/src/handler.ex", content: "v2", file_type: "source"}])
-      {:ok, _} = Apis.create_version(api, %{source: "manual_edit", created_by_id: user.id})
-
-      latest = Apis.get_latest_version(api)
-      assert latest.version_number == 2
-      assert is_list(latest.file_snapshots)
-    end
-
-    test "returns nil when no versions exist", %{api: api} do
-      assert Apis.get_latest_version(api) == nil
-    end
-  end
-
   describe "create_version/2 edge cases" do
     test "concurrent saves get unique version numbers", %{api: api, user: user} do
       # Simulate concurrent saves by creating quickly in sequence

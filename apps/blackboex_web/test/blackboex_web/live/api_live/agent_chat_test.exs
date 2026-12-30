@@ -58,8 +58,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
 
   describe "agent chat happy path" do
     test "full flow: send → run_started → streaming → tools → completed → accept",
-         %{conn: conn, org: org, api: api, user: user} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api, user: user} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Add multiply")
 
       # Loading state with user message
@@ -97,8 +97,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
     end
 
     test "completion with test_code updates test_code assign",
-         %{conn: conn, org: org, api: api, user: user} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api, user: user} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Add tests")
 
       run_id = start_agent_run(lv)
@@ -116,8 +116,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
 
   describe "agent failure" do
     test "agent_run_failed shows error and clears loading state",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Do something")
 
       run_id = start_agent_run(lv)
@@ -134,16 +134,16 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
 
   describe "edge cases" do
     test "empty message is ignored",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
 
       lv |> form("form[phx-submit=send_chat]", %{chat_input: ""}) |> render_submit()
       refute render(lv) =~ "Thinking..."
     end
 
     test "input is disabled while loading prevents double submit",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "First")
 
       html = render(lv)
@@ -161,8 +161,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
     end
 
     test "completion with nil code shows info flash and preserves timeline",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Analyze")
 
       run_id = start_agent_run(lv)
@@ -187,8 +187,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
     end
 
     test "reject proposal clears pending proposal",
-         %{conn: conn, org: org, api: api, user: user} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api, user: user} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Change")
 
       run_id = start_agent_run(lv)
@@ -203,8 +203,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
     end
 
     test "streaming tokens ignored after run completes",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Do it")
 
       run_id = start_agent_run(lv)
@@ -216,8 +216,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
     end
 
     test "clear conversation blocked during active run",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Do it")
 
       _run_id = start_agent_run(lv)
@@ -230,8 +230,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
     end
 
     test "can send new message after failure",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Try 1")
 
       run_id = start_agent_run(lv)
@@ -252,8 +252,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
     end
 
     test "tool failure shows in timeline",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Do it")
 
       run_id = start_agent_run(lv)
@@ -265,25 +265,25 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
     end
 
     test "multiple tool results accumulate in timeline",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Full pipeline")
 
       run_id = start_agent_run(lv)
       send_tool_result(lv, run_id, "compile_code", true, "OK")
-      send_tool_result(lv, run_id, "format_code", true, nil)
+      send_tool_result(lv, run_id, "lint_code", true, nil)
       send_tool_result(lv, run_id, "run_tests", true, "3/3 passed")
 
       html = render(lv)
       assert html =~ "Compile"
-      assert html =~ "Format"
+      assert html =~ "Lint"
       assert html =~ "Run Tests"
       assert html =~ "3/3 passed"
     end
 
     test "clear conversation works when no run is active",
-         %{conn: conn, org: org, api: api, user: user} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api, user: user} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "xyzzy_unique_msg")
 
       # Complete a run first so messages exist
@@ -313,8 +313,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
 
   describe "quick_action" do
     test "sets chat_input to the action text",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
 
       render_click(lv, "quick_action", %{"text" => "Add validation"})
 
@@ -323,8 +323,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
     end
 
     test "populated input can be submitted as a chat message",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
 
       render_click(lv, "quick_action", %{"text" => "Optimize performance"})
 
@@ -342,8 +342,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
 
   describe "cancel_pipeline" do
     test "cancels the active durable run and clears loading state",
-         %{conn: conn, org: org, api: api, user: user} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api, user: user} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Do it")
       run = running_agent_run(api, user)
       send(lv.pid, {:agent_run_started, %{run_id: run.id, run_type: :edit}})
@@ -363,8 +363,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
     end
 
     test "shows info flash when no pre_edit_code is set",
-         %{conn: conn, org: org, api: api, user: user} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api, user: user} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Do it")
       run = running_agent_run(api, user)
       send(lv.pid, {:agent_run_started, %{run_id: run.id, run_type: :edit}})
@@ -378,8 +378,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
     end
 
     test "ignores late completion for a run canceled in the UI",
-         %{conn: conn, org: org, api: api, user: user} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api, user: user} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Do it")
       run = running_agent_run(api, user)
       send(lv.pid, {:agent_run_started, %{run_id: run.id, run_type: :edit}})
@@ -398,8 +398,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
     end
 
     test "ignores late tool results for a run canceled in the UI",
-         %{conn: conn, org: org, api: api, user: user} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api, user: user} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Format it")
       run = running_agent_run(api, user)
       send(lv.pid, {:agent_run_started, %{run_id: run.id, run_type: :edit}})
@@ -411,16 +411,16 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
       send(lv.pid, {
         :tool_result,
         %{
-          tool: "format_code",
+          tool: "lint_code",
           success: true,
-          content: "def late_format, do: :changed",
+          content: "def late_lint, do: :changed",
           run_id: run.id
         }
       })
 
       html = render(lv)
       assert html =~ "Agent run canceled."
-      refute html =~ "late_format"
+      refute html =~ "late_lint"
     end
   end
 
@@ -428,8 +428,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
 
   describe "accept_proposal" do
     test "is a no-op when pending proposal is nil",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
 
       render_click(lv, "accept_proposal")
       html = render(lv)
@@ -437,8 +437,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
     end
 
     test "clears pending proposal and shows flash",
-         %{conn: conn, org: org, api: api, user: user} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api, user: user} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Update")
 
       run_id = start_agent_run(lv)
@@ -466,8 +466,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
 
   describe "agent_streaming" do
     test "appends delta tokens to streaming display while run is active",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Stream this")
 
       run_id = start_agent_run(lv)
@@ -481,8 +481,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
     end
 
     test "streaming tokens are ignored when no run is active",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
 
       # No run started — streaming should be silently ignored
       send(lv.pid, {:agent_streaming, %{delta: "orphan_token_xyz", run_id: Ecto.UUID.generate()}})
@@ -495,8 +495,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
 
   describe "agent_action" do
     test "agent_action with args adds tool_call event to timeline",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Compile it")
 
       run_id = start_agent_run(lv)
@@ -512,8 +512,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
     end
 
     test "agent_action without args updates pipeline status",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Do it")
 
       run_id = start_agent_run(lv)
@@ -529,8 +529,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
 
   describe "apply_action_to_editor" do
     test "run_tests action updates code and test_code assigns",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Run tests")
       run_id = start_agent_run(lv)
 
@@ -547,8 +547,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
     end
 
     test "submit_code action updates code and optional test_code",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Submit")
       run_id = start_agent_run(lv)
 
@@ -565,8 +565,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
     end
 
     test "submit_code action without test_code preserves existing test_code",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Submit no tests")
       run_id = start_agent_run(lv)
 
@@ -586,16 +586,16 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
   # ── apply_result_to_editor branches ───────────────────────────────────
 
   describe "apply_result_to_editor" do
-    test "format_code success result updates code assign",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+    test "lint_code success result updates code assign",
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Format")
       run_id = start_agent_run(lv)
 
       send(lv.pid, {
         :tool_result,
         %{
-          tool: "format_code",
+          tool: "lint_code",
           success: true,
           content: "def handle(p), do: :formatted",
           run_id: run_id
@@ -606,8 +606,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
     end
 
     test "generate_tests success result updates test_code assign",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Generate tests")
       run_id = start_agent_run(lv)
 
@@ -624,15 +624,15 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
       assert render(lv) =~ "Calculator"
     end
 
-    test "format_code with success false does not update code",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+    test "lint_code with success false does not update code",
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Format fail")
       run_id = start_agent_run(lv)
 
       send(lv.pid, {
         :tool_result,
-        %{tool: "format_code", success: false, content: "formatter error", run_id: run_id}
+        %{tool: "lint_code", success: false, content: "formatter error", run_id: run_id}
       })
 
       assert render(lv) =~ "Calculator"
@@ -661,7 +661,7 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
           # no source_code provided → defaults to nil/empty
         })
 
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api_no_code.id}/edit/chat?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api_no_code, "chat"))
       open_chat_and_send(lv, "Generate")
       run_id = start_agent_run(lv)
 
@@ -688,8 +688,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
 
   describe "UX consistency" do
     test "chat input is disabled during loading",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Test")
 
       html = render(lv)
@@ -697,8 +697,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
     end
 
     test "pipeline_status updates correctly for different tools",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Test")
 
       run_id = start_agent_run(lv)
@@ -715,8 +715,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
 
   describe "agent_run_started with existing run" do
     test "unsubscribes from old run and subscribes to new run",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "First request")
 
       run_id_1 = start_agent_run(lv)
@@ -742,8 +742,8 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
 
   describe "start_agent_edit failure" do
     test "shows error flash when Oban insertion fails (api deleted before submit)",
-         %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+         %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
 
       # Delete the API's source so that the Oban job changeset can fail
       # by making the api_id reference invalid (delete api from DB)
@@ -802,7 +802,7 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
         )
       )
 
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
       open_chat_and_send(lv, "Update")
       run_id = start_agent_run(lv)
       complete_agent(lv, run_id, "def handle(p), do: p", "Done")
@@ -894,7 +894,7 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
           content: "running"
         })
 
-      {:ok, lv, html} = live(conn, ~p"/apis/#{api.id}/edit/chat?org=#{org.id}")
+      {:ok, lv, html} = live(conn, api_editor(api, "chat"))
 
       # The LiveView loads conversation events on mount
       assert html =~ "Calculator" or html =~ "Conv API"

@@ -5,6 +5,8 @@ defmodule Blackboex.Projects do
 
   import Ecto.Query, warn: false
 
+  alias Blackboex.Accounts.Scope
+  alias Blackboex.Accounts.User
   alias Blackboex.Organizations.Membership
   alias Blackboex.Projects.{Project, ProjectMembership, ProjectQueries}
   alias Blackboex.Repo
@@ -33,40 +35,62 @@ defmodule Blackboex.Projects do
     |> Repo.insert()
   end
 
-  @spec create_default_project(
-          Blackboex.Organizations.Organization.t(),
-          Blackboex.Accounts.User.t()
-        ) ::
-          {:ok, %{project: Project.t(), membership: ProjectMembership.t()}}
-          | {:error, Ecto.Changeset.t()}
-  def create_default_project(organization, user) do
-    create_project(organization, user, %{name: "Default"})
-  end
-
-  @spec list_projects_with_counts(Blackboex.Organizations.Organization.t()) :: [map()]
-  def list_projects_with_counts(org) do
-    org |> ProjectQueries.list_with_counts() |> Repo.all()
-  end
-
-  @spec list_projects(Ecto.UUID.t()) :: [Project.t()]
-  def list_projects(organization_id) do
-    organization_id
-    |> ProjectQueries.for_organization()
-    |> Repo.all()
-  end
-
-  @spec count_projects_for_org(Ecto.UUID.t()) :: non_neg_integer()
-  def count_projects_for_org(organization_id) do
-    organization_id
-    |> ProjectQueries.for_organization()
-    |> Repo.aggregate(:count)
-  end
-
+  @doc "The projects that a member of the organization can enter, by name."
   @spec list_user_projects(Ecto.UUID.t(), integer()) :: [Project.t()]
-  def list_user_projects(organization_id, user_id) do
+  def list_user_projects(organization_id, user_id),
+    do: organization_id |> ProjectQueries.for_user(user_id) |> Repo.all()
+
+  @doc "`list_user_projects/2` with the counts of what each one has."
+  @spec list_user_projects_with_counts(Ecto.UUID.t(), integer()) :: [map()]
+  def list_user_projects_with_counts(organization_id, user_id) do
     organization_id
     |> ProjectQueries.for_user(user_id)
+    |> ProjectQueries.with_counts()
     |> Repo.all()
+  end
+
+  @doc "Whether a person can enter a project."
+  @spec can_enter?(User.t(), Project.t()) :: boolean()
+  def can_enter?(%User{} = user, %Project{} = project) do
+    project.organization_id
+    |> ProjectQueries.for_user(user.id)
+    |> where([p], p.id == ^project.id)
+    |> Repo.exists?()
+  end
+
+  @doc """
+  The scope of a person inside a project of their organization, with the role that they have
+  there. What a person can do is always decided with the scope of the project that owns the
+  thing, and not with the one of the screen that is open.
+  """
+  @spec enter(Scope.t(), Project.t() | Ecto.UUID.t() | nil) ::
+          {:ok, Scope.t()} | {:error, :forbidden}
+  def enter(
+        %Scope{organization: %{id: org_id}, membership: %Membership{role: role}} = scope,
+        %Project{organization_id: org_id} = project
+      ) do
+    # The owners and the admins of the organization enter without a membership of the project
+    if role in [:owner, :admin],
+      do: {:ok, Scope.with_project(scope, project, nil)},
+      else: enter_as_member(scope, project)
+  end
+
+  def enter(%Scope{organization: %{id: org_id}} = scope, project_id) when is_binary(project_id) do
+    with {:ok, id} <- Ecto.UUID.cast(project_id),
+         %Project{} = project <- get_project(org_id, id) do
+      enter(scope, project)
+    else
+      _invalid_or_missing -> {:error, :forbidden}
+    end
+  end
+
+  def enter(_scope, _project), do: {:error, :forbidden}
+
+  defp enter_as_member(scope, project) do
+    case get_project_membership(project, scope.user) do
+      nil -> {:error, :forbidden}
+      membership -> {:ok, Scope.with_project(scope, project, membership)}
+    end
   end
 
   @spec get_default_project(Ecto.UUID.t()) :: Project.t() | nil
@@ -181,23 +205,5 @@ defmodule Blackboex.Projects do
       preload: [:user]
     )
     |> Repo.all()
-  end
-
-  @spec user_has_project_access?(
-          Blackboex.Organizations.Organization.t(),
-          Membership.t() | nil,
-          Project.t(),
-          Blackboex.Accounts.User.t()
-        ) :: boolean()
-  def user_has_project_access?(_org, %Membership{role: role}, _project, _user)
-      when role in [:owner, :admin] do
-    true
-  end
-
-  def user_has_project_access?(_org, _membership, project, user) do
-    case Repo.get_by(ProjectMembership, project_id: project.id, user_id: user.id) do
-      nil -> false
-      _ -> true
-    end
   end
 end

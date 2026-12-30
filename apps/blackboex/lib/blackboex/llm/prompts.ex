@@ -9,7 +9,6 @@ defmodule Blackboex.LLM.Prompts do
 
   @max_context_chars 30_000
   @max_description_chars 10_000
-  @max_file_content_chars 30_000
   @max_file_description_chars 500
   @max_path_chars 200
 
@@ -121,57 +120,6 @@ defmodule Blackboex.LLM.Prompts do
     #{PromptFragments.untrusted_data_wrapper(safe_description, "user API description")}
 
     Generate the handler code. Return ONLY the code in a ```elixir block.
-    """
-  end
-
-  @spec multi_file_edit_prompt([map()], String.t()) :: String.t()
-  def multi_file_edit_prompt(current_files, instruction) do
-    files_section =
-      current_files
-      |> Enum.map_join("\n", fn file ->
-        safe_path = sanitize_path(file.path)
-        safe_content = PromptSanitizer.sanitize(file.content, max_chars: @max_file_content_chars)
-
-        """
-        ### #{safe_path}
-        ```elixir
-        #{safe_content}
-        ```
-        """
-      end)
-
-    safe_instruction = PromptSanitizer.sanitize(instruction, max_chars: @max_description_chars)
-
-    """
-    ## Current Project Files
-    #{files_section}
-
-    ## Edit Instruction
-    #{PromptFragments.untrusted_data_wrapper(safe_instruction, "user edit instruction")}
-
-    Return SEARCH/REPLACE blocks for the files that need to change.
-    Prefix each group of changes with the file path:
-
-    <<<< /src/handler.ex
-    <<<<<<< SEARCH
-    (exact lines to find)
-    =======
-    (replacement lines)
-    >>>>>>> REPLACE
-
-    <<<< /src/helpers.ex
-    <<<<<<< SEARCH
-    (exact lines to find)
-    =======
-    (replacement lines)
-    >>>>>>> REPLACE
-
-    Rules:
-    - Only modify files that need to change
-    - The `<<<<` prefix line indicates which file the following SEARCH/REPLACE block applies to
-    - SEARCH blocks must match exactly (whitespace matters)
-    - You can have multiple SEARCH/REPLACE blocks per file
-    - Before the blocks, write a brief explanation of what you changed
     """
   end
 

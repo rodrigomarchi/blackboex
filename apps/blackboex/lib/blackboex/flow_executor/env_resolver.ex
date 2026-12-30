@@ -1,8 +1,7 @@
 defmodule Blackboex.FlowExecutor.EnvResolver do
   @moduledoc """
-  Resolves `{{env.NAME}}` (canonical) and `{{secrets.NAME}}` (legacy alias)
-  placeholders in a flow definition map, fetching plaintext values from the
-  project-scoped `Blackboex.ProjectEnvVars` context.
+  Resolves the `{{env.NAME}}` placeholders of a flow definition map, with the plaintext values of
+  the project (`Blackboex.ProjectEnvVars`).
 
   Works with plain maps (BlackboexFlow definition format), not ParsedFlow
   structs — placeholder substitution happens AFTER validation but BEFORE
@@ -19,7 +18,7 @@ defmodule Blackboex.FlowExecutor.EnvResolver do
 
   alias Blackboex.ProjectEnvVars
 
-  @env_pattern ~r/\{\{(?:env|secrets)\.([a-zA-Z0-9_]+)\}\}/
+  @env_pattern ~r/\{\{env\.([a-zA-Z0-9_]+)\}\}/
 
   # Minimum byte length for a value to be redacted. Values below this limit
   # (`"1"`, `"true"`, `"GET"`, short booleans / enums) would corrupt
@@ -29,7 +28,7 @@ defmodule Blackboex.FlowExecutor.EnvResolver do
 
   @doc """
   Walks all string values in a flow definition map, finds every match of
-  `{{env.NAME}}` or `{{secrets.NAME}}`, and replaces them with the plaintext
+  `{{env.NAME}}`, and replaces them with the plaintext
   value stored in `ProjectEnvVars` under the given project.
 
   Returns `{:ok, resolved_definition}` when every referenced env var exists,

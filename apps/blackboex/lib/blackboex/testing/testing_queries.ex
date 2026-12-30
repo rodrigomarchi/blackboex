@@ -1,27 +1,11 @@
 defmodule Blackboex.Testing.TestingQueries do
   @moduledoc """
-  Composable query builders for TestSuite and TestRequest schemas.
+  Composable query builders for the requests of the Run tab.
   """
 
   import Ecto.Query, warn: false
 
-  alias Blackboex.Testing.{TestRequest, TestSuite}
-
-  @spec suites_for_api(binary(), pos_integer()) :: Ecto.Query.t()
-  def suites_for_api(api_id, limit) do
-    TestSuite
-    |> where([ts], ts.api_id == ^api_id)
-    |> order_by([ts], desc: ts.inserted_at, desc: ts.id)
-    |> limit(^limit)
-  end
-
-  @spec latest_suite(binary()) :: Ecto.Query.t()
-  def latest_suite(api_id) do
-    TestSuite
-    |> where([ts], ts.api_id == ^api_id)
-    |> order_by([ts], desc: ts.inserted_at, desc: ts.id)
-    |> limit(1)
-  end
+  alias Blackboex.Testing.TestRequest
 
   @spec requests_for_api(binary(), pos_integer()) :: Ecto.Query.t()
   def requests_for_api(api_id, limit) do

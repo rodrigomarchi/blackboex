@@ -163,8 +163,8 @@ defmodule Blackboex.PolicyTest do
       end
     end
 
-    test "member can create, read, update, generate_tests, run_tests, generate_docs" do
-      {scope, org} = scope_with_role(:member)
+    test "editor can create, read, update, generate_tests, run_tests, generate_docs" do
+      {scope, org, _project} = scope_with_project_role(:editor)
 
       for action <- [
             :api_create,
@@ -175,12 +175,19 @@ defmodule Blackboex.PolicyTest do
             :api_generate_docs
           ] do
         assert Policy.authorize?(action, scope, org),
-               "Member should be allowed #{action}"
+               "Editor should be allowed #{action}"
       end
     end
 
-    test "member cannot delete, publish, or unpublish APIs" do
+    test "a member of the organization without a project can do nothing with its APIs" do
       {scope, org} = scope_with_role(:member)
+
+      for action <- [:api_create, :api_read, :api_update, :api_delete, :flow_read, :page_read],
+          do: refute(Policy.authorize?(action, scope, org))
+    end
+
+    test "editor cannot delete, publish, or unpublish APIs" do
+      {scope, org, _project} = scope_with_project_role(:editor)
 
       refute Policy.authorize?(:api_delete, scope, org)
       refute Policy.authorize?(:api_publish, scope, org)
@@ -398,6 +405,15 @@ defmodule Blackboex.PolicyTest do
       assert Policy.authorize?(:api_read, scope, org)
       assert Policy.authorize?(:api_update, scope, org)
       assert Policy.authorize?(:api_delete, scope, org)
+    end
+  end
+
+  describe "the AI agent of flows" do
+    test "is for who edits the project" do
+      for {role, allowed} <- [admin: true, editor: true, viewer: false] do
+        {scope, org, _project} = scope_with_project_role(role)
+        assert Policy.authorize?(:flow_agent_use, scope, org) == allowed
+      end
     end
   end
 

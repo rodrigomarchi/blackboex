@@ -15,7 +15,6 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLive do
   alias Blackboex.Testing.RequestExecutor
   alias Blackboex.Testing.SampleData
   alias Blackboex.Testing.SnippetGenerator
-  alias BlackboexWeb.ApiLive.Edit.Helpers, as: EditHelpers
   alias BlackboexWeb.ApiLive.Edit.Shared
   alias BlackboexWeb.Plugs.DraftAccess
 
@@ -51,7 +50,7 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <.editor_shell {shared_shell_assigns(assigns)} active_tab="run">
+    <.editor_shell {Shared.shell_assigns(assigns)} active_tab="run">
       <div class="flex gap-4 h-full p-4 overflow-hidden">
         <%!-- Request Builder --%>
         <div class="flex-1 min-w-0 overflow-auto">
@@ -408,7 +407,7 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLive do
 
     assign(socket,
       test_method: api.method || "GET",
-      test_url: "/api/#{org.slug}/#{api.slug}",
+      test_url: api_path(org, socket.assigns.project, api),
       test_params: [],
       test_headers: [
         %{key: "Content-Type", value: "application/json", id: Ecto.UUID.generate()}
@@ -431,21 +430,5 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLive do
   defp load_history(socket) do
     history = Testing.list_test_requests(socket.assigns.api.id)
     assign(socket, test_history: history, history_loaded: true)
-  end
-
-  defp shared_shell_assigns(assigns) do
-    assigns
-    |> Map.take([
-      :api,
-      :versions,
-      :selected_version,
-      :generation_status,
-      :validation_report,
-      :test_summary,
-      :command_palette_open,
-      :command_palette_query,
-      :command_palette_selected
-    ])
-    |> Map.put(:tab_paths, EditHelpers.edit_tab_paths(assigns))
   end
 end

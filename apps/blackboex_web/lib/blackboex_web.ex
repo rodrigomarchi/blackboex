@@ -105,7 +105,6 @@ defmodule BlackboexWeb do
       import BlackboexWeb.Components.Shared.EmptyState
       import BlackboexWeb.Components.Shared.Panel
       import BlackboexWeb.Components.Shared.StatGrid
-      import BlackboexWeb.Components.Shared.ChartGrid
       import BlackboexWeb.Components.Shared.FormActions
       import BlackboexWeb.Components.Shared.ListRow
       import BlackboexWeb.Components.Shared.EditorTabPanel

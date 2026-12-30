@@ -57,6 +57,7 @@ defmodule Blackboex.Pages.Page do
     |> validate_inclusion(:status, @valid_statuses)
     |> unique_constraint([:project_id, :slug], error_key: :slug)
     |> foreign_key_constraint(:project_id)
+    |> parent_constraint()
   end
 
   @doc """
@@ -78,6 +79,14 @@ defmodule Blackboex.Pages.Page do
     |> validate_length(:content, max: @max_content_length)
     |> validate_inclusion(:status, @valid_statuses)
     |> validate_no_self_parent()
+    |> parent_constraint()
+  end
+
+  defp parent_constraint(changeset) do
+    foreign_key_constraint(changeset, :parent_id,
+      name: :pages_parent_id_fkey,
+      message: "is not a page of this project"
+    )
   end
 
   defp validate_no_self_parent(changeset) do

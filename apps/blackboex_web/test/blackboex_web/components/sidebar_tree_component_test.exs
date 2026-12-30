@@ -78,7 +78,7 @@ defmodule BlackboexWeb.Components.SidebarTreeComponentTest do
       {:ok, %{organization: org}} =
         Blackboex.Organizations.create_organization(user, %{name: "Empty Org"})
 
-      Blackboex.Projects.list_projects(org.id)
+      Blackboex.Projects.list_user_projects(org.id, user.id)
       |> Enum.each(&Blackboex.Projects.delete_project/1)
 
       empty_scope = scoped(user, org)
@@ -851,8 +851,8 @@ defmodule BlackboexWeb.Components.SidebarTreeComponentTest do
 
       assert match?({:error, {:live_redirect, _}}, result) or is_binary(result)
 
-      pages = Pages.list_root_pages_for_project(project.id)
-      assert Enum.any?(pages, &(&1.title == "My Page"))
+      pages = Pages.list_page_tree(project.id)
+      assert Enum.any?(pages, &(&1.page.title == "My Page"))
     end
 
     @tag :liveview
@@ -1102,6 +1102,123 @@ defmodule BlackboexWeb.Components.SidebarTreeComponentTest do
 
       updated = Flows.get_flow(org.id, flow.id)
       assert updated.project_id == project2.id
+    end
+  end
+
+  describe "a person with another role in each project" do
+    setup :register_and_log_in_user
+
+    # Admin of a project, viewer of another, and nothing in a third one
+    setup %{user: user} do
+      owner = user_fixture()
+      org = org_fixture(%{user: owner})
+      Organizations.add_member(org, user, :member)
+
+      [mine, seen, hidden] =
+        for {name, role} <- [{"Mine", :admin}, {"Seen", :viewer}, {"Hidden", nil}] do
+          project = project_fixture(%{user: owner, org: org, name: name})
+          if role, do: {:ok, _} = Projects.add_project_member(project, user, role)
+          api = api_fixture(%{user: owner, org: org, project: project, name: "API of #{name}"})
+          %{project: project, api: api}
+        end
+
+      %{org: org, mine: mine, seen: seen, hidden: hidden}
+    end
+
+    defp tree(ctx) do
+      {:ok, view, _html} =
+        live_isolated(ctx.conn, BlackboexWeb.Components.SidebarTreeTestWrapper,
+          session: %{
+            "user_id" => ctx.user.id,
+            "org_id" => ctx.org.id,
+            "current_path" => "/orgs/#{ctx.org.slug}/projects/#{ctx.mine.project.slug}/apis"
+          }
+        )
+
+      view
+    end
+
+    defp send_event(view, event, params),
+      do: view |> element("[data-testid='sidebar-tree']") |> render_hook(event, params)
+
+    defp move(view, api, project) do
+      send_event(view, "move_node", %{
+        "node_id" => api.id,
+        "node_type" => "api",
+        "new_parent_type" => "apis",
+        "new_parent_id" => project.id,
+        "new_index" => 0
+      })
+    end
+
+    defp project_of(api), do: Apis.get_api(api.organization_id, api.id).project_id
+
+    test "sees only the projects that they can enter", ctx do
+      html = ctx |> tree() |> render()
+      assert html =~ "Mine"
+      assert html =~ "Seen"
+      refute html =~ "Hidden"
+    end
+
+    test "cannot open what is inside another project", ctx do
+      stranger = api_fixture(%{name: "API of another organization"})
+
+      for api <- [ctx.hidden.api, stranger] do
+        html =
+          ctx |> tree() |> send_event("expand_node", %{"type" => "apis", "id" => api.project_id})
+
+        refute html =~ api.name
+      end
+    end
+
+    test "cannot rename in a project where they only read", ctx do
+      ctx
+      |> tree()
+      |> send_event("submit_rename", %{
+        "type" => "api",
+        "_id" => ctx.seen.api.id,
+        "value" => "Changed"
+      })
+
+      assert Apis.get_api(ctx.org.id, ctx.seen.api.id).name == "API of Seen"
+    end
+
+    test "cannot create in a project where they only read", ctx do
+      for %{project: project} <- [ctx.seen, ctx.hidden] do
+        ctx
+        |> tree()
+        |> send_event("create_resource", %{
+          "type" => "api",
+          "project_id" => project.id,
+          "name" => "New"
+        })
+
+        assert [_only_the_first] = Apis.list_for_project(project.id)
+      end
+    end
+
+    test "cannot move out of a project, or into one, without the role to change it", ctx do
+      view = tree(ctx)
+
+      move(view, ctx.seen.api, ctx.mine.project)
+      assert project_of(ctx.seen.api) == ctx.seen.project.id
+
+      for %{project: project} <- [ctx.seen, ctx.hidden] do
+        move(view, ctx.mine.api, project)
+        assert project_of(ctx.mine.api) == ctx.mine.project.id
+      end
+    end
+
+    test "can delete only where they are an admin", ctx do
+      for {%{api: api}, deleted?} <- [{ctx.seen, false}, {ctx.mine, true}] do
+        view = tree(ctx)
+        send_event(view, "expand_node", %{"type" => "apis", "id" => api.project_id})
+        send_event(view, "open_delete_modal", %{"type" => "api", "id" => api.id})
+        send_event(view, "update_delete_confirm", %{"confirm" => api.name})
+        send_event(view, "confirm_delete", %{})
+
+        assert Apis.get_api(ctx.org.id, api.id) == nil == deleted?
+      end
     end
   end
 end

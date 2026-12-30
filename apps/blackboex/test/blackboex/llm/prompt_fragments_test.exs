@@ -160,6 +160,7 @@ defmodule Blackboex.LLM.PromptFragmentsTest do
     test "includes SEARCH/REPLACE block format" do
       format = PromptFragments.search_replace_format()
 
+      assert format =~ "<<<< /src/filename.ex"
       assert format =~ "<<<<<<< SEARCH"
       assert format =~ "======="
       assert format =~ ">>>>>>> REPLACE"

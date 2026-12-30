@@ -1,6 +1,6 @@
 defmodule BlackboexWeb.FlowLive.Index do
   @moduledoc """
-  LiveView listing Flows for the current organization.
+  LiveView listing Flows of a project.
   Includes inline modal for creating new flows.
   """
 
@@ -15,6 +15,7 @@ defmodule BlackboexWeb.FlowLive.Index do
   alias Blackboex.Flows
   alias Blackboex.Flows.Templates
   alias Blackboex.Policy
+  alias BlackboexWeb.Components.SidebarTreeComponent
   alias BlackboexWeb.FlowLive.IndexHelpers
 
   @impl true
@@ -55,11 +56,16 @@ defmodule BlackboexWeb.FlowLive.Index do
     org = scope.organization
 
     with :ok <- Policy.authorize_and_track(:flow_delete, scope, org),
-         flow when not is_nil(flow) <- get_scoped_flow(scope, id) do
+         flow when not is_nil(flow) <- Flows.get_project_flow(scope.project.id, id) do
       case Flows.delete_flow(flow) do
         {:ok, _flow} ->
           flows = list_scoped_flows(scope, socket.assigns.search)
-          {:noreply, socket |> assign(flows: flows) |> put_flash(:info, "Flow deleted.")}
+
+          {:noreply,
+           socket
+           |> assign(flows: flows)
+           |> SidebarTreeComponent.refresh()
+           |> put_flash(:info, "Flow deleted.")}
 
         {:error, _changeset} ->
           {:noreply, put_flash(socket, :error, "Could not delete flow.")}
@@ -133,13 +139,11 @@ defmodule BlackboexWeb.FlowLive.Index do
     user = scope.user
 
     with :ok <- Policy.authorize_and_track(:flow_create, scope, org) do
-      project = scope.project || Blackboex.Projects.get_default_project(org.id)
-
       attrs = %{
         name: name,
         description: if(description != "", do: description, else: nil),
         organization_id: org.id,
-        project_id: project && project.id,
+        project_id: scope.project.id,
         user_id: user.id
       }
 
@@ -274,28 +278,13 @@ defmodule BlackboexWeb.FlowLive.Index do
     """
   end
 
-  defp flow_edit_path(scope, flow) do
-    case scope do
-      %{organization: %{slug: org_slug}, project: %{slug: project_slug}}
-      when is_binary(org_slug) and is_binary(project_slug) ->
-        "/orgs/#{org_slug}/projects/#{project_slug}/flows/#{flow.id}/edit"
+  defp flow_edit_path(scope, flow), do: project_path(scope, "/flows/#{flow.id}/edit")
 
-      _ ->
-        "/flows/#{flow.id}/edit"
-    end
-  end
-
-  defp list_scoped_flows(%{project: %{id: project_id}}, search) when is_binary(project_id) do
-    project_id
-    |> Flows.list_flows_for_project()
+  defp list_scoped_flows(%{project: project}, search) do
+    project.id
+    |> Flows.list_for_project()
     |> filter_flows(search)
   end
-
-  defp list_scoped_flows(%{organization: %{id: org_id}}, search) when is_binary(org_id) do
-    Flows.list_flows(org_id, search: search)
-  end
-
-  defp list_scoped_flows(_scope, _search), do: []
 
   defp filter_flows(flows, ""), do: flows
   defp filter_flows(flows, nil), do: flows
@@ -315,18 +304,4 @@ defmodule BlackboexWeb.FlowLive.Index do
       |> String.contains?(term)
     end)
   end
-
-  defp get_scoped_flow(%{project: %{id: project_id}, organization: %{id: org_id}}, id)
-       when is_binary(project_id) and is_binary(org_id) do
-    case Flows.get_flow(org_id, id) do
-      %{project_id: ^project_id} = flow -> flow
-      _ -> nil
-    end
-  end
-
-  defp get_scoped_flow(%{organization: %{id: org_id}}, id) when is_binary(org_id) do
-    Flows.get_flow(org_id, id)
-  end
-
-  defp get_scoped_flow(_scope, _id), do: nil
 end

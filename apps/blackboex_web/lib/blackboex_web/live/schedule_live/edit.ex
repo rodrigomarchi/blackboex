@@ -219,7 +219,7 @@ defmodule BlackboexWeb.ScheduleLive.Edit do
   defp load_schedule(:edit, %{"id" => id}, project), do: FlowSchedules.get(project.id, id)
 
   defp load_schedule(:new, params, project) do
-    flow = Enum.find(Flows.list_for_project(project.id, limit: 1000), &(&1.id == params["flow"]))
+    flow = Enum.find(Flows.list_for_project(project.id), &(&1.id == params["flow"]))
     %FlowSchedule{flow: flow, cron: params["cron"] || @default_cron, timezone: nil}
   end
 
@@ -237,7 +237,7 @@ defmodule BlackboexWeb.ScheduleLive.Edit do
       timezone_input: timezone,
       timezone_error: false,
       timezones: FlowSchedules.timezones(),
-      flows: Flows.list_for_project(project.id, limit: 1000),
+      flows: Flows.list_for_project(project.id),
       search: "",
       payload: []
     )

@@ -38,7 +38,7 @@ defmodule Blackboex.Samples.Page do
       icon: "hero-arrow-path",
       color: "accent-violet",
       category: "Automate",
-      screens: ["/flows"]
+      screens: ["/flows", "/settings/flows"]
     },
     %{
       id: "flow_steps",
@@ -137,7 +137,7 @@ defmodule Blackboex.Samples.Page do
       icon: "hero-bolt",
       color: "accent-amber",
       category: "Build",
-      screens: ["/apis"]
+      screens: ["/apis", "/settings/apis"]
     },
     %{
       id: "api_test_publish",
@@ -182,7 +182,7 @@ defmodule Blackboex.Samples.Page do
       icon: "hero-cpu-chip",
       color: "accent-violet",
       category: "Project",
-      screens: ["/integrations"]
+      screens: ["/integrations", "/settings/llm"]
     },
     %{
       id: "env_vars",
@@ -200,7 +200,7 @@ defmodule Blackboex.Samples.Page do
       icon: "hero-user-group",
       color: "accent-blue",
       category: "Project",
-      screens: ["/members", "/settings"]
+      screens: ["/members", "/settings/general"]
     },
     %{
       id: "self_hosting",

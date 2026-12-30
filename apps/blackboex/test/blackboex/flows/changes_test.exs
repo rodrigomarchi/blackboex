@@ -13,7 +13,7 @@ defmodule Blackboex.Flows.ChangesTest do
   test "nothing changed" do
     definition = linear_definition([code("1")])
     changes = Changes.between(definition, definition)
-    assert Changes.none?(changes)
+    assert %{steps: [], connections: []} = changes
     assert changes.moved == 0
   end
 
@@ -21,7 +21,7 @@ defmodule Blackboex.Flows.ChangesTest do
     before = linear_definition([code("1")])
     later = put_in(before, ["nodes", Access.at(1), "position", "x"], 999)
     changes = Changes.between(before, later)
-    assert Changes.none?(changes)
+    assert %{steps: [], connections: []} = changes
     assert changes.moved == 1
   end
 

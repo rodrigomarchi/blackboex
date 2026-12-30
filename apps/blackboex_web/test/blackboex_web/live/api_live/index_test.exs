@@ -5,7 +5,8 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
 
   describe "unauthenticated" do
     test "redirects to login", %{conn: conn} do
-      assert {:error, {:redirect, %{to: "/users/log-in"}}} = live(conn, ~p"/apis")
+      assert {:error, {:redirect, %{to: "/users/log-in"}}} =
+               live(conn, "/orgs/any/projects/any/apis")
     end
   end
 
@@ -24,18 +25,18 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
           user_id: user.id
         })
 
-      {:ok, _view, html} = live(conn, ~p"/apis")
+      {:ok, _view, html} = live(conn, home(conn, "/apis"))
       assert html =~ "My Test API"
       assert html =~ "draft"
     end
 
     test "shows empty state when no APIs", %{conn: conn} do
-      {:ok, _view, html} = live(conn, ~p"/apis")
+      {:ok, _view, html} = live(conn, home(conn, "/apis"))
       assert html =~ "No APIs"
     end
 
     test "has button to create new API", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/apis")
+      {:ok, view, _html} = live(conn, home(conn, "/apis"))
       assert has_element?(view, "button[phx-click='open_create_modal']")
     end
 
@@ -52,7 +53,7 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
           user_id: user.id
         })
 
-      {:ok, _view, html} = live(conn, ~p"/apis")
+      {:ok, _view, html} = live(conn, home(conn, "/apis"))
       assert html =~ "Converts temperatures from Celsius to Fahrenheit"
     end
 
@@ -75,10 +76,9 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
 
       {:ok, _} = Blackboex.Apis.update_api(api, %{status: "published"})
 
-      {:ok, _view, html} = live(conn, ~p"/apis")
+      {:ok, _view, html} = live(conn, home(conn, "/apis"))
       assert html =~ "published-api"
-      # Endpoint column renders "POST /api/<org_slug>/<api_slug>" for published APIs.
-      assert html =~ "POST /api/#{org.slug}/published-api"
+      assert html =~ "POST #{api_call(api)}"
     end
 
     test "shows dash placeholder for draft API endpoint", %{conn: conn, user: user} do
@@ -93,7 +93,7 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
           user_id: user.id
         })
 
-      {:ok, _view, html} = live(conn, ~p"/apis")
+      {:ok, _view, html} = live(conn, home(conn, "/apis"))
       # Draft APIs render their endpoint column as an em-dash placeholder.
       assert html =~ "Draft Only API"
       assert html =~ ~s(<span class="text-xs italic text-muted-foreground">—</span>)
@@ -124,15 +124,12 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
           user_id: user.id
         })
 
-      {:ok, view, _html} = live(conn, ~p"/apis")
+      {:ok, view, _html} = live(conn, home(conn, "/apis"))
 
-      html =
-        view
-        |> element("form[phx-change='search']")
-        |> render_change(%{search: "Alpha"})
+      view |> element("form[phx-change='search']") |> render_change(%{search: "Alpha"})
 
-      assert html =~ "Alpha API"
-      refute html =~ "Beta API"
+      assert_has(view, "#apis", "Alpha API")
+      refute_has(view, "#apis", "Beta API")
     end
 
     test "shows empty state with search-specific message when no results", %{
@@ -150,7 +147,7 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
           user_id: user.id
         })
 
-      {:ok, view, _html} = live(conn, ~p"/apis")
+      {:ok, view, _html} = live(conn, home(conn, "/apis"))
 
       html =
         view
@@ -173,7 +170,7 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
           user_id: user.id
         })
 
-      {:ok, view, _html} = live(conn, ~p"/apis")
+      {:ok, view, _html} = live(conn, home(conn, "/apis"))
 
       view
       |> element("form[phx-change='search']")
@@ -203,17 +200,19 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
           user_id: user.id
         })
 
-      {:ok, view, _html} = live(conn, ~p"/apis")
+      {:ok, view, _html} = live(conn, home(conn, "/apis"))
       assert render(view) =~ "To Delete API"
 
-      html = render_click(view, "delete", %{id: api.id})
+      render_click(view, "delete", %{id: api.id})
 
+      # In the list and in the sidebar
+      html = render(view)
       refute html =~ "To Delete API"
       assert html =~ "API deleted"
     end
 
     test "shows error flash when API not found", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/apis")
+      {:ok, view, _html} = live(conn, home(conn, "/apis"))
 
       html = render_click(view, "delete", %{id: Ecto.UUID.generate()})
 
@@ -225,7 +224,7 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
     setup :register_and_log_in_user
 
     test "opens create modal", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/apis")
+      {:ok, view, _html} = live(conn, home(conn, "/apis"))
 
       html = render_click(view, "open_create_modal")
 
@@ -233,7 +232,7 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
     end
 
     test "closes create modal", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/apis")
+      {:ok, view, _html} = live(conn, home(conn, "/apis"))
 
       render_click(view, "open_create_modal")
       html = render_click(view, "close_create_modal")
@@ -242,7 +241,7 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
     end
 
     test "shows error when name is empty", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/apis")
+      {:ok, view, _html} = live(conn, home(conn, "/apis"))
 
       render_click(view, "open_create_modal")
 
@@ -255,7 +254,7 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
     end
 
     test "shows error when description exceeds max length", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/apis")
+      {:ok, view, _html} = live(conn, home(conn, "/apis"))
 
       render_click(view, "open_create_modal")
       render_click(view, "switch_to_description")
@@ -274,7 +273,7 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
     end
 
     test "creates API without description and redirects to editor", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/apis")
+      {:ok, view, _html} = live(conn, home(conn, "/apis"))
 
       render_click(view, "open_create_modal")
       render_click(view, "switch_to_description")
@@ -284,11 +283,11 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
       |> render_submit()
 
       {path, _flash} = assert_redirect(view)
-      assert path =~ ~r"/apis/.+/edit"
+      assert path =~ ~r"/apis/.+/edit/chat$"
     end
 
     test "creates API with description and redirects to editor", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/apis")
+      {:ok, view, _html} = live(conn, home(conn, "/apis"))
 
       render_click(view, "open_create_modal")
       render_click(view, "switch_to_description")
@@ -301,29 +300,7 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
       |> render_submit()
 
       {path, _flash} = assert_redirect(view)
-      assert path =~ ~r"/apis/.+/edit"
-    end
-
-    test "creates API in project scope and redirects to project editor route", %{
-      conn: conn,
-      user: user
-    } do
-      [org | _] = Blackboex.Organizations.list_user_organizations(user)
-      project = Blackboex.Projects.get_default_project(org.id)
-
-      {:ok, view, _html} = live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/apis")
-
-      render_click(view, "open_create_modal")
-      render_click(view, "switch_to_description")
-
-      view
-      |> form("form[phx-submit='create_api']", %{name: "Project Scoped API", description: ""})
-      |> render_submit()
-
-      {path, _flash} = assert_redirect(view)
-      assert path =~ "/orgs/#{org.slug}/projects/#{project.slug}/apis/"
-      assert path =~ "/edit/chat"
-      refute path =~ ~r"/apis/[0-9a-f-]{8}-[0-9a-f-]{4}-[0-9a-f-]{4}-[0-9a-f-]{4}-[0-9a-f-]{12}/"
+      assert path =~ ~r"/apis/.+/edit/chat$"
     end
   end
 
@@ -331,21 +308,21 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
     setup :register_and_log_in_user
 
     test "modal shows template section with category tabs", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/apis")
+      {:ok, view, _html} = live(conn, home(conn, "/apis"))
       html = render_click(view, "open_create_modal")
 
       assert html =~ "AI Agent Tools"
     end
 
     test "modal opens in template mode by default", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/apis")
+      {:ok, view, _html} = live(conn, home(conn, "/apis"))
       html = render_click(view, "open_create_modal")
 
       assert html =~ "Shipping Quote"
     end
 
     test "selecting a template pre-fills the name and shows template preview", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/apis")
+      {:ok, view, _html} = live(conn, home(conn, "/apis"))
       render_click(view, "open_create_modal")
 
       html = render_click(view, "select_template", %{"id" => "shipping-quote"})
@@ -354,7 +331,7 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
     end
 
     test "clearing a selected template removes template preview", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/apis")
+      {:ok, view, _html} = live(conn, home(conn, "/apis"))
       render_click(view, "open_create_modal")
 
       render_click(view, "select_template", %{"id" => "shipping-quote"})
@@ -364,7 +341,7 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
     end
 
     test "switching to description mode shows description field", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/apis")
+      {:ok, view, _html} = live(conn, home(conn, "/apis"))
       render_click(view, "open_create_modal")
 
       html = render_click(view, "switch_to_description")
@@ -373,7 +350,7 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
     end
 
     test "switching back to template mode shows template grid", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/apis")
+      {:ok, view, _html} = live(conn, home(conn, "/apis"))
       render_click(view, "open_create_modal")
 
       render_click(view, "switch_to_description")
@@ -383,7 +360,7 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
     end
 
     test "creating API from template redirects to editor", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/apis")
+      {:ok, view, _html} = live(conn, home(conn, "/apis"))
       render_click(view, "open_create_modal")
 
       render_click(view, "select_template", %{"id" => "shipping-quote"})
@@ -393,36 +370,14 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
       |> render_submit()
 
       {path, _flash} = assert_redirect(view)
-      assert path =~ ~r"/apis/.+/edit"
-    end
-
-    test "creating API from template in project scope redirects to project editor route", %{
-      conn: conn,
-      user: user
-    } do
-      [org | _] = Blackboex.Organizations.list_user_organizations(user)
-      project = Blackboex.Projects.get_default_project(org.id)
-
-      {:ok, view, _html} = live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/apis")
-      render_click(view, "open_create_modal")
-
-      render_click(view, "select_template", %{"id" => "shipping-quote"})
-
-      view
-      |> form("form[phx-submit='create_api']", %{name: "Project Shipping API", description: ""})
-      |> render_submit()
-
-      {path, _flash} = assert_redirect(view)
-      assert path =~ "/orgs/#{org.slug}/projects/#{project.slug}/apis/"
-      assert path =~ "/edit/chat"
-      refute path =~ ~r"/apis/[0-9a-f-]{8}-[0-9a-f-]{4}-[0-9a-f-]{4}-[0-9a-f-]{4}-[0-9a-f-]{12}/"
+      assert path =~ ~r"/apis/.+/edit/chat$"
     end
 
     test "API created from template has compiled status and template_id", %{
       conn: conn,
       user: user
     } do
-      {:ok, view, _html} = live(conn, ~p"/apis")
+      {:ok, view, _html} = live(conn, home(conn, "/apis"))
       render_click(view, "open_create_modal")
 
       render_click(view, "select_template", %{"id" => "shipping-quote"})
@@ -435,20 +390,15 @@ defmodule BlackboexWeb.ApiLive.IndexTest do
 
       [org | _] = Blackboex.Organizations.list_user_organizations(user)
       project = Blackboex.Projects.get_default_project(org.id)
-      api_identifier = path |> String.split("/") |> Enum.at(-3)
-
-      api =
-        case Ecto.UUID.cast(api_identifier) do
-          {:ok, api_id} -> Blackboex.Apis.get_api(org.id, api_id)
-          :error -> Blackboex.Apis.get_api_by_slug(project.id, api_identifier)
-        end
+      slug = path |> String.split("/") |> Enum.at(-3)
+      api = Blackboex.Apis.get_api_by_slug(project.id, slug)
 
       assert api.status == "compiled"
       assert api.template_id == "shipping-quote"
     end
 
     test "sidebar renders SidebarTreeComponent in :app layout", %{conn: conn} do
-      {:ok, _view, html} = live(conn, ~p"/apis")
+      {:ok, _view, html} = live(conn, home(conn, "/apis"))
       assert html =~ ~s(data-testid="sidebar-tree")
     end
   end

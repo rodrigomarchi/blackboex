@@ -67,21 +67,6 @@ defmodule BlackboexWeb.Components.StatusHelpers do
   def process_status_classes(_), do: "border bg-muted text-muted-foreground"
 
   @doc """
-  Returns CSS classes for pass/fail/skip result badges.
-  """
-  @spec result_classes(String.t() | atom()) :: String.t()
-  def result_classes(status) when status in ["pass", :pass, "passed"],
-    do: "bg-success/10 text-success-foreground"
-
-  def result_classes(status) when status in ["fail", :fail, "failed", "error"],
-    do: "bg-destructive/10 text-destructive"
-
-  def result_classes(status) when status in ["skip", :skip, "skipped", "pending"],
-    do: "bg-muted text-muted-foreground"
-
-  def result_classes(_), do: "bg-muted text-muted-foreground"
-
-  @doc """
   Returns CSS classes for API key status badges.
   """
   @spec api_key_status_classes(String.t()) :: String.t()
@@ -173,34 +158,5 @@ defmodule BlackboexWeb.Components.StatusHelpers do
   def execution_status_dot("compensated"), do: "bg-warning"
   def execution_status_dot(_), do: "bg-muted-foreground"
 
-  @doc """
-  Returns CSS text color class for execution status (used in tables and detail views).
-
-  ## Examples
-
-      execution_status_text_class("completed") #=> "text-status-completed-foreground"
-  """
-  @spec execution_status_text_class(String.t()) :: String.t()
-  def execution_status_text_class("completed"), do: "text-status-completed-foreground"
-  def execution_status_text_class("success"), do: "text-status-completed-foreground"
-  def execution_status_text_class("failed"), do: "text-status-failed-foreground"
-  def execution_status_text_class("error"), do: "text-status-failed-foreground"
-  def execution_status_text_class("running"), do: "text-status-running-foreground"
-  def execution_status_text_class("halted"), do: "text-status-halted-foreground"
-  def execution_status_text_class(_), do: "text-muted-foreground"
-
   # ── Charts ─────────────────────────────────────────────────────────────
-
-  @doc """
-  Returns CSS custom property reference for SVG chart elements.
-  Responds to theme changes automatically.
-  """
-  @spec chart_color(atom()) :: String.t()
-  def chart_color(:primary), do: "var(--color-chart-1)"
-  def chart_color(:error), do: "var(--color-chart-4)"
-  def chart_color(:warning), do: "var(--color-chart-3)"
-  def chart_color(:success), do: "var(--color-chart-2)"
-  def chart_color(:accent), do: "var(--color-chart-5)"
-  def chart_color(:axis), do: "currentColor"
-  def chart_color(_), do: "var(--color-chart-1)"
 end

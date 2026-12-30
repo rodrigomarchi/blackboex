@@ -108,40 +108,6 @@ defmodule Blackboex.FlowsTest do
     end
   end
 
-  describe "list_flows/1" do
-    test "returns flows for the org", %{user: user, org: org} do
-      flow = flow_fixture(%{user: user, org: org, name: "Listed Flow"})
-      assert [found] = Flows.list_flows(org.id)
-      assert found.id == flow.id
-    end
-
-    test "does not return flows from other orgs", %{user: user, org: org} do
-      org2 = org_fixture(%{user: user})
-      flow_fixture(%{user: user, org: org2, name: "Other Org Flow"})
-      assert [] = Flows.list_flows(org.id)
-    end
-  end
-
-  describe "list_flows/2 with search" do
-    test "filters by name", %{user: user, org: org} do
-      flow_fixture(%{user: user, org: org, name: "Payment Flow"})
-      flow_fixture(%{user: user, org: org, name: "Auth Flow"})
-
-      results = Flows.list_flows(org.id, search: "Payment")
-      assert length(results) == 1
-      assert hd(results).name == "Payment Flow"
-    end
-
-    test "filters by description", %{user: user, org: org} do
-      flow_fixture(%{user: user, org: org, name: "Flow A", description: "handles payments"})
-      flow_fixture(%{user: user, org: org, name: "Flow B", description: "handles auth"})
-
-      results = Flows.list_flows(org.id, search: "payments")
-      assert length(results) == 1
-      assert hd(results).name == "Flow A"
-    end
-  end
-
   describe "get_flow/2" do
     test "returns the flow by org and id", %{user: user, org: org} do
       flow = flow_fixture(%{user: user, org: org})
@@ -282,7 +248,7 @@ defmodule Blackboex.FlowsTest do
     end
   end
 
-  describe "list_for_project/2" do
+  describe "list_for_project/1" do
     test "returns only flows belonging to the given project", %{user: user, org: org} do
       project_a = project_fixture(%{user: user, org: org, name: "Flow Project A"})
       project_b = project_fixture(%{user: user, org: org, name: "Flow Project B"})
@@ -312,18 +278,6 @@ defmodule Blackboex.FlowsTest do
       names = Enum.map(results, & &1.name)
 
       assert names == Enum.sort(names)
-    end
-
-    test "respects :limit option", %{user: user, org: org} do
-      project = project_fixture(%{user: user, org: org, name: "Limited Flows"})
-
-      flow_fixture(%{user: user, org: org, project: project, name: "Flow One"})
-      flow_fixture(%{user: user, org: org, project: project, name: "Flow Two"})
-      flow_fixture(%{user: user, org: org, project: project, name: "Flow Three"})
-
-      results = Flows.list_for_project(project.id, limit: 2)
-
-      assert length(results) == 2
     end
   end
 

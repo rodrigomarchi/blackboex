@@ -88,7 +88,7 @@ defmodule BlackboexWeb.Showcase.Sections.EditorOverview do
     ~H"""
     <.section_header
       title="Editor Components"
-      description="Components that form the API code editor interface at /apis/:id/edit. Components marked as complex require full editor context with LiveView socket assigns and event handlers."
+      description="Components that form the API code editor interface at /apis/:api_slug/edit. Components marked as complex require full editor context with LiveView socket assigns and event handlers."
       module="BlackboexWeb.Components.Editor.*"
     />
     <div class="space-y-10">
@@ -119,7 +119,7 @@ defmodule BlackboexWeb.Showcase.Sections.EditorOverview do
             <p class="text-xs text-muted-foreground">{comp.description}</p>
             <p class="text-2xs font-mono text-muted-foreground/50">{comp.module}</p>
             <p :if={comp.complex} class="text-2xs text-muted-foreground/60 italic">
-              Requires full editor context — see the API editor at /apis/:id/edit
+              Requires full editor context — see the API editor at /apis/:api_slug/edit
             </p>
           </div>
         </div>

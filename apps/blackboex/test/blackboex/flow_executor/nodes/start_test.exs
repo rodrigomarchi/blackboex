@@ -92,7 +92,7 @@ defmodule Blackboex.FlowExecutor.Nodes.StartTest do
       assert msg =~ "name"
     end
 
-    test "skips validation when payload_schema is nil (backward compatible)" do
+    test "skips validation when payload_schema is nil" do
       payload = %{"anything" => "goes"}
 
       assert {:ok, %{output: ^payload, state: %{}}} =
@@ -137,7 +137,7 @@ defmodule Blackboex.FlowExecutor.Nodes.StartTest do
       assert is_map(state["config"])
     end
 
-    test "initializes empty state when state_schema is nil (backward compatible)" do
+    test "initializes empty state when state_schema is nil" do
       assert {:ok, %{state: %{}}} = Start.run(%{input: %{}, state: %{}}, %{}, state_schema: nil)
     end
 

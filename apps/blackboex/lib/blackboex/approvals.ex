@@ -25,15 +25,6 @@ defmodule Blackboex.Approvals do
     |> Repo.all()
   end
 
-  @spec count_pending(Ecto.UUID.t()) :: non_neg_integer()
-  def count_pending(project_id) do
-    project_id
-    |> ApprovalQueries.for_project()
-    |> ApprovalQueries.pending()
-    |> Ecto.Query.exclude(:preload)
-    |> Repo.aggregate(:count)
-  end
-
   @doc "The last ones that were decided or that expired."
   @spec list_closed(Ecto.UUID.t()) :: [Approval.t()]
   def list_closed(project_id),

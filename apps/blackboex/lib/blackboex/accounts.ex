@@ -67,13 +67,6 @@ defmodule Blackboex.Accounts do
   def get_user(id), do: Repo.get(User, id)
 
   @doc """
-  Gets a single user. Raises if not found.
-  Use only in contexts where absence is a programming error, not user input.
-  """
-  @spec get_user!(integer()) :: User.t()
-  def get_user!(id), do: Repo.get!(User, id)
-
-  @doc """
   Persists the user's last-visited organization and optional project.
   Skips the write when the fields already match, to avoid churn.
   """

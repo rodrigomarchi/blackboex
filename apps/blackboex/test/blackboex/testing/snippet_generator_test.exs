@@ -156,17 +156,4 @@ defmodule Blackboex.Testing.SnippetGeneratorTest do
       refute snippet =~ "json="
     end
   end
-
-  describe "valid_language?/1" do
-    test "returns true for valid languages" do
-      for lang <- ~w(curl python javascript elixir ruby go)a do
-        assert SnippetGenerator.valid_language?(lang)
-      end
-    end
-
-    test "returns false for invalid languages" do
-      refute SnippetGenerator.valid_language?(:php)
-      refute SnippetGenerator.valid_language?(:bash)
-    end
-  end
 end

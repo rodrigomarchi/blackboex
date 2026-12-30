@@ -306,7 +306,7 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLiveComponents do
       <.section_heading level="h3" variant="label">Documentation</.section_heading>
       <div class="space-y-2">
         <.list_row
-          :if={@project && @api.status == "published" && @api.visibility == "public"}
+          :if={@api.status == "published" && @api.visibility == "public"}
           class="p-3"
         >
           <div class="flex items-center gap-2">
@@ -327,7 +327,7 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLiveComponents do
             <span class="text-sm">Swagger UI</span>
           </div>
           <.link
-            href={"/api/#{@org.slug}/#{@api.slug}/docs"}
+            href={api_path(@org, @project, @api) <> "/docs"}
             target="_blank"
             class="link-primary"
           >
@@ -340,7 +340,7 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLiveComponents do
             <span class="text-sm">OpenAPI JSON</span>
           </div>
           <.link
-            href={"/api/#{@org.slug}/#{@api.slug}/openapi.json"}
+            href={api_path(@org, @project, @api) <> "/openapi.json"}
             target="_blank"
             class="link-primary"
           >

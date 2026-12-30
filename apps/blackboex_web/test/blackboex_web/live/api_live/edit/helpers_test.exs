@@ -115,23 +115,6 @@ defmodule BlackboexWeb.ApiLive.Edit.HelpersTest do
 
   # ── test_summary_class ────────────────────────────────────────────────
 
-  describe "test_summary_class/1" do
-    test "returns success classes when all tests pass (passed == total)" do
-      assert Helpers.test_summary_class("5/5") == "bg-success/10 text-success-foreground"
-      assert Helpers.test_summary_class("1/1") == "bg-success/10 text-success-foreground"
-    end
-
-    test "returns destructive classes when some tests fail (passed != total)" do
-      assert Helpers.test_summary_class("3/5") == "bg-destructive/10 text-destructive"
-      assert Helpers.test_summary_class("0/3") == "bg-destructive/10 text-destructive"
-    end
-
-    test "returns muted classes for summaries without a slash" do
-      assert Helpers.test_summary_class("no tests") == "bg-muted text-muted-foreground"
-      assert Helpers.test_summary_class("") == "bg-muted text-muted-foreground"
-    end
-  end
-
   # ── restore_validation_report ─────────────────────────────────────────
 
   describe "restore_validation_report/1" do
@@ -256,84 +239,12 @@ defmodule BlackboexWeb.ApiLive.Edit.HelpersTest do
 
   # ── edit_tab_path ─────────────────────────────────────────────────────
 
-  describe "edit_tab_path/2" do
-    test "builds path with api id and tab" do
-      # Build a minimal socket-like struct with an api assign
-      api_id = Ecto.UUID.generate()
-      socket = %Phoenix.LiveView.Socket{assigns: %{api: %{id: api_id}}}
+  describe "edit_tab_path/3" do
+    test "has the slugs of the organization, the project and the API" do
+      scope = %{organization: %{slug: "greateye"}, project: %{slug: "main-project"}}
 
-      assert Helpers.edit_tab_path(socket, "run") == "/apis/#{api_id}/edit/run"
-      assert Helpers.edit_tab_path(socket, "metrics") == "/apis/#{api_id}/edit/metrics"
-      assert Helpers.edit_tab_path(socket, "info") == "/apis/#{api_id}/edit/info"
-      assert Helpers.edit_tab_path(socket, "chat") == "/apis/#{api_id}/edit/chat"
-    end
-
-    test "builds project-scoped path when org, project, and api slugs are assigned" do
-      socket = %Phoenix.LiveView.Socket{
-        assigns: %{
-          api: %{id: Ecto.UUID.generate(), slug: "factorial-api"},
-          org: %{slug: "greateye"},
-          current_scope: %{
-            organization: %{slug: "greateye"},
-            project: %{slug: "main-project"}
-          }
-        }
-      }
-
-      assert Helpers.edit_tab_path(socket, "chat") ==
+      assert Helpers.edit_tab_path(scope, %{slug: "factorial-api"}, "chat") ==
                "/orgs/greateye/projects/main-project/apis/factorial-api/edit/chat"
-    end
-  end
-
-  # ── resolve_organization ──────────────────────────────────────────────
-
-  describe "resolve_organization/2" do
-    setup :register_and_log_in_user
-
-    test "returns scope.organization when no org param", %{scope: scope} do
-      # Build a minimal socket with current_scope
-      socket = %Phoenix.LiveView.Socket{assigns: %{current_scope: scope}}
-
-      org = Helpers.resolve_organization(socket, %{})
-      assert org == scope.organization
-    end
-
-    test "returns the organization when org param matches and user is a member", %{
-      conn: _conn,
-      user: user,
-      scope: scope
-    } do
-      {:ok, %{organization: org}} =
-        Blackboex.Organizations.create_organization(user, %{
-          name: "Helpers Org #{System.unique_integer([:positive])}",
-          slug: "helpersorg-#{System.unique_integer([:positive])}"
-        })
-
-      socket = %Phoenix.LiveView.Socket{assigns: %{current_scope: scope}}
-      result = Helpers.resolve_organization(socket, %{"org" => org.id})
-
-      assert result.id == org.id
-    end
-
-    test "returns nil when org param points to non-existent organization", %{scope: scope} do
-      socket = %Phoenix.LiveView.Socket{assigns: %{current_scope: scope}}
-      result = Helpers.resolve_organization(socket, %{"org" => Ecto.UUID.generate()})
-      assert result == nil
-    end
-
-    test "returns nil when user is not a member of the given org", %{scope: scope, user: _user} do
-      # Create an org owned by a different user
-      other_user = Blackboex.AccountsFixtures.user_fixture()
-
-      {:ok, %{organization: other_org}} =
-        Blackboex.Organizations.create_organization(other_user, %{
-          name: "Other Org #{System.unique_integer([:positive])}",
-          slug: "otherorg-#{System.unique_integer([:positive])}"
-        })
-
-      socket = %Phoenix.LiveView.Socket{assigns: %{current_scope: scope}}
-      result = Helpers.resolve_organization(socket, %{"org" => other_org.id})
-      assert result == nil
     end
   end
 end

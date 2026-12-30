@@ -108,16 +108,4 @@ defmodule Blackboex.Testing.ContractValidatorTest do
       assert ContractValidator.validate(response, spec) == []
     end
   end
-
-  describe "extract_response_schema/2" do
-    test "extracts schema for documented status" do
-      schema = ContractValidator.extract_response_schema(@spec_with_schema, 200)
-      assert schema["type"] == "object"
-      assert schema["properties"]["result"]["type"] == "integer"
-    end
-
-    test "returns nil for undocumented status" do
-      assert ContractValidator.extract_response_schema(@spec_with_schema, 500) == nil
-    end
-  end
 end

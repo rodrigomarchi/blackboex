@@ -50,7 +50,7 @@ reject_proposal(org_id, proposal_id, opts \\ %{})
    `example_response`, `param_schema`).
 5. API acceptance for compiled/published APIs compiles the proposed source overlay
    before writing files, keeps published APIs published, and registers the accepted
-   runtime for legacy and project-scoped routes.
+   runtime.
 6. Flow/page/playground acceptance delegates to the owning context's AI edit API
    (`record_ai_edit`), preserving each context's own invariants.
 7. Do not reintroduce API-specific proposal schemas or facade functions in `Apis`.

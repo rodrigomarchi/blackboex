@@ -61,14 +61,6 @@ defmodule Blackboex.FlowAgent.DefinitionParser do
     end
   end
 
-  @spec extract_definition(String.t()) ::
-          {:ok, map()} | {:error, :no_json_block | {:invalid_json, term()}}
-  def extract_definition(content) when is_binary(content) do
-    with {:ok, raw} <- find_block(content) do
-      decode(raw)
-    end
-  end
-
   @spec extract_summary(String.t()) :: String.t()
   def extract_summary(content) when is_binary(content) do
     case Regex.run(@summary_line, content) do
@@ -111,14 +103,6 @@ defmodule Blackboex.FlowAgent.DefinitionParser do
 
       true ->
         {:error, :no_json_block}
-    end
-  end
-
-  defp decode(raw) do
-    case Jason.decode(raw) do
-      {:ok, %{} = parsed} -> {:ok, parsed}
-      {:ok, _non_map} -> {:error, {:invalid_json, :not_an_object}}
-      {:error, %Jason.DecodeError{} = err} -> {:error, {:invalid_json, Exception.message(err)}}
     end
   end
 end

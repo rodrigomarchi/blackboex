@@ -7,9 +7,7 @@ import { blackboexToDrawflow } from "./drawflow_converter";
 /**
  * Imports a serialized flow definition into Drawflow.
  *
- * Current BlackboexFlow definitions are converted before import. Legacy raw
- * Drawflow JSON is accepted unchanged so older persisted definitions can still
- * load in the editor.
+ * The definition is converted from the BlackboexFlow format before the import.
  *
  * @param {{import: Function}} editor - Drawflow editor instance.
  * @param {string | null | undefined} definition - JSON string from the hook dataset.
@@ -29,10 +27,6 @@ export function loadDrawflowDefinition(
     const parsed = JSON.parse(definition);
     if (parsed && parsed.version && parsed.nodes) {
       editor.import(convert(parsed, htmlBuilder));
-      return true;
-    }
-    if (parsed && parsed.drawflow) {
-      editor.import(parsed);
       return true;
     }
   } catch {

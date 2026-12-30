@@ -440,21 +440,24 @@ defmodule Blackboex.LLM.PromptFragments do
 
   # ── SEARCH/REPLACE Format ─────────────────────────────────────
 
-  @doc "SEARCH/REPLACE block format instructions for diff-based edits."
+  @doc "The only format in which the LLM edits files: SEARCH/REPLACE blocks with the path."
   @spec search_replace_format() :: String.t()
   def search_replace_format do
     """
     ## Response Format: SEARCH/REPLACE Edits
 
-    Return ONLY targeted edits using this exact format (one or more blocks):
+    Return ONLY targeted edits using this exact format (one or more blocks). The first line
+    says which file the block changes:
 
+    <<<< /src/filename.ex
     <<<<<<< SEARCH
-    (exact lines from the current code that need to change)
+    (exact lines from the current file that need to change)
     =======
     (replacement lines)
     >>>>>>> REPLACE
 
     Rules:
+    - Use the exact paths shown, and only change the files that need it.
     - The SEARCH block must match EXACTLY a contiguous section of the current code.
     - Include enough surrounding context lines (2-3) so the match is unique.
     - You can have multiple SEARCH/REPLACE blocks for multiple changes.

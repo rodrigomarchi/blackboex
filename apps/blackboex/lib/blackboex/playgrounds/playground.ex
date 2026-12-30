@@ -20,7 +20,6 @@ defmodule Blackboex.Playgrounds.Playground do
     field :slug, :string
     field :description, :string
     field :code, :string, default: ""
-    field :last_output, :string
     field :sample_uuid, Ecto.UUID
     field :sample_manifest_version, :string
 
@@ -41,7 +40,6 @@ defmodule Blackboex.Playgrounds.Playground do
       :slug,
       :description,
       :code,
-      :last_output,
       :sample_uuid,
       :sample_manifest_version,
       :organization_id,
@@ -67,14 +65,12 @@ defmodule Blackboex.Playgrounds.Playground do
       :name,
       :description,
       :code,
-      :last_output,
       :sample_uuid,
       :sample_manifest_version
     ])
     |> validate_length(:name, min: 1, max: 255)
     |> validate_length(:description, max: 500)
     |> validate_length(:code, max: @max_code_length)
-    |> validate_length(:last_output, max: 65_536)
   end
 
   @doc """

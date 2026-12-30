@@ -12,7 +12,7 @@ defmodule BlackboexWeb.PlaygroundLive.Index do
     scope = socket.assigns.current_scope
     project = scope.project
 
-    case Playgrounds.list_playgrounds(project.id) do
+    case Playgrounds.list_for_project(project.id) do
       [first | _] ->
         {:ok, push_navigate(socket, to: playground_edit_path(scope, first))}
 

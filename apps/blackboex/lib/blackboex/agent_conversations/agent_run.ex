@@ -14,7 +14,7 @@ defmodule Blackboex.AgentConversations.AgentRun do
   @type t :: %__MODULE__{}
 
   @subject_types Blackboex.Agents.Subject.types()
-  @run_types ~w(generation edit test_only doc_only generate plan execute)a
+  @run_types ~w(generate edit plan)a
   @statuses ~w(pending running completed failed cancelled partial)a
 
   @primary_key {:id, :binary_id, autogenerate: true}
@@ -109,26 +109,9 @@ defmodule Blackboex.AgentConversations.AgentRun do
     |> validate_required([:status])
   end
 
-  @doc "Metrics-only update (heartbeat / token accounting)."
-  @spec metrics_changeset(t(), map()) :: Ecto.Changeset.t()
-  def metrics_changeset(run, attrs) do
-    cast(run, attrs, [
-      :iteration_count,
-      :event_count,
-      :input_tokens,
-      :output_tokens,
-      :cost_cents,
-      :started_at
-    ])
-  end
-
   @doc "Nothing changes a run after it ended."
   @spec ended?(t()) :: boolean()
   def ended?(%__MODULE__{status: status}), do: status not in [:pending, :running]
-
-  @doc "Allowed run types."
-  @spec run_types() :: [atom()]
-  def run_types, do: @run_types
 
   @doc "Allowed statuses."
   @spec statuses() :: [atom()]

@@ -61,21 +61,6 @@ defmodule BlackboexWeb.Components.Editor.ValidationDashboard do
     """
   end
 
-  attr :check, :string, required: true
-  attr :status, :atom, required: true
-  attr :detail, :string, default: nil
-
-  @spec validation_badge(map()) :: Phoenix.LiveView.Rendered.t()
-  def validation_badge(assigns) do
-    ~H"""
-    <.badge size="xs" class={"gap-1 #{badge_class(@status)}"}>
-      <span>{status_icon(@status)}</span>
-      <span>{@check}</span>
-      <span :if={@detail}>{@detail}</span>
-    </.badge>
-    """
-  end
-
   # --- Private Components ---
 
   attr :name, :string, required: true
@@ -165,6 +150,4 @@ defmodule BlackboexWeb.Components.Editor.ValidationDashboard do
   defp status_text_class(:fail), do: "text-destructive"
   defp status_text_class(:skipped), do: "text-muted-foreground"
   defp status_text_class(_), do: "text-warning-foreground"
-
-  defp badge_class(status), do: result_classes(status)
 end

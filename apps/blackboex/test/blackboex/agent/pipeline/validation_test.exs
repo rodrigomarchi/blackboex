@@ -34,7 +34,7 @@ defmodule Blackboex.Agent.Pipeline.ValidationTest do
         }
       ]
 
-      assert {:ok, [%{path: "/test/handler_test.ex", file_type: "test"}]} =
+      assert {:ok, ^source_files, [%{path: "/test/handler_test.ex", file_type: "test"}]} =
                Validation.step_run_and_fix_test_files(
                  api,
                  source_files,

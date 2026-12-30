@@ -26,13 +26,8 @@ All public emit functions delegate to `safe_execute/3`, which wraps `:telemetry.
 |---|---|---|---|
 | `emit_api_request/1` | `[:blackboex, :api, :request]` | `duration` (ms) | `api_id`, `method`, `status` |
 | `emit_llm_call/1` | `[:blackboex, :llm, :call]` | `duration`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens` | `provider`, `model` |
-| `emit_codegen/1` | `[:blackboex, :codegen, :generate]` | `duration`, `description_length` | `template_type` |
 | `emit_compile/1` | `[:blackboex, :codegen, :compile]` | `duration` | `api_id`, `success` |
 | `emit_sandbox_execute/1` | `[:blackboex, :sandbox, :execute]` | `duration` | `api_id` |
-| `emit_agent_run/1` | `[:blackboex, :agent, :run]` | `duration`, `iteration_count`, `cost_cents` | `run_id`, `run_type`, `status` |
-| `emit_agent_tool/1` | `[:blackboex, :agent, :tool]` | `duration` | `tool_name`, `success`, `run_id` |
-| `emit_circuit_breaker/1` | `[:blackboex, :circuit_breaker, :state_change]` | _(empty)_ | `provider`, `from_state`, `to_state` |
-| `emit_session_timeout/1` | `[:blackboex, :agent, :session_timeout]` | `count: 1` | `run_id` |
 | `emit_policy_denied/1` | `[:blackboex, :policy, :denied]` | `count: 1` | `action`, `user_id` |
 | `emit_rate_limit_rejected/1` | `[:blackboex, :rate_limit, :rejected]` | `count: 1` | `type`, `key` |
 | `emit_pool_saturation/1` | `[:blackboex, :ecto, :pool_saturation]` | `queue_time_ms` | _(empty)_ |
@@ -132,7 +127,5 @@ New `:telemetry.attach` calls must go in `attach_telemetry_handlers/0`. Re-attac
 **Span names must not change after first deployment.** OTLP backends index by span name; renames break dashboards and alerts.
 
 **`safe_execute` always returns `:ok`.** Do not use the return value for flow control.
-
-**`description_length` is a measurement, not a tag.** It is in the measurements map in `emit_codegen/1` — correct. As a tag it would create unbounded cardinality.
 
 **`telemetry_poller` runs every 10s.** Use `@tag :capture_log` in noise-sensitive tests if `BlackboexWeb.Telemetry` is supervised.

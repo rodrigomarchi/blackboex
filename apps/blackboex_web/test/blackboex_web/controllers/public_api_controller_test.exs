@@ -8,13 +8,12 @@ defmodule BlackboexWeb.PublicApiControllerTest do
   setup do
     user = user_fixture()
 
-    {:ok, %{organization: org}} =
-      Blackboex.Organizations.create_organization(user, %{name: "Public Org"})
+    org = org_at_fixture(user, "public-org")
 
     %{user: user, org: org}
   end
 
-  describe "GET /p/:org_slug/:api_slug" do
+  describe "GET /p/:org_slug/:project_slug/:api_slug" do
     test "renders public page for published public API", %{conn: conn, user: user, org: org} do
       {:ok, api} =
         Apis.create_api(%{
@@ -36,7 +35,7 @@ defmodule BlackboexWeb.PublicApiControllerTest do
         }
       ])
 
-      conn = get(conn, ~p"/p/#{org.slug}/#{api.slug}")
+      conn = get(conn, ~p"/p/#{org.slug}/default/#{api.slug}")
       assert html_response(conn, 200) =~ "Public API"
       assert html_response(conn, 200) =~ "A public API"
       assert html_response(conn, 200) =~ org.name
@@ -53,7 +52,7 @@ defmodule BlackboexWeb.PublicApiControllerTest do
           user_id: user.id
         })
 
-      conn = get(conn, ~p"/p/#{org.slug}/private-api")
+      conn = get(conn, ~p"/p/#{org.slug}/default/private-api")
       assert html_response(conn, 404)
     end
 
@@ -66,17 +65,17 @@ defmodule BlackboexWeb.PublicApiControllerTest do
           user_id: user.id
         })
 
-      conn = get(conn, ~p"/p/#{org.slug}/draft-api")
+      conn = get(conn, ~p"/p/#{org.slug}/default/draft-api")
       assert html_response(conn, 404)
     end
 
     test "returns 404 for non-existent API", %{conn: conn, org: org} do
-      conn = get(conn, ~p"/p/#{org.slug}/nonexistent")
+      conn = get(conn, ~p"/p/#{org.slug}/default/nonexistent")
       assert html_response(conn, 404)
     end
 
     test "returns 404 for non-existent org", %{conn: conn} do
-      conn = get(conn, ~p"/p/noorg/noapi")
+      conn = get(conn, ~p"/p/noorg/noproject/noapi")
       assert html_response(conn, 404)
     end
 
@@ -92,7 +91,7 @@ defmodule BlackboexWeb.PublicApiControllerTest do
           user_id: user.id
         })
 
-      conn = get(conn, ~p"/p/#{org.slug}/#{api.slug}")
+      conn = get(conn, ~p"/p/#{org.slug}/default/#{api.slug}")
       body = html_response(conn, 200)
       # Script tags must be escaped, not rendered as HTML
       refute body =~ "<script>alert"
@@ -122,13 +121,13 @@ defmodule BlackboexWeb.PublicApiControllerTest do
         }
       ])
 
-      conn = get(conn, ~p"/p/#{org.slug}/#{api.slug}")
+      conn = get(conn, ~p"/p/#{org.slug}/default/#{api.slug}")
       assert html_response(conn, 200) =~ "API Key required"
       assert html_response(conn, 200) =~ "YOUR_API_KEY"
     end
   end
 
-  describe "GET /p/:org_slug/:project_slug/:api_slug" do
+  describe "the address of the page" do
     setup %{user: user, org: org} do
       project = Blackboex.Projects.get_default_project(org.id)
 
@@ -147,7 +146,7 @@ defmodule BlackboexWeb.PublicApiControllerTest do
       %{project: project, api: api}
     end
 
-    test "retorna 200 para API publica com project slug", %{
+    test "answers with the page of a public API", %{
       conn: conn,
       org: org,
       project: project,
@@ -157,7 +156,7 @@ defmodule BlackboexWeb.PublicApiControllerTest do
       assert html_response(conn, 200) =~ api.name
     end
 
-    test "retorna 404 para project slug invalido", %{conn: conn, org: org, api: api} do
+    test "answers 404 for a project that does not exist", %{conn: conn, org: org, api: api} do
       conn = get(conn, "/p/#{org.slug}/nonexistent-project/#{api.slug}")
       assert conn.status == 404
     end

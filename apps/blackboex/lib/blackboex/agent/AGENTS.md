@@ -1,40 +1,35 @@
 # AGENTS.md — Agent Context (API family)
 
 AI code generation/editing for APIs. Entry point: `Blackboex.Agent` facade.
-The API family now runs on the **unified `Blackboex.Agents` runtime** — the old
-`Agent.Session`/`Agent.KickoffWorker`/`Agent.RecoveryWorker`/`Blackboex.Conversations`
-path is gone. This directory keeps only the reused, API-specific machinery: the
-facade, the multi-file `CodePipeline` (+ `Pipeline.*`), `FixPrompts`, and
-`Session.SchemaRegistration`.
+The API family runs on the `Blackboex.Agents` runtime. This directory has what only APIs need:
+the facade, the multi-file `CodePipeline` (+ `Pipeline.*`) and `FixPrompts`.
 
 ## Architecture
 
 ```
-Agent.start_generation/3 | start_edit/3            ← public facade (returns {:ok, api_id})
-  └─→ Agents.Engine.start(Adapters.Api, api, scope, msg, run_type: :edit)
+Agent.start_edit/3                                 ← public facade (returns {:ok, api_id})
+  └─→ Agents.Engine.start(Adapters.Api, api, scope, msg)
         └─→ Oban Agents.KickoffWorker (queue: :agents, unique: [keys: [:subject_id], period: 30])
               ├─→ AgentConversations.get_or_create_active_conversation(%{type: :api, ...})
               ├─→ AgentConversations.create_run + initial :user_message event
               ├─→ broadcasts {:agent_run_started, …} on the subject topic
               └─→ Agents.Session → Agents.ChainRunner → Adapters.Api
-                    ├─ run_pipeline/3  → CodePipeline (plan→generate→format→compile→lint→test→docs)
+                    ├─ run_pipeline/3  → CodePipeline (plan→generate→format→compile→test→docs)
                     │                     wired through Adapters.Api.PipelineBridge (rich events)
                     └─ apply_result/2  → ArtifactProposal draft for user review
 ```
 
 Persistence is `Blackboex.AgentConversations` (`agent_conversations`/`agent_runs`/
-`agent_events`). There is no per-family conversation context anymore.
+`agent_events`).
 
 ## Agent Facade (`agent.ex`)
 
 ```elixir
-Agent.start_generation(Api.t(), scope, trigger_message) :: {:ok, api_id} | {:error, term()}
 Agent.start_edit(Api.t(), scope, instruction) :: {:ok, api_id} | {:error, term()}
-Agent.start_plan(Api.t(), scope, message, :generation | :edit) :: {:ok, api_id} | {:error, term()}
+Agent.start_plan(Api.t(), scope, message) :: {:ok, api_id} | {:error, term()}
 ```
 
-Thin delegation to `Agents.Engine.start/5` with `run_type: :edit`.
-`start_generation/3` is a compatibility alias for the same API change flow.
+Thin delegation to `Agents.Engine.start/5`.
 The adapter reads the current files (including scaffold placeholders), plans the
 target multi-file artifact, rewrites it as needed, validates it, and creates a
 reviewable `ArtifactProposal`. On a successful agent enqueue the facade flips
@@ -43,12 +38,10 @@ immediately. Message validation (`:invalid_message`,
 `:empty_message`, `:message_too_long`), authorization, and `:agent_busy` dedup live
 in the Engine + `Adapters.Api.authorize/3` + the worker's unique constraint.
 
-**Plan-first (`start_plan/4`):** opt-in "plan before implement" — `Engine.start`
+**Plan-first (`start_plan/3`):** opt-in "plan before implement" — `Engine.start`
 with `mode: :plan` drafts a reviewable `Plan` (subject `:api`) via the adapter's
 `plan_pipeline/3` + `Agents.PlanGenerator`, WITHOUT touching the API.
-The approval run always executes through `:edit`; the optional `run_type`
-argument is retained only for compatibility. No `generation_status` flip while
-planning. UI: the editor `ChatPanel` renders the
+No `generation_status` flip while planning. UI: the editor `ChatPanel` renders the
 shared `<.plan_review_card>` + `<.plan_first_toggle>` (see
 `agents/AGENTS.md` → "Planning mode").
 
@@ -73,14 +66,13 @@ The API-specific behaviour for the generic runtime (see `lib/blackboex/agents/`)
 
 ### PipelineBridge (`adapters/api/pipeline_bridge.ex`)
 
-Ports the old `Session.{StreamManager,EventTranslator}` onto the unified runtime.
 Translates the pipeline's step/file event stream into (a) persisted `AgentEvent`s
 (`:tool_call`/`:tool_result`, using the tool_* columns) and (b) the rich PubSub tuples
 the editor LiveView consumes, on the topic of the API. Also incrementally writes
 `Api.validation_report` for the proposal being generated. It emits `:agent_action`/`:tool_result`
 (not `:step_*`), plus `:file_started`/`:file_completed`/`:manifest_ready`/`:agent_streaming`.
 
-## Pipeline Sub-Modules (`Agent.Pipeline.*`) — reused unchanged
+## Pipeline Sub-Modules (`Agent.Pipeline.*`)
 
 `Agent.CodePipeline` is the thin orchestrator. Logic is split by phase:
 
@@ -88,9 +80,9 @@ the editor LiveView consumes, on the topic of the API. Also incrementally writes
 |--------|---------------|
 | `Pipeline.Budget` | Token/cost/time guardrails; emits `:stream_reset` in the event stream when streaming falls back to sync, and the editor drops the text that came. Puts the text about the tables of the project (`:project_tables` in the LLM opts) before the prompt of every step |
 | `Pipeline.Generation` | LLM calls for code generation and editing |
-| `Pipeline.Validation` | compile → lint → test loop, retry logic |
+| `Pipeline.Validation` | Compile and test, with at most 3 fixes each. A fix of the tests can also change the source |
 | `Pipeline.CodeParser` | Parse LLM output (SEARCH/REPLACE or full code) |
-| `FixPrompts` | Prompt builders for compile/lint/test correction loops; all untrusted input goes through `LLM.PromptSanitizer`. |
+| `FixPrompts` | `fix_compilation/3` and `fix_tests/3`, with one format of edit (SEARCH/REPLACE by file); all untrusted input goes through `LLM.PromptSanitizer`. |
 
 **Rule:** New pipeline logic goes into the appropriate `Pipeline.*` module, not `CodePipeline`.
 
@@ -102,10 +94,6 @@ internal/provider failures. Keep raw technical detail in sanitized logs only.
 `Adapters.Api.apply_result/2` does not mutate live `ApiFile` rows. It creates an
 `ArtifactProposal`; file upsert, version creation, compilation status, and runtime
 registration happen inside `ArtifactProposals.accept_proposal/3`.
-
-## Tools
-
-`compile_code`, `format_code`, `lint_code`, `generate_tests`, `run_tests`, `submit_code`.
 
 ## PubSub Topics (`Blackboex.Agents.Topics`)
 
@@ -122,7 +110,7 @@ One topic, `Topics.subject_topic(:api, api_id)`: `:agent_run_started`, the rich 
 - Liveness: long steps call `AgentConversations.touch_run/1`; `Agents.Engine.end_interrupted_runs/0`
   ends the runs that stopped.
 - **Every pipeline exit is a structured observation:** each terminal path in
-  `Pipeline.Validation` (compile/lint/test fix exhaustion, test timeout, memory
+  `Pipeline.Validation` (compile/test fix exhaustion, test timeout, memory
   cap, guarded-LLM error) returns `{:ok, _}` or `{:error, message}` — never a
   silent drop — which `CodePipeline`/`ChainRunner` map to `:completed`/`:partial`/
   `:failed` with the failure surfaced (raw detail stays in sanitized logs).
@@ -134,7 +122,7 @@ One topic, `Topics.subject_topic(:api, api_id)`: `:agent_run_started`, the rich 
 ## Tests
 
 - `Blackboex.AgentIntegrationTest` (`@moduletag :integration`) — start/enqueue contract
-  from `Agent.start_generation/3`/`start_edit/3` (unified `Agents.KickoffWorker` args,
+  from `Agent.start_edit/3` (unified `Agents.KickoffWorker` args,
   `generation_status` flip, `:agent_busy`) + the failure path through `Agents.ChainRunner`
   (no usable result → failed run + `:agent_run_failed` + `on_failure` flips status) +
   cancellation safety (late edit success creates no proposal after cancel).

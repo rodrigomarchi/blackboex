@@ -11,8 +11,8 @@ defmodule BlackboexWeb.ProjectLive.Index do
 
   @impl true
   def mount(_params, _session, socket) do
-    org = socket.assigns.current_scope.organization
-    projects = if org, do: Projects.list_projects(org.id), else: []
+    %{organization: org, user: user} = socket.assigns.current_scope
+    projects = if org, do: Projects.list_user_projects(org.id, user.id), else: []
 
     {:ok,
      socket
@@ -48,9 +48,7 @@ defmodule BlackboexWeb.ProjectLive.Index do
         <.table
           id="projects"
           rows={@projects}
-          row_click={
-            fn project -> JS.navigate(~p"/orgs/#{@org.slug}/projects/#{project.slug}/settings") end
-          }
+          row_click={fn project -> JS.navigate(~p"/orgs/#{@org.slug}/projects/#{project.slug}") end}
         >
           <:col :let={project} label="Name">
             <span class="font-medium">{project.name}</span>
@@ -60,7 +58,7 @@ defmodule BlackboexWeb.ProjectLive.Index do
           </:col>
           <:action :let={project}>
             <.link
-              navigate={~p"/orgs/#{@org.slug}/projects/#{project.slug}/settings"}
+              navigate={~p"/orgs/#{@org.slug}/projects/#{project.slug}"}
               class="link-primary"
             >
               <.icon name="hero-arrow-right-mini" class="size-4" />

@@ -95,10 +95,9 @@ plug Plug.Parsers,
 
 **`read_body/2` behavior:** Delegates to `Plug.Conn.read_body/2` for both `:ok` and `:more` returns. In both cases prepends the received chunk to `conn.assigns[:raw_body]` (or starts a new list if the key is `nil`).
 
-**`get_raw_body/1` helper:** Reassembles the cached chunks in the correct order (`Enum.reverse/1` then `Enum.join/1`). Guards against three shapes of the assign:
+**`get_raw_body/1` helper:** Reassembles the cached chunks in the correct order (`Enum.reverse/1` then `Enum.join/1`). The assign is one of:
 - `nil` — returns `""`.
 - `list` (normal case) — reverses and joins.
-- `binary` (legacy/direct assign) — returns as-is.
 
 **Conn assigns added:** `:raw_body` — list of binary chunks, or `nil` if no body was read.
 
@@ -153,28 +152,6 @@ plug Plug.Parsers,
 **Error responses:** redirect to `/setup` (HTTP 302) or HTTP 404 with empty body.
 
 **Dependency:** `Blackboex.Settings.setup_completed?/0` is cached via `:persistent_term` and is safe to call on every request.
-
----
-
-### `BlackboexWeb.Plugs.SetOrganization`
-
-**File:** `set_organization.ex`
-
-**Purpose:** Loads the active organization and membership onto `conn.assigns[:current_scope]`. Session-based version, for routes without `:org_slug` in the URL.
-
-**Position:** Router pipeline `:set_organization`, which no scope uses today: the legacy flat routes are all LiveViews and use the `BlackboexWeb.Hooks.SetOrganization` hook.
-
-**`init/1` options:** None.
-
-**`call/2` behavior:**
-1. If `conn.assigns[:current_scope]` has no user, passes through unchanged.
-2. Reads `organization_id` from the session.
-3. If a valid org ID is in session: loads the org and verifies the user's membership. On success, updates the scope with `Scope.with_organization/3`.
-4. On any failure (missing org, lost membership, nil session key): falls back to the user's first organization (via `Organizations.list_user_organizations/1`). If no orgs exist, passes through without setting an org on the scope.
-
-**Conn assigns modified:** `:current_scope` — the scope struct gains `.organization` and `.membership` fields via `Scope.with_organization/3`.
-
-**Error responses:** none (silent fallback to first org).
 
 ---
 
@@ -276,7 +253,7 @@ Applied to `compiled` and non-published APIs — IP only, no API-key or global l
 
 **Purpose:** Only users with access to the project can call an API that is not published. Called inline by `DynamicApiRouter`.
 
-- `allowed?/2` — `true` for published APIs; otherwise the user must be logged in and have access to the project (`Projects.user_has_project_access?/4`).
+- `allowed?/2` — `true` for published APIs; otherwise the user must be logged in and have access to the project (`Projects.enter/2`).
 - `preview/2` — calls the endpoint in the same process, on behalf of a user. The Run tab uses it. The user goes in `conn.private`, which no request from the network can fill.
 
 ---
@@ -293,11 +270,11 @@ Applied to `compiled` and non-published APIs — IP only, no API-key or global l
 
 **`call/2` behavior — path dispatch:**
 
-- Tries `[org_slug, project_slug, slug | rest]` first, then the legacy `[org_slug, slug | rest]`. Any other shape returns HTTP 404.
+- The path is `[org_slug, project_slug, slug | rest]`. Any other shape returns HTTP 404.
 - Doc paths (`docs`, `openapi.json`, `openapi.yaml`) are intercepted before the execution pipeline and served by `ApiDocsPlug`.
 
 **API resolution (`resolve_api/2`):**
-1. `Apis.get_callable_api_by_path/1` finds the API: `status in ["compiled", "published"]`, others return 404. When the short path matches several projects, a published API comes first, then the oldest.
+1. `Apis.get_callable_api_by_path/3` finds the API: `status in ["compiled", "published"]`, others return 404.
 2. `DraftAccess` refuses compiled APIs, docs included, with the same 404. This is before any compilation.
 3. `Apis.Invocation.load/1` returns the module, from `Apis.Registry`. If it is not loaded, it compiles the source and registers it. Code that does not compile answers HTTP 500.
 4. If Registry is shutting down: HTTP 503.

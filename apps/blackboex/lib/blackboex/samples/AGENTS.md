@@ -14,7 +14,6 @@ the contexts of the samples, which never call it:
 | `sync_outdated/0` | Updates the projects of an older version. `Workers.SamplesSyncWorker` calls it when the app starts |
 | `guide/1` | The pages of the guide in a project, in the order to read them: `%{page, sample}` |
 | `guide_page/2` | The page that explains a screen (`"/tables"`), in the Examples project of an organization |
-| `guide_for/1` | The sample of the page that explains a screen |
 
 ## A New Feature Needs Two Things Here
 

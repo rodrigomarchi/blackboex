@@ -6,7 +6,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
   describe "unauthenticated" do
     test "redirects to login", %{conn: conn} do
       assert {:error, {:redirect, %{to: "/users/log-in"}}} =
-               live(conn, ~p"/flows/#{Ecto.UUID.generate()}/edit")
+               live(conn, "/orgs/any/projects/any/flows/#{Ecto.UUID.generate()}/edit")
     end
   end
 
@@ -24,7 +24,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
           user_id: user.id
         })
 
-      {:ok, _view, html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, _view, html} = live(conn, flow_editor(flow))
       assert html =~ "Editor Flow"
       assert html =~ "draft"
       assert html =~ "drawflow-canvas"
@@ -32,7 +32,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
 
     test "redirects when flow not found", %{conn: conn} do
       {:ok, _view, html} =
-        live(conn, ~p"/flows/#{Ecto.UUID.generate()}/edit")
+        live(conn, home(conn, "/flows/#{Ecto.UUID.generate()}/edit"))
         |> follow_redirect(conn)
 
       assert html =~ "Flow not found"
@@ -49,7 +49,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
           user_id: user.id
         })
 
-      {:ok, _view, html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, _view, html} = live(conn, flow_editor(flow))
       assert html =~ "Start"
       assert html =~ "Elixir Code"
       assert html =~ "Condition"
@@ -67,7 +67,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
           user_id: user.id
         })
 
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       definition = %{
         "version" => "1.0",
@@ -108,7 +108,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
       [org | _] = Blackboex.Organizations.list_user_organizations(user)
       flow = flow_from_template_fixture(%{user: user, org: org})
 
-      {:ok, _view, html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, _view, html} = live(conn, flow_editor(flow))
       assert html =~ "Activate"
       assert html =~ "draft"
     end
@@ -117,7 +117,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
       [org | _] = Blackboex.Organizations.list_user_organizations(user)
       flow = flow_from_template_fixture(%{user: user, org: org})
 
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       html = view |> element("button[phx-click='activate_flow']") |> render_click()
 
@@ -132,7 +132,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
       flow = flow_from_template_fixture(%{user: user, org: org})
       {:ok, flow} = Blackboex.Flows.activate_flow(flow)
 
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       html = view |> element("button[phx-click='deactivate_flow']") |> render_click()
 
@@ -151,7 +151,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
           user_id: user.id
         })
 
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       html = view |> element("button[phx-click='activate_flow']") |> render_click()
 
@@ -162,7 +162,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
       [org | _] = Blackboex.Organizations.list_user_organizations(user)
       flow = flow_fixture(%{user: user, org: org})
 
-      {:ok, view, html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, html} = live(conn, flow_editor(flow))
       assert html =~ "History"
       assert has_element?(view, "button[phx-click='open_executions_drawer']")
     end
@@ -173,7 +173,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
       [org | _] = Blackboex.Organizations.list_user_organizations(user)
       flow = flow_from_template_fixture(%{user: user, org: org})
 
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       # Simulate node selection (as JS hook would send)
       render_hook(view, "node_selected", %{
@@ -191,7 +191,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
       [org | _] = Blackboex.Organizations.list_user_organizations(user)
       flow = flow_from_template_fixture(%{user: user, org: org})
 
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       render_hook(view, "node_selected", %{
         "id" => "n1",
@@ -207,7 +207,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
       [org | _] = Blackboex.Organizations.list_user_organizations(user)
       flow = flow_from_template_fixture(%{user: user, org: org})
 
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       render_hook(view, "node_selected", %{
         "id" => "n8",
@@ -223,7 +223,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
       [org | _] = Blackboex.Organizations.list_user_organizations(user)
       flow = flow_from_template_fixture(%{user: user, org: org})
 
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       render_hook(view, "node_selected", %{
         "id" => "n1",
@@ -247,7 +247,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
       [org | _] = Blackboex.Organizations.list_user_organizations(user)
       flow = flow_from_template_fixture(%{user: user, org: org})
 
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       render_hook(view, "node_selected", %{
         "id" => "n1",
@@ -278,7 +278,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
       [org | _] = Blackboex.Organizations.list_user_organizations(user)
       flow = flow_from_template_fixture(%{user: user, org: org})
 
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       render_hook(view, "node_selected", %{
         "id" => "n1",
@@ -312,7 +312,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
       [org | _] = Blackboex.Organizations.list_user_organizations(user)
       flow = flow_from_template_fixture(%{user: user, org: org})
 
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       render_hook(view, "node_selected", %{
         "id" => "n1",
@@ -343,7 +343,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
       [org | _] = Blackboex.Organizations.list_user_organizations(user)
       flow = flow_from_template_fixture(%{user: user, org: org})
 
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       render_hook(view, "node_selected", %{
         "id" => "n8",
@@ -376,7 +376,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
       [org | _] = Blackboex.Organizations.list_user_organizations(user)
       flow = flow_from_template_fixture(%{user: user, org: org})
 
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       # Select start node and switch to payload tab
       render_hook(view, "node_selected", %{
@@ -411,7 +411,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
           user_id: user.id
         })
 
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       definition = %{
         "version" => "1.0",
@@ -483,7 +483,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
       [org | _] = Blackboex.Organizations.list_user_organizations(user)
       flow = flow_from_template_fixture(%{user: user, org: org})
 
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       html = render_click(view, "open_run_drawer")
 
@@ -513,7 +513,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
           user_id: user.id
         })
 
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       html = render_click(view, "open_run_drawer")
 
@@ -533,7 +533,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
           user_id: user.id
         })
 
-      {:ok, view, _html} = live(conn, ~p"/flows/#{flow.id}/edit")
+      {:ok, view, _html} = live(conn, flow_editor(flow))
 
       # Send definition with missing version
       invalid = %{"nodes" => [], "edges" => []}

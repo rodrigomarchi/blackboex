@@ -108,105 +108,6 @@ defmodule Blackboex.PagesTest do
     end
   end
 
-  describe "list_root_pages_for_project/2" do
-    setup [:create_project]
-
-    test "returns only root pages (parent_id IS NULL)", %{user: user, org: org, project: project} do
-      root1 = page_fixture(%{user: user, org: org, project: project, title: "Alpha Root"})
-      root2 = page_fixture(%{user: user, org: org, project: project, title: "Beta Root"})
-      root3 = page_fixture(%{user: user, org: org, project: project, title: "Gamma Root"})
-
-      child =
-        page_fixture(%{
-          user: user,
-          org: org,
-          project: project,
-          title: "Child",
-          parent_id: root1.id
-        })
-
-      _grandchild =
-        page_fixture(%{
-          user: user,
-          org: org,
-          project: project,
-          title: "Grandchild",
-          parent_id: child.id
-        })
-
-      results = Pages.list_root_pages_for_project(project.id)
-
-      assert length(results) == 3
-      ids = Enum.map(results, & &1.id)
-      assert root1.id in ids
-      assert root2.id in ids
-      assert root3.id in ids
-    end
-
-    test "returns root pages ordered by title ASC", %{user: user, org: org, project: project} do
-      page_fixture(%{user: user, org: org, project: project, title: "Zeta"})
-      page_fixture(%{user: user, org: org, project: project, title: "Alpha"})
-      page_fixture(%{user: user, org: org, project: project, title: "Mango"})
-
-      results = Pages.list_root_pages_for_project(project.id)
-      titles = Enum.map(results, & &1.title)
-
-      assert titles == Enum.sort(titles)
-    end
-
-    test "respects :limit option", %{user: user, org: org, project: project} do
-      page_fixture(%{user: user, org: org, project: project, title: "Page A"})
-      page_fixture(%{user: user, org: org, project: project, title: "Page B"})
-      page_fixture(%{user: user, org: org, project: project, title: "Page C"})
-
-      results = Pages.list_root_pages_for_project(project.id, limit: 2)
-
-      assert length(results) == 2
-    end
-
-    test "does not return pages from other projects", %{user: user, org: org, project: project} do
-      other_project = project_fixture(%{user: user, org: org, name: "Other"})
-      page_fixture(%{user: user, org: org, project: project, title: "Mine"})
-      page_fixture(%{user: user, org: org, project: other_project, title: "Other"})
-
-      results = Pages.list_root_pages_for_project(project.id)
-
-      assert length(results) == 1
-      assert hd(results).title == "Mine"
-    end
-  end
-
-  describe "list_pages/1" do
-    setup [:create_project]
-
-    test "returns pages for a project", %{user: user, org: org, project: project} do
-      page = page_fixture(%{user: user, org: org, project: project})
-
-      assert [found] = Pages.list_pages(project.id)
-      assert found.id == page.id
-    end
-
-    test "does not return pages from other projects", %{user: user, org: org, project: project} do
-      other_project = project_fixture(%{user: user, org: org, name: "Other Project"})
-      _page = page_fixture(%{user: user, org: org, project: project})
-
-      assert [] = Pages.list_pages(other_project.id)
-    end
-  end
-
-  describe "list_pages/2 with search" do
-    setup [:create_project]
-
-    test "filters pages by title", %{user: user, org: org, project: project} do
-      page_fixture(%{user: user, org: org, project: project, title: "Architecture Guide"})
-      page_fixture(%{user: user, org: org, project: project, title: "Setup Notes"})
-
-      results = Pages.list_pages(project.id, search: "Architecture")
-      assert length(results) == 1
-      assert hd(results).title == "Architecture Guide"
-    end
-  end
-
   describe "get_page/2" do
     test "returns the page for a project" do
       page = page_fixture()
@@ -312,6 +213,24 @@ defmodule Blackboex.PagesTest do
 
       assert first.position == 0
       assert second.position == 1
+    end
+
+    test "the parent is a page of the same project", %{org: org, project: project, user: user} do
+      other = project_fixture(%{user: user, org: org})
+      foreign = page_fixture(%{user: user, org: org, project: other})
+      page = page_fixture(%{user: user, org: org, project: project})
+
+      assert {:error, changeset} =
+               Pages.create_page(%{
+                 title: "Child",
+                 parent_id: foreign.id,
+                 organization_id: org.id,
+                 project_id: project.id,
+                 user_id: user.id
+               })
+
+      assert %{parent_id: ["is not a page of this project"]} = errors_on(changeset)
+      assert {:error, %Ecto.Changeset{}} = Pages.move_page(page, foreign.id, 0)
     end
 
     test "creates root page when parent_id is nil", %{org: org, project: project, user: user} do

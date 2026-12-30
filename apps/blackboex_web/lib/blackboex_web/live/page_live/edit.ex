@@ -20,6 +20,7 @@ defmodule BlackboexWeb.PageLive.Edit do
   alias Blackboex.LLM
   alias Blackboex.PageAgent
   alias Blackboex.Pages
+  alias BlackboexWeb.Components.SidebarTreeComponent
   alias BlackboexWeb.Helpers.AgentChat
 
   @max_chat_messages 200
@@ -192,6 +193,7 @@ defmodule BlackboexWeb.PageLive.Edit do
         {:noreply,
          socket
          |> assign(page: page, form: to_form(Pages.change_page(page)), page_title: page.title)
+         |> SidebarTreeComponent.refresh()
          |> put_flash(:info, "Title saved")}
 
       {:error, changeset} ->

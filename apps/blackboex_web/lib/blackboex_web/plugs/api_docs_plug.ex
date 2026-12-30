@@ -1,9 +1,10 @@
 defmodule BlackboexWeb.Plugs.ApiDocsPlug do
   @moduledoc """
   Serves OpenAPI spec (JSON/YAML) and Swagger UI for published APIs.
-  Only serves docs for published, public APIs.
+  The API comes with its organization and project, which are in its address.
   """
 
+  import BlackboexWeb.Components.Helpers, only: [api_path: 3]
   import Plug.Conn
 
   alias Blackboex.Apis.Api
@@ -16,9 +17,9 @@ defmodule BlackboexWeb.Plugs.ApiDocsPlug do
       object-src 'none'; base-uri 'none'; frame-ancestors 'self'"
   }
 
-  @spec serve_spec_json(Plug.Conn.t(), Api.t(), String.t(), String.t()) :: Plug.Conn.t()
-  def serve_spec_json(conn, %Api{} = api, org_slug, slug) do
-    spec = build_spec(api, org_slug, slug)
+  @spec serve_spec_json(Plug.Conn.t(), Api.t()) :: Plug.Conn.t()
+  def serve_spec_json(conn, %Api{} = api) do
+    spec = build_spec(api)
     json = OpenApiGenerator.to_json(spec)
 
     conn
@@ -27,9 +28,9 @@ defmodule BlackboexWeb.Plugs.ApiDocsPlug do
     |> halt()
   end
 
-  @spec serve_spec_yaml(Plug.Conn.t(), Api.t(), String.t(), String.t()) :: Plug.Conn.t()
-  def serve_spec_yaml(conn, %Api{} = api, org_slug, slug) do
-    spec = build_spec(api, org_slug, slug)
+  @spec serve_spec_yaml(Plug.Conn.t(), Api.t()) :: Plug.Conn.t()
+  def serve_spec_yaml(conn, %Api{} = api) do
+    spec = build_spec(api)
     yaml = OpenApiGenerator.to_yaml(spec)
 
     conn
@@ -38,9 +39,9 @@ defmodule BlackboexWeb.Plugs.ApiDocsPlug do
     |> halt()
   end
 
-  @spec serve_swagger_ui(Plug.Conn.t(), Api.t(), String.t(), String.t()) :: Plug.Conn.t()
-  def serve_swagger_ui(conn, %Api{} = api, org_slug, slug) do
-    spec_url = "/api/#{org_slug}/#{slug}/openapi.json"
+  @spec serve_swagger_ui(Plug.Conn.t(), Api.t()) :: Plug.Conn.t()
+  def serve_swagger_ui(conn, %Api{} = api) do
+    spec_url = api_path(api.organization, api.project, api) <> "/openapi.json"
 
     conn
     |> Controller.put_secure_browser_headers(@security_headers)
@@ -50,8 +51,8 @@ defmodule BlackboexWeb.Plugs.ApiDocsPlug do
     |> halt()
   end
 
-  defp build_spec(api, org_slug, slug) do
-    base_url = "#{BlackboexWeb.Endpoint.url()}/api/#{org_slug}/#{slug}"
+  defp build_spec(api) do
+    base_url = BlackboexWeb.Endpoint.url() <> api_path(api.organization, api.project, api)
     OpenApiGenerator.generate(api, base_url: base_url)
   end
 end

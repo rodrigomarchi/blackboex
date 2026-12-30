@@ -4,21 +4,6 @@ defmodule Blackboex.Projects.ProjectQueriesTest do
   alias Blackboex.Projects.ProjectQueries
   alias Blackboex.Repo
 
-  describe "for_organization/1" do
-    test "filters projects by org_id" do
-      user = user_fixture()
-      org1 = org_fixture(%{user: user})
-      org2 = org_fixture(%{user: user})
-
-      {:ok, %{project: p1}} = Blackboex.Projects.create_project(org1, user, %{name: "Proj Org1"})
-      {:ok, %{project: _p2}} = Blackboex.Projects.create_project(org2, user, %{name: "Proj Org2"})
-
-      results = Repo.all(ProjectQueries.for_organization(org1.id))
-      assert Enum.any?(results, &(&1.id == p1.id))
-      refute Enum.any?(results, &(&1.organization_id != org1.id))
-    end
-  end
-
   describe "by_org_and_slug/2" do
     test "returns the correct project" do
       user = user_fixture()
@@ -39,6 +24,19 @@ defmodule Blackboex.Projects.ProjectQueriesTest do
   end
 
   describe "for_user/2" do
+    test "leaves out the projects of other organizations" do
+      user = user_fixture()
+      org1 = org_fixture(%{user: user})
+      org2 = org_fixture(%{user: user})
+
+      {:ok, %{project: p1}} = Blackboex.Projects.create_project(org1, user, %{name: "Proj Org1"})
+      {:ok, %{project: _p2}} = Blackboex.Projects.create_project(org2, user, %{name: "Proj Org2"})
+
+      results = Repo.all(ProjectQueries.for_user(org1.id, user.id))
+      assert Enum.any?(results, &(&1.id == p1.id))
+      refute Enum.any?(results, &(&1.organization_id != org1.id))
+    end
+
     test "returns projects where user is member" do
       owner = user_fixture()
       org = org_fixture(%{user: owner})
@@ -82,24 +80,6 @@ defmodule Blackboex.Projects.ProjectQueriesTest do
 
       results = Repo.all(ProjectQueries.for_user(org.id, member.id))
       refute Enum.any?(results, &(&1.id == project.id))
-    end
-
-    test "with_member_count returns correct count" do
-      owner = user_fixture()
-      org = org_fixture(%{user: owner})
-      {:ok, %{project: project}} = Blackboex.Projects.create_project(org, owner, %{name: "Proj"})
-
-      extra = user_fixture()
-      Blackboex.Organizations.add_member(org, extra, :member)
-      Blackboex.Projects.add_project_member(project, extra, :viewer)
-
-      results =
-        ProjectQueries.for_organization(org.id)
-        |> ProjectQueries.with_member_count()
-        |> Repo.all()
-
-      result = Enum.find(results, &(&1.id == project.id))
-      assert result.member_count == 2
     end
   end
 end

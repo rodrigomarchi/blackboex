@@ -6,8 +6,8 @@ Interactive single-cell Elixir REPL within projects for code experimentation.
 
 | Module | Role |
 |--------|------|
-| `Blackboex.Playgrounds` | Facade — CRUD, `execute_code/2`, `execute_code_raw/2`, execution history (`create_execution/2`, `complete_execution/4`, `list_executions/1`, `cleanup_old_executions/1`), `record_ai_edit/3` |
-| `Blackboex.Playgrounds.Playground` | Schema — name, slug, code (text), last_output, description, project_id, organization_id, user_id; `has_many :executions` |
+| `Blackboex.Playgrounds` | Facade — CRUD, `execute_code_raw/2`, execution history (`create_execution/2`, `complete_execution/4`, `list_executions/1`, `cleanup_old_executions/1`), `record_ai_edit/3` |
+| `Blackboex.Playgrounds.Playground` | Schema — name, slug, code (text), description, project_id, organization_id, user_id; `has_many :executions` |
 | `Blackboex.Playgrounds.PlaygroundExecution` | Schema — run_number, code_snapshot, output, status (running/success/error/ai_snapshot), duration_ms, playground_id. `ai_snapshot_changeset/2` accepts empty `code_snapshot` (for first-ever AI edit). |
 | `Blackboex.Playgrounds.PlaygroundQueries` | Query builders — `list_for_project/1`, `by_project_and_slug/2`, `search/2` |
 | `Blackboex.Playgrounds.ExecutionQueries` | Query builders — `list_for_playground/1` (desc, limit 50), `latest_run_number/1`, `beyond_retention/2` |
@@ -91,9 +91,7 @@ user-run executions — the status badge distinguishes them.
 | Function | Signature | Returns | Description |
 |----------|-----------|---------|-------------|
 | `create_playground/1` | `(map()) :: {:ok, Playground.t()} \| {:error, Ecto.Changeset.t()}` | New playground or changeset error | Inserts a new playground with the given attrs |
-| `list_playgrounds/1` | `(Ecto.UUID.t()) :: [Playground.t()]` | List of playgrounds | Lists all playgrounds for a project, ordered by updated_at DESC |
-| `list_playgrounds/2` | `(Ecto.UUID.t(), keyword()) :: [Playground.t()]` | List of playgrounds | Lists playgrounds with optional `search:` filter |
-| `list_for_project/2` | `(Ecto.UUID.t(), keyword()) :: [Playground.t()]` | List of playgrounds | Lists playgrounds ordered by name ASC; accepts `:limit` opt (default 50) |
+| `list_for_project/1` | `(Ecto.UUID.t()) :: [Playground.t()]` | List of playgrounds | All of them, by name |
 | `get_playground/2` | `(Ecto.UUID.t(), Ecto.UUID.t()) :: Playground.t() \| nil` | Playground or nil | Fetches by project_id + playground_id |
 | `get_for_org/2` | `(Ecto.UUID.t(), Ecto.UUID.t()) :: Playground.t() \| nil` | Playground or nil | Org-scoped fetch by id; returns nil when not found or cross-org |
 | `get_playground_by_slug/2` | `(Ecto.UUID.t(), String.t()) :: Playground.t() \| nil` | Playground or nil | Fetches by project_id + slug |
@@ -101,7 +99,6 @@ user-run executions — the status badge distinguishes them.
 | `move_playground/2` | `(Playground.t(), Ecto.UUID.t()) :: {:ok, Playground.t()} \| {:error, Ecto.Changeset.t()} \| {:error, :forbidden}` | Moved playground or error | Moves playground to a different project within the same org; validates org membership via `ensure_project_in_org` |
 | `delete_playground/1` | `(Playground.t()) :: {:ok, Playground.t()} \| {:error, Ecto.Changeset.t()}` | Deleted playground or changeset error | Deletes a playground record |
 | `change_playground/2` | `(Playground.t(), map()) :: Ecto.Changeset.t()` | Changeset | Builds a changeset for form use; `attrs` defaults to `%{}` |
-| `execute_code/2` | `(Playground.t(), String.t()) :: {:ok, Playground.t()} \| {:error, String.t()}` | Updated playground or error string | Executes code in sandbox and persists result + code |
 | `execute_code_raw/2` | `(Playground.t(), String.t()) :: {:ok, String.t()} \| {:error, String.t()}` | Raw output string or error string | Executes code without persisting; caller handles persistence |
 | `create_execution/2` | `(Playground.t(), String.t()) :: {:ok, PlaygroundExecution.t()} \| {:error, Ecto.Changeset.t()}` | New execution record | Creates a `"running"` execution with sequential run_number |
 | `complete_execution/4` | `(PlaygroundExecution.t(), String.t(), String.t(), non_neg_integer()) :: {:ok, PlaygroundExecution.t()} \| {:error, Ecto.Changeset.t()}` | Updated execution | Sets output, status, and duration_ms |

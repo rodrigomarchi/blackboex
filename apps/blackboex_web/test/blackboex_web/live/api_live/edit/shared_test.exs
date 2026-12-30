@@ -25,21 +25,20 @@ defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
   describe "load_api - assigns" do
     test "sets api, org, page_title, versions on successful mount", %{
       conn: conn,
-      org: org,
       api: api
     } do
-      {:ok, lv, html} = live(conn, ~p"/apis/#{api.id}/edit/validation?org=#{org.id}")
+      {:ok, lv, html} = live(conn, api_editor(api, "validation"))
 
       assert html =~ "Shared Test API"
       # page_title is set as an assign; verify the API name is present in the rendered shell
       assert is_binary(render(lv))
     end
 
-    test "redirects with error flash when API id does not exist", %{conn: conn, org: org} do
-      missing_uuid = "00000000-0000-0000-0000-000000000000"
+    test "redirects with error flash when the API does not exist", %{conn: conn} do
+      assert {:error, {:live_redirect, %{to: to, flash: %{"error" => "API not found"}}}} =
+               live(conn, home(conn, "/apis/missing/edit/validation"))
 
-      assert {:error, {:live_redirect, %{to: "/apis", flash: %{"error" => "API not found"}}}} =
-               live(conn, ~p"/apis/#{missing_uuid}/edit/validation?org=#{org.id}")
+      assert String.ends_with?(to, "/apis")
     end
 
     test "redirects when API belongs to another org", %{conn: conn} do
@@ -53,14 +52,16 @@ defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
 
       other_api = api_fixture(%{user: other_user, org: other_org, name: "Other API"})
 
-      assert {:error, {:live_redirect, %{to: "/apis", flash: %{"error" => "API not found"}}}} =
-               live(conn, ~p"/apis/#{other_api.id}/edit/validation?org=#{other_org.id}")
+      assert {:error, {:live_redirect, %{to: to, flash: %{"error" => "API not found"}}}} =
+               live(conn, home(conn, "/apis/#{other_api.slug}/edit/validation"))
+
+      assert to == home(conn, "/apis")
     end
   end
 
   describe "load_api - restore_validation_report" do
-    test "validation_report is nil when api has no report", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/validation?org=#{org.id}")
+    test "validation_report is nil when api has no report", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
 
       html = render(lv)
       # nil report renders the "No validation results yet" message
@@ -69,7 +70,6 @@ defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
 
     test "validation_report is restored from DB JSON when api has a report", %{
       conn: conn,
-      org: org,
       api: api
     } do
       # Persist a validation report (stored as JSONB with string keys)
@@ -87,7 +87,7 @@ defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
 
       {:ok, _api} = Apis.update_api(api, %{validation_report: report})
 
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/validation?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
 
       html = render(lv)
       # Restored report with overall: :pass renders "ALL PASS"
@@ -96,7 +96,6 @@ defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
 
     test "validation_report handles fail status from DB JSON", %{
       conn: conn,
-      org: org,
       api: api
     } do
       report = %{
@@ -113,7 +112,7 @@ defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
 
       {:ok, _api} = Apis.update_api(api, %{validation_report: report})
 
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/validation?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
 
       html = render(lv)
       assert html =~ "ISSUES FOUND"
@@ -122,16 +121,15 @@ defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
   end
 
   describe "load_api - derive_test_summary" do
-    test "test_summary is nil when api has no report", %{conn: conn, org: org, api: api} do
+    test "test_summary is nil when api has no report", %{conn: conn, api: api} do
       # No validation_report — summary should be nil; tab just shows nothing special
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/validation?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
       # Just verify mount does not crash
       assert is_binary(render(lv))
     end
 
     test "test_summary shows passing count when test_results exist", %{
       conn: conn,
-      org: org,
       api: api
     } do
       report = %{
@@ -152,7 +150,7 @@ defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
 
       {:ok, _api} = Apis.update_api(api, %{validation_report: report})
 
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/validation?org=#{org.id}")
+      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
 
       html = render(lv)
       # test_summary "2/3" appears in tab bar badge (editor_shell renders it)
@@ -163,8 +161,8 @@ defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
   # ── handle_command_palette ────────────────────────────────────────────
 
   describe "toggle_command_palette" do
-    test "opens command palette when closed", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/validation?org=#{org.id}")
+    test "opens command palette when closed", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
 
       html = render_click(lv, "toggle_command_palette", %{})
       # Command palette should now be visible
@@ -172,8 +170,8 @@ defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
                html =~ "command_palette"
     end
 
-    test "closes command palette on second toggle", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/validation?org=#{org.id}")
+    test "closes command palette on second toggle", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
 
       render_click(lv, "toggle_command_palette", %{})
       html = render_click(lv, "toggle_command_palette", %{})
@@ -184,8 +182,8 @@ defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
   end
 
   describe "close_panels" do
-    test "closes command palette when it is open", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/validation?org=#{org.id}")
+    test "closes command palette when it is open", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
 
       render_click(lv, "toggle_command_palette", %{})
       html = render_click(lv, "close_panels", %{})
@@ -194,8 +192,8 @@ defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
       assert is_binary(html)
     end
 
-    test "is a no-op when palette is already closed", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/validation?org=#{org.id}")
+    test "is a no-op when palette is already closed", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
 
       html = render_click(lv, "close_panels", %{})
       assert is_binary(html)
@@ -203,8 +201,8 @@ defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
   end
 
   describe "command_palette_search" do
-    test "updates query without crash", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/validation?org=#{org.id}")
+    test "updates query without crash", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
 
       html = render_click(lv, "command_palette_search", %{"command_query" => "test"})
       assert is_binary(html)
@@ -212,8 +210,8 @@ defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
   end
 
   describe "command_palette_navigate" do
-    test "navigates down without exceeding bounds", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/validation?org=#{org.id}")
+    test "navigates down without exceeding bounds", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
 
       render_click(lv, "toggle_command_palette", %{})
 
@@ -225,8 +223,8 @@ defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
       assert is_binary(html)
     end
 
-    test "navigates up and stays at 0", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/validation?org=#{org.id}")
+    test "navigates up and stays at 0", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
 
       render_click(lv, "toggle_command_palette", %{})
 
@@ -240,8 +238,8 @@ defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
   end
 
   describe "command_palette_exec" do
-    test "closes palette and navigates to given tab", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/validation?org=#{org.id}")
+    test "closes palette and navigates to given tab", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
 
       render_click(lv, "toggle_command_palette", %{})
 
@@ -251,8 +249,8 @@ defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
       assert path =~ "/edit/chat"
     end
 
-    test "routes toggle_chat to chat tab", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/validation?org=#{org.id}")
+    test "routes toggle_chat to chat tab", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
 
       render_click(lv, "toggle_command_palette", %{})
 
@@ -262,8 +260,8 @@ defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
       assert path =~ "/edit/chat"
     end
 
-    test "routes unknown event to code tab", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/validation?org=#{org.id}")
+    test "routes unknown event to code tab", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
 
       render_click(lv, "toggle_command_palette", %{})
 
@@ -275,8 +273,8 @@ defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
   end
 
   describe "command_palette_exec_first" do
-    test "is a no-op when no commands match", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/validation?org=#{org.id}")
+    test "is a no-op when no commands match", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
 
       render_click(lv, "toggle_command_palette", %{})
       # Search for something that matches nothing
@@ -287,8 +285,8 @@ defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
       assert is_binary(html)
     end
 
-    test "navigates when a command is selected", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/validation?org=#{org.id}")
+    test "navigates when a command is selected", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
 
       render_click(lv, "toggle_command_palette", %{})
       # Empty query returns all commands; first one should be selected (index 0)
@@ -303,19 +301,19 @@ defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
   # ── edit_tab_path ─────────────────────────────────────────────────────
 
   describe "edit_tab_path - via command routing" do
-    test "switch_tab_run routes to run tab", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/validation?org=#{org.id}")
+    test "switch_tab_run routes to run tab", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
 
       render_click(lv, "toggle_command_palette", %{})
 
       assert {:error, {:live_redirect, %{to: path}}} =
                render_click(lv, "command_palette_exec", %{"event" => "switch_tab_run"})
 
-      assert path == "/apis/#{api.id}/edit/run"
+      assert path == api_editor(api, "run")
     end
 
-    test "toggle_config routes to publish tab", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/validation?org=#{org.id}")
+    test "toggle_config routes to publish tab", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
 
       render_click(lv, "toggle_command_palette", %{})
 
@@ -325,8 +323,8 @@ defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
       assert path =~ "/edit/publish"
     end
 
-    test "toggle_bottom_panel routes to run tab", %{conn: conn, org: org, api: api} do
-      {:ok, lv, _html} = live(conn, ~p"/apis/#{api.id}/edit/validation?org=#{org.id}")
+    test "toggle_bottom_panel routes to run tab", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
 
       render_click(lv, "toggle_command_palette", %{})
 

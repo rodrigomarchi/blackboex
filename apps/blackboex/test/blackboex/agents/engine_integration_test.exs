@@ -193,9 +193,6 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
                     %{run_id: ^run_id, result: %{kind: :plan, plan_id: plan_id}}},
                    5_000
 
-    # The execute run_type is stashed for approval to read back.
-    assert AgentConversations.get_run!(run_id).input["requested_run_type"] == "generate"
-
     plan = Plans.get_plan!(plan_id)
     assert plan.subject_type == :playground
     assert plan.subject_id == pg.id
@@ -203,7 +200,7 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
     assert plan.run_id == run_id
 
     assert [%{title: "step one", acceptance_criteria: ["does the thing"]}] =
-             Plans.list_tasks(plan)
+             Repo.preload(plan, :tasks).tasks
 
     types = run_id |> AgentConversations.list_events() |> Enum.map(& &1.event_type)
     assert :plan_drafted in types

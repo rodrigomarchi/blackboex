@@ -11,7 +11,7 @@ defmodule BlackboexWeb.Components.AppSidebarTest do
   alias Blackboex.Accounts.Scope
   alias Blackboex.Organizations
 
-  describe "sidebar/1 (legacy v1 — tree flag off)" do
+  describe "sidebar/1" do
     setup :register_and_log_in_user
     setup :create_org
 

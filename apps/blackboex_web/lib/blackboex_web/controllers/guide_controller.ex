@@ -2,7 +2,6 @@ defmodule BlackboexWeb.GuideController do
   @moduledoc "Opens the page of the guide that explains a screen."
   use BlackboexWeb, :controller
 
-  alias Blackboex.Organizations
   alias Blackboex.Projects
   alias Blackboex.Samples
 
@@ -15,12 +14,7 @@ defmodule BlackboexWeb.GuideController do
       page == nil ->
         back(conn, org, "The guide is in the Examples project, and it was deleted.")
 
-      not Projects.user_has_project_access?(
-        org,
-        Organizations.get_user_membership(org, user),
-        page.project,
-        user
-      ) ->
+      not Projects.can_enter?(user, page.project) ->
         back(conn, org, "The guide is in the Examples project. Ask an admin to add you to it.")
 
       true ->

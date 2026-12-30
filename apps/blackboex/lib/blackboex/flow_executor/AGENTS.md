@@ -8,7 +8,7 @@ node, no fan-in.
 ```
 FlowExecutor (facade)
   ├── BlackboexFlow     — Validates the canonical JSON format (14 node types)
-  ├── EnvResolver       — Replaces {{env.X}} / legacy {{secrets.X}} placeholders
+  ├── EnvResolver       — Replaces {{env.X}} placeholders
   ├── DefinitionParser  — JSON to ParsedFlow / ParsedNode
   ├── CodeValidator     — Syntax and security checks of the code in nodes
   ├── Runner            — Walks the tree, saves each node, undoes them on failure

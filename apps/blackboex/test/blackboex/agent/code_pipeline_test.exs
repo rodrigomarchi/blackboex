@@ -1,39 +1,56 @@
 defmodule Blackboex.Agent.CodePipelineTest do
   use Blackboex.DataCase, async: false
 
+  import Mox
+
   alias Blackboex.Agent.CodePipeline
   alias Blackboex.Agent.Pipeline.Budget
   alias Blackboex.Agent.Pipeline.Generation
   alias Blackboex.Agents.Adapters.Api.PipelineBridge
   alias Blackboex.Agents.Topics
-  alias Blackboex.Apis
-  alias Blackboex.LLM.CircuitBreaker
+  alias Blackboex.LLM.ClientMock
   alias Blackboex.LLM.Usage
-  alias Blackboex.Organizations
   alias Blackboex.Projects
 
-  import Mox
-
   @moduletag :unit
+  @moduletag :capture_log
 
-  defp create_api_with_run(_context) do
+  @handler "/src/handler.ex"
+  @helpers "/src/helpers.ex"
+  @test_file "/test/handler_test.ex"
+  @paths [@handler, "/src/request_schema.ex", "/src/response_schema.ex", @helpers]
+
+  @plan Jason.encode!(%{
+          files: [
+            %{path: @handler, description: "Main", role: "handler"},
+            %{path: @helpers, description: "Double a number", role: "helper"}
+          ]
+        })
+
+  @response """
+  defmodule Response do
+    use Blackboex.Schema
+
+    embedded_schema do
+      field :result, :integer
+    end
+  end
+  """
+
+  @tests """
+  defmodule HandlerTest do
+    use ExUnit.Case, async: false
+
+    test "doubles the number" do
+      assert Handler.handle(%{"x" => 4}) == %{result: 8}
+    end
+  end
+  """
+
+  setup do
     {user, org} = user_and_org_fixture()
-
-    {:ok, api} =
-      Apis.create_api(%{
-        name: "pipeline-test-api",
-        organization_id: org.id,
-        project_id: Blackboex.Projects.get_default_project(org.id).id,
-        user_id: user.id
-      })
-
-    conversation =
-      agent_conversation_fixture(%{
-        subject_type: :api,
-        api: api,
-        organization_id: org.id,
-        project_id: api.project_id
-      })
+    api = api_fixture(%{user: user, org: org})
+    conversation = agent_conversation_fixture(%{subject_type: :api, api: api})
 
     run =
       agent_run_fixture(%{
@@ -42,1217 +59,491 @@ defmodule Blackboex.Agent.CodePipelineTest do
         subject_id: api.id,
         user_id: user.id,
         organization_id: org.id,
-        project_id: Blackboex.Projects.get_default_project(org.id).id,
-        run_type: :generation,
-        trigger_message: "test"
+        project_id: api.project_id
       })
 
-    %{api: api, run: run, org: org, user: user}
+    %{api: api, run: run, user: user, org: org}
   end
 
-  defp stub_llm_error(reason) do
-    Blackboex.LLM.ClientMock
-    |> stub(:stream_text, fn _prompt, _opts -> {:error, reason} end)
-    |> stub(:generate_text, fn _prompt, _opts -> {:error, reason} end)
+  # ── The provider of the tests ──────────────────────────────────
+
+  # Answers each step with what the test says, or with code that works. An answer is a text,
+  # `{:error, reason}`, or a list with one answer for each time that the step asks.
+  defp stub_llm(answers \\ %{}) do
+    stub(ClientMock, :stream_text, fn _prompt, _opts -> raise "this test does not stream" end)
+    stub(ClientMock, :generate_text, fn prompt, opts -> answer(answers, prompt, opts) end)
   end
 
-  # ── run_generation: LLM failure on first call ──────────────────
+  defp answer(answers, prompt, opts) do
+    step = step(opts[:system], prompt)
+    asked = Process.get({:asked, step}, 0)
+    Process.put({:asked, step}, asked + 1)
+    send(self(), {:asked, step, prompt, opts})
 
-  describe "run_generation with LLM failure" do
-    setup [:create_api_with_run]
+    case answers
+         |> Map.get_lazy(step, fn -> default_answer(step) end)
+         |> List.wrap()
+         |> pick(asked) do
+      {:error, _reason} = error ->
+        error
 
-    test "returns error when code generation LLM call fails", %{api: api, run: run} do
-      stub_llm_error("API rate limit exceeded")
-
-      result =
-        CodePipeline.run_generation(api, "Create a handler",
-          run_id: run.id,
-          broadcast_fn: fn _event -> :ok end
-        )
-
-      assert {:error, reason} = result
-      assert reason =~ "LLM"
-    end
-
-    test "calls broadcast_fn with step_started and step_failed", %{api: api, run: run} do
-      test_pid = self()
-
-      stub_llm_error("API error")
-
-      broadcast = fn event -> send(test_pid, {:broadcast, event}) end
-
-      CodePipeline.run_generation(api, "Create a handler",
-        run_id: run.id,
-        broadcast_fn: broadcast
-      )
-
-      assert_received {:broadcast, {:step_started, %{step: :generating_code}}}
-      assert_received {:broadcast, {:step_failed, %{step: :generating_code, error: _}}}
-    end
-
-    test "step_failed broadcast does not expose inspected LLM errors", %{api: api, run: run} do
-      test_pid = self()
-
-      stub_llm_error(%{provider: :anthropic, secret: "sk-test1234567890"})
-
-      broadcast = fn event -> send(test_pid, {:broadcast, event}) end
-
-      assert {:error, reason} =
-               CodePipeline.run_generation(api, "Create a handler",
-                 run_id: run.id,
-                 broadcast_fn: broadcast
-               )
-
-      assert reason == "LLM request failed. Please try again."
-      assert_received {:broadcast, {:step_failed, %{step: :generating_code, error: error}}}
-      assert error == "LLM request failed. Please try again."
-      refute error =~ "sk-"
-      refute error =~ "%{"
+      text ->
+        {:ok, %{content: text, usage: %{input_tokens: 10, output_tokens: 20, cost_cents: 1}}}
     end
   end
 
-  describe "the tables of the project" do
-    setup [:create_api_with_run]
+  defp pick(answers, asked), do: Enum.at(answers, asked) || List.last(answers)
 
-    test "every step of the run knows them", %{api: api, run: run} do
-      project = Projects.get_project(api.organization_id, api.project_id)
-      table = table_fixture(%{project: project})
-      test_pid = self()
-
-      Blackboex.LLM.ClientMock
-      |> stub(:generate_text, fn prompt, opts ->
-        send(test_pid, {:prompt, prompt, opts})
-        {:error, "stop"}
-      end)
-
-      CodePipeline.run_generation(api, "Save the customer", run_id: run.id)
-
-      assert_received {:prompt, prompt, opts}
-      assert prompt =~ ~s(slug "#{table.slug}")
-      assert prompt =~ "Save the customer"
-      refute Keyword.has_key?(opts, :project_tables)
+  defp step(system, prompt) do
+    cond do
+      system =~ "planning the file structure" -> :plan
+      system =~ "Fix the compilation errors" -> :fix_code
+      system =~ "Tests failed against" -> :fix_tests
+      system =~ "test engineer" -> :tests
+      system =~ "technical writer" -> :docs
+      system =~ "a single helper file" -> Enum.find(@paths, &(prompt =~ "to Generate: #{&1}"))
+      true -> @handler
     end
   end
 
-  # ── guarded_llm_call: max calls exceeded ───────────────────────
+  defp default_answer(:plan), do: @plan
+  defp default_answer(:tests), do: fenced(@tests)
+  defp default_answer(:docs), do: "# Doubles a number"
+  defp default_answer("/src/response_schema.ex"), do: fenced(@response)
+  defp default_answer(path) when path in @paths, do: path |> good_code() |> fenced()
 
-  describe "max LLM calls guard" do
-    setup [:create_api_with_run]
+  defp good_code(path),
+    do: Enum.find_value(source_files_with_helpers(), &(&1.path == path && &1.content))
 
-    test "guarded calls go through the LLM operation wrapper and accumulate cost",
-         %{api: api, org: org, user: user} do
-      Budget.reset_counters()
-      provider = :"budget_test_#{System.unique_integer([:positive])}"
-      CircuitBreaker.reset(provider)
-      on_exit(fn -> CircuitBreaker.reset(provider) end)
+  defp fenced(code), do: "```elixir\n#{code}```"
 
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts ->
-        {:error, :unexpected_stream}
-      end)
-      |> stub(:generate_text, fn _prompt, _opts ->
-        {:ok, %{content: "ok", usage: %{input_tokens: 2, output_tokens: 3, cost_cents: 4}}}
-      end)
-
-      llm_ctx =
-        {Blackboex.LLM.ClientMock,
-         [
-           project_id: api.project_id,
-           organization_id: org.id,
-           user_id: user.id,
-           operation: "api_agent",
-           provider: provider,
-           model: "budget-test-model"
-         ]}
-
-      assert {:ok, "ok"} = Budget.guarded_llm_call(llm_ctx, "prompt", "system")
-
-      assert Budget.get_accumulated_usage() == %{
-               input_tokens: 2,
-               output_tokens: 3,
-               cost_cents: 4
-             }
-
-      usage = Repo.get_by!(Usage, operation: "api_agent", project_id: api.project_id)
-      assert usage.cost_cents == 4
-    end
-
-    test "attributes API agent LLM usage to the run initiator instead of API owner", %{
-      api: api,
-      org: org,
-      run: run,
-      user: owner
-    } do
-      collaborator = user_fixture()
-      {:ok, _membership} = Organizations.add_member(org, collaborator, :member)
-      project = Projects.get_project(org.id, api.project_id)
-      {:ok, _project_membership} = Projects.add_project_member(project, collaborator, :editor)
-
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts ->
-        {:error, "no streaming in attribution test"}
-      end)
-      |> stub(:generate_text, fn _prompt, _opts ->
-        {:ok,
-         %{
-           content: """
-           ```elixir
-           @doc "Handle request"
-           @spec handle(map()) :: map()
-           def handle(params), do: %{result: params}
-           ```
-           """,
-           usage: %{input_tokens: 3, output_tokens: 5, cost_cents: 7}
-         }}
-      end)
-
-      _result =
-        CodePipeline.run_generation(api, "Create a handler",
-          run_id: run.id,
-          user_id: collaborator.id,
-          max_llm_calls: 1,
-          broadcast_fn: fn _event -> :ok end
-        )
-
-      usage =
-        Repo.get_by!(Usage,
-          operation: "api_agent",
-          project_id: api.project_id,
-          user_id: collaborator.id
-        )
-
-      assert usage.input_tokens == 3
-      assert usage.output_tokens == 5
-      assert usage.cost_cents == 7
-
-      refute Repo.get_by(Usage,
-               operation: "api_agent",
-               project_id: api.project_id,
-               user_id: owner.id
-             )
-    end
-
-    test "stops after exceeding max total LLM calls", %{api: api, run: run} do
-      call_count = :counters.new(1, [:atomics])
-
-      # No streaming — force sync path so we don't need to construct StreamResponse
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts ->
-        :counters.add(call_count, 1, 1)
-        # Return non-StreamResponse to trigger sync fallback
-        raise "force sync fallback"
-      end)
-      |> stub(:generate_text, fn _prompt, _opts ->
-        :counters.add(call_count, 1, 1)
-        # Always return code that fails compilation so pipeline retries
-        {:ok, %{content: "```elixir\ndef handle(p), do: p\n```"}}
-      end)
-
-      result =
-        CodePipeline.run_generation(api, "Create a handler",
-          run_id: run.id,
-          token_callback: fn _t -> :ok end,
-          broadcast_fn: fn _event -> :ok end
-        )
-
-      # Pipeline should eventually error out (either from max calls or max retries)
-      assert {:error, _reason} = result
-      # Verify it didn't go infinite — should be bounded
-      total_calls = :counters.get(call_count, 1)
-      assert total_calls <= 20
-    end
+  defp edit(path, search, replace) do
+    """
+    <<<< #{path}
+    <<<<<<< SEARCH
+    #{search}
+    =======
+    #{replace}
+    >>>>>>> REPLACE
+    """
   end
 
-  # ── run_generation: broadcast events ───────────────────────────
+  defp run_pipeline(ctx, opts \\ []) do
+    test = self()
 
-  describe "run_generation broadcasts pipeline events" do
-    setup [:create_api_with_run]
-
-    test "broadcasts step_started for generating_code step", %{api: api, run: run} do
-      test_pid = self()
-
-      stub_llm_error("fail fast")
-
-      broadcast = fn event -> send(test_pid, {:broadcast, event}) end
-
-      CodePipeline.run_generation(api, "Create handler",
-        run_id: run.id,
-        broadcast_fn: broadcast
-      )
-
-      assert_received {:broadcast, {:step_started, %{step: :generating_code}}}
-    end
+    CodePipeline.run(
+      ctx.api,
+      "Double a number",
+      [],
+      [],
+      Keyword.merge([run_id: ctx.run.id, broadcast_fn: &send(test, {:event, &1})], opts)
+    )
   end
 
-  # ── run_edit: basic path ───────────────────────────────────────
-
-  describe "run_edit" do
-    setup [:create_api_with_run]
-
-    test "returns error when edit LLM call fails", %{api: api, run: run} do
-      stub_llm_error("LLM unavailable")
-
-      result =
-        CodePipeline.run_edit(
-          api,
-          "Add validation",
-          "def handle(p), do: p",
-          "test \"basic\" do end",
-          run_id: run.id,
-          broadcast_fn: fn _event -> :ok end
-        )
-
-      assert {:error, reason} = result
-      assert reason =~ "LLM"
-    end
-
-    test "broadcasts generating_code step for edit", %{api: api, run: run} do
-      test_pid = self()
-
-      stub_llm_error("fail")
-
-      broadcast = fn event -> send(test_pid, {:broadcast, event}) end
-
-      CodePipeline.run_edit(
-        api,
-        "Add validation",
-        "def handle(p), do: p",
-        "",
-        run_id: run.id,
-        broadcast_fn: broadcast
-      )
-
-      assert_received {:broadcast, {:step_started, %{step: :generating_code}}}
-    end
-  end
-
-  # ── default broadcast_fn ───────────────────────────────────────
-
-  describe "default broadcast_fn" do
-    setup [:create_api_with_run]
-
-    test "run_generation works without explicit broadcast_fn", %{api: api, run: run} do
-      stub_llm_error("no LLM")
-
-      # Should not crash even without broadcast_fn
-      result = CodePipeline.run_generation(api, "Create handler", run_id: run.id)
-      assert {:error, _} = result
-    end
-
-    test "run_edit works without explicit broadcast_fn", %{api: api, run: run} do
-      stub_llm_error("no LLM")
-
-      result = CodePipeline.run_edit(api, "edit", "code", "tests", run_id: run.id)
-      assert {:error, _} = result
-    end
-  end
-
-  # ── run_generation: full happy path ───────────────────────────
-
-  # Handler code that passes ALL linter checks:
-  # - @doc present above def
-  # - @spec present
-  # - properly formatted (single-line def with no trailing whitespace)
-  @lint_clean_handler """
-  @doc "Handle request"
-  @spec handle(map()) :: map()
-  def handle(params), do: %{result: params}
-  """
-
-  # Fenced version for LLM responses
-  @lint_clean_fenced "```elixir\n@doc \"Handle request\"\n@spec handle(map()) :: map()\ndef handle(params), do: %{result: params}\n```"
-
-  # Valid test code (parseable Elixir wrapped in fences for LLM response)
-  @valid_test_response """
-  ```elixir
-  defmodule HandlerTest do
-    use ExUnit.Case, async: true
-
-    test "basic" do
-      assert true
-    end
-  end
-  ```
-  """
-
-  # The provider answers without streaming: `:tests` for the prompts that ask for tests, and
-  # `:code` for all the others
-  defp stub_llm(answers \\ []) do
-    code = Keyword.get(answers, :code, @lint_clean_fenced)
-    tests = Keyword.get(answers, :tests, @valid_test_response)
-
-    Blackboex.LLM.ClientMock
-    |> stub(:stream_text, fn _prompt, _opts -> {:error, "no streaming"} end)
-    |> stub(:generate_text, fn prompt, _opts ->
-      content = if test_gen_prompt?(prompt), do: tests, else: code
-      {:ok, %{content: content, usage: %{input_tokens: 10, output_tokens: 20}}}
-    end)
-  end
-
-  defp test_gen_prompt?(prompt) do
-    String.contains?(prompt, "ExUnit") or
-      String.contains?(prompt, "test \"") or
-      String.contains?(prompt, "generate test") or
-      String.contains?(prompt, "Generate test") or
-      String.contains?(prompt, "test suite") or
-      String.contains?(prompt, "Test suite")
-  end
-
-  describe "run_generation happy path (full pipeline)" do
-    setup [:create_api_with_run]
-
-    @tag :capture_log
-    test "returns {:ok, map} with code, test_code, summary, usage", %{api: api, run: run} do
-      stub_llm()
-
-      result =
-        CodePipeline.run_generation(api, "Create a simple handler",
-          run_id: run.id,
-          broadcast_fn: fn _event -> :ok end
-        )
-
-      assert {:ok, %{code: code, test_code: test_code, summary: summary, usage: usage}} = result
-      assert is_binary(code) and code != ""
-      assert is_binary(test_code)
-      assert is_binary(summary)
-      assert is_map(usage)
-      assert Map.has_key?(usage, :input_tokens)
-      assert Map.has_key?(usage, :output_tokens)
-    end
-
-    @tag :capture_log
-    test "broadcasts generating_code, formatting, compiling, linting steps", %{
-      api: api,
-      run: run
-    } do
-      test_pid = self()
-      stub_llm()
-
-      broadcast = fn event -> send(test_pid, {:broadcast, event}) end
-
-      CodePipeline.run_generation(api, "Create a handler",
-        run_id: run.id,
-        broadcast_fn: broadcast
-      )
-
-      # Collect all received broadcast events
-      events = collect_broadcasts([])
-
-      steps_started = for {:broadcast, {:step_started, %{step: s}}} <- events, do: s
-
-      assert :generating_code in steps_started
-      assert :formatting in steps_started
-      assert :compiling in steps_started
-      assert :linting in steps_started
-      assert :generating_tests in steps_started
-      assert :running_tests in steps_started
-    end
-
-    @tag :capture_log
-    test "usage accumulates input_tokens and output_tokens > 0", %{api: api, run: run} do
-      stub_llm()
-
-      assert {:ok, %{usage: usage}} =
-               CodePipeline.run_generation(api, "Create a handler",
-                 run_id: run.id,
-                 broadcast_fn: fn _event -> :ok end
-               )
-
-      assert usage.input_tokens > 0
-      assert usage.output_tokens > 0
-    end
-  end
-
-  # ── run_generation: compilation fix cycle ─────────────────────
-
-  describe "run_generation compilation fix cycle" do
-    setup [:create_api_with_run]
-
-    @tag :capture_log
-    test "retries compilation and broadcasts fixing_compilation step", %{api: api, run: run} do
-      test_pid = self()
-
-      # Syntax error: unclosed paren — will fail to parse/compile
-      fenced_bad = "```elixir\ndef handle(params), do: bad_func(params\n```"
-
-      call_count = :counters.new(1, [])
-
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts -> {:error, "no streaming"} end)
-      |> stub(:generate_text, fn prompt, _opts ->
-        count = :counters.get(call_count, 1)
-        :counters.add(call_count, 1, 1)
-
-        cond do
-          test_gen_prompt?(prompt) ->
-            {:ok, %{content: @valid_test_response, usage: %{input_tokens: 5, output_tokens: 10}}}
-
-          # First call: bad code; fix attempts: lint-clean good code
-          count == 0 ->
-            {:ok, %{content: fenced_bad, usage: %{input_tokens: 10, output_tokens: 20}}}
-
-          true ->
-            {:ok, %{content: @lint_clean_fenced, usage: %{input_tokens: 10, output_tokens: 20}}}
-        end
-      end)
-
-      broadcast = fn event -> send(test_pid, {:broadcast, event}) end
-
-      _result =
-        CodePipeline.run_generation(api, "Create a handler",
-          run_id: run.id,
-          broadcast_fn: broadcast
-        )
-
-      # fixing_compilation must have been attempted
-      assert_received {:broadcast, {:step_started, %{step: :fixing_compilation, attempt: 1}}}
-    end
-
-    @tag :capture_log
-    test "returns error when compilation fix exceeds max retries", %{api: api, run: run} do
-      # Always return code with syntax error so every fix attempt fails
-      fenced_bad = "```elixir\ndef handle(params), do: bad_func(params\n```"
-
-      stub_llm(code: fenced_bad, tests: fenced_bad)
-
-      result =
-        CodePipeline.run_generation(api, "Create a handler",
-          run_id: run.id,
-          broadcast_fn: fn _event -> :ok end
-        )
-
-      assert {:error, reason} = result
-      assert reason =~ "Compilation failed after"
-    end
-  end
-
-  # ── run_generation: token_callback streaming ──────────────────
-
-  describe "run_generation with token_callback" do
-    setup [:create_api_with_run]
-
-    @tag :capture_log
-    test "token_callback receives tokens during code generation", %{api: api, run: run} do
-      test_pid = self()
-
-      # stream_text returns a list of {:token, string} pairs (the non-ReqLLM path)
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts ->
-        tokens = [
-          {:token, "```elixir\n"},
-          {:token, "@doc \"Handle request\"\n"},
-          {:token, "@spec handle(map()) :: map()\n"},
-          {:token, "def handle(params), do: %{result: params}\n"},
-          {:token, "```"}
-        ]
-
-        {:ok, tokens}
-      end)
-      |> stub(:generate_text, fn prompt, _opts ->
-        if test_gen_prompt?(prompt) do
-          {:ok, %{content: @valid_test_response, usage: %{input_tokens: 5, output_tokens: 10}}}
-        else
-          {:ok, %{content: @lint_clean_fenced, usage: %{input_tokens: 10, output_tokens: 20}}}
-        end
-      end)
-
-      token_callback = fn token -> send(test_pid, {:token, token}) end
-
-      _result =
-        CodePipeline.run_generation(api, "Create a handler",
-          run_id: run.id,
-          token_callback: token_callback,
-          broadcast_fn: fn _event -> :ok end
-        )
-
-      # At least one token must have been sent to the callback during streaming
-      assert_received {:token, _}
-    end
-  end
-
-  # ── run_edit: happy path ───────────────────────────────────────
-
-  describe "run_edit happy path" do
-    setup [:create_api_with_run]
-
-    @tag :capture_log
-    test "returns {:ok, map} with patched code when LLM returns SEARCH/REPLACE blocks", %{
-      api: api,
-      run: run
-    } do
-      # Use lint-clean handler as current code
-      current_code = String.trim(@lint_clean_handler)
-
-      # LLM edit response: SEARCH/REPLACE block changing the return value
-      # The SEARCH text must exactly match the current_code after formatting
-      search_replace_response =
-        "<<<<<<< SEARCH\ndef handle(params), do: %{result: params}\n=======\ndef handle(params), do: %{result: params, ok: true}\n>>>>>>> REPLACE\n"
-
-      stub_llm(code: search_replace_response)
-
-      result =
-        CodePipeline.run_edit(
-          api,
-          "Add ok: true to response",
-          current_code,
-          "test \"basic\" do end",
-          run_id: run.id,
-          broadcast_fn: fn _event -> :ok end
-        )
-
-      assert {:ok, %{code: code, summary: summary}} = result
-      assert is_binary(code)
-      assert String.contains?(code, "ok: true")
-      assert summary == "Code updated and validated"
-    end
-
-    @tag :capture_log
-    test "returns {:ok, map} when LLM returns plain fenced code for edit", %{api: api, run: run} do
-      current_code = String.trim(@lint_clean_handler)
-
-      stub_llm()
-
-      result =
-        CodePipeline.run_edit(
-          api,
-          "Refactor handler",
-          current_code,
-          "test \"basic\" do end",
-          run_id: run.id,
-          broadcast_fn: fn _event -> :ok end
-        )
-
-      assert {:ok, %{code: code}} = result
-      assert is_binary(code) and code != ""
-    end
-  end
-
-  # ── run_edit: empty current_tests fallback ────────────────────
-
-  describe "run_edit with empty current_tests" do
-    setup [:create_api_with_run]
-
-    @tag :capture_log
-    test "falls back to full test generation when current_tests is empty string", %{
-      api: api,
-      run: run
-    } do
-      test_pid = self()
-      current_code = String.trim(@lint_clean_handler)
-
-      stub_llm()
-
-      broadcast = fn event -> send(test_pid, {:broadcast, event}) end
-
-      _result =
-        CodePipeline.run_edit(
-          api,
-          "some instruction",
-          current_code,
-          "",
-          run_id: run.id,
-          broadcast_fn: broadcast
-        )
-
-      # step_edit_tests delegates to step_generate_tests when current_tests is ""
-      assert_received {:broadcast, {:step_started, %{step: :generating_tests}}}
-    end
-  end
-
-  # Helper: drain all messages from the process mailbox and return the broadcast ones
-  defp collect_broadcasts(acc) do
+  defp events do
     receive do
-      {:broadcast, _} = msg -> collect_broadcasts([msg | acc])
+      {:event, event} -> [event | events()]
     after
-      0 -> Enum.reverse(acc)
+      0 -> []
     end
   end
 
-  # ── stream_reset broadcast on stream failure ──────────────────
+  defp asked(step), do: Process.get({:asked, step}, 0)
 
-  describe "stream_reset broadcast on stream failure" do
-    setup [:create_api_with_run]
+  defp content(files, path), do: Enum.find(files, &(&1.path == path)).content
 
-    test "tells the screen to drop the text when stream_text raises", %{api: api, run: run} do
-      run_id = run.id
-      Topics.subscribe(:api, api.id)
+  # ── The way that works ─────────────────────────────────────────
 
-      # Mock: stream_text raises, generate_text returns code for sync fallback.
-      # The pipeline will call guarded_llm_call multiple times, so we stub (not expect).
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts ->
-        raise "simulated stream failure"
-      end)
-      |> stub(:generate_text, fn _prompt, _opts ->
-        {:ok,
-         %{
-           content:
-             "```elixir\ndefmodule Handler do\n  def call(params), do: {:ok, params}\nend\n```"
-         }}
-      end)
-
-      # Run the pipeline — it will likely fail at compile/validate steps,
-      # but that's OK. We only care about the stream_reset broadcast.
-      _result =
-        CodePipeline.run_generation(api, "Create a simple handler",
-          run_id: run_id,
-          token_callback: fn _token -> :ok end,
-          broadcast_fn: PipelineBridge.build_broadcast_fn(run)
-        )
-
-      # Verify stream_reset was broadcast
-      assert_received {:stream_reset, %{run_id: ^run_id}}
-    end
-
-    test "sync fallback returns result after stream failure", %{api: api, run: run} do
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts ->
-        raise "simulated stream failure"
-      end)
-      |> stub(:generate_text, fn _prompt, _opts ->
-        {:ok,
-         %{content: "```elixir\ndefmodule Handler do\n  def call(p), do: {:ok, p}\nend\n```"}}
-      end)
-
-      # The pipeline should NOT fail due to the stream error — it should fall back to sync.
-      # The first step (code generation) should succeed via sync fallback.
-      # Later steps may fail (compile/validate), but the sync fallback itself works.
-      result =
-        CodePipeline.run_generation(api, "Create a handler",
-          run_id: run.id,
-          token_callback: fn _token -> :ok end,
-          broadcast_fn: fn _event -> :ok end
-        )
-
-      # The pipeline may succeed or fail at later steps, but it should NOT fail with
-      # a stream error — the sync fallback should have handled it.
-      case result do
-        {:ok, %{code: code}} ->
-          assert is_binary(code)
-
-        {:error, reason} ->
-          # If it fails, it should be from a later step, not from the stream error
-          refute reason =~ "stream"
-      end
-    end
-  end
-
-  # ── run_edit: step_edit_tests with non-empty current_tests ─────
-
-  describe "run_edit step_edit_tests paths" do
-    setup [:create_api_with_run]
-
-    @tag :capture_log
-    test "applies SEARCH/REPLACE to existing tests when LLM returns diff blocks", %{
-      api: api,
-      run: run
-    } do
-      current_code = String.trim(@lint_clean_handler)
-
-      current_tests = """
-      defmodule HandlerTest do
-        use ExUnit.Case, async: true
-
-        test "basic" do
-          assert true
-        end
-      end
-      """
-
-      # LLM returns SEARCH/REPLACE for the test file (not "NO CHANGES NEEDED")
-      test_edit_response = """
-      <<<<<<< SEARCH
-        test "basic" do
-          assert true
-        end
-      =======
-        test "basic" do
-          assert true
-        end
-
-        test "added" do
-          assert 1 + 1 == 2
-        end
-      >>>>>>> REPLACE
-      """
-
-      stub_llm(tests: test_edit_response)
-
-      result =
-        CodePipeline.run_edit(
-          api,
-          "Add a second test",
-          current_code,
-          current_tests,
-          run_id: run.id,
-          broadcast_fn: fn _event -> :ok end
-        )
-
-      # Pipeline may succeed or fail downstream, but it ran the edit_tests path
-      case result do
-        {:ok, %{test_code: tc}} -> assert is_binary(tc)
-        {:error, _} -> :ok
-      end
-    end
-
-    @tag :capture_log
-    test "passes through unchanged tests when LLM returns NO CHANGES NEEDED", %{
-      api: api,
-      run: run
-    } do
-      current_code = String.trim(@lint_clean_handler)
-
-      current_tests = """
-      defmodule HandlerTest do
-        use ExUnit.Case, async: true
-
-        test "basic" do
-          assert true
-        end
-      end
-      """
-
-      stub_llm(tests: "NO CHANGES NEEDED")
-
-      result =
-        CodePipeline.run_edit(
-          api,
-          "Minor tweak",
-          current_code,
-          current_tests,
-          run_id: run.id,
-          broadcast_fn: fn _event -> :ok end
-        )
-
-      # Downstream steps may fail but the no-changes path was taken
-      case result do
-        {:ok, %{test_code: tc}} ->
-          # Tests should be preserved as-is
-          assert String.contains?(tc, "HandlerTest") or is_binary(tc)
-
-        {:error, _} ->
-          :ok
-      end
-    end
-  end
-
-  # ── doc generation failure is non-fatal ───────────────────────
-
-  describe "step_generate_docs failure handling" do
-    setup [:create_api_with_run]
-
-    @tag :capture_log
-    test "pipeline succeeds even when doc generation fails", %{api: api, run: run} do
-      call_count = :counters.new(1, [])
-
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts -> {:error, "no streaming"} end)
-      |> stub(:generate_text, fn prompt, _opts ->
-        count = :counters.get(call_count, 1)
-        :counters.add(call_count, 1, 1)
-
-        cond do
-          test_gen_prompt?(prompt) ->
-            {:ok, %{content: @valid_test_response, usage: %{input_tokens: 5, output_tokens: 10}}}
-
-          # Last call (doc generation) fails
-          count >= 2 ->
-            {:error, "doc gen failed"}
-
-          true ->
-            {:ok, %{content: @lint_clean_fenced, usage: %{input_tokens: 10, output_tokens: 20}}}
-        end
-      end)
-
-      result =
-        CodePipeline.run_generation(api, "Create a handler",
-          run_id: run.id,
-          broadcast_fn: fn _event -> :ok end
-        )
-
-      # Doc generation failure is non-fatal — pipeline should still return {:ok, ...}
-      # (or fail for another reason, but not because of doc gen)
-      case result do
-        {:ok, %{code: code, documentation_md: doc_md}} ->
-          assert is_binary(code)
-          # doc_md can be empty string when doc gen fails
-          assert is_binary(doc_md)
-
-        {:error, reason} ->
-          refute reason =~ "doc"
-      end
-    end
-  end
-
-  # ── template_atom variants ─────────────────────────────────────
-
-  describe "run_generation with different template types" do
-    setup [:create_api_with_run]
-
-    @tag :capture_log
-    test "works with crud template type", %{api: api, run: run} do
-      # Update api template_type to crud
-      crud_api = %{api | template_type: "crud"}
-
-      stub_llm_error("fail fast")
-
-      result =
-        CodePipeline.run_generation(crud_api, "CRUD API",
-          run_id: run.id,
-          broadcast_fn: fn _event -> :ok end
-        )
-
-      # Should fail at LLM step (not crash on template type)
-      assert {:error, reason} = result
-      assert reason =~ "LLM"
-    end
-
-    @tag :capture_log
-    test "works with webhook template type", %{api: api, run: run} do
-      webhook_api = %{api | template_type: "webhook"}
-
-      stub_llm_error("fail fast")
-
-      result =
-        CodePipeline.run_generation(webhook_api, "Webhook handler",
-          run_id: run.id,
-          broadcast_fn: fn _event -> :ok end
-        )
-
-      assert {:error, reason} = result
-      assert reason =~ "LLM"
-    end
-  end
-
-  # ── run_generation: submitting broadcast on full success ───────
-
-  describe "run_generation submitting step broadcast" do
-    setup [:create_api_with_run]
-
-    @tag :capture_log
-    test "broadcasts step_completed for submitting on full pipeline success", %{
-      api: api,
-      run: run
-    } do
-      test_pid = self()
+  describe "run/5" do
+    test "answers the files, the tests and the docs", ctx do
       stub_llm()
 
-      broadcast = fn event -> send(test_pid, {:broadcast, event}) end
+      assert {:ok, result} = run_pipeline(ctx)
 
-      result =
-        CodePipeline.run_generation(api, "Create a handler",
-          run_id: run.id,
-          broadcast_fn: broadcast
-        )
-
-      case result do
-        {:ok, _} ->
-          events = collect_broadcasts([])
-          steps_completed = for {:broadcast, {:step_completed, %{step: s}}} <- events, do: s
-          assert :submitting in steps_completed
-
-        {:error, _} ->
-          # If pipeline failed, just verify it attempted generating_code
-          assert_received {:broadcast, {:step_started, %{step: :generating_code}}}
-      end
-    end
-  end
-
-  # ── test failure detection path ────────────────────────────────
-
-  describe "run_generation with failing tests (fix cycle)" do
-    setup [:create_api_with_run]
-
-    @tag :capture_log
-    test "broadcasts running_tests with success: false when tests fail then reaches max retries",
-         %{api: api, run: run} do
-      test_pid = self()
-
-      # Test code that will actually fail at assertion
-      failing_test_response = """
-      ```elixir
-      defmodule FailingTest do
-        use ExUnit.Case, async: false
-
-        test "intentionally fails" do
-          assert 1 == 2
-        end
-      end
-      ```
-      """
-
-      # After test failure, fix prompts return the same failing test (so it exhausts retries)
-      stub_llm(tests: failing_test_response)
-
-      broadcast = fn event -> send(test_pid, {:broadcast, event}) end
-
-      result =
-        CodePipeline.run_generation(api, "Create a handler",
-          run_id: run.id,
-          broadcast_fn: broadcast
-        )
-
-      # Pipeline must have attempted running tests and detected failures
-      events = collect_broadcasts([])
-
-      running_tests_events =
-        for {:broadcast, {:step_completed, %{step: :running_tests} = data}} <- events, do: data
-
-      # Should have at least one running_tests completed event
-      assert running_tests_events != []
-
-      # Tests never pass, but the handler compiled and linted — so instead of
-      # discarding the generation, the pipeline returns a PARTIAL result that
-      # preserves the code AND the failing tests (surfaced, not silently deleted).
-      assert {:ok, result_map} = result
-      assert result_map.partial == true
-      assert result_map.tests_passed == false
-      assert result_map.code != ""
-      assert result_map.test_code =~ "intentionally fails"
-    end
-  end
-
-  # ── compile error {:compilation, reason} path ─────────────────
-
-  describe "run_generation compilation error tuple path" do
-    setup [:create_api_with_run]
-
-    @tag :capture_log
-    test "handles {:compilation, reason} error from Compiler (not just :validation)", %{
-      api: api,
-      run: run
-    } do
-      # Code that parses but fails during actual compilation (runtime error in macro, etc.)
-      # Use code that passes AST validation but fails to compile — undefined module reference
-      # that causes a compilation error rather than validation error.
-      # The simplest trigger: code with a compile-time error like an undefined macro.
-      # We use a pattern that passes ASTValidator but fails ModuleBuilder compilation.
-      # Actually, simpler: just pass code that has a valid def but uses a non-existent @behaviour.
-      # The test verifies the pipeline tries to fix it.
-      fenced_bad = "```elixir\ndef handle(params), do: bad_func(params\n```"
-
-      stub_llm(code: fenced_bad, tests: fenced_bad)
-
-      result =
-        CodePipeline.run_generation(api, "Create a handler",
-          run_id: run.id,
-          broadcast_fn: fn _event -> :ok end
-        )
-
-      assert {:error, reason} = result
-      assert reason =~ "Compilation failed after"
-    end
-  end
-
-  # ── Multi-file generation ─────────────────────────────────────
-
-  describe "run_multi_file_generation" do
-    setup [:create_api_with_run]
-
-    test "calls planning step then generates handler", %{api: api, run: run} do
-      test_pid = self()
-      call_count = :counters.new(1, [:atomics])
-
-      manifest_json =
-        ~s|{"files": [{"path": "/src/handler.ex", "description": "Main handler", "role": "handler"}]}|
-
-      valid_code = """
-      defmodule Request do
-        use Blackboex.Schema
-        embedded_schema do
-          field :x, :integer
-        end
-        def changeset(p), do: %__MODULE__{} |> cast(p, [:x]) |> validate_required([:x])
-      end
-
-      defmodule Response do
-        use Blackboex.Schema
-        embedded_schema do
-          field :result, :integer
-        end
-      end
-
-      @doc "Handles request."
-      @spec handle(map()) :: map()
-      def handle(params) do
-        changeset = Request.changeset(params)
-        if changeset.valid? do
-          data = Ecto.Changeset.apply_changes(changeset)
-          %{result: data.x * 2}
-        else
-          errors = Ecto.Changeset.traverse_errors(changeset, fn {msg, _opts} -> msg end)
-          %{error: "Validation failed", details: errors}
-        end
-      end
-      """
-
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts ->
-        count = :counters.get(call_count, 1)
-        :counters.add(call_count, 1, 1)
-
-        response =
-          case count do
-            0 -> manifest_json
-            1 -> "```elixir\n#{valid_code}\n```"
-            _ -> {:error, "stop"}
-          end
-
-        if is_binary(response), do: {:ok, [response]}, else: response
-      end)
-      |> stub(:generate_text, fn _prompt, _opts ->
-        {:error, "stop"}
-      end)
-
-      broadcast = fn event -> send(test_pid, {:broadcast, event}) end
-
-      result =
-        CodePipeline.run_multi_file_generation(api, "Double a number",
-          run_id: run.id,
-          broadcast_fn: broadcast
-        )
-
-      # Planning step fires
-      assert_received {:broadcast, {:step_started, %{step: :planning_files}}}
-      assert_received {:broadcast, {:step_completed, %{step: :planning_files, manifest: _}}}
-
-      # Handler generation fires
-      assert_received {:broadcast, {:file_started, %{path: "/src/handler.ex"}}}
-
-      # Result should have files list (may be partial or error depending on compile)
-      case result do
-        {:ok, %{files: files}} ->
-          assert files != []
-          handler = Enum.find(files, &(&1.path == "/src/handler.ex"))
-          assert handler != nil
-          assert handler.content =~ "def handle"
-
-        {:error, _} ->
-          # Acceptable — compile/test may fail with mock LLM but pipeline ran
-          :ok
-      end
+      assert Enum.sort(Enum.map(result.files, & &1.path)) == Enum.sort(@paths)
+      assert result.code == content(result.files, @handler)
+      assert result.code =~ "Helpers.double"
+      assert [%{path: @test_file, content: tests}] = result.test_files
+      assert result.test_code == tests
+      assert result.documentation_md == "# Doubles a number"
+      refute Map.has_key?(result, :partial)
+      assert asked(:fix_code) == 0
+      assert asked(:fix_tests) == 0
     end
 
-    test "falls back to single-file when planning returns invalid JSON", %{api: api, run: run} do
-      call_count = :counters.new(1, [:atomics])
+    test "tells each step, in order", ctx do
+      stub_llm()
+      run_pipeline(ctx)
 
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts ->
-        count = :counters.get(call_count, 1)
-        :counters.add(call_count, 1, 1)
-        # Planning returns garbage, handler returns code
-        if count == 0, do: {:ok, ["not json"]}, else: {:error, "stop"}
-      end)
-      |> stub(:generate_text, fn _prompt, _opts ->
-        {:error, "stop"}
-      end)
+      events = events()
+      started = for {:step_started, %{step: step}} <- events, do: step
 
-      result =
-        CodePipeline.run_multi_file_generation(api, "Test fallback",
-          run_id: run.id,
-          broadcast_fn: fn _ -> :ok end
-        )
+      assert Enum.dedup(started) == [
+               :planning_files,
+               :generating_code,
+               :generating_helpers,
+               :compiling,
+               :linting,
+               :generating_tests,
+               :running_tests,
+               :generating_docs
+             ]
 
-      # Should error eventually (handler gen fails) but planning should not crash
-      assert {:error, _} = result
+      assert List.last(events) == {:step_completed, %{step: :submitting}}
     end
 
-    test "budget exhaustion returns partial result when handler was generated", %{
-      api: api,
-      run: run
-    } do
-      call_count = :counters.new(1, [:atomics])
+    test "adds the use of all the calls", ctx do
+      stub_llm()
+      assert {:ok, %{usage: usage}} = run_pipeline(ctx)
 
-      manifest_json =
-        ~s|{"files": [{"path": "/src/handler.ex", "description": "Handler", "role": "handler"}, {"path": "/src/helpers.ex", "description": "Helpers", "role": "helper"}]}|
-
-      handler_code = "```elixir\ndef handle(p), do: p\n```"
-
-      Blackboex.LLM.ClientMock
-      |> stub(:stream_text, fn _prompt, _opts ->
-        count = :counters.get(call_count, 1)
-        :counters.add(call_count, 1, 1)
-
-        case count do
-          0 -> {:ok, [manifest_json]}
-          1 -> {:ok, [handler_code]}
-          _ -> {:error, :budget_exhausted}
-        end
-      end)
-      |> stub(:generate_text, fn _prompt, _opts ->
-        {:error, :budget_exhausted}
-      end)
-
-      result =
-        CodePipeline.run_multi_file_generation(api, "Test partial",
-          run_id: run.id,
-          broadcast_fn: fn _ -> :ok end,
-          max_llm_calls: 3
-        )
-
-      case result do
-        {:ok, %{partial: true, files: files}} ->
-          assert files != []
-          assert Enum.any?(files, &(&1.path == "/src/handler.ex"))
-
-        {:ok, %{code: code}} ->
-          # Got a result even with tight budget
-          assert code != ""
-
-        {:error, _} ->
-          # Also acceptable — budget too tight
-          :ok
-      end
+      # plan + 4 files + tests + docs
+      assert usage == %{input_tokens: 70, output_tokens: 140, cost_cents: 7}
     end
-  end
 
-  # ── Multi-file edit ───────────────────────────────────────────
+    test "works without anybody listening", ctx do
+      stub_llm()
+      assert {:ok, %{code: _code}} = CodePipeline.run(ctx.api, "Double a number", [], [])
+    end
 
-  describe "run_multi_file_edit" do
-    setup [:create_api_with_run]
+    test "gives the current files and the request to who writes", ctx do
+      stub_llm()
 
-    test "uses the planned multi-file rewrite flow even with existing files", %{
-      api: api,
-      run: run
-    } do
-      test_pid = self()
-
-      current_files = [
-        %{path: "/src/handler.ex", content: "def handle(p), do: p", file_type: "source"},
-        %{path: "/src/helpers.ex", content: "def helper, do: :ok", file_type: "source"}
+      current = [
+        %{path: @handler, content: "def handle(_), do: :old_answer", file_type: "source"}
       ]
 
-      current_test_files = [
-        %{
-          path: "/test/handler_test.ex",
-          content: "test \"it works\", do: assert true",
-          file_type: "test"
-        }
-      ]
+      tests = [%{path: @test_file, content: "old_test_marker", file_type: "test"}]
 
-      stub_llm_error("stop")
+      assert {:ok, _result} = CodePipeline.run(ctx.api, "Double a number", current, tests)
 
-      broadcast = fn event -> send(test_pid, {:broadcast, event}) end
+      for step <- [:plan, @handler, @helpers] do
+        assert_received {:asked, ^step, prompt, _opts}
+        assert prompt =~ "Double a number"
+        assert prompt =~ "old_answer"
+        assert prompt =~ "old_test_marker"
+      end
+    end
 
-      result =
-        CodePipeline.run_multi_file_edit(
-          api,
-          "Return wrapped result",
-          current_files,
-          current_test_files,
-          run_id: run.id,
-          broadcast_fn: broadcast
-        )
+    test "every step that writes code knows the tables of the project", ctx do
+      stub_llm()
+      project = Projects.get_project(ctx.org.id, ctx.api.project_id)
+      table = table_fixture(%{project: project})
 
-      assert {:error, _reason} = result
-      assert_received {:broadcast, {:step_started, %{step: :planning_files}}}
-      assert_received {:broadcast, {:step_completed, %{step: :planning_files, manifest: _}}}
-      refute_received {:broadcast, {:step_started, %{step: :generating_tests}}}
+      run_pipeline(ctx)
+
+      for step <- [:plan | @paths] do
+        assert_received {:asked, ^step, prompt, opts}
+        assert prompt =~ ~s(slug "#{table.slug}")
+        refute Keyword.has_key?(opts, :project_tables)
+      end
+    end
+
+    test "a plan that is not JSON becomes the default plan", ctx do
+      stub_llm(%{plan: "Sure, here is the plan"})
+
+      assert {:ok, %{files: files}} = run_pipeline(ctx)
+      assert Enum.sort(Enum.map(files, & &1.path)) == Enum.sort(@paths)
+    end
+
+    test "docs that fail do not stop the run", ctx do
+      stub_llm(%{docs: {:error, "down"}})
+
+      assert {:ok, result} = run_pipeline(ctx)
+      assert result.documentation_md == ""
+      refute Map.has_key?(result, :partial)
+    end
+
+    test "an API without a project has no integration", ctx do
+      ctx = put_in(ctx.api.project_id, nil)
+      assert {:error, :not_configured} = run_pipeline(ctx)
     end
   end
+
+  # ── Code that does not compile ─────────────────────────────────
+
+  describe "code that does not compile" do
+    @broken "defmodule Helpers do\n  def double(value), do: String.to_atom(value)\nend\n"
+
+    test "is fixed in the file with the problem", ctx do
+      stub_llm(%{
+        @helpers => fenced(@broken),
+        fix_code: edit(@helpers, "String.to_atom(value)", "value * 2")
+      })
+
+      assert {:ok, result} = run_pipeline(ctx)
+      assert content(result.files, @helpers) =~ "value * 2"
+      refute Map.has_key?(result, :partial)
+
+      assert_received {:asked, :fix_code, prompt, _opts}
+      assert prompt =~ "to_atom"
+      assert prompt =~ "### #{@handler}"
+      assert prompt =~ "### #{@helpers}"
+
+      events = events()
+
+      assert Enum.any?(
+               events,
+               &match?({:step_completed, %{step: :compiling, success: false}}, &1)
+             )
+
+      assert Enum.any?(events, &match?({:step_completed, %{step: :compiling, success: true}}, &1))
+      assert {:step_started, %{step: :fixing_compilation, attempt: 1}} in events
+    end
+
+    test "stops after three fixes that do not help", ctx do
+      stub_llm(%{@helpers => fenced(@broken), fix_code: "I do not know"})
+
+      assert {:error, reason} = run_pipeline(ctx)
+      assert reason =~ "does not compile after 3 fixes"
+      assert asked(:fix_code) == 3
+      assert asked(:tests) == 0
+    end
+  end
+
+  describe "lint" do
+    test "a warning is told and does not stop the run", ctx do
+      stub_llm()
+      assert {:ok, _result} = run_pipeline(ctx)
+
+      assert {:step_completed, %{success: true, content: content}} =
+               Enum.find(events(), &match?({:step_completed, %{step: :linting}}, &1))
+
+      assert content =~ "Lint passed with warnings"
+      assert content =~ "- #{@handler}: "
+    end
+  end
+
+  # ── Tests that fail ────────────────────────────────────────────
+
+  describe "tests that fail" do
+    @wrong_tests String.replace(@tests, "result: 8", "result: 9")
+
+    test "a fix of the tests is kept", ctx do
+      stub_llm(%{
+        tests: fenced(@wrong_tests),
+        fix_tests: edit(@test_file, "result: 9", "result: 8")
+      })
+
+      assert {:ok, result} = run_pipeline(ctx)
+      assert result.test_code =~ "result: 8"
+      refute Map.has_key?(result, :partial)
+
+      assert_received {:asked, :fix_tests, prompt, _opts}
+      assert prompt =~ "1 tests, 0 passed, 1 failed."
+      assert prompt =~ "### #{@test_file}"
+      assert {:step_started, %{step: :fixing_tests, attempt: 1}} in events()
+    end
+
+    test "a fix of the code is kept, and compiles again", ctx do
+      stub_llm(%{
+        @helpers => fenced("defmodule Helpers do\n  def double(value), do: value * 3\nend\n"),
+        fix_tests: edit(@helpers, "value * 3", "value * 2")
+      })
+
+      assert {:ok, result} = run_pipeline(ctx)
+      assert content(result.files, @helpers) =~ "value * 2"
+      refute Map.has_key?(result, :partial)
+
+      compiled = Enum.count(events(), &match?({:step_started, %{step: :compiling}}, &1))
+      assert compiled == 2
+    end
+
+    test "a fix of the handler is in the code of the result", ctx do
+      stub_llm(%{
+        @handler => @handler |> good_code() |> String.replace("result:", "wrong:") |> fenced(),
+        fix_tests: edit(@handler, "wrong: Helpers", "result: Helpers")
+      })
+
+      assert {:ok, result} = run_pipeline(ctx)
+      assert result.code =~ "result: Helpers"
+      assert result.code == content(result.files, @handler)
+    end
+
+    test "tests that never pass give the code as a partial result", ctx do
+      stub_llm(%{tests: fenced(@wrong_tests), fix_tests: "I do not know"})
+
+      assert {:ok, result} = run_pipeline(ctx)
+      assert %{partial: true, tests_passed: false} = result
+      assert result.code =~ "Helpers.double"
+      assert result.test_code =~ "result: 9"
+      assert result.documentation_md == "# Doubles a number"
+      refute result.summary =~ "result: 9"
+      assert asked(:fix_tests) == 3
+    end
+
+    test "a fix that breaks the code gives back the code that compiled", ctx do
+      stub_llm(%{
+        tests: fenced(@wrong_tests),
+        fix_tests: edit(@helpers, "value * 2", "String.to_atom(value)"),
+        fix_code: "I do not know"
+      })
+
+      assert {:ok, %{partial: true} = result} = run_pipeline(ctx)
+      assert content(result.files, @helpers) =~ "value * 2"
+    end
+  end
+
+  # ── Limits and failures ────────────────────────────────────────
+
+  describe "the limit of calls" do
+    test "bounds the run: 3 more for each planned file", ctx do
+      stub_llm(%{
+        tests: fenced(@wrong_tests),
+        fix_tests: edit(@helpers, "* 2", "* bad"),
+        fix_code: "?"
+      })
+
+      assert {:ok, %{partial: true}} = run_pipeline(ctx, max_llm_calls: 1)
+
+      # `TestGenerator` and the docs do not count
+      assert Enum.sum_by([:plan, :fix_code, :fix_tests | @paths], &asked/1) <= 1 + 3 * 4
+    end
+
+    test "the files that are ready come as a partial result" do
+      Budget.reset_counters()
+      files = source_files_with_helpers()
+      Budget.save_partial(files)
+
+      assert {:ok, %{partial: true, files: ^files, code: code}} = Budget.build_partial_result()
+      assert code == good_code(@handler)
+    end
+
+    test "without files there is nothing to give" do
+      Budget.reset_counters()
+      assert {:error, reason} = Budget.build_partial_result()
+      assert reason =~ "limit of LLM calls"
+    end
+
+    test "a run starts without the files of the run before" do
+      Budget.save_partial(source_files_with_helpers())
+      Budget.reset_counters()
+      assert {:error, _reason} = Budget.build_partial_result()
+    end
+
+    test "a step without calls left says so to the pipeline, and to the person", ctx do
+      Budget.reset_counters()
+      Process.put(:pipeline_max_llm_calls, 0)
+      test = self()
+
+      assert {:error, :budget_exhausted} =
+               Generation.step_generate_handler(
+                 ctx.api,
+                 "Double a number",
+                 [],
+                 {ClientMock, []},
+                 &send(test, {:event, &1}),
+                 nil
+               )
+
+      assert {:step_failed, %{step: :generating_code, error: error}} = List.last(events())
+      assert error =~ "limit of LLM calls"
+    end
+  end
+
+  describe "a provider that fails" do
+    test "stops the run, without showing the error of the provider", ctx do
+      stub_llm(%{@handler => {:error, %{provider: :anthropic, secret: "sk-test1234567890"}}})
+
+      assert {:error, "LLM request failed. Please try again."} = run_pipeline(ctx)
+
+      assert {:step_failed, %{step: :generating_code, error: error}} = List.last(events())
+      assert error == "LLM request failed. Please try again."
+    end
+
+    test "in a helper stops the run", ctx do
+      stub_llm(%{@helpers => {:error, "down"}})
+
+      assert {:error, "LLM request failed. Please try again."} = run_pipeline(ctx)
+      assert {:step_failed, %{step: :generating_helpers}} = List.last(events())
+    end
+
+    test "in the tests stops the run", ctx do
+      stub_llm(%{tests: {:error, "down"}})
+
+      assert {:error, "Test generation failed. Please try again."} = run_pipeline(ctx)
+    end
+  end
+
+  # ── Streaming ──────────────────────────────────────────────────
+
+  describe "streaming" do
+    test "shows what is written, and never the fixes", ctx do
+      test = self()
+
+      answers = %{
+        tests: fenced(@wrong_tests),
+        fix_tests: edit(@test_file, "result: 9", "result: 8")
+      }
+
+      stub(ClientMock, :generate_text, fn prompt, opts -> answer(answers, prompt, opts) end)
+
+      stub(ClientMock, :stream_text, fn prompt, opts ->
+        {:ok, %{content: text, usage: usage}} = answer(answers, prompt, opts)
+        send(test, {:streamed, step(opts[:system], prompt)})
+        {:ok, stream_response_fixture(text, usage)}
+      end)
+
+      assert {:ok, result} = run_pipeline(ctx, token_callback: &send(test, {:token, &1}))
+      refute Map.has_key?(result, :partial)
+
+      assert_received {:token, _text}
+      for step <- [@handler, :tests, :docs], do: assert_received({:streamed, ^step})
+      refute_received {:streamed, :fix_tests}
+      assert asked(:fix_tests) == 1
+    end
+
+    test "a stream that breaks clears the screen and asks again", ctx do
+      stub_llm()
+      run_id = ctx.run.id
+      Topics.subscribe(:api, ctx.api.id)
+
+      stub(ClientMock, :stream_text, fn prompt, opts ->
+        if step(opts[:system], prompt) in [:tests, :docs],
+          do: {:error, "down"},
+          else: raise("the stream broke")
+      end)
+
+      run_pipeline(ctx,
+        token_callback: fn _token -> :ok end,
+        broadcast_fn: PipelineBridge.build_broadcast_fn(ctx.run)
+      )
+
+      assert_received {:stream_reset, %{run_id: ^run_id}}
+      assert asked(@handler) == 1
+    end
+  end
+
+  # ── Who pays ───────────────────────────────────────────────────
+
+  test "the use belongs to who started the run, not to the owner of the API", ctx do
+    stub_llm()
+    other = org_member_fixture(%{org: ctx.org, role: :member})
+
+    assert {:ok, _result} = run_pipeline(ctx, user_id: other.user_id)
+
+    users = Usage |> Repo.all() |> Enum.map(& &1.user_id) |> Enum.uniq()
+    assert users == [other.user_id]
+  end
+
+  # ── The edits ──────────────────────────────────────────────────
 
   describe "apply_path_annotated_edits/2" do
-    test "falls back to full-file replacement when search misses but replacement parses" do
+    test "changes only the files that the answer names" do
+      files = source_files_with_helpers()
+      answer = edit(@helpers, "value * 2", "value + value")
+
+      edited = Generation.apply_path_annotated_edits(files, answer)
+
+      assert content(edited, @helpers) =~ "value + value"
+      assert content(edited, @handler) == content(files, @handler)
+    end
+
+    test "an answer without edits changes nothing" do
+      files = source_files_with_helpers()
+      assert Generation.apply_path_annotated_edits(files, "I do not know") == files
+    end
+
+    test "uses the replacement as the whole file when the search misses and it parses" do
       files = [
         %{
           path: "/src/response_schema.ex",
@@ -1261,23 +552,9 @@ defmodule Blackboex.Agent.CodePipelineTest do
         }
       ]
 
-      response = """
-      <<<< /src/response_schema.ex
-      <<<<<<< SEARCH
-      defmodule Missing do
-      =======
-      defmodule Response do
-        use Blackboex.Schema
+      answer = edit("/src/response_schema.ex", "defmodule Missing do", @response)
 
-        embedded_schema do
-          field :result, :integer
-        end
-      end
-      >>>>>>> REPLACE
-      """
-
-      assert [%{content: patched}] = Generation.apply_path_annotated_edits(files, response)
-      assert patched =~ "defmodule Response"
+      assert [%{content: patched}] = Generation.apply_path_annotated_edits(files, answer)
       assert patched =~ "field :result"
       refute patched =~ "unterminated"
     end

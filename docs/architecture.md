@@ -97,7 +97,7 @@ PubSub topics and messages are defined in `Blackboex.Agents.Topics`; see
 ## Data Flow 2: API Invocation
 
 ```
-HTTP /api/:org_slug/:project_slug/:api_slug/*     (legacy: /api/:org_slug/:api_slug/*)
+HTTP /api/:org_slug/:project_slug/:api_slug/*
   │
   ├─ BlackboexWeb.Plugs.DynamicApiRouter
   │    ├─ Resolve the compiled module

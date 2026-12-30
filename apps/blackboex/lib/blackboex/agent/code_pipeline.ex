@@ -1,21 +1,18 @@
 defmodule Blackboex.Agent.CodePipeline do
   @moduledoc """
-  Deterministic pipeline that orchestrates code generation with minimal LLM calls.
+  Changes the code of an API with few LLM calls.
 
-  Instead of running an LLM agent loop where the model decides each step
-  (8-10 LLM calls), this pipeline calls the LLM only for creative tasks
-  (generate code, fix errors) and runs mechanical steps directly in Elixir
-  (format, compile, lint, run tests). Result: 2-4 LLM calls per generation.
+  The LLM only writes: the plan of the files, the code, the tests, the docs and the fixes.
+  Elixir does the rest (format, compile, lint, run the tests), so there is no agent loop.
 
-  ## Pipeline Steps
+  1. Plan the files
+  2. Write the handler and the helpers, one file at a time
+  3. Format, compile and lint them together (`Validation`), and ask for fixes
+  4. Write the tests, run them, and ask for fixes of the tests or of the code
+  5. Write the docs
 
-  1. LLM generates code (streaming)
-  2. Elixir formats code (Linter.auto_format)
-  3. Elixir compiles code (Compiler.compile) — LLM fixes if errors (max 2 retries)
-  4. Elixir lints code (Linter.run_all) — LLM fixes if issues (max 2 retries)
-  5. LLM generates tests (TestGenerator)
-  6. Elixir runs tests (TestRunner) — LLM fixes if failures (max 2 retries)
-  7. Returns code + test_code + summary
+  Code that compiles is never thrown away: when the tests do not pass, or the calls of the run
+  end, the result comes with `partial: true`.
   """
 
   require Logger
@@ -60,240 +57,110 @@ defmodule Blackboex.Agent.CodePipeline do
            }}
           | {:error, String.t() | atom()}
 
-  # ── Public API ──────────────────────────────────────────────────
-
-  @spec run_generation(Api.t(), String.t(), pipeline_opts()) :: pipeline_result()
-  def run_generation(api, description, opts \\ []) do
+  @doc "Plans, writes, checks and tests the files that answer `instruction`."
+  @spec run(Api.t(), String.t(), [file_entry()], [file_entry()], pipeline_opts()) ::
+          pipeline_result()
+  def run(api, instruction, current_files, current_test_files, opts \\ []) do
     broadcast = opts[:broadcast_fn] || fn _ -> :ok end
     run_id = opts[:run_id]
     Budget.reset_counters()
-    max_calls = opts[:max_llm_calls] || @max_total_llm_calls
-    Process.put(:pipeline_max_llm_calls, max_calls)
+    Process.put(:pipeline_max_llm_calls, opts[:max_llm_calls] || @max_total_llm_calls)
     Process.put(:pipeline_broadcast, broadcast)
     Process.put(:token_callback, opts[:token_callback])
 
+    request = build_change_request(instruction, current_files, current_test_files)
+
     with {:ok, llm_ctx} <- resolve_llm_ctx(api, opts),
-         {:ok, code} <-
-           Generation.step_generate_code(api, description, llm_ctx, broadcast, run_id),
-         {:ok, code} <- Validation.step_validate_and_fix(api, code, llm_ctx, broadcast, run_id),
-         {:ok, test_code} <-
-           Generation.step_generate_tests(api, code, llm_ctx, broadcast, run_id) do
-      finalize_single_file(api, code, test_code, llm_ctx, broadcast, run_id)
+         {:ok, source_files} <- write_source(api, request, llm_ctx, broadcast, run_id, opts),
+         {:ok, source_files} <-
+           without_streaming(fn ->
+             Validation.step_validate_and_fix_files(api, source_files, llm_ctx, broadcast, run_id)
+           end),
+         :ok <- Budget.save_partial(source_files),
+         {:ok, test_files} <-
+           Generation.step_generate_test_files(api, source_files, llm_ctx, broadcast, run_id) do
+      finalize(api, source_files, test_files, llm_ctx, broadcast, run_id)
+    else
+      {:error, :budget_exhausted} -> Budget.build_partial_result()
+      {:error, _reason} = error -> error
     end
   end
 
-  # Tests are a NON-FATAL gate. A handler that compiles and lints is shippable;
-  # if its tests can't be made to pass, we keep the code AND the failing tests
-  # and return a PARTIAL result (status :partial → a reviewable proposal is still
-  # created) instead of discarding the whole generation. The user decides whether
-  # to accept. This replaces the old "delete failing tests to go green" behavior:
-  # failures are surfaced, never hidden.
-  @spec finalize_single_file(
-          Api.t(),
-          String.t(),
-          String.t(),
-          term(),
-          broadcast_fn(),
-          String.t() | nil
-        ) ::
-          {:ok, map()}
-  defp finalize_single_file(api, code, test_code, llm_ctx, broadcast, run_id) do
-    {tests_passed?, final_tests} =
-      case Validation.step_run_and_fix_tests(api, code, test_code, llm_ctx, broadcast, run_id) do
-        {:ok, tc} -> {true, tc}
-        {:error, _reason} -> {false, test_code}
-      end
-
-    doc_md = generate_docs_lenient(api, code, llm_ctx, broadcast, run_id)
-    broadcast.({:step_completed, %{step: :submitting}})
-
-    base = %{
-      code: code,
-      test_code: final_tests,
-      documentation_md: doc_md,
-      usage: Budget.get_accumulated_usage()
-    }
-
-    {:ok, mark_tests_outcome(base, tests_passed?, "Code generated and validated")}
-  end
-
-  # `step_generate_docs/5` is itself lenient — it returns `{:ok, ""}` when doc
-  # generation is skipped/fails, never `{:error, _}` in practice — so a single
-  # `{:ok, md}` match is exhaustive and keeps docs non-fatal to the pipeline.
-  @spec generate_docs_lenient(Api.t(), String.t(), term(), broadcast_fn(), String.t() | nil) ::
-          String.t()
-  defp generate_docs_lenient(api, code, llm_ctx, broadcast, run_id) do
-    {:ok, md} = Generation.step_generate_docs(api, code, llm_ctx, broadcast, run_id)
-    md
-  end
-
-  # Adds the partial/tests_passed markers when the test suite did not fully pass.
-  # `tests_passed: false` is a plain flag — no raw failure text leaks into the
-  # result (the failing tests themselves live in `test_code`; per-step detail is
-  # in the validation report).
-  @spec mark_tests_outcome(map(), boolean(), String.t()) :: map()
-  defp mark_tests_outcome(base, true, success_summary),
-    do: Map.put(base, :summary, success_summary)
-
-  defp mark_tests_outcome(base, false, _success_summary) do
-    base
-    |> Map.put(:summary, "Code generated; tests did not fully pass — review required")
-    |> Map.put(:partial, true)
-    |> Map.put(:tests_passed, false)
-  end
-
-  # Multi-file counterpart of `finalize_single_file/6`: the test-run step is
-  # non-fatal — preserve source + test files and ship a partial result rather
-  # than discarding a validated multi-file artifact when tests can't pass.
-  @spec finalize_multi_file(
-          Api.t(),
-          [map()],
-          [map()],
-          String.t(),
-          term(),
-          broadcast_fn(),
-          String.t() | nil,
-          term()
-        ) :: {:ok, map()}
-  defp finalize_multi_file(
-         api,
-         source_files,
-         test_files,
-         summary_action,
-         llm_ctx,
-         broadcast,
-         run_id,
-         saved_callback
-       ) do
-    {tests_passed?, final_test_files} =
-      case Validation.step_run_and_fix_test_files(
+  defp write_source(api, request, llm_ctx, broadcast, run_id, opts) do
+    with {:ok, manifest} <- step_plan_files(api, request, llm_ctx, broadcast, run_id),
+         :ok <- Budget.set_dynamic_budget(manifest, opts),
+         {:ok, handler} <-
+           Generation.step_generate_handler(api, request, manifest, llm_ctx, broadcast, run_id),
+         :ok <- Budget.save_partial(Generation.build_source_files(handler, [])),
+         {:ok, helpers} <-
+           Generation.step_generate_helpers(
              api,
-             source_files,
-             test_files,
+             request,
+             handler,
+             manifest,
              llm_ctx,
              broadcast,
              run_id
            ) do
-        {:ok, tf} -> {true, tf}
-        {:error, _reason} -> {false, test_files}
+      source_files = Generation.build_source_files(handler, helpers)
+      Budget.save_partial(source_files)
+      {:ok, source_files}
+    end
+  end
+
+  # The code already compiles: tests that do not pass make a partial result, not an error.
+  defp finalize(api, source_files, test_files, llm_ctx, broadcast, run_id) do
+    {outcome, source_files, test_files} =
+      case without_streaming(fn ->
+             Validation.step_run_and_fix_test_files(
+               api,
+               source_files,
+               test_files,
+               llm_ctx,
+               broadcast,
+               run_id
+             )
+           end) do
+        {:ok, fixed_source, fixed_tests} -> {passed_outcome(), fixed_source, fixed_tests}
+        {:error, _reason} -> {failed_outcome(), source_files, test_files}
       end
 
-    Budget.restore_streaming(saved_callback)
     handler_code = Generation.get_handler_content(source_files)
-    doc_md = generate_docs_lenient(api, handler_code, llm_ctx, broadcast, run_id)
+
+    {:ok, documentation} =
+      Generation.step_generate_docs(api, handler_code, llm_ctx, broadcast, run_id)
+
     broadcast.({:step_completed, %{step: :submitting}})
 
-    base = %{
-      code: handler_code,
-      test_code: Enum.map_join(final_test_files, "\n\n", & &1.content),
-      files: source_files,
-      test_files: final_test_files,
-      documentation_md: doc_md,
-      usage: Budget.get_accumulated_usage()
-    }
-
     {:ok,
-     mark_tests_outcome(base, tests_passed?, "Multi-file API #{summary_action} and validated")}
+     Map.merge(outcome, %{
+       code: handler_code,
+       test_code: Enum.map_join(test_files, "\n\n", & &1.content),
+       files: source_files,
+       test_files: test_files,
+       documentation_md: documentation,
+       usage: Budget.get_accumulated_usage()
+     })}
   end
 
-  # ── Multi-File Generation ────────────────────────────────────
+  defp passed_outcome, do: %{summary: "The API was updated and its tests pass"}
 
-  @spec run_multi_file_generation(Api.t(), String.t(), pipeline_opts()) :: pipeline_result()
-  def run_multi_file_generation(api, description, opts \\ []) do
-    run_multi_file_change(api, description, [], [], "generated", opts)
+  # A plain flag: the text of the failures is in the validation report
+  defp failed_outcome do
+    %{
+      summary: "Code generated; tests did not fully pass — review required",
+      partial: true,
+      tests_passed: false
+    }
   end
 
-  # ── Multi-File Edit ────────────────────────────────────────────
-
-  @spec run_multi_file_edit(Api.t(), String.t(), [file_entry()], [file_entry()], pipeline_opts()) ::
-          pipeline_result()
-  def run_multi_file_edit(api, instruction, current_files, current_test_files, opts \\ []) do
-    run_multi_file_change(api, instruction, current_files, current_test_files, "updated", opts)
-  end
-
-  defp run_multi_file_change(
-         api,
-         instruction,
-         current_files,
-         current_test_files,
-         summary_action,
-         opts
-       ) do
-    broadcast = opts[:broadcast_fn] || fn _ -> :ok end
-    run_id = opts[:run_id]
-    Budget.reset_counters()
-    max_calls = opts[:max_llm_calls] || @max_total_llm_calls
-    Process.put(:pipeline_max_llm_calls, max_calls)
-    Process.put(:pipeline_broadcast, broadcast)
-    Process.put(:token_callback, opts[:token_callback])
-    saved_callback = Process.get(:token_callback)
-    change_request = build_change_request(instruction, current_files, current_test_files)
-
-    result =
-      with {:ok, llm_ctx} <- resolve_llm_ctx(api, opts),
-           {:ok, manifest} <- step_plan_files(api, change_request, llm_ctx, broadcast, run_id),
-           :ok <- Budget.set_dynamic_budget(manifest, opts),
-           {:ok, handler_code} <-
-             Generation.step_generate_handler(
-               api,
-               change_request,
-               manifest,
-               llm_ctx,
-               broadcast,
-               run_id
-             ),
-           :ok <- Budget.save_partial(:handler, handler_code),
-           {:ok, helper_files} <-
-             Generation.step_generate_helpers(
-               api,
-               change_request,
-               handler_code,
-               manifest,
-               llm_ctx,
-               broadcast,
-               run_id
-             ),
-           source_files <- Generation.build_source_files(handler_code, helper_files),
-           :ok <- Budget.save_partial(:source_files, source_files),
-           # Disable streaming for validation/fix phases — fixes must not appear in editor.
-           :ok <- Budget.disable_streaming(),
-           {:ok, source_files} <-
-             Validation.step_validate_and_fix_files(
-               api,
-               source_files,
-               llm_ctx,
-               broadcast,
-               run_id
-             ),
-           :ok <- Budget.save_partial(:source_files, source_files),
-           # Re-enable streaming for test generation.
-           :ok <- Budget.restore_streaming(saved_callback),
-           {:ok, test_files} <-
-             Generation.step_generate_test_files(
-               api,
-               source_files,
-               llm_ctx,
-               broadcast,
-               run_id
-             ),
-           # Disable streaming for the test fix phase.
-           :ok <- Budget.disable_streaming() do
-        finalize_multi_file(
-          api,
-          source_files,
-          test_files,
-          summary_action,
-          llm_ctx,
-          broadcast,
-          run_id,
-          saved_callback
-        )
-      end
-
-    case result do
-      {:error, :budget_exhausted} -> Budget.build_partial_result()
-      other -> other
-    end
+  # The fixes must not appear in the editor as text that is being written
+  defp without_streaming(fun) do
+    callback = Process.get(:token_callback)
+    Budget.disable_streaming()
+    result = fun.()
+    Budget.restore_streaming(callback)
+    result
   end
 
   @spec build_change_request(String.t(), [file_entry()], [file_entry()]) :: String.t()
@@ -339,56 +206,6 @@ defmodule Blackboex.Agent.CodePipeline do
       ```
       """
     end)
-  end
-
-  @spec run_edit(Api.t(), String.t(), String.t(), String.t(), pipeline_opts()) ::
-          pipeline_result()
-  def run_edit(api, instruction, current_code, current_tests, opts \\ []) do
-    broadcast = opts[:broadcast_fn] || fn _ -> :ok end
-    run_id = opts[:run_id]
-    Budget.reset_counters()
-    max_calls = opts[:max_llm_calls] || @max_total_llm_calls
-    Process.put(:pipeline_max_llm_calls, max_calls)
-    Process.put(:pipeline_broadcast, broadcast)
-    Process.put(:token_callback, opts[:token_callback])
-
-    with {:ok, llm_ctx} <- resolve_llm_ctx(api, opts),
-         {:ok, code} <-
-           Generation.step_edit_code(
-             api,
-             instruction,
-             current_code,
-             current_tests,
-             llm_ctx,
-             broadcast,
-             run_id
-           ),
-         {:ok, code} <- Validation.step_validate_and_fix(api, code, llm_ctx, broadcast, run_id),
-         {:ok, test_code} <-
-           Generation.step_edit_tests(
-             api,
-             code,
-             instruction,
-             current_tests,
-             llm_ctx,
-             broadcast,
-             run_id
-           ),
-         {:ok, test_code} <-
-           Validation.step_run_and_fix_tests(api, code, test_code, llm_ctx, broadcast, run_id),
-         {:ok, doc_md} <-
-           Generation.step_generate_docs(api, code, llm_ctx, broadcast, run_id) do
-      broadcast.({:step_completed, %{step: :submitting}})
-
-      {:ok,
-       %{
-         code: code,
-         test_code: test_code,
-         documentation_md: doc_md,
-         summary: "Code updated and validated",
-         usage: Budget.get_accumulated_usage()
-       }}
-    end
   end
 
   # ── LLM context resolution ──────────────────────────────────────

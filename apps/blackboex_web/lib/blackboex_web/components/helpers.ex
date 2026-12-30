@@ -44,12 +44,6 @@ defmodule BlackboexWeb.Components.Helpers do
     end
   end
 
-  @doc "Translates the errors for a field from a keyword list of errors."
-  @spec translate_errors(keyword(), atom()) :: [String.t()]
-  def translate_errors(errors, field) when is_list(errors) do
-    for {^field, {msg, opts}} <- errors, do: translate_error({msg, opts})
-  end
-
   @doc "All the errors of a changeset in one line."
   @spec format_changeset_errors(Ecto.Changeset.t()) :: String.t()
   def format_changeset_errors(changeset) do
@@ -82,6 +76,10 @@ defmodule BlackboexWeb.Components.Helpers do
     BlackboexWeb.Endpoint.url() <>
       "/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}"
   end
+
+  @doc "The path that other systems call to use an API."
+  @spec api_path(map(), map(), map()) :: String.t()
+  def api_path(org, project, api), do: "/api/#{org.slug}/#{project.slug}/#{api.slug}"
 
   @doc "The page of the guide that explains the screen of a path."
   @spec guide_path(map(), String.t() | nil) :: String.t()

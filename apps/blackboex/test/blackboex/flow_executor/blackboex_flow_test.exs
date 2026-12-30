@@ -269,7 +269,7 @@ defmodule Blackboex.FlowExecutor.BlackboexFlowTest do
       assert :ok = BlackboexFlow.validate(flow)
     end
 
-    test "accepts start node without any schema (backward compatible)" do
+    test "accepts start node without any schema" do
       assert :ok = BlackboexFlow.validate(@valid_flow)
     end
 
@@ -348,7 +348,7 @@ defmodule Blackboex.FlowExecutor.BlackboexFlowTest do
       assert :ok = BlackboexFlow.validate(flow)
     end
 
-    test "accepts end node without response_schema (backward compatible)" do
+    test "accepts end node without response_schema" do
       assert :ok = BlackboexFlow.validate(@valid_flow)
     end
 

@@ -2,26 +2,23 @@ defmodule Blackboex.Agent.Pipeline.Generation do
   @moduledoc """
   Code generation step functions for the code pipeline.
 
-  Every step receives the LLM `{client, llm_opts}` context as an explicit
+  Each step receives the LLM `{client, llm_opts}` context as an explicit
   parameter so there is no global / process-dictionary state for the
   client.
   """
 
   require Logger
 
-  alias Blackboex.Agent.FixPrompts
   alias Blackboex.Agent.Pipeline.Budget
   alias Blackboex.Agent.Pipeline.CodeParser
   alias Blackboex.Apis.Api
   alias Blackboex.CodeGen.DiffEngine
   alias Blackboex.CodeGen.UserCode
   alias Blackboex.Docs.DocGenerator
-  alias Blackboex.LLM.EditPrompts
-  alias Blackboex.LLM.PromptFragments
+  alias Blackboex.LLM.PromptParsers
   alias Blackboex.LLM.Prompts
   alias Blackboex.LLM.PromptSanitizer
   alias Blackboex.Testing.TestGenerator
-  alias Blackboex.Testing.TestPrompts
 
   @type broadcast_fn :: (term() -> :ok)
   @type file_entry :: %{
@@ -32,186 +29,6 @@ defmodule Blackboex.Agent.Pipeline.Generation do
   @type llm_ctx :: Budget.llm_ctx()
   @llm_user_error "LLM request failed. Please try again."
   @max_prompt_content_chars 30_000
-  @max_user_message_chars 10_000
-
-  # ── Step 1: Generate Code ──────────────────────────────────────
-
-  @spec step_generate_code(
-          Api.t(),
-          String.t(),
-          llm_ctx(),
-          broadcast_fn(),
-          String.t() | nil
-        ) :: {:ok, String.t()} | {:error, String.t()}
-  def step_generate_code(api, description, llm_ctx, broadcast, run_id) do
-    broadcast.({:step_started, %{step: :generating_code}})
-    Budget.touch_run(run_id)
-
-    template_type = Budget.template_atom(api.template_type)
-    system = Prompts.generation_system_prompt(template_type)
-    safe_description = PromptSanitizer.sanitize(description, max_chars: @max_user_message_chars)
-
-    case Budget.guarded_llm_call(llm_ctx, safe_description, system) do
-      {:ok, content} ->
-        code = CodeParser.extract_code(content)
-
-        Budget.log_step(
-          "generate",
-          :pass,
-          "Generated #{String.length(code)} chars of handler code"
-        )
-
-        broadcast.({:step_completed, %{step: :generating_code, code: code}})
-        {:ok, code}
-
-      {:error, reason} ->
-        Budget.log_step("generate", :fail, reason)
-        error = user_facing_error(reason)
-        broadcast.({:step_failed, %{step: :generating_code, error: error}})
-        {:error, error}
-    end
-  end
-
-  # ── Step 1b: Edit Code ─────────────────────────────────────────
-
-  @spec step_edit_code(
-          Api.t(),
-          String.t(),
-          String.t(),
-          String.t(),
-          llm_ctx(),
-          broadcast_fn(),
-          String.t() | nil
-        ) ::
-          {:ok, String.t()} | {:error, String.t()}
-  def step_edit_code(_api, instruction, current_code, _current_tests, llm_ctx, broadcast, run_id) do
-    broadcast.({:step_started, %{step: :generating_code}})
-    Budget.touch_run(run_id)
-
-    system = EditPrompts.system_prompt()
-    prompt = EditPrompts.build_edit_prompt(current_code, instruction, [])
-
-    case Budget.guarded_llm_call(llm_ctx, prompt, system) do
-      {:ok, content} ->
-        code = CodeParser.apply_edits_or_extract(current_code, content)
-        Budget.log_step("edit_code", :pass, "Applied edit: #{String.slice(instruction, 0, 100)}")
-        broadcast.({:step_completed, %{step: :generating_code, code: code}})
-        {:ok, code}
-
-      {:error, reason} ->
-        Budget.log_step("edit_code", :fail, reason)
-        error = user_facing_error(reason)
-        broadcast.({:step_failed, %{step: :generating_code, error: error}})
-        {:error, error}
-    end
-  end
-
-  # ── Step 5b: Edit Tests (diff-based) ────────────────────────────
-
-  @spec step_edit_tests(
-          Api.t(),
-          String.t(),
-          String.t(),
-          String.t(),
-          llm_ctx(),
-          broadcast_fn(),
-          String.t() | nil
-        ) ::
-          {:ok, String.t()} | {:error, String.t()}
-  def step_edit_tests(api, code, instruction, current_tests, llm_ctx, broadcast, run_id) do
-    if String.trim(current_tests) == "" do
-      step_generate_tests(api, code, llm_ctx, broadcast, run_id)
-    else
-      broadcast.({:step_started, %{step: :generating_tests}})
-      Budget.touch_run(run_id)
-
-      safe_instruction = PromptSanitizer.sanitize(instruction, max_chars: @max_user_message_chars)
-      safe_code = PromptSanitizer.sanitize(code, max_chars: @max_prompt_content_chars)
-
-      safe_current_tests =
-        PromptSanitizer.sanitize(current_tests, max_chars: @max_prompt_content_chars)
-
-      system = TestPrompts.edit_system_prompt()
-
-      prompt = """
-      ## Edit Instruction
-      #{PromptFragments.untrusted_data_wrapper(safe_instruction, "user edit instruction")}
-
-      ## Current Handler Code
-      ```elixir
-      #{safe_code}
-      ```
-
-      ## Current Test Code
-      ```elixir
-      #{safe_current_tests}
-      ```
-
-      Return ONLY SEARCH/REPLACE blocks for the test changes needed.
-      """
-
-      case Budget.guarded_llm_call(llm_ctx, prompt, system) do
-        {:ok, content} ->
-          apply_test_edits_or_skip(content, current_tests, broadcast)
-
-        {:error, reason} ->
-          Budget.log_step("edit_tests", :fail, reason)
-          # Fallback to full test generation
-          step_generate_tests(api, code, llm_ctx, broadcast, run_id)
-      end
-    end
-  end
-
-  @spec apply_test_edits_or_skip(String.t(), String.t(), broadcast_fn()) ::
-          {:ok, String.t()}
-  defp apply_test_edits_or_skip(content, current_tests, broadcast) do
-    if String.contains?(content, "NO CHANGES NEEDED") do
-      Budget.log_step("edit_tests", :pass, "No test changes needed")
-      broadcast.({:step_completed, %{step: :generating_tests, test_code: current_tests}})
-      {:ok, current_tests}
-    else
-      test_code = CodeParser.apply_edits_or_extract(current_tests, content)
-      Budget.log_step("edit_tests", :pass, "Tests updated via diff")
-      broadcast.({:step_completed, %{step: :generating_tests, test_code: test_code}})
-      {:ok, test_code}
-    end
-  end
-
-  # ── Step 5: Generate Tests ─────────────────────────────────────
-
-  @spec step_generate_tests(
-          Api.t(),
-          String.t(),
-          llm_ctx(),
-          broadcast_fn(),
-          String.t() | nil
-        ) :: {:ok, String.t()} | {:error, String.t()}
-  def step_generate_tests(api, code, {client, llm_opts}, broadcast, run_id) do
-    broadcast.({:step_started, %{step: :generating_tests}})
-    Budget.touch_run(run_id)
-
-    tc = Process.get(:token_callback)
-
-    gen_opts =
-      [client: client] ++
-        llm_opts ++
-        if(tc, do: [token_callback: tc], else: [])
-
-    case TestGenerator.generate_tests_for_code(code, api.template_type || "computation", gen_opts) do
-      {:ok, %{code: test_code} = result} ->
-        Budget.accumulate_usage(result[:usage])
-        broadcast.({:step_completed, %{step: :generating_tests, test_code: test_code}})
-        {:ok, test_code}
-
-      {:error, reason} ->
-        error = "Test generation failed. Please try again."
-        Budget.log_step("generate_tests", :fail, user_facing_error(reason))
-        broadcast.({:step_failed, %{step: :generating_tests, error: error}})
-        {:error, error}
-    end
-  end
-
-  # ── Step 7: Generate Documentation ────────────────────────────
 
   @spec step_generate_docs(
           Api.t(),
@@ -219,7 +36,7 @@ defmodule Blackboex.Agent.Pipeline.Generation do
           llm_ctx(),
           broadcast_fn(),
           String.t() | nil
-        ) :: {:ok, String.t()} | {:error, String.t()}
+        ) :: {:ok, String.t()}
   def step_generate_docs(api, code, {client, llm_opts}, broadcast, run_id) do
     broadcast.({:step_started, %{step: :generating_docs}})
     Budget.touch_run(run_id)
@@ -248,8 +65,6 @@ defmodule Blackboex.Agent.Pipeline.Generation do
         {:ok, ""}
     end
   end
-
-  # ── Multi-File Steps ─────────────────────────────────────────
 
   @spec step_generate_handler(
           Api.t(),
@@ -286,9 +101,7 @@ defmodule Blackboex.Agent.Pipeline.Generation do
 
       {:error, reason} ->
         Budget.log_step("generate_handler", :fail, inspect(reason))
-        error = user_facing_error(reason)
-        broadcast.({:step_failed, %{step: :generating_code, error: error}})
-        {:error, error}
+        failed(:generating_code, reason, broadcast)
     end
   end
 
@@ -301,20 +114,6 @@ defmodule Blackboex.Agent.Pipeline.Generation do
           broadcast_fn(),
           String.t() | nil
         ) :: {:ok, [file_entry()]} | {:error, String.t() | atom()}
-  def step_generate_helpers(
-        _api,
-        _description,
-        _handler_code,
-        manifest,
-        _llm_ctx,
-        broadcast,
-        _run_id
-      )
-      when length(manifest) <= 1 do
-    broadcast.({:step_completed, %{step: :generating_helpers}})
-    {:ok, []}
-  end
-
   def step_generate_helpers(_api, description, handler_code, manifest, llm_ctx, broadcast, run_id) do
     helper_manifests = Enum.filter(manifest, &(&1["role"] == "helper"))
     generated_so_far = [%{"path" => "/src/handler.ex", "content" => handler_code}]
@@ -414,9 +213,7 @@ defmodule Blackboex.Agent.Pipeline.Generation do
 
       {:error, reason} ->
         Budget.log_step("generate_helper", :fail, "#{path}: #{inspect(reason)}")
-        error = user_facing_error(reason)
-        broadcast.({:step_failed, %{step: :generating_helpers, error: error}})
-        {:error, error}
+        failed(:generating_helpers, reason, broadcast)
     end
   end
 
@@ -476,36 +273,14 @@ defmodule Blackboex.Agent.Pipeline.Generation do
     end
   end
 
-  @spec step_edit_files(
-          Api.t(),
-          String.t(),
-          [file_entry()],
-          llm_ctx(),
-          broadcast_fn(),
-          String.t() | nil
-        ) :: {:ok, [file_entry()]} | {:error, String.t() | atom()}
-  def step_edit_files(_api, instruction, current_files, llm_ctx, broadcast, run_id) do
-    broadcast.({:step_started, %{step: :generating_code}})
-    Budget.touch_run(run_id)
-
-    system = EditPrompts.system_prompt()
-
-    prompt = Prompts.multi_file_edit_prompt(current_files, instruction)
-
-    case Budget.guarded_llm_call(llm_ctx, prompt, system) do
-      {:ok, content} ->
-        edited_files = apply_path_annotated_edits(current_files, content)
-        Budget.log_step("edit_files", :pass, "Applied edit: #{String.slice(instruction, 0, 100)}")
-        broadcast.({:step_completed, %{step: :generating_code}})
-        {:ok, edited_files}
-
-      {:error, reason} ->
-        Budget.log_step("edit_files", :fail, inspect(reason))
-        error = user_facing_error(reason)
-        broadcast.({:step_failed, %{step: :generating_code, error: error}})
-        {:error, error}
-    end
+  # `:budget_exhausted` goes up as it is: the pipeline answers it with what is ready
+  defp failed(step, reason, broadcast) do
+    error = user_facing_error(reason)
+    broadcast.({:step_failed, %{step: step, error: error}})
+    {:error, if(reason == :budget_exhausted, do: reason, else: error)}
   end
+
+  defp user_facing_error(:budget_exhausted), do: "The limit of LLM calls of this run ended."
 
   defp user_facing_error(reason) when is_binary(reason) do
     if technical_error_string?(reason), do: @llm_user_error, else: reason
@@ -600,7 +375,7 @@ defmodule Blackboex.Agent.Pipeline.Generation do
   defp parse_path_parts([_pre, path_line, block_content | rest], acc) do
     # path_line is the full match "<<<< /src/handler.ex\n" — extract just the path
     path = extract_path_from_marker(path_line)
-    blocks = FixPrompts.parse_search_replace_blocks(block_content)
+    blocks = PromptParsers.parse_search_replace_blocks(block_content)
     existing = Map.get(acc, path, [])
     parse_path_parts(rest, Map.put(acc, path, existing ++ blocks))
   end

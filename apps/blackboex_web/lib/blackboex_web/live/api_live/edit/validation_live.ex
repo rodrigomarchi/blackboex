@@ -6,7 +6,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ValidationLive do
   import BlackboexWeb.ApiLive.Edit.EditorShell
   import BlackboexWeb.Components.Editor.ValidationDashboard
 
-  alias BlackboexWeb.ApiLive.Edit.Helpers, as: EditHelpers
   alias BlackboexWeb.ApiLive.Edit.Shared
 
   @command_palette_events ~w(toggle_command_palette toggle_chat close_panels command_palette_search
@@ -26,7 +25,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ValidationLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <.editor_shell {shared_shell_assigns(assigns)} active_tab="validation">
+    <.editor_shell {Shared.shell_assigns(assigns)} active_tab="validation">
       <.editor_tab_panel padding="sm" spacing="none">
         <.validation_dashboard
           report={@validation_report}
@@ -45,20 +44,4 @@ defmodule BlackboexWeb.ApiLive.Edit.ValidationLive do
   end
 
   # ── Private Helpers ───────────────────────────────────────────────────
-
-  defp shared_shell_assigns(assigns) do
-    assigns
-    |> Map.take([
-      :api,
-      :versions,
-      :selected_version,
-      :generation_status,
-      :validation_report,
-      :test_summary,
-      :command_palette_open,
-      :command_palette_query,
-      :command_palette_selected
-    ])
-    |> Map.put(:tab_paths, EditHelpers.edit_tab_paths(assigns))
-  end
 end

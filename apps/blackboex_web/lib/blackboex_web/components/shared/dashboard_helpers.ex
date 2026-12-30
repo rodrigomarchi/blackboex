@@ -6,13 +6,6 @@ defmodule BlackboexWeb.Components.Shared.DashboardHelpers do
   token, duration, and period formatting without duplicating the logic.
   """
 
-  @doc "Human-readable period label for the given period key."
-  @spec period_label(String.t()) :: String.t()
-  def period_label("24h"), do: "today"
-  def period_label("7d"), do: "7d"
-  def period_label("30d"), do: "30d"
-  def period_label(_), do: ""
-
   @doc "Format an integer or float as a comma-separated number string."
   @spec format_number(number() | nil) :: String.t()
   def format_number(nil), do: "0"

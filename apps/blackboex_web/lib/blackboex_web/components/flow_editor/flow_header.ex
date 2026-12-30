@@ -13,6 +13,7 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
   attr :saving, :boolean, default: false
   attr :saved, :boolean, default: false
   attr :chat_open, :boolean, default: false
+  attr :guide_path, :string, default: nil
 
   @spec flow_header(map()) :: Phoenix.LiveView.Rendered.t()
   def flow_header(assigns) do
@@ -122,6 +123,17 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
           icon="hero-code-bracket"
           icon_class="text-accent-violet"
         />
+        <.button
+          :if={@guide_path}
+          variant="outline"
+          size="sm"
+          href={@guide_path}
+          title="Guide"
+          data-testid="guide-link"
+        >
+          <.icon name="hero-book-open" class="size-4 text-accent-blue" />
+          <span class="sr-only">Guide</span>
+        </.button>
         <.button
           variant="primary"
           size="sm"

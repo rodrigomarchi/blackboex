@@ -98,4 +98,4 @@ Query builders only — no `Repo` calls, no side effects.
 - Every new project gets the creating user as `:admin` — there is always at least one admin member
 - Every new organization starts with exactly one managed sample project named `"Examples"`.
 - `Blackboex.Samples.Manifest` is the only source of truth for examples/templates; never duplicate sample catalogues in seeds or UI.
-- Sample sync overwrites records with `sample_uuid` and leaves user-created records without `sample_uuid` untouched.
+- Sample sync updates records with `sample_uuid`, except the examples that a person changed. It never touches records without it.

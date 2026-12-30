@@ -37,6 +37,9 @@ defmodule BlackboexWeb.PageLive.Edit do
          |> put_flash(:error, "Page not found")
          |> push_navigate(to: project_path(socket.assigns.current_scope, "/pages"))}
 
+      %{sample_uuid: uuid} = page when uuid != nil ->
+        {:ok, push_navigate(socket, to: project_path(scope, page_path(page)))}
+
       page ->
         active_run_id = AgentChat.follow(socket, :page, page.id)
         pending_proposal = AgentChat.pending_review(page)

@@ -19,30 +19,38 @@ defmodule Blackboex.Interfaces.Starters do
   @spec all(String.t()) :: [map()]
   def all(kind), do: @modules[kind].all()
 
-  @spec create(Project.t(), User.t(), String.t(), String.t()) ::
+  @doc "`flow_attrs` are more attributes of its flow, such as the identity of a sample."
+  @spec create(Project.t(), User.t() | nil, String.t(), String.t(), map()) ::
           {:ok, Interface.t()} | {:error, term()}
-  def create(%Project{} = project, %User{} = user, kind, id) do
+  def create(%Project{} = project, user, kind, id, flow_attrs) do
     case Enum.find(all(kind), &(&1.id == id)) do
       nil ->
         {:error, :not_found}
 
       starter ->
         plan = @modules[kind].plan(starter)
-        Repo.transact(fn -> create_all(starter, plan, project, user, kind) end)
+
+        flow_attrs =
+          Map.merge(flow_attrs, %{
+            name: starter.name,
+            description: starter.description,
+            user_id: user && user.id
+          })
+
+        Repo.transact(fn -> create_all(plan, project, kind, flow_attrs) end)
     end
   end
 
-  defp create_all(starter, plan, project, user, kind) do
+  defp create_all(plan, project, kind, flow_attrs) do
     with {:ok, table} <- create_table(plan, project),
          {:ok, flow} <-
-           Flows.create_flow(%{
-             name: starter.name,
-             description: starter.description,
+           flow_attrs
+           |> Map.merge(%{
              definition: plan.definition.(table),
              organization_id: project.organization_id,
-             project_id: project.id,
-             user_id: user.id
-           }),
+             project_id: project.id
+           })
+           |> Flows.create_flow(),
          do: Interfaces.create(flow, kind, plan.page)
   end
 

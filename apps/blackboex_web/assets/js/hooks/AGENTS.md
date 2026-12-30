@@ -382,6 +382,22 @@ Hooks in this project are split by responsibility:
 
 ---
 
+### `MarkdownDiagrams` (`hooks/markdown_diagrams.js`)
+
+**Purpose:** Draws the `mermaid` blocks of a rendered Markdown document. A block that cannot be drawn stays as text.
+
+**Registered in:** `assets/js/app.js`, loaded only when a page uses it
+
+**Logic libs:** `lib/tiptap/code_block_lang.js` (`enqueueRender`, `fitSvg`)
+
+**Tests:** `test/hooks/markdown_diagrams.test.js`
+
+**Used by:** `<.document>` in `components/shared/markdown.ex`, with `phx-update="ignore"`
+
+**Lifecycle:** `mounted`
+
+---
+
 ## Adding a New Hook
 
 1. **Create** `assets/js/hooks/my_hook.js` exporting a plain object with `mounted()` and any other lifecycle methods needed.

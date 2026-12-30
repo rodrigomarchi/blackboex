@@ -33,6 +33,7 @@ defmodule Blackboex.Samples.Flow do
     Blackboex.Samples.FlowTemplates.SlaMonitor,
     Blackboex.Samples.FlowTemplates.AsyncJobPoller,
     Blackboex.Samples.FlowTemplates.GithubCiResponder,
+    Blackboex.Samples.FlowTemplates.FailureAlert,
     Blackboex.Samples.FlowTemplates.SubFlowOrchestrator
   ]
 

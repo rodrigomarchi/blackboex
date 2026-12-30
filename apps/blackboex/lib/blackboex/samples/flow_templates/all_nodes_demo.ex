@@ -2,7 +2,7 @@ defmodule Blackboex.Samples.FlowTemplates.AllNodesDemo do
   @moduledoc """
   All Nodes Demo template.
 
-  An 11-node flow that exercises all 9 node types available in the flow executor:
+  An 11-node flow with the node types that need no person, AI provider or table:
   start, elixir_code, condition, end, http_request, delay, sub_flow, for_each, webhook_wait.
 
   ## Flow graph
@@ -33,7 +33,7 @@ defmodule Blackboex.Samples.FlowTemplates.AllNodesDemo do
       id: "all_nodes_demo",
       name: "All Nodes Demo",
       description:
-        "An 11-node flow exercising all 9 node types: start, elixir_code, condition, end, http_request, delay, sub_flow, for_each, webhook_wait",
+        "Code, a condition, an HTTP request, a delay, a list, a sub-flow and an event, all in one flow",
       category: "Getting Started",
       icon: "hero-squares-2x2",
       definition: definition()

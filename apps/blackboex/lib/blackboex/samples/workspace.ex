@@ -1,6 +1,9 @@
 defmodule Blackboex.Samples.Workspace do
   @moduledoc """
   Creates and updates the project of samples that each organization gets.
+
+  A sync brings the samples of this version. What a person changed since the last one stays as it
+  is, except the pages of the guide: they are the documentation, and always follow the product.
   """
 
   import Ecto.Query, warn: false
@@ -9,13 +12,18 @@ defmodule Blackboex.Samples.Workspace do
   alias Blackboex.Apis.{Api, Files}
   alias Blackboex.Flows
   alias Blackboex.Flows.Flow
-  alias Blackboex.Pages
+  alias Blackboex.Interfaces
+  alias Blackboex.Organizations.Membership
   alias Blackboex.Pages.Page
   alias Blackboex.Playgrounds
   alias Blackboex.Playgrounds.Playground
   alias Blackboex.Projects.{Project, ProjectMembership}
   alias Blackboex.Repo
+  alias Blackboex.Samples.Activity
+  alias Blackboex.Samples.Guide
   alias Blackboex.Samples.Manifest
+
+  require Logger
 
   @sample_project_name "Examples"
 
@@ -23,6 +31,8 @@ defmodule Blackboex.Samples.Workspace do
           project: Project.t(),
           apis: non_neg_integer(),
           flows: non_neg_integer(),
+          forms: non_neg_integer(),
+          chats: non_neg_integer(),
           pages: non_neg_integer(),
           playgrounds: non_neg_integer()
         }
@@ -73,10 +83,37 @@ defmodule Blackboex.Samples.Workspace do
     end)
   end
 
+  @doc """
+  Updates the workspaces that have the samples of another version. A problem in one of them does
+  not stop the others.
+  """
+  @spec sync_outdated() :: :ok
+  def sync_outdated do
+    version = Manifest.version()
+
+    []
+    |> sample_workspace_query()
+    |> where([p], is_nil(p.sample_manifest_version) or p.sample_manifest_version != ^version)
+    |> Repo.all()
+    |> Enum.each(&sync_one/1)
+  end
+
+  defp sync_one(project) do
+    {:ok, _result} = sync_workspace(project)
+  rescue
+    error ->
+      Logger.error(
+        "Could not update the samples of project #{project.id}: " <>
+          Exception.format(:error, error, __STACKTRACE__)
+      )
+  end
+
   @spec dry_run(keyword()) :: %{
           projects: non_neg_integer(),
           apis: non_neg_integer(),
           flows: non_neg_integer(),
+          forms: non_neg_integer(),
+          chats: non_neg_integer(),
           pages: non_neg_integer(),
           playgrounds: non_neg_integer()
         }
@@ -87,6 +124,8 @@ defmodule Blackboex.Samples.Workspace do
       projects: projects,
       apis: projects * length(Manifest.list_by_kind(:api)),
       flows: projects * length(Manifest.list_by_kind(:flow)),
+      forms: projects * length(Manifest.list_by_kind(:form)),
+      chats: projects * length(Manifest.list_by_kind(:chat)),
       pages: projects * length(Manifest.list_by_kind(:page)),
       playgrounds: projects * length(Manifest.list_by_kind(:playground))
     }
@@ -132,32 +171,69 @@ defmodule Blackboex.Samples.Workspace do
   defp sync_project!(project, user) do
     user = user || sample_actor(project)
     purge_obsolete_samples!(project)
+    known = flow_uuids(project)
 
-    flow_by_uuid = upsert_flows!(project, user)
+    flows = upsert_all(:flow, &upsert_flow!(project, user, &1))
 
-    result = %{
+    records =
+      flows
+      |> Map.merge(upsert_all(:form, &upsert_interface!(project, user, &1)))
+      |> Map.merge(upsert_all(:chat, &upsert_interface!(project, user, &1)))
+      |> Map.merge(upsert_all(:api, &upsert_api!(project, user, &1)))
+      |> Map.merge(upsert_all(:playground, &upsert_playground!(project, user, &1, flows)))
+
+    new =
+      for sample <- Manifest.list(),
+          sample.kind in [:flow, :form, :chat] and sample.sample_uuid not in known,
+          do: {sample.kind, sample.id}
+
+    Activity.start!(user, records, new)
+    pages = Guide.write!(project, user, records)
+    counts = Enum.frequencies_by(records, fn {{kind, _id}, _record} -> kind end)
+
+    # The last thing: whatever changes after this moment was changed by a person
+    %{
       project: mark_synced!(project),
-      apis: upsert_apis!(project, user),
-      flows: map_size(flow_by_uuid),
-      pages: upsert_pages!(project, user),
-      playgrounds: upsert_playgrounds!(project, user, flow_by_uuid)
+      apis: Map.get(counts, :api, 0),
+      flows: Map.get(counts, :flow, 0),
+      forms: Map.get(counts, :form, 0),
+      chats: Map.get(counts, :chat, 0),
+      pages: pages,
+      playgrounds: Map.get(counts, :playground, 0)
     }
-
-    result
   end
 
-  defp sample_actor(project) do
-    from(pm in ProjectMembership,
-      where: pm.project_id == ^project.id,
-      order_by: [asc: pm.inserted_at],
-      preload: [:user],
-      limit: 1
+  defp flow_uuids(project) do
+    from(f in Flow,
+      where: f.project_id == ^project.id and not is_nil(f.sample_uuid),
+      select: f.sample_uuid
     )
+    |> Repo.all()
+  end
+
+  defp upsert_all(kind, fun),
+    do:
+      for(sample <- Manifest.list_by_kind(kind), into: %{}, do: {{kind, sample.id}, fun.(sample)})
+
+  defp changed_by_person?(_record, %{sample_synced_at: nil}), do: false
+
+  defp changed_by_person?(%{updated_at: updated_at}, %{sample_synced_at: synced_at}),
+    do: DateTime.after?(updated_at, synced_at)
+
+  # The first member of the project, or of the organization when the project has none
+  defp sample_actor(project) do
+    member = from(m in ProjectMembership, where: m.project_id == ^project.id)
+    owner = from(m in Membership, where: m.organization_id == ^project.organization_id)
+    first_user(member) || first_user(owner)
+  end
+
+  defp first_user(memberships) do
+    memberships
+    |> order_by([m], asc: m.inserted_at)
+    |> limit(1)
+    |> preload(:user)
     |> Repo.one()
-    |> case do
-      %{user: user} -> user
-      nil -> nil
-    end
+    |> then(&(&1 && &1.user))
   end
 
   defp mark_synced!(project) do
@@ -171,31 +247,42 @@ defmodule Blackboex.Samples.Workspace do
   end
 
   defp purge_obsolete_samples!(project) do
-    purge_obsolete!(Api, project.id, Manifest.list_by_kind(:api))
-    purge_obsolete!(Flow, project.id, Manifest.list_by_kind(:flow))
-    purge_obsolete!(Page, project.id, Manifest.list_by_kind(:page))
-    purge_obsolete!(Playground, project.id, Manifest.list_by_kind(:playground))
+    purge_obsolete!(Api, project, [:api])
+    # The flow of a form or a chat has the identity of the sample, and goes with it
+    purge_obsolete!(Flow, project, [:flow, :form, :chat])
+    purge_obsolete!(Page, project, [:page])
+    purge_obsolete!(Playground, project, [:playground])
   end
 
-  defp purge_obsolete!(schema, project_id, samples) do
-    current = Enum.map(samples, & &1.sample_uuid)
+  defp purge_obsolete!(schema, project, kinds) do
+    current = for kind <- kinds, sample <- Manifest.list_by_kind(kind), do: sample.sample_uuid
 
     from(r in schema,
-      where: r.project_id == ^project_id,
+      where: r.project_id == ^project.id,
       where: not is_nil(r.sample_uuid),
       where: r.sample_uuid not in ^current
     )
     |> Repo.delete_all()
   end
 
-  defp upsert_apis!(project, user) do
-    Manifest.list_by_kind(:api)
-    |> Enum.each(&upsert_api!(project, user, &1))
-    |> then(fn _ -> length(Manifest.list_by_kind(:api)) end)
+  defp upsert_api!(project, user, sample) do
+    case Repo.get_by(Api, project_id: project.id, sample_uuid: sample.sample_uuid) do
+      nil ->
+        {:ok, api} = Apis.create_api(api_attrs(project, user, sample))
+        write_files!(api, sample.files)
+
+      api ->
+        if Enum.any?([api | Apis.list_files(api.id)], &changed_by_person?(&1, project)) do
+          api
+        else
+          {:ok, api} = Apis.update_api(api, api_attrs(project, user, sample))
+          write_files!(api, sample.files)
+        end
+    end
   end
 
-  defp upsert_api!(project, user, sample) do
-    attrs = %{
+  defp api_attrs(project, user, sample) do
+    %{
       name: sample.name,
       description: sample.description,
       organization_id: project.organization_id,
@@ -212,20 +299,9 @@ defmodule Blackboex.Samples.Workspace do
       example_response: sample.example_response,
       validation_report: sample.validation_report
     }
+  end
 
-    api =
-      case Repo.get_by(Api, project_id: project.id, sample_uuid: sample.sample_uuid) do
-        nil ->
-          {:ok, api} = Apis.create_api(attrs)
-          api
-
-        %Api{} = existing ->
-          {:ok, api} = Apis.update_api(existing, attrs)
-          api
-      end
-
-    files = sample.files
-
+  defp write_files!(api, files) do
     {:ok, _} =
       Files.upsert_files(
         api,
@@ -243,15 +319,6 @@ defmodule Blackboex.Samples.Workspace do
     api
   end
 
-  defp upsert_flows!(project, user) do
-    Manifest.list_by_kind(:flow)
-    |> Enum.map(fn sample ->
-      flow = upsert_flow!(project, user, sample)
-      {sample.sample_uuid, flow}
-    end)
-    |> Map.new()
-  end
-
   defp upsert_flow!(project, user, sample) do
     attrs = %{
       name: sample.name,
@@ -264,83 +331,57 @@ defmodule Blackboex.Samples.Workspace do
       sample_manifest_version: Manifest.version()
     }
 
-    flow =
-      case Repo.get_by(Flow, project_id: project.id, sample_uuid: sample.sample_uuid) do
-        nil ->
-          {:ok, flow} = Flows.create_flow(attrs)
-          flow
+    case Repo.get_by(Flow, project_id: project.id, sample_uuid: sample.sample_uuid) do
+      nil ->
+        {:ok, flow} = Flows.create_flow(attrs)
+        activate(flow)
 
-        %Flow{} = existing ->
-          attrs = Map.put(attrs, :status, existing.status)
-          {:ok, flow} = Flows.update_flow(existing, attrs, %{origin: "sample"})
+      flow ->
+        if changed_by_person?(flow, project) do
           flow
-      end
+        else
+          {:ok, flow} =
+            Flows.update_flow(flow, Map.put(attrs, :status, flow.status), %{origin: "sample"})
 
+          activate(flow)
+        end
+    end
+  end
+
+  defp activate(flow) do
     case Flows.activate_flow(flow) do
       {:ok, active} -> active
       {:error, _reason} -> flow
     end
   end
 
-  defp upsert_pages!(project, user) do
-    page_samples = Manifest.list_by_kind(:page)
+  # Its flow has the identity of the sample. What is there stays: people try it and change it
+  defp upsert_interface!(project, user, %{kind: kind} = sample) do
+    kind = to_string(kind)
 
-    pages_by_uuid =
-      page_samples
-      |> Enum.map(fn sample ->
-        page = upsert_page!(project, user, sample, nil)
-        {sample.sample_uuid, page}
-      end)
-      |> Map.new()
-
-    Enum.each(page_samples, fn sample ->
-      parent_id =
-        sample
-        |> Map.get(:parent_sample_uuid)
-        |> then(fn uuid -> uuid && pages_by_uuid[uuid].id end)
-
-      upsert_page!(project, user, sample, parent_id)
-    end)
-
-    length(page_samples)
-  end
-
-  defp upsert_page!(project, user, sample, parent_id) do
-    attrs = %{
-      title: sample.title || sample.name,
-      content: sample.content,
-      status: sample.status || "published",
-      position: sample.position || 0,
-      parent_id: parent_id,
-      organization_id: project.organization_id,
-      project_id: project.id,
-      user_id: user && user.id,
-      sample_uuid: sample.sample_uuid,
-      sample_manifest_version: Manifest.version()
-    }
-
-    case Repo.get_by(Page, project_id: project.id, sample_uuid: sample.sample_uuid) do
+    case Repo.get_by(Flow, project_id: project.id, sample_uuid: sample.sample_uuid) do
       nil ->
-        {:ok, page} = Pages.create_page(attrs)
-        page
+        identity = %{
+          sample_uuid: sample.sample_uuid,
+          sample_manifest_version: Manifest.version()
+        }
 
-      %Page{} = existing ->
-        {:ok, page} = Pages.update_page(existing, attrs)
-        page
+        {:ok, interface} =
+          Interfaces.create_from_starter(project, user, kind, sample.id, identity)
+
+        interface
+
+      flow ->
+        {:ok, interface} = Interfaces.create(flow, kind)
+        interface
     end
   end
 
-  defp upsert_playgrounds!(project, user, flow_by_uuid) do
-    Manifest.list_by_kind(:playground)
-    |> Enum.each(&upsert_playground!(project, user, &1, flow_by_uuid))
-    |> then(fn _ -> length(Manifest.list_by_kind(:playground)) end)
-  end
-
-  defp upsert_playground!(project, user, sample, flow_by_uuid) do
+  defp upsert_playground!(project, user, sample, flows) do
     attrs = %{
       name: sample.name,
       description: sample.description,
-      code: render_playground_code(sample.code, flow_by_uuid),
+      code: render_playground_code(sample.code, flows),
       organization_id: project.organization_id,
       project_id: project.id,
       user_id: user && user.id,
@@ -353,13 +394,19 @@ defmodule Blackboex.Samples.Workspace do
         {:ok, playground} = Playgrounds.create_playground(attrs)
         playground
 
-      %Playground{} = existing ->
-        {:ok, playground} = Playgrounds.update_playground(existing, attrs)
-        playground
+      playground ->
+        if changed_by_person?(playground, project) do
+          playground
+        else
+          {:ok, playground} = Playgrounds.update_playground(playground, attrs)
+          playground
+        end
     end
   end
 
-  defp render_playground_code(code, flow_by_uuid) do
+  defp render_playground_code(code, flows) do
+    flow_by_uuid = Map.new(flows, fn {_key, flow} -> {flow.sample_uuid, flow} end)
+
     Regex.replace(
       ~r/\{\{flow:([0-9a-f-]+):(org_id|project_id|flow_slug)\}\}/,
       code,

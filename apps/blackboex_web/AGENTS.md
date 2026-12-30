@@ -39,6 +39,7 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 - `/`, `/settings` → `OrgSettingsLive` dashboard; `/settings/{apis,flows,llm,general}` → its other tabs
 - `/members` → `OrgMemberLive.Index`
 - `/projects`, `/projects/new` → `ProjectLive.Index`, `ProjectLive.New`
+- `GET /guide?screen=/tables` → `GuideController`: the page of the guide that explains a screen
 
 ### Project (`live_session :project_scoped`, prefix `/orgs/:org_slug/projects/:project_slug`)
 - `/`, `/settings` → `ProjectSettingsLive` dashboard; `/settings/{apis,flows,llm,general}` → its other tabs
@@ -48,6 +49,7 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 - `/forms`, `/forms/new`, `/chats`, `/chats/new` → `InterfaceLive.Index`; `/forms/:id`, `/chats/:id` → `InterfaceLive.Edit`; `/forms/:id/answers` → `InterfaceLive.Answers`; `/chats/:id/conversations` → `InterfaceLive.Conversations`
 - `/tables` → `TableLive.Index`; `/tables/new?from=`, `/tables/:id/columns` → `TableLive.Edit`; `/tables/:id` → `TableLive.Show`; `GET /tables/:id/export` → `TableController`
 - `/pages`, `/playgrounds` → `PageLive.Index`, `PlaygroundLive.Index` (redirect to an editor)
+- `/pages/:page_slug` → `PageLive.Show`: a page of the guide, to read. Other pages go to the editor
 - `/api-keys`, `/api-keys/:id` → `ProjectLive.ApiKeys`, `ProjectLive.ApiKeyShow`
 - `/env-vars`, `/integrations`, `/members` → `ProjectLive.EnvVars`, `ProjectLive.LlmIntegrations`, `ProjectMemberLive.Index`
 - `/apis/new`, `/apis/:api_slug` → redirects kept for old links

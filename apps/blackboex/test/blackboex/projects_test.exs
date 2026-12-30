@@ -265,7 +265,10 @@ defmodule Blackboex.ProjectsTest do
 
       assert p2_row.pages_count == length(Manifest.list_by_kind(:page))
       assert p2_row.apis_count == length(Manifest.list_by_kind(:api))
-      assert p2_row.flows_count == length(Manifest.list_by_kind(:flow))
+
+      # A form or a chat has a flow too
+      flows = Enum.flat_map([:flow, :form, :chat], &Manifest.list_by_kind/1)
+      assert p2_row.flows_count == length(flows)
 
       assert p2_row.playgrounds_count ==
                length(Manifest.list_by_kind(:playground))

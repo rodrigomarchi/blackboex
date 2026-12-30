@@ -1,7 +1,16 @@
 Logger.configure(level: :warning)
 
-Application.ensure_all_started(:ecto_sql)
-{:ok, _pid} = Blackboex.Repo.start_link()
+samples? = System.get_env("E2E_SAMPLES") == "true"
+
+if samples? do
+  # The samples start flows. The server runs them, not this script
+  oban = Application.fetch_env!(:blackboex, Oban)
+  Application.put_env(:blackboex, Oban, Keyword.merge(oban, queues: false, plugins: false))
+  {:ok, _apps} = Application.ensure_all_started(:blackboex)
+else
+  Application.ensure_all_started(:ecto_sql)
+  {:ok, _pid} = Blackboex.Repo.start_link()
+end
 
 alias Blackboex.{Accounts, Organizations, Projects, Settings}
 
@@ -14,7 +23,7 @@ unless Settings.setup_completed?() do
   Settings.mark_setup_completed!()
 end
 
-{:ok, user} = Accounts.register_user(%{email: email}, materialize: false)
+{:ok, user} = Accounts.register_user(%{email: email}, materialize: samples?)
 {:ok, {user, _expired_tokens}} = Accounts.update_user_password(user, %{password: password})
 
 org = user |> Organizations.list_user_organizations() |> List.first()

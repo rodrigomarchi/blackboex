@@ -46,6 +46,20 @@ Sends a person to log in, and back to the form or the chat after.
 
 ---
 
+### `BlackboexWeb.GuideController`
+
+**File:** `controllers/guide_controller.ex`
+
+| Action | Method | Path | Auth |
+|--------|--------|------|------|
+| `show/2` | GET | `/orgs/:org_slug/guide?screen=/tables` | Member of the organization |
+
+Opens the page of the guide that explains a screen, or the first page. Link to it with
+`guide_path/2` from `BlackboexWeb.Components.Helpers`. Says so when the Examples project was
+deleted or the person cannot see it.
+
+---
+
 ### `BlackboexWeb.TableController`
 
 **File:** `controllers/table_controller.ex`

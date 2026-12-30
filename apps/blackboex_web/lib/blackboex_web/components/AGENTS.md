@@ -1081,6 +1081,16 @@ Markdown somewhere else.
 
 ---
 
+#### `<.document>`
+
+**File:** `shared/markdown.ex`
+
+A text to read as a page: titles that a link can point to, notes (`> [!TIP]`) and Mermaid diagrams.
+Attrs (`*` required): `id*`, `content`. `Markdown.headings/1` gives its titles, for a list of them
+on the side. Its styles are `.document-markdown` in `app.css`.
+
+---
+
 #### `<.switch>`
 
 Module: `BlackboexWeb.Components.UI.Switch`

@@ -111,9 +111,10 @@ defmodule Blackboex.Interfaces do
   defdelegate starters(kind), to: Starters, as: :all
 
   @doc "Creates a table when it needs one, a flow that uses it, and the page of this flow."
-  @spec create_from_starter(Projects.Project.t(), User.t(), String.t(), String.t()) ::
+  @spec create_from_starter(Projects.Project.t(), User.t() | nil, String.t(), String.t(), map()) ::
           {:ok, Interface.t()} | {:error, term()}
-  defdelegate create_from_starter(project, user, kind, starter_id), to: Starters, as: :create
+  def create_from_starter(project, user, kind, starter_id, flow_attrs \\ %{}),
+    do: Starters.create(project, user, kind, starter_id, flow_attrs)
 
   # ── Fields of a form ─────────────────────────────────────────
 

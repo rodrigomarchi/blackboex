@@ -1153,12 +1153,14 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
     :ok
   end
 
+  defp canonical_url("pages", scope, project, item),
+    do: project_path(%{scope | project: project}, page_path(item))
+
   defp canonical_url(type, scope, project, item) do
     org_slug = scope && scope.organization && scope.organization.slug
     "/orgs/#{org_slug}/projects/#{project.slug}/#{type}/#{item_slug(type, item)}"
   end
 
-  defp item_slug("pages", item), do: "#{item.slug}/edit"
   defp item_slug("playgrounds", item), do: "#{item.slug}/edit"
   defp item_slug("flows", item), do: "#{item.id}/edit"
   defp item_slug(_type, item), do: item.slug

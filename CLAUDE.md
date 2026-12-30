@@ -177,6 +177,7 @@ roll back a destructive migration manually via `bin/blackboex eval`.
   - New named setup helper → update `CLAUDE.md` named setups list
   - New JS hook → update `assets/js/hooks/AGENTS.md`
   - New on_mount hook → update `hooks/AGENTS.md`
+  - New feature or screen → a page of the guide (`priv/samples/guide/`) and an example that works in the Examples project (`samples/AGENTS.md`)
 
 ## Code Style
 
@@ -339,6 +340,7 @@ AGENTS.md                                          — Root: stack, structure, c
 │   ├── lib/blackboex/testing/AGENTS.md            — TestRunner, validation
 │   ├── lib/blackboex/approvals/AGENTS.md          — Decisions of people that flows wait for
 │   ├── lib/blackboex/flow_schedules/AGENTS.md     — Flows that run by themselves: cadence, cron, time zones
+│   ├── lib/blackboex/samples/AGENTS.md            — The Examples project: guide of the product and working examples
 │   ├── lib/blackboex/tables/AGENTS.md             — Data of a project: columns, rows, filters, CSV
 │   ├── lib/blackboex/interfaces/AGENTS.md         — Pages where people start a flow: forms and chats
 │   ├── lib/blackboex/flow_agent/AGENTS.md         — Flow AI agent (NL → JSON)

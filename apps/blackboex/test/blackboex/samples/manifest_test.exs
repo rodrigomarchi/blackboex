@@ -6,7 +6,7 @@ defmodule Blackboex.Samples.ManifestTest do
   alias Blackboex.Playgrounds.Executor
   alias Blackboex.Samples.Manifest
 
-  @valid_kinds [:api, :flow, :page, :playground]
+  @valid_kinds [:api, :flow, :form, :chat, :page, :playground]
 
   describe "version/0" do
     test "returns a non-empty manifest version" do

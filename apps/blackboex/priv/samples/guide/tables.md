@@ -1,0 +1,50 @@
+A table keeps data of the project: customers, orders, requests, questions and answers. You see and edit every row, and flows, AI and APIs use the same ones.
+
+## Try it
+
+Open [Tables]({{screen:/tables}}). Each form and chat of this project came with its table. Open Orders, and change the status of A-1001. The chat [Where is my order]({{chat:orders}}) now gives the new answer.
+
+## Create one
+
+Choose **New table**, and start from one of the suggestions or from your own columns. In **What it keeps**, write what the table is for: the AI reads it to know when to use it.
+
+| Type | For |
+|---|---|
+| `text` | Names, emails, codes |
+| `long_text` | Messages and notes |
+| `number` | Amounts and quantities |
+| `boolean` | Yes or no |
+| `date` | A day |
+| `datetime` | A day and a time, in UTC |
+| `choice` | One of the options that you write |
+| `json` | Anything with a structure |
+
+A column can be required, and can refuse repeated values. You can change the columns later. When a row does not fit the change, nothing changes and you see how many rows are the problem.
+
+## Work with rows
+
+Search in every column, filter with **Add condition**, and edit a row with a click. **Import** reads a CSV file, all or nothing, and **Export** writes one.
+
+## Who uses it
+
+### Flows
+
+The [Table step]({{page:flow_steps}}) finds, adds, changes and deletes rows. In a table, **Use it** starts a flow that already has this step.
+
+### AI
+
+A table can be a tool of [the AI step]({{page:flow_ai}}). You choose what it can do there.
+
+### APIs
+
+The code of an API uses the table by its name in the address, such as `customers`:
+
+```elixir
+table_find("customers", %{"plan" => "paid"}, sort: "name", limit: 20)
+table_get("customers", id)
+table_insert("customers", %{"name" => "Ana"})
+table_update("customers", id, %{"plan" => "paid"})
+table_delete("customers", id)
+```
+
+In the tests of an API every table starts empty, so a test never touches your data.

@@ -23,4 +23,11 @@ defmodule Blackboex.Tables.Row do
       "updated_at" => DateTime.to_iso8601(row.updated_at)
     })
   end
+
+  @doc "Only what people wrote, from what `to_map/1` gives. Any other value stays as it is."
+  @spec written(term()) :: term()
+  def written(%{"id" => _, "inserted_at" => _, "updated_at" => _} = row),
+    do: Map.drop(row, ~w(id inserted_at updated_at))
+
+  def written(value), do: value
 end

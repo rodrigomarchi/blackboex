@@ -35,7 +35,7 @@ Free-form Markdown pages within projects for planning, documentation, and notes.
 - **LIKE search**: Sanitizes `%`, `_`, `\` wildcards before interpolation
 - **Denormalized `organization_id`**: Follows project-scoped entity convention (same as Api, Flow). Tenant coherence is DB-enforced by a composite FK `(project_id, organization_id) → projects(id, organization_id)` (`pages_project_id_fkey`, `match: :full`); `changeset/2` declares `foreign_key_constraint(:project_id)`. Locked by `Blackboex.Tenancy.CompositeTenantFkTest`.
 - **Status CHECK (DB backstop)**: `pages_status_check` mirrors `@valid_statuses` (`draft`/`published`) alongside `validate_inclusion/3`; a raw out-of-range write raises `Ecto.ConstraintError` (`type: :check`). Locked by `Blackboex.Tenancy.EnumCheckConstraintsTest`.
-- Managed sample pages store `sample_uuid` and `sample_manifest_version`; `Blackboex.Samples.Manifest` is the source of truth.
+- Managed sample pages store `sample_uuid` and `sample_manifest_version`; `Blackboex.Samples.Manifest` is the source of truth. They are the guide of the product: people read and copy them, and each version rewrites them.
 
 ## Policy Rules
 

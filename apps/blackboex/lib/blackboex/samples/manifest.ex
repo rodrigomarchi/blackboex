@@ -3,11 +3,11 @@ defmodule Blackboex.Samples.Manifest do
   Single source of truth for platform samples.
   """
 
-  alias Blackboex.Samples.{Api, Flow, Page, Playground}
+  alias Blackboex.Samples.{Api, Flow, Interface, Page, Playground}
 
-  @version "2026-12-29.2"
+  @version "2026-12-30.1"
 
-  @type kind :: :api | :flow | :page | :playground
+  @type kind :: :api | :flow | :form | :chat | :page | :playground
   @type sample :: map()
 
   @spec version() :: String.t()
@@ -15,7 +15,7 @@ defmodule Blackboex.Samples.Manifest do
 
   @spec list() :: [sample()]
   def list do
-    Api.list() ++ Flow.list() ++ Page.list() ++ Playground.list()
+    Api.list() ++ Flow.list() ++ Interface.list() ++ Page.list() ++ Playground.list()
   end
 
   @spec list_by_kind(kind()) :: [sample()]

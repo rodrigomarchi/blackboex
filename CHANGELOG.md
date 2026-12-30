@@ -31,6 +31,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   headers, and the limits and prices of a model that the catalog does not know
 - A public page for each API, with its documentation, that you turn on in the Publish tab
 - API code reads project env vars with `env("NAME")`. Their values are removed from error messages
+- Forms and chats: pages where people start a flow, open to anyone or only to the project
+- Approvals, schedules and tables, each with its screens
+- A guide inside the product. It explains every screen, and links to examples that you can run
+- The Examples project has forms, chats, tables, a schedule, a failed run and a request that waits
+  for approval. It updates itself with each version and keeps the examples that you changed
 - Initial open-source release
 - Visual flow editor with Drawflow-based drag-and-drop interface
 - AI-powered API generation from natural language descriptions

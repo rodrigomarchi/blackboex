@@ -124,6 +124,7 @@ defmodule BlackboexWeb.ShowcaseLive do
       {"choice-tiles", "Choice Tiles", :shared, Sections.ChoiceTiles},
       {"permission-list", "Permission List", :shared, Sections.PermissionList},
       {"data-view", "Data View", :shared, Sections.DataView},
+      {"document", "Document", :shared, Sections.Document},
       {"toggle-grid", "Toggle Grid", :shared, Sections.ToggleGrid},
       {"form-section", "Form Section", :shared, Sections.FormSection},
       {"hint", "Hint", :shared, Sections.Hint},

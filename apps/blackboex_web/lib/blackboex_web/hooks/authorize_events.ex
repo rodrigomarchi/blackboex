@@ -62,6 +62,7 @@ defmodule BlackboexWeb.Hooks.AuthorizeEvents do
     },
     BlackboexWeb.PageLive.Edit =>
       Map.from_keys(@chat_events ++ ~w(save_title update_content toggle_status), :page_update),
+    BlackboexWeb.PageLive.Show => %{"copy" => :page_create},
     BlackboexWeb.PlaygroundLive.Edit =>
       @chat_events
       |> Kernel.++(~w(save save_code))

@@ -1,14 +1,30 @@
 defmodule Blackboex.Samples.WorkspaceTest do
   use Blackboex.DataCase, async: false
 
+  use Oban.Testing, repo: Blackboex.Repo
+
   alias Blackboex.Apis
+  alias Blackboex.Approvals
+  alias Blackboex.FlowExecutions
   alias Blackboex.Flows
+  alias Blackboex.FlowSchedules
+  alias Blackboex.Interfaces
   alias Blackboex.Pages
   alias Blackboex.Playgrounds
   alias Blackboex.Projects
   alias Blackboex.Repo
   alias Blackboex.Samples
   alias Blackboex.Samples.Manifest
+  alias Blackboex.Tables
+  alias Blackboex.Workers.FlowExecutionWorker
+  alias Blackboex.Workers.SamplesSyncWorker
+
+  # A form or a chat has a flow too
+  defp count(kinds),
+    do: kinds |> Enum.flat_map(&Manifest.list_by_kind/1) |> length()
+
+  defp flow_named(project, name),
+    do: Enum.find(Flows.list_flows_for_project(project.id), &(&1.name == name))
 
   describe "provision_for_org/2" do
     test "creates the managed Examples project and all manifest samples" do
@@ -26,7 +42,7 @@ defmodule Blackboex.Samples.WorkspaceTest do
       assert length(Apis.list_apis_for_project(project.id)) == length(Manifest.list_by_kind(:api))
 
       assert length(Flows.list_flows_for_project(project.id)) ==
-               length(Manifest.list_by_kind(:flow))
+               count([:flow, :form, :chat])
 
       assert length(Pages.list_pages(project.id)) == length(Manifest.list_by_kind(:page))
 
@@ -54,8 +70,8 @@ defmodule Blackboex.Samples.WorkspaceTest do
       project = Projects.get_default_project(org.id)
 
       pages = Pages.list_pages(project.id)
-      child = Enum.find(pages, &(&1.title == "Create Your First API"))
-      parent = Enum.find(pages, &(&1.title == "Welcome to Blackboex"))
+      child = Enum.find(pages, &(&1.title == "Every step of a flow"))
+      parent = Enum.find(pages, &(&1.title == "Flows"))
 
       assert child.parent_id == parent.id
 
@@ -67,6 +83,113 @@ defmodule Blackboex.Samples.WorkspaceTest do
 
       refute playground.code =~ "{{flow:"
       refute playground.code =~ "FLOW_TOKEN_NOT_FOUND"
+    end
+  end
+
+  describe "what already happened in the project" do
+    setup do
+      org = org_fixture(%{user: user_fixture(), materialize_samples: true})
+      %{project: Projects.get_default_project(org.id)}
+    end
+
+    test "every form, chat and table is there, and the tables have rows", %{project: project} do
+      for kind <- ["form", "chat"] do
+        assert length(Interfaces.list(project.id, kind)) == length(Interfaces.starters(kind))
+      end
+
+      tables = Tables.list(project.id)
+      counts = Tables.row_counts(project.id)
+      assert length(tables) == 7
+      for table <- tables, do: assert(counts[table.id] > 0, table.name)
+    end
+
+    test "a request waits for a decision, and a run failed and started the alert",
+         %{project: project} do
+      for job <- all_enqueued(worker: FlowExecutionWorker), do: run(job)
+
+      assert [%{title: "Purchase: Two monitors"}] = Approvals.list_pending(project.id)
+
+      failed = flow_named(project, "Advanced Features")
+
+      assert [%{status: "failed", error: error}] =
+               FlowExecutions.list_executions_for_flow(failed.id)
+
+      assert error =~ "email required"
+
+      for job <- all_enqueued(worker: FlowExecutionWorker), do: run(job)
+      alert = flow_named(project, "Failure Alert")
+
+      assert [%{status: "completed", output: output}] =
+               FlowExecutions.list_executions_for_flow(alert.id)
+
+      assert inspect(output) =~ "Advanced Features failed in Validation Failed"
+    end
+
+    test "there is a schedule, and it is paused", %{project: project} do
+      assert [%{enabled: false}] = FlowSchedules.list_for_project(project.id)
+    end
+
+    test "a sync does not repeat any of it", %{project: project} do
+      rows = Tables.row_counts(project.id)
+      jobs = length(all_enqueued(worker: FlowExecutionWorker))
+
+      assert {:ok, _} = Samples.sync_workspace(project)
+
+      assert Tables.row_counts(project.id) == rows
+      assert length(all_enqueued(worker: FlowExecutionWorker)) == jobs
+      assert length(FlowSchedules.list_for_project(project.id)) == 1
+    end
+
+    defp run(job), do: FlowExecutionWorker.perform(%{job | args: job.args})
+  end
+
+  describe "sync_outdated/0" do
+    setup do
+      org = org_fixture(%{user: user_fixture(), materialize_samples: true})
+      project = Projects.get_default_project(org.id)
+      {:ok, project} = Projects.update_project(project, %{sample_manifest_version: "old"})
+      %{project: project}
+    end
+
+    test "brings the new version when the server starts", %{project: project} do
+      [%{page: page} | _] = Samples.guide(project.id)
+      {:ok, _page} = Pages.update_page(page, %{content: "old"})
+
+      assert :ok = perform_job(SamplesSyncWorker, %{})
+
+      assert Repo.reload!(project).sample_manifest_version == Manifest.version()
+      assert Repo.reload!(page).content != "old"
+    end
+
+    test "leaves alone the examples that a person changed", %{project: project} do
+      flow = flow_named(project, "Hello World")
+      other = flow_named(project, "Order Processor")
+      [playground | _] = Playgrounds.list_playgrounds(project.id)
+      [api | _] = Apis.list_apis_for_project(project.id)
+      [file | _] = Apis.list_files(api.id)
+
+      {:ok, _} = Flows.update_flow(flow, %{description: "mine"})
+      {:ok, _} = Playgrounds.update_playground(playground, %{code: "1 + 1"})
+      {:ok, _} = Apis.update_file_content(file, "# mine", %{})
+
+      # An example of an older version, that nobody changed
+      Repo.query!("UPDATE flows SET description = 'old' WHERE id = $1", [
+        Ecto.UUID.dump!(other.id)
+      ])
+
+      assert :ok = Samples.sync_outdated()
+
+      assert Repo.reload!(flow).description == "mine"
+      assert Repo.reload!(playground).code == "1 + 1"
+      assert Repo.reload!(file).content == "# mine"
+      assert Repo.reload!(other).description == other.description
+    end
+
+    test "does nothing for a workspace of this version", %{project: project} do
+      assert :ok = Samples.sync_outdated()
+      synced_at = Repo.reload!(project).sample_synced_at
+      assert :ok = Samples.sync_outdated()
+      assert Repo.reload!(project).sample_synced_at == synced_at
     end
   end
 
@@ -82,7 +205,7 @@ defmodule Blackboex.Samples.WorkspaceTest do
       assert length(Apis.list_apis_for_project(project.id)) == length(Manifest.list_by_kind(:api))
 
       assert length(Flows.list_flows_for_project(project.id)) ==
-               length(Manifest.list_by_kind(:flow))
+               count([:flow, :form, :chat])
 
       assert length(Pages.list_pages(project.id)) == length(Manifest.list_by_kind(:page))
 

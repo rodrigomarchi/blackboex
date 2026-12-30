@@ -75,7 +75,8 @@ Facade: `Blackboex.Flows` (`flows.ex`). All web/worker code calls through this f
 |--------|----|-------------|
 | `Samples.FlowTemplates.HelloWorld` | `hello_world` | Contact Router — 3-branch flow (email/phone/error) |
 | `Samples.FlowTemplates.Notification` | `notification` | Simple sub-flow: start → format → end |
-| `Samples.FlowTemplates.AllNodesDemo` | `all_nodes_demo` | Matrix-style sample covering the original 9 executor node types |
+| `Samples.FlowTemplates.AllNodesDemo` | `all_nodes_demo` | Many kinds of step in one flow |
+| `Samples.FlowTemplates.FailureAlert` | `failure_alert` | The error flow of Advanced Features: prepares a message about the failure |
 
 Registry: `Flows.Templates` — `list/0`, `get/1`, `list_by_category/0`
 

@@ -32,6 +32,7 @@ Types: `text`, `long_text`, `number`, `boolean`, `date`, `datetime` (always UTC)
 | `update_row(table, id, changes)`, `delete_row(table, id)` | `{:ok, row} \| {:error, :not_found \| errors}` | An empty value clears the column |
 | `cast_value(column, value)` | `{:ok, value} \| {:error, message}` | What a column of this type keeps |
 | `row_map(row)` | `map` | The row with `id`, `inserted_at` and `updated_at`, as flows, agents and APIs see it |
+| `written(value)` | `term` | The same row without those three, to show it to a person. Another value stays as it is |
 | `export_csv(table, acc, fun)`, `import_csv(table, content)` | `acc`, `{:ok, count} \| {:error, message}` | An export never has the whole table in memory |
 | `operators()` | `[String.t()]` | Of a filter |
 

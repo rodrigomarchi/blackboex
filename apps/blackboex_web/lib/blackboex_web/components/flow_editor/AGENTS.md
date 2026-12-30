@@ -7,7 +7,7 @@ All use `use BlackboexWeb, :html`. Events bubble to the parent `FlowLive.Edit` L
 
 | File | Component | Description | Lines |
 |------|-----------|-------------|-------|
-| `flow_header.ex` | `flow_header/1` | Top bar: flow name, status badge, webhook URL, action buttons | ~100 |
+| `flow_header.ex` | `flow_header/1` | Top bar: flow name, status badge, webhook URL, action buttons, link to the guide (`guide_path`) | ~100 |
 | `node_palette.ex` | `node_palette/1` | Icon-only draggable sidebar for adding nodes to canvas | ~30 |
 | `properties_drawer.ex` | `properties_drawer/1` | Side panel shell for node configuration (imports NodeProperties) | ~75 |
 | `node_properties.ex` | `node_properties/1` | 15 pattern-matched clauses rendering type-specific property forms. Also defines `prop_field/1`, `prop_select/1`, `properties_tabs/1` | ~1350 |

@@ -16,6 +16,7 @@ defmodule BlackboexWeb.ApprovalLive.Index do
 
   alias Blackboex.Approvals
   alias Blackboex.FlowSchedules
+  alias Blackboex.Tables
 
   # Only the times on the screen change
   @refresh_ms 30_000
@@ -153,7 +154,7 @@ defmodule BlackboexWeb.ApprovalLive.Index do
       <div class="space-y-3 px-5 py-4 sm:pl-[4.75rem]">
         <p :if={@look.about} class="text-sm text-muted-foreground">{@look.about}</p>
         <p :if={@approval.message not in [nil, ""]} phx-no-format class="whitespace-pre-wrap text-sm">{@approval.message}</p>
-        <.data_view data={@approval.payload} />
+        <.data_view data={Tables.written(@approval.payload)} />
       </div>
 
       <form

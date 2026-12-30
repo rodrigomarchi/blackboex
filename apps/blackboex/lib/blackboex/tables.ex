@@ -100,6 +100,10 @@ defmodule Blackboex.Tables do
   @spec row_map(Row.t()) :: map()
   defdelegate row_map(row), to: Row, as: :to_map
 
+  @doc "What people wrote in a row that `row_map/1` made, to show it to them."
+  @spec written(term()) :: term()
+  defdelegate written(row), to: Row
+
   # ── Files ────────────────────────────────────────────────────
 
   @doc """

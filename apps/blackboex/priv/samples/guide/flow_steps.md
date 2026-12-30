@@ -1,0 +1,80 @@
+There are 14 kinds of step. This page has all of them, by what you want to do.
+
+Every step has a name, which you see in the history. Most of them can be skipped: write a condition in **Skip Condition**, and when it is true the step does not run and its input goes on.
+
+## Start and end
+
+### Start
+
+Where the flow begins. In its payload fields you say what the flow receives: the name of each field, its type and its rules. An input that does not fit is refused before anything runs. A [form]({{page:forms}}) shows exactly these fields.
+
+**Execution Mode** says if who calls the flow waits for the result, or gets an answer at once while the flow runs.
+
+### End
+
+Where it stops. By default the flow returns what the last step gave. In **Response Schema** you choose the fields to return, and which variable fills each one.
+
+### Fail
+
+Ends the flow as a failure, with a message that you write. What the flow did before is undone, and its error flow starts. See [Advanced Features]({{flow:advanced_features}}).
+
+## Decide
+
+### Condition
+
+Chooses the branch to follow. Its expression returns the number of the branch: `0` for the first, `1` for the second.
+
+```elixir
+if input["amount"] > 1000, do: 1, else: 0
+```
+
+See [Order Processor]({{flow:order_processor}}), with three branches.
+
+### Approval
+
+Asks a person and waits. The first exit is for approved. The second is for rejected, or when nobody answers in time. See [Approvals]({{page:approvals}}).
+
+## Work with data
+
+### Elixir Code
+
+A few lines of code for what no other step does. It returns a value, or `{value, state}` to also change the variables. **Undo Code** runs when a later step fails.
+
+### Table
+
+Finds, adds, changes or deletes rows of a [table]({{page:tables}}). To change or delete, it needs at least one condition, so it never touches all the rows by mistake. The flow of the form [Contact us]({{form:contact}}) uses it.
+
+### For Each
+
+Runs the same code for each item of a list, some at a time, and puts the results together. See [Batch Processor]({{flow:batch_processor}}).
+
+### Debug
+
+Keeps a value in a variable and in the log, to look at it later. It changes nothing in the flow.
+
+## Reach other places
+
+### HTTP Request
+
+Calls an address of another system, with its headers, body and authentication. It tries again when the call fails for a moment. **Undo URL** is the call that reverts it when the flow fails later. See [REST API CRUD]({{flow:rest_api_crud}}).
+
+### AI
+
+Asks a model, which can use your APIs, flows and tables. It has [its own page]({{page:flow_ai}}).
+
+### Sub-Flow
+
+Runs another flow of the organization and waits for its result. Use it for what many flows repeat. See [Sub-flow Orchestrator]({{flow:sub_flow_orchestrator}}).
+
+## Wait
+
+### Delay
+
+Stops for some time, at most five minutes. For longer, use a [schedule]({{page:schedules}}).
+
+### Webhook Wait
+
+Stops until another system sends an event, such as a confirmed payment, or until its time ends. See [Webhooks]({{page:flow_webhooks}}) and [Escalation Approval]({{flow:escalation_approval}}).
+
+> [!TIP]
+> [All Nodes Demo]({{flow:all_nodes_demo}}) has many of these steps working together.

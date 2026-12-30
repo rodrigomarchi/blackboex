@@ -37,6 +37,7 @@ const hooks = {
   EditorAutoScroll,
   FlashTimeout,
   CommandPaletteNav,
+  MarkdownDiagrams: lazyHook(() => import("./hooks/markdown_diagrams")),
   PlaygroundEditor: lazyHook(() => import("./hooks/playground_editor")),
   ResizablePanels,
   SidebarTreeDnD,

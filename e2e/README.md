@@ -93,6 +93,8 @@ Recommended layout:
 tests/
   onboarding/
     first-run.spec.ts
+  guide/
+    living-guide.spec.ts
   pages/
     open-first-page.spec.ts
     tiptap-block-matrix.spec.ts

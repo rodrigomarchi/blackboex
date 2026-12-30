@@ -1,0 +1,32 @@
+A playground runs a few lines of Elixir and shows the result. Use it to try an idea before it goes into a flow or an API.
+
+## Try it
+
+1. Open [Calling a Project Flow]({{playground:call_echo_flow}}) and choose **Run**. The code calls a flow of this project.
+2. Change the message and run it again. The history on the side has every run.
+
+## Learn Elixir
+
+The [examples]({{page:examples}}) teach the language of the steps and of the APIs in small parts. Start with [Enum]({{playground:enum_basics}}), [the pipe]({{playground:pipe_operator}}) and [pattern matching]({{playground:pattern_matching}}).
+
+## What you can use
+
+- The modules for lists, maps, texts, numbers and dates, and `Jason` for JSON.
+- `env`, with the [env vars]({{page:env_vars}}) of the project. See [Project Env Vars]({{playground:read_env_vars}}).
+- `Blackboex.Playgrounds.Http`, to call an address on the internet. See [HTTP GET]({{playground:http_get}}).
+- `Blackboex.Playgrounds.Api`, to call the flows and the APIs of the project.
+
+```elixir
+alias Blackboex.Playgrounds.Http
+
+{:ok, response} = Http.get("https://example.com")
+IO.puts(response.status)
+```
+
+## Limits
+
+A run takes at most 15 seconds and makes at most 5 calls to other addresses. It cannot read files or reach your private network. You can run 10 times in a minute.
+
+## Ask the AI
+
+The chat of the editor writes and explains the code. Before it changes yours, the old one goes to the history, so you can go back.

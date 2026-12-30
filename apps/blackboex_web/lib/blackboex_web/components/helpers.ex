@@ -70,4 +70,19 @@ defmodule BlackboexWeb.Components.Helpers do
     do: "/orgs/#{org.slug}/projects/#{project.slug}#{suffix}"
 
   def project_path(%{organization: _org} = scope, _suffix), do: org_path(scope, "/projects")
+
+  @doc "Where a page opens, inside its project. The guide is only to read, and the others to edit."
+  @spec page_path(Blackboex.Pages.Page.t()) :: String.t()
+  def page_path(%{slug: slug, sample_uuid: nil}), do: "/pages/#{slug}/edit"
+  def page_path(%{slug: slug}), do: "/pages/#{slug}"
+
+  @doc "The page of the guide that explains the screen of a path."
+  @spec guide_path(map(), String.t() | nil) :: String.t()
+  def guide_path(scope, current_path),
+    do: org_path(scope, "/guide?" <> URI.encode_query(screen: screen(current_path)))
+
+  @doc "The screen of a path, without its organization and project: `/tables/new`."
+  @spec screen(String.t() | nil) :: String.t()
+  def screen(nil), do: "/"
+  def screen(path), do: String.replace(path, ~r{^/orgs/[^/]+(/projects/[^/]+(?=/|$))?}, "")
 end

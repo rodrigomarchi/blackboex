@@ -53,8 +53,14 @@ docker compose exec app cat /data/secrets.env > secrets.env
 
 - **Natural language → live API** — describe what your endpoint should do; the AI agent generates and deploys it
 - **Visual flow editor** — build multi-step workflows with a drag-and-drop interface (Drawflow-based)
+- **Forms and chats** — pages where people start a flow, with or without an account
+- **Approvals** — a flow, or its AI, waits for the decision of a person
+- **Schedules** — flows that run by themselves
+- **Tables** — data that people, flows, AI and APIs share
+- **Find and repair** — run again from any step, test one step, go back a version, or let the AI fix it
 - **Playgrounds** — interactive sandbox to test and iterate on AI-generated code in real time
 - **Pages** — markdown-based content pages with an AI-assisted editor
+- **Guide inside the product** — it explains every screen, with examples that you can open and run
 - **Multi-tenant** — organizations, projects, and role-based access control out of the box
 - **Observability** — OpenTelemetry tracing, Prometheus metrics, structured JSON logging
 

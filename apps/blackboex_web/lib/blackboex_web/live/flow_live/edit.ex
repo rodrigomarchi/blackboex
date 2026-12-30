@@ -1385,6 +1385,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
         saving={@saving}
         saved={@saved}
         chat_open={@chat_open}
+        guide_path={guide_path(@current_scope, "/flows")}
       />
 
       <%!-- Editor area --%>

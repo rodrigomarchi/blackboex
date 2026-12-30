@@ -483,7 +483,8 @@ end
 | `FlowLive.Index` | app | Lists flows. Create modal with templates or blank. | `search`, `delete`, `create_flow`, `select_template` |
 | `FlowLive.Edit` | editor | Drawflow canvas: node drawer, agent chat with draft review, test runs, execution history, automation (schedules and error flow), activate/deactivate. `FlowLive.Debug` handles running again, the test of a step, versions and the review of a proposal. | `save_definition`, `send_chat`, `accept_proposal`, `reject_proposal`, `execute_test_run`, `activate_flow`, `deactivate_flow`, `set_error_flow`, `fix_with_ai`; in `Debug`: `run_again`, `run_step_test`, `restore_version`, `test_fix`, `allow_call` |
 | `PageLive.Index` | app | Redirects to the first page, creating one when there is none. | — |
-| `PageLive.Edit` | editor | Tiptap page editor with agent chat and draft review. | `update_content`, `save_title`, `toggle_status`, `send_chat`, `accept_proposal`, `reject_proposal` |
+| `PageLive.Show` | app | A page of the guide: text, titles, the pages below, previous and next. | `copy` |
+| `PageLive.Edit` | editor | Tiptap page editor with agent chat and draft review. A page of the guide goes to `PageLive.Show`. | `update_content`, `save_title`, `toggle_status`, `send_chat`, `accept_proposal`, `reject_proposal` |
 | `PlaygroundLive.Index` | app | Redirects to the first playground, creating one when there is none. | — |
 | `PlaygroundLive.Edit` | editor | Single-cell code editor with execution history, agent chat and draft review. | `run`, `save`, `format_code`, `select_execution`, `send_chat`, `accept_proposal`, `reject_proposal` |
 | `ApiLive.Edit.RedirectLive` | editor | Redirects bare `/edit` to `/edit/chat`. | — |

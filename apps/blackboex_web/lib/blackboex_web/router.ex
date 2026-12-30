@@ -155,6 +155,8 @@ defmodule BlackboexWeb.Router do
       live "/projects", ProjectLive.Index, :index
       live "/projects/new", ProjectLive.New, :new
     end
+
+    get "/guide", GuideController, :show
   end
 
   ## Project-scoped routes: /orgs/:org_slug/projects/:project_slug/...
@@ -206,6 +208,7 @@ defmodule BlackboexWeb.Router do
       live "/tables/:id", TableLive.Show, :show
       live "/tables/:id/columns", TableLive.Edit, :edit
       live "/pages", PageLive.Index, :index
+      live "/pages/:page_slug", PageLive.Show, :show
       live "/playgrounds", PlaygroundLive.Index, :index
       live "/api-keys", ProjectLive.ApiKeys, :index
       live "/api-keys/:id", ProjectLive.ApiKeyShow, :show

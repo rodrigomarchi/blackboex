@@ -19,6 +19,11 @@ Runs flows in the background.
 Queue `:flows`, 3 attempts. A flow that failed returns `{:cancel, message}`: running the job again
 would not help. A job that waits is unique for its args.
 
+### `Blackboex.Workers.SamplesSyncWorker` (`lib/blackboex/workers/samples_sync_worker.ex`)
+
+Runs `Samples.sync_outdated/0` when the app starts (`@reboot`), so the guide and the examples follow
+the installed version. Queue `:analytics`. It does nothing when every project is up to date.
+
 ## How to Enqueue
 
 ```elixir

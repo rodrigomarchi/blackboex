@@ -25,7 +25,7 @@ The pages where people start a flow, without knowing that it exists. Facade:
 | `publish(interface)`, `unpublish(interface)` | `{:ok, interface} \| {:error, reason}` | `publish` also activates the flow. A text says why the flow cannot run |
 | `missing_ai?(interface)` | `boolean` | The flow has an AI step and the project has no provider |
 | `tables(interface)` | `[{table, rows}]` | What its flow uses, in a table step or as a tool of the AI |
-| `starters(kind)`, `create_from_starter(project, user, kind, id)` | `[map]`, `{:ok, interface} \| {:error, _}` | |
+| `starters(kind)`, `create_from_starter(project, user, kind, id, flow_attrs \\ %{})` | `[map]`, `{:ok, interface} \| {:error, _}` | |
 | `fields(form)` | `[FormField.t()]` | What the Start step has now, with the saved looks |
 | `get_by_token(token, kind)` | `Interface.t() \| nil` | For the public page: with flow, project and organization |
 | `open?(interface)`, `allowed?(interface, user)` | `boolean` | Published with an active flow; who can see it |

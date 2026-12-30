@@ -1,0 +1,54 @@
+A flow is a list of steps that you can see. Each step does one thing and gives its result to the next one.
+
+## Try it
+
+1. Open [Hello World]({{flow:hello_world}}). It receives a contact and prepares an email or a phone message.
+2. Choose **Run**, and give it this input:
+
+```json
+{"name": "Ana", "email": "ana@example.com"}
+```
+
+3. Choose **Execute**. Then try again with a phone and no email: it takes the other branch.
+4. Open **History** to see the path of each run.
+
+## Create one
+
+Open [Flows]({{screen:/flows}}) and choose **Create Flow**. Start empty, or from one of the templates, which are the [examples]({{page:examples}}) of this project.
+
+In the editor:
+
+- Drag a step from the bar on the left, and connect it to the one before.
+- Click a step to change its settings.
+- **Save** keeps the flow. Each save is a version that you can go back to.
+- **Agent** opens the chat where the AI builds or changes the flow for you.
+- **JSON** shows the whole flow as text.
+
+A flow is a tree. A step has only one step before it, and can have many after it. When more than one comes after, they run at the same time.
+
+## What starts a flow
+
+| What | How |
+|---|---|
+| You | **Run**, in the editor |
+| People | A [form]({{page:forms}}) or a [chat]({{page:chats}}) |
+| The clock | A [schedule]({{page:schedules}}) |
+| Another system | Its [webhook]({{page:flow_webhooks}}) |
+| Another flow | The Sub-Flow step, the AI step, or a failure |
+
+**Automation** has the form, the chat and the schedules of the flow in one place.
+
+A new flow is a draft. Choose **Activate** to let the clock, webhooks and people start it, and **Pause** to stop them.
+
+## What you can count on
+
+- *Nothing is lost in a restart.* Each finished step is saved. When the server comes back, the flow continues from there. The step that was running starts again, so a call to another system can happen twice.
+- *It can wait for days.* A flow that waits for a person or an event uses nothing.
+- *It retries.* An HTTP Request that fails for a moment is tried again.
+- *It can undo.* When a flow fails, the steps that know how to undo what they did are reverted, the last one first. See [Saga / Distributed Transaction with Compensation]({{flow:saga_compensation}}).
+
+## Keep reading
+
+- [Every step of a flow]({{page:flow_steps}})
+- [Data inside a flow]({{page:flow_data}})
+- [Find and repair problems]({{page:flow_repair}})

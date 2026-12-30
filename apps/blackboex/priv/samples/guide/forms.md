@@ -1,0 +1,33 @@
+A form is a page with fields. When somebody sends it, a flow starts with the answers. The person does not see the flow, and needs no account.
+
+## Try it
+
+This project has one of each starting point:
+
+- [Request with approval]({{form:request}}) is open, only for the project. It already has an answer that waits for a decision.
+- [Contact us]({{form:contact}}), [Event sign-up]({{form:event}}) and [Feedback]({{form:feedback}}) are closed. Open one, choose **Publish**, and copy the address.
+
+## Create one
+
+Open [Forms]({{screen:/forms}}) and choose **New form**:
+
+- *From a starting point:* you get the form, its flow and the table for the answers.
+- *From a flow that you have:* its fields are the ones of the Start step.
+
+A flow has one form. You also find it in **Automation**, in the editor of the flow.
+
+## Where the fields come from
+
+The Start step of the flow says which fields exist, which ones are required, and their rules. In the form you choose how each one looks: its label, its help, its type, and if people see it. To add a field, add it to the flow.
+
+## Who can open it
+
+**Anyone with the link**, with a limit of answers in an hour to protect your flow. Or **Only the project**: people log in first, and the flow gets their email in `submitted_by`.
+
+## What people see after
+
+A message of thanks, or the result of the flow. When the result takes time, or waits for a person, the page waits for it.
+
+## The answers
+
+The tab **Answers** has all of them, with what the flow did with each one. When the flow writes in a table, the form also links to it.

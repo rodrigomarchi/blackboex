@@ -119,6 +119,10 @@ Weak assertions to avoid:
   - [x] Somebody without an account talks with it, and goes on after a reload, on a phone.
   - [x] The conversation appears with the steps of the flow, and the AI only reads the table.
   - [x] A chat that stopped does not take messages.
+- [x] `@feature:guide`
+  - [x] Every page opens in order, with its diagrams, and every link of the guide works.
+  - [x] The examples have a request to approve, forms, chats, tables and a schedule.
+  - [x] The Guide link of a screen opens the page that explains it.
 - [x] `@feature:tables`
   - [x] Create a table from a starting point, with one more column and the preview.
   - [x] Add a row by hand, with its errors, and import and export a CSV file.

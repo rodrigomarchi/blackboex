@@ -93,6 +93,7 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 - `Blackboex.Samples.Manifest` is the single source of truth for platform samples/templates.
 - API/Flow template facades read from the manifest. Do not add parallel sample lists in seeds, UI, or contexts.
 - Managed sample records carry `sample_uuid`; sync updates by this stable identity.
+- The sample pages are the guide of the product. A new feature needs a page and an example that works: see `samples/AGENTS.md`.
 
 ### Agent
 - `Agent.start_generation/3` — compatibility alias for the API change flow; enqueues the same `:edit` run as `start_edit/3`

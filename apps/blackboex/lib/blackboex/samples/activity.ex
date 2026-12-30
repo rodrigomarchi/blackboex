@@ -1,0 +1,132 @@
+defmodule Blackboex.Samples.Activity do
+  @moduledoc """
+  What already happened in the project of samples, so that no screen of it is empty: rows in the
+  tables, an answer of a form that waits for a decision, a run that failed, the flow that warns
+  about it, and a schedule.
+
+  A run or a row is added only once, together with its sample. The schedule is paused: nothing
+  here calls the outside by itself.
+  """
+
+  alias Blackboex.Accounts.User
+  alias Blackboex.FlowExecutor
+  alias Blackboex.Flows
+  alias Blackboex.FlowSchedules
+  alias Blackboex.Interfaces
+  alias Blackboex.Tables
+
+  @failed_input %{"name" => "Ana", "strict_mode" => true}
+  @check_input %{"url" => "https://example.com", "method" => "GET"}
+
+  # The rows of the table of each form
+  @rows %{
+    "contact" => [
+      %{
+        "name" => "Marta Lopez",
+        "email" => "marta@example.com",
+        "message" => "Do you deliver on Saturdays?"
+      },
+      %{
+        "name" => "Tom Baker",
+        "email" => "tom@example.com",
+        "message" => "I need an invoice with the name of my company."
+      }
+    ],
+    "event" => [
+      %{
+        "name" => "Lena Fischer",
+        "email" => "lena@example.com",
+        "people" => 2,
+        "ticket" => "VIP"
+      },
+      %{
+        "name" => "Sam Okafor",
+        "email" => "sam@example.com",
+        "people" => 1,
+        "ticket" => "Student",
+        "notes" => "Vegetarian"
+      }
+    ],
+    "feedback" => [
+      %{"rating" => "Great", "comments" => "Fast and friendly."},
+      %{
+        "rating" => "Not good",
+        "comments" => "I waited 20 minutes.",
+        "email" => "kim@example.com"
+      }
+    ],
+    "request" => [
+      %{
+        "title" => "Access to the reports",
+        "kind" => "Access",
+        "reason" => "I close the month from now on.",
+        "status" => "Approved"
+      }
+    ],
+    "requests" => [
+      %{
+        "name" => "Noah Silva",
+        "email" => "noah@example.com",
+        "request" => "A quote for 40 chairs.",
+        "urgent" => true
+      }
+    ]
+  }
+
+  @answer %{
+    "title" => "Two monitors",
+    "kind" => "Purchase",
+    "amount" => "480",
+    "reason" => "The new people of the support team start on Monday."
+  }
+
+  @doc "`records` has the flows, forms and chats of the samples. `new` are the ones just created."
+  @spec start!(User.t() | nil, map(), [{atom(), String.t()}]) :: :ok
+  def start!(user, records, new) do
+    connect_error_flow!(records)
+    add_schedule!(records[{:flow, "api_status_checker"}])
+
+    # In the order of the list, so the flow that warns exists before the run that fails
+    Enum.each(new, &first_time!(&1, records, user))
+  end
+
+  defp connect_error_flow!(records) do
+    flow = Flows.get_flow(org_id(records), records[{:flow, "advanced_features"}].id)
+
+    if flow.error_flow_id == nil,
+      do: {:ok, _flow} = Flows.set_error_flow(flow, records[{:flow, "failure_alert"}].id)
+  end
+
+  defp org_id(records), do: records[{:flow, "failure_alert"}].organization_id
+
+  defp add_schedule!(flow) do
+    if FlowSchedules.list_for_flow(flow.id) == [] do
+      attrs = %{cron: "*/15 * * * *", timezone: "UTC", input: @check_input, enabled: false}
+      {:ok, _schedule} = FlowSchedules.create(flow, attrs)
+    end
+  end
+
+  defp first_time!({:flow, "advanced_features"} = key, records, _user) do
+    flow = Flows.get_flow(org_id(records), records[key].id)
+    {:ok, _execution} = FlowExecutor.execute_async(flow, @failed_input)
+  end
+
+  defp first_time!({:form, "request"} = key, records, user) do
+    add_rows!(key, records)
+
+    # Only the project opens this form, so it can be open from the start
+    {:ok, form} = Interfaces.publish(records[key])
+    {:ok, _execution} = Interfaces.submit(form, @answer, user)
+  end
+
+  defp first_time!({kind, _id} = key, records, _user) when kind in [:form, :chat],
+    do: add_rows!(key, records)
+
+  defp first_time!(_key, _records, _user), do: :ok
+
+  defp add_rows!({_kind, id} = key, records) do
+    with rows when rows != nil <- @rows[id],
+         [{table, _count}] <- Interfaces.tables(records[key]),
+         do: {:ok, _count} = Tables.insert_rows(table, rows)
+  end
+end

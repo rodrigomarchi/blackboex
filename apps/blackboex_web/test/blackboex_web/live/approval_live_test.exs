@@ -51,6 +51,18 @@ defmodule BlackboexWeb.ApprovalLiveTest do
     assert_has(view, "a[href='#{path}?execution=#{approval.flow_execution_id}']", "Refunds")
   end
 
+  test "shows only what people wrote in a row of a table", ctx do
+    table = table_fixture(%{project: ctx.project, columns: [%{name: "name", type: "text"}]})
+    row = table |> row_fixture(%{"name" => "Ana"}) |> Blackboex.Tables.row_map()
+    ask(ctx, %{input: row})
+
+    {:ok, view, _html} = live(ctx.conn, ctx.path)
+    card = view |> element("[data-role=approval]") |> render()
+    assert card =~ "Ana"
+    refute card =~ row["id"]
+    refute card =~ "Inserted at"
+  end
+
   test "approves with a note, and the flow continues", ctx do
     approval = ask(ctx)
     {:ok, view, _html} = live(ctx.conn, ctx.path)

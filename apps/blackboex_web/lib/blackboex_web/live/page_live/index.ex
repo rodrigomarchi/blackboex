@@ -1,6 +1,6 @@
 defmodule BlackboexWeb.PageLive.Index do
   @moduledoc """
-  Redirects to the page editor. If the project has pages, navigates to the
+  Redirects to a page. If the project has pages, navigates to the
   first one. Otherwise creates an "Untitled" page and redirects to it.
   """
   use BlackboexWeb, :live_view
@@ -28,7 +28,7 @@ defmodule BlackboexWeb.PageLive.Index do
   defp redirect_to_editor(socket, scope) do
     case Pages.list_page_tree(scope.project.id) do
       [%{page: first} | _] ->
-        push_navigate(socket, to: project_path(scope, "/pages/#{first.slug}/edit"))
+        push_navigate(socket, to: project_path(scope, page_path(first)))
 
       [] ->
         create_and_redirect(socket, scope)
@@ -45,7 +45,7 @@ defmodule BlackboexWeb.PageLive.Index do
 
     case Pages.create_page(attrs) do
       {:ok, page} ->
-        push_navigate(socket, to: project_path(scope, "/pages/#{page.slug}/edit"))
+        push_navigate(socket, to: project_path(scope, page_path(page)))
 
       {:error, _} ->
         socket

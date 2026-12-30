@@ -1,0 +1,45 @@
+A step sees two things: `input`, which is what the step before returned, and `state`, the variables of the whole run.
+
+| Name | What it is | How long it lives |
+|---|---|---|
+| `input` | The result of the step before. In the first step, what started the flow | Until the next step |
+| `state` | The variables of the flow | The whole run |
+| `env` | The [env vars]({{page:env_vars}}) of the project | Always, only to read |
+
+## In a text
+
+Addresses, messages, instructions of the AI and values of a table are texts. Write the value between braces:
+
+```text
+Hello {{input.customer.name}}, your order {{state.order_id}} is ready.
+```
+
+- `{{input.items.0.name}}` is the name of the first item of a list.
+- `{{input}}` is all of it, as JSON.
+- `{{env.API_TOKEN}}` is an env var.
+- A value that does not exist becomes an empty text.
+
+When a value of a table is only one of these and nothing else, it keeps its type: a number is still a number.
+
+## In code
+
+Conditions, code and expressions are Elixir. Data always has text keys:
+
+```elixir
+total = input["price"] * input["quantity"]
+{total, Map.put(state, "total", total)}
+```
+
+The first value goes to the next step, and the second one is the new `state`. When you return only a value, `state` stays the same.
+
+## Variables
+
+Declare them in **State Variables** of the first step, with a type and an initial value. Some steps also write there by themselves: the AI in `ai`, a table in `table`, a decision in `approval`. You change these names in the settings of the step.
+
+> [!NOTE]
+> Branches run at the same time, and each one has its own copy of `state`. What one branch writes, the other does not see.
+
+## Try it
+
+- [Data Pipeline]({{flow:data_pipeline}}) changes `state` in each step.
+- [HTTP Enrichment]({{flow:http_enrichment}}) puts a value in the address that it calls.

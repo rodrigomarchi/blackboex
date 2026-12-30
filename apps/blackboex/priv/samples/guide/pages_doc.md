@@ -1,0 +1,33 @@
+Pages keep what people need to know about a project, next to the project: how a process works, what to do when it fails, who decides. This guide is made of them.
+
+## Create one
+
+In the menu on the left, choose the **+** next to Pages in your project. Drag a page onto another one to put it inside, up to five levels.
+
+## Write
+
+Write as in any editor. Type `/` for the list of what you can add: titles, lists, tasks, tables, quotes, code, images and diagrams. Select a text to change how it looks or to make a link. Everything saves by itself.
+
+You can also paste Markdown, and it becomes a formatted page.
+
+A diagram is a code block in the language Mermaid:
+
+```mermaid
+flowchart LR
+  request[Request] --> check{Above 1000?}
+  check -->|yes| person[A person decides]
+  check -->|no| done[Approved]
+```
+
+## Ask the AI
+
+The chat on the side writes a page from some notes, summarizes, or changes the tone. You see the result in the page, and accept it or not. See [Build with AI]({{page:ai_agents}}).
+
+## Good pages to have
+
+- *For who uses it:* what the form or the chat does, and how long it takes.
+- *For who keeps it running:* what to do when the flow fails, and who to call.
+- *For who changes it:* why it works like this.
+
+> [!TIP]
+> The pages of this guide cannot be edited, because they update with the product. To use one as a start, choose **Make a copy**.

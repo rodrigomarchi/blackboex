@@ -13,8 +13,7 @@ defmodule Blackboex.FlowExecutor.DefinitionParser do
 
   @spec parse(map()) :: {:ok, ParsedFlow.t()} | {:error, term()}
   def parse(definition) when is_map(definition) do
-    with {:ok, nodes} <- parse_nodes(definition),
-         {:ok, edges} <- parse_edges(definition),
+    with {:ok, nodes, edges} <- read(definition),
          {:ok, start_node} <- find_start_node(nodes),
          {:ok, end_node_ids} <- find_end_nodes(nodes),
          adjacency <- build_adjacency(edges),
@@ -25,10 +24,17 @@ defmodule Blackboex.FlowExecutor.DefinitionParser do
          nodes: nodes,
          edges: edges,
          start_node: start_node,
-         end_node_ids: end_node_ids,
-         adjacency: adjacency
+         end_node_ids: end_node_ids
        }}
     end
+  end
+
+  @doc "The nodes and the edges, also of a flow that is not finished and could not run."
+  @spec read(map()) :: {:ok, [ParsedNode.t()], [ParsedFlow.edge()]} | {:error, term()}
+  def read(definition) do
+    with {:ok, nodes} <- parse_nodes(definition),
+         {:ok, edges} <- parse_edges(definition),
+         do: {:ok, nodes, edges}
   end
 
   # ── Nodes ──────────────────────────────────────────────────────

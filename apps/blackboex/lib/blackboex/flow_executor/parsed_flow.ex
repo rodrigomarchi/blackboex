@@ -34,10 +34,9 @@ defmodule Blackboex.FlowExecutor.ParsedFlow do
           nodes: [ParsedNode.t()],
           edges: [edge()],
           start_node: ParsedNode.t(),
-          end_node_ids: [String.t()],
-          adjacency: %{String.t() => [String.t()]}
+          end_node_ids: [String.t()]
         }
 
   @enforce_keys [:start_node]
-  defstruct [:start_node, nodes: [], edges: [], end_node_ids: [], adjacency: %{}]
+  defstruct [:start_node, nodes: [], edges: [], end_node_ids: []]
 end

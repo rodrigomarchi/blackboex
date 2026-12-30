@@ -115,10 +115,10 @@ defmodule Blackboex.FlowExecutions do
   @spec pages(non_neg_integer()) :: pos_integer()
   def pages(count), do: max(ceil(count / @page_size), 1)
 
-  @doc "The last 20 executions that can give a node its data: the ones where `previous_id` completed."
-  @spec list_executions_with_result(Ecto.UUID.t(), String.t() | nil) :: [FlowExecution.t()]
-  def list_executions_with_result(flow_id, previous_id),
-    do: flow_id |> FlowExecutionQueries.with_result_of(previous_id, 20) |> Repo.all()
+  @doc "The last 20 executions that can give a node its data: the ones where a node before it completed."
+  @spec list_executions_with_result(Ecto.UUID.t(), [String.t()]) :: [FlowExecution.t()]
+  def list_executions_with_result(flow_id, previous_ids),
+    do: flow_id |> FlowExecutionQueries.with_result_of(previous_ids, 20) |> Repo.all()
 
   @doc "The last test of a definition as the fix of an execution."
   @spec last_fix_test(Ecto.UUID.t(), map()) :: FlowExecution.t() | nil

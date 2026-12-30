@@ -47,8 +47,7 @@ defmodule Blackboex.FlowExecutor.CodeValidatorTest do
           start_node: %ParsedNode{id: "n1", type: :start, position: %{x: 0, y: 0}},
           nodes: [node],
           edges: [],
-          end_node_ids: [],
-          adjacency: %{}
+          end_node_ids: []
         }
 
         assert {:error, [{"n2", "skip_condition", _reason}]} = CodeValidator.validate_flow(flow)
@@ -69,8 +68,7 @@ defmodule Blackboex.FlowExecutor.CodeValidatorTest do
           %ParsedNode{id: "n3", type: :end, position: %{x: 200, y: 0}}
         ],
         edges: [],
-        end_node_ids: ["n3"],
-        adjacency: %{}
+        end_node_ids: ["n3"]
       }
 
       assert :ok = CodeValidator.validate_flow(flow)
@@ -90,8 +88,7 @@ defmodule Blackboex.FlowExecutor.CodeValidatorTest do
           %ParsedNode{id: "n3", type: :end, position: %{x: 200, y: 0}}
         ],
         edges: [],
-        end_node_ids: ["n3"],
-        adjacency: %{}
+        end_node_ids: ["n3"]
       }
 
       assert {:error, [{node_id, field, reason}]} = CodeValidator.validate_flow(flow)
@@ -114,8 +111,7 @@ defmodule Blackboex.FlowExecutor.CodeValidatorTest do
           %ParsedNode{id: "n3", type: :end, position: %{x: 200, y: 0}}
         ],
         edges: [],
-        end_node_ids: ["n3"],
-        adjacency: %{}
+        end_node_ids: ["n3"]
       }
 
       assert {:error, [{node_id, field, _reason}]} = CodeValidator.validate_flow(flow)
@@ -137,8 +133,7 @@ defmodule Blackboex.FlowExecutor.CodeValidatorTest do
           %ParsedNode{id: "n3", type: :end, position: %{x: 200, y: 0}}
         ],
         edges: [],
-        end_node_ids: ["n3"],
-        adjacency: %{}
+        end_node_ids: ["n3"]
       }
 
       assert :ok = CodeValidator.validate_flow(flow)
@@ -158,8 +153,7 @@ defmodule Blackboex.FlowExecutor.CodeValidatorTest do
           %ParsedNode{id: "n3", type: :end, position: %{x: 200, y: 0}}
         ],
         edges: [],
-        end_node_ids: ["n3"],
-        adjacency: %{}
+        end_node_ids: ["n3"]
       }
 
       assert {:error, errors} = CodeValidator.validate_flow(flow)
@@ -183,8 +177,7 @@ defmodule Blackboex.FlowExecutor.CodeValidatorTest do
           %ParsedNode{id: "n3", type: :end, position: %{x: 200, y: 0}}
         ],
         edges: [],
-        end_node_ids: ["n3"],
-        adjacency: %{}
+        end_node_ids: ["n3"]
       }
 
       assert {:error, errors} = CodeValidator.validate_flow(flow)
@@ -205,8 +198,7 @@ defmodule Blackboex.FlowExecutor.CodeValidatorTest do
           %ParsedNode{id: "n3", type: :end, position: %{x: 200, y: 0}}
         ],
         edges: [],
-        end_node_ids: ["n3"],
-        adjacency: %{}
+        end_node_ids: ["n3"]
       }
 
       assert {:error, errors} = CodeValidator.validate_flow(flow)
@@ -223,8 +215,7 @@ defmodule Blackboex.FlowExecutor.CodeValidatorTest do
           %ParsedNode{id: "n2", type: :end, position: %{x: 100, y: 0}}
         ],
         edges: [],
-        end_node_ids: ["n2"],
-        adjacency: %{}
+        end_node_ids: ["n2"]
       }
 
       assert :ok = CodeValidator.validate_flow(flow)

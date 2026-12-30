@@ -306,7 +306,7 @@ defmodule BlackboexWeb.FlowLive.Debug do
     end
 
     steps =
-      for node <- EditHelpers.walk(flow.definition, taken?) do
+      for node <- FlowExecutor.walk(flow.definition, taken?) do
         state =
           cond do
             node["id"] in reused -> :saved
@@ -327,15 +327,15 @@ defmodule BlackboexWeb.FlowLive.Debug do
   defp open_step_test(%{assigns: %{selected_node: node, flow: flow}} = socket, source_id) do
     if testable?(node.type) do
       node_id = "n#{node.id}"
-      previous = previous_id(flow.definition, node_id)
-      sources = FlowExecutions.list_executions_with_result(flow.id, previous)
+      entries = FlowExecutor.entries(flow.definition, node_id)
+      sources = FlowExecutions.list_executions_with_result(flow.id, entries.nodes)
       source = Enum.find(sources, &(&1.id == source_id)) || List.first(sources)
 
       socket
       |> only_mine()
       |> assign(
         step_test:
-          Map.merge(received(source, previous, node_id), %{
+          Map.merge(received(source, node_id, flow.definition), %{
             node_id: node_id,
             type: node.type,
             name: node.data["name"] || node.label,
@@ -351,18 +351,18 @@ defmodule BlackboexWeb.FlowLive.Debug do
     end
   end
 
-  defp received(nil, _previous, _node_id), do: %{input: nil, state: %{}, before: nil}
+  defp received(nil, _node_id, _definition), do: %{input: nil, state: %{}, before: nil}
 
-  defp received(source, previous, node_id) do
-    nodes =
-      source.id |> FlowExecutions.get_execution() |> Map.fetch!(:node_executions) |> by_node()
+  defp received(source, node_id, definition) do
+    source = FlowExecutions.get_execution(source.id)
 
-    {input, state} =
-      if previous,
-        do: {nodes[previous].output["output"], nodes[previous].output["state"] || %{}},
-        else: {source.input, %{}}
+    received =
+      case FlowExecutor.received(source, node_id, definition) do
+        {:ok, received} -> received
+        {:error, :not_found} -> %{input: nil, state: %{}}
+      end
 
-    %{input: input, state: state, before: nodes[node_id]}
+    Map.put(received, :before, by_node(source.node_executions)[node_id])
   end
 
   defp test_step(%{assigns: %{step_test: %{source: %{} = source} = test}} = socket, definition) do
@@ -380,11 +380,6 @@ defmodule BlackboexWeb.FlowLive.Debug do
   end
 
   defp test_step(socket, _definition), do: socket
-
-  defp previous_id(definition, node_id) do
-    edge = Enum.find(definition["edges"] || [], &(&1["target"] == node_id))
-    edge && edge["source"]
-  end
 
   # ── Versions ─────────────────────────────────────────────────
 
@@ -414,7 +409,7 @@ defmodule BlackboexWeb.FlowLive.Debug do
   defp tested_steps(test, definition) do
     nodes = by_node(test.node_executions)
 
-    for node <- EditHelpers.walk(definition),
+    for node <- FlowExecutor.walk(definition),
         ran = nodes[node["id"]],
         state = tested_state(ran, node["data"], test),
         do: step(node, state)
@@ -444,7 +439,7 @@ defmodule BlackboexWeb.FlowLive.Debug do
   end
 
   defp names(definition),
-    do: Map.new(EditHelpers.walk(definition), &{&1["id"], step(&1, nil).name})
+    do: Map.new(FlowExecutor.walk(definition), &{&1["id"], step(&1, nil).name})
 
   defp by_node(node_executions), do: Map.new(node_executions, &{&1.node_id, &1})
 

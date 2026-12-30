@@ -28,7 +28,7 @@ Chooses the branch to follow. Its expression returns the number of the branch: `
 if input["amount"] > 1000, do: 1, else: 0
 ```
 
-See [Order Processor]({{flow:order_processor}}), with three branches.
+See [Order Processor]({{flow:order_processor}}), with three branches. When the branches go on in the same way, connect them to the same step: [Support Ticket Router]({{flow:support_ticket_router}}) has three branches and one end.
 
 ### Approval
 

@@ -16,7 +16,7 @@ flow-specific code is the adapter + the reused definition pipeline.
 | `FlowAgent.Fix` | "Fix with AI": the prompt with what failed, the test of the proposal and its verdict. |
 | `FlowAgent.DefinitionPipeline` | Single guarded LLM call. Builds prompts, streams tokens (sink from `Agents.StreamManager`), classifies the response via `DefinitionParser`, runs `AutoLayout`, validates via `BlackboexFlow`. Returns `%{kind: :edit, definition, summary, ...}` or `%{kind: :explain, answer, ...}`. |
 | `FlowAgent.DefinitionParser` | Classifies an LLM response: `~~~json` fence → `{:edit, definition, summary}`; bare prose → `{:explain, answer}`. |
-| `FlowAgent.AutoLayout` | BFS auto-placement of node positions for generated/edited definitions. |
+| `FlowAgent.AutoLayout` | Places the nodes of generated/edited definitions: each one after the longest way to it. |
 | `FlowAgent.Prompts` | System + user prompts (`:generate`/`:edit`), CommonMark-aware, `LLM.PromptSanitizer` over `definition_before`/message/history. |
 
 The generic runtime (`Agents.Engine`, `Agents.KickoffWorker`, `Agents.Session`,

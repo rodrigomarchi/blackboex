@@ -7,6 +7,7 @@ defmodule BlackboexWeb.Components.FlowEditor.PropertiesDrawer do
   use BlackboexWeb, :html
 
   import BlackboexWeb.Components.FlowEditor.NodeProperties
+  import BlackboexWeb.Components.FlowEditor.StepEntries
   import BlackboexWeb.Components.Shared.CodeEditorField
   import BlackboexWeb.Components.Shared.Drawer
 
@@ -77,6 +78,7 @@ defmodule BlackboexWeb.Components.FlowEditor.PropertiesDrawer do
       data-node-id={@node.id}
       data-node-type={@node.type}
     >
+      <.step_entries entries={@node.entries} />
       <.node_properties
         type={@node.type}
         data={@node.data}

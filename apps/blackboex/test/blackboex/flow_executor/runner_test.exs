@@ -126,6 +126,146 @@ defmodule Blackboex.FlowExecutor.RunnerTest do
     end
   end
 
+  describe "branches that join" do
+    @port %{"expression" => ~s|input["port"]|}
+
+    test "after a decision, the step runs once with what the branch gave", %{flow: flow} do
+      definition =
+        definition(
+          [
+            n("n1", "start"),
+            n("n2", "condition", @port),
+            code("n3", ~s|{"zero", Map.put(state, "by", "n3")}|),
+            code("n4", ~s|{"one", Map.put(state, "by", "n4")}|),
+            code("n5", ~s|"\#{input} by \#{state["by"]}"|),
+            n("n6", "end")
+          ],
+          edges([
+            {"n1", "n2"},
+            {"n2", 0, "n3"},
+            {"n2", 1, "n4"},
+            {"n3", "n5"},
+            {"n4", "n5"},
+            {"n5", "n6"}
+          ])
+        )
+
+      assert {{:ok, %{output: "zero by n3"}}, one} = run(flow, definition, %{"port" => 0})
+      assert %{"n4" => "skipped", "n5" => "completed"} = statuses(one)
+      assert {{:ok, %{output: "one by n4"}}, other} = run(flow, definition, %{"port" => 1})
+      assert length(other.node_executions) == 6
+    end
+
+    test "a branch can have nothing in it", %{flow: flow} do
+      definition =
+        definition(
+          [
+            n("n1", "start"),
+            n("n2", "condition", @port),
+            code("n3", ~s|%{"port" => "changed"}|),
+            n("n4", "end")
+          ],
+          edges([{"n1", "n2"}, {"n2", "n3"}, {"n3", "n4"}, {"n2", 1, "n4"}])
+        )
+
+      assert {{:ok, %{output: %{"port" => "changed"}}}, _} =
+               run(flow, definition, %{"port" => 0})
+
+      assert {{:ok, %{output: %{"port" => 1}}}, _} = run(flow, definition, %{"port" => 1})
+    end
+
+    test "at the same time, the step waits for all and has each result by its step", ctx do
+      definition =
+        definition(
+          [
+            code("n2", ~s|{1, Map.put(state, "slow", true)}|),
+            n("n1", "start", %{
+              "state_schema" => [%{"name" => "x", "type" => "string", "initial_value" => "old"}]
+            }),
+            code("n3", ~s|:timer.sleep(100); {2, Map.put(state, "x", "new")}|),
+            code("n4", ~s|{input, state}; %{"input" => input, "state" => state}|),
+            n("n5", "end")
+          ],
+          edges([{"n1", "n2"}, {"n1", "n3"}, {"n2", "n4"}, {"n3", "n4"}, {"n4", "n5"}])
+        )
+
+      # The branch that did not touch `x` has the old value, which does not win
+      assert {{:ok, %{output: output}}, execution} = run(ctx.flow, definition)
+      assert output["input"] == %{"n2" => 1, "n3" => 2}
+      assert output["state"] == %{"slow" => true, "x" => "new"}
+      assert length(execution.node_executions) == 5
+    end
+
+    test "has only the branches that arrived, always by their step", %{flow: flow} do
+      definition =
+        definition(
+          [
+            n("n1", "start"),
+            code("n2", "2"),
+            n("n3", "condition", @port),
+            code("n4", "4"),
+            n("n5", "end")
+          ],
+          edges([{"n1", "n2"}, {"n1", "n3"}, {"n3", "n4"}, {"n2", "n5"}, {"n4", "n5"}])
+        )
+
+      assert {{:ok, %{output: %{"n2" => 2, "n4" => 4} = all}}, _} =
+               run(flow, definition, %{"port" => 0})
+
+      assert map_size(all) == 2
+      assert {{:ok, %{output: some}}, _} = run(flow, definition, %{"port" => 1})
+      assert some == %{"n2" => 2}
+    end
+
+    test "a step that no branch reaches is left out, with what comes after it", %{flow: flow} do
+      definition =
+        definition(
+          [
+            n("n1", "start"),
+            n("n2", "condition", @port),
+            code("n3", "3"),
+            code("n4", "4"),
+            n("n5", "end"),
+            n("n6", "end")
+          ],
+          edges([
+            {"n1", "n2"},
+            {"n2", 0, "n3"},
+            {"n2", 1, "n4"},
+            {"n3", "n5"},
+            {"n4", "n5"},
+            {"n2", 2, "n6"}
+          ])
+        )
+
+      assert {{:ok, %{output: %{"port" => 2}}}, execution} = run(flow, definition, %{"port" => 2})
+      assert %{"n3" => "skipped", "n4" => "skipped", "n5" => "skipped"} = statuses(execution)
+    end
+
+    test "many of them in a row cost nothing", %{flow: flow} do
+      add = ~s|input["n1"] \|\| input \|> Map.values() \|> Enum.max() \|> Kernel.+(1)|
+
+      nodes =
+        for id <- 2..91, do: code("n#{id}", if(rem(id, 3) == 1, do: add, else: "input"))
+
+      links =
+        for join <- 4..91//3,
+            before = if(join == 4, do: "n1", else: "n#{join - 3}"),
+            side <- ["n#{join - 2}", "n#{join - 1}"],
+            edge <- [{before, side}, {side, "n#{join}"}],
+            do: edge
+
+      definition =
+        definition(
+          [n("n1", "start") | nodes] ++ [n("n92", "end")],
+          edges(links ++ [{"n91", "n92"}])
+        )
+
+      assert {{:ok, %{output: 30, duration_ms: duration_ms}}, _} = run(flow, definition, 0)
+      assert duration_ms < 10_000
+    end
+  end
+
   describe "data between nodes" do
     test "is always JSON, so it is the same live and from the database", %{flow: flow} do
       steps = [

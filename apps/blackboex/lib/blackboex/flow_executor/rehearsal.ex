@@ -9,9 +9,11 @@ defmodule Blackboex.FlowExecutor.Rehearsal do
 
   alias Blackboex.FlowExecutions.FlowExecution
   alias Blackboex.FlowExecutor.DefinitionParser
+  alias Blackboex.FlowExecutor.Graph
   alias Blackboex.FlowExecutor.Node
   alias Blackboex.FlowExecutor.Nodes
   alias Blackboex.FlowExecutor.ParsedNode
+  alias Blackboex.FlowExecutor.Replay
 
   @type t :: %{answers: %{String.t() => map()}, allowed: [String.t()]}
 
@@ -21,19 +23,17 @@ defmodule Blackboex.FlowExecutor.Rehearsal do
     {:ok, before} = DefinitionParser.parse(source.definition)
     {:ok, now} = DefinitionParser.parse(test.definition)
     old = Map.new(before.nodes, &{&1.id, &1})
-    parents = Map.new(before.edges, &{&1.target, &1.source})
-
-    results =
-      for %{status: "completed"} = saved <- source.node_executions,
-          into: %{},
-          do: {saved.node_id, saved.output}
+    graph = Graph.new(before.nodes, before.edges)
+    results = Replay.results(source)
 
     answers =
       for node <- now.nodes,
           Nodes.external?(node) and Nodes.same?(old[node.id], node),
           result = results[node.id],
-          into: %{},
-          do: {node.id, {result, added(result["state"], results[parents[node.id]]["state"])}}
+          into: %{} do
+        %{state: state} = Graph.received(graph, results, node.id, source.input)
+        {node.id, {result, added(result["state"], state)}}
+      end
 
     %{answers: answers, allowed: test.allowed_nodes}
   end
@@ -56,6 +56,6 @@ defmodule Blackboex.FlowExecutor.Rehearsal do
   defp with_state({result, added}, state), do: Map.put(result, "state", Map.merge(state, added))
 
   defp added(state, before) do
-    Map.reject(state || %{}, fn {key, value} -> Map.fetch(before || %{}, key) == {:ok, value} end)
+    Map.reject(state || %{}, fn {key, value} -> Map.fetch(before, key) == {:ok, value} end)
   end
 end

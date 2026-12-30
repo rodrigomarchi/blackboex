@@ -38,6 +38,24 @@ defmodule BlackboexWeb.FlowLive.ExecutionGraphMergerTest do
              ExecutionGraphMerger.merge(%{}, [exec_node("n1", "completed", 1)])
   end
 
+  test "an exit that a decision did not take has no data, also when its branch joins later" do
+    definition =
+      build_definition(
+        [node("n1", "condition"), node("n2", "elixir_code"), node("n3", "end")],
+        [edge("n1", "n2"), edge("n2", "n3"), edge("n1", "n3", 1)]
+      )
+
+    executions = [
+      exec_node("n1", "completed", %{"output" => 1, "branch" => 0}),
+      exec_node("n2", "completed", %{"output" => 2}),
+      exec_node("n3", "completed", %{"output" => 2})
+    ]
+
+    merged = ExecutionGraphMerger.merge(definition, executions)
+    assert Enum.count(merged["nodes"], &(&1["type"] == "exec_data")) == 2
+    assert edge("n1", "n3", 1) in merged["edges"]
+  end
+
   describe "merge/2 with a linear flow (A → B → C)" do
     setup do
       definition =

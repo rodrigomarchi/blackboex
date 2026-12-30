@@ -112,6 +112,8 @@ const DrawflowEditor = {
           id: String(nodeId),
           type: node.class,
           data: node.data || {},
+          // The panel says what the step receives, which depends on the others
+          definition: currentDefinition(),
         });
       }
     });

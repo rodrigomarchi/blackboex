@@ -443,7 +443,11 @@ defmodule BlackboexWeb.FlowLive.Edit do
   # ── Node selection ───────────────────────────────────────────────────────
 
   @impl true
-  def handle_event("node_selected", %{"id" => id, "type" => type, "data" => data}, socket) do
+  def handle_event(
+        "node_selected",
+        %{"id" => id, "type" => type, "data" => data} = params,
+        socket
+      ) do
     # Normalize Drawflow class back to canonical type
     type = if type == "df-exec-data-node", do: "exec_data", else: type
 
@@ -470,7 +474,9 @@ defmodule BlackboexWeb.FlowLive.Edit do
          data: data,
          label: node_meta[:label] || type,
          icon: node_meta[:icon] || "hero-cube",
-         color: node_meta[:color] || "#6b7280"
+         color: node_meta[:color] || "#6b7280",
+         entries:
+           EditHelpers.entries(params["definition"] || socket.assigns.flow.definition, "n#{id}")
        },
        sub_flow_schema: sub_flow_schema,
        properties_tab: "settings"

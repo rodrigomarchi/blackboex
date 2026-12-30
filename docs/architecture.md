@@ -146,7 +146,7 @@ All of them: FlowExecutor.execute/1 → claim (lease) → Runner → each node i
 Deploy or crash: the lease expires → FlowExecutionWorker (each minute) → execute/1 again
 ```
 
-A flow is a tree, and `execute/1` only runs the nodes that are not saved yet. So a new flow,
+`execute/1` only runs the nodes that are not saved yet. So a new flow,
 one that got its webhook and one that a deploy interrupted follow the same path. The node that
 was running when the process died runs again: POST and PATCH requests carry an
 `Idempotency-Key` that does not change.

@@ -27,7 +27,7 @@ A part is done when:
 | 3 | History that does not grow forever | Done |
 | 4 | Files | Done |
 | 5 | Knowledge base | Done |
-| 6 | Branches that join again | To do |
+| 6 | Branches that join again | Done |
 | 7 | Limit of AI spending | To do |
 | 8 | Copy, import and promote flows | To do |
 | 9 | Quality tests for the AI of a flow | To do |
@@ -200,13 +200,32 @@ for an older version, and never add more of it.
 
 ## 6. Branches that join again
 
-Today a step with two entries is refused, so what comes after a branch is repeated in each one.
+A step can have many steps before it, so what comes after the branches is there only once.
 
-- [ ] A step can have many entries. It runs once, after all the branches that are active
-- [ ] What it receives when one branch arrives, and when many do
-- [ ] Undo, resume, run again from a step and the test of a fix still work
-- [ ] The editor connects them, and the AI that builds flows knows it
-- [ ] Guide, example, browser test
+- [x] A step can have many entries. It runs once, after all the branches that are active
+- [x] What it receives when one branch arrives, and when many do
+- [x] Undo, resume, run again from a step and the test of a fix still work
+- [x] The editor connects them, and the AI that builds flows knows it
+- [x] Guide, example, browser test
+
+**Decisions**
+
+- No step of its own to join. Any step can have many entries, and it waits for the ones that will come.
+- What the step receives depends on the drawing and not on the run. When a decision lets only one branch
+  arrive, `input` is its result, as always. When more can arrive, `input` has each result by the id of its
+  step, also when only one came. A shape that changes with the run would break the next step one day.
+- The panel of the step says which case it is, with the text to copy for each result.
+- The state has what every branch wrote. The same variable from two branches always ends the same way.
+- No choice of "wait for all" or "wait for the first". One way, and the most useful one.
+
+**Learned**
+
+- Each branch has a whole copy of the state. To join them, the old value of one must not win over the
+  new value of the other, so each variable needs the place of the step that wrote it.
+- To test one step with the data of a run, that needs every step before it, and not only the last one.
+- A decision with a skip condition lets all its branches run, so it does not count as a decision.
+- The walk of a tree visits a step once for each way to it. With 30 joins in a row that is a billion
+  visits. One pass in the order of the steps does the same work in any flow.
 
 ## 7. Limit of AI spending
 

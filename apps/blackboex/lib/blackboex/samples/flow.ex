@@ -11,6 +11,7 @@ defmodule Blackboex.Samples.Flow do
     Blackboex.Samples.FlowTemplates.AllNodesDemo,
     Blackboex.Samples.FlowTemplates.DataPipeline,
     Blackboex.Samples.FlowTemplates.OrderProcessor,
+    Blackboex.Samples.FlowTemplates.OrderQuote,
     Blackboex.Samples.FlowTemplates.BatchProcessor,
     Blackboex.Samples.FlowTemplates.HttpEnrichment,
     Blackboex.Samples.FlowTemplates.ApprovalWorkflow,

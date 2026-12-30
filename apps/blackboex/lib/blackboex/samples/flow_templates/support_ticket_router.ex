@@ -9,9 +9,9 @@ defmodule Blackboex.Samples.FlowTemplates.SupportTicketRouter do
   ## Flow graph
 
       Start → Classify Ticket → Assign Priority → Route by Priority (3-way)
-        → 0 (critical): Format Critical → End (Critical)
-        → 1 (normal):   Format Normal   → End (Normal)
-        → 2 (low):      Format Low      → End (Low)
+        → 0 (critical): Format Critical ─┐
+        → 1 (normal):   Format Normal   ─┼→ End
+        → 2 (low):      Format Low      ─┘
   """
 
   import Blackboex.Samples.FlowTemplates.Builder
@@ -42,9 +42,9 @@ defmodule Blackboex.Samples.FlowTemplates.SupportTicketRouter do
           {"n4", "n5"},
           {"n5", "n6"},
           {"n4", 1, "n7"},
-          {"n7", "n8"},
-          {"n4", 2, "n9"},
-          {"n9", "n10"}
+          {"n7", "n6"},
+          {"n4", 2, "n8"},
+          {"n8", "n6"}
         ])
       )
 
@@ -156,8 +156,8 @@ defmodule Blackboex.Samples.FlowTemplates.SupportTicketRouter do
         {input, new_state}
         """
       }),
-      node("n6", "end", {1120, 80}, %{
-        "name" => "End (Critical)",
+      node("n6", "end", {1120, 260}, %{
+        "name" => "End",
         "response_schema" => [
           field("category", "string", true),
           field("priority", "string", true),
@@ -178,38 +178,12 @@ defmodule Blackboex.Samples.FlowTemplates.SupportTicketRouter do
         {input, new_state}
         """
       }),
-      node("n8", "end", {1120, 260}, %{
-        "name" => "End (Normal)",
-        "response_schema" => [
-          field("category", "string", true),
-          field("priority", "string", true),
-          field("status", "string", true)
-        ],
-        "response_mapping" => [
-          mapping("category"),
-          mapping("priority"),
-          mapping("status")
-        ]
-      }),
-      node("n9", "elixir_code", {900, 440}, %{
+      node("n8", "elixir_code", {900, 440}, %{
         "name" => "Format Low",
         "code" => ~S"""
         new_state = Map.put(state, "status", "backlog")
         {input, new_state}
         """
-      }),
-      node("n10", "end", {1120, 440}, %{
-        "name" => "End (Low)",
-        "response_schema" => [
-          field("category", "string", true),
-          field("priority", "string", true),
-          field("status", "string", true)
-        ],
-        "response_mapping" => [
-          mapping("category"),
-          mapping("priority"),
-          mapping("status")
-        ]
       })
     ]
   end

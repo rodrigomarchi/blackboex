@@ -49,6 +49,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Knowledge: collections of documents, from files (PDF, Word, HTML, text), pages and texts, that a flow
   or its AI searches by words and by meaning. The answers in a chat say which documents they used.
   The words need no provider
+- Branches of a flow join again: a step can have many steps before it, and runs once with what they gave
 - A guide inside the product. It explains every screen, and links to examples that you can run
 - The Examples project has forms, chats, tables, a schedule, a failed run and a request that waits
   for approval. It updates itself with each version and keeps the examples that you changed

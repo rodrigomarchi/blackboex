@@ -121,6 +121,23 @@ describe("DrawflowEditor hook", () => {
     hook.destroyed();
   });
 
+  it("sends the connections with the step that a person selects", () => {
+    const hook = mountHook(DrawflowEditor);
+    const [editor] = drawflowMock.instances;
+    editor.getNodeFromId = () => ({ class: "end", data: { name: "End" } });
+
+    editor.dispatch("nodeSelected", 4);
+
+    expect(hook.pushEvent).toHaveBeenLastCalledWith("node_selected", {
+      id: "4",
+      type: "end",
+      data: { name: "End" },
+      definition: { version: "1.0", nodes: [], edges: [] },
+    });
+
+    hook.destroyed();
+  });
+
   it("marks the steps that a proposal changes, and removes the marks", () => {
     const hook = mountHook(DrawflowEditor, {
       html: '<div id="node-1"></div><div id="node-2"></div>',

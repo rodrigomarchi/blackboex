@@ -42,7 +42,8 @@ defmodule BlackboexWeb.FlowLive.ExecutionGraphMerger do
     next_id_start = max(max_num + 1, 10_000)
 
     # Collect edges that need a data node inserted:
-    # source was executed AND has output or error, AND target was executed
+    # source was executed AND has output or error, AND target was executed,
+    # and the source chose that exit
     edges_to_split =
       Enum.filter(edges, fn e ->
         source_id = e["source"]
@@ -50,7 +51,8 @@ defmodule BlackboexWeb.FlowLive.ExecutionGraphMerger do
 
         MapSet.member?(executed_ids, source_id) and
           MapSet.member?(executed_ids, target_id) and
-          has_output_or_error?(exec_map[source_id])
+          has_output_or_error?(exec_map[source_id]) and
+          taken?(e, exec_map[source_id].output)
       end)
 
     # Generate data nodes and replacement edges
@@ -99,6 +101,9 @@ defmodule BlackboexWeb.FlowLive.ExecutionGraphMerger do
       "edges" => all_edges
     }
   end
+
+  defp taken?(edge, %{"branch" => branch}), do: edge["source_port"] == branch
+  defp taken?(_edge, _output), do: true
 
   defp add_boundary_nodes(all_nodes, all_edges, orig_nodes, executed_ids, execution_io, next_id) do
     # Find executed start node → add input data node before it

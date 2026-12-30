@@ -48,20 +48,23 @@ defmodule Blackboex.FlowExecutions.FlowExecutionQueries do
       select: {e.status, count(e.id)}
   end
 
-  @doc "The last executions that ended and have the result of a node, or any when it is `nil`."
-  @spec with_result_of(Ecto.UUID.t(), String.t() | nil, pos_integer()) :: Ecto.Query.t()
-  def with_result_of(flow_id, node_id, limit) do
+  @doc "The last executions that ended and have the result of one of the nodes, or any without nodes."
+  @spec with_result_of(Ecto.UUID.t(), [String.t()], pos_integer()) :: Ecto.Query.t()
+  def with_result_of(flow_id, node_ids, limit) do
     query =
       from e in list_for_flow(flow_id),
         where: e.status in ["completed", "failed"],
         limit: ^limit
 
-    if node_id do
-      from e in query,
-        join: n in NodeExecution,
-        on: n.flow_execution_id == e.id and n.node_id == ^node_id and n.status == "completed"
-    else
+    if node_ids == [] do
       query
+    else
+      results =
+        from n in NodeExecution,
+          where: n.node_id in ^node_ids and n.status == "completed",
+          select: n.flow_execution_id
+
+      from e in query, where: e.id in subquery(results)
     end
   end
 

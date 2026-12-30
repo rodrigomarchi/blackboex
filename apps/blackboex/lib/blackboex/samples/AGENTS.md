@@ -30,7 +30,7 @@ that does not exist.
 | Kind | Count | Module |
 |------|-------|--------|
 | `:api` | 19 | `Samples.Api` delegates to modules in `ApiTemplates.*` |
-| `:flow` | 30 | `Samples.Flow` uses 29 `FlowTemplates.*` modules plus `echo_transform/0` |
+| `:flow` | 32 | `Samples.Flow` uses 31 `FlowTemplates.*` modules plus `echo_transform/0` |
 | `:form`, `:chat` | 6 and 5 | `Samples.Interface`, from `Interfaces.starters/1`. Each one brings its flow, and its table or its documents |
 | `:page` | 25 | `Samples.Page`: the guide |
 | `:playground` | 20 | `Samples.Playground` |

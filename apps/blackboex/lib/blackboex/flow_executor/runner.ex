@@ -2,9 +2,9 @@ defmodule Blackboex.FlowExecutor.Runner do
   @moduledoc """
   Walks the nodes of a flow, from the start node to the end nodes.
 
-  A flow is a tree: a node has one input, so it runs as soon as the previous one completes.
-  Branches run at the same time, each node in its own process. This process saves what they
-  return, and renews the lease of the execution.
+  A node runs when the ones before it ended: see `Blackboex.FlowExecutor.Graph`. Branches run at
+  the same time, each node in its own process. This process saves what they return, and renews the
+  lease of the execution.
 
   A node that is already saved does not run again: its saved output is used. That is the only
   way an execution continues, after an event and after a deploy.
@@ -16,6 +16,7 @@ defmodule Blackboex.FlowExecutor.Runner do
   """
 
   alias Blackboex.FlowExecutions
+  alias Blackboex.FlowExecutor.Graph
   alias Blackboex.FlowExecutor.NodeRunner
   alias Blackboex.FlowExecutor.ParsedFlow
   alias Blackboex.Workers.FlowExecutionWorker
@@ -32,7 +33,7 @@ defmodule Blackboex.FlowExecutor.Runner do
   # completed: ids of the nodes that completed, last first
   # running: the task of each node that runs now
   # waiting: ids of the nodes that wait for an event
-  defstruct [:flow, :nodes, :children, :parents, :input, :context, :tasks, :error] ++
+  defstruct [:flow, :nodes, :graph, :input, :context, :tasks, :error] ++
               [results: %{}, completed: [], running: %{}, waiting: [], renewed_at: 0]
 
   @doc "Runs the nodes that are not in `saved`. `{:halted, ids}` are the nodes that wait."
@@ -51,15 +52,14 @@ defmodule Blackboex.FlowExecutor.Runner do
       restore(saved, %__MODULE__{
         flow: flow,
         nodes: Map.new(flow.nodes, &{&1.id, &1}),
-        children: if(context[:only], do: %{}, else: Enum.group_by(flow.edges, & &1.source)),
-        parents: Map.new(flow.edges, &{&1.target, &1.source}),
+        graph: Graph.new(flow.nodes, flow.edges),
         input: input,
         context: context,
         tasks: tasks,
         renewed_at: now()
       })
 
-    result = run |> visit(context[:only] || flow.start_node.id) |> await() |> conclude()
+    result = run |> begin(context[:only]) |> await() |> conclude()
     Supervisor.stop(tasks)
     result
   end
@@ -98,35 +98,34 @@ defmodule Blackboex.FlowExecutor.Runner do
 
   # ── Walk ─────────────────────────────────────────────────────
 
-  defp visit(%{error: error} = run, _id) when error != nil, do: run
+  defp begin(run, nil), do: advance(run)
+  defp begin(%{results: results} = run, only) when is_map_key(results, only), do: run
+  defp begin(%{error: nil} = run, only), do: start(run, only)
+  defp begin(run, _only), do: run
 
-  defp visit(run, id) do
-    case run.results do
-      %{^id => result} -> follow(run, id, result)
-      _not_saved -> if id in run.waiting, do: run, else: start(run, id)
-    end
+  # Once is enough: in this order, a node comes after the ones that leave it out
+  defp advance(%{error: error} = run) when error != nil, do: run
+
+  defp advance(%{context: %{only: only}} = run) when only != nil, do: run
+
+  defp advance(run) do
+    busy = run.waiting ++ Enum.map(Map.values(run.running), & &1.node_id)
+
+    {run, skipped} =
+      Enum.reduce(run.graph.order -- busy, {run, []}, fn id, {run, skipped} ->
+        case next(run, id) do
+          :run -> {start(run, id), skipped}
+          :skip -> {put_in(run.results[id], :skipped), [{id, run.nodes[id].type} | skipped]}
+          _wait_or_done -> {run, skipped}
+        end
+      end)
+
+    if skipped != [], do: FlowExecutions.skip_nodes(run.context.execution_id, skipped)
+    run
   end
 
-  defp follow(run, id, result) do
-    {taken, not_taken} =
-      run.children |> Map.get(id, []) |> Enum.split_with(&taken?(&1, result))
-
-    run = Enum.reduce(taken, run, &visit(&2, &1.target))
-    skip(run, Enum.flat_map(not_taken, &branch(run, &1.target)))
-  end
-
-  defp taken?(edge, %{"branch" => branch}), do: edge.source_port == branch
-  defp taken?(_edge, _result), do: true
-
-  defp branch(run, id),
-    do: [id | run.children |> Map.get(id, []) |> Enum.flat_map(&branch(run, &1.target))]
-
-  defp skip(run, []), do: run
-
-  defp skip(run, ids) do
-    FlowExecutions.skip_nodes(run.context.execution_id, Enum.map(ids, &{&1, run.nodes[&1].type}))
-    %{run | results: Map.merge(run.results, Map.from_keys(ids, :skipped))}
-  end
+  defp next(%{results: results}, id) when is_map_key(results, id), do: :done
+  defp next(run, id), do: Graph.next(run.graph, run.results, id)
 
   defp start(run, id) do
     node = run.nodes[id]
@@ -137,15 +136,7 @@ defmodule Blackboex.FlowExecutor.Runner do
     put_in(run.running[task.ref], saved)
   end
 
-  defp arguments(run, id) do
-    case run.parents do
-      %{^id => parent} ->
-        %{input: run.results[parent]["output"], state: run.results[parent]["state"]}
-
-      _start ->
-        %{input: run.input, state: %{}}
-    end
-  end
+  defp arguments(run, id), do: Graph.received(run.graph, run.results, id, run.input)
 
   # ── Results ──────────────────────────────────────────────────
 
@@ -175,7 +166,7 @@ defmodule Blackboex.FlowExecutor.Runner do
     duration_ms = DateTime.diff(DateTime.utc_now(), saved.started_at, :millisecond)
     {:ok, _saved} = FlowExecutions.complete_node_execution(saved, result, duration_ms)
     FlowExecutions.merge_shared_state(run.context.execution_id, result["state"])
-    run |> put_result(saved.node_id, result) |> follow_unless_failed(saved.node_id, result)
+    run |> put_result(saved.node_id, result) |> advance()
   end
 
   defp save(run, saved, {:wait, wait}) do
@@ -195,9 +186,6 @@ defmodule Blackboex.FlowExecutor.Runner do
 
   defp put_result(run, id, result),
     do: %{run | results: Map.put(run.results, id, result), completed: [id | run.completed]}
-
-  defp follow_unless_failed(%{error: nil} = run, id, result), do: follow(run, id, result)
-  defp follow_unless_failed(run, _id, _result), do: run
 
   # ── End ──────────────────────────────────────────────────────
 

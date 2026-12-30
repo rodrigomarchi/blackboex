@@ -146,6 +146,28 @@ defmodule Blackboex.FlowExecutor.ResumeTest do
       assert {:ok, %{output: %{"a" => 1}}} = FlowExecutor.resume(id, "a", %{"a" => 1})
     end
 
+    test "branches that wait join after the last event", %{flow: flow} do
+      wait = &node(&1, "webhook_wait", {0, 0}, %{"event_type" => &2})
+
+      definition =
+        definition(
+          [
+            node("n1", "start", {0, 0}, %{}),
+            wait.("n2", "paid"),
+            wait.("n3", "sent"),
+            node("n4", "end", {0, 0}, %{})
+          ],
+          edges([{"n1", "n2"}, {"n1", "n3"}, {"n2", "n4"}, {"n3", "n4"}])
+        )
+
+      {:ok, %{halted: true, execution_id: id}} =
+        flow |> set_definition!(definition) |> FlowExecutor.execute_sync(%{})
+
+      assert {:ok, %{halted: true}} = FlowExecutor.resume(id, "sent", %{"by" => "post"})
+      assert {:ok, %{output: output}} = FlowExecutor.resume(id, "paid", %{"with" => "card"})
+      assert output == %{"n2" => %{"with" => "card"}, "n3" => %{"by" => "post"}}
+    end
+
     test "an event that arrives while another branch runs is not lost", %{flow: flow} do
       n = &node(&1, &2, {0, 0}, &3)
       {"http_request", slow} = post("/slow")

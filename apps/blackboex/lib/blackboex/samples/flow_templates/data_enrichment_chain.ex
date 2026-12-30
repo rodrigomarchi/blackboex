@@ -3,16 +3,14 @@ defmodule Blackboex.Samples.FlowTemplates.DataEnrichmentChain do
   Data Enrichment Chain template.
 
   Tries a primary enrichment source (HTTP call), and on "miss" falls back to a
-  secondary source. Because BlackboexFlow does not support fan-in, each branch
-  owns its own merge and end node.
+  secondary source. Both branches join in the same end.
 
   ## Flow graph
 
       Start → Prepare Query → Fetch Primary (http_request) → Check Primary
         → Source 1 Found? (2-way)
-          → 0: Extract Primary  → Merge Primary  → End (Primary)
-          → 1: Fetch Fallback (http_request) → Check Fallback
-                → Extract Fallback → Merge Fallback → End (Fallback)
+          → 0: Extract Primary ──────────────────────────────┐
+          → 1: Fetch Fallback (http_request) → Extract Fallback ┴→ End
   """
 
   import Blackboex.Samples.FlowTemplates.Builder
@@ -42,13 +40,10 @@ defmodule Blackboex.Samples.FlowTemplates.DataEnrichmentChain do
           {"n3", "n4"},
           {"n4", "n5"},
           {"n5", "n6"},
-          {"n6", "n7"},
+          {"n6", "n9"},
+          {"n5", 1, "n7"},
           {"n7", "n8"},
-          {"n5", 1, "n9"},
-          {"n9", "n10"},
-          {"n10", "n11"},
-          {"n11", "n12"},
-          {"n12", "n13"}
+          {"n8", "n9"}
         ])
       )
 
@@ -118,30 +113,7 @@ defmodule Blackboex.Samples.FlowTemplates.DataEnrichmentChain do
         {input, new_state}
         """
       }),
-      node("n7", "elixir_code", {1320, 120}, %{
-        "name" => "Merge Primary",
-        "code" => ~S"""
-        {input, state}
-        """
-      }),
-      node("n8", "end", {1540, 120}, %{
-        "name" => "End (Primary)",
-        "response_schema" => [
-          field("source", "string", true),
-          field("confidence", "integer", true),
-          field("enriched_name", "string", false),
-          field("enriched_company", "string", false),
-          field("sources_tried", "integer", true)
-        ],
-        "response_mapping" => [
-          mapping("source"),
-          mapping("confidence"),
-          mapping("enriched_name"),
-          mapping("enriched_company"),
-          mapping("sources_tried")
-        ]
-      }),
-      node("n9", "http_request", {1100, 380}, %{
+      node("n7", "http_request", {1100, 380}, %{
         "name" => "Fetch Fallback",
         "method" => "GET",
         "url" => "https://httpbin.org/anything?email={{state.query}}&source=fallback",
@@ -149,32 +121,20 @@ defmodule Blackboex.Samples.FlowTemplates.DataEnrichmentChain do
         "max_retries" => 1,
         "expected_status" => [200]
       }),
-      node("n10", "elixir_code", {1320, 380}, %{
-        "name" => "Check Fallback",
-        "code" => ~S"""
-        new_state = Map.put(state, "sources_tried", 2)
-        {input, new_state}
-        """
-      }),
-      node("n11", "elixir_code", {1540, 380}, %{
+      node("n8", "elixir_code", {1320, 380}, %{
         "name" => "Extract Fallback",
         "code" => ~S"""
         new_state = state
           |> Map.put("source", "fallback")
+          |> Map.put("sources_tried", 2)
           |> Map.put("confidence", 60)
           |> Map.put("enriched_name", "Fallback Match")
           |> Map.put("enriched_company", "FallbackCorp")
         {input, new_state}
         """
       }),
-      node("n12", "elixir_code", {1760, 380}, %{
-        "name" => "Merge Fallback",
-        "code" => ~S"""
-        {input, state}
-        """
-      }),
-      node("n13", "end", {1980, 380}, %{
-        "name" => "End (Fallback)",
+      node("n9", "end", {1540, 250}, %{
+        "name" => "End",
         "response_schema" => [
           field("source", "string", true),
           field("confidence", "integer", true),

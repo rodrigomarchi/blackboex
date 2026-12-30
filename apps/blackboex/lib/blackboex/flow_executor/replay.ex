@@ -7,13 +7,14 @@ defmodule Blackboex.FlowExecutor.Replay do
   - `test_node/3` runs one node with what it received that time
   - `test_fix/2` runs a definition that is not saved yet. See `Blackboex.FlowExecutor.Rehearsal`
 
-  A saved result is used again when nothing that led to it changed: the node, its connection
+  A saved result is used again when nothing that led to it changed: the node, its connections
   and every node before it. So a node that was corrected runs, and what comes after it too.
   """
 
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutions.FlowExecution
   alias Blackboex.FlowExecutor.DefinitionParser
+  alias Blackboex.FlowExecutor.Graph
   alias Blackboex.FlowExecutor.Nodes
   alias Blackboex.FlowExecutor.ParsedFlow
   alias Blackboex.Flows
@@ -60,11 +61,31 @@ defmodule Blackboex.FlowExecutor.Replay do
          {:ok, parsed} <- parse(definition),
          {:ok, node} <- find(parsed, node_id),
          :ok <- if(node.type in @waits_for_someone, do: {:error, :waits_for_someone}, else: :ok),
-         {:ok, previous} <- previous(source, parsed, node_id) do
+         {:ok, before} <- before(source, parsed, node_id) do
       flow = %{flow | definition: definition}
-      create(flow, source, %{kind: "node", target_node_id: node_id}, previous)
+      create(flow, source, %{kind: "node", target_node_id: node_id}, before)
     end
   end
+
+  @doc "What a node received in an execution, with the connections of `definition`."
+  @spec received(FlowExecution.t(), String.t(), map()) ::
+          {:ok, %{input: term(), state: map()}} | {:error, :not_found}
+  def received(source, node_id, definition) do
+    with {:ok, parsed} <- parse(definition),
+         {:ok, _node} <- find(parsed, node_id),
+         do: {:ok, Graph.received(graph(parsed), results(source), node_id, source.input)}
+  end
+
+  @doc "What each node that completed returned."
+  @spec results(FlowExecution.t()) :: Graph.results()
+  def results(source),
+    do:
+      for(
+        %{} = node <- source.node_executions,
+        completed?(node),
+        into: %{},
+        do: {node.node_id, node.output}
+      )
 
   @spec test_fix(FlowExecution.t(), map()) :: {:ok, FlowExecution.t()} | {:error, error()}
   def test_fix(source, definition) do
@@ -85,55 +106,59 @@ defmodule Blackboex.FlowExecutor.Replay do
     with {:ok, before} <- parse(source.definition || %{}),
          {:ok, now} <- parse(definition || %{}) do
       saved = Map.new(source.node_executions, &{&1.node_id, &1})
-      children = Enum.group_by(now.edges, & &1.source, & &1.target)
+      graph = graph(now)
 
-      reuse? = fn id ->
-        node = node(now, id)
-
-        id != from and completed?(saved[id]) and same?(before, now, id) and
-          not runs?.(node, saved[id])
+      same? = fn id ->
+        id != from and connections(before, id) == connections(now, id) and
+          same?(node(before, id), node(now, id), saved[id], runs?)
       end
 
-      take(now.start_node.id, children, reuse?)
+      same = unchanged(graph, same?)
+      Enum.filter(graph.order, &(&1 in same and completed?(saved[&1])))
     else
       # The new execution tells what is wrong with the definition
       _invalid -> []
     end
   end
 
-  defp take(id, children, reuse?) do
-    if reuse?.(id),
-      do: [id | children |> Map.get(id, []) |> Enum.flat_map(&take(&1, children, reuse?))],
-      else: []
+  # A change goes on to everything that comes after it
+  defp unchanged(graph, same?) do
+    Enum.reduce(graph.order, [], fn id, same ->
+      if Enum.all?(Graph.previous(graph, id), &(&1 in same)) and same?.(id),
+        do: [id | same],
+        else: same
+    end)
   end
+
+  # What was left out is left out again, whatever it does
+  defp same?(_before, _now, %{status: "skipped"}, _runs?), do: true
+
+  defp same?(before, now, %{status: "completed"} = saved, runs?),
+    do: Nodes.same?(before, now) and not runs?.(now, saved)
+
+  defp same?(_before, _now, _none, _runs?), do: false
 
   defp completed?(saved), do: match?(%{status: "completed"}, saved)
 
-  defp same?(before, now, id) do
-    Nodes.same?(node(before, id), node(now, id)) and connection(before, id) == connection(now, id)
-  end
-
-  defp connection(parsed, id) do
-    case Enum.find(parsed.edges, &(&1.target == id)) do
-      nil -> nil
-      edge -> {edge.source, edge.source_port}
-    end
+  defp connections(parsed, id) do
+    for %{target: ^id, source: source, source_port: port} <- parsed.edges,
+        into: MapSet.new(),
+        do: {source, port}
   end
 
   # The failure reverted what the node did, so it must do it again
   defp undone?(%{status: "failed"}, node, %{reused: false}), do: Nodes.undoes?(node)
   defp undone?(_source, _node, _saved), do: false
 
-  defp previous(source, parsed, node_id) do
-    case connection(parsed, node_id) do
-      nil ->
-        {:ok, []}
+  # Who wrote each variable of the state is in all of the nodes before it
+  defp before(source, parsed, node_id) do
+    graph = graph(parsed)
+    completed = for node <- source.node_executions, completed?(node), do: node.node_id
+    previous = Graph.previous(graph, node_id)
 
-      {parent, _port} ->
-        if Enum.any?(source.node_executions, &(&1.node_id == parent and completed?(&1))),
-          do: {:ok, [parent]},
-          else: {:error, :no_data}
-    end
+    if previous == [] or Enum.any?(previous, &(&1 in completed)),
+      do: {:ok, Enum.filter(Graph.before(graph, node_id), &(&1 in completed))},
+      else: {:error, :no_data}
   end
 
   # ── Helpers ──────────────────────────────────────────────────
@@ -155,6 +180,8 @@ defmodule Blackboex.FlowExecutor.Replay do
       {:error, _reason} -> {:error, :not_found}
     end
   end
+
+  defp graph(parsed), do: Graph.new(parsed.nodes, parsed.edges)
 
   defp find(parsed, id) do
     case node(parsed, id) do

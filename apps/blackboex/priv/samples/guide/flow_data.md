@@ -33,12 +33,23 @@ total = input["price"] * input["quantity"]
 
 The first value goes to the next step, and the second one is the new `state`. When you return only a value, `state` stays the same.
 
+## When many steps come to one
+
+| Before the step | `input` is |
+|---|---|
+| A condition or an approval chose one of the branches | The result of the branch that came, as always |
+| Branches that run at the same time | The result of each one, by its step: `{{input.n3.total}}` or `input["n3"]` |
+
+Click the step to see which case it is, and the name to write for each result. A branch that did not run is not in `input`.
+
+In [Quote an Order]({{flow:order_quote}}), three steps look at the stock, the delivery and the discount at the same time, and Add Everything receives the three.
+
 ## Variables
 
 Declare them in **State Variables** of the first step, with a type and an initial value. Some steps also write there by themselves: the AI in `ai`, a table in `table`, a decision in `approval`. You change these names in the settings of the step.
 
 > [!NOTE]
-> Branches run at the same time, and each one has its own copy of `state`. What one branch writes, the other does not see.
+> Branches run at the same time, and each one has its own copy of `state`. What one branch writes, the other does not see. Where they join, the step sees what all of them wrote. When two of them wrote the same variable, only one value stays, so use different names.
 
 ## Try it
 

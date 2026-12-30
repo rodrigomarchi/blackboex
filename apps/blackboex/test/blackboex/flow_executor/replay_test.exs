@@ -146,6 +146,72 @@ defmodule Blackboex.FlowExecutor.ReplayTest do
       assert %{"n2" => %{reused: true}, "n3" => %{status: "skipped"}} = nodes(again)
     end
 
+    test "the branch that worked is used again, and the step where they join runs", ctx do
+      stub_http()
+
+      steps = fn code ->
+        definition(
+          [
+            node("n1", "start", {0, 0}, %{}),
+            node("n2", "http_request", {0, 0}, elem(http("charge"), 1)),
+            node("n3", "elixir_code", {0, 0}, %{"code" => code}),
+            node("n4", "elixir_code", {0, 0}, %{"code" => "input |> Map.keys() |> Enum.sort()"}),
+            node("n5", "end", {0, 0}, %{})
+          ],
+          edges([{"n1", "n2"}, {"n1", "n3"}, {"n2", "n4"}, {"n3", "n4"}, {"n4", "n5"}])
+        )
+      end
+
+      failed = run(ctx.flow, steps.(~s|:timer.sleep(200); raise "no"|))
+      set_definition!(ctx.flow, steps.("1"))
+
+      assert {{:ok, %{output: ["n2", "n3"]}}, again} =
+               failed |> FlowExecutor.run_again() |> execute()
+
+      assert %{"n2" => %{reused: true}, "n3" => %{reused: false}} = nodes(again)
+      assert requests() == ["/charge"]
+    end
+
+    test "what comes after a decision is used again too", %{flow: flow} do
+      steps = fn last ->
+        definition(
+          [
+            node("n1", "start", {0, 0}, %{}),
+            node("n2", "condition", {0, 0}, %{"expression" => "1"}),
+            node("n3", "elixir_code", {0, 0}, %{"code" => "3"}),
+            node("n4", "elixir_code", {0, 0}, %{"code" => "input"}),
+            node("n5", "elixir_code", {0, 0}, %{"code" => last}),
+            node("n6", "end", {0, 0}, %{})
+          ],
+          edges([
+            {"n1", "n2"},
+            {"n2", "n3"},
+            {"n3", "n4"},
+            {"n2", 1, "n4"},
+            {"n4", "n5"},
+            {"n5", "n6"}
+          ])
+        )
+      end
+
+      failed = run(flow, steps.(~s|raise "no"|))
+      assert FlowExecutor.reused_nodes(failed) == ["n1", "n2", "n4"]
+
+      # One more entry changes what the step receives
+      definition = steps.("1")
+
+      more = %{
+        "id" => "new",
+        "source" => "n1",
+        "source_port" => 0,
+        "target" => "n4",
+        "target_port" => 0
+      }
+
+      set_definition!(flow, update_in(definition["edges"], &[more | &1]))
+      assert FlowExecutor.reused_nodes(failed) == ["n1", "n2"]
+    end
+
     test "runs again in the error flow when it fails", %{flow: flow} = ctx do
       error_flow = active_flow_fixture(%{user: ctx.user, org: ctx.org})
       {:ok, flow} = Flows.set_error_flow(flow, error_flow.id)
@@ -179,8 +245,41 @@ defmodule Blackboex.FlowExecutor.ReplayTest do
                failed |> FlowExecutor.test_node("n3", fixed) |> execute()
 
       assert %{kind: "node", target_node_id: "n3"} = test
-      assert Map.keys(nodes(test)) == ["n2", "n3"]
+      assert Map.keys(nodes(test)) == ["n1", "n2", "n3"]
       assert Flows.get_flow(flow.organization_id, flow.id).definition == definition
+    end
+
+    test "a step with many entries receives them again", %{flow: flow} do
+      definition =
+        definition(
+          [
+            node("n1", "start", {0, 0}, %{}),
+            node("n2", "elixir_code", {0, 0}, %{"code" => ~s|{2, %{"a" => 1, "b" => 1}}|}),
+            node("n3", "elixir_code", {0, 0}, %{"code" => ~s|{3, state}|}),
+            node("n4", "elixir_code", {0, 0}, %{"code" => ~s|{4, %{"a" => 1, "b" => 2}}|}),
+            node("n5", "elixir_code", {0, 0}, %{"code" => ~s|raise "no"|}),
+            node("n6", "end", {0, 0}, %{})
+          ],
+          edges([
+            {"n1", "n2"},
+            {"n2", "n3"},
+            {"n2", "n4"},
+            {"n3", "n5"},
+            {"n4", "n5"},
+            {"n5", "n6"}
+          ])
+        )
+
+      failed = run(flow, definition)
+      received = %{input: %{"n3" => 3, "n4" => 4}, state: %{"a" => 1, "b" => 2}}
+      assert FlowExecutor.received(failed, "n5", definition) == {:ok, received}
+
+      fixed = put_in(definition, ["nodes", Access.at(4), "data", "code"], "[input, state]")
+
+      assert {{:ok, %{output: [input, state]}}, _} =
+               failed |> FlowExecutor.test_node("n5", fixed) |> execute()
+
+      assert %{input: input, state: state} == received
     end
 
     test "an error in another node does not matter", %{flow: flow} do
@@ -228,8 +327,8 @@ defmodule Blackboex.FlowExecutor.ReplayTest do
         flow.id |> FlowExecutions.list_executions_with_result(id) |> Enum.map(& &1.id)
       end
 
-      assert ids.("n2") == [done.id]
-      assert ids.(nil) == [done.id, failed.id]
+      assert ids.(["n2"]) == [done.id]
+      assert ids.([]) == [done.id, failed.id]
     end
   end
 

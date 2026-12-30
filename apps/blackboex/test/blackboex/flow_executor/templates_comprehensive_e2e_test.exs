@@ -268,6 +268,26 @@ defmodule Blackboex.FlowExecutor.TemplatesComprehensiveE2eTest do
 
   # ── Cross-template node coverage ────────────────────────────
 
+  describe "Quote an Order" do
+    test "joins what three steps found, and goes on in one way with or without stock" do
+      flow = flow_from_template_fixture(%{template_id: "order_quote"})
+
+      order = %{
+        "product" => "table",
+        "quantity" => 5,
+        "distance_km" => 30,
+        "customer" => "regular"
+      }
+
+      assert {:ok, %{output: quote}} = FlowExecutor.execute_sync(flow, order)
+      assert %{"products" => 1250, "discount_percent" => 15, "delivery" => 19} = quote
+      assert %{"total" => 1081.5, "days" => 3, "available" => true} = quote
+
+      assert {:ok, %{output: %{"days" => 20, "note" => _}}} =
+               FlowExecutor.execute_sync(flow, %{order | "quantity" => 9})
+    end
+  end
+
   describe "node type coverage across templates" do
     test "all 11 node types are exercised by at least one template" do
       all_types =

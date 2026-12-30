@@ -94,6 +94,17 @@ defmodule Blackboex.FlowAgent.AutoLayoutTest do
       assert positions["n2"]["y"] != positions["n3"]["y"]
     end
 
+    test "a node that many lead to is after the longest way to it" do
+      nodes = for id <- ~w(n1 n2 n3 n4), do: %{"id" => id, "type" => "elixir_code", "data" => %{}}
+
+      edges =
+        for {source, target} <- [{"n1", "n4"}, {"n1", "n2"}, {"n2", "n3"}, {"n3", "n4"}],
+            do: %{"source" => source, "source_port" => 0, "target" => target, "target_port" => 0}
+
+      %{"nodes" => placed} = AutoLayout.apply(%{"nodes" => nodes, "edges" => edges})
+      assert Enum.map(placed, & &1["position"]["x"]) == [50, 250, 450, 650]
+    end
+
     test "preserves partial positions (only fills missing ones)" do
       definition = %{
         "version" => "1.0",

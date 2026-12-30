@@ -1,7 +1,7 @@
 # AGENTS.md — Flow Executor
 
-Parses, validates and runs flow definitions. A flow is a tree: one start node, one input per
-node, no fan-in.
+Parses, validates and runs flow definitions. A flow is a graph without cycles: one start node, and
+nodes that can have many entries and many exits.
 
 ## Architecture
 
@@ -11,7 +11,8 @@ FlowExecutor (facade)
   ├── EnvResolver       — Replaces {{env.X}} placeholders
   ├── DefinitionParser  — JSON to ParsedFlow / ParsedNode
   ├── CodeValidator     — Syntax and security checks of the code in nodes
-  ├── Runner            — Walks the tree, saves each node, undoes them on failure
+  ├── Graph             — The order of the nodes, when each one can run and what it receives
+  ├── Runner            — Runs the nodes, saves each one, undoes them on failure
   │   └── NodeRunner    — One node: skip condition, run, retries, undo
   │       └── Nodes     — Module and options of each node type
   ├── Node              — Behaviour of the node modules (`nodes/*.ex`)
@@ -33,6 +34,9 @@ FlowExecutor (facade)
 | `resume(execution_id, event_type, payload)` | Answers the node that waits, also in a sub-flow, and continues |
 | `run_again(execution, from \\ nil)` | Creates an execution that continues one that ended, from a node or from the failure |
 | `reused_nodes(execution, from \\ nil)` | The nodes that `run_again/2` does not run |
+| `received(execution, node_id, definition)` | What a node received that time: `%{input: _, state: _}` |
+| `entries(definition, node_id)` | The nodes before a node, and if `:one` or `:many` of them can arrive. Also of a flow that is not finished |
+| `walk(definition, follow?)` | The nodes in the order they run |
 | `test_node(execution, node_id, definition)` | Creates an execution of one node, with what it received |
 | `test_fix(execution, definition)` | Creates an execution that tests a definition that is not saved |
 | `allow_call(test, node_id)` | Lets the test of a fix call the outside where it stopped |
@@ -72,7 +76,7 @@ An execution keeps the definition it started with. After 20 interruptions it is 
 `Replay` creates the execution and copies saved results to it. `execute/1` runs it like any other,
 so there is no second way of running a flow.
 
-- **A saved result is used again** when nothing that led to it changed: the node, its connection and
+- **A saved result is used again** when nothing that led to it changed: the node, its connections and
   every node before it. The name and the place of a node do not count. A node with undo runs again,
   because the failure reverted it.
 - **`run_again`** always uses the flow as it is saved now, and calls the outside. What it reused is
@@ -159,7 +163,14 @@ project.
 - **Data between nodes is JSON** (`FlowExecutions.Json`): text keys, no atoms. A value that is not
   JSON fails its node. That is why a flow behaves the same live and after a deploy
 - **Branches run at the same time**, each node in its own process. Only the Runner saves
-- **Branch not taken**: its nodes are saved as `skipped` and never run
+- **Branch not taken**: its nodes are saved as `skipped` and never run, up to the node where another
+  branch arrives
+- **Many entries**: the node runs once, after all the nodes before it ended or were left out. Its input
+  depends on the drawing and not on the execution. When a decision (`condition` or `approval`) lets
+  only one entry arrive, it is the result of that one. When more than one can arrive, it is a map by the
+  id of each node, with the ones that did
+- **State of many entries**: what all of them wrote. An old value never wins over a new one, and when
+  two wrote the same variable, the later one in the order of `Graph` wins, in every execution
 - **Several end nodes**: the first one that ran, in the order of the definition, gives the output
 - **Failure**: no other node starts, the running ones finish, and the completed ones are undone,
   last first
@@ -171,7 +182,8 @@ project.
 
 | Test | Coverage |
 |------|----------|
-| `runner_test.exs` | Branches, failures, retries, undo |
+| `graph_test.exs` | How many entries can arrive, order |
+| `runner_test.exs` | Branches, joins, failures, retries, undo |
 | `replay_test.exs` | Running again, the test of a node and of a fix |
 | `resume_test.exs` | Webhooks, timeouts, sub-flows, deploys, leases |
 | `flow_webhook_resume_test.exs` (web) | Start and resume over HTTP |

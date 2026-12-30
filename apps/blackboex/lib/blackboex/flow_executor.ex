@@ -16,6 +16,7 @@ defmodule Blackboex.FlowExecutor do
     CodeValidator,
     DefinitionParser,
     EnvResolver,
+    Graph,
     Nodes,
     Rehearsal,
     Replay,
@@ -98,6 +99,40 @@ defmodule Blackboex.FlowExecutor do
   @doc "Creates an execution that tests a definition. `execute/1` runs it."
   @spec test_fix(FlowExecution.t(), map()) :: {:ok, FlowExecution.t()} | {:error, Replay.error()}
   defdelegate test_fix(execution, definition), to: Replay
+
+  @doc "What a node received in an execution, with the connections of `definition`."
+  @spec received(FlowExecution.t(), String.t(), map()) ::
+          {:ok, %{input: term(), state: map()}} | {:error, :not_found}
+  defdelegate received(execution, node_id, definition), to: Replay
+
+  @doc """
+  The ids of the nodes before a node, and how many of them can arrive: with `:many`, its input has
+  the result of each one by its id. The flow can be one that is not finished.
+  """
+  @spec entries(map(), String.t()) :: %{arrives: :one | :many, nodes: [String.t()]}
+  def entries(definition, node_id) do
+    case DefinitionParser.read(definition) do
+      {:ok, nodes, edges} ->
+        graph = Graph.new(nodes, edges)
+        %{arrives: Graph.arrives(graph, node_id), nodes: Graph.previous(graph, node_id)}
+
+      {:error, _reason} ->
+        %{arrives: :one, nodes: []}
+    end
+  end
+
+  @doc "The nodes of a definition in the order they run. `follow?` says if an edge counts."
+  @spec walk(map() | nil, (map() -> boolean())) :: [map()]
+  def walk(definition, follow? \\ fn _edge -> true end) do
+    nodes = (definition || %{})["nodes"] || []
+    edges = Enum.filter((definition || %{})["edges"] || [], follow?)
+    starts = for %{"type" => "start", "id" => id} <- nodes, do: id
+    by_id = Map.new(nodes, &{&1["id"], &1})
+
+    for id <- Graph.order(starts, Enum.group_by(edges, & &1["source"], & &1["target"])),
+        node = by_id[id],
+        do: node
+  end
 
   @doc "Lets the test of a fix call the outside in the node where it stopped, and continues it."
   @spec allow_call(FlowExecution.t(), String.t()) :: outcome() | {:error, :not_waiting}

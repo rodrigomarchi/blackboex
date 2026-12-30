@@ -101,15 +101,6 @@ defmodule Blackboex.FlowExecutor.DefinitionParserTest do
       assert start.data == %{"execution_mode" => "sync", "timeout_ms" => 30_000}
     end
 
-    test "builds adjacency map correctly" do
-      assert {:ok, %ParsedFlow{adjacency: adj}} = DefinitionParser.parse(@linear_flow)
-
-      assert Map.has_key?(adj, "n1")
-      assert "n2" in adj["n1"]
-      assert "n3" in adj["n2"]
-      refute Map.has_key?(adj, "n3")
-    end
-
     test "node types are atoms" do
       assert {:ok, %ParsedFlow{nodes: nodes}} = DefinitionParser.parse(@linear_flow)
 

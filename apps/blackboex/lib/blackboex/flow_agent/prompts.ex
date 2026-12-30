@@ -28,7 +28,12 @@ defmodule Blackboex.FlowAgent.Prompts do
   - node ids in "n1", "n2", "n3"... format (regex: ^n\\d+$)
   - edges: list of objects with id, source, source_port (int), target, target_port (int)
   - Exactly ONE "start" node; at least one "end" node
-  - No cycles; no fan-in (each target port receives at most 1 edge)
+  - No cycles. A node can have many entries, all in target_port 0: it runs once, after the branches
+    that run. Never repeat the same steps in each branch: join the branches in one node
+  - The input of a node with many entries: when a condition or an approval lets only one of them
+    arrive, it is the output of that one, as with one entry. When more than one can arrive, it is
+    an object with the output of each one by its node id: input["n3"], {{input.n3.total}}. A branch
+    that did not run is not in it. The state has what all the branches wrote
   - No self-loops; no duplicate edges (same source_port to target_port pair)
   - source_port must respect fixed outputs for the type (condition is dynamic, approval has 2, end and fail have 0,
   the others have 1)

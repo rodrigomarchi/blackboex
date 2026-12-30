@@ -41,7 +41,6 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
          :ok <- validate_no_self_loops(definition),
          :ok <- validate_no_duplicate_edges(definition),
          :ok <- validate_source_ports(definition),
-         :ok <- validate_no_fan_in(definition),
          :ok <- validate_node_schemas(definition) do
       validate_skip_conditions(definition)
     end
@@ -228,16 +227,6 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
         "edge #{edge["id"]}: source_port #{edge["source_port"]} exceeds max port #{max_port} for #{type} node #{edge["source"]}"}}
     else
       {:cont, :ok}
-    end
-  end
-
-  defp validate_no_fan_in(%{"edges" => edges}) do
-    # A flow is a tree: each node has one input
-    targets = Enum.map(edges, & &1["target"])
-
-    case targets -- Enum.uniq(targets) do
-      [] -> :ok
-      [id | _] -> {:error, "node #{id}: multiple incoming edges (fan-in not supported)"}
     end
   end
 

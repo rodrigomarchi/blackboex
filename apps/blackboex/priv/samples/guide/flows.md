@@ -24,7 +24,7 @@ In the editor:
 - **Agent** opens the chat where the AI builds or changes the flow for you.
 - **JSON** shows the whole flow as text.
 
-A flow is a tree. A step has only one step before it, and can have many after it. When more than one comes after, they run at the same time.
+A step can have many steps after it, and they run at the same time. It can also have many before it: connect all of them to the same step, and it runs once, after the ones that run. So nothing has to be repeated in each branch. See [Quote an Order]({{flow:order_quote}}), and [what a step receives]({{page:flow_data}}) then.
 
 ## What starts a flow
 

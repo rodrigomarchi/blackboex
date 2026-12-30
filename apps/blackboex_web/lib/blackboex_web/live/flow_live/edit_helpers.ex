@@ -485,27 +485,19 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
   def history_path(flow_path, filter, 1), do: "#{flow_path}?history=#{filter}"
   def history_path(flow_path, filter, page), do: "#{flow_path}?history=#{filter}&page=#{page}"
 
-  @doc """
-  The nodes of a definition in the order they run. Branches come one after the other. `follow?`
-  says if an edge counts.
-  """
-  @spec walk(map() | nil, (map() -> boolean())) :: [map()]
-  def walk(definition, follow? \\ fn _edge -> true end) do
-    nodes = (definition || %{})["nodes"] || []
-    edges = Enum.filter((definition || %{})["edges"] || [], follow?)
-    children = Enum.group_by(edges, & &1["source"], & &1["target"])
-    start = Enum.find(nodes, &(&1["type"] == "start"))
-    order = if start, do: visit([start["id"]], children, []), else: []
-    by_id = Map.new(nodes, &{&1["id"], &1})
-    for id <- order, node = by_id[id], do: node
-  end
+  @doc "The steps before a step, and how many of them can arrive."
+  @spec entries(map() | nil, String.t()) :: %{arrives: :one | :many, steps: [map()]}
+  def entries(definition, node_id) do
+    %{arrives: arrives, nodes: ids} = Blackboex.FlowExecutor.entries(definition || %{}, node_id)
+    nodes = Map.new((definition || %{})["nodes"] || [], &{&1["id"], &1})
 
-  defp visit([], _children, seen), do: Enum.reverse(seen)
+    steps =
+      for id <- ids, node = nodes[id] do
+        name = node["data"]["name"] || node_type_map()[node["type"]][:label] || node["type"]
+        %{id: id, type: node["type"], name: name}
+      end
 
-  defp visit([id | rest], children, seen) do
-    if id in seen,
-      do: visit(rest, children, seen),
-      else: visit(Map.get(children, id, []) ++ rest, children, [id | seen])
+    %{arrives: arrives, steps: steps}
   end
 
   @doc "Puts the data of the selected node, which the canvas may not have yet, in a definition."

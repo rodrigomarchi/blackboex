@@ -2,8 +2,8 @@ defmodule Blackboex.FlowAgent.AutoLayout do
   @moduledoc """
   Assigns `position` coordinates to flow nodes that don't already have them.
 
-  Runs a BFS from the start node (or any root — node with no incoming edges),
-  places nodes at `x = 50 + depth * 200` per topological depth, and spreads
+  Goes from the start node (or any root — node with no incoming edges), places
+  nodes at `x = 50 + depth * 200`, after all the ones that lead to them, and spreads
   siblings vertically around a center line. Disconnected subgraphs are
   stacked vertically below the main component, each separated by a gap.
 
@@ -11,6 +11,8 @@ defmodule Blackboex.FlowAgent.AutoLayout do
   untouched; this keeps the layout idempotent and respects LLM-supplied
   positions when they exist.
   """
+
+  alias Blackboex.FlowExecutor.Graph
 
   @base_x 50
   @base_y 250
@@ -67,7 +69,7 @@ defmodule Blackboex.FlowAgent.AutoLayout do
           if MapSet.member?(visited, seed_id) do
             {comps, visited}
           else
-            {layers, visited} = bfs(seed_id, children_of, visited)
+            {layers, visited} = layers(seed_id, children_of, parents_of, visited)
             {comps ++ [layers], visited}
           end
       end)
@@ -96,27 +98,22 @@ defmodule Blackboex.FlowAgent.AutoLayout do
   end
 
   # For pathological cases (cycles, nodes with no roots in their component),
-  # fall back to seeding BFS from every remaining node in document order.
+  # fall back to starting from every remaining node in document order.
   defp unreachable_seeds(nodes, parents_of) do
     for n <- nodes, Map.get(parents_of, n["id"], []) != [], do: n["id"]
   end
 
-  defp bfs(seed_id, children_of, visited) do
-    do_bfs([{seed_id, 0}], children_of, visited, %{})
-  end
+  defp layers(seed_id, children_of, parents_of, visited) do
+    ids = Enum.reject(Graph.order([seed_id], children_of), &(&1 in visited))
 
-  defp do_bfs([], _children_of, visited, layers), do: {layers, visited}
+    # In a cycle, a node before this one can have no depth yet
+    depths =
+      Enum.reduce(ids, %{}, fn id, depths ->
+        before = for parent <- Map.get(parents_of, id, []), depth = depths[parent], do: depth
+        Map.put(depths, id, if(before == [], do: 0, else: Enum.max(before) + 1))
+      end)
 
-  defp do_bfs([{id, depth} | rest], children_of, visited, layers) do
-    if MapSet.member?(visited, id) do
-      do_bfs(rest, children_of, visited, layers)
-    else
-      visited = MapSet.put(visited, id)
-      layers = Map.update(layers, depth, [id], fn ids -> ids ++ [id] end)
-      children = Map.get(children_of, id, [])
-      next = rest ++ Enum.map(children, fn c -> {c, depth + 1} end)
-      do_bfs(next, children_of, visited, layers)
-    end
+    {Enum.group_by(ids, &depths[&1]), MapSet.union(visited, MapSet.new(ids))}
   end
 
   defp layout_components(components) do

@@ -12,6 +12,7 @@ What happened in a project, and for how long it stays. Facade: `Blackboex.Histor
 | `flow_executions` | `flow_executions`, with its nodes, steps and approvals | Pending, running or waiting, itself or a sub-flow |
 | `invocation_logs` | Calls of APIs | |
 | `test_requests` | Requests of the Run tab of an API | |
+| `quality_runs` | `quality_runs`, with the results. The cases stay | Running |
 | `agent_runs` | `agent_runs`, with its events | Running, with a proposal to review, or with a plan that did not end |
 
 ## Public API

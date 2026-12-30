@@ -26,7 +26,7 @@ defmodule Blackboex.FlowExecutor.NodeRunner do
       case Rehearsal.answer(node, arguments, context) do
         :run -> run_module(node, arguments, context)
         {:ok, answer} -> Json.normalize(answer)
-        {:wait, wait} -> {:wait, wait}
+        other -> other
       end
     end
   end

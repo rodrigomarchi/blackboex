@@ -33,6 +33,7 @@ defmodule Blackboex.DataCase do
       import Blackboex.ApiFilesFixtures
       import Blackboex.FilesFixtures
       import Blackboex.ProjectsFixtures
+      import Blackboex.QualityFixtures
       import Blackboex.FlowsFixtures
       import Blackboex.FlowExecutionsFixtures
       import Blackboex.ProjectEnvVarsFixtures

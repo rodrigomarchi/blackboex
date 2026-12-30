@@ -7,7 +7,7 @@ All use `use BlackboexWeb, :html`. Events bubble to the parent `FlowLive.Edit` L
 
 | File | Component | Description | Lines |
 |------|-----------|-------------|-------|
-| `flow_header.ex` | `flow_header/1` | Top bar: flow name, status badge, webhook URL, action buttons, links to the copy (`copy_path`) and to the guide (`guide_path`) | ~100 |
+| `flow_header.ex` | `flow_header/1` | Top bar: flow name, status badge, webhook URL, action buttons, links to the tests of quality (`quality_path`), to the copy (`copy_path`) and to the guide (`guide_path`) | ~100 |
 | `node_palette.ex` | `node_palette/1` | Icon-only draggable sidebar for adding nodes to canvas | ~30 |
 | `properties_drawer.ex` | `properties_drawer/1` | Side panel shell for node configuration (imports NodeProperties) | ~75 |
 | `step_entries.ex` | `step_entries/1` | What a step receives when more than one step comes to it (`entries`) | ~55 |
@@ -19,7 +19,8 @@ All use `use BlackboexWeb, :html`. Events bubble to the parent `FlowLive.Edit` L
 | `automation_drawer.ex` | `automation_drawer/1` | The form, the chat, the schedules, and the address and secret of the flow, and the flow that runs when it fails | ~140 |
 | `run_drawer.ex` | `run_drawer/1` | Drawer for test-running a flow with JSON input | ~100 |
 | `executions_drawer.ex` | `executions_drawer/1` | Drawer for execution history (filter by status, pages), selected execution details, node timeline, and execution errors | ~250 |
-| `repair_panel.ex` | `repair_panel/1` | In an execution: what failed, "Fix with AI", and the plan of a new run | ~125 |
+| `quality.ex` | `quality_score/1`, `quality_status/1`, `quality_change/1`, `check_icons/1`, `check_list/1`, `add_check/1`, `check_fields/1` | How good the answers are: the score and the runs before, how each case went, and the fields to write a check | ~320 |
+| `repair_panel.ex` | `repair_panel/1` | In an execution: what failed, "Fix with AI", "Make a test" (`quality_path`), and the plan of a new run. Nothing for a test | ~125 |
 | `step_test_drawer.ex` | `step_test_drawer/1` | Tests the selected step with the data of a past execution | ~200 |
 | `versions_drawer.ex` | `versions_drawer/1` | Versions of the flow, what each one changed, and going back | ~190 |
 | `review_drawer.ex` | `review_drawer/1` | What the AI proposes: the test of the fix and the changes | ~190 |

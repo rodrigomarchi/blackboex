@@ -134,6 +134,25 @@ defmodule Blackboex.FlowExecutor do
         do: node
   end
 
+  @doc "The steps, and the tools of the AI, whose answers a test of quality needs."
+  @spec outside(Flow.t()) :: [Rehearsal.outside()]
+  def outside(%Flow{} = flow), do: Rehearsal.outside(flow.project_id, flow.definition)
+
+  @doc """
+  What the outside answered in an execution, for the steps and tools of `definition`. The execution
+  comes from `FlowExecutions`, with the steps of its nodes.
+  """
+  @spec answers(FlowExecution.t(), map()) :: map()
+  def answers(execution, definition) do
+    keys = Enum.map(Rehearsal.outside(execution.project_id, definition), & &1.key)
+
+    execution
+    |> FlowExecutions.load_plan()
+    |> Rehearsal.saved_answers(definition)
+    |> Map.merge(Rehearsal.saved_tool_answers(execution, definition))
+    |> Map.take(keys)
+  end
+
   @doc "Lets the test of a fix call the outside in the node where it stopped, and continues it."
   @spec allow_call(FlowExecution.t(), String.t()) :: outcome() | {:error, :not_waiting}
   def allow_call(%FlowExecution{kind: "fix"} = test, node_id) do
@@ -187,7 +206,7 @@ defmodule Blackboex.FlowExecutor do
       Runner.run(flow, execution.input, execution.node_executions, %{
         only: only,
         undo: execution.kind == "run",
-        rehearsal: rehearsal(execution),
+        rehearsal: Rehearsal.new(execution),
         execution_id: execution.id,
         flow_id: execution.flow_id,
         interface_id: origin.interface_id,
@@ -205,16 +224,6 @@ defmodule Blackboex.FlowExecutor do
   # An error in another node does not stop the test of this one
   defp to_validate(flow, nil), do: flow
   defp to_validate(flow, only), do: %{flow | nodes: Enum.filter(flow.nodes, &(&1.id == only))}
-
-  defp rehearsal(%FlowExecution{kind: "fix"} = test) do
-    case FlowExecutions.get_execution(test.source_execution_id) do
-      # Without the execution that failed there are no answers
-      nil -> %{answers: %{}, allowed: test.allowed_nodes}
-      source -> Rehearsal.new(test, FlowExecutions.load_plan(source))
-    end
-  end
-
-  defp rehearsal(_execution), do: nil
 
   defp complete(execution, output) do
     finish(execution, fn execution ->

@@ -35,7 +35,8 @@ defmodule BlackboexWeb.ProjectSettingsLive do
     {:flow_executions, "Runs of flows", "hero-arrow-path", "text-accent-violet"},
     {:invocation_logs, "Calls of APIs", "hero-bolt", "text-accent-amber"},
     {:test_requests, "Test requests", "hero-beaker", "text-accent-teal"},
-    {:agent_runs, "Runs of the AI agents", "hero-sparkles", "text-accent-sky"}
+    {:agent_runs, "Runs of the AI agents", "hero-sparkles", "text-accent-sky"},
+    {:quality_runs, "Runs of quality tests", "hero-check-badge", "text-accent-violet"}
   ]
 
   @impl true

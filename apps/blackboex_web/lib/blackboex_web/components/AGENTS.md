@@ -81,6 +81,8 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | A field for a value whose type comes from data: a column, or a field of a form | `<.value_field>`, `<.value_input>` | `shared/value_field.ex` |
 | A file inside a text, a row or a message | `<.file_chip>`, `<.file_chips>`, `<.file_picture>` | `shared/file_chip.ex` |
 | Where a person drops or chooses files | `<.file_drop>`, `<.chosen_files>` | `shared/file_drop.ex` |
+| How good the answers of a flow are, and what changed | `<.quality_score>`, `<.quality_status>`, `<.quality_change>`, `<.check_list>` | `flow_editor/quality.ex` |
+| Write what a good answer has | `<.add_check>`, `<.check_fields>`, `<.check_icons>` | `flow_editor/quality.ex` |
 | What a flow takes to another project or a file | `<.transfer_route>`, `<.transfer_plan>`, `<.package_contents>` | `flow_editor/transfer_plan.ex` |
 | One file of the project: its card, and its panel with what uses it | `<.file_card>`, `<.file_drawer>` | `files/file_card.ex`, `files/file_drawer.ex` |
 | How something ended: an icon, a title and what to do next | `<.outcome>` | `shared/outcome.ex` |

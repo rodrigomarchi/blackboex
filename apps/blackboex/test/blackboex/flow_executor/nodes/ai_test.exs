@@ -74,20 +74,15 @@ defmodule Blackboex.FlowExecutor.Nodes.AiTest do
 
   defp continue(id), do: perform_job(FlowExecutionWorker, %{execution_id: id})
 
-  defmodule ObjectClient do
-    def generate_object(_model, messages, schema, _options) do
-      [object | rest] = :persistent_term.get(__MODULE__)
-      :persistent_term.put(__MODULE__, rest)
-      send(:ai_test, {:object, messages, schema})
-      {:ok, %{object: object, usage: %{input_tokens: 1, output_tokens: 1}}}
-    end
-  end
-
   defp objects(objects) do
-    Process.register(self(), :ai_test)
-    :persistent_term.put(ObjectClient, objects)
-    Application.put_env(:blackboex, :llm_object_client, ObjectClient)
-    on_exit(fn -> Application.delete_env(:blackboex, :llm_object_client) end)
+    test = self()
+    {:ok, left} = Agent.start_link(fn -> objects end)
+
+    stub_objects(fn _model, messages, schema, _options ->
+      send(test, {:object, messages, schema})
+      object = Agent.get_and_update(left, fn [object | rest] -> {object, rest} end)
+      {:ok, %{object: object, usage: %{input_tokens: 1, output_tokens: 1}}}
+    end)
   end
 
   describe "without tools" do

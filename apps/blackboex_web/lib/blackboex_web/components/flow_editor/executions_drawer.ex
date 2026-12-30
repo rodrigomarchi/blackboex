@@ -297,7 +297,18 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
         rerun={@rerun}
         running={@running}
         configure_url={@configure_url}
+        quality_path={"#{@project_path}/flows/#{@execution.flow_id}/quality"}
       />
+
+      <.link
+        :if={@execution.kind == "case"}
+        navigate={"#{@project_path}/flows/#{@execution.flow_id}/quality"}
+        class="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+        data-role="execution-case"
+      >
+        <.icon name="hero-check-badge-micro" class="size-3 text-accent-violet" />
+        A test of quality. Nothing outside the flow was called
+      </.link>
 
       <.link
         :if={@asks > 0}
@@ -414,7 +425,10 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
                 <span :if={ne.finished_at}>Finished: {format_time(ne.finished_at)}</span>
               </div>
               <div
-                :if={@execution.status in ~w(completed failed) and ne.status != "skipped"}
+                :if={
+                  @execution.kind == "run" and @execution.status in ~w(completed failed) and
+                    ne.status != "skipped"
+                }
                 class="flex flex-wrap gap-2 pt-1"
               >
                 <.button

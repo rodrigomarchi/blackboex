@@ -9,7 +9,7 @@ the facade, the multi-file `CodePipeline` (+ `Pipeline.*`) and `FixPrompts`.
 ```
 Agent.start_edit/3                                 ← public facade (returns {:ok, api_id})
   └─→ Agents.Engine.start(Adapters.Api, api, scope, msg)
-        └─→ Oban Agents.KickoffWorker (queue: :agents, unique: [keys: [:subject_id], period: 30])
+        └─→ Oban Agents.KickoffWorker (queue: :agents, unique: [keys: [:subject_id], period: :infinity])
               ├─→ AgentConversations.get_or_create_active_conversation(%{type: :api, ...})
               ├─→ AgentConversations.create_run + initial :user_message event
               ├─→ broadcasts {:agent_run_started, …} on the subject topic

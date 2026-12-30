@@ -20,7 +20,7 @@ FlowExecutor (facade)
   ├── Template          — `{{input.a.b}}`, `{{state.x}}` and `{{input}}` in texts
   ├── ChildFlow         — Runs another flow for a node: `sub_flow`, or a tool of `ai`
   ├── Replay            — Creates executions from the data of one that ended
-  ├── Rehearsal         — The answers of the test of a fix, without calling the outside
+  ├── Rehearsal         — The answers of a test (of a fix or of quality), without calling the outside
   └── Ai.Tools          — The APIs and flows that an `ai` node can use
 ```
 
@@ -40,6 +40,8 @@ FlowExecutor (facade)
 | `test_node(execution, node_id, definition)` | Creates an execution of one node, with what it received |
 | `test_fix(execution, definition)` | Creates an execution that tests a definition that is not saved |
 | `allow_call(test, node_id)` | Lets the test of a fix call the outside where it stopped |
+| `outside(flow)` | The steps, and the tools of its AI, whose answers a test of quality needs: `%{key, name, step, type}` |
+| `answers(execution, definition)` | What each of them answered that time, by `key` |
 | `calls_outside?(type)` | Whether a node type calls something outside the flow |
 | `recover_interrupted()` | Enqueues the executions whose process died |
 
@@ -84,6 +86,8 @@ so there is no second way of running a flow.
 - **`test_node`** (`kind: "node"`) runs one node. `approval` and `webhook_wait` cannot be tested.
 - **`test_fix`** (`kind: "fix"`) uses the saved answers of the nodes that reach the outside. Without
   an answer it stops there, until a person allows that call. Delays do not wait.
+- **A case of quality** (`kind: "case"`, `Blackboex.Quality`) uses the `answers` saved in the execution. Its AI
+  is really called, and nobody has to approve a tool. A step without an answer fails.
 - Tests undo nothing, start no error flow, and are not in the history or in the numbers.
 
 ## Nodes

@@ -11,5 +11,7 @@ export default defineConfig({
     environment: "jsdom",
     include: ["test/**/*.test.js"],
     globals: true,
+    // `make ci` runs dialyzer at the same time, and a process without CPU times out
+    maxWorkers: "50%",
   },
 });

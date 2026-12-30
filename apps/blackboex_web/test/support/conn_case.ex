@@ -38,6 +38,7 @@ defmodule BlackboexWeb.ConnCase do
       import Blackboex.TablesFixtures
       import Blackboex.ApiFilesFixtures
       import Blackboex.ProjectsFixtures
+      import Blackboex.QualityFixtures
       import Blackboex.FlowsFixtures
       import Blackboex.FlowExecutionsFixtures
       import Blackboex.PagesFixtures

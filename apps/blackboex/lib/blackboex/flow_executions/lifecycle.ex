@@ -61,9 +61,12 @@ defmodule Blackboex.FlowExecutions.Lifecycle do
   @doc "Loads what a run needs: the definition it started with and the nodes already saved."
   @spec load_plan(FlowExecution.t()) :: FlowExecution.t()
   def load_plan(%FlowExecution{id: id} = execution) do
-    Repo.preload(%{execution | definition: definition(id)}, [:flow, :node_executions],
-      force: true
-    )
+    plan =
+      Repo.one!(
+        from e in FlowExecution, where: e.id == ^id, select: map(e, [:definition, :answers])
+      )
+
+    execution |> Map.merge(plan) |> Repo.preload([:flow, :node_executions], force: true)
   end
 
   @doc "The flow as it was when the execution started."

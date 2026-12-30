@@ -19,6 +19,11 @@ Runs flows in the background.
 Queue `:flows`, 3 attempts. A flow that failed returns `{:cancel, message}`: running the job again
 would not help. A job that waits is unique for its args.
 
+### `Blackboex.Workers.QualityWorker` (`lib/blackboex/workers/quality_worker.ex`)
+
+Queue `quality` (3), so tests never delay a flow. One job is one case of a run (`Quality.run_case/1`). It
+waits and tries again while another process has the execution.
+
 ### `Blackboex.Workers.SamplesSyncWorker` (`lib/blackboex/workers/samples_sync_worker.ex`)
 
 Runs `Samples.sync_outdated/0` when the app starts (`@reboot`), so the guide and the examples follow

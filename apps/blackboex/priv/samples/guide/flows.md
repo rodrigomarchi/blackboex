@@ -53,4 +53,5 @@ A new flow is a draft. Choose **Activate** to let the clock, webhooks and people
 - [Every step of a flow]({{page:flow_steps}})
 - [Data inside a flow]({{page:flow_data}})
 - [Find and repair problems]({{page:flow_repair}})
+- [Test the answers of a flow]({{page:flow_quality}})
 - [Copy a flow, or send it to another project]({{page:flow_copies}})

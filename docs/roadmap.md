@@ -30,7 +30,7 @@ A part is done when:
 | 6 | Branches that join again | Done |
 | 7 | Limit of AI spending | Done |
 | 8 | Copy, import and promote flows | Done |
-| 9 | Quality tests for the AI of a flow | To do |
+| 9 | Quality tests for the AI of a flow | Done |
 | 10 | Chat inside a site, with answers as they are written | To do |
 | 11 | Login in two steps | To do |
 | 12 | Audit screen | To do |
@@ -294,12 +294,30 @@ A flow goes to another project, or to a file, with all that it needs.
 
 ## 9. Quality tests for the AI of a flow
 
-- [ ] A set of cases for a flow: the input, and what a good answer has
-- [ ] Create a case from an execution of the history
-- [ ] Checks by rule (has, equals, matches a field) and by an AI that grades
-- [ ] Run all of them on a version and compare with the one before
-- [ ] No real call to the outside, as in the test of a fix
-- [ ] Guide, example, browser test
+- [x] A set of cases for a flow: the input, and what a good answer has
+- [x] Create a case from an execution of the history
+- [x] Checks by rule (has, equals, a number, a step) and by an AI that grades
+- [x] Run all of them on a version and compare with the one before
+- [x] No real call to the outside, as in the test of a fix
+- [x] Guide, example, browser test
+
+**Decisions**
+
+- The AI of the flow is really called, because it is what is tested. Everything else that reaches the
+  outside gives the answer written in the case, and a missing answer is an error that names the step.
+- One mechanism for the test of a fix and for a case: the execution has the answers of the outside.
+- An AI that did not answer is an error, and not a bad answer. A person reads them in different ways.
+- All the checks of a case that need an AI go in one question. It says yes or no and why, never a grade
+  from 0 to 10, which nobody can compare.
+- The tests have their own queue, so they never delay a real flow, and one case is one job.
+- The runs go away with the history. The cases stay, and do not travel with a copy: they have data.
+- The example has a case that is not good on purpose, so the guide can show how it gets better.
+
+**Learned**
+
+- To allow one request at a time with a window of 30 seconds compares the clock of the database with the
+  one of the app. In a computer that slept they differed by 15 minutes, and two requests passed. Now
+  there is no window.
 
 ## 10. Chat inside a site, with answers as they are written
 

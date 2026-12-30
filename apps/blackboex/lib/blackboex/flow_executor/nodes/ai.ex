@@ -23,6 +23,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutor.Ai.Tools
   alias Blackboex.FlowExecutor.Node
+  alias Blackboex.FlowExecutor.Rehearsal
   alias Blackboex.FlowExecutor.SchemaValidator
   alias Blackboex.FlowExecutor.Template
   alias Blackboex.JsonSchema
@@ -168,22 +169,38 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
 
   # Each call that can run does. The node waits only for what is left
   defp use_tools(agent, steps) do
-    waits = for step <- steps, {:wait, wait} <- [use_tool(agent, step)], do: wait
+    results = Enum.map(steps, &use_tool(agent, &1))
+    waits = for {:wait, wait} <- results, do: wait
 
-    if waits == [],
-      do: continue(agent),
-      else:
+    cond do
+      error = List.keyfind(results, :error, 0) ->
+        error
+
+      waits == [] ->
+        continue(agent)
+
+      true ->
         {:wait,
          %{
            event_type: Enum.find_value(waits, & &1[:event_type]),
            waits_on: Enum.flat_map(waits, & &1.waits_on)
          }}
+    end
   end
 
   defp use_tool(agent, step) do
     case Enum.find(agent.tools, &(&1.target.id == step.target_id)) do
       nil -> finish(step, {:error, "This tool no longer exists."}, 0)
-      tool -> with :ok <- allowed(agent, tool, step), do: run_tool(agent, tool, step)
+      tool -> use_tool(agent, tool, step)
+    end
+  end
+
+  defp use_tool(agent, tool, step) do
+    case Rehearsal.tool_answer(tool, step.arguments, agent.context) do
+      :run -> with :ok <- allowed(agent, tool, step), do: run_tool(agent, tool, step)
+      {:ok, answer} -> finish(step, {:ok, answer}, 0)
+      # The model must not hear of it: the test is what is not complete
+      {:error, reason} -> {:error, reason}
     end
   end
 

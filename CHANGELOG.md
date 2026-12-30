@@ -31,6 +31,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and `make ci` for dependencies with known vulnerabilities
 
 ### Added
+- Tests of quality for a flow: cases with an input and what a good answer has, written by hand or made
+  from a run of the history. Rules and an AI check the answers, and each run says what got better or
+  worse than the one before. Nothing outside is called, except the AI
 - Copies of a flow: in its project, in another one or in a file, with its sub-flows, APIs, tables and
   collections. A list shows first what is new, what changes and what is missing. To send it again updates
   the copy. No secret leaves the project

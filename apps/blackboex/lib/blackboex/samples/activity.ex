@@ -2,10 +2,10 @@ defmodule Blackboex.Samples.Activity do
   @moduledoc """
   What already happened in the project of samples, so that no screen of it is empty: rows in the
   tables, some files and documents, an answer of a form that waits for a decision, a run that failed, the flow
-  that warns about it, a schedule, and limits of AI spending.
+  that warns about it, a schedule, tests of quality, and limits of AI spending.
 
-  A run or a row is added only once, together with its sample. The schedule is paused: nothing
-  here calls the outside by itself.
+  A run or a row is added only once, together with its sample. The schedule is paused, and the
+  tests that need an AI wait for a person: nothing here calls the outside by itself.
   """
 
   alias Blackboex.Accounts.User
@@ -16,10 +16,72 @@ defmodule Blackboex.Samples.Activity do
   alias Blackboex.Interfaces
   alias Blackboex.Knowledge
   alias Blackboex.Projects
+  alias Blackboex.Quality
   alias Blackboex.Tables
 
   @failed_input %{"name" => "Ana", "strict_mode" => true}
   @check_input %{"url" => "https://example.com", "method" => "GET"}
+
+  # The last one is not good on purpose: the guide shows how to fix the flow and see it get better
+  @lead_cases [
+    %{
+      name: "Company with a budget",
+      input: %{
+        "name" => "Ana",
+        "email" => "ana@acme.example",
+        "company" => "Acme",
+        "budget" => 5000
+      },
+      checks: [
+        %{kind: "equals", field: "status", value: "qualified"},
+        %{kind: "at_least", field: "score", value: "80"},
+        %{kind: "ran", value: "n5"}
+      ]
+    },
+    %{
+      name: "Company without a budget",
+      input: %{"name" => "Leo", "email" => "leo@acme.example", "company" => "Acme"},
+      checks: [
+        %{kind: "equals", field: "status", value: "qualified"},
+        %{kind: "at_most", field: "score", value: "60"}
+      ]
+    },
+    %{
+      name: "Budget of exactly 1000",
+      input: %{
+        "name" => "Eva",
+        "email" => "eva@acme.example",
+        "company" => "Acme",
+        "budget" => 1000
+      },
+      checks: [%{kind: "equals", field: "score", value: "100"}]
+    }
+  ]
+
+  @support_cases [
+    %{
+      name: "Angry customer with a late order",
+      input: %{
+        "customer" => "Rita",
+        "message" => "My order is two weeks late and nobody answers me. I want my money back!"
+      },
+      answers: %{"n4" => %{"status" => "approved"}},
+      checks: [
+        %{kind: "equals", field: "reply.urgent", value: "true"},
+        %{kind: "ai", field: "reply.text", value: "It is kind, and says sorry"},
+        %{kind: "ai", field: "reply.text", value: "It does not promise a date or a refund"}
+      ]
+    },
+    %{
+      name: "Question about an invoice",
+      input: %{"customer" => "Paul", "message" => "Where do I download the invoice of March?"},
+      answers: %{"n4" => %{"status" => "approved"}},
+      checks: [
+        %{kind: "equals", field: "reply.subject", value: "billing"},
+        %{kind: "equals", field: "reply.urgent", value: "false"}
+      ]
+    }
+  ]
 
   # The rows of the table of each form. A `{:file, name}` is one of `priv/samples/files`
   @rows %{
@@ -103,6 +165,13 @@ defmodule Blackboex.Samples.Activity do
   def start!(user, records, new) do
     connect_error_flow!(records)
     add_schedule!(records[{:flow, "api_status_checker"}])
+    add_cases!(records[{:flow, "support_assistant"}], @support_cases)
+
+    # Only rules, so it can run by itself
+    if flow = add_cases!(records[{:flow, "lead_scoring"}], @lead_cases) do
+      [version | _older] = Flows.list_versions(flow)
+      {:ok, _run} = Quality.start_run(flow, version.number, user && user.id)
+    end
 
     # In the order of the list, so the flow that warns exists before the run that fails
     Enum.each(new, &first_time!(&1, records, user))
@@ -121,6 +190,14 @@ defmodule Blackboex.Samples.Activity do
     if FlowSchedules.list_for_flow(flow.id) == [] do
       attrs = %{cron: "*/15 * * * *", timezone: "UTC", input: @check_input, enabled: false}
       {:ok, _schedule} = FlowSchedules.create(flow, attrs)
+    end
+  end
+
+  # The flow, when it had no cases
+  defp add_cases!(flow, cases) do
+    if Quality.list_cases(flow) == [] do
+      for attrs <- cases, do: {:ok, _case} = Quality.create_case(flow, attrs, nil)
+      flow
     end
   end
 

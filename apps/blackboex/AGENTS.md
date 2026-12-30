@@ -29,6 +29,7 @@ Each context has its own AGENTS.md — **read it before generating code in that 
 | **Pages** | `Blackboex.Pages` | Page | `PageQueries` |
 | **Playgrounds** | `Blackboex.Playgrounds` | Playground, PlaygroundExecution | `PlaygroundQueries` |
 | **FlowSchedules** | `Blackboex.FlowSchedules` | FlowSchedule | `FlowScheduleQueries` |
+| **Quality** | `Blackboex.Quality` | TestCase, Run, Result | `QualityQueries` |
 | **History** | `Blackboex.History` | none: executions, calls of APIs, test requests and agent runs | `HistoryQueries` |
 | **Approvals** | `Blackboex.Approvals` | Approval | `ApprovalQueries` |
 | **Tables** | `Blackboex.Tables` | DataTable, Column (embedded), Row | `TableQueries` |
@@ -144,6 +145,7 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 | `Agents.KickoffWorker` | agents (10) | On-demand + each minute | Start a unified agent run (api/flow/page/playground), end the runs that a crash interrupted |
 | `Apis.MetricRollupWorker` | analytics (5) | Hourly | Rollup API metrics |
 | `Workers.HistoryWorker` | analytics (5) | Hourly | Delete the history older than each project keeps |
+| `Workers.QualityWorker` | quality (3) | On-demand | Try a case of quality of a flow |
 | `Workers.FlowExecutionWorker` | flows (5) | On-demand + each minute | Run a flow, end a wait that timed out, continue the flows a deploy interrupted, start the scheduled ones |
 
 ## Invariants

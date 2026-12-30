@@ -16,6 +16,7 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
   attr :chat_open, :boolean, default: false
   attr :guide_path, :string, default: nil
   attr :copy_path, :string, required: true
+  attr :quality_path, :string, required: true
 
   @spec flow_header(map()) :: Phoenix.LiveView.Rendered.t()
   def flow_header(assigns) do
@@ -118,6 +119,12 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
           label="Run"
           icon="hero-play"
           icon_class="text-accent-emerald"
+        />
+        <.action
+          navigate={@quality_path}
+          label="Quality"
+          icon="hero-check-badge"
+          icon_class="text-accent-violet"
         />
         <.action
           navigate={@copy_path}

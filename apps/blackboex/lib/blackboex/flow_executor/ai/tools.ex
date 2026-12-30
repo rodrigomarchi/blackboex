@@ -46,12 +46,27 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
   @doc "Finds the tools of a node. They must be in the project of the flow."
   @spec load([map()], Node.context()) :: {:ok, [tool()]} | {:error, String.t()}
   def load(specs, context) do
-    tools = for spec <- specs, target = find(spec, context), do: tool(spec, target)
+    tools = existing(specs, context.project_id)
 
     if length(tools) == length(specs),
       do: {:ok, tools},
       else: {:error, "a tool of this node no longer exists in the project"}
   end
+
+  @doc "The tools of a node that are in the project."
+  @spec existing([map()], Ecto.UUID.t()) :: [tool()]
+  def existing(specs, project_id),
+    do: for(spec <- specs, target = find(spec, project_id), do: tool(spec, target))
+
+  @doc """
+  Whether a call changes or reaches something outside the flow. To read a table or the documents
+  does not. Without arguments, whether the tool can do it.
+  """
+  @spec outside?(tool(), map() | nil) :: boolean()
+  def outside?(%{target: %Collection{}}, _arguments), do: false
+  def outside?(%{target: %DataTable{}, actions: actions}, nil), do: actions != ["find"]
+  def outside?(%{target: %DataTable{}}, arguments), do: arguments["action"] != "find"
+  def outside?(_api_or_flow, _arguments), do: true
 
   @spec definition(tool()) :: ReqLLM.Tool.t()
   def definition(%{name: name} = tool) do
@@ -126,16 +141,16 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
 
   # ── Private ──────────────────────────────────────────────────
 
-  defp find(%{"type" => "api", "id" => id}, context),
-    do: Apis.get_project_api(context.project_id, id)
+  defp find(%{"type" => "api", "id" => id}, project_id),
+    do: Apis.get_project_api(project_id, id)
 
-  defp find(%{"type" => "flow", "id" => id}, context),
-    do: Flows.get_project_flow(context.project_id, id)
+  defp find(%{"type" => "flow", "id" => id}, project_id),
+    do: Flows.get_project_flow(project_id, id)
 
-  defp find(%{"type" => "table", "id" => id}, context), do: Tables.get(context.project_id, id)
+  defp find(%{"type" => "table", "id" => id}, project_id), do: Tables.get(project_id, id)
 
-  defp find(%{"type" => "knowledge", "id" => id}, context),
-    do: Knowledge.get(context.project_id, id)
+  defp find(%{"type" => "knowledge", "id" => id}, project_id),
+    do: Knowledge.get(project_id, id)
 
   defp tool(%{"type" => type} = spec, target) do
     slug = String.replace(target.slug, ~r/[^a-zA-Z0-9_]/, "_")

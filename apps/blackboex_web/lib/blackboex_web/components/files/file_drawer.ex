@@ -110,6 +110,16 @@ defmodule BlackboexWeb.Components.Files.FileDrawer do
                 <span class="text-2xs text-muted-foreground">Row</span>
               </.link>
             </li>
+            <li :for={test_case <- @uses.cases}>
+              <.link
+                navigate={"#{@project_path}/flows/#{test_case.flow_id}/quality?case=#{test_case.id}"}
+                class="flex items-center gap-2 px-3 py-2 hover:bg-muted/40"
+              >
+                <.icon name="hero-check-badge-mini" class="size-3.5 text-accent-violet" />
+                <span class="min-w-0 flex-1 truncate">{test_case.flow.name}: {test_case.name}</span>
+                <span class="text-2xs text-muted-foreground">Quality test</span>
+              </.link>
+            </li>
             <li :for={document <- @uses.documents}>
               <.link
                 navigate={"#{@project_path}/knowledge/#{document.collection_id}?open=#{document.id}"}

@@ -25,7 +25,8 @@ Ecto schema representing a single flow run.
 | `recoveries` | `integer` | Times another process had to continue it |
 | `schedule_id` | FK | The schedule that started it |
 | `failed_execution_id` | FK | The execution whose failure started this one |
-| `kind` | `string` | `run`, or a test: `node` (one node) and `fix` (a definition that is not saved) |
+| `kind` | `string` | `run`, or a test: `node` (one node), `fix` (a definition that is not saved) and `case` (a case of quality) |
+| `answers` | `map` | In a test, what the outside answers, by step or `step:tool` |
 | `source_execution_id` | FK | The execution whose data this one uses |
 | `target_node_id` | `string` | The node it runs again from, or the only one it tests |
 | `allowed_nodes` | `[string]` | Nodes that can call the outside in the test of a fix |

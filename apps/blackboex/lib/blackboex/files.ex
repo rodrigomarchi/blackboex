@@ -26,6 +26,7 @@ defmodule Blackboex.Files do
   alias Blackboex.FlowExecutions.FlowExecution
   alias Blackboex.Knowledge.Document
   alias Blackboex.Projects
+  alias Blackboex.Quality.TestCase
   alias Blackboex.Repo
   alias Blackboex.Tables.Row
 
@@ -215,20 +216,30 @@ defmodule Blackboex.Files do
     :ok
   end
 
+  @doc "Records the files that a case of quality has now."
+  @spec use_in_case(TestCase.t()) :: :ok
+  def use_in_case(%TestCase{} = test_case) do
+    test_case.id |> FileQueries.uses_of_case() |> Repo.delete_all()
+    data = [test_case.input, test_case.answers]
+    insert_uses(test_case.project_id, data, :case_id, test_case.id)
+  end
+
   @doc """
   What has a file: the last executions, with their flow, the last rows, with their table, and the
-  documents, with their collection.
+  documents, with their collection, and the cases of quality, with their flow.
   """
   @spec uses(StoredFile.t()) :: %{
           executions: [FlowExecution.t()],
           rows: [Row.t()],
-          documents: [Document.t()]
+          documents: [Document.t()],
+          cases: [TestCase.t()]
         }
   def uses(%StoredFile{id: id}) do
     %{
       executions: id |> FileQueries.executions() |> Repo.all(),
       rows: id |> FileQueries.rows() |> Repo.all(),
-      documents: id |> FileQueries.documents() |> Repo.all()
+      documents: id |> FileQueries.documents() |> Repo.all(),
+      cases: id |> FileQueries.cases() |> Repo.all()
     }
   end
 

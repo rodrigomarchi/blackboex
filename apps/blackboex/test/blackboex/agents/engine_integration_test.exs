@@ -312,6 +312,15 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
       assert {:ok, _job} = Engine.start(StubAdapter, pg, scope, "another thing")
     end
 
+    test "a request that waits is the only one, for any time and in any clock",
+         %{playground: pg, scope: scope} do
+      {:ok, job} = Engine.start(StubAdapter, pg, scope, "make a thing")
+      an_hour_ago = DateTime.add(DateTime.utc_now(), -1, :hour)
+      Repo.update_all(where(Oban.Job, id: ^job.id), set: [inserted_at: an_hour_ago])
+
+      assert {:error, :agent_busy} = Engine.start(StubAdapter, pg, scope, "another thing")
+    end
+
     defp start_blocked_run(pg, scope) do
       {:ok, _job} = Engine.start(StubAdapter, pg, scope, "make a thing")
       assert %{success: 1} = Oban.drain_queue(queue: :agents)

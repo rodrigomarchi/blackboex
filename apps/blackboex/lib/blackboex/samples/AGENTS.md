@@ -32,11 +32,12 @@ that does not exist.
 | `:api` | 19 | `Samples.Api` delegates to modules in `ApiTemplates.*` |
 | `:flow` | 32 | `Samples.Flow` uses 31 `FlowTemplates.*` modules plus `echo_transform/0` |
 | `:form`, `:chat` | 6 and 5 | `Samples.Interface`, from `Interfaces.starters/1`. Each one brings its flow, and its table or its documents |
-| `:page` | 25 | `Samples.Page`: the guide |
+| `:page` | 28 | `Samples.Page`: the guide |
 | `:playground` | 20 | `Samples.Playground` |
 
 `Samples.Activity` adds what happened: rows in the tables, files (`priv/samples/files`), a PDF in a collection of documents, a request that waits in Approvals, a
-run that failed and called its error flow, and a paused schedule. It runs once for each example.
+run that failed and called its error flow, tests of quality (Lead Scoring has one that is not good on
+purpose), and a paused schedule. It runs once for each example.
 
 The version is `Blackboex.Samples.Manifest.@version`. Change it whenever a sample changes: that is
 what makes the installed projects update.
@@ -58,7 +59,7 @@ what makes the installed projects update.
 ```
 welcome
 ├── first_automation
-├── flows ── flow_steps, flow_data, flow_ai, flow_webhooks, flow_repair
+├── flows ── flow_steps, flow_data, flow_ai, flow_webhooks, flow_repair, flow_quality, flow_copies
 ├── schedules, forms, chats, approvals, tables, knowledge, files
 ├── apis ── api_test_publish
 ├── playgrounds, pages_doc

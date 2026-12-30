@@ -1462,6 +1462,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
         chat_open={@chat_open}
         guide_path={guide_path(@current_scope, "/flows")}
         copy_path={"#{@project_path}/flows/#{@flow.id}/copy"}
+        quality_path={"#{@project_path}/flows/#{@flow.id}/quality"}
       />
 
       <%!-- Editor area --%>

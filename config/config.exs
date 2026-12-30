@@ -122,7 +122,8 @@ config :blackboex, Oban,
     analytics: 5,
     flows: 5,
     agents: 10,
-    knowledge: 3
+    knowledge: 3,
+    quality: 3
   ],
   plugins: [
     Oban.Plugins.Pruner,

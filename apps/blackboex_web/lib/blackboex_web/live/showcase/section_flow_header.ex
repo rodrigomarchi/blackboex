@@ -90,19 +90,40 @@ defmodule BlackboexWeb.Showcase.Sections.FlowHeader do
     <div class="space-y-10">
       <.showcase_block title="Default (unsaved, draft status)" code={@code_default}>
         <div class="rounded-lg overflow-hidden border -mx-6 -mt-6 mb-0">
-          <.flow_header back_path="#" copy_path="#" flow={@flow_draft} saving={false} saved={false} />
+          <.flow_header
+            back_path="#"
+            copy_path="#"
+            quality_path="#"
+            flow={@flow_draft}
+            saving={false}
+            saved={false}
+          />
         </div>
       </.showcase_block>
 
       <.showcase_block title="Saving state (active flow)" code={@code_saving}>
         <div class="rounded-lg overflow-hidden border -mx-6 -mt-6 mb-0">
-          <.flow_header back_path="#" copy_path="#" flow={@flow_active} saving={true} saved={false} />
+          <.flow_header
+            back_path="#"
+            copy_path="#"
+            quality_path="#"
+            flow={@flow_active}
+            saving={true}
+            saved={false}
+          />
         </div>
       </.showcase_block>
 
       <.showcase_block title="Saved state (active flow)" code={@code_saved}>
         <div class="rounded-lg overflow-hidden border -mx-6 -mt-6 mb-0">
-          <.flow_header back_path="#" copy_path="#" flow={@flow_active} saving={false} saved={true} />
+          <.flow_header
+            back_path="#"
+            copy_path="#"
+            quality_path="#"
+            flow={@flow_active}
+            saving={false}
+            saved={true}
+          />
         </div>
       </.showcase_block>
 
@@ -110,6 +131,7 @@ defmodule BlackboexWeb.Showcase.Sections.FlowHeader do
         <div class="rounded-lg overflow-hidden border -mx-6 -mt-6 mb-0">
           <.flow_header
             copy_path="#"
+            quality_path="#"
             back_path="#"
             flow={
               %{

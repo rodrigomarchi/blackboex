@@ -9,6 +9,7 @@ defmodule Blackboex.Files.FileQueries do
   alias Blackboex.Files.StoredFile
   alias Blackboex.FlowExecutions.FlowExecution
   alias Blackboex.Knowledge.Document
+  alias Blackboex.Quality.TestCase
   alias Blackboex.SearchPattern
   alias Blackboex.Tables.Row
   alias Blackboex.Tenancy
@@ -120,6 +121,20 @@ defmodule Blackboex.Files.FileQueries do
       limit: 20,
       preload: :collection
   end
+
+  @spec cases(Ecto.UUID.t()) :: Ecto.Query.t()
+  def cases(file_id) do
+    from c in TestCase,
+      join: u in FileUse,
+      on: u.case_id == c.id,
+      where: u.file_id == ^file_id,
+      order_by: [asc: c.name],
+      limit: 20,
+      preload: :flow
+  end
+
+  @spec uses_of_case(Ecto.UUID.t()) :: Ecto.Query.t()
+  def uses_of_case(case_id), do: from(u in FileUse, where: u.case_id == ^case_id)
 
   @spec project_of_execution(Ecto.UUID.t()) :: Ecto.Query.t()
   def project_of_execution(id),

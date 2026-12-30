@@ -97,6 +97,16 @@ defmodule Blackboex.Samples.Page do
       screens: ["/flows/import"]
     },
     %{
+      id: "flow_quality",
+      under: "flows",
+      title: "Test the answers",
+      description: "Know if a change made the answers of a flow better or worse",
+      icon: "hero-check-badge",
+      color: "accent-violet",
+      category: "Automate",
+      screens: ["/flows/:id/quality"]
+    },
+    %{
       id: "schedules",
       title: "Schedules",
       description: "Flows that run by themselves",

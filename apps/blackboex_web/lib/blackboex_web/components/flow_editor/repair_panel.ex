@@ -14,7 +14,12 @@ defmodule BlackboexWeb.Components.FlowEditor.RepairPanel do
   attr :running, :boolean, required: true
   attr :configure_url, :string, default: nil, doc: "set when the project has no AI integration"
 
+  attr :quality_path, :string, required: true
+
   @spec repair_panel(map()) :: Phoenix.LiveView.Rendered.t()
+  # To run a test again as real work would call the outside
+  def repair_panel(%{execution: %{kind: kind}} = assigns) when kind != "run", do: ~H""
+
   def repair_panel(%{execution: %{status: status}} = assigns)
       when status not in ~w(completed failed),
       do: ~H""
@@ -90,12 +95,34 @@ defmodule BlackboexWeb.Components.FlowEditor.RepairPanel do
           Connect an AI to fix it
         </.button>
         <.run_again_button />
+        <.make_test_button path={@quality_path} execution={@execution} />
       </:actions>
     </.outcome>
     """
   end
 
-  def repair_panel(assigns), do: ~H|<div><.run_again_button /></div>|
+  def repair_panel(assigns) do
+    ~H"""
+    <div class="flex flex-wrap gap-2">
+      <.run_again_button />
+      <.make_test_button path={@quality_path} execution={@execution} />
+    </div>
+    """
+  end
+
+  defp make_test_button(assigns) do
+    ~H"""
+    <.button
+      variant="outline"
+      size="compact"
+      navigate={"#{@path}/new?execution=#{@execution.id}"}
+      title="A case of quality with this input"
+      data-testid="flow-make-test"
+    >
+      <.icon name="hero-check-badge" class="mr-1.5 size-3.5 text-accent-violet" /> Make a test
+    </.button>
+    """
+  end
 
   defp run_again_button(assigns) do
     ~H"""

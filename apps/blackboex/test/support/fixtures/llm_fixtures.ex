@@ -91,6 +91,16 @@ defmodule Blackboex.LlmFixtures do
   end
 
   @doc """
+  Answers the calls that ask for an object, with `fun.(model, messages, schema, options)`. It is the
+  same for all the processes, so the test cannot be `async`.
+  """
+  @spec stub_objects(function()) :: :ok
+  def stub_objects(fun) when is_function(fun, 4) do
+    Application.put_env(:blackboex, :llm_object_client, fun)
+    ExUnit.Callbacks.on_exit(fn -> Application.delete_env(:blackboex, :llm_object_client) end)
+  end
+
+  @doc """
   The answer of a model that calls tools. Each call is `{name, arguments}`. `text` is what it
   says together with them.
   """

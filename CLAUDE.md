@@ -242,7 +242,8 @@ Every schema that needs to be inserted in a test MUST use a fixture function —
 | `InterfacesFixtures` | `form_fixture/1`, `chat_fixture/1` | Interface |
 | `ProjectEnvVarsFixtures` | `project_env_var_fixture/1` | ProjectEnvVar |
 | `LlmIntegrationsFixtures` | `llm_integration_fixture/1` | LLM.Integrations.Integration |
-| `LlmFixtures` | `llm_usage_fixture/1`, `usage_attrs/1`, `stream_response_fixture/2`, `tool_calls_fixture/2` | LLM.Usage |
+| `LlmFixtures` | `llm_usage_fixture/1`, `usage_attrs/1`, `stream_response_fixture/2`, `tool_calls_fixture/2`, `stub_objects/1` (not async) | LLM.Usage |
+| `QualityFixtures` | `quality_case_fixture/1` | Quality.TestCase |
 | `PagesFixtures` | `page_fixture/1`, `create_page/1`, `create_page_tree/1` | Page |
 | `PlaygroundsFixtures` | `playground_fixture/1`, `create_playground/1` | Playground |
 | `PlaygroundExecutionsFixtures` | `execution_fixture/1` | PlaygroundExecution |
@@ -342,6 +343,7 @@ AGENTS.md                                          — Root: stack, structure, c
 │   ├── lib/blackboex/testing/AGENTS.md            — TestRunner, validation
 │   ├── lib/blackboex/approvals/AGENTS.md          — Decisions of people that flows wait for
 │   ├── lib/blackboex/flow_schedules/AGENTS.md     — Flows that run by themselves: cadence, cron, time zones
+│   ├── lib/blackboex/quality/AGENTS.md            — Tests of what a flow answers: cases, checks, runs
 │   ├── lib/blackboex/history/AGENTS.md            — For how long a project keeps what happened
 │   ├── lib/blackboex/samples/AGENTS.md            — The Examples project: guide of the product and working examples
 │   ├── lib/blackboex/tables/AGENTS.md             — Data of a project: columns, rows, filters, CSV

@@ -17,6 +17,7 @@ defmodule Blackboex.FlowExecutor.Replay do
   alias Blackboex.FlowExecutor.Graph
   alias Blackboex.FlowExecutor.Nodes
   alias Blackboex.FlowExecutor.ParsedFlow
+  alias Blackboex.FlowExecutor.Rehearsal
   alias Blackboex.Flows
   alias Blackboex.Repo
 
@@ -91,7 +92,8 @@ defmodule Blackboex.FlowExecutor.Replay do
   def test_fix(source, definition) do
     with {:ok, source, flow} <- load(source) do
       reused = walk(source, definition, nil, fn _node, _saved -> false end)
-      create(%{flow | definition: definition}, source, %{kind: "fix"}, reused)
+      origin = %{kind: "fix", answers: Rehearsal.saved_answers(source, definition)}
+      create(%{flow | definition: definition}, source, origin, reused)
     end
   end
 

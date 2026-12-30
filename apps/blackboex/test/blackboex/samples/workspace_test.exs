@@ -15,6 +15,7 @@ defmodule Blackboex.Samples.WorkspaceTest do
   alias Blackboex.Pages
   alias Blackboex.Playgrounds
   alias Blackboex.Projects
+  alias Blackboex.Quality
   alias Blackboex.Repo
   alias Blackboex.Samples
   alias Blackboex.Samples.Manifest
@@ -165,6 +166,20 @@ defmodule Blackboex.Samples.WorkspaceTest do
                Knowledge.search(help, "What does the warranty not cover?", 3)
 
       assert piece.document.name == "warranty.pdf"
+    end
+
+    test "two flows have tests of quality, and one of them ran", %{project: project} do
+      flow = flow_named(project, "Lead Scoring")
+      assert [%{passed: 0, total: 3, status: :running}] = Quality.list_runs(flow)
+      Oban.drain_queue(queue: :quality)
+
+      assert [%{passed: 2, status: :completed} = run] = Quality.list_runs(flow)
+      %{results: results} = Quality.load_results(run)
+      assert [:passed, :passed, :failed] = Enum.map(results, & &1.status)
+
+      support = flow_named(project, "Support Assistant")
+      assert [_late_order, _invoice] = Quality.list_cases(support)
+      assert Quality.list_runs(support) == []
     end
 
     test "there is a schedule, and it is paused", %{project: project} do

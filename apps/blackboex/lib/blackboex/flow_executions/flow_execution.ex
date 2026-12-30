@@ -8,8 +8,11 @@ defmodule Blackboex.FlowExecutions.FlowExecution do
   - `schedule_id` is the schedule that started it, and `interface_id` the form or the
     chat. In a chat, `conversation_id` joins the ones of the same conversation.
   - `failed_execution_id` is the execution whose failure started this one.
-  - `kind`: a `run` does the work of the flow. A `node` is the test of one node, and a `fix`
-    the test of a definition that is not saved. They are not part of the history of the flow.
+  - `kind`: a `run` does the work of the flow. A `node` is the test of one node, a `fix` the test
+    of a definition that is not saved, and a `case` a test of quality. Only a `run` is part of the
+    history of the flow.
+  - `answers` is what the outside answers in a test, see `Blackboex.FlowExecutor.Rehearsal`. It is
+    not loaded by default.
   - `source_execution_id` is the execution whose data this one uses, and `target_node_id` the
     node it runs again from, or the only one it tests.
   - `allowed_nodes`: nodes that can call the outside in the test of a fix.
@@ -21,7 +24,7 @@ defmodule Blackboex.FlowExecutions.FlowExecution do
 
   @type t :: %__MODULE__{}
   @valid_statuses ~w(pending running completed failed halted)
-  @kinds ~w(run node fix)
+  @kinds ~w(run node fix case)
 
   @primary_key {:id, :binary_id, autogenerate: true}
   @foreign_key_type :binary_id
@@ -32,6 +35,7 @@ defmodule Blackboex.FlowExecutions.FlowExecution do
     field :shared_state, :map, default: %{}
     field :error, :string
     field :definition, :map, load_in_query: false
+    field :answers, :map, load_in_query: false, default: %{}
     field :lease_until, :utc_datetime_usec
     field :recoveries, :integer, default: 0
     field :kind, :string, default: "run"
@@ -76,6 +80,7 @@ defmodule Blackboex.FlowExecutions.FlowExecution do
       :parent_node_id,
       :failed_execution_id,
       :kind,
+      :answers,
       :source_execution_id,
       :target_node_id,
       :schedule_id,

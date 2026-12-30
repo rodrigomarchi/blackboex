@@ -8,7 +8,8 @@ defmodule Blackboex.Agents.KickoffWorker do
   then start the `Agents.Session`.
 
   A subject has one run at a time: `Agents.Engine` refuses a second one while a run did not
-  end, and `unique` covers the moment before this worker creates the run.
+  end, and `unique` covers the moment before this worker creates the run. It has no limit of time:
+  the database and the app can have different clocks.
 
   With no args, each minute, it ends the runs that a crash interrupted.
 
@@ -20,7 +21,7 @@ defmodule Blackboex.Agents.KickoffWorker do
     max_attempts: 1,
     unique: [
       keys: [:subject_id],
-      period: 30,
+      period: :infinity,
       states: [:available, :scheduled, :executing, :retryable]
     ]
 

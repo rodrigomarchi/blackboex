@@ -5,7 +5,7 @@ The files of a project. Facade: `Blackboex.Files` (`files.ex`).
 | Module | Role |
 |--------|------|
 | `StoredFile` | Table `files`: name, type, size, where it came from, who sent it, `kept`, and the address that somebody shared |
-| `FileUse` | Table `file_uses`: an execution, a row or a document of a collection that has the file. It goes away together with them |
+| `FileUse` | Table `file_uses`: an execution, a row, a document of a collection or a case of quality that has the file. It goes away together with them |
 | `Upload` | What arrived and is not saved: a name, and its content in memory or already in the database |
 | `ContentType` | What a file is, by its first bytes. The kinds: `image`, `pdf`, `document`, `other` |
 | `Content` | The content that arrives and that is read, in pieces of 256 KB. A file has the id of its content |
@@ -33,8 +33,8 @@ a file, or use one of another project.
 | `receive_content(project_id, size)`, `add_content(content, data)`, `discard_content(content)`, `piece_size()` | `{:ok, content} \| {:error, :no_space}`, content, `:ok`, bytes | A content that arrives in pieces, before somebody saves its file |
 | `reference(file)`, `references(data)` | `ref`, `[ref]` | Of one file, and every one inside some data |
 | `resolve(project_id, data)`, `missing(project_id, data)` | data, `[ref]` | The references as the project has them, and the ones that it does not have |
-| `use_in_execution(execution_id, data)`, `use_in_row(project_id, row)`, `use_in_document(document_id, file_id)` | `:ok` | Who has the file. This is what keeps it |
-| `uses(file)`, `use_counts(files)` | `%{executions: _, rows: _, documents: _}`, `%{id => count}` | For the screen |
+| `use_in_execution(execution_id, data)`, `use_in_row(project_id, row)`, `use_in_document(document_id, file_id)`, `use_in_case(case)` | `:ok` | Who has the file. This is what keeps it |
+| `uses(file)`, `use_counts(files)` | `%{executions: _, rows: _, documents: _, cases: _}`, `%{id => count}` | For the screen |
 | `get(project_id, id)`, `get_for_user(user, id)`, `get_shared(token)` | `StoredFile.t() \| nil` | Never one that they cannot see |
 | `with_author(file)`, `read(file)`, `stream(file)` | file, `{:ok, binary} \| {:error, text}`, pieces | `stream/1` never has all of it in memory |
 | `list(project_id, opts)`, `counts(project_id, search)`, `pages(count)` | | `:kind`, `:search`, `:page` |
@@ -44,7 +44,7 @@ a file, or use one of another project.
 
 ## Rules
 
-- A file stays while an execution, a row or a document of a collection has it, or while it is `kept`. `clean/0` runs each hour in
+- A file stays while an execution, a row, a document of a collection or a case of quality has it, or while it is `kept`. `clean/0` runs each hour in
   `HistoryWorker` and deletes the others after a day, and the contents that nobody saved in an hour.
 - Nothing goes to the disk. The database deletes the content together with its file, and the files
   together with their project.

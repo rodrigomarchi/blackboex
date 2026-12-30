@@ -9,16 +9,19 @@ defmodule Blackboex.History.HistoryQueries do
   alias Blackboex.ArtifactProposals.ArtifactProposal
   alias Blackboex.FlowExecutions.FlowExecution
   alias Blackboex.Plans.Plan
+  alias Blackboex.Quality.Run
   alias Blackboex.Testing.TestRequest
 
   @schemas %{
     flow_executions: FlowExecution,
     invocation_logs: InvocationLog,
     test_requests: TestRequest,
-    agent_runs: AgentRun
+    agent_runs: AgentRun,
+    quality_runs: Run
   }
 
-  @type kind :: :flow_executions | :invocation_logs | :test_requests | :agent_runs
+  @type kind ::
+          :flow_executions | :invocation_logs | :test_requests | :agent_runs | :quality_runs
 
   @spec kinds() :: [kind()]
   def kinds, do: Map.keys(@schemas)
@@ -76,5 +79,6 @@ defmodule Blackboex.History.HistoryQueries do
       where: not exists(to_review) and not exists(plans)
   end
 
+  defp ended(query, :quality_runs, _cutoff), do: where(query, [r], r.status == :completed)
   defp ended(query, _kind, _cutoff), do: query
 end

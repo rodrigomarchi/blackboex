@@ -13,6 +13,8 @@ defmodule Blackboex.CodeGen.BufferedConnAdapter do
 
   @behaviour Plug.Conn.Adapter
 
+  alias Plug.Conn.Query
+
   @secret_headers ~w(authorization cookie x-api-key)
 
   @doc "Detaches `conn` from the HTTP server, so that any process can respond to it."
@@ -34,6 +36,29 @@ defmodule Blackboex.CodeGen.BufferedConnAdapter do
         cookies: %Plug.Conn.Unfetched{aspect: :cookies},
         req_cookies: %Plug.Conn.Unfetched{aspect: :cookies},
         req_headers: Enum.reject(conn.req_headers, fn {name, _} -> name in @secret_headers end)
+    }
+  end
+
+  @doc "A request that comes from inside the platform, with no HTTP server."
+  @spec request(String.t(), [String.t()], map()) :: Plug.Conn.t()
+  def request(method, path_info, params) do
+    in_query? = method in ~w(GET DELETE)
+
+    %Plug.Conn{
+      adapter:
+        {__MODULE__,
+         %{peer: %{address: {127, 0, 0, 1}, port: 0, ssl_cert: nil}, protocol: :"HTTP/1.1"}},
+      owner: self(),
+      method: method,
+      host: "localhost",
+      remote_ip: {127, 0, 0, 1},
+      path_info: path_info,
+      request_path: "/" <> Enum.join(path_info, "/"),
+      query_string: if(in_query?, do: Query.encode(params), else: ""),
+      query_params: if(in_query?, do: params, else: %{}),
+      body_params: if(in_query?, do: %{}, else: params),
+      params: params,
+      req_headers: [{"content-type", "application/json"}]
     }
   end
 

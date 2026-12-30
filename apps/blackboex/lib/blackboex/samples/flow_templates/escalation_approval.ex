@@ -4,8 +4,9 @@ defmodule Blackboex.Samples.FlowTemplates.EscalationApproval do
 
   Business operations approval flow. If the requested amount falls below a
   configured auto-approve threshold the flow is auto-approved immediately;
-  otherwise it halts on a `webhook_wait` node until a reviewer posts an
-  approval_decision event.
+  otherwise it halts on a `webhook_wait` node until another system posts an
+  approval_decision event. When a person of the project decides, use an `approval` node
+  (see `ApprovalWorkflow`).
 
   ## Flow graph
 
@@ -24,7 +25,8 @@ defmodule Blackboex.Samples.FlowTemplates.EscalationApproval do
     %{
       id: "escalation_approval",
       name: "Escalation Approval",
-      description: "Auto-approves small requests and halts larger ones until a reviewer decides",
+      description:
+        "Approves small requests by itself and waits for another system to decide the larger ones, over a webhook",
       category: "Business Operations",
       icon: "hero-clock",
       definition: definition()

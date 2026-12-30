@@ -493,6 +493,16 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
         </li>
         <li>
           <.project_action_link
+            icon="hero-hand-raised-micro"
+            icon_class="text-accent-sky"
+            label="Approvals"
+            count={@entry.approvals_count}
+            url={project_action_url(@current_scope, @project, "approvals")}
+            current_path={@current_path}
+          />
+        </li>
+        <li>
+          <.project_action_link
             icon="hero-calendar-days-micro"
             icon_class="text-accent-cyan"
             label="Schedules"
@@ -1144,6 +1154,7 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
   attr :icon, :string, required: true
   attr :icon_class, :string, default: nil
   attr :label, :string, required: true
+  attr :count, :integer, default: 0, doc: "what waits for a person"
   attr :url, :string, required: true
   attr :current_path, :string, required: true
 
@@ -1164,6 +1175,13 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
     >
       <.icon name={@icon} class={["size-3 shrink-0", @icon_class]} />
       <span class="truncate">{@label}</span>
+      <span
+        :if={@count > 0}
+        data-role="sidebar-count"
+        class="ml-auto rounded-full bg-accent-sky/20 px-1.5 text-2xs font-semibold tabular-nums text-accent-sky"
+      >
+        {@count}
+      </span>
     </.link>
     """
   end

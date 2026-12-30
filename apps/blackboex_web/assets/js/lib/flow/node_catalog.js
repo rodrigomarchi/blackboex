@@ -24,6 +24,19 @@ export const nodeConfig = {
     label: "Condition",
     subtitle: "Branch",
   },
+  ai: {
+    color: "#d946ef",
+    icon: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="df-node-icon"><path d="M15.98 1.804a1 1 0 0 0-1.96 0l-.24 1.192a1 1 0 0 1-.784.785l-1.192.238a1 1 0 0 0 0 1.962l1.192.238a1 1 0 0 1 .785.785l.238 1.192a1 1 0 0 0 1.962 0l.238-1.192a1 1 0 0 1 .785-.785l1.192-.238a1 1 0 0 0 0-1.962l-1.192-.238a1 1 0 0 1-.785-.785l-.238-1.192ZM6.949 5.684a1 1 0 0 0-1.898 0l-.683 2.051a1 1 0 0 1-.633.633l-2.051.683a1 1 0 0 0 0 1.898l2.051.684a1 1 0 0 1 .633.632l.683 2.051a1 1 0 0 0 1.898 0l.683-2.051a1 1 0 0 1 .633-.633l2.051-.683a1 1 0 0 0 0-1.898l-2.051-.683a1 1 0 0 1-.633-.633L6.95 5.684ZM13.949 13.684a1 1 0 0 0-1.898 0l-.184.551a1 1 0 0 1-.632.633l-.551.183a1 1 0 0 0 0 1.898l.551.183a1 1 0 0 1 .633.633l.183.551a1 1 0 0 0 1.898 0l.184-.551a1 1 0 0 1 .632-.633l.551-.183a1 1 0 0 0 0-1.898l-.551-.184a1 1 0 0 1-.633-.632l-.183-.551Z" /></svg>`,
+    label: "AI",
+    subtitle: "Ask a model",
+  },
+  approval: {
+    color: "#0ea5e9",
+    icon: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="df-node-icon"><path fill-rule="evenodd" d="M11 2a1 1 0 1 0-2 0v6.5a.5.5 0 0 1-1 0V3a1 1 0 1 0-2 0v5.5a.5.5 0 0 1-1 0V5a1 1 0 1 0-2 0v7a7 7 0 1 0 14 0V8a1 1 0 1 0-2 0v3.5a.5.5 0 0 1-1 0V3a1 1 0 1 0-2 0v5.5a.5.5 0 0 1-1 0V2Z" clip-rule="evenodd" /></svg>`,
+    label: "Approval",
+    subtitle: "Ask a person",
+    outputs: ["Approved", "Rejected"],
+  },
   end: {
     color: "#6b7280",
     icon: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="df-node-icon"><path fill-rule="evenodd" d="M2 10a8 8 0 1 1 16 0 8 8 0 0 1-16 0Zm5-2.25A.75.75 0 0 1 7.75 7h.5a.75.75 0 0 1 .75.75v4.5a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1-.75-.75v-4.5Zm4 0a.75.75 0 0 1 .75-.75h.5a.75.75 0 0 1 .75.75v4.5a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1-.75-.75v-4.5Z" clip-rule="evenodd" /></svg>`,
@@ -137,9 +150,9 @@ export function buildNodeHTML(type, outputs, data) {
 }
 
 /**
- * Rebuilds condition branch labels next to Drawflow output ports.
+ * Rebuilds the labels next to the output ports of a node with branches.
  *
- * Branch labels are stored on node data as zero-based string keys. Existing
+ * A node type with `outputs` in the catalog has fixed labels. In a condition, branch labels are stored on node data as zero-based string keys. Existing
  * label elements are removed first because Drawflow can preserve port DOM
  * between updates.
  *
@@ -149,7 +162,8 @@ export function buildNodeHTML(type, outputs, data) {
  */
 export function updateOutputLabels(editor, nodeId) {
   const node = editor.getNodeFromId(nodeId);
-  if (!node || node.class !== "condition") return;
+  const fixedLabels = node && nodeConfig[node.class]?.outputs;
+  if (!node || (node.class !== "condition" && !fixedLabels)) return;
 
   const el = document.querySelector(`#node-${nodeId}`);
   if (!el) return;
@@ -163,7 +177,8 @@ export function updateOutputLabels(editor, nodeId) {
     if (existing) existing.remove();
 
     const label = branchLabels[String(index)];
-    const text = label ? `${index}: ${label}` : String(index);
+    const text =
+      fixedLabels?.[index] ?? (label ? `${index}: ${label}` : String(index));
 
     const labelEl = document.createElement("span");
     labelEl.className = "df-output-label";

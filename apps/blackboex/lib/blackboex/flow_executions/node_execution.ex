@@ -25,7 +25,12 @@ defmodule Blackboex.FlowExecutions.NodeExecution do
     field :finished_at, :utc_datetime_usec
     field :duration_ms, :integer
 
+    # Approvals and executions of other flows. The node runs again when one of them ends
+    field :waits_on, {:array, :binary_id}, default: []
+
     belongs_to :flow_execution, Blackboex.FlowExecutions.FlowExecution
+    has_many :steps, Blackboex.FlowExecutions.NodeStep
+    has_many :approvals, Blackboex.Approvals.Approval
 
     timestamps(type: :utc_datetime_usec)
   end
@@ -40,6 +45,7 @@ defmodule Blackboex.FlowExecutions.NodeExecution do
       :status,
       :output,
       :wait_event_type,
+      :waits_on,
       :error,
       :started_at,
       :finished_at,

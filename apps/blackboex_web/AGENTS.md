@@ -42,6 +42,7 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 ### Project (`live_session :project_scoped`, prefix `/orgs/:org_slug/projects/:project_slug`)
 - `/`, `/settings` → `ProjectSettingsLive` dashboard; `/settings/{apis,flows,llm,general}` → its other tabs
 - `/apis`, `/flows` → `ApiLive.Index`, `FlowLive.Index`
+- `/approvals` → `ApprovalLive.Index`: what flows ask people to decide
 - `/schedules` → `ScheduleLive.Index`; `/schedules/new?flow=&cron=`, `/schedules/:id/edit` → `ScheduleLive.Edit`
 - `/pages`, `/playgrounds` → `PageLive.Index`, `PlaygroundLive.Index` (redirect to an editor)
 - `/api-keys`, `/api-keys/:id` → `ProjectLive.ApiKeys`, `ProjectLive.ApiKeyShow`

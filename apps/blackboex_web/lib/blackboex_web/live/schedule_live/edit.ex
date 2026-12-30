@@ -4,6 +4,7 @@ defmodule BlackboexWeb.ScheduleLive.Edit do
 
   import BlackboexWeb.Components.Schedules.CadenceForm
   import BlackboexWeb.Components.Schedules.ScheduleFormat
+  import BlackboexWeb.Components.TimeFormat
   import BlackboexWeb.Components.Shared.ClockDial
   import BlackboexWeb.Components.Shared.CodeEditorField
   import BlackboexWeb.Components.Shared.DayCalendar

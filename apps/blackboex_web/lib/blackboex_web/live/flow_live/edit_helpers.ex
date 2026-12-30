@@ -37,6 +37,26 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
       group: "logic"
     },
     %{
+      type: "ai",
+      label: "AI",
+      subtitle: "Ask a model",
+      icon: "hero-sparkles",
+      color: "#d946ef",
+      inputs: 1,
+      outputs: 1,
+      group: "integration"
+    },
+    %{
+      type: "approval",
+      label: "Approval",
+      subtitle: "Ask a person",
+      icon: "hero-hand-raised",
+      color: "#0ea5e9",
+      inputs: 1,
+      outputs: 2,
+      group: "control"
+    },
+    %{
       type: "end",
       label: "End",
       subtitle: "Stop flow",
@@ -174,8 +194,13 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
     _ -> []
   end
 
-  def coerce_field_value(field, value)
-      when field in ~w(timeout_ms timeout duration_ms max_duration_ms max_retries batch_size) do
+  @number_fields ~w(timeout_ms timeout duration_ms max_duration_ms max_retries batch_size
+                    max_turns expires_in_hours)
+
+  # Without a value, the node uses its default
+  def coerce_field_value(field, "") when field in @number_fields, do: nil
+
+  def coerce_field_value(field, value) when field in @number_fields do
     case Integer.parse(to_string(value)) do
       {int, ""} -> int
       _ -> value
@@ -194,6 +219,31 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
   end
 
   defp parse_branch_labels(value), do: value
+
+  # ── Tools of the AI node ───────────────────────────────────────────────
+
+  @doc "Adds the tool, or removes it when it is there."
+  @spec toggle_tool([map()] | nil, String.t(), String.t()) :: [map()]
+  def toggle_tool(tools, type, id) do
+    tools = tools || []
+
+    case Enum.split_with(tools, &(&1["type"] == type and &1["id"] == id)) do
+      {[], others} -> others ++ [%{"type" => type, "id" => id, "approval" => false}]
+      {_tool, others} -> others
+    end
+  end
+
+  @doc "Changes if a person must approve each call of the tool."
+  @spec toggle_tool_approval([map()] | nil, String.t(), String.t()) :: [map()]
+  def toggle_tool_approval(tools, type, id) do
+    Enum.map(tools || [], fn
+      %{"type" => ^type, "id" => ^id} = tool ->
+        Map.put(tool, "approval", tool["approval"] != true)
+
+      tool ->
+        tool
+    end)
+  end
 
   # ── Schema path helpers ────────────────────────────────────────────────
 

@@ -1,0 +1,316 @@
+defmodule Blackboex.FlowExecutor.Nodes.Ai do
+  @moduledoc """
+  Asks a model to do what the instructions say, with the input of the node.
+
+  Without tools it is one question. With tools, the model calls the APIs and flows of the node
+  until it has the answer. The answer is a text, or an object when the node has answer fields.
+  It is the output of the node and is also in the state.
+
+  Each step is saved when it happens (`FlowExecutions.NodeStep`). The node always continues
+  after its last step: after a retry, a deploy, or the approval of a person.
+  """
+
+  @behaviour Blackboex.FlowExecutor.Node
+
+  alias Blackboex.Approvals
+  alias Blackboex.FlowExecutions
+  alias Blackboex.FlowExecutor.Ai.Tools
+  alias Blackboex.FlowExecutor.Node
+  alias Blackboex.FlowExecutor.SchemaValidator
+  alias Blackboex.FlowExecutor.Template
+  alias Blackboex.JsonSchema
+  alias Blackboex.LLM
+  alias Blackboex.LLM.PromptFragments
+  alias Blackboex.LogSanitizer
+  alias ReqLLM.Context
+  alias ReqLLM.ToolCall
+
+  require Logger
+
+  @timeout_ms 180_000
+  @unavailable "the AI provider is not available"
+
+  @impl true
+  @spec run(Node.arguments(), Node.context(), keyword()) ::
+          {:ok, map()} | {:error, String.t()} | {:wait, map()}
+  def run(arguments, context, options) do
+    with {:ok, tools} <- Tools.load(options[:tools], context),
+         agent = %{
+           context: context,
+           tools: tools,
+           task: task(options[:instructions], arguments),
+           fields: options[:answer_fields],
+           max_turns: options[:max_turns]
+         },
+         {:ok, answer} <- continue(agent) do
+      {:ok, %{output: answer, state: Map.put(arguments.state, options[:state_key], answer)}}
+    end
+  end
+
+  @impl true
+  @spec retry?(term()) :: boolean()
+  def retry?(@unavailable <> _rest), do: true
+  def retry?("the answer of the AI" <> _rest), do: true
+  def retry?(_reason), do: false
+
+  # ── Steps ────────────────────────────────────────────────────
+
+  defp continue(agent) do
+    steps = FlowExecutions.list_steps(agent.context.node_execution_id)
+    open = Enum.filter(steps, &(&1.kind == "tool" and &1.status in ["pending", "running"]))
+
+    case {open, List.last(steps)} do
+      {[], nil} -> first(agent)
+      {[], %{kind: "answer", result: answer}} -> {:ok, answer}
+      {[], %{kind: "model", text: text}} -> answer(agent, text)
+      {[], %{kind: "tool"}} -> ask(agent, steps)
+      {open, _last} -> use_tools(agent, open)
+    end
+  end
+
+  # Only the fields are missing when there is nothing to look for
+  defp first(%{tools: [], fields: [_ | _]} = agent), do: fill_fields(agent, nil)
+  defp first(agent), do: ask(agent, [])
+
+  defp answer(%{fields: nil}, text), do: {:ok, text}
+  defp answer(agent, text), do: fill_fields(agent, text)
+
+  defp ask(agent, steps) do
+    turns = Enum.count(steps, &(&1.kind == "model"))
+
+    if turns >= agent.max_turns do
+      {:error, "the AI did not finish in #{agent.max_turns} turns"}
+    else
+      messages = [Context.user(agent.task) | Enum.map(steps, &message/1)]
+      call = fn options -> LLM.generate_text(messages, options) end
+
+      with {:ok, result} <- call(agent, call, system: system_prompt(), tools: definitions(agent)),
+           :ok <- complete(result) do
+        calls = result.message.tool_calls || []
+        model = %{kind: "model", text: result.content, message: result.message}
+        save(agent, [usage(model, result) | Enum.map(calls, &tool_step(agent, &1))])
+        continue(agent)
+      end
+    end
+  end
+
+  defp definitions(agent), do: Enum.map(agent.tools, &Tools.definition/1)
+
+  defp complete(%{finish_reason: :length}),
+    do: {:error, "the text of the AI is longer than the limit of the integration"}
+
+  defp complete(%{finish_reason: :content_filter}),
+    do: {:error, "the AI provider refused to answer"}
+
+  defp complete(%{content: "", message: %{tool_calls: calls}}) when calls in [nil, []],
+    do: {:error, "the answer of the AI is empty"}
+
+  defp complete(_result), do: :ok
+
+  defp message(%{kind: "model", message: message}), do: message
+
+  defp message(%{kind: "tool"} = step) do
+    result =
+      if step.status == "completed",
+        do: PromptFragments.untrusted_data_wrapper(Jason.encode!(step.result), "result"),
+        else: "This call did not work. #{step.error}"
+
+    Context.tool_result(step.call_id, step.name, result)
+  end
+
+  # ── Tools ────────────────────────────────────────────────────
+
+  defp tool_step(agent, call) do
+    name = ToolCall.name(call)
+    tool = find_tool(agent, name)
+    arguments = ToolCall.args_map(call)
+    step = %{kind: "tool", call_id: call.id, name: name, arguments: arguments}
+
+    cond do
+      tool == nil ->
+        Map.merge(step, %{status: "failed", error: "There is no tool with this name."})
+
+      not is_map(arguments) ->
+        Map.merge(step, %{
+          status: "failed",
+          arguments: nil,
+          error: "The arguments are not a JSON object."
+        })
+
+      true ->
+        Map.merge(step, %{
+          status: "pending",
+          target_type: tool.target_type,
+          target_id: tool.target.id,
+          needs_approval: tool.needs_approval
+        })
+    end
+  end
+
+  defp find_tool(agent, name), do: Enum.find(agent.tools, &(&1.name == name))
+
+  # Each call that can run does. The node waits only for what is left
+  defp use_tools(agent, steps) do
+    waits = for step <- steps, {:wait, wait} <- [use_tool(agent, step)], do: wait
+
+    if waits == [],
+      do: continue(agent),
+      else:
+        {:wait,
+         %{
+           event_type: Enum.find_value(waits, & &1[:event_type]),
+           waits_on: Enum.flat_map(waits, & &1.waits_on)
+         }}
+  end
+
+  defp use_tool(agent, step) do
+    case Enum.find(agent.tools, &(&1.target.id == step.target_id)) do
+      nil -> finish(step, {:error, "This tool no longer exists."}, 0)
+      tool -> with :ok <- allowed(agent, tool, step), do: run_tool(agent, tool, step)
+    end
+  end
+
+  defp allowed(_agent, _tool, %{needs_approval: false}), do: :ok
+
+  defp allowed(agent, tool, step) do
+    approval =
+      Approvals.request(agent.context, %{
+        node_step_id: step.id,
+        title: tool.target.name,
+        payload: step.arguments
+      })
+
+    case approval do
+      %{status: "approved"} -> :ok
+      %{status: "pending"} -> {:wait, %{waits_on: [approval.id]}}
+      refused -> finish(step, {:error, refusal(refused)}, 0)
+    end
+  end
+
+  defp refusal(%{note: note}) when note in [nil, ""], do: "A person did not allow this call."
+  defp refusal(%{note: note}), do: "A person did not allow this call and wrote: #{note}"
+
+  defp run_tool(agent, tool, step) do
+    step = FlowExecutions.update_step(step, %{status: "running"})
+    started = System.monotonic_time(:millisecond)
+    result = Tools.run(tool, step, agent.context)
+    finish(step, result, System.monotonic_time(:millisecond) - started)
+  end
+
+  defp finish(_step, {:wait, wait}, _duration_ms), do: {:wait, wait}
+
+  defp finish(step, {:ok, result}, duration_ms) do
+    FlowExecutions.update_step(step, %{
+      status: "completed",
+      result: result,
+      duration_ms: duration_ms
+    })
+  end
+
+  defp finish(step, {:error, error}, duration_ms) do
+    FlowExecutions.update_step(step, %{status: "failed", error: error, duration_ms: duration_ms})
+  end
+
+  # ── Answer with fields ───────────────────────────────────────
+
+  defp fill_fields(agent, text) do
+    result = if text, do: PromptFragments.untrusted_data_wrapper(text, "result of the work")
+    prompt = Enum.join([agent.task, result, "Answer with the fields."], "\n\n")
+    messages = [Context.system(system_prompt()), Context.user(prompt)]
+    schema = JsonSchema.from_fields(agent.fields)
+    call = fn options -> LLM.generate_object(messages, schema, options) end
+
+    with {:ok, %{object: object} = result} <- call(agent, call, []),
+         {:ok, answer} <- validate(object, agent.fields) do
+      save(agent, [usage(%{kind: "answer", result: answer}, result)])
+      {:ok, answer}
+    end
+  end
+
+  defp validate(%{} = object, fields) do
+    case SchemaValidator.validate_payload(object, fields) do
+      {:ok, answer} ->
+        {:ok, answer}
+
+      {:error, errors} ->
+        details = Enum.map_join(errors, "; ", &"#{&1.field} #{&1.message}")
+        {:error, "the answer of the AI does not have the right fields: #{details}"}
+    end
+  end
+
+  defp validate(_no_object, _fields), do: {:error, "the answer of the AI has no fields"}
+
+  # ── Model ────────────────────────────────────────────────────
+
+  defp call(agent, fun, options) do
+    %{context: context} = agent
+
+    result =
+      options
+      |> Keyword.merge(
+        operation: "flow_ai",
+        organization_id: context.organization_id,
+        project_id: context.project_id,
+        user_id: context.user_id,
+        receive_timeout: @timeout_ms
+      )
+      |> fun.()
+
+    with {:error, reason} <- result, do: {:error, failure(reason)}
+  end
+
+  defp failure(:not_configured), do: "this project has no AI integration"
+
+  defp failure(reason) when reason in [:invalid_api_key, :missing_api_key],
+    do: "the AI provider refused the key of the integration"
+
+  defp failure(:rate_limited), do: "#{@unavailable}: too many requests"
+  defp failure(:llm_circuit_open), do: "#{@unavailable}: too many failures in the last calls"
+
+  defp failure(%{status: status}) when status >= 500 or status == 408,
+    do: "#{@unavailable}: HTTP #{status}"
+
+  defp failure(reason) do
+    Logger.warning("AI node failed: #{LogSanitizer.sanitize(reason)}")
+
+    case reason do
+      %{status: status} when is_integer(status) ->
+        "the AI provider refused the request: HTTP #{status}"
+
+      _no_answer ->
+        @unavailable
+    end
+  end
+
+  defp save(agent, steps) do
+    steps = Enum.map(steps, &Map.put_new(&1, :status, "completed"))
+    FlowExecutions.add_steps(agent.context.node_execution_id, steps)
+  end
+
+  defp usage(step, result),
+    do: Map.merge(step, Map.take(result, [:input_tokens, :output_tokens, :cost_cents]))
+
+  # ── Prompt ───────────────────────────────────────────────────
+
+  defp system_prompt do
+    """
+    You are one step of an automation. No person reads your answer or can reply: the next step
+    of the automation uses it. Do the task and answer only with the result, with no
+    introduction and no questions. When a tool does not work, try another way. If the task
+    cannot be done, say what is missing.
+
+    #{PromptFragments.instruction_hierarchy()}
+    """
+  end
+
+  defp task(instructions, arguments) do
+    # What comes from the flow is data, also when it is in the middle of the instructions
+    value = &String.trim(PromptFragments.untrusted_data_wrapper(&1, "value"))
+
+    """
+    #{Template.render(instructions, arguments, value)}
+
+    #{PromptFragments.untrusted_data_wrapper(Jason.encode!(arguments.input, pretty: true), "input of this step")}
+    """
+  end
+end

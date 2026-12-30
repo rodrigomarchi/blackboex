@@ -6,7 +6,7 @@ defmodule Blackboex.FlowAgent.PromptsTest do
   alias Blackboex.FlowAgent.Prompts.Examples
   alias Blackboex.FlowExecutor.BlackboexFlow
 
-  @node_types ~w(start elixir_code condition end http_request delay sub_flow for_each webhook_wait fail debug)
+  @node_types ~w(start elixir_code condition end http_request delay sub_flow for_each webhook_wait fail debug ai approval)
 
   describe "prompt-injection hardening" do
     test "system prompts carry the instruction hierarchy" do
@@ -27,7 +27,7 @@ defmodule Blackboex.FlowAgent.PromptsTest do
   end
 
   describe "system_prompt/1" do
-    test ":generate mentions all 11 node types" do
+    test ":generate mentions all 13 node types" do
       prompt = Prompts.system_prompt(:generate)
 
       for type <- @node_types do

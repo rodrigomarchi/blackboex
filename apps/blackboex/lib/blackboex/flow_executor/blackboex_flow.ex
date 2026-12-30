@@ -24,7 +24,7 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
   alias Blackboex.FlowExecutor.SchemaValidator
 
   @current_version "1.0"
-  @valid_node_types ~w(start elixir_code condition end http_request delay sub_flow for_each webhook_wait fail debug)
+  @valid_node_types ~w(start elixir_code condition end http_request delay sub_flow for_each webhook_wait fail debug ai approval)
   @node_id_format ~r/^n\d+$/
 
   @spec current_version() :: String.t()
@@ -198,7 +198,10 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
     "http_request" => 1,
     "delay" => 1,
     "for_each" => 1,
-    "webhook_wait" => 1
+    "webhook_wait" => 1,
+    "ai" => 1,
+    # Approved, and not approved
+    "approval" => 2
   }
 
   defp validate_source_ports(%{"nodes" => nodes, "edges" => edges}) do
@@ -333,7 +336,64 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
     end
   end
 
+  defp validate_single_node_schema(%{"id" => id, "type" => "ai", "data" => data}) do
+    with :ok <- validate_required_string(data, "instructions", id),
+         :ok <- validate_optional_enum(data, "answer_format", ~w(text fields), id),
+         :ok <- validate_answer_fields(data, id),
+         :ok <- validate_tools(data, id),
+         :ok <- validate_max_turns(data, id) do
+      validate_optional_identifier(data, "state_key", id)
+    end
+  end
+
+  defp validate_single_node_schema(%{"id" => id, "type" => "approval", "data" => data}) do
+    with :ok <- validate_optional_string(data, "title", id),
+         :ok <- validate_optional_string(data, "message", id) do
+      validate_optional_positive_integer(data, "expires_in_hours", id)
+    end
+  end
+
   defp validate_single_node_schema(_node), do: :ok
+
+  # ── AI node ─────────────────────────────────────────────────
+
+  @max_turns 50
+  @max_tools 30
+
+  defp validate_answer_fields(
+         %{"answer_format" => "fields", "answer_fields" => [_ | _]} = data,
+         id
+       ),
+       do: validate_optional_schema(data, "answer_fields", id)
+
+  defp validate_answer_fields(%{"answer_format" => "fields"}, id),
+    do: {:error, "node #{id}: the answer has no fields"}
+
+  defp validate_answer_fields(_data, _id), do: :ok
+
+  defp validate_tools(%{"tools" => tools}, id) when is_list(tools) do
+    cond do
+      length(tools) > @max_tools -> {:error, "node #{id}: more than #{@max_tools} tools"}
+      Enum.all?(tools, &tool?/1) -> :ok
+      true -> {:error, "node #{id}: each tool needs a type (api or flow) and an id"}
+    end
+  end
+
+  defp validate_tools(%{"tools" => tools}, id) when tools != nil,
+    do: {:error, "node #{id}: tools must be a list"}
+
+  defp validate_tools(_data, _id), do: :ok
+
+  defp tool?(%{"type" => type, "id" => id} = tool) when type in ~w(api flow),
+    do: match?({:ok, _id}, Ecto.UUID.cast(id)) and is_boolean(Map.get(tool, "approval", false))
+
+  defp tool?(_tool), do: false
+
+  defp validate_max_turns(%{"max_turns" => turns}, id)
+       when is_integer(turns) and turns > @max_turns,
+       do: {:error, "node #{id}: max_turns cannot be more than #{@max_turns}"}
+
+  defp validate_max_turns(data, id), do: validate_optional_positive_integer(data, "max_turns", id)
 
   # ── Node data field validators ──────────────────────────────
 

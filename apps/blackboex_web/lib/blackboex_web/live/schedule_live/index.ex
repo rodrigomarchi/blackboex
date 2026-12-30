@@ -8,6 +8,7 @@ defmodule BlackboexWeb.ScheduleLive.Index do
   on_mount {BlackboexWeb.Hooks.ConfirmDialog, BlackboexWeb.ScheduleLive.IndexHelpers}
 
   import BlackboexWeb.Components.Schedules.ScheduleFormat
+  import BlackboexWeb.Components.TimeFormat
   import BlackboexWeb.Components.Shared.ClockDial
   import BlackboexWeb.Components.Shared.DayTimeline
   import BlackboexWeb.Components.Shared.Hint

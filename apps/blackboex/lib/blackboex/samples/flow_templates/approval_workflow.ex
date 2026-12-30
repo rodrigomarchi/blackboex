@@ -2,16 +2,17 @@ defmodule Blackboex.Samples.FlowTemplates.ApprovalWorkflow do
   @moduledoc """
   Approval Workflow template.
 
-  A flow that conditionally halts for human approval via webhook_wait,
-  then processes the result. Tests halt/resume lifecycle and conditional
-  skipping of the wait step.
+  Small requests are approved by themselves. The others wait for a person, on the Approvals
+  page of the project.
 
   ## Flow graph
 
       Start (request: string, amount: integer, auto_approve_below: integer)
         → Evaluate Request (elixir_code — check if auto-approve)
         → Needs Approval? (condition: 2-way)
-          → Port 0: Wait for Approval (webhook_wait) → Process Approval (elixir_code) → End (Approved)
+          → Port 0: Ask a Person (approval)
+              → Port 0: Record Approval (elixir_code) → End (Approved)
+              → Port 1: Record Rejection (elixir_code) → End (Rejected)
           → Port 1: Auto Approve (elixir_code) → End (Auto-Approved)
   """
 
@@ -24,7 +25,7 @@ defmodule Blackboex.Samples.FlowTemplates.ApprovalWorkflow do
       id: "approval_workflow",
       name: "Approval Workflow",
       description:
-        "Conditionally halts for human approval via webhook_wait — tests halt/resume lifecycle",
+        "Approves small requests by itself and asks a person about the others, on the Approvals page",
       category: "Advanced",
       icon: "hero-shield-check",
       definition: definition()
@@ -44,7 +45,9 @@ defmodule Blackboex.Samples.FlowTemplates.ApprovalWorkflow do
           {"n4", "n5"},
           {"n5", "n6"},
           {"n3", 1, "n7"},
-          {"n7", "n8"}
+          {"n7", "n8"},
+          {"n4", 1, "n9"},
+          {"n9", "n10"}
         ])
       )
 
@@ -88,44 +91,21 @@ defmodule Blackboex.Samples.FlowTemplates.ApprovalWorkflow do
         }
       }),
 
-      # ── n4: Wait for Approval (webhook_wait) ──
-      node("n4", "webhook_wait", {720, 100}, %{
-        "name" => "Wait for Approval",
-        "event_type" => "approval_decision",
-        "timeout_ms" => 3_600_000
+      # ── n4: Ask a Person ──
+      node("n4", "approval", {720, 100}, %{
+        "name" => "Ask a Person",
+        "title" => "{{input.request}}: {{input.amount}}",
+        "message" => "The amount is over the limit that is approved without a person.",
+        "expires_in_hours" => 72
       }),
 
-      # ── n5: Process Approval ──
-      node("n5", "elixir_code", {960, 100}, %{
-        "name" => "Process Approval",
-        "code" => ~S"""
-        decision = input["decision"] || "approved"
-        reason = input["reason"] || ""
-        approved_by = input["approved_by"] || "reviewer"
+      # ── n5, n6: Approved ──
+      node("n5", "elixir_code", {960, 20}, record("Record Approval")),
+      node("n6", "end", {1200, 20}, answer("End (Approved)")),
 
-        new_state = state
-          |> Map.put("decision", decision)
-          |> Map.put("reason", reason)
-          |> Map.put("approved_by", approved_by)
-
-        {input, new_state}
-        """
-      }),
-
-      # ── n6: End (Approved) ──
-      node("n6", "end", {1200, 100}, %{
-        "name" => "End (Approved)",
-        "response_schema" => [
-          field("decision", "string", true),
-          field("reason", "string", false),
-          field("approved_by", "string", false)
-        ],
-        "response_mapping" => [
-          mapping("decision"),
-          mapping("reason"),
-          mapping("approved_by")
-        ]
-      }),
+      # ── n9, n10: Rejected, or nobody decided in 72 hours ──
+      node("n9", "elixir_code", {960, 200}, record("Record Rejection")),
+      node("n10", "end", {1200, 200}, answer("End (Rejected)")),
 
       # ── n7: Auto Approve ──
       node("n7", "elixir_code", {720, 400}, %{
@@ -141,19 +121,35 @@ defmodule Blackboex.Samples.FlowTemplates.ApprovalWorkflow do
       }),
 
       # ── n8: End (Auto-Approved) ──
-      node("n8", "end", {960, 400}, %{
-        "name" => "End (Auto-Approved)",
-        "response_schema" => [
-          field("decision", "string", true),
-          field("reason", "string", false),
-          field("approved_by", "string", false)
-        ],
-        "response_mapping" => [
-          mapping("decision"),
-          mapping("reason"),
-          mapping("approved_by")
-        ]
-      })
+      node("n8", "end", {960, 400}, answer("End (Auto-Approved)"))
     ]
+  end
+
+  defp record(name) do
+    %{
+      "name" => name,
+      "code" => ~S"""
+      approval = state["approval"]
+
+      new_state = state
+        |> Map.put("decision", approval["status"])
+        |> Map.put("reason", approval["note"] || "")
+        |> Map.put("approved_by", approval["decided_by"] || "")
+
+      {input, new_state}
+      """
+    }
+  end
+
+  defp answer(name) do
+    %{
+      "name" => name,
+      "response_schema" => [
+        field("decision", "string", true),
+        field("reason", "string", false),
+        field("approved_by", "string", false)
+      ],
+      "response_mapping" => [mapping("decision"), mapping("reason"), mapping("approved_by")]
+    }
   end
 end

@@ -12,6 +12,8 @@ defmodule Blackboex.FlowExecutions.Lifecycle do
 
   import Ecto.Query, only: [from: 2]
 
+  alias Blackboex.Approvals
+  alias Blackboex.Approvals.ApprovalQueries
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutions.FlowExecution
   alias Blackboex.FlowExecutions.FlowExecutionQueries
@@ -60,7 +62,7 @@ defmodule Blackboex.FlowExecutions.Lifecycle do
   @spec load_plan(FlowExecution.t()) :: FlowExecution.t()
   def load_plan(%FlowExecution{id: id} = execution) do
     definition = Repo.one!(from e in FlowExecution, where: e.id == ^id, select: e.definition)
-    Repo.preload(%{execution | definition: definition}, :node_executions, force: true)
+    Repo.preload(%{execution | definition: definition}, [:flow, :node_executions], force: true)
   end
 
   @doc "How many executions are above this one."
@@ -117,6 +119,24 @@ defmodule Blackboex.FlowExecutions.Lifecycle do
   end
 
   @doc """
+  Runs `fun`, which saves what a node waits for, and lets the execution run again. Both happen
+  or none.
+  """
+  @spec answer_wait(Ecto.UUID.t(), (-> {:ok, result} | {:error, reason})) ::
+          {:ok, result} | {:error, reason}
+        when result: term(), reason: term()
+  def answer_wait(id, fun) do
+    Repo.transact(fn ->
+      execution = Repo.one!(FlowExecutionQueries.locked(id))
+
+      with {:ok, result} <- fun.() do
+        wake(execution)
+        {:ok, result}
+      end
+    end)
+  end
+
+  @doc """
   Ends a running execution with `fun` and wakes the parent that waits for it. Returns the
   parent, when it has to run again.
   """
@@ -143,13 +163,21 @@ defmodule Blackboex.FlowExecutions.Lifecycle do
   @doc "Fails an execution that did not end, and the ones it started."
   @spec cancel(Ecto.UUID.t(), String.t()) :: :ok
   def cancel(id, reason) do
-    now = DateTime.utc_now()
+    changes = [status: "failed", error: reason, finished_at: DateTime.utc_now()]
 
-    Repo.update_all(
-      from(e in FlowExecution, where: e.id == ^id and e.status in @open),
-      set: [status: "failed", error: reason, finished_at: now]
-    )
+    query =
+      from e in FlowExecution,
+        where: e.id == ^id and e.status in @open,
+        select: e.project_id
 
+    {:ok, projects} =
+      Repo.transact(fn ->
+        {_count, projects} = Repo.update_all(query, set: changes)
+        Approvals.cancel(id)
+        {:ok, projects}
+      end)
+
+    Enum.each(projects, &Approvals.broadcast/1)
     cancel_children(id, reason)
   end
 
@@ -182,13 +210,13 @@ defmodule Blackboex.FlowExecutions.Lifecycle do
   defp lease(now), do: DateTime.add(now, @lease_seconds, :second)
 
   defp answered?(id, node_ids) do
-    Repo.exists?(
-      from n in NodeExecution,
-        where: n.flow_execution_id == ^id and n.node_id in ^node_ids and n.status != "halted"
-    ) or
+    waits = id |> FlowExecutionQueries.waits(node_ids) |> Repo.all()
+    waits_on = List.flatten(waits)
+
+    length(waits) < length(node_ids) or
+      Repo.exists?(ApprovalQueries.decided(waits_on)) or
       Repo.exists?(
-        from e in FlowExecutionQueries.children(id, ["completed", "failed"]),
-          where: e.parent_node_id in ^node_ids
+        from e in FlowExecution, where: e.id in ^waits_on and e.status in ["completed", "failed"]
       )
   end
 

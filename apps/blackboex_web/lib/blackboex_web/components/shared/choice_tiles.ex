@@ -12,11 +12,12 @@ defmodule BlackboexWeb.Components.Shared.ChoiceTiles do
   attr :event, :string, required: true
   attr :field, :string, required: true
   attr :label, :string, required: true, doc: "read by screen readers"
+  attr :cols, :string, values: ~w(2 6), default: "6"
 
   @spec choice_tiles(map()) :: Phoenix.LiveView.Rendered.t()
   def choice_tiles(assigns) do
     ~H"""
-    <div class="grid grid-cols-3 gap-2 sm:grid-cols-6" role="radiogroup" aria-label={@label}>
+    <div class={["grid gap-2", cols_class(@cols)]} role="radiogroup" aria-label={@label}>
       <button
         :for={{value, label, icon} <- @options}
         type="button"
@@ -38,4 +39,7 @@ defmodule BlackboexWeb.Components.Shared.ChoiceTiles do
     </div>
     """
   end
+
+  defp cols_class("2"), do: "grid-cols-2"
+  defp cols_class("6"), do: "grid-cols-3 sm:grid-cols-6"
 end

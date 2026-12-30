@@ -69,6 +69,10 @@ LLM.allowed_modules()                     # delegates to SecurityConfig
 LLM.prohibited_modules()                  # delegates to SecurityConfig
 ```
 
+`generate_text/2` takes a text, or a list of `ReqLLM` messages to continue a conversation, and
+`:tools`. The result also has `:message` and `:finish_reason`. To keep a message in the database,
+use the Ecto type `LLM.StoredMessage`: JSON would lose the signatures of the provider.
+
 All production LLM calls should go through `LLM.generate_text/2`,
 `LLM.stream_text/2`, or `LLM.generate_object/3`. Direct provider-client calls
 belong only inside `LLM.Operation` / provider adapters such as `ReqLLMClient`.

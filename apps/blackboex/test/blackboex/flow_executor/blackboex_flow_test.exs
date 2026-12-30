@@ -818,6 +818,65 @@ defmodule Blackboex.FlowExecutor.BlackboexFlowTest do
     end
   end
 
+  describe "validate/1 — ai node" do
+    defp ai_flow(data),
+      do: linear_definition([{"ai", Map.merge(%{"instructions" => "Answer"}, data)}])
+
+    @tool %{"type" => "api", "id" => "0198b1b0-0000-7000-8000-000000000001"}
+    @answer_field %{"name" => "kind", "type" => "string", "required" => true}
+
+    test "accepts a question, an answer with fields, and tools" do
+      for data <- [
+            %{},
+            %{"answer_format" => "fields", "answer_fields" => [@answer_field]},
+            %{"tools" => [@tool, Map.merge(@tool, %{"type" => "flow", "approval" => true})]},
+            %{"max_turns" => 50, "state_key" => "reply"},
+            %{"max_turns" => nil}
+          ] do
+        assert :ok = BlackboexFlow.validate(ai_flow(data))
+      end
+    end
+
+    test "rejects what cannot run" do
+      for {data, problem} <- [
+            {%{"instructions" => ""}, "instructions"},
+            {%{"answer_format" => "poem"}, "answer_format"},
+            {%{"answer_format" => "fields", "answer_fields" => []}, "no fields"},
+            {%{"tools" => "all"}, "must be a list"},
+            {%{"tools" => [%{"type" => "file", "id" => @tool["id"]}]}, "each tool"},
+            {%{"tools" => [%{"type" => "api", "id" => "x"}]}, "each tool"},
+            {%{"tools" => List.duplicate(@tool, 31)}, "more than 30"},
+            {%{"max_turns" => 51}, "more than 50"},
+            {%{"max_turns" => 0}, "max_turns"},
+            {%{"state_key" => "my key"}, "state_key"}
+          ] do
+        assert {:error, message} = BlackboexFlow.validate(ai_flow(data))
+        assert message =~ problem
+      end
+    end
+  end
+
+  describe "validate/1 — approval node" do
+    test "has an output for each decision, and no more" do
+      flow = linear_definition([{"approval", %{"title" => "Go?", "expires_in_hours" => nil}}])
+      assert :ok = BlackboexFlow.validate(flow)
+
+      [first, last] = flow["edges"]
+      rejected = %{flow | "edges" => [first, Map.put(last, "source_port", 1)]}
+      assert :ok = BlackboexFlow.validate(rejected)
+
+      third = %{flow | "edges" => [first, Map.put(last, "source_port", 2)]}
+      assert {:error, _message} = BlackboexFlow.validate(third)
+    end
+
+    test "rejects a wrong time or text" do
+      for data <- [%{"expires_in_hours" => 0}, %{"expires_in_hours" => "2"}, %{"title" => 1}] do
+        flow = linear_definition([{"approval", data}])
+        assert {:error, _message} = BlackboexFlow.validate(flow)
+      end
+    end
+  end
+
   describe "validate/1 — sub_flow node" do
     defp sub_flow_flow(data) do
       %{

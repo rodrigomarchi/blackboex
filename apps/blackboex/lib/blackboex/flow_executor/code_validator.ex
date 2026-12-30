@@ -99,12 +99,8 @@ defmodule Blackboex.FlowExecutor.CodeValidator do
     expression_errors ++ validate_skip_condition(data, id)
   end
 
-  defp validate_node_code(%{id: id, type: type, data: data})
-       when type in [:http_request, :delay, :webhook_wait] do
-    validate_skip_condition(data, id)
-  end
-
-  defp validate_node_code(_node), do: []
+  # The other nodes have no code of their own, but any node can have a skip condition
+  defp validate_node_code(%{id: id, data: data}), do: validate_skip_condition(data, id)
 
   @spec validate_skip_condition(map(), String.t()) :: [{String.t(), String.t(), String.t()}]
   defp validate_skip_condition(data, id) do

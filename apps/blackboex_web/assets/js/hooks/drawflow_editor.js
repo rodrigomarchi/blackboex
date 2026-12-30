@@ -92,7 +92,10 @@ const DrawflowEditor = {
     const markDirty = () => {
       this._dataChanged = true;
     };
-    this.addEditorListener("nodeCreated", markDirty);
+    this.addEditorListener("nodeCreated", (nodeId) => {
+      markDirty();
+      this.scheduleFrame(() => updateOutputLabels(this.editor, nodeId));
+    });
     this.addEditorListener("nodeRemoved", markDirty);
     this.addEditorListener("nodeMoved", markDirty);
     this.addEditorListener("connectionCreated", markDirty);

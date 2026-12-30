@@ -36,7 +36,7 @@
     "message": "incident pipeline: receives severity, immediately escalates critical incidents via HTTP POST, waits for approval via webhook_wait when high, otherwise only logs debug"
   },
   {
-    "id": "llm_router",
-    "message": "LLM router: receives a category ('code', 'summary', 'translation'), routes to the appropriate model through http_request and returns the response"
+    "id": "ai_with_approval",
+    "message": "receives the message of a customer, uses AI to choose its category (billing, problem or question) and write a reply, and asks a person before it returns the reply"
   }
 ]

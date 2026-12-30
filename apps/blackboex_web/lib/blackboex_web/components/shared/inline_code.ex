@@ -11,9 +11,7 @@ defmodule BlackboexWeb.Components.Shared.InlineCode do
   @spec inline_code(map()) :: Phoenix.LiveView.Rendered.t()
   def inline_code(assigns) do
     ~H"""
-    <code class={classes([variant_class(@variant), @class])}>
-      {render_slot(@inner_block)}
-    </code>
+    <code phx-no-format class={classes([variant_class(@variant), @class])}>{render_slot(@inner_block)}</code>
     """
   end
 

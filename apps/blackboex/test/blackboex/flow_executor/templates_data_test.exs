@@ -20,16 +20,6 @@ defmodule Blackboex.FlowExecutor.TemplatesDataTest do
     end)
   end
 
-  test "llm_router keeps the prompt in each tier" do
-    flow = active_flow_fixture("llm_router")
-
-    for tier <- ["high", "standard", "low"] do
-      input = %{"prompt" => "Say hi", "task_type" => "chat", "budget_tier" => tier}
-      assert {:ok, %{output: %{"response" => response}}} = FlowExecutor.execute_sync(flow, input)
-      assert response =~ "Say hi"
-    end
-  end
-
   test "approval_with_timeout sends the reminder to the approver" do
     input = %{
       "request_title" => "New laptop",

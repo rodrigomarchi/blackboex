@@ -301,6 +301,7 @@ defmodule Blackboex.Samples.Page do
     - **Support Ticket Router** for classification and routing.
     - **HTTP Enrichment** for calling another service.
     - **Approval Workflow** for human review before completion.
+    - **Support Assistant** for an AI step that a person reviews.
     """
   end
 

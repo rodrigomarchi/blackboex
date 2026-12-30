@@ -33,6 +33,7 @@ defmodule BlackboexWeb.ConnCase do
       import Blackboex.AccountsFixtures
       import Blackboex.OrganizationsFixtures
       import Blackboex.ApisFixtures
+      import Blackboex.ApprovalsFixtures
       import Blackboex.TestingFixtures
       import Blackboex.ApiFilesFixtures
       import Blackboex.ProjectsFixtures

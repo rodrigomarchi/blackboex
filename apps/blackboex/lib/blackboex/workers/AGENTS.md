@@ -14,7 +14,7 @@ Runs flows in the background.
 |------|------|--------------|
 | `execution_id` | On demand | `FlowExecutor.execute/1` |
 | `execution_id`, `timed_out_node` | When a wait times out | Continues the flow without the event |
-| none | Each minute (cron) | `FlowExecutor.recover_interrupted/0` and `FlowSchedules.run_due/0` |
+| none | Each minute (cron) | `FlowExecutor.recover_interrupted/0`, `FlowSchedules.run_due/0` and `Approvals.expire_due/0` |
 
 Queue `:flows`, 3 attempts. A flow that failed returns `{:cancel, message}`: running the job again
 would not help. A job that waits is unique for its args.

@@ -4,6 +4,8 @@ defmodule Blackboex.FlowExecutor.Nodes do
   alias Blackboex.FlowExecutor.ParsedNode
 
   alias Blackboex.FlowExecutor.Nodes.{
+    Ai,
+    Approval,
     Condition,
     Debug,
     Delay,
@@ -95,6 +97,29 @@ defmodule Blackboex.FlowExecutor.Nodes do
      include_state: Map.get(data, "include_state", false),
      timeout_ms: positive(data["timeout_ms"], 5_000)}
   end
+
+  def fetch(%ParsedNode{type: :ai, data: data}) do
+    {
+      Ai,
+      # A provider that limits the calls takes some seconds to accept another one
+      instructions: data["instructions"] || "",
+      tools: data["tools"] || [],
+      answer_fields: if(data["answer_format"] == "fields", do: data["answer_fields"]),
+      max_turns: positive(data["max_turns"], 10),
+      state_key: text(data["state_key"], "ai"),
+      max_retries: 6
+    }
+  end
+
+  def fetch(%ParsedNode{type: :approval, data: data}) do
+    {Approval,
+     title: text(data["title"], "Approval"),
+     message: data["message"] || "",
+     expires_in_hours: positive(data["expires_in_hours"], nil)}
+  end
+
+  defp text(value, _default) when is_binary(value) and value != "", do: value
+  defp text(_value, default), do: default
 
   defp log_level("debug"), do: :debug
   defp log_level("warning"), do: :warning

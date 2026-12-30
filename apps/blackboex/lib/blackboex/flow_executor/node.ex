@@ -5,8 +5,8 @@ defmodule Blackboex.FlowExecutor.Node do
   Arguments are the output of the previous node (`:input`) and the state of the flow. Both
   are JSON values. The context has:
 
-  - `:execution_id` and `:node_id`
-  - `:organization_id` and `:project_id`
+  - `:execution_id`, `:node_id` and `:node_execution_id`
+  - `:organization_id`, `:project_id` and `:user_id`, the owner of the flow
   - `:env`, the env vars of the project
   - `:depth`, how many flows are above this one
   """
@@ -20,15 +20,19 @@ defmodule Blackboex.FlowExecutor.Node do
         }
 
   @doc """
-  Runs the node. `{:wait, options}` stops the branch until an event arrives: a webhook with
-  that `:event_type`, or the end of a sub-flow. After `:timeout_ms` the flow continues.
+  Runs the node. `{:wait, options}` stops the branch. The options say until when:
+
+  - `:event_type`: a webhook with that type arrives. Its payload is the output of the node
+  - `:waits_on`: one of these approvals or executions of other flows ends. The node runs again
+  - `:timeout_ms`: that time passes
   """
   @callback run(arguments(), context(), keyword()) ::
               {:ok, result()}
               | {:error, term()}
               | {:wait,
                  %{
-                   required(:event_type) => String.t() | nil,
+                   optional(:event_type) => String.t() | nil,
+                   optional(:waits_on) => [Ecto.UUID.t()],
                    optional(:timeout_ms) => pos_integer()
                  }}
 

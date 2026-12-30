@@ -5,6 +5,7 @@ defmodule Blackboex.Docs.OpenApiGenerator do
   """
 
   alias Blackboex.Apis.Api
+  alias Blackboex.JsonSchema
 
   @spec generate(Api.t(), keyword()) :: map()
   def generate(%Api{} = api, opts \\ []) do
@@ -123,7 +124,7 @@ defmodule Blackboex.Docs.OpenApiGenerator do
   end
 
   defp build_request_body(%Api{} = api) do
-    schema = param_schema_to_json_schema(api.param_schema)
+    schema = JsonSchema.from_params(api.param_schema)
 
     content = %{"schema" => schema}
 
@@ -180,26 +181,6 @@ defmodule Blackboex.Docs.OpenApiGenerator do
 
   defp build_security(%Api{requires_auth: true}), do: [%{"bearerAuth" => []}]
   defp build_security(_api), do: []
-
-  defp param_schema_to_json_schema(nil), do: %{"type" => "object"}
-
-  defp param_schema_to_json_schema(param_schema) when is_map(param_schema) do
-    properties =
-      Map.new(param_schema, fn {field, type} ->
-        {field, %{"type" => normalize_type(type)}}
-      end)
-
-    %{"type" => "object", "properties" => properties}
-  end
-
-  defp normalize_type("integer"), do: "integer"
-  defp normalize_type("float"), do: "number"
-  defp normalize_type("number"), do: "number"
-  defp normalize_type("boolean"), do: "boolean"
-  defp normalize_type("array"), do: "array"
-  defp normalize_type("map"), do: "object"
-  defp normalize_type("object"), do: "object"
-  defp normalize_type(_), do: "string"
 
   defp has_body_schema?(%Api{param_schema: nil}), do: false
   defp has_body_schema?(%Api{param_schema: schema}) when map_size(schema) == 0, do: false

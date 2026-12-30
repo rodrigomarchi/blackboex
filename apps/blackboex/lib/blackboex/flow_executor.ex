@@ -7,6 +7,7 @@ defmodule Blackboex.FlowExecutor do
   interrupted are the same to it.
   """
 
+  alias Blackboex.Approvals
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutions.FlowExecution
 
@@ -117,6 +118,7 @@ defmodule Blackboex.FlowExecutor do
         execution_id: execution.id,
         organization_id: execution.organization_id,
         project_id: execution.project_id,
+        user_id: execution.flow.user_id,
         env: ProjectEnvVars.load_runtime_map(execution.project_id),
         depth: FlowExecutions.depth(execution)
       })
@@ -134,9 +136,11 @@ defmodule Blackboex.FlowExecutor do
     finish(execution, fn execution ->
       with {:ok, failed} <- FlowExecutions.fail_execution(execution, message),
            {:ok, _run} <- run_error_flow(failed),
+           :ok <- Approvals.cancel(failed.id),
            do: {:ok, failed}
     end)
 
+    Approvals.broadcast(execution.project_id)
     FlowExecutions.cancel_children(execution.id, "the flow that started this one failed")
   end
 

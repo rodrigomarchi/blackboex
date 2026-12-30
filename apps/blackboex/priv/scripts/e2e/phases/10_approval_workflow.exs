@@ -44,9 +44,9 @@ defmodule E2E.Phase.ApprovalWorkflow do
         assert_eq!(resp.body["status"], "halted", "status")
         assert_present!(resp.body["execution_id"], "execution_id")
         assert_contains!(
-          resp.body["resume_url"],
-          "/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}/executions/#{resp.body["execution_id"]}/resume/",
-          "resume_url has canonical flow reference"
+          resp.body["status_url"],
+          "/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}/executions/#{resp.body["execution_id"]}",
+          "status_url has canonical flow reference"
         )
 
         :ok

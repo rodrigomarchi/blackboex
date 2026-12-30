@@ -8,8 +8,19 @@ defmodule Blackboex.LLM.ClientBehaviour do
   The real client maps `401` to `:invalid_api_key` and `429` to `:rate_limited`.
   """
 
-  @callback generate_text(prompt :: String.t(), opts :: keyword()) ::
-              {:ok, %{content: String.t(), usage: map()}} | {:error, term()}
+  @typedoc "One text, or the messages of a conversation."
+  @type prompt :: String.t() | [ReqLLM.Message.t()]
+
+  @typedoc "`message` is the answer as the provider sent it, with the calls to tools."
+  @type answer :: %{
+          required(:content) => String.t(),
+          required(:usage) => map(),
+          optional(:finish_reason) => atom() | nil,
+          optional(:message) => ReqLLM.Message.t()
+        }
+
+  @callback generate_text(prompt :: prompt(), opts :: keyword()) ::
+              {:ok, answer()} | {:error, term()}
 
   @callback stream_text(prompt :: String.t(), opts :: keyword()) ::
               {:ok, Enumerable.t()} | {:error, term()}

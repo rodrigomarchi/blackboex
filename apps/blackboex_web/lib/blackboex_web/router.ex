@@ -161,6 +161,7 @@ defmodule BlackboexWeb.Router do
         {BlackboexWeb.Hooks.SetProjectFromUrl, :default},
         {BlackboexWeb.Hooks.AuthorizeEvents, :default},
         {BlackboexWeb.Hooks.TrackCurrentPath, :default},
+        {BlackboexWeb.Hooks.PendingApprovals, :default},
         {BlackboexWeb.Hooks.TrackLastVisited, :default}
       ] do
       live "/", ProjectSettingsLive, :dashboard
@@ -173,6 +174,7 @@ defmodule BlackboexWeb.Router do
       live "/apis/new", ApiLive.New, :new
       live "/apis/:api_slug", ApiLive.Show, :show
       live "/flows", FlowLive.Index, :index
+      live "/approvals", ApprovalLive.Index, :index
       live "/schedules", ScheduleLive.Index, :index
       live "/schedules/new", ScheduleLive.Edit, :new
       live "/schedules/:id/edit", ScheduleLive.Edit, :edit
@@ -193,6 +195,7 @@ defmodule BlackboexWeb.Router do
         {BlackboexWeb.Hooks.SetProjectFromUrl, :default},
         {BlackboexWeb.Hooks.AuthorizeEvents, :default},
         {BlackboexWeb.Hooks.TrackCurrentPath, :default},
+        {BlackboexWeb.Hooks.PendingApprovals, :default},
         {BlackboexWeb.Hooks.TrackLastVisited, :default}
       ] do
       live "/apis/:api_slug/edit", ApiLive.Edit.RedirectLive

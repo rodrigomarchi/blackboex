@@ -7,6 +7,7 @@ defmodule Blackboex.FlowExecutions.FlowExecutionQueries do
 
   alias Blackboex.FlowExecutions.FlowExecution
   alias Blackboex.FlowExecutions.NodeExecution
+  alias Blackboex.FlowExecutions.NodeStep
 
   @spec list_for_flow(Ecto.UUID.t()) :: Ecto.Query.t()
   def list_for_flow(flow_id) do
@@ -35,7 +36,8 @@ defmodule Blackboex.FlowExecutions.FlowExecutionQueries do
 
   @spec with_node_executions(Ecto.Query.t()) :: Ecto.Query.t()
   def with_node_executions(query) do
-    preload(query, :node_executions)
+    steps = from s in NodeStep, order_by: s.position, preload: :approval
+    preload(query, node_executions: [:approvals, steps: ^steps])
   end
 
   @doc "The execution, when it can run and no process is running it."
@@ -78,6 +80,21 @@ defmodule Blackboex.FlowExecutions.FlowExecutionQueries do
 
   def waiting_nodes(id, {:node, node_id}),
     do: from(n in waiting_nodes(id), where: n.node_id == ^node_id)
+
+  @spec steps(Ecto.UUID.t()) :: Ecto.Query.t()
+  def steps(node_execution_id) do
+    from s in NodeStep,
+      where: s.node_execution_id == ^node_execution_id,
+      order_by: s.position
+  end
+
+  @doc "Nodes of the execution that wait for a decision or for another flow."
+  @spec waits(Ecto.UUID.t(), [String.t()]) :: Ecto.Query.t()
+  def waits(id, node_ids) do
+    from n in NodeExecution,
+      where: n.flow_execution_id == ^id and n.node_id in ^node_ids and n.status == "halted",
+      select: n.waits_on
+  end
 
   # A sub-flow node also waits, but only the execution it started can receive the event
   defp waiting_nodes(id) do

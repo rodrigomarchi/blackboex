@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import {
+  addAiAndApprovalNodes,
   addDebugAndFailNodes,
   createNotificationSubFlow,
 } from '../../helpers/flowUiBuilders';
@@ -23,6 +24,7 @@ test.describe('@feature:flows Flows', () => {
     const notification = await createNotificationSubFlow(editor, workspace);
     await editor.createTemplateFlow(workspace, 'All Nodes Demo', 'All Node Matrix');
     await addDebugAndFailNodes(editor);
+    await addAiAndApprovalNodes(editor);
 
     await editor.selectCanvasNode('start');
     await editor.setTextProperty('name', 'Edited Start');
@@ -111,6 +113,26 @@ test.describe('@feature:flows Flows', () => {
     await editor.setCodeProperty('message', '"Edited failure for #{input["name"]}"');
     await editor.setSelectProperty('include_state', 'true');
 
+    await editor.selectCanvasNode('ai');
+    await editor.setTextProperty('name', 'Edited AI');
+    await editor.setTextProperty('instructions', 'Greet {{input.name}}');
+    await editor.selectPropertiesTab('Tools');
+    const tool = editor.propertiesDrawer.locator(
+      `[data-role="permission"][data-id="${notification.id}"]`,
+    );
+    await tool.getByRole('checkbox').click();
+    await tool.getByRole('switch').click();
+    await expect(tool.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+    await editor.selectPropertiesTab('Advanced');
+    await editor.setTextProperty('state_key', 'greeting_ai');
+    await editor.setTextProperty('max_turns', '4');
+
+    await editor.selectCanvasNode('approval');
+    await editor.setTextProperty('name', 'Edited Approval');
+    await editor.setTextProperty('title', 'Greet {{input.name}}?');
+    await editor.setTextProperty('message', 'It is a new customer');
+    await editor.setTextProperty('expires_in_hours', '24');
+
     await editor.selectCanvasNode('end', 'End (Answered)');
     await editor.setTextProperty('name', 'Edited End');
     await editor.setSelectProperty('output_mode', 'accumulate');
@@ -168,6 +190,19 @@ test.describe('@feature:flows Flows', () => {
       name: 'Edited Webhook Wait',
       event_type: 'edited_approval',
       timeout_ms: 7200000,
+    });
+    expect(node(definition, 'ai').data).toMatchObject({
+      name: 'Edited AI',
+      instructions: 'Greet {{input.name}}',
+      tools: [{ type: 'flow', id: notification.id, approval: true }],
+      state_key: 'greeting_ai',
+      max_turns: 4,
+    });
+    expect(node(definition, 'approval').data).toMatchObject({
+      name: 'Edited Approval',
+      title: 'Greet {{input.name}}?',
+      message: 'It is a new customer',
+      expires_in_hours: 24,
     });
     expect(node(definition, 'fail').data).toMatchObject({
       name: 'Edited Fail',

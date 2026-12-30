@@ -8,6 +8,7 @@ defmodule Blackboex.LLM.Operation do
   """
 
   alias Blackboex.LLM.CircuitBreaker
+  alias Blackboex.LLM.ClientBehaviour
   alias Blackboex.LLM.Config
   alias Blackboex.LLM.Providers
   alias Blackboex.LLM.Usage
@@ -16,6 +17,8 @@ defmodule Blackboex.LLM.Operation do
 
   @type operation_result :: %{
           optional(:content) => String.t(),
+          optional(:finish_reason) => atom() | nil,
+          optional(:message) => ReqLLM.Message.t(),
           optional(:object) => map() | nil,
           required(:usage) => map(),
           required(:usage_id) => Ecto.UUID.t(),
@@ -64,9 +67,14 @@ defmodule Blackboex.LLM.Operation do
 
   @doc """
   Executes a text generation call with circuit/usage guardrails.
+
+  With a list of messages it continues a conversation. With `:tools`, the `:message` of the
+  result can have calls to them. Nothing here runs a tool.
   """
-  @spec generate_text(String.t(), keyword()) :: {:ok, operation_result()} | {:error, term()}
-  def generate_text(prompt, opts \\ []) when is_binary(prompt) and is_list(opts) do
+  @spec generate_text(ClientBehaviour.prompt(), keyword()) ::
+          {:ok, operation_result()} | {:error, term()}
+  def generate_text(prompt, opts \\ [])
+      when (is_binary(prompt) or is_list(prompt)) and is_list(opts) do
     with {:ok, client, llm_opts, meta} <- resolve(opts),
          :ok <- allow_provider(meta) do
       provider_opts =
@@ -253,9 +261,14 @@ defmodule Blackboex.LLM.Operation do
   @spec format_text_result({:ok, term(), Usage.t(), map()} | {:error, term()}) ::
           {:ok, operation_result()} | {:error, term()}
   defp format_text_result({:ok, response, usage_row, usage_attrs}) do
+    content = content_from_response(response)
+
     {:ok,
-     usage_result(usage_row, usage_attrs)
-     |> Map.put(:content, content_from_response(response))}
+     Map.merge(usage_result(usage_row, usage_attrs), %{
+       content: content,
+       finish_reason: from_response(response, :finish_reason),
+       message: from_response(response, :message) || ReqLLM.Context.assistant(content)
+     })}
   end
 
   defp format_text_result({:error, reason}), do: {:error, reason}
@@ -341,6 +354,10 @@ defmodule Blackboex.LLM.Operation do
   defp content_from_response(%{"content" => content}) when is_binary(content), do: content
   defp content_from_response(content) when is_binary(content), do: content
   defp content_from_response(_response), do: ""
+
+  @spec from_response(term(), atom()) :: term()
+  defp from_response(%{} = response, key), do: Map.get(response, key)
+  defp from_response(_response, _key), do: nil
 
   @spec materialize_stream_response(term(), (String.t() -> term()) | nil) ::
           {:ok, map()} | {:error, term()}

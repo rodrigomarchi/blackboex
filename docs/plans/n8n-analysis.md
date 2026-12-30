@@ -1,7 +1,7 @@
 # Blackboex and n8n: analysis and product direction
 
 > **Date:** 2026-12-29.
-> **Status:** the first delivery is done (see "Deliveries"). The rest is a proposal.
+> **Status:** the first two deliveries are done (see "Deliveries"). The rest is a proposal.
 > **Sources:** the Blackboex column comes from reading the code. The n8n one mixes documentation,
 > searches and general knowledge. Check the n8n facts before publishing any comparison.
 
@@ -9,7 +9,8 @@
 
 Blackboex already has the base of an automation platform. It is ahead of n8n in turning text into
 an API, in how many kinds of things its AI builds, and in the license. It already runs automations
-without anybody watching. It still needs AI agents inside flows, and better debugging.
+without anybody watching, with AI agents that use the APIs and flows of the project and ask a person when
+it matters. It still needs better debugging.
 
 Proposed positioning:
 
@@ -20,18 +21,19 @@ Proposed positioning:
 We will not compete on the number of integrations with other systems. The AI writes an integration
 easily, so that is no longer what sets a product apart.
 
-Inside a flow, only the `http_request` node reaches the network, and that will not change. There is
-one place to protect, and each call appears in the history. An integration is a set of nodes.
+Inside a flow, only two nodes reach the network: `http_request`, and `ai`, which talks only to the
+provider of the project. There are few places to protect, and each call appears in the history. An
+integration is a set of nodes.
 
 ## Side by side
 
 | Area | Blackboex today | n8n | Ahead |
 |---|---|---|---|
-| Visual editor | Drag and drop, 11 node types, with sub-flow, for-each and condition | More mature: pinned data, running one node, dragging fields | n8n |
+| Visual editor | Drag and drop, 13 node types, with sub-flow, for-each and condition | More mature: pinned data, running one node, dragging fields | n8n |
 | Triggers | Webhook, manual and schedules with a time zone | Cron, webhook, form, chat, email | n8n |
 | Code | Elixir in a sandbox | JavaScript and Python | n8n, by audience |
 | AI that builds | Flows, APIs, pages and playgrounds, with a plan to approve | Workflows | **Blackboex** |
-| AI inside a flow | Only over HTTP | Agent with tools, memory, RAG and MCP | n8n |
+| AI inside a flow | Agent with APIs and flows as tools, answers with fields, and approval of each tool | Agent with tools, memory, RAG and MCP | n8n, by memory, RAG and MCP |
 | Creating APIs | Text becomes an API with tests, OpenAPI, versions, keys and metrics | Webhook with a response | **Blackboex** |
 | Data | State while a flow runs | Internal tables, files and binaries | n8n |
 | Operation | History of each node, error flow, continues after a deploy | Also runs again and has versions | n8n |
@@ -53,8 +55,8 @@ one place to protect, and each call appears in the history. An integration is a 
 | # | Feature | What it includes |
 |---|---|---|
 | 1 | Flows that run by themselves (**done**) | Schedules, error flow, retry in HTTP, waits of days, continuing after a deploy |
-| 2 | Agents inside a flow | LLM and agent nodes, structured output, human approval |
-| 3 | Everything becomes a tool | Each API and flow is a tool of the agents, and is exposed over MCP |
+| 2 | Agents inside a flow (**done**) | An AI node with tools, structured output, human approval |
+| 3 | Everything becomes a tool | Each API and flow is a tool of the agents (**done**), and is exposed over MCP |
 | 4 | Debug and evolve | Run one node, run again from a point, compare versions, "fix with AI" |
 | 5 | Data | Tables in each project, used by flows, APIs and agents; files |
 | 6 | Interfaces for people | Forms, chat and approval pages that can be published |
@@ -80,14 +82,23 @@ each node and continues from there after a deploy. On top of it:
 - **Error flow:** each flow can name another one that runs when it fails, and that gets the error,
   the input and the node that failed.
 
-Only the HTTP node retries: the others do not reach the network, so trying again gives the same
-result.
+Only the nodes that reach the network retry: for the others, trying again gives the same result.
+
+**2. Agents inside a flow (2026-12-29).** Three pieces, in one delivery:
+
+- **AI node:** one node for everything. Without tools it answers; with tools it is an agent. The
+  tools are the APIs and flows of the project, and the answer is a text or an object with fields.
+- **Approval:** a node that stops any flow until a person decides, and an option of each tool of an
+  AI ("Ask a person first"). A flow can wait for days, and a deploy does not lose anything.
+- **Approvals page:** what waits for a decision, with its data, and a count in the sidebar.
+
+Each step of the AI is saved when it happens and appears in the history, with its cost. There is no
+notice by email yet when something waits: people see it in the product.
 
 ## Proposed order
 
 1. ~~**Run for real:** schedules, retry and error flow.~~ Done.
-2. **Agents:** LLM and agent nodes, with APIs and flows as tools. It changes how people see the
-   product.
+2. ~~**Agents:** an AI node with APIs and flows as tools, and approval by people.~~ Done.
 3. **Repair:** running again, versions and "fix with AI".
 4. **Whole system:** tables, forms and chat.
 
@@ -100,7 +111,7 @@ result.
 
 ## Next step
 
-Design the second delivery: the LLM node and the agent node, with APIs and flows as tools.
+Design the third delivery: running again from a point, comparing versions and "fix with AI".
 
 ## n8n references
 

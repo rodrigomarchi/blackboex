@@ -5,6 +5,7 @@ defmodule BlackboexWeb.Components.FlowEditor.AutomationDrawer do
   use BlackboexWeb, :html
 
   import BlackboexWeb.Components.Schedules.ScheduleFormat
+  import BlackboexWeb.Components.TimeFormat
   import BlackboexWeb.Components.Shared.ClockDial
   import BlackboexWeb.Components.Shared.Drawer
   import BlackboexWeb.Components.Shared.Hint

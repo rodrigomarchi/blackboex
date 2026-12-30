@@ -145,6 +145,7 @@ defmodule Blackboex.Apis do
   # ── Lifecycle ───────────────────────────────────────────────
 
   defdelegate publish(api, org), to: Blackboex.Apis.Lifecycle
+  defdelegate call(api, method, path, params), to: Blackboex.Apis.Invocation
   defdelegate unpublish(api), to: Blackboex.Apis.Lifecycle
 
   # ── Templates ───────────────────────────────────────────────

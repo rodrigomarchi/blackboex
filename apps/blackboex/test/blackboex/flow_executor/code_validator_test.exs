@@ -34,6 +34,27 @@ defmodule Blackboex.FlowExecutor.CodeValidatorTest do
   end
 
   describe "validate_flow/1" do
+    test "checks the skip condition of the nodes without code" do
+      for type <- [:ai, :approval, :http_request, :delay, :webhook_wait] do
+        node = %ParsedNode{
+          id: "n2",
+          type: type,
+          position: %{x: 0, y: 0},
+          data: %{"skip_condition" => ~s|System.halt()|}
+        }
+
+        flow = %ParsedFlow{
+          start_node: %ParsedNode{id: "n1", type: :start, position: %{x: 0, y: 0}},
+          nodes: [node],
+          edges: [],
+          end_node_ids: [],
+          adjacency: %{}
+        }
+
+        assert {:error, [{"n2", "skip_condition", _reason}]} = CodeValidator.validate_flow(flow)
+      end
+    end
+
     test "returns :ok when all nodes have valid code" do
       flow = %ParsedFlow{
         start_node: %ParsedNode{id: "n1", type: :start, position: %{x: 0, y: 0}},

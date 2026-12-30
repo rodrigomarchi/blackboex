@@ -16,6 +16,8 @@ defmodule BlackboexWeb.Components.FlowEditor.PropertiesDrawer do
   attr :state_variables, :list, default: []
   attr :org_flows, :list, default: []
   attr :sub_flow_schema, :list, default: []
+  attr :tools, :list, default: []
+  attr :integrations_url, :string, default: nil
 
   @spec properties_drawer(map()) :: Phoenix.LiveView.Rendered.t()
   def properties_drawer(%{node: nil} = assigns) do
@@ -77,6 +79,8 @@ defmodule BlackboexWeb.Components.FlowEditor.PropertiesDrawer do
         state_variables={@state_variables}
         org_flows={@org_flows}
         sub_flow_schema={@sub_flow_schema}
+        tools={@tools}
+        integrations_url={@integrations_url}
       />
     </.drawer>
     """

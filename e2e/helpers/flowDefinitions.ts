@@ -10,4 +10,6 @@ export const flowNodeTypes = [
   'webhook_wait',
   'fail',
   'debug',
+  'ai',
+  'approval',
 ] as const;

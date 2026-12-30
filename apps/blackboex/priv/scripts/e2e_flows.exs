@@ -112,7 +112,6 @@ defmodule E2E.Flows do
       E2E.Phase.CustomerOnboarding.run(user, org),
       E2E.Phase.WebhookIdempotent.run(user, org),
       E2E.Phase.AbandonedCartRecovery.run(user, org),
-      E2E.Phase.LlmRouter.run(user, org),
       E2E.Phase.ApprovalWithTimeout.run(user, org),
       E2E.Phase.SagaCompensation.run(user, org),
       E2E.Phase.NotificationFanout.run(user, org),

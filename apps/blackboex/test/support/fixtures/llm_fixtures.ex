@@ -5,9 +5,11 @@ defmodule Blackboex.LlmFixtures do
 
   alias Blackboex.LLM.Usage, as: LlmUsage
   alias Blackboex.Repo
+  alias ReqLLM.Context
   alias ReqLLM.StreamChunk
   alias ReqLLM.StreamResponse
   alias ReqLLM.StreamResponse.MetadataHandle
+  alias ReqLLM.ToolCall
 
   @doc """
   Inserts an LLM usage row.
@@ -84,6 +86,26 @@ defmodule Blackboex.LlmFixtures do
       cost_cents: 5,
       operation: "code_generation",
       duration_ms: 1500
+    }
+  end
+
+  @doc """
+  The answer of a model that calls tools. Each call is `{name, arguments}`. `text` is what it
+  says together with them.
+  """
+  @spec tool_calls_fixture([{String.t(), map() | String.t()}], String.t()) :: map()
+  def tool_calls_fixture(calls, text \\ "") do
+    calls =
+      for {name, arguments} <- calls do
+        json = if is_binary(arguments), do: arguments, else: Jason.encode!(arguments)
+        ToolCall.new("call_#{System.unique_integer([:positive])}", name, json)
+      end
+
+    %{
+      content: text,
+      finish_reason: :tool_calls,
+      message: Context.assistant(text, tool_calls: calls),
+      usage: %{input_tokens: 10, output_tokens: 5}
     }
   end
 

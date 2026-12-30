@@ -297,13 +297,13 @@ Applied to `compiled` and non-published APIs — IP only, no API-key or global l
 **API resolution (`resolve_api/2`):**
 1. `Apis.get_callable_api_by_path/1` finds the API: `status in ["compiled", "published"]`, others return 404. When the short path matches several projects, a published API comes first, then the oldest.
 2. `DraftAccess` refuses compiled APIs, docs included, with the same 404. This is before any compilation.
-3. `Apis.Registry.lookup/1` returns the module. If it is not loaded, the router compiles the source and registers it. Code that does not compile answers HTTP 500.
+3. `Apis.Invocation.load/1` returns the module, from `Apis.Registry`. If it is not loaded, it compiles the source and registers it. Code that does not compile answers HTTP 500.
 4. If Registry is shutting down: HTTP 503.
 
 **Internal pipeline (run in order via `with/1`):**
 
 ```
-resolve → maybe_rate_limit → maybe_authenticate → check_key_rate → load env vars → execute_module
+resolve → maybe_rate_limit → maybe_authenticate → check_key_rate → execute_module
 ```
 
 | Step | Published APIs | Draft/Compiled APIs |
@@ -311,8 +311,7 @@ resolve → maybe_rate_limit → maybe_authenticate → check_key_rate → load 
 | `maybe_rate_limit` | per IP and per API (`RateLimiter.check_rate/2`) | IP-only draft limit (`RateLimiter.check_rate_draft/1`) |
 | `maybe_authenticate` | `ApiAuth.authenticate/3` | skipped (always `{:ok, conn}`) |
 | `check_key_rate` | per key (`RateLimiter.check_key_rate/1`) | no key, passes through |
-| load env vars | `ProjectEnvVars.load_runtime_map/1`, passed to the sandbox as `:env` | same |
-| `execute_module` | `CodeGen.Sandbox.execute_plug/3` with 30 s timeout | same |
+| `execute_module` | `Apis.Invocation.run/3`: `CodeGen.Sandbox.execute_plug/3` with 30 s timeout | same |
 
 **`execute_module` error responses:**
 
@@ -326,7 +325,7 @@ resolve → maybe_rate_limit → maybe_authenticate → check_key_rate → load 
 
 Env var values of 8 characters or more are redacted from errors. Error sanitization also strips `Elixir.` prefixes and `Blackboex.DynamicApi.Api_<hash>.` module paths, truncates to 500 characters.
 
-**Post-execution side effects (always run, even on pipeline errors):**
+**Post-execution side effects (`Apis.Invocation.log/5`; always run, even on pipeline errors):**
 1. `Telemetry.Events.emit_api_request/1` — duration + status code metrics.
 2. `Analytics.log_invocation/1` — writes an `InvocationLog` row with method, path, status, duration, body sizes, IP, and optional error message.
 **Conn assigns added:** `:api_key` (set by `ApiAuth`, used for invocation log).

@@ -33,6 +33,11 @@ defmodule BlackboexWeb.FlowLive.ExecutionGraphMergerTest do
     }
   end
 
+  test "a flow that has no nodes yet, with an old execution" do
+    assert %{"nodes" => [], "edges" => []} =
+             ExecutionGraphMerger.merge(%{}, [exec_node("n1", "completed", 1)])
+  end
+
   describe "merge/2 with a linear flow (A → B → C)" do
     setup do
       definition =

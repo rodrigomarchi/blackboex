@@ -170,6 +170,11 @@ export function blackboexToDrawflow(blackboex, buildHTML) {
         inputCount = 1;
         outputCount = Math.max(2, nodeOutputMaxPort[node.id] || 2);
         break;
+      case "approval":
+        inputCount = 1;
+        outputCount = 2;
+        break;
+      case "ai":
       case "http_request":
       case "delay":
       case "sub_flow":

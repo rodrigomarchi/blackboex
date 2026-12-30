@@ -11,6 +11,7 @@ defmodule Blackboex.LLM.ReqLLMClient do
 
   @behaviour Blackboex.LLM.ClientBehaviour
 
+  alias Blackboex.LLM.ClientBehaviour
   alias Blackboex.LLM.Providers
 
   # The model's thinking counts toward the limit, so it needs room beyond the answer.
@@ -19,8 +20,8 @@ defmodule Blackboex.LLM.ReqLLMClient do
   @max_tokens_streaming 64_000
 
   @impl true
-  @spec generate_text(String.t(), keyword()) ::
-          {:ok, %{content: String.t(), usage: map()}}
+  @spec generate_text(ClientBehaviour.prompt(), keyword()) ::
+          {:ok, ClientBehaviour.answer()}
           | {:error, :missing_api_key | :invalid_api_key | :rate_limited | term()}
   def generate_text(prompt, opts \\ []) do
     with :ok <- require_credentials(opts) do
@@ -33,7 +34,9 @@ defmodule Blackboex.LLM.ReqLLMClient do
         {:ok, response} ->
           {:ok,
            %{
-             content: ReqLLM.Response.text(response),
+             content: ReqLLM.Response.text(response) || "",
+             finish_reason: ReqLLM.Response.finish_reason(response),
+             message: response.message,
              usage: response.usage || %{}
            }}
 
@@ -62,12 +65,14 @@ defmodule Blackboex.LLM.ReqLLMClient do
   end
 
   # Some providers refuse an empty system message
-  @spec context(String.t(), String.t() | nil) :: ReqLLM.Context.t()
-  defp context(prompt, system) when system in [nil, ""],
-    do: ReqLLM.Context.new([ReqLLM.Context.user(prompt)])
+  @spec context(ClientBehaviour.prompt(), String.t() | nil) :: ReqLLM.Context.t()
+  defp context(prompt, system) when is_binary(prompt),
+    do: context([ReqLLM.Context.user(prompt)], system)
 
-  defp context(prompt, system),
-    do: ReqLLM.Context.new([ReqLLM.Context.system(system), ReqLLM.Context.user(prompt)])
+  defp context(messages, system) when system in [nil, ""], do: ReqLLM.Context.new(messages)
+
+  defp context(messages, system),
+    do: ReqLLM.Context.new([ReqLLM.Context.system(system) | messages])
 
   # Without credentials ReqLLM would use the ones in the environment of the server
   @spec require_credentials(keyword()) :: :ok | {:error, :missing_api_key}

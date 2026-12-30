@@ -7,7 +7,7 @@ node, no fan-in.
 
 ```
 FlowExecutor (facade)
-  ├── BlackboexFlow     — Validates the canonical JSON format (11 node types)
+  ├── BlackboexFlow     — Validates the canonical JSON format (13 node types)
   ├── EnvResolver       — Replaces {{env.X}} / legacy {{secrets.X}} placeholders
   ├── DefinitionParser  — JSON to ParsedFlow / ParsedNode
   ├── CodeValidator     — Syntax and security checks of the code in nodes
@@ -15,7 +15,10 @@ FlowExecutor (facade)
   │   └── NodeRunner    — One node: skip condition, run, retries, undo
   │       └── Nodes     — Module and options of each node type
   ├── Node              — Behaviour of the node modules (`nodes/*.ex`)
-  └── CodeEvaluator     — The only place that evaluates user code
+  ├── CodeEvaluator     — The only place that evaluates user code
+  ├── Template          — `{{input.a.b}}`, `{{state.x}}` and `{{input}}` in texts
+  ├── ChildFlow         — Runs another flow for a node: `sub_flow`, or a tool of `ai`
+  └── Ai.Tools          — The APIs and flows that an `ai` node can use
 ```
 
 ## Public API
@@ -49,6 +52,8 @@ does not run again. So these are the same case:
 - **Wait that timed out**: the same, with `%{"timed_out" => true}`
 - **Deploy or crash**: the lease (60 s, renewed every 20 s) expires, and the job that runs each
   minute enqueues the execution. The node that was running starts again
+- **Person that decided**: `Approvals.decide/4` enqueues the execution. The node runs again and
+  finds the decision
 - **Sub-flow that ended**: it wakes its parent, whose `sub_flow` node runs again and finds it
 
 An execution keeps the definition it started with. After 20 interruptions it is given up.
@@ -68,11 +73,31 @@ are `%{input: _, state: _}`.
 | `sub_flow` | `SubFlow` | Runs a child execution, linked by `parent_execution_id`. At most 5 levels |
 | `for_each` | `ForEach` | Runs code for each item, in batches |
 | `webhook_wait` | `WebhookWait` | Returns `{:wait, _}`: the branch stops until its event |
+| `ai` | `Ai` | Asks a model, which can use tools. See below |
+| `approval` | `Approval` | Waits for a person. Port 0 approved, 1 rejected or expired. The decision is in `state["approval"]` |
 | `debug` | `Debug` | Logs an expression |
 | `fail` | `Fail` | Ends the flow with a message |
 | `end` | `EndNode` | Maps the state to the response |
 
-To add a type: its module, a clause in `Nodes.fetch/1`, `BlackboexFlow` and `DefinitionParser`.
+To add a type: its module, a clause in `Nodes.fetch/1`, `BlackboexFlow` and `DefinitionParser`. Any
+type can have a `skip_condition`, and `CodeValidator` checks it.
+
+### The `ai` node
+
+`instructions`, `answer_format` (`text` or `fields`), `answer_fields`, `state_key`, `max_turns` (10,
+at most 50) and `tools`: `[{type: "api" | "flow", id, approval}]`, at most 30, of the same project.
+
+- Without tools it is one question. With tools, the model calls them until it has the answer.
+- With `fields`, a last call turns the answer into an object that `SchemaValidator` checks.
+- Each step is a `FlowExecutions.NodeStep`, saved when it happens. The node always continues after
+  the last one, so a deploy or an approval of days repeats at most the step that was running.
+- A tool with `approval` waits for a person. A refusal goes to the model as the result of the call,
+  with the note, and it can try something else.
+- An error of a tool also goes to the model. An error of the provider fails the node; the ones that
+  pass (rate limit, HTTP 5xx) are retried.
+- What comes from the flow or from a tool is wrapped as untrusted data
+  (`PromptFragments.untrusted_data_wrapper/2`).
+- The calls go through `Blackboex.LLM`, with the operation `flow_ai`.
 
 ## Invariants
 

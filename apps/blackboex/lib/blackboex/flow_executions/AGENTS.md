@@ -45,12 +45,19 @@ Ecto schema representing the execution of a single node within a `FlowExecution`
 | `status` | `string` | State machine value (see below) |
 | `output` | `Json` | What the node returned: `output`, `state` and, for a condition, `branch` |
 | `wait_event_type` | `string` | Event a halted node waits for |
+| `waits_on` | `[uuid]` | Approvals that a halted node waits for |
 | `error` | `string` | Error message when status is `failed` |
 | `started_at` / `finished_at` | `utc_datetime_usec` | Timing fields |
 | `duration_ms` | `integer` | Execution time in milliseconds |
 | `flow_execution_id` | `binary_id` FK | Parent flow execution |
 
 Unique constraint: `(flow_execution_id, node_id)` — one record per node. A node that was interrupted uses it again.
+
+### `Blackboex.FlowExecutions.NodeStep` (`lib/blackboex/flow_executions/node_step.ex`)
+What an `ai` node did, in order (`position`). `kind` is `model` (a call to the model: `text`,
+`message`, tokens and cost), `tool` (`name`, `arguments`, `result` or `error`, `target_type`,
+`target_id`, `needs_approval`) or `answer` (the object with the fields). `message` is a
+`Blackboex.LLM.StoredMessage`: it goes back to the provider exactly as it came.
 
 ### `Blackboex.FlowExecutions.Lifecycle` (`lib/blackboex/flow_executions/lifecycle.ex`)
 Who runs an execution, and how it waits, continues and ends: claims, leases, halts and wake-ups.
@@ -115,7 +122,9 @@ skipped   (branch not taken)
 | `list_interrupted/0` | `()` | `[FlowExecution.t()]` | Executions whose process died |
 | `start_node_execution/3` | `(execution_id, node_id, type)` | `NodeExecution.t()` | Records that a node runs, also the second time |
 | `skip_nodes/2` | `(execution_id, [{node_id, type}])` | `:ok` | Records a branch not taken |
-| `halt_node_execution/3` | `(node_exec, event_type, state)` | `{:ok, NodeExecution.t()}` | Records that a node waits |
+| `halt_node_execution/3` | `(node_exec, wait, state)` | `{:ok, NodeExecution.t()}` | Records that a node waits: `:event_type`, `:waits_on` |
+| `answer_wait/2` | `(id, fun)` | result of `fun` | Runs `fun` with the execution locked, to save an answer |
+| `list_steps/1`, `add_steps/2`, `update_step/2` | `(node_execution_id)`, `(node_execution_id, attrs)`, `(step, attrs)` | `[NodeStep.t()]`, … | The steps of an `ai` node |
 | `complete_node_execution/3` | `(node_exec, output, duration_ms)` | `{:ok, NodeExecution.t()}` | Marks node completed |
 | `fail_node_execution/2` | `(node_exec, error)` | `{:ok, NodeExecution.t()}` | Marks node failed |
 

@@ -22,7 +22,7 @@ defmodule BlackboexWeb.FlowLive.ExecutionGraphMerger do
   def merge(definition, [], _execution_io), do: definition
 
   def merge(definition, executions, execution_io) do
-    nodes = definition["nodes"]
+    nodes = definition["nodes"] || []
     edges = definition["edges"] || []
 
     # Build a lookup of executed node data by ID, excluding skipped nodes

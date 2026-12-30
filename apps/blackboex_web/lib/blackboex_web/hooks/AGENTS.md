@@ -57,6 +57,14 @@ Except `ConfirmDialog` and `PlanReview`, the hooks in this directory are registe
 
 ---
 
+### `PendingApprovals` (`hooks/pending_approvals.ex`)
+
+**Purpose:** Subscribes to the approvals of the project and refreshes the sidebar, so its number is right while a page is open. `ApprovalLive.Index` also gets the message (`:approvals_changed`).
+
+**Use when:** `:project_scoped` and `:project_editor`. It needs the project and the current path, so it comes after both hooks.
+
+---
+
 ### `PlanReview` (`hooks/plan_review.ex`)
 
 **Purpose:** Handles `toggle_plan_first`, `approve_plan` and `discard_plan` in the API, flow, page and playground editors. The hooks of the router run first, so `AuthorizeEvents` checks the policy before it.
@@ -181,8 +189,10 @@ live_session :project_scoped,
     {BlackboexWeb.UserAuth, :require_authenticated},           # 1. auth gate
     {BlackboexWeb.Hooks.SetOrganizationFromUrl, :default},     # 2. org from :org_slug param
     {BlackboexWeb.Hooks.SetProjectFromUrl, :default},          # 3. project from :project_slug param
-    {BlackboexWeb.Hooks.TrackCurrentPath, :default},           # 4. sidebar active state
-    {BlackboexWeb.Hooks.TrackLastVisited, :default}            # 5. persist last-visited workspace
+    {BlackboexWeb.Hooks.AuthorizeEvents, :default},            # 4. policy of each event
+    {BlackboexWeb.Hooks.TrackCurrentPath, :default},           # 5. sidebar active state
+    {BlackboexWeb.Hooks.PendingApprovals, :default},           # 6. count in the sidebar
+    {BlackboexWeb.Hooks.TrackLastVisited, :default}            # 7. persist last-visited workspace
   ]
 ```
 
@@ -199,8 +209,10 @@ live_session :project_editor,
     {BlackboexWeb.UserAuth, :require_authenticated},           # 1. auth gate
     {BlackboexWeb.Hooks.SetOrganizationFromUrl, :default},     # 2. org from :org_slug param
     {BlackboexWeb.Hooks.SetProjectFromUrl, :default},          # 3. project from :project_slug param
-    {BlackboexWeb.Hooks.TrackCurrentPath, :default},           # 4. sidebar active state
-    {BlackboexWeb.Hooks.TrackLastVisited, :default}            # 5. persist last-visited workspace
+    {BlackboexWeb.Hooks.AuthorizeEvents, :default},            # 4. policy of each event
+    {BlackboexWeb.Hooks.TrackCurrentPath, :default},           # 5. sidebar active state
+    {BlackboexWeb.Hooks.PendingApprovals, :default},           # 6. count in the sidebar
+    {BlackboexWeb.Hooks.TrackLastVisited, :default}            # 7. persist last-visited workspace
   ]
 ```
 

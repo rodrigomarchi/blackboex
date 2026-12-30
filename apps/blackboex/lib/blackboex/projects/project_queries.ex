@@ -5,6 +5,7 @@ defmodule Blackboex.Projects.ProjectQueries do
   import Ecto.Query, warn: false
 
   alias Blackboex.Apis.Api
+  alias Blackboex.Approvals.ApprovalQueries
   alias Blackboex.Flows.Flow
   alias Blackboex.Organizations.Membership
   alias Blackboex.Pages.Page
@@ -60,7 +61,9 @@ defmodule Blackboex.Projects.ProjectQueries do
 
   Each row is a plain map:
   `%{project: Project.t(), pages_count: integer(), apis_count: integer(),
-     flows_count: integer(), playgrounds_count: integer()}`
+     flows_count: integer(), playgrounds_count: integer(), approvals_count: integer()}`
+
+  `approvals_count` has only the ones that wait for a decision.
 
   Ordered by `project.name ASC`.
   """
@@ -73,6 +76,11 @@ defmodule Blackboex.Projects.ProjectQueries do
     playgrounds_q =
       from pg in Playground, where: pg.project_id == parent_as(:proj).id, select: count()
 
+    approvals_q =
+      from a in ApprovalQueries.pending(),
+        where: a.project_id == parent_as(:proj).id,
+        select: count()
+
     from p in Project,
       as: :proj,
       where: p.organization_id == ^org_id,
@@ -81,7 +89,8 @@ defmodule Blackboex.Projects.ProjectQueries do
         pages_count: subquery(pages_q),
         apis_count: subquery(apis_q),
         flows_count: subquery(flows_q),
-        playgrounds_count: subquery(playgrounds_q)
+        playgrounds_count: subquery(playgrounds_q),
+        approvals_count: subquery(approvals_q)
       },
       order_by: [asc: p.name, asc: p.id]
   end

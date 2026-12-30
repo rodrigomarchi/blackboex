@@ -29,6 +29,7 @@ Each context has its own AGENTS.md — **read it before generating code in that 
 | **Pages** | `Blackboex.Pages` | Page | `PageQueries` |
 | **Playgrounds** | `Blackboex.Playgrounds` | Playground, PlaygroundExecution | `PlaygroundQueries` |
 | **FlowSchedules** | `Blackboex.FlowSchedules` | FlowSchedule | `FlowScheduleQueries` |
+| **Approvals** | `Blackboex.Approvals` | Approval | `ApprovalQueries` |
 | **FlowExecutor** | `Blackboex.FlowExecutor` | — | — |
 | **Eval** | `Blackboex.Eval` | — | — |
 | **CodeGen** | `Blackboex.CodeGen` | — | — |

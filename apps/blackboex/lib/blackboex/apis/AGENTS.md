@@ -12,6 +12,7 @@ Facade: `Blackboex.Apis` (`apis.ex`). All web/worker code calls through this fac
 | `Apis.Creation` | New APIs: empty, from a template, from a generation result | `apis/creation.ex` |
 | `Apis.Templates` | Template catalogue | `apis/templates.ex` |
 | `Apis.Keys` | API key issuance, verification, revocation | `apis/keys.ex` |
+| `Apis.Invocation` | Finds or compiles the code of an API, runs it and records the call | `apis/invocation.ex` |
 | `Apis.Analytics` | Invocation metrics, dashboard queries | `apis/analytics.ex` |
 
 ## Query Modules
@@ -88,6 +89,9 @@ create_file(Api.t(), map()) :: {:ok, ApiFile.t()} | {:error, Ecto.Changeset.t()}
 update_file_content(ApiFile.t(), content, user_id) :: {:ok, ApiFile.t()} | {:error, ...}
 upsert_files(Api.t(), [map()], user_id) :: {:ok, [ApiFile.t()]} | {:error, ...}
 infer_file_type(path) :: "source" | "test" | "doc"
+
+# Calls (delegated to Apis.Invocation, which the public URL also uses)
+call(Api.t(), method, path, params) :: {:ok, %{status: integer, body: term}} | {:error, :shutting_down | :compilation_failed}
 
 # Lookup by path: [org_slug, project_slug, api_slug], or [org_slug, api_slug]
 get_callable_api_by_path(path) :: Api.t() | nil      # compiled or published

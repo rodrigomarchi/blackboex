@@ -73,6 +73,9 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | On/off switch for something that changes at once, without a save button | `<.switch>` | `ui/switch.ex` |
 | Panel that opens beside the canvas of an editor, with a header and a body that scrolls | `<.drawer>` | `shared/drawer.ex` |
 | Tiles with an icon, to choose one of a few options that deserve a picture | `<.choice_tiles>` | `shared/choice_tiles.ex` |
+| Things to allow, each with a second option when it is on | `<.permission_list>` | `shared/permission_list.ex` |
+| Data for people to read: a line for each field, in place of raw JSON | `<.data_view>` | `shared/data_view.ex` |
+| Times in words: "in 2 h", "5 min ago", "Tomorrow, 09:00" (functions) | `TimeFormat` | `time_format.ex` |
 | A grid of small values that turn on and off, such as hours or days | `<.toggle_grid>` | `shared/toggle_grid.ex` |
 | Parts of a long form: the title at the left and the fields at the right | `<.form_section>`, `<.form_choice>` | `shared/form_section.ex` |
 | A short line of help, warning or error next to what it is about | `<.hint>` | `shared/hint.ex` |
@@ -1099,7 +1102,7 @@ Attrs (`*` required, `:` slot): `title*`, `icon`, `icon_class`, `icon_style`, `o
 Module: `BlackboexWeb.Components.Shared.ChoiceTiles`
 
 Tiles with an icon, to choose one of a few options that deserve a picture.
-Attrs (`*` required, `:` slot): `options*`, `selected*`, `event*`, `field*`, `label*`.
+Attrs (`*` required, `:` slot): `options*`, `selected*`, `event*`, `field*`, `label*`, `cols` (`"2"` or `"6"`).
 
 ```heex
 <.choice_tiles
@@ -1113,6 +1116,30 @@ Attrs (`*` required, `:` slot): `options*`, `selected*`, `event*`, `field*`, `la
   field="kind"
   label="Repeat"
 />
+```
+
+#### `<.permission_list>`
+
+Module: `BlackboexWeb.Components.Shared.PermissionList`
+
+A list of things to allow. What is allowed shows a second option. Both events get `type` and `id`.
+Attrs (`*` required, `:` slot): `items*` (`:type`, `:id`, `:name`, `:description`, `:icon`, `:color`, `:checked`, `:option`), `event*`, `option_event*`, `option_label*`, `:empty*`.
+
+```heex
+<.permission_list items={@tools} event="toggle_tool" option_event="toggle_tool_approval" option_label="Ask a person first">
+  <:empty>There is nothing to allow yet.</:empty>
+</.permission_list>
+```
+
+#### `<.data_view>`
+
+Module: `BlackboexWeb.Components.Shared.DataView`
+
+Data for people to read: one line for each field. Lists and nested objects show as JSON.
+Attrs (`*` required, `:` slot): `data*`, `class`.
+
+```heex
+<.data_view data={%{"customer" => "Ana", "total" => 90}} />
 ```
 
 #### `<.toggle_grid>`

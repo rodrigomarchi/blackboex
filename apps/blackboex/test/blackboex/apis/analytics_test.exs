@@ -7,7 +7,6 @@ defmodule Blackboex.Apis.AnalyticsTest do
   alias Blackboex.Apis
   alias Blackboex.Apis.Analytics
   alias Blackboex.Apis.InvocationLog
-  alias Blackboex.Repo
 
   setup do
     {user, org} = user_and_org_fixture()

@@ -12,6 +12,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   require Logger
 
   alias Blackboex.AgentConversations
+  alias Blackboex.Apis
   alias Blackboex.ArtifactProposals
   alias Blackboex.FlowAgent
   alias Blackboex.FlowExecutions
@@ -67,7 +68,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
             &(&1.project_id == flow.project_id && &1.id != flow.id &&
                 &1.status in ~w(draft active))
           )
-          |> Enum.map(&%{id: &1.id, name: &1.name})
+          |> Enum.map(&%{id: &1.id, name: &1.name, description: &1.description})
 
         chat_messages = load_chat_history(flow.id)
 
@@ -79,6 +80,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
            page_title: flow.name,
            node_types: EditHelpers.node_types(),
            org_flows: org_flows,
+           tools: available_tools(flow, org_flows),
            sub_flow_schema: [],
            saving: false,
            saved: false,
@@ -521,6 +523,16 @@ defmodule BlackboexWeb.FlowLive.Edit do
     end
   end
 
+  # ── Tools of the AI node ─────────────────────────────────────────────────
+
+  @impl true
+  def handle_event("toggle_tool", %{"type" => type, "id" => id}, socket),
+    do: update_tools(socket, &EditHelpers.toggle_tool(&1, type, id))
+
+  @impl true
+  def handle_event("toggle_tool_approval", %{"type" => type, "id" => id}, socket),
+    do: update_tools(socket, &EditHelpers.toggle_tool_approval(&1, type, id))
+
   # ── Schema builder events ───────────────────────────────────────────────
 
   @impl true
@@ -961,6 +973,27 @@ defmodule BlackboexWeb.FlowLive.Edit do
     end
   end
 
+  defp update_tools(%{assigns: %{selected_node: nil}} = socket, _fun), do: {:noreply, socket}
+
+  defp update_tools(%{assigns: %{selected_node: node}} = socket, fun) do
+    node = %{node | data: Map.put(node.data, "tools", fun.(node.data["tools"]))}
+
+    {:noreply,
+     socket
+     |> assign(selected_node: node)
+     |> push_event("set_node_data", %{id: node.id, data: node.data})}
+  end
+
+  # What an AI node of this flow can use: the other flows and the APIs that can run
+  defp available_tools(flow, flows) do
+    apis =
+      for api <- Apis.list_apis_for_project(flow.project_id),
+          api.status in ~w(compiled published),
+          do: %{type: "api", id: api.id, name: api.name, description: api.description}
+
+    apis ++ Enum.map(flows, &Map.put(&1, :type, "flow"))
+  end
+
   defp update_schema_at_path(socket, schema_id, path, update_fn) do
     case socket.assigns.selected_node do
       nil ->
@@ -1327,6 +1360,8 @@ defmodule BlackboexWeb.FlowLive.Edit do
           state_variables={EditHelpers.get_state_variables(@flow, @selected_node)}
           org_flows={@org_flows}
           sub_flow_schema={@sub_flow_schema}
+          tools={@tools}
+          integrations_url={if !@llm_configured?, do: @configure_url}
         />
 
         <.automation_drawer
@@ -1345,6 +1380,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
           expanded_exec_node={@expanded_exec_node}
           expanded={@executions_drawer_expanded}
           node_names={node_names(@flow.definition)}
+          project_path={@project_path}
         />
 
         <%!-- Test Run drawer (right of canvas) --%>

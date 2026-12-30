@@ -2,34 +2,33 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequest do
   @moduledoc """
   Runs HTTP Request nodes.
 
-  Calls an external HTTP endpoint with optional interpolation of `{{state.key}}`
-  and `{{input.key}}` placeholders in the URL, headers, and body template.
+  Calls an external HTTP endpoint. The URL, the headers and the body can have placeholders
+  (`FlowExecutor.Template`).
 
-  Supports bearer, basic, and API-key authentication. Retries automatically on
-  timeouts and 5xx responses via `compensate/4` and `backoff/4`.
+  Supports bearer, basic, and API-key authentication. `NodeRunner` tries again after timeouts
+  and 5xx responses.
   """
 
   @behaviour Blackboex.FlowExecutor.Node
 
   alias Blackboex.FlowExecutor.Node
+  alias Blackboex.FlowExecutor.Template
 
   @impl true
   @spec run(Node.arguments(), Node.context(), keyword()) :: {:ok, map()} | {:error, String.t()}
   def run(arguments, context, options) do
-    %{input: input, state: state} = arguments
-
     method =
       options
       |> Keyword.fetch!(:method)
       |> String.downcase()
       |> String.to_existing_atom()
 
-    url = options |> Keyword.fetch!(:url) |> interpolate_url(input, state)
+    url = options |> Keyword.fetch!(:url) |> Template.render(arguments, &URI.encode_www_form/1)
 
     headers =
       options
       |> Keyword.get(:headers, %{})
-      |> interpolate_map(input, state)
+      |> Map.new(fn {name, value} -> {name, Template.render(value, arguments)} end)
 
     body_template = Keyword.get(options, :body_template, "")
     timeout_ms = Keyword.get(options, :timeout_ms, 10_000)
@@ -40,7 +39,7 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequest do
     headers =
       headers |> apply_auth(auth_type, auth_config) |> put_idempotency_key(method, context)
 
-    body = if body_template != "", do: interpolate(body_template, input, state), else: nil
+    body = if body_template != "", do: Template.render(body_template, arguments), else: nil
 
     req_opts =
       [
@@ -65,7 +64,7 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequest do
         }
 
         if status in expected_status do
-          new_state = Map.put(state, "http_response", result)
+          new_state = Map.put(arguments.state, "http_response", result)
           {:ok, %{output: result, state: new_state}}
         else
           {:error, "HTTP #{status}: unexpected status (expected #{inspect(expected_status)})"}
@@ -87,8 +86,7 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequest do
         :ok
 
       config when is_map(config) and map_size(config) > 0 ->
-        %{input: input, state: state} = arguments
-        execute_undo_request(config, input, state, options)
+        execute_undo_request(config, arguments, options)
 
       _ ->
         :ok
@@ -108,15 +106,15 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequest do
   # Private — undo
   # ---------------------------------------------------------------------------
 
-  @spec execute_undo_request(map(), any(), map(), keyword()) :: :ok
-  defp execute_undo_request(config, input, state, options) do
+  @spec execute_undo_request(map(), Node.arguments(), keyword()) :: :ok
+  defp execute_undo_request(config, arguments, options) do
     method =
       config
       |> Map.get("method", "DELETE")
       |> String.downcase()
       |> String.to_existing_atom()
 
-    url = config |> Map.get("url", "") |> interpolate_url(input, state)
+    url = config |> Map.get("url", "") |> Template.render(arguments, &URI.encode_www_form/1)
 
     req_opts =
       [
@@ -131,40 +129,6 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequest do
       {:error, _reason} -> :ok
     end
   end
-
-  # ---------------------------------------------------------------------------
-  # Private — interpolation
-  # ---------------------------------------------------------------------------
-
-  @spec interpolate_url(String.t(), any(), map()) :: String.t()
-  defp interpolate_url(template, input, state) when is_binary(template) do
-    Regex.replace(~r/\{\{(\w+)\.(\w+)\}\}/, template, fn _, scope, key ->
-      resolve_placeholder(scope, key, input, state) |> URI.encode_www_form()
-    end)
-  end
-
-  @spec interpolate(String.t(), any(), map()) :: String.t()
-  defp interpolate(template, input, state) when is_binary(template) do
-    Regex.replace(~r/\{\{(\w+)\.(\w+)\}\}/, template, fn _, scope, key ->
-      resolve_placeholder(scope, key, input, state)
-    end)
-  end
-
-  @spec interpolate_map(map(), any(), map()) :: map()
-  defp interpolate_map(headers, input, state) when is_map(headers) do
-    Map.new(headers, fn {k, v} -> {k, interpolate(v, input, state)} end)
-  end
-
-  @spec resolve_placeholder(String.t(), String.t(), any(), map()) :: String.t()
-  defp resolve_placeholder("state", key, _input, state) when is_map(state) do
-    state |> Map.get(key, "") |> to_string()
-  end
-
-  defp resolve_placeholder("input", key, input, _state) when is_map(input) do
-    input |> Map.get(key, "") |> to_string()
-  end
-
-  defp resolve_placeholder(_scope, _key, _input, _state), do: ""
 
   # ---------------------------------------------------------------------------
   # Private — auth

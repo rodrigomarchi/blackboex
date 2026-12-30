@@ -122,6 +122,8 @@ defmodule BlackboexWeb.ShowcaseLive do
       {"period-selector", "Period Selector", :shared, Sections.PeriodSelector},
       {"drawer", "Drawer", :shared, Sections.Drawer},
       {"choice-tiles", "Choice Tiles", :shared, Sections.ChoiceTiles},
+      {"permission-list", "Permission List", :shared, Sections.PermissionList},
+      {"data-view", "Data View", :shared, Sections.DataView},
       {"toggle-grid", "Toggle Grid", :shared, Sections.ToggleGrid},
       {"form-section", "Form Section", :shared, Sections.FormSection},
       {"hint", "Hint", :shared, Sections.Hint},

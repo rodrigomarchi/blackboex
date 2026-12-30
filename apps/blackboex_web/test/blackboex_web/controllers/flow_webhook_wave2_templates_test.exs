@@ -1,8 +1,7 @@
 defmodule BlackboexWeb.FlowWebhookWave2TemplatesTest do
   @moduledoc """
-  E2E webhook tests for the 8 Wave 2 flow templates:
+  E2E webhook tests for the 7 Wave 2 flow templates:
 
-    * llm_router
     * approval_with_timeout
     * saga_compensation
     * notification_fanout
@@ -16,92 +15,6 @@ defmodule BlackboexWeb.FlowWebhookWave2TemplatesTest do
   use Oban.Testing, repo: Blackboex.Repo
 
   alias Blackboex.FlowExecutions
-
-  # ── LLM Router ──────────────────────────────────────────────
-
-  describe "POST /webhooks/flows/:org_id/:project_id/:flow_slug — llm_router" do
-    setup do
-      %{flow: active_flow_fixture("llm_router")}
-    end
-
-    test "high budget + analysis → high tier model", %{flow: flow} do
-      conn =
-        webhook_post(build_conn(), flow, %{
-          "prompt" => "Analyze this quarterly report for key insights",
-          "task_type" => "analysis",
-          "budget_tier" => "high"
-        })
-
-      resp = json_response(conn, 200)
-      output = resp["output"]
-      assert output["model_tier"] == "high"
-      assert String.contains?(output["model_selected"], "opus")
-      assert output["response"] != nil
-      assert output["tokens_estimated"] > 0
-    end
-
-    test "standard generation → standard tier", %{flow: flow} do
-      conn =
-        webhook_post(build_conn(), flow, %{
-          "prompt" => "Write a product description for a coffee mug",
-          "task_type" => "generation",
-          "budget_tier" => "standard"
-        })
-
-      resp = json_response(conn, 200)
-      output = resp["output"]
-      assert output["model_tier"] == "standard"
-      assert String.contains?(output["model_selected"], "sonnet")
-    end
-
-    test "low budget + classification → low tier", %{flow: flow} do
-      conn =
-        webhook_post(build_conn(), flow, %{
-          "prompt" => "Is this a complaint or a compliment?",
-          "task_type" => "classification",
-          "budget_tier" => "low"
-        })
-
-      resp = json_response(conn, 200)
-      output = resp["output"]
-      assert output["model_tier"] == "low"
-      assert String.contains?(output["model_selected"], "haiku")
-    end
-
-    test "no budget_tier defaults to standard", %{flow: flow} do
-      conn =
-        webhook_post(build_conn(), flow, %{
-          "prompt" => "Summarize this article",
-          "task_type" => "summarization"
-        })
-
-      resp = json_response(conn, 200)
-      assert resp["output"]["model_tier"] == "standard"
-    end
-
-    test "debug node stores routing info in shared_state", %{flow: flow} do
-      conn =
-        webhook_post(build_conn(), flow, %{
-          "prompt" => "test prompt",
-          "task_type" => "generation"
-        })
-
-      resp = json_response(conn, 200)
-      exec = FlowExecutions.get_execution(resp["execution_id"])
-      assert exec.shared_state["debug_routing"] != nil
-    end
-
-    test "missing prompt → 422 schema validation", %{flow: flow} do
-      conn =
-        webhook_post(build_conn(), flow, %{
-          "task_type" => "generation"
-        })
-
-      resp = json_response(conn, 422)
-      assert resp["error"] =~ "Payload validation failed"
-      assert resp["error"] =~ "prompt"
-    end
-  end
 
   # ── Approval With Timeout ────────────────────────────────────
 

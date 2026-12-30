@@ -5,7 +5,7 @@ defmodule Blackboex.Samples.Manifest do
 
   alias Blackboex.Samples.{Api, Flow, Page, Playground}
 
-  @version "2026-12-29.1"
+  @version "2026-12-29.2"
 
   @type kind :: :api | :flow | :page | :playground
   @type sample :: map()

@@ -31,7 +31,6 @@ defmodule E2E.Phase.StressSuite do
     {E2E.Phase.CustomerOnboarding, "customer_onboarding", "CustomerOnboarding"},
     {E2E.Phase.WebhookIdempotent, "webhook_idempotent", "WebhookIdempotent"},
     {E2E.Phase.AbandonedCartRecovery, "abandoned_cart_recovery", "AbandonedCartRecovery"},
-    {E2E.Phase.LlmRouter, "llm_router", "LlmRouter"},
     {E2E.Phase.ApprovalWithTimeout, "approval_with_timeout", "ApprovalWithTimeout"},
     {E2E.Phase.SagaCompensation, "saga_compensation", "SagaCompensation"},
     {E2E.Phase.NotificationFanout, "notification_fanout", "NotificationFanout"},

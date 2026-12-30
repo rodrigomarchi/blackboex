@@ -80,7 +80,7 @@ defmodule Blackboex.FlowExecutor.Runner do
 
   defp restore_node(%{status: "failed"} = saved, run), do: %{run | error: saved.error}
 
-  # A sub-flow node runs again, to see if the flow it started ended
+  # Other nodes run again, to see if the decision or the flow they wait for is there
   defp restore_node(%{status: "halted", node_type: "webhook_wait"} = saved, run),
     do: %{run | waiting: [saved.node_id | run.waiting]}
 
@@ -122,7 +122,7 @@ defmodule Blackboex.FlowExecutor.Runner do
     node = run.nodes[id]
     saved = FlowExecutions.start_node_execution(run.context.execution_id, id, node.type)
     arguments = arguments(run, id)
-    context = Map.put(run.context, :node_id, id)
+    context = Map.merge(run.context, %{node_id: id, node_execution_id: saved.id})
     task = async(run, fn -> NodeRunner.run(node, arguments, context) end)
     put_in(run.running[task.ref], saved)
   end
@@ -170,7 +170,7 @@ defmodule Blackboex.FlowExecutor.Runner do
 
   defp save(run, saved, {:wait, wait}) do
     %{state: state} = arguments(run, saved.node_id)
-    {:ok, _saved} = FlowExecutions.halt_node_execution(saved, wait.event_type, state)
+    {:ok, _saved} = FlowExecutions.halt_node_execution(saved, wait, state)
 
     if timeout_ms = wait[:timeout_ms],
       do: FlowExecutionWorker.schedule_timeout(saved, timeout_ms)

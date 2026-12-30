@@ -5,7 +5,7 @@ defmodule Blackboex.Workers.FlowExecutionWorker do
   - with an `execution_id`: runs that execution
   - with a `timed_out_node` too: the event did not arrive in time, so the flow continues
   - with no args, each minute: continues the executions that a deploy or a crash interrupted,
-    and starts the flows whose scheduled time arrived
+    closes the approvals whose time ended, and starts the flows whose scheduled time arrived
   """
 
   # A job that runs does not count: after a crash it stays in this state for an hour
@@ -14,6 +14,7 @@ defmodule Blackboex.Workers.FlowExecutionWorker do
     max_attempts: 3,
     unique: [period: :infinity, states: [:available, :scheduled, :retryable]]
 
+  alias Blackboex.Approvals
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutions.NodeExecution
   alias Blackboex.FlowExecutor
@@ -42,6 +43,7 @@ defmodule Blackboex.Workers.FlowExecutionWorker do
 
   def perform(%Oban.Job{args: args}) when args == %{} do
     :ok = FlowExecutor.recover_interrupted()
+    :ok = Approvals.expire_due()
     FlowSchedules.run_due()
   end
 

@@ -51,7 +51,7 @@ defmodule BlackboexWeb.FlowWebhookResumeTest do
 
     test "does not take the event of an execution of another flow", %{flow: flow} do
       %{"execution_id" => id, "resume_url" => url} = start(flow, %{"id" => 7})
-      other = start(active_flow_fixture("approval_workflow"), approval())
+      other = start(active_flow_fixture("escalation_approval"), approval())
       foreign = String.replace(other["resume_url"], other["execution_id"], id)
 
       assert foreign |> resume(%{}) |> json_response(404)
@@ -59,14 +59,29 @@ defmodule BlackboexWeb.FlowWebhookResumeTest do
     end
   end
 
-  defp approval, do: %{"request" => "Laptop", "amount" => 500, "auto_approve_below" => 100}
+  defp approval,
+    do: %{
+      "request" => "Laptop",
+      "amount" => 500,
+      "auto_approve_below" => 100,
+      "requester" => "Bob"
+    }
 
-  test "the approval template ends with the decision of the reviewer" do
-    %{"resume_url" => url} = start(active_flow_fixture("approval_workflow"), approval())
+  test "the escalation template ends with the decision of the other system" do
+    %{"resume_url" => url} = start(active_flow_fixture("escalation_approval"), approval())
 
     assert %{"output" => %{"decision" => "rejected", "approved_by" => "bia"}} =
              url
              |> resume(%{"decision" => "rejected", "approved_by" => "bia"})
              |> json_response(200)
+  end
+
+  test "a flow that waits for a person has no URL to continue it" do
+    answer = start(active_flow_fixture("approval_workflow"), approval())
+    assert %{"status" => "halted", "status_url" => url} = answer
+    refute Map.has_key?(answer, "resume_url")
+
+    assert url |> Kernel.<>("/resume/approval") |> resume(%{}) |> json_response(404)
+    assert %{"data" => %{"status" => "halted"}} = build_conn() |> get(url) |> json_response(200)
   end
 end

@@ -72,6 +72,7 @@ defmodule BlackboexWeb.Hooks.AuthorizeEvents do
         @chat_events ++ ~w(save_definition execute_test_run set_error_flow),
         :flow_update
       ),
+    BlackboexWeb.ApprovalLive.Index => %{"decide" => :flow_update},
     BlackboexWeb.ScheduleLive.Index => Map.from_keys(~w(toggle run_now delete), :flow_update),
     BlackboexWeb.ScheduleLive.Edit => %{"save" => :flow_update}
   }

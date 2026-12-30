@@ -9,6 +9,7 @@ defmodule Blackboex.FlowExecutions do
   alias Blackboex.FlowExecutions.FlowExecutionQueries
   alias Blackboex.FlowExecutions.Lifecycle
   alias Blackboex.FlowExecutions.NodeExecution
+  alias Blackboex.FlowExecutions.NodeSteps
   alias Blackboex.Repo
 
   # ── FlowExecution ─────────────────────────────────────────
@@ -40,6 +41,7 @@ defmodule Blackboex.FlowExecutions do
   defdelegate depth(execution), to: Lifecycle
   defdelegate halt(id, node_ids), to: Lifecycle
   defdelegate resume(id, match, payload), to: Lifecycle
+  defdelegate answer_wait(id, fun), to: Lifecycle
   defdelegate finish(id, fun), to: Lifecycle
   defdelegate cancel(id, reason), to: Lifecycle
   defdelegate cancel_children(id, reason), to: Lifecycle
@@ -117,6 +119,12 @@ defmodule Blackboex.FlowExecutions do
     :ok
   end
 
+  # ── NodeStep ──────────────────────────────────────────────
+
+  defdelegate list_steps(node_execution_id), to: NodeSteps, as: :list
+  defdelegate add_steps(node_execution_id, steps), to: NodeSteps, as: :add
+  defdelegate update_step(step, attrs), to: NodeSteps, as: :update
+
   # ── NodeExecution ─────────────────────────────────────────
 
   @doc "Records that a node is running. A node that was interrupted starts again."
@@ -162,14 +170,15 @@ defmodule Blackboex.FlowExecutions do
     :ok
   end
 
-  @doc "Records that a node waits for an event. `state` is kept for when it arrives."
-  @spec halt_node_execution(NodeExecution.t(), String.t() | nil, map()) ::
+  @doc "Records what a node waits for. `state` is kept for when it arrives."
+  @spec halt_node_execution(NodeExecution.t(), map(), map()) ::
           {:ok, NodeExecution.t()} | {:error, Ecto.Changeset.t()}
-  def halt_node_execution(%NodeExecution{} = node_exec, event_type, state) do
+  def halt_node_execution(%NodeExecution{} = node_exec, wait, state) do
     node_exec
     |> NodeExecution.changeset(%{
       status: "halted",
-      wait_event_type: event_type,
+      wait_event_type: wait[:event_type],
+      waits_on: wait[:waits_on] || [],
       output: %{"state" => state}
     })
     |> Repo.update()

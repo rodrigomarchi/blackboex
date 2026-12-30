@@ -2,7 +2,7 @@ defmodule Blackboex.FlowAgent.Prompts do
   @moduledoc """
   System and user prompts for the FlowAgent. Teaches the LLM the canonical
   `BlackboexFlow` JSON schema, lists every node type with its `data` fields,
-  and injects three real templates as few-shot examples.
+  and injects four real templates as few-shot examples.
 
   Output contract enforced by `DefinitionParser`:
 
@@ -28,7 +28,8 @@ defmodule Blackboex.FlowAgent.Prompts do
   - Exactly ONE "start" node; at least one "end" node
   - No cycles; no fan-in (each target port receives at most 1 edge)
   - No self-loops; no duplicate edges (same source_port to target_port pair)
-  - source_port must respect fixed outputs for the type (condition is dynamic; others are fixed at 1)
+  - source_port must respect fixed outputs for the type (condition is dynamic, approval has 2, end and fail have 0,
+  the others have 1)
   """
 
   @node_catalog """
@@ -57,6 +58,21 @@ defmodule Blackboex.FlowAgent.Prompts do
 
   - webhook_wait: event_type (string), timeout_ms. The next node gets the webhook payload
     as input, or %{"timed_out" => true} if it does not arrive in time. State is kept.
+
+  - ai: asks a model. instructions (string, required; accepts {{input.X}} and {{state.X}}; the
+    model also receives the input), answer_format ("text"|"fields"), answer_fields (schema
+    list, required with "fields"; use constraints {"enum": [...]} to choose between options),
+    state_key (string), max_turns (int), tools [{type: "api"|"flow", id: UUID, approval:
+    boolean}]. The answer is the output (a string, or an object with the fields) and
+    state[state_key]. Never invent the id of a tool: without one, leave tools empty and say in
+    the summary that the user chooses them in the Tools tab.
+    To read, classify, extract, write or decide with language, use this node, not http_request.
+
+  - approval: a person of the team decides on the Approvals page. title and message (strings,
+    accept {{input.X}} and {{state.X}}), expires_in_hours (int, optional). The input goes on
+    unchanged by output 0 when approved, and by output 1 when rejected or expired. The decision
+    is in state["approval"]: status, note, decided_by. To wait for another system, use
+    webhook_wait.
 
   - sub_flow: flow_id (UUID of another active flow), input_mapping {...},
     timeout_ms (optional).

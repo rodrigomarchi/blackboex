@@ -42,10 +42,13 @@ defmodule BlackboexWeb.FlowWebhookController do
          flow,
          {:ok, %{halted: true, execution_id: id, event_type: event_type}}
        ) do
-    resume_url =
-      "#{execution_status_url(flow, id)}/resume/#{encode_path_segment(event_type || "")}"
+    status_url = execution_status_url(flow, id)
+    answer = %{status: "halted", execution_id: id, status_url: status_url}
 
-    json(conn, %{status: "halted", execution_id: id, resume_url: resume_url})
+    # Without an event, the flow waits for a person: only an approval continues it
+    if event_type,
+      do: json(conn, Map.put(answer, :resume_url, "#{status_url}/resume/#{encode(event_type)}")),
+      else: json(conn, answer)
   end
 
   defp render_outcome(conn, flow, {:ok, %{running: true, execution_id: id}}) do
@@ -126,7 +129,5 @@ defmodule BlackboexWeb.FlowWebhookController do
     "/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}/executions/#{execution_id}"
   end
 
-  defp encode_path_segment(segment) do
-    URI.encode(segment, &URI.char_unreserved?/1)
-  end
+  defp encode(segment), do: URI.encode(segment, &URI.char_unreserved?/1)
 end

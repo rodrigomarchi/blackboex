@@ -52,3 +52,10 @@ export async function addDebugAndFailNodes(editor: FlowEditorPage) {
   await editor.selectCanvasNode('fail', 'Fail');
   await editor.setCodeProperty('message', '"Palette validation failure"');
 }
+
+export async function addAiAndApprovalNodes(editor: FlowEditorPage) {
+  await editor.addNodeFromPalette('ai', { x: 180, y: 260 });
+  await editor.addNodeFromPalette('approval', { x: 420, y: 260 });
+  await editor.selectCanvasNode('ai');
+  await editor.setTextProperty('instructions', 'Greet the person');
+}

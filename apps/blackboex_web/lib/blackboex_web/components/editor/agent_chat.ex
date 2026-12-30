@@ -56,7 +56,7 @@ defmodule BlackboexWeb.Components.Editor.AgentChat do
       icon: "hero-sparkles",
       timeline_id: "flow-chat-timeline",
       empty_description:
-        "Ask the agent to create or edit the flow: \"approval flow with webhook_wait\", \"add an http_request\", \"connect the condition to the end node\"...",
+        "Ask the agent to create or edit the flow: \"classify each message with AI and ask me before replying\", \"add an http_request\", \"connect the condition to the end node\"...",
       input_placeholder:
         "Ask: generate an approval flow, add a delay, connect it to the webhook..."
     },

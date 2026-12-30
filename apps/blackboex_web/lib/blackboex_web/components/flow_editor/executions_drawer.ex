@@ -8,6 +8,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
   use BlackboexWeb, :html
 
   import BlackboexWeb.Components.Badge
+  import BlackboexWeb.Components.FlowEditor.AiSteps
   import BlackboexWeb.Components.Shared.CodeEditorField
   import BlackboexWeb.Components.Shared.Drawer
   import BlackboexWeb.Components.StatusHelpers
@@ -19,6 +20,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
   attr :expanded_exec_node, :string, default: nil
   attr :expanded, :boolean, default: false
   attr :node_names, :map, default: %{}
+  attr :project_path, :string, required: true
 
   @spec executions_drawer(map()) :: Phoenix.LiveView.Rendered.t()
   def executions_drawer(%{show: false} = assigns) do
@@ -49,6 +51,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
           execution={@selected_execution}
           expanded_node={@expanded_exec_node}
           node_names={@node_names}
+          project_path={@project_path}
         />
       <% else %>
         <.execution_list executions={@executions} />
@@ -122,8 +125,11 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
   attr :execution, :map, required: true
   attr :expanded_node, :string, default: nil
   attr :node_names, :map, default: %{}
+  attr :project_path, :string, required: true
 
   defp execution_detail(assigns) do
+    assigns = assign(assigns, :asks, Enum.count(asks(assigns.execution)))
+
     ~H"""
     <div class="p-3 space-y-3">
       <%!-- Status summary --%>
@@ -143,6 +149,17 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
           {format_time(@execution.inserted_at)}
         </span>
       </div>
+
+      <.link
+        :if={@asks > 0}
+        navigate={"#{@project_path}/approvals"}
+        data-role="execution-asks"
+        class="flex items-center gap-2 rounded-lg border border-accent-sky/40 bg-accent-sky/10 px-3 py-2 text-xs font-medium hover:bg-accent-sky/15"
+      >
+        <.icon name="hero-hand-raised-mini" class="size-4 text-accent-sky" />
+        <span class="flex-1">Waits for a person to decide</span>
+        <.icon name="hero-arrow-right-mini" class="size-4 text-accent-sky" />
+      </.link>
 
       <div :if={@execution.error} data-testid="flow-execution-error">
         <div class="flex items-center gap-1 mb-1.5">
@@ -238,6 +255,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
               >
                 {ne.error}
               </div>
+              <.ai_steps :if={ne.steps != []} steps={ne.steps} />
               <div :if={ne.output} class="space-y-1">
                 <div class="flex items-center gap-1">
                   <.icon name="hero-arrow-up-on-square-mini" class="size-2.5 text-accent-emerald" />
@@ -261,4 +279,11 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
     </div>
     """
   end
+
+  defp asks(execution),
+    do:
+      Enum.flat_map(
+        execution.node_executions,
+        &Enum.filter(&1.approvals, fn a -> a.status == "pending" end)
+      )
 end

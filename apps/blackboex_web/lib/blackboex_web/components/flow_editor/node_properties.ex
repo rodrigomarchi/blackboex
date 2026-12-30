@@ -9,7 +9,11 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
 
   use BlackboexWeb, :html
 
+  import BlackboexWeb.Components.Shared.ChoiceTiles
+  import BlackboexWeb.Components.Shared.Hint
   import BlackboexWeb.Components.Shared.InlineCode
+  import BlackboexWeb.Components.Shared.LlmNotConfiguredBanner
+  import BlackboexWeb.Components.Shared.PermissionList
   import BlackboexWeb.Components.Shared.UnderlineTabs
   import BlackboexWeb.Components.UI.FieldLabel
   import BlackboexWeb.Components.UI.InlineInput
@@ -27,6 +31,8 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
   attr :state_variables, :list, default: []
   attr :org_flows, :list, default: []
   attr :sub_flow_schema, :list, default: []
+  attr :tools, :list, default: [], doc: "APIs and flows that an AI node can use"
+  attr :integrations_url, :string, default: nil, doc: "set when the project has no AI integration"
 
   @spec node_properties(map()) :: Phoenix.LiveView.Rendered.t()
   def node_properties(%{type: "start"} = assigns) do
@@ -668,6 +674,164 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
     """
   end
 
+  def node_properties(%{type: "ai"} = assigns) do
+    ~H"""
+    <div class="space-y-4">
+      <.llm_not_configured_banner :if={@integrations_url} project_url={@integrations_url} />
+      <.properties_tabs
+        tabs={[
+          {"Task", "settings"},
+          {tools_label(@data["tools"]), "tools"},
+          {"Answer", "answer"},
+          {"Advanced", "advanced"}
+        ]}
+        active={@tab}
+      />
+
+      <div :if={@tab == "settings"} class="space-y-4">
+        <.prop_field
+          label="Node Name"
+          field="name"
+          value={@data["name"] || "AI"}
+          icon="hero-tag"
+          icon_color="text-accent-violet"
+        />
+        <.prop_field
+          label="Instructions"
+          field="instructions"
+          value={@data["instructions"] || ""}
+          placeholder="Read the message of the customer and write a short, kind reply."
+          type="textarea"
+          rows="10"
+          icon="hero-sparkles"
+          icon_color="text-accent-purple"
+        />
+        <.hint icon="hero-arrow-down-on-square-mini">
+          The model also receives the output of the previous step. To point at one value, write
+          <.inline_code>{"{{input.name}}"}</.inline_code>
+          or <.inline_code>{"{{state.name}}"}</.inline_code>.
+        </.hint>
+      </div>
+
+      <div :if={@tab == "tools"} class="space-y-3">
+        <p class="text-muted-caption">
+          What the model can use to do the task. It decides when, and with which values.
+        </p>
+        <.permission_list
+          items={tool_items(@tools, @data["tools"])}
+          event="toggle_tool"
+          option_event="toggle_tool_approval"
+          option_label="Ask a person first"
+        >
+          <:empty>
+            This project has no other flow and no compiled API yet.
+          </:empty>
+        </.permission_list>
+      </div>
+
+      <div :if={@tab == "answer"} class="space-y-4">
+        <.choice_tiles
+          options={[
+            {"text", "Text", "hero-bars-3-bottom-left"},
+            {"fields", "Fields", "hero-table-cells"}
+          ]}
+          selected={@data["answer_format"] || "text"}
+          event="update_node_data"
+          field="answer_format"
+          label="Format of the answer"
+          cols="2"
+        />
+        <p :if={@data["answer_format"] != "fields"} class="text-muted-caption">
+          The next step receives the text that the model writes.
+        </p>
+        <div :if={@data["answer_format"] == "fields"} class="space-y-3">
+          <p class="text-muted-caption">
+            The next step receives an object with these fields. To choose between options, use a
+            string with a list of values.
+          </p>
+          <.schema_builder
+            schema_id="answer_fields"
+            fields={@data["answer_fields"] || []}
+            label="Answer Fields"
+          />
+        </div>
+      </div>
+
+      <div :if={@tab == "advanced"} class="space-y-4">
+        <.prop_field
+          label="State Key"
+          field="state_key"
+          value={@data["state_key"] || "ai"}
+          placeholder="ai"
+          icon="hero-key"
+          icon_color="text-accent-emerald"
+        />
+        <.prop_field
+          label="Maximum Turns"
+          field="max_turns"
+          value={@data["max_turns"] || "10"}
+          type="number"
+          icon="hero-arrow-path"
+          icon_color="text-accent-cyan"
+        />
+        <.hint>Each turn is one call to the model. The flow fails when it needs more.</.hint>
+        <.skip_condition_fields node_id={@node_id} skip_condition={@data["skip_condition"] || ""} />
+      </div>
+    </div>
+    """
+  end
+
+  def node_properties(%{type: "approval"} = assigns) do
+    ~H"""
+    <div class="space-y-4">
+      <.prop_field
+        label="Node Name"
+        field="name"
+        value={@data["name"] || "Approval"}
+        icon="hero-tag"
+        icon_color="text-accent-violet"
+      />
+      <.prop_field
+        label="Question"
+        field="title"
+        value={@data["title"] || ""}
+        placeholder="Refund {{input.customer}}?"
+        icon="hero-hand-raised"
+        icon_color="text-accent-sky"
+      />
+      <.prop_field
+        label="Details"
+        field="message"
+        value={@data["message"] || ""}
+        placeholder="What the person needs to know to decide"
+        type="textarea"
+        rows="4"
+        icon="hero-chat-bubble-bottom-center-text"
+        icon_color="text-accent-blue"
+      />
+      <.hint icon="hero-inbox-arrow-down-mini">
+        It appears in Approvals, with the data of the previous step. Texts can have
+        <.inline_code>{"{{input.name}}"}</.inline_code>
+        and <.inline_code>{"{{state.name}}"}</.inline_code>.
+      </.hint>
+      <.prop_field
+        label="Expires After (hours)"
+        field="expires_in_hours"
+        value={@data["expires_in_hours"] || ""}
+        placeholder="Never"
+        type="number"
+        icon="hero-clock"
+        icon_color="text-accent-orange"
+      />
+      <.hint>
+        The input goes on by <strong>Approved</strong>, or by <strong>Rejected</strong> when the
+        person refuses or the time ends. The decision is in <.inline_code>state["approval"]</.inline_code>.
+      </.hint>
+      <.skip_condition_fields node_id={@node_id} skip_condition={@data["skip_condition"] || ""} />
+    </div>
+    """
+  end
+
   def node_properties(%{type: "fail"} = assigns) do
     ~H"""
     <div class="space-y-4">
@@ -773,6 +937,37 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
     """
   end
 
+  defp tools_label(tools) when tools in [nil, []], do: "Tools"
+  defp tools_label(tools), do: "Tools (#{length(tools)})"
+
+  @tool_types %{
+    "api" => {"hero-bolt", "accent-amber"},
+    "flow" => {"hero-arrow-path-rounded-square", "accent-violet"}
+  }
+
+  # The tools that the node has but no longer exist stay in the list, so they can be removed
+  defp tool_items(available, chosen) do
+    chosen = Map.new(chosen || [], &{{&1["type"], &1["id"]}, &1})
+    known = MapSet.new(available, &{&1.type, &1.id})
+
+    missing =
+      for {{type, id} = key, _tool} <- chosen, key not in known do
+        %{type: type, id: id, name: "No longer exists", description: "Remove it from this node"}
+      end
+
+    for item <- missing ++ available do
+      {icon, color} = Map.fetch!(@tool_types, item.type)
+      tool = chosen[{item.type, item.id}]
+
+      Map.merge(item, %{
+        icon: icon,
+        color: color,
+        checked: tool != nil,
+        option: tool != nil and tool["approval"] == true
+      })
+    end
+  end
+
   # ── Private helper components ─────────────────────────────────────────────
 
   attr :node_id, :string, required: true
@@ -850,6 +1045,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
   attr :value, :string, default: ""
   attr :placeholder, :string, default: ""
   attr :type, :string, default: "text"
+  attr :rows, :string, default: "3", doc: "of a textarea"
   attr :icon, :string, default: nil
   attr :icon_color, :string, default: "text-accent-blue"
 
@@ -861,7 +1057,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
       <.inline_textarea
         name={@field}
         value={@value}
-        rows="3"
+        rows={@rows}
         placeholder={@placeholder}
         data-testid={"flow-prop-#{@field}"}
         phx-blur="update_node_data"

@@ -93,6 +93,9 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | Conditions on columns, one in each line | `<.filter_rows>` | `tables/filter_rows.ex` |
 | Columns of a table inside its form | `<.column_editor>` | `tables/column_editor.ex` |
 | Panels beside the rows: a row, a CSV file, how to use the table | `<.row_drawer>`, `<.import_drawer>`, `<.use_drawer>` | `tables/table_drawers.ex` |
+| A document of a collection: its row, picture and state, and what a search found | `<.document_row>`, `<.document_picture>`, `<.document_status>`, `<.hit_card>` | `knowledge/documents.ex` |
+| Panels beside the documents: add, one document, how to use them | `<.add_drawer>`, `<.document_drawer>`, `<.use_drawer>` | `knowledge/knowledge_drawers.ex` |
+| One way to use something, with its picture | `<.how_to>` | `shared/how_to.ex` |
 | Segmented mode toggle | `<.mode_toggle>` | `shared/mode_toggle.ex` |
 | Page content wrapper | `<.page>` / `<.page_section>` | `shared/page.ex` |
 | Flat internal panel | `<.panel>` | `shared/panel.ex` |
@@ -1127,7 +1130,7 @@ Attrs (`*` required): `colors*`, `selected*`, `event*`, `field`, `label`.
 |---|---|---|
 | `<.public_frame>`, `<.sheet>`, `<.notice>`, `<.made_with>` | `PublicFrame` | The look of every page for people outside: its color, the sheet with a title, and a message in the place of the content |
 | `<.closed_door>` | `PublicFrame` | The whole page for who cannot come in (`state`: `:missing`, `:log_in`, `:forbidden`) |
-| `<.chat_view>` | `ChatView` | A chat as the person sees it: the public page and the preview (`preview`). It fills the height of its parent |
+| `<.chat_view>` | `ChatView` | A chat as the person sees it: the public page and the preview (`preview`). It fills the height of its parent. An answer with `sources` has its documents below it |
 | `<.chat_turns>` | `ChatView` | Only the messages and the answers. `:after_turn` adds more about each one, for the project |
 | `<.result_view>` | `ResultView` | What a flow gave: a text to read, or data |
 | `<.form_view>` | `FormView` | A form as the person who answers sees it: the public page and the preview (`preview`) |
@@ -1136,6 +1139,19 @@ Attrs (`*` required): `colors*`, `selected*`, `event*`, `field`, `label`.
 | `<.page_picture>` | `PagePicture` | A small drawing of a form or a chat, for its card |
 | `<.use_stats>`, `<.no_uses>`, `<.flow_status>` | `Uses` | How much a page is used, what to do when nobody did, and what the flow did with one use |
 | `<.interface_card>`, `<.interface_status>`, `<.access_label>` | `InterfaceCard` | A published page in a list: a picture, its flow, who opens it and how much it is used |
+
+#### `<.how_to>`
+
+Module: `BlackboexWeb.Components.Shared.HowTo`
+
+One way to use something: in a flow, with an agent, in a chat. Put several in a drawer, with the same `icon` as the screen of each one.
+Attrs (`*` required, `:` slot): `icon*`, `color*` (of `icon_badge`), `title*`, `:inner_block*`.
+
+```heex
+<.how_to icon="hero-arrow-path" color="violet" title="In a flow">
+  Add the step Documents and choose this collection.
+</.how_to>
+```
 
 #### `<.outcome>`
 

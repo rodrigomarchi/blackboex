@@ -12,9 +12,11 @@ defmodule BlackboexWeb.FileUploads do
   alias Blackboex.Files.ContentType
   alias Blackboex.Files.StoredFile
   alias Blackboex.Files.Upload
+  alias Blackboex.Policy
   alias BlackboexWeb.UploadToProject
   alias Phoenix.LiveView.Socket
   alias Phoenix.LiveView.UploadConfig
+  alias Phoenix.LiveView.UploadEntry
 
   @type name :: atom() | String.t()
 
@@ -100,6 +102,29 @@ defmodule BlackboexWeb.FileUploads do
   def store_fields(%{assigns: %{current_scope: scope}}, uploads, then \\ &{:ok, &1}) do
     attrs = %{source: "person", created_by_id: scope.user.id}
     Files.store_all(scope.project.id, uploads, attrs, then)
+  end
+
+  @doc """
+  One file that arrived, for `:progress` in `allow/4`, when the page saves it at once. An upload is
+  not an event, so the policy is checked here. The error is for people.
+  """
+  @spec take(Socket.t(), UploadEntry.t(), atom(), (Upload.t() -> {:ok, term()} | {:error, term()})) ::
+          :ok | {:error, String.t()}
+  def take(%{assigns: %{current_scope: scope}} = socket, entry, action, save) do
+    result =
+      consume_uploaded_entry(socket, entry, fn %{content: content} ->
+        {:ok,
+         with(
+           :ok <- Policy.authorize_and_track(action, scope, scope.organization),
+           do: save.(%Upload{name: entry.client_name, content: content})
+         )}
+      end)
+
+    case result do
+      {:ok, _saved} -> :ok
+      {:error, problem} when is_binary(problem) -> {:error, "#{entry.client_name} #{problem}."}
+      {:error, _forbidden} -> {:error, "Not authorized."}
+    end
   end
 
   @spec clear(Socket.t(), name()) :: Socket.t()

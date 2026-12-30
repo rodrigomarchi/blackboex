@@ -40,8 +40,7 @@ defmodule BlackboexWeb.InterfaceLive.Edit do
          page_title: interface.title,
          flow_path: project_path(scope, "/flows/#{interface.flow.id}/edit"),
          tabs: tabs(socket.assigns.base, interface, uses(interface)),
-         tables: Interfaces.tables(interface),
-         tables_path: project_path(scope, "/tables"),
+         data: data(interface, scope),
          missing_ai: Interfaces.missing_ai?(interface),
          integrations_path: project_path(scope, "/integrations"),
          saved: interface,
@@ -197,20 +196,20 @@ defmodule BlackboexWeb.InterfaceLive.Edit do
             />
 
             <.form_section
-              :if={@tables != []}
+              :if={@data != []}
               title="Data"
-              icon="hero-table-cells"
+              icon="hero-circle-stack"
               icon_class="text-accent-teal"
             >
               <div class="space-y-3">
                 <.link_tile
-                  :for={{table, rows} <- @tables}
-                  navigate={"#{@tables_path}/#{table.id}"}
-                  title={table.name}
-                  description={if rows == 1, do: "1 row", else: "#{rows} rows"}
-                  data-role="interface-table"
+                  :for={item <- @data}
+                  navigate={item.path}
+                  title={item.name}
+                  description={item.description}
+                  data-role="interface-data"
                 >
-                  <:media><.icon_badge icon="hero-table-cells" color="accent-teal" /></:media>
+                  <:media><.icon_badge icon={item.icon} color={item.color} /></:media>
                 </.link_tile>
                 <.hint>Its flow uses this data. Open it to see or change what is there.</.hint>
               </div>
@@ -308,6 +307,31 @@ defmodule BlackboexWeb.InterfaceLive.Edit do
   defp uses(form), do: Interfaces.use_counts([form], 1)[form.id].total
 
   # The preview shows where people choose the files
+  # What its flow reads or changes, to open it from here
+  defp data(interface, scope) do
+    tables =
+      for {table, rows} <- Interfaces.tables(interface),
+          do: %{
+            name: table.name,
+            path: project_path(scope, "/tables/#{table.id}"),
+            description: if(rows == 1, do: "1 row", else: "#{rows} rows"),
+            icon: "hero-table-cells",
+            color: "accent-teal"
+          }
+
+    collections =
+      for {collection, count} <- Interfaces.collections(interface),
+          do: %{
+            name: collection.name,
+            path: project_path(scope, "/knowledge/#{collection.id}"),
+            description: if(count == 1, do: "1 document", else: "#{count} documents"),
+            icon: "hero-book-open",
+            color: "accent-amber"
+          }
+
+    tables ++ collections
+  end
+
   defp allow_files(socket, %{kind: "chat", flow: flow}),
     do: FileUploads.allow(socket, :files, flow.project_id)
 

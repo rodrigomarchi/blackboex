@@ -12,16 +12,17 @@ else
   {:ok, _pid} = Blackboex.Repo.start_link()
 end
 
-alias Blackboex.{Accounts, Organizations, Projects, Settings}
+alias Blackboex.{Accounts, Organizations, Projects, Repo, Settings}
 
 email = System.fetch_env!("E2E_USER_EMAIL")
 password = System.fetch_env!("E2E_USER_PASSWORD")
 org_name = System.fetch_env!("E2E_ORG_NAME")
 project_name = System.fetch_env!("E2E_PROJECT_NAME")
 
-unless Settings.setup_completed?() do
-  Settings.mark_setup_completed!()
-end
+# Other tests can seed at the same time
+now = DateTime.utc_now()
+setup = %{id: 1, setup_completed_at: now, inserted_at: now, updated_at: now}
+Repo.insert_all(Settings.InstanceSetting, [setup], on_conflict: :nothing)
 
 {:ok, user} = Accounts.register_user(%{email: email}, materialize: samples?)
 {:ok, {user, _expired_tokens}} = Accounts.update_user_password(user, %{password: password})

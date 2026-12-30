@@ -19,7 +19,7 @@ Free-form Markdown pages within projects for planning, documentation, and notes.
 | `get_page/2` | `(project_id, page_id)` | `Page.t() \| nil` | Fetch by project + id |
 | `get_for_org/2` | `(org_id, page_id)` | `Page.t() \| nil` | Org-scoped fetch by id; returns nil when not found or cross-org |
 | `get_page_by_slug/2` | `(project_id, slug)` | `Page.t() \| nil` | Fetch by project + slug |
-| `update_page/2` | `(page, attrs)` | `{:ok, Page.t()} \| {:error, ...}` | Update title, content, status; slug is immutable |
+| `update_page/2` | `(page, attrs)` | `{:ok, Page.t()} \| {:error, ...}` | Update title, content, status; slug is immutable. The collections of documents that have the page read it again |
 | `delete_page/1` | `(page)` | `{:ok, Page.t()} \| {:error, ...}` | Delete a page (children become root) |
 | `move_page/3` | `(page, new_parent_id, position)` | `{:ok, Page.t()} \| {:error, atom() \| Ecto.Changeset.t()}` | Move page in tree; validates depth ≤5, no circular refs |
 | `change_page/2` | `(page, attrs \\ %{})` | `Ecto.Changeset.t()` | Build changeset for form use |

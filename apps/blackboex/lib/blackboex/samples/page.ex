@@ -140,6 +140,15 @@ defmodule Blackboex.Samples.Page do
       screens: ["/files"]
     },
     %{
+      id: "knowledge",
+      title: "Knowledge",
+      description: "Answers that come from your documents, with their names",
+      icon: "hero-book-open",
+      color: "accent-amber",
+      category: "Build",
+      screens: ["/knowledge"]
+    },
+    %{
       id: "apis",
       title: "APIs",
       description: "Describe an endpoint, and the AI writes, tests and documents it",

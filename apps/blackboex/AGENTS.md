@@ -33,6 +33,7 @@ Each context has its own AGENTS.md — **read it before generating code in that 
 | **Approvals** | `Blackboex.Approvals` | Approval | `ApprovalQueries` |
 | **Tables** | `Blackboex.Tables` | DataTable, Column (embedded), Row | `TableQueries` |
 | **Files** | `Blackboex.Files` | StoredFile, FileUse | `FileQueries` |
+| **Knowledge** | `Blackboex.Knowledge` | Collection, Document, Piece | `KnowledgeQueries` |
 | **Interfaces** | `Blackboex.Interfaces` | Interface, FormField (embedded) | `InterfaceQueries` |
 | **FlowExecutor** | `Blackboex.FlowExecutor` | — | — |
 | **Eval** | `Blackboex.Eval` | — | — |

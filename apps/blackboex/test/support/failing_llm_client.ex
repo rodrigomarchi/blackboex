@@ -7,5 +7,8 @@ defmodule Blackboex.FailingLLMClient do
   def generate_text(_prompt, _opts), do: {:error, :timeout}
 
   @impl true
+  def embed(_texts, _opts), do: {:error, :timeout}
+
+  @impl true
   def stream_text(_prompt, _opts), do: {:error, :timeout}
 end

@@ -12,9 +12,13 @@ export type AiRequest = {
 
 /**
  * An OpenAI-compatible server, so the real client runs with no key and no network. `answer` gets
- * the request and returns the text of the model, or an object for a step that asks for fields.
+ * the request and returns the text of the model, or an object: the fields that a step asks for, or
+ * the arguments for its only tool. `meaning` gives the numbers of a text.
  */
-export async function startAiServer(answer: (request: AiRequest) => string | object) {
+export async function startAiServer(
+  answer: (request: AiRequest) => string | object,
+  meaning: (text: string) => number[] = () => [1],
+) {
   const requests: AiRequest[] = [];
 
   const server = createServer((request, response) => {
@@ -23,6 +27,18 @@ export async function startAiServer(answer: (request: AiRequest) => string | obj
     request.on('end', () => {
       const received = { path: request.url, headers: request.headers, body: JSON.parse(body) };
       requests.push(received);
+      if (request.url?.endsWith('/embeddings')) {
+        const texts = [received.body.input].flat() as string[];
+        const data = texts.map((text, index) => ({
+          object: 'embedding',
+          index,
+          embedding: meaning(text),
+        }));
+        const usage = { prompt_tokens: 3, total_tokens: 3 };
+        response.writeHead(200, { 'content-type': 'application/json' });
+        response.end(JSON.stringify({ object: 'list', data, model: 'local', usage }));
+        return;
+      }
       const given = answer(received);
       const content = typeof given === 'string' ? given : null;
       const usage = { prompt_tokens: 3, completion_tokens: 1, total_tokens: 4 };
@@ -58,7 +74,7 @@ export async function startAiServer(answer: (request: AiRequest) => string | obj
   return { requests, url: `http://127.0.0.1:${port}/v1`, close: () => server.close() };
 }
 
-// Fields come as a call of the only tool that the client sends
+// An object is a call of the only tool that the client sends
 function fieldsCall({ body }: AiRequest, given: string | object) {
   if (typeof given === 'string') return {};
   const [tool] = body.tools as { function: { name: string } }[];

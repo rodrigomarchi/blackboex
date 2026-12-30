@@ -26,7 +26,7 @@ A part is done when:
 | 2 | One way to do each thing | Done |
 | 3 | History that does not grow forever | Done |
 | 4 | Files | Done |
-| 5 | Knowledge base | To do |
+| 5 | Knowledge base | Done |
 | 6 | Branches that join again | To do |
 | 7 | Limit of AI spending | To do |
 | 8 | Copy, import and promote flows | To do |
@@ -162,14 +162,41 @@ for an older version, and never add more of it.
 
 ## 5. Knowledge base
 
-- [ ] Collections of documents: files, pages of the project and text
-- [ ] Split and index in the background, with the state of each document on the screen
-- [ ] Search by meaning and by words together
-- [ ] Works without a provider of embeddings, only by words
-- [ ] A tool of the AI step, and a step of its own
-- [ ] The answer says which documents it used, and the chat shows them
-- [ ] Try a search on the screen of the collection
-- [ ] Guide, example, browser test
+- [x] Collections of documents: files, pages of the project and text
+- [x] Split and index in the background, with the state of each document on the screen
+- [x] Search by meaning and by words together
+- [x] Works without a provider of embeddings, only by words
+- [x] A tool of the AI step, and a step of its own
+- [x] The answer says which documents it used, and the chat shows them
+- [x] Try a search on the screen of the collection
+- [x] Guide, example, browser test
+
+**Decisions**
+
+- The search uses only PostgreSQL. The words use its dictionaries, one language for each collection. The
+  meaning is one bit for each number, which `bit_count` compares, and then the numbers of the best ones.
+  A vector extension would need another image of the database for everybody who installs.
+- The two lists join by the place of each piece, because their numbers cannot be compared.
+- The words work alone. A provider that fails, or that was deleted, makes the search worse and never
+  stops a flow.
+- We read PDF, Word and HTML ourselves, in a process with a limit. No other program, no new dependency.
+- The model writes a mark after what it takes from a piece, and the chat changes it into a number. A mark
+  that no search gave goes away, so the model cannot invent a source.
+- A search never waits for approval: it only reads.
+- A page of the project follows its changes. A file is as it was sent.
+- The model is written by hand when the catalog does not know it, so a local server also works.
+
+**Learned**
+
+- A call to a model needed a person, and deleting the person deleted what they spent. The spending
+  now stays without a name, and work in the background needs nobody.
+- Numbers of different models cannot be compared. Another model clears them all and reads again.
+- A scanned PDF has no text. The screen says it, in the place of an empty document.
+- A page is saved many times while somebody writes. A delay and a hash of the pieces avoid paying for
+  the same text again.
+- A Word document is a ZIP file, and a small one can become gigabytes. Compressed data is opened a part
+  at a time, inside the process with the limit.
+- `cost_cents` is a whole number, so a small call costs 0. Part 7 needs a finer unit.
 
 ## 6. Branches that join again
 

@@ -5,11 +5,14 @@ defmodule BlackboexWeb.LiveViewHelpers do
   Imported automatically via `ConnCase` — available in all web tests.
   """
 
+  import Phoenix.ConnTest, only: [get: 2]
   import Phoenix.LiveViewTest
   import ExUnit.Assertions
 
   alias Blackboex.Projects.Project
   alias Blackboex.Repo
+
+  @endpoint BlackboexWeb.Endpoint
 
   @doc "Assert that a CSS selector (optionally with text) exists in the view."
   @spec assert_has(Phoenix.LiveViewTest.View.t(), String.t(), String.t() | nil) :: true
@@ -58,6 +61,14 @@ defmodule BlackboexWeb.LiveViewHelpers do
   @doc "The address of the editor of a flow."
   @spec flow_editor(map()) :: String.t()
   def flow_editor(flow), do: project_url(flow, "/flows/#{flow.id}/edit")
+
+  @doc "Opens a flow in its editor and selects a step, whose data the canvas sends."
+  @spec open_step(Plug.Conn.t(), map(), String.t(), map()) :: Phoenix.LiveViewTest.View.t()
+  def open_step(conn, flow, type, data) do
+    {:ok, view, _html} = live(conn, flow_editor(flow))
+    render_hook(view, "node_selected", %{"id" => "n2", "type" => type, "data" => data})
+    view
+  end
 
   @doc "The path that other systems call to use an API, and what comes after it."
   @spec api_call(map(), String.t()) :: String.t()

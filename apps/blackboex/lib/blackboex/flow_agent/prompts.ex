@@ -15,6 +15,7 @@ defmodule Blackboex.FlowAgent.Prompts do
 
   alias Blackboex.Agents.UserPrompt
   alias Blackboex.FlowAgent.Prompts.Examples
+  alias Blackboex.Knowledge
   alias Blackboex.LLM.PromptFragments
   alias Blackboex.Tables
 
@@ -71,7 +72,8 @@ defmodule Blackboex.FlowAgent.Prompts do
     list, required with "fields"; use constraints {"enum": [...]} to choose between options),
     state_key (string), max_turns (int), tools [{type: "api"|"flow", id: UUID, approval:
     boolean}]; type can also be "table", with actions (some of "find"|"insert"|"update"|"delete",
-    only "find" by default; allow no more than the task needs). The answer is the output (a string, or an object with the fields) and
+    only "find" by default; allow no more than the task needs), or "knowledge", to search the
+    documents of a collection. The answer is the output (a string, or an object with the fields) and
     state[state_key]. Never invent the id of a tool: without one, leave tools empty and say in
     the summary that the user chooses them in the Tools tab.
     The model also reads the files of the input: images, PDF files and texts.
@@ -98,6 +100,14 @@ defmodule Blackboex.FlowAgent.Prompts do
     row; update and delete give {"count", "rows"}. Rows have their columns, id, inserted_at and
     updated_at. Use only the tables that the user message lists. When none fits, say in the
     summary which table to create, and leave the node out.
+
+  - knowledge: searches the documents of a collection of the project (policies, manuals, contracts).
+    collection_id (UUID, required), query (string, required; accepts {{input.X}} and {{state.X}}),
+    limit (int, 5 by default, at most 20), state_key (string). The output is a list of pieces of
+    documents, the best first, also in state[state_key]: text, document, source, and section and page when
+    known. An ai node after it reads them as its input. To answer a person in a chat, give the
+    collection to the ai node as a tool instead. Use only the collections that the user message
+    lists. When none fits, say in the summary which one to create, and leave the node out.
 
   - sub_flow: flow_id (UUID of another active flow), input_mapping {...},
     timeout_ms (optional).
@@ -197,13 +207,15 @@ defmodule Blackboex.FlowAgent.Prompts do
   Options:
 
     * `:tables` — the tables of the project, that the `table` node can use.
+    * `:collections` — the collections of documents, for the `knowledge` node.
     * `:history` — list of `%{role, content}` maps from previous turns of the
       current thread, oldest-first. Rendered as "Conversation history:" so
       the LLM behaves like a real thread instead of a one-shot.
   """
   @spec user_message(run_type(), String.t(), map() | nil,
           history: [%{role: String.t(), content: String.t()}],
-          tables: [Blackboex.Tables.DataTable.t()]
+          tables: [Blackboex.Tables.DataTable.t()],
+          collections: [Blackboex.Knowledge.Collection.t()]
         ) ::
           String.t()
   def user_message(run_type, message, definition_before, opts \\ [])
@@ -212,7 +224,11 @@ defmodule Blackboex.FlowAgent.Prompts do
     UserPrompt.build(message,
       history: opts[:history],
       current:
-        Tables.describe(opts[:tables] || []) <> (current(run_type, definition_before) || "")
+        Enum.join([
+          Tables.describe(opts[:tables] || []),
+          Knowledge.describe(opts[:collections] || []),
+          current(run_type, definition_before)
+        ])
     )
   end
 

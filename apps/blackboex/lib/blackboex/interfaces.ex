@@ -18,6 +18,8 @@ defmodule Blackboex.Interfaces do
   alias Blackboex.Interfaces.InterfaceQueries
   alias Blackboex.Interfaces.Result
   alias Blackboex.Interfaces.Starters
+  alias Blackboex.Knowledge
+  alias Blackboex.Knowledge.Collection
   alias Blackboex.LLM
   alias Blackboex.Projects
   alias Blackboex.Repo
@@ -97,7 +99,7 @@ defmodule Blackboex.Interfaces do
   @doc "The tables that its flow uses, in a table step or as a tool of the AI, with their rows."
   @spec tables(Interface.t()) :: [{DataTable.t(), non_neg_integer()}]
   def tables(%{flow: flow}) do
-    ids = for node <- flow.definition["nodes"] || [], id <- table_ids(node), do: id
+    ids = used_ids(flow, "table", "table_id")
     counts = Tables.row_counts(flow.project_id)
 
     for table <- Tables.list(flow.project_id),
@@ -105,12 +107,23 @@ defmodule Blackboex.Interfaces do
         do: {table, Map.get(counts, table.id, 0)}
   end
 
+  @doc "The collections of documents that its flow searches, with how many documents they have."
+  @spec collections(Interface.t()) :: [{Collection.t(), non_neg_integer()}]
+  def collections(%{flow: flow}) do
+    ids = used_ids(flow, "knowledge", "collection_id")
+    counts = Knowledge.counts(flow.project_id)
+
+    for collection <- Knowledge.list(flow.project_id),
+        collection.id in ids,
+        do: {collection, (counts[collection.id] || %{}) |> Map.values() |> Enum.sum()}
+  end
+
   # ── Starting points ──────────────────────────────────────────
 
   @spec starters(String.t()) :: [map()]
   defdelegate starters(kind), to: Starters, as: :all
 
-  @doc "Creates a table when it needs one, a flow that uses it, and the page of this flow."
+  @doc "Creates the table or the documents that it needs, a flow that uses them, and its page."
   @spec create_from_starter(Projects.Project.t(), User.t() | nil, String.t(), String.t(), map()) ::
           {:ok, Interface.t()} | {:error, term()}
   def create_from_starter(project, user, kind, starter_id, flow_attrs \\ %{}),
@@ -284,12 +297,19 @@ defmodule Blackboex.Interfaces do
 
   # ── Private ──────────────────────────────────────────────────
 
-  defp table_ids(%{"type" => "table", "data" => data}), do: [data["table_id"]]
+  # In a step of its own, or as a tool of the AI
+  defp used_ids(flow, type, field) do
+    Enum.flat_map(flow.definition["nodes"] || [], fn
+      %{"type" => ^type, "data" => data} ->
+        [data[field]]
 
-  defp table_ids(%{"type" => "ai", "data" => data}),
-    do: for(%{"type" => "table", "id" => id} <- data["tools"] || [], do: id)
+      %{"type" => "ai", "data" => data} ->
+        for %{"type" => ^type, "id" => id} <- data["tools"] || [], do: id
 
-  defp table_ids(_node), do: []
+      _other ->
+        []
+    end)
+  end
 
   defp activate(%{status: "active"} = flow), do: {:ok, flow}
   defp activate(flow), do: Flows.activate_flow(flow)

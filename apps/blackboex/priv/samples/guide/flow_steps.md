@@ -1,4 +1,4 @@
-There are 14 kinds of step. This page has all of them, by what you want to do.
+There are 15 kinds of step. This page has all of them, by what you want to do.
 
 Every step has a name, which you see in the history. Most of them can be skipped: write a condition in **Skip Condition**, and when it is true the step does not run and its input goes on.
 
@@ -44,6 +44,10 @@ A few lines of code for what no other step does. It returns a value, or `{value,
 
 Finds, adds, changes or deletes rows of a [table]({{page:tables}}). To change or delete, it needs at least one condition, so it never touches all the rows by mistake. The flow of the form [Contact us]({{form:contact}}) uses it.
 
+### Documents
+
+Searches a [collection of documents]({{page:knowledge}}) and gives the pieces that answer a question, the best one first. The flow of the form [Search in documents]({{form:search}}) uses it.
+
 ### For Each
 
 Runs the same code for each item of a list, some at a time, and puts the results together. See [Batch Processor]({{flow:batch_processor}}).
@@ -62,7 +66,7 @@ The body is a text, **A file**, or a form with fields and files. When the answer
 
 ### AI
 
-Asks a model, which can use your APIs, flows and tables. It has [its own page]({{page:flow_ai}}).
+Asks a model, which can use your APIs, flows, tables and documents. It has [its own page]({{page:flow_ai}}).
 
 ### Sub-Flow
 

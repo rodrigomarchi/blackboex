@@ -1,7 +1,7 @@
 defmodule Blackboex.Interfaces.Starters do
   @moduledoc """
-  Pages that work from the first minute. Each one creates a table when it needs one, a flow that
-  uses it, and the page. The person changes the three as they want.
+  Pages that work from the first minute. Each one creates the table or the documents that it needs,
+  a flow that uses them, and the page. The person changes the three as they want.
   """
 
   alias Blackboex.Accounts.User
@@ -10,6 +10,7 @@ defmodule Blackboex.Interfaces.Starters do
   alias Blackboex.Interfaces.ChatStarters
   alias Blackboex.Interfaces.FormStarters
   alias Blackboex.Interfaces.Interface
+  alias Blackboex.Knowledge
   alias Blackboex.Projects.Project
   alias Blackboex.Repo
   alias Blackboex.Tables
@@ -42,11 +43,11 @@ defmodule Blackboex.Interfaces.Starters do
   end
 
   defp create_all(plan, project, kind, flow_attrs) do
-    with {:ok, table} <- create_table(plan, project),
+    with {:ok, data} <- create_data(plan.data, project),
          {:ok, flow} <-
            flow_attrs
            |> Map.merge(%{
-             definition: plan.definition.(table),
+             definition: plan.definition.(data),
              organization_id: project.organization_id,
              project_id: project.id
            })
@@ -54,17 +55,27 @@ defmodule Blackboex.Interfaces.Starters do
          do: Interfaces.create(flow, kind, plan.page)
   end
 
-  defp create_table(%{table: nil}, _project), do: {:ok, nil}
+  defp create_data(nil, _project), do: {:ok, nil}
 
-  defp create_table(%{table: attrs, rows: rows}, project) do
-    with {:ok, table} <-
-           Tables.create(project, %{attrs | name: free_name(attrs.name, project)}),
+  defp create_data({:table, attrs, rows}, project) do
+    attrs = %{attrs | name: free_name(attrs.name, Tables.list(project.id))}
+
+    with {:ok, table} <- Tables.create(project, attrs),
          {:ok, _count} <- Tables.insert_rows(table, rows),
          do: {:ok, table}
   end
 
-  defp free_name(name, project) do
-    taken = for table <- Tables.list(project.id), do: table.name
+  defp create_data({:documents, attrs, texts}, project) do
+    attrs = %{attrs | name: free_name(attrs.name, Knowledge.list(project.id))}
+
+    with {:ok, collection} <- Knowledge.create(project, attrs) do
+      for {name, text} <- texts, do: {:ok, _document} = Knowledge.add_text(collection, name, text)
+      {:ok, collection}
+    end
+  end
+
+  defp free_name(name, others) do
+    taken = Enum.map(others, & &1.name)
 
     [name]
     |> Stream.concat(Stream.map(Stream.iterate(2, &(&1 + 1)), &"#{name} #{&1}"))

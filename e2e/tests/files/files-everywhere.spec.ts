@@ -54,7 +54,7 @@ test.describe('@feature:files Files', () => {
 
     await test.step('the screen has the files of the examples', async () => {
       await page.goto(`${base}/files`);
-      await expect(cards(page)).toHaveCount(2);
+      await expect(cards(page)).toHaveCount(3);
       await shot(page, 'files');
       await page.getByText('taxi-receipt.png').click();
       const drawer = page.locator('[data-role="file-drawer"]');
@@ -77,7 +77,7 @@ test.describe('@feature:files Files', () => {
         mimeType: 'text/csv',
         buffer: Buffer.from('item,price\nLamp,39.50\n'),
       });
-      await expect(cards(page)).toHaveCount(3);
+      await expect(cards(page)).toHaveCount(4);
       await page.getByText('price list.csv').click();
       const sharing = page.locator('[data-role="sharing"]');
       await sharing.getByText('1 day').click();

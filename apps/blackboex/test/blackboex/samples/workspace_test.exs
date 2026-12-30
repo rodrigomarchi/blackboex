@@ -11,6 +11,7 @@ defmodule Blackboex.Samples.WorkspaceTest do
   alias Blackboex.Flows
   alias Blackboex.FlowSchedules
   alias Blackboex.Interfaces
+  alias Blackboex.Knowledge
   alias Blackboex.Pages
   alias Blackboex.Playgrounds
   alias Blackboex.Projects
@@ -19,6 +20,7 @@ defmodule Blackboex.Samples.WorkspaceTest do
   alias Blackboex.Samples.Manifest
   alias Blackboex.Tables
   alias Blackboex.Workers.FlowExecutionWorker
+  alias Blackboex.Workers.KnowledgeWorker
   alias Blackboex.Workers.SamplesSyncWorker
 
   # A form or a chat has a flow too
@@ -141,6 +143,20 @@ defmodule Blackboex.Samples.WorkspaceTest do
 
       assert {:ok, _execution} =
                FlowExecutor.execute_async(reader, %{"invoice" => Files.reference(invoice)})
+    end
+
+    test "there are documents: texts and a file, which the search finds", %{project: project} do
+      for job <- all_enqueued(worker: KnowledgeWorker), do: perform_job(KnowledgeWorker, job.args)
+
+      assert [%{name: "Help for customers"} = help, %{name: "Rules of the team"}] =
+               Knowledge.list(project.id)
+
+      assert Knowledge.counts(project.id) |> Map.values() == [%{"ready" => 3}, %{"ready" => 3}]
+
+      assert [%{piece: piece} | _] =
+               Knowledge.search(help, "What does the warranty not cover?", 3)
+
+      assert piece.document.name == "warranty.pdf"
     end
 
     test "there is a schedule, and it is paused", %{project: project} do

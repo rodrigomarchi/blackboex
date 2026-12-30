@@ -10,8 +10,9 @@ All use `use BlackboexWeb, :html`. Events bubble to the parent `FlowLive.Edit` L
 | `flow_header.ex` | `flow_header/1` | Top bar: flow name, status badge, webhook URL, action buttons, link to the guide (`guide_path`) | ~100 |
 | `node_palette.ex` | `node_palette/1` | Icon-only draggable sidebar for adding nodes to canvas | ~30 |
 | `properties_drawer.ex` | `properties_drawer/1` | Side panel shell for node configuration (imports NodeProperties) | ~75 |
-| `node_properties.ex` | `node_properties/1` | 15 pattern-matched clauses rendering type-specific property forms. Also defines `prop_field/1`, `prop_select/1`, `properties_tabs/1` | ~1350 |
+| `node_properties.ex` | `node_properties/1` | 16 pattern-matched clauses rendering type-specific property forms. Also defines `prop_field/1`, `prop_select/1`, `properties_tabs/1` | ~1350 |
 | `table_properties.ex` | `table_properties/1` | What a table node does: table, operation, conditions and values | ~240 |
+| `knowledge_properties.ex` | `knowledge_properties/1` | Which documents a node searches, and what it asks | ~95 |
 | `json_preview_modal.ex` | `json_preview_modal/1` | Modal with CodeEditor hook showing formatted JSON definition | ~75 |
 | `automation_drawer.ex` | `automation_drawer/1` | The form, the chat, the schedules, and the address and secret of the flow, and the flow that runs when it fails | ~140 |
 | `run_drawer.ex` | `run_drawer/1` | Drawer for test-running a flow with JSON input | ~100 |
@@ -26,7 +27,7 @@ All use `use BlackboexWeb, :html`. Events bubble to the parent `FlowLive.Edit` L
 
 ## Size Exception
 
-`node_properties.ex` exceeds the 150-line component limit by design. It contains 15 clauses of the same function component, one per node type (start, elixir_code, condition, end, http_request, delay, sub_flow, for_each, webhook_wait, ai, table, approval, fail, debug, fallback). Splitting into 15 files would harm discoverability without improving maintainability.
+`node_properties.ex` exceeds the 150-line component limit by design. It contains 16 clauses of the same function component, one per node type (start, elixir_code, condition, end, http_request, delay, sub_flow, for_each, webhook_wait, ai, table, knowledge, approval, fail, debug, fallback). Splitting into 16 files would harm discoverability without improving maintainability.
 
 ## Rules
 

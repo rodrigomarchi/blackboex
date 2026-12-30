@@ -10,6 +10,7 @@ defmodule Blackboex.InterfacesTest do
   alias Blackboex.FlowExecutor
   alias Blackboex.Flows
   alias Blackboex.Interfaces
+  alias Blackboex.Knowledge
   alias Blackboex.Tables
 
   defp by_token(form), do: Interfaces.get_by_token(form.token, form.kind)
@@ -235,8 +236,10 @@ defmodule Blackboex.InterfacesTest do
       %{user: user, project: project_fixture(%{user: user, org: org})}
     end
 
-    test "every one publishes and saves its answers in a table", ctx do
-      for starter <- Interfaces.starters("form") do
+    test "every one with a table publishes and saves its answers in it", ctx do
+      starters = Enum.filter(Interfaces.starters("form"), & &1[:table])
+
+      for starter <- starters do
         assert {:ok, form} =
                  Interfaces.create_from_starter(ctx.project, ctx.user, "form", starter.id)
 
@@ -264,8 +267,28 @@ defmodule Blackboex.InterfacesTest do
       end
 
       counts = Tables.row_counts(ctx.project.id)
-      assert map_size(counts) == length(Interfaces.starters("form"))
+      assert map_size(counts) == length(starters)
       assert Enum.all?(counts, fn {_table, count} -> count == 1 end)
+    end
+
+    test "the one of documents answers with what they say", ctx do
+      {:ok, form} = Interfaces.create_from_starter(ctx.project, ctx.user, "form", "search")
+      {:ok, form} = Interfaces.publish(form)
+      assert [{%{name: "Rules of the team"} = collection, 3}] = Interfaces.collections(form)
+      assert Interfaces.tables(form) == []
+      for document <- Knowledge.list_documents(collection.id), do: Knowledge.index(document.id)
+
+      ask = fn question ->
+        {:ok, %{execution_id: id}} =
+          form |> by_token() |> Interfaces.submit(%{"question" => question}, ctx.user)
+
+        FlowExecutor.execute(id)
+        {:done, answer} = Interfaces.result(form, id)
+        answer
+      end
+
+      assert ask.("How many days of holiday do I have?") =~ "Each person has 25 days a year."
+      assert ask.("zebra") =~ "The documents say nothing about it."
     end
 
     test "the approval changes the status of the request", ctx do

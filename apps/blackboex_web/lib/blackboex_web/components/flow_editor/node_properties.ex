@@ -10,6 +10,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
   use BlackboexWeb, :html
 
   import BlackboexWeb.Components.FlowEditor.HttpBody
+  import BlackboexWeb.Components.FlowEditor.KnowledgeProperties
   import BlackboexWeb.Components.FlowEditor.TableProperties
   import BlackboexWeb.Components.Shared.ChoiceTiles
   import BlackboexWeb.Components.Shared.Hint
@@ -34,9 +35,15 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
   attr :state_variables, :list, default: []
   attr :org_flows, :list, default: []
   attr :sub_flow_schema, :list, default: []
-  attr :tools, :list, default: [], doc: "APIs, flows and tables that an AI node can use"
+
+  attr :tools, :list,
+    default: [],
+    doc: "APIs, flows, tables and documents that an AI node can use"
+
   attr :tables, :list, default: [], doc: "tables of the project"
   attr :tables_path, :string, default: nil
+  attr :collections, :list, default: [], doc: "collections of documents of the project"
+  attr :knowledge_path, :string, default: nil
   attr :integrations_url, :string, default: nil, doc: "set when the project has no AI integration"
 
   @spec node_properties(map()) :: Phoenix.LiveView.Rendered.t()
@@ -715,7 +722,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           option_label="Ask a person first"
         >
           <:empty>
-            This project has no table, no other flow and no compiled API yet.
+            This project has no table, no documents, no other flow and no compiled API yet.
           </:empty>
         </.permission_list>
       </div>
@@ -848,6 +855,50 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           icon="hero-arrow-uturn-left"
           icon_color="text-accent-red"
         />
+        <.skip_condition_fields node_id={@node_id} skip_condition={@data["skip_condition"] || ""} />
+      </div>
+    </div>
+    """
+  end
+
+  def node_properties(%{type: "knowledge"} = assigns) do
+    ~H"""
+    <div class="space-y-4">
+      <.properties_tabs tabs={[{"Search", "settings"}, {"Advanced", "advanced"}]} active={@tab} />
+
+      <div :if={@tab == "settings"} class="space-y-5">
+        <.prop_field
+          label="Node Name"
+          field="name"
+          value={@data["name"] || "Documents"}
+          icon="hero-tag"
+          icon_color="text-accent-violet"
+        />
+        <.knowledge_properties
+          data={@data}
+          collections={@collections}
+          knowledge_path={@knowledge_path}
+        />
+      </div>
+
+      <div :if={@tab == "advanced"} class="space-y-4">
+        <.prop_field
+          label="State Key"
+          field="state_key"
+          value={@data["state_key"] || "knowledge"}
+          placeholder="knowledge"
+          icon="hero-key"
+          icon_color="text-accent-emerald"
+        />
+        <.prop_field
+          label="At Most"
+          field="limit"
+          value={@data["limit"] || "5"}
+          type="number"
+          icon="hero-hashtag"
+          icon_color="text-accent-amber"
+        />
+        <.hint>How many pieces the next step receives. The largest number is 20.</.hint>
         <.skip_condition_fields node_id={@node_id} skip_condition={@data["skip_condition"] || ""} />
       </div>
     </div>
@@ -1023,7 +1074,8 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
   @tool_types %{
     "api" => {"hero-bolt", "accent-amber"},
     "flow" => {"hero-arrow-path-rounded-square", "accent-violet"},
-    "table" => {"hero-table-cells", "accent-teal"}
+    "table" => {"hero-table-cells", "accent-teal"},
+    "knowledge" => {"hero-book-open", "accent-amber"}
   }
 
   # The tools that the node has but no longer exist stay in the list, so they can be removed
@@ -1055,6 +1107,8 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
     if allowed_actions(tool) == ["find"], do: nil, else: tool["approval"] == true
   end
 
+  # A search changes nothing
+  defp tool_approval("knowledge", _tool), do: nil
   defp tool_approval(_type, tool), do: tool != nil and tool["approval"] == true
 
   @table_actions [{"find", "Read"}, {"insert", "Add"}, {"update", "Change"}, {"delete", "Delete"}]

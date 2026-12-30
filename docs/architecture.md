@@ -24,6 +24,7 @@ graph TD
     EnvVars["ProjectEnvVars<br/>(env vars)"]
     Tables["Tables<br/>(data of a project)"]
     Files["Files<br/>(content in the database)"]
+    Knowledge["Knowledge<br/>(documents to search)"]
     Interfaces["Interfaces<br/>(forms, chats)"]
     Accounts["Accounts"]
     Organizations["Organizations"]
@@ -48,6 +49,11 @@ graph TD
     FlowExecutor --> Tables
     FlowExecutor --> Files
     Tables --> Files
+    FlowExecutor --> Knowledge
+    Knowledge --> Files
+    Knowledge --> LLM
+    Pages --> Knowledge
+    Interfaces --> Knowledge
     Interfaces --> FlowExecutor
     Interfaces --> Tables
     Interfaces --> Files

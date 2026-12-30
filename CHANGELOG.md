@@ -46,6 +46,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Files: people send photos, PDF and documents in forms and chats, other systems send them to a flow,
   the AI reads them, the HTTP step sends and receives them, and tables keep them. Each project has a
   Files screen, where an address that expires can be created
+- Knowledge: collections of documents, from files (PDF, Word, HTML, text), pages and texts, that a flow
+  or its AI searches by words and by meaning. The answers in a chat say which documents they used.
+  The words need no provider
 - A guide inside the product. It explains every screen, and links to examples that you can run
 - The Examples project has forms, chats, tables, a schedule, a failed run and a request that waits
   for approval. It updates itself with each version and keeps the examples that you changed

@@ -209,7 +209,7 @@ defmodule Blackboex.FilesTest do
         assert {:ok, _content} = Files.read(file)
       end
 
-      assert %{executions: [%{id: id}], rows: []} = Files.uses(used)
+      assert %{executions: [%{id: id}], rows: [], documents: []} = Files.uses(used)
       assert id == execution.id
       assert Files.use_counts([used, new]) == %{used.id => 1}
 

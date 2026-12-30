@@ -39,6 +39,19 @@ defmodule Blackboex.LLM.Config do
     with {:ok, opts} <- Providers.request_options(integration), do: {:ok, client(), opts}
   end
 
+  @doc "Resolves the client and the options to ask one integration for the meaning of texts."
+  @spec client_for_embedding(Ecto.UUID.t(), Ecto.UUID.t() | nil, String.t() | nil) :: resolution()
+  def client_for_embedding(project_id, integration_id, model) do
+    case integration_id && Integrations.get(project_id, integration_id) do
+      nil ->
+        {:error, :not_configured}
+
+      integration ->
+        with {:ok, opts} <- Providers.embedding_options(integration, model),
+             do: {:ok, client(), opts}
+    end
+  end
+
   @doc """
   Resolves the client of a call. The first match wins:
 

@@ -47,6 +47,7 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 - `/schedules` → `ScheduleLive.Index`; `/schedules/new?flow=&cron=`, `/schedules/:id/edit` → `ScheduleLive.Edit`
 - `/forms`, `/forms/new`, `/chats`, `/chats/new` → `InterfaceLive.Index`; `/forms/:id`, `/chats/:id` → `InterfaceLive.Edit`; `/forms/:id/answers` → `InterfaceLive.Answers`; `/chats/:id/conversations` → `InterfaceLive.Conversations`
 - `/tables` → `TableLive.Index`; `/tables/new?from=`, `/tables/:id/columns` → `TableLive.Edit`; `/tables/:id` → `TableLive.Show`; `GET /tables/:id/export` → `TableController`
+- `/knowledge` → `KnowledgeLive.Index`; `/knowledge/new?from=`, `/knowledge/:id/settings` → `KnowledgeLive.Edit`; `/knowledge/:id` → `KnowledgeLive.Show`
 - `/files` → `FileLive.Index`. Outside of the project: `GET /files/:id` and `GET /d/:token` → `FileController`
 - `/pages`, `/playgrounds` → `PageLive.Index`, `PlaygroundLive.Index` (redirect to an editor)
 - `/pages/:page_slug` → `PageLive.Show`: a page of the guide, to read. Other pages go to the editor

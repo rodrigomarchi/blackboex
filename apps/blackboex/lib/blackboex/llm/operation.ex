@@ -27,6 +27,15 @@ defmodule Blackboex.LLM.Operation do
           required(:cost_cents) => non_neg_integer()
         }
 
+  @type embed_result :: %{
+          required(:vectors) => [[number()]],
+          required(:usage) => map(),
+          required(:usage_id) => Ecto.UUID.t(),
+          required(:input_tokens) => non_neg_integer(),
+          required(:output_tokens) => non_neg_integer(),
+          required(:cost_cents) => non_neg_integer()
+        }
+
   @type metadata :: %{
           required(:api_id) => Ecto.UUID.t() | nil,
           required(:integration_id) => Ecto.UUID.t() | nil,
@@ -35,13 +44,12 @@ defmodule Blackboex.LLM.Operation do
           required(:organization_id) => Ecto.UUID.t(),
           required(:project_id) => Ecto.UUID.t(),
           required(:provider) => atom(),
-          required(:user_id) => integer() | String.t()
+          required(:user_id) => integer() | nil
         }
 
   @missing %{
     project_id: :missing_project_id,
     organization_id: :missing_organization_id,
-    user_id: :missing_user_id,
     model: :missing_model,
     provider: :missing_provider
   }
@@ -87,6 +95,38 @@ defmodule Blackboex.LLM.Operation do
         client.generate_text(prompt, provider_opts)
       end)
       |> format_text_result()
+    end
+  end
+
+  @doc """
+  Asks for the meaning of texts, with the integration and the model of the options. The active
+  integration of the project has nothing to do with it: only vectors of one model can be compared.
+  """
+  @spec embed([String.t()], keyword()) :: {:ok, embed_result()} | {:error, term()}
+  def embed(texts, opts) do
+    with {:ok, meta, client, llm_opts} <- resolve_embedding(opts),
+         :ok <- allow_provider(meta) do
+      provider_opts =
+        llm_opts
+        |> Keyword.drop(@internal_opts)
+        |> Keyword.put(:model, request_model(llm_opts, meta))
+
+      meta
+      |> execute_and_record(fn -> client.embed(texts, provider_opts) end)
+      |> format_embed_result()
+    end
+  end
+
+  defp format_embed_result({:ok, %{vectors: vectors}, usage_row, usage_attrs}),
+    do: {:ok, usage_row |> usage_result(usage_attrs) |> Map.put(:vectors, vectors)}
+
+  defp format_embed_result({:error, reason}), do: {:error, reason}
+
+  defp resolve_embedding(opts) do
+    with {:ok, project_id} <- required_opt(opts, :project_id),
+         {:ok, client, llm_opts} <-
+           Config.client_for_embedding(project_id, opts[:integration_id], opts[:model]) do
+      {:ok, metadata(opts, llm_opts), client, llm_opts}
     end
   end
 
@@ -141,25 +181,32 @@ defmodule Blackboex.LLM.Operation do
   @spec resolve(keyword()) :: {:ok, module(), keyword(), metadata()} | {:error, term()}
   defp resolve(opts) do
     with {:ok, project_id} <- required_opt(opts, :project_id),
-         {:ok, organization_id} <- required_opt(opts, :organization_id),
-         {:ok, user_id} <- required_opt(opts, :user_id),
+         {:ok, _organization_id} <- required_opt(opts, :organization_id),
          {:ok, client, llm_opts} <- Config.resolve_client(opts),
          {:ok, model} <-
            required_opt(Keyword.merge(llm_opts, Keyword.take(opts, [:model])), :model),
          {:ok, provider} <-
            required_opt(Keyword.merge(llm_opts, Keyword.take(opts, [:provider])), :provider) do
       {:ok, client, llm_opts,
-       %{
-         api_id: Keyword.get(opts, :api_id),
-         integration_id: llm_opts[:integration_id],
+       metadata([project_id: project_id] ++ opts,
          model: model,
-         operation: Keyword.get(opts, :operation, "llm_operation"),
-         organization_id: organization_id,
-         project_id: project_id,
          provider: provider,
-         user_id: user_id
-       }}
+         integration_id: llm_opts[:integration_id]
+       )}
     end
+  end
+
+  defp metadata(opts, llm_opts) do
+    %{
+      api_id: opts[:api_id],
+      integration_id: llm_opts[:integration_id],
+      model: llm_opts[:model],
+      operation: opts[:operation] || "llm_operation",
+      organization_id: opts[:organization_id],
+      project_id: opts[:project_id],
+      provider: llm_opts[:provider],
+      user_id: opts[:user_id]
+    }
   end
 
   @spec required_opt(keyword(), atom()) :: {:ok, term()} | {:error, atom()}

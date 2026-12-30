@@ -1,7 +1,7 @@
 defmodule Blackboex.Interfaces.FormStarters do
   @moduledoc """
   Forms that work from the first minute. Each one creates a table, a flow that writes the answers
-  in it, and the form. The person changes the three as they want.
+  in it, and the form. The last one searches documents instead. The person changes the three as they want.
   """
 
   import Blackboex.Samples.FlowTemplates.Builder
@@ -115,8 +115,76 @@ defmodule Blackboex.Interfaces.FormStarters do
         {"amount", "number", false, []},
         {"reason", "long_text", true, []}
       ]
+    },
+    %{
+      id: "search",
+      name: "Search in documents",
+      icon: "hero-book-open",
+      color: "accent-amber",
+      description: "A question, and what the documents say about it. Needs no AI",
+      documents: %{
+        name: "Rules of the team",
+        description: "Holidays, expenses and working from home."
+      },
+      texts: [
+        {"Holidays",
+         """
+         # How many days
+
+         Each person has 25 days a year. The days that you do not use go to March of the next year.
+
+         # How to ask for them
+
+         Ask at least two weeks before, in the form of requests. In July and August, one month before.
+         """},
+        {"Expenses",
+         """
+         # What the company pays
+
+         Train, taxi to the airport, hotel up to 140 euros a night, and meals up to 45 euros a day.
+
+         # How to get the money back
+
+         Send the receipt before the end of the month. The money comes with the next salary.
+         """},
+        {"Working from home",
+         """
+         # Which days
+
+         Up to three days a week. The whole team meets in the office on Tuesdays.
+
+         # What you get
+
+         A chair, a screen and 30 euros a month for the internet.
+         """}
+      ],
+      form: %{
+        title: "What do our rules say?",
+        description: "Ask about holidays, expenses or working from home.",
+        color: "amber",
+        access: "project",
+        submit_label: "Search",
+        ending: "result"
+      },
+      fields: [
+        {"question", "text", true, []}
+      ]
     }
   ]
+
+  # The page shows Markdown
+  @answer ~S"""
+  text =
+    if input == [] do
+      "The documents say nothing about it. Try other words."
+    else
+      Enum.map_join(input, "\n\n", fn piece ->
+        "**#{piece["document"]}**\n\n#{piece["text"]}"
+      end)
+    end
+
+  {text, state}
+  """
 
   @spec all() :: [map()]
   def all, do: @starters
@@ -128,16 +196,17 @@ defmodule Blackboex.Interfaces.FormStarters do
       for {name, type, _required, _options} <- starter.fields, do: %{name: name, type: type}
 
     %{
-      table: table(starter),
-      rows: [],
+      data: data(starter),
       definition: &flow_definition(starter, &1),
       page: Map.put(starter.form, :fields, fields)
     }
   end
 
-  # ── Table ────────────────────────────────────────────────────
+  # ── Data ─────────────────────────────────────────────────────
 
-  defp table(starter) do
+  defp data(%{documents: documents, texts: texts}), do: {:documents, documents, texts}
+
+  defp data(starter) do
     columns =
       for {name, type, required, options} <- starter.fields do
         type = if type == "email", do: "text", else: type
@@ -147,7 +216,7 @@ defmodule Blackboex.Interfaces.FormStarters do
 
     status = %{name: "status", type: "choice", options: ["Waiting", "Approved", "Rejected"]}
     columns = if starter[:approval], do: columns ++ [status], else: columns
-    %{name: starter.table, columns: columns}
+    {:table, %{name: starter.table, columns: columns}, []}
   end
 
   # ── Flow ─────────────────────────────────────────────────────
@@ -173,6 +242,22 @@ defmodule Blackboex.Interfaces.FormStarters do
     ]
 
     definition(nodes, edges(connections))
+  end
+
+  defp flow_definition(%{documents: _documents} = starter, collection) do
+    nodes = [
+      start(starter),
+      node("n2", "knowledge", {290, 200}, %{
+        "name" => "Search in #{collection.name}",
+        "collection_id" => collection.id,
+        "query" => "{{input.question}}",
+        "limit" => 3
+      }),
+      node("n3", "elixir_code", {530, 200}, %{"name" => "Write the answer", "code" => @answer}),
+      node("n4", "end", {770, 200}, %{"name" => "End"})
+    ]
+
+    definition(nodes, linear_edges(4))
   end
 
   defp flow_definition(starter, table) do

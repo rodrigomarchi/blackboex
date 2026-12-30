@@ -6,6 +6,7 @@ defmodule Blackboex.Pages do
 
   import Ecto.Query, warn: false
 
+  alias Blackboex.Knowledge
   alias Blackboex.Pages.Page
   alias Blackboex.Pages.PageQueries
   alias Blackboex.Projects
@@ -51,9 +52,12 @@ defmodule Blackboex.Pages do
 
   @spec update_page(Page.t(), map()) :: {:ok, Page.t()} | {:error, Ecto.Changeset.t()}
   def update_page(%Page{} = page, attrs) do
-    page
-    |> Page.update_changeset(attrs)
-    |> Repo.update()
+    with {:ok, saved} <- page |> Page.update_changeset(attrs) |> Repo.update() do
+      if {saved.title, saved.content} != {page.title, page.content},
+        do: Knowledge.page_changed(saved)
+
+      {:ok, saved}
+    end
   end
 
   @doc """

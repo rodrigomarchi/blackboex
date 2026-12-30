@@ -531,6 +531,15 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
         </li>
         <li>
           <.project_action_link
+            icon="hero-book-open-micro"
+            icon_class="text-accent-amber"
+            label="Knowledge"
+            url={project_action_url(@current_scope, @project, "knowledge")}
+            current_path={@current_path}
+          />
+        </li>
+        <li>
+          <.project_action_link
             icon="hero-paper-clip-micro"
             icon_class="text-accent-emerald"
             label="Files"

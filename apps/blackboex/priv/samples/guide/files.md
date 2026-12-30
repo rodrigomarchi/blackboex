@@ -19,6 +19,7 @@ Photos, PDF and documents of the project are in one place: what people send in a
 ## What a flow can do with it
 
 - *Read it:* [the AI step]({{page:flow_ai}}) reads images, PDF files and texts.
+- *Search it:* a [collection of documents]({{page:knowledge}}) finds what a PDF or a Word file says.
 - *Keep it:* a table has a column of the type `file`.
 - *Send it:* the HTTP step sends a file alone or inside a form.
 - *Share it:* `{{input.receipt.link}}` in a text is an address that anyone can open, for 7 days.
@@ -35,6 +36,6 @@ Only people of the project. To show one to somebody else, open it here and choos
 
 ## When it goes away
 
-A file stays while a run in the history or a row of a table has it. When nothing uses it, it goes away by itself after a day. The ones that you add in this screen stay until somebody deletes them, and **Keep it, also when nothing uses it** does the same for any other.
+A file stays while a run in the history a row of a table or a collection of documents has it. When nothing uses it, it goes away by itself after a day. The ones that you add in this screen stay until somebody deletes them, and **Keep it, also when nothing uses it** does the same for any other.
 
 The bar **Space** says how much the files of the project take. Who installs Blackboex [chooses the limits]({{page:self_hosting}}).

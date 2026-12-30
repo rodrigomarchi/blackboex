@@ -185,6 +185,7 @@ defmodule BlackboexWeb.Components.Interfaces.ChatView do
         </div>
         <.reply data-role="reply" data-state={state(turn.result)}>
           <.answer result={turn.result} file_path={@file_path} />
+          <.sources :if={turn.sources != []} sources={turn.sources} />
           <.button
             :if={@retry and turn.result == :failed and turn.id == @last_id}
             variant="outline"
@@ -254,6 +255,29 @@ defmodule BlackboexWeb.Components.Interfaces.ChatView do
       <.icon name="hero-exclamation-triangle-mini" class="size-4 shrink-0 text-warning" />
       Something went wrong, and there is no answer.
     </p>
+    """
+  end
+
+  attr :sources, :list, required: true, doc: "from `Knowledge.cite/2`"
+
+  defp sources(assigns) do
+    ~H"""
+    <footer class="mt-3 border-t pt-2.5" data-role="sources">
+      <p class="mb-1.5 flex items-center gap-1.5 text-2xs font-medium text-muted-foreground">
+        <.icon name="hero-book-open-mini" class="size-3.5" /> Documents
+      </p>
+      <ol class="flex flex-wrap gap-1.5">
+        <li
+          :for={source <- @sources}
+          class="flex max-w-full items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-xs"
+        >
+          <span class="font-semibold tabular-nums text-primary">{source.number}</span>
+          <span class="truncate">
+            {source.document}<span :if={source.place} class="text-muted-foreground">, {source.place}</span>
+          </span>
+        </li>
+      </ol>
+    </footer>
     """
   end
 

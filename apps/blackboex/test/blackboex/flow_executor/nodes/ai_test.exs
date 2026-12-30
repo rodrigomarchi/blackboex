@@ -339,6 +339,32 @@ defmodule Blackboex.FlowExecutor.Nodes.AiTest do
     end
   end
 
+  describe "documents" do
+    test "the model searches them, and nobody has to approve it", ctx do
+      collection =
+        collection_fixture(%{project: Blackboex.Repo.preload(ctx.api, :project).project})
+
+      document_fixture(collection, %{name: "Refunds", text: "A refund takes ten days."})
+      name = "knowledge_" <> String.replace(collection.slug, "-", "_")
+
+      model([
+        fn _messages, options ->
+          assert [%{name: ^name, description: description}] = options[:tools]
+          assert description =~ collection.name
+          {:ok, tool_calls_fixture([{name, %{"query" => "refund"}}, {name, %{"query" => 1}}])}
+        end,
+        fn [_task, _assistant, found, refused], _options ->
+          assert hd(found.content).text =~ "A refund takes ten days."
+          assert hd(refused.content).text =~ "query must be a text"
+          {:ok, %{content: "Ten days", usage: %{}}}
+        end
+      ])
+
+      tool = %{"type" => "knowledge", "id" => collection.id, "approval" => true}
+      assert {:ok, %{output: "Ten days"}} = run(ctx, %{"tools" => [tool]})
+    end
+  end
+
   describe "approval of tools" do
     setup ctx do
       %{guarded: tool(ctx.api, %{"approval" => true})}

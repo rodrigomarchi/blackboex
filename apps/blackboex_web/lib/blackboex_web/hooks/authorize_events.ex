@@ -91,6 +91,10 @@ defmodule BlackboexWeb.Hooks.AuthorizeEvents do
       "keep" => :file_update,
       "delete_file" => :file_delete
     },
+    BlackboexWeb.KnowledgeLive.Index => %{"delete_collection" => :knowledge_delete},
+    BlackboexWeb.KnowledgeLive.Edit => %{"save" => :knowledge_update},
+    BlackboexWeb.KnowledgeLive.Show =>
+      Map.from_keys(~w(add_item save_text read_again delete_document), :knowledge_update),
     BlackboexWeb.TableLive.Index => %{"delete_table" => :table_delete},
     BlackboexWeb.TableLive.Edit => %{"save" => :table_update},
     BlackboexWeb.TableLive.Show => Map.from_keys(~w(save_row delete_row import), :table_update)

@@ -59,6 +59,7 @@ docker compose exec app cat /data/secrets.env > secrets.env
 - **Schedules** — flows that run by themselves
 - **Tables** — data that people, flows, AI and APIs share
 - **Files** — photos, PDF and documents in forms, chats, flows and tables, read by the AI
+- **Knowledge** — chats and flows answer from your documents, and say which ones. PDF, Word, HTML, texts and pages
 - **Find and repair** — run again from any step, test one step, go back a version, or let the AI fix it
 - **Playgrounds** — interactive sandbox to test and iterate on AI-generated code in real time
 - **Pages** — markdown-based content pages with an AI-assisted editor

@@ -57,6 +57,16 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
       group: "integration"
     },
     %{
+      type: "knowledge",
+      label: "Documents",
+      subtitle: "Search for an answer",
+      icon: "hero-book-open",
+      color: "#d97706",
+      inputs: 1,
+      outputs: 1,
+      group: "integration"
+    },
+    %{
       type: "approval",
       label: "Approval",
       subtitle: "Ask a person",

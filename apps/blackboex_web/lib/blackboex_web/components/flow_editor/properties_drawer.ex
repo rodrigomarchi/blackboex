@@ -21,6 +21,8 @@ defmodule BlackboexWeb.Components.FlowEditor.PropertiesDrawer do
   attr :tools, :list, default: []
   attr :tables, :list, default: []
   attr :tables_path, :string, default: nil
+  attr :collections, :list, default: []
+  attr :knowledge_path, :string, default: nil
   attr :integrations_url, :string, default: nil
 
   @spec properties_drawer(map()) :: Phoenix.LiveView.Rendered.t()
@@ -86,6 +88,8 @@ defmodule BlackboexWeb.Components.FlowEditor.PropertiesDrawer do
         tools={@tools}
         tables={@tables}
         tables_path={@tables_path}
+        collections={@collections}
+        knowledge_path={@knowledge_path}
         integrations_url={@integrations_url}
       />
       <div :if={Debug.testable?(@node.type)} class="border-t pt-4">

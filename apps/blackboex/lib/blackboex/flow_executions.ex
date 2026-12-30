@@ -191,6 +191,17 @@ defmodule Blackboex.FlowExecutions do
     :ok
   end
 
+  @doc """
+  What the searches in documents, the other flows and the tools of the AI gave in each execution:
+  `%{id => [result]}`.
+  """
+  @spec found([Ecto.UUID.t()]) :: %{Ecto.UUID.t() => [term()]}
+  def found(ids) do
+    outputs = ids |> FlowExecutionQueries.outputs(~w(knowledge sub_flow)) |> Repo.all()
+    results = ids |> FlowExecutionQueries.tool_results() |> Repo.all()
+    Enum.group_by(outputs ++ results, &elem(&1, 0), &elem(&1, 1))
+  end
+
   # ── NodeStep ──────────────────────────────────────────────
 
   defdelegate list_steps(node_execution_id), to: NodeSteps, as: :list

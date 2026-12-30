@@ -65,6 +65,47 @@ defmodule Blackboex.Interfaces.ConversationsTest do
                ["data", ~s({"a":1,"b":2}), "fail"]
     end
 
+    test "an answer says which documents it used, and the history does not have the marks" do
+      chat = opened(chat_fixture())
+      project = Blackboex.Repo.preload(chat.flow, :project).project
+      collection = collection_fixture(%{project: project})
+      document_fixture(collection, %{name: "Refunds", text: "A refund takes ten days."})
+      tool = %{"type" => "knowledge", "id" => collection.id}
+
+      node =
+        {"ai", %{"instructions" => "Answer", "tools" => [tool]}}
+
+      set_definition!(
+        chat.flow,
+        linear_definition([node],
+          start: %{"payload_schema" => [Builder.field("message", "string", true)]}
+        )
+      )
+
+      expect(ClientMock, :generate_text, fn _messages, options ->
+        assert options[:system] =~ "[doc:"
+        [%{name: name}] = options[:tools]
+        {:ok, tool_calls_fixture([{name, %{"query" => "refund"}}])}
+      end)
+
+      expect(ClientMock, :generate_text, fn messages, _options ->
+        [mark] = Regex.run(~r/\[doc:\w{8}\]/, hd(List.last(messages).content).text)
+        {:ok, %{content: "Ten days #{mark}. Never less [doc:00000000].", usage: %{}}}
+      end)
+
+      id = talk(chat, nil, "How long?")
+
+      assert [%{result: {:done, "Ten days\u00B9. Never less."}, sources: sources}] =
+               Interfaces.turns_of(chat, id, nil)
+
+      assert sources == [%{number: 1, document: "Refunds", place: nil}]
+
+      {:ok, ^id} = send_text(chat, id, "Thanks", nil)
+      assert [_, %{id: execution_id, sources: []}] = Interfaces.turns(chat, id)
+      assert [_, answer] = FlowExecutions.get_execution(execution_id).input["history"]
+      assert answer["text"] == "Ten days. Never less."
+    end
+
     test "waits for the answer before another message" do
       chat = opened(chat_fixture())
       {:ok, id} = send_text(chat, nil, "One", nil)
@@ -225,7 +266,7 @@ defmodule Blackboex.Interfaces.ConversationsTest do
 
         expect(ClientMock, :generate_text, fn _messages, options ->
           assert options[:system] =~ "a person in a chat"
-          assert length(options[:tools]) == if(starter.table, do: 1, else: 0)
+          assert length(options[:tools]) == if(starter.id == "team", do: 0, else: 1)
           {:ok, %{content: "Hi there", usage: %{}}}
         end)
 

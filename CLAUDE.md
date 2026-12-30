@@ -238,6 +238,7 @@ Every schema that needs to be inserted in a test MUST use a fixture function —
 | `ApprovalsFixtures` | `approval_fixture/1` | Approval |
 | `TablesFixtures` | `table_fixture/1`, `row_fixture/2`, `create_table/1` | DataTable, Row |
 | `FilesFixtures` | `file_fixture/1`, `age_file/2`, `png/0`, `pdf/0` | StoredFile |
+| `KnowledgeFixtures` | `collection_fixture/1`, `document_fixture/2`, `create_collection/1` | Knowledge.Collection, Document |
 | `InterfacesFixtures` | `form_fixture/1`, `chat_fixture/1` | Interface |
 | `ProjectEnvVarsFixtures` | `project_env_var_fixture/1` | ProjectEnvVar |
 | `LlmIntegrationsFixtures` | `llm_integration_fixture/1` | LLM.Integrations.Integration |
@@ -290,6 +291,7 @@ Available named setups:
 - `:create_page_tree` — creates root + 2 children + 1 grandchild pages for existing user + org + project, returns `%{root_page, child_1, child_2, grandchild}`
 - `:create_playground` — creates playground for existing user + org (optionally uses `:project` from context), returns `%{playground}`
 - `:create_table` — creates a table for the existing `:project` in context, returns `%{table}`
+- `:create_collection` — creates a collection of documents for the existing `:project` in context, returns `%{collection}`
 - `:create_plan` — creates a draft `Plan` for the existing `:project` in context, returns `%{plan}`
 - `:create_plan_task` — creates a `PlanTask` (and a `Plan` if needed) for the existing context, returns `%{plan_task}` (and `%{plan}` if it had to create one)
 - `:stub_llm_client` — stubs LLM mock with safe defaults
@@ -344,6 +346,7 @@ AGENTS.md                                          — Root: stack, structure, c
 │   ├── lib/blackboex/samples/AGENTS.md            — The Examples project: guide of the product and working examples
 │   ├── lib/blackboex/tables/AGENTS.md             — Data of a project: columns, rows, filters, CSV
 │   ├── lib/blackboex/files/AGENTS.md             — Files of a project: references, limits, access, cleaning
+│   ├── lib/blackboex/knowledge/AGENTS.md          — Documents that flows and AI search, and the sources of an answer
 │   ├── lib/blackboex/interfaces/AGENTS.md         — Pages where people start a flow: forms and chats
 │   ├── lib/blackboex/flow_agent/AGENTS.md         — Flow AI agent (NL → JSON)
 │   ├── lib/blackboex/plans/AGENTS.md              — Plan before implementing: draft, approve, execute

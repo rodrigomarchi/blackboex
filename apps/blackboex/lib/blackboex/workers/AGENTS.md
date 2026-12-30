@@ -29,6 +29,15 @@ the installed version. Queue `:analytics`. It does nothing when every project is
 Runs `History.prune/1` each hour: it deletes what is older than each project keeps. Queue `:analytics`,
 one attempt, because the next hour does the rest. Only one waits at a time.
 
+### `Blackboex.Workers.KnowledgeWorker` (`lib/blackboex/workers/knowledge_worker.ex`)
+
+| Args | When | What it does |
+|------|------|--------------|
+| `document_id` | A document is new or changed | `Knowledge.index/1`. A problem of the provider is tried 5 times, and the document says it |
+| none | Each 5 minutes (cron) | `Knowledge.index_forgotten/0`: the documents that a deploy or a crash interrupted |
+
+Queue `:knowledge`. A document waits only once, however often its page changes.
+
 ## How to Enqueue
 
 ```elixir

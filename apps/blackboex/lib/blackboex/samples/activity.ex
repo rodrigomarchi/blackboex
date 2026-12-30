@@ -1,7 +1,7 @@
 defmodule Blackboex.Samples.Activity do
   @moduledoc """
   What already happened in the project of samples, so that no screen of it is empty: rows in the
-  tables, some files, an answer of a form that waits for a decision, a run that failed, the flow
+  tables, some files and documents, an answer of a form that waits for a decision, a run that failed, the flow
   that warns about it, and a schedule.
 
   A run or a row is added only once, together with its sample. The schedule is paused: nothing
@@ -14,6 +14,7 @@ defmodule Blackboex.Samples.Activity do
   alias Blackboex.Flows
   alias Blackboex.FlowSchedules
   alias Blackboex.Interfaces
+  alias Blackboex.Knowledge
   alias Blackboex.Tables
 
   @failed_input %{"name" => "Ana", "strict_mode" => true}
@@ -90,7 +91,7 @@ defmodule Blackboex.Samples.Activity do
   }
 
   @folder Path.expand("../../../priv/samples/files", __DIR__)
-  @files (for name <- ["taxi-receipt.png", "invoice.pdf"], into: %{} do
+  @files (for name <- ["taxi-receipt.png", "invoice.pdf", "warranty.pdf"], into: %{} do
             file = Path.join(@folder, name)
             @external_resource file
             {name, File.read!(file)}
@@ -130,6 +131,13 @@ defmodule Blackboex.Samples.Activity do
   # A person downloads it to try the flow, so it stays without being used
   defp first_time!({:flow, "invoice_reader"} = key, records, _user),
     do: add_file!(records[key].project_id, "invoice.pdf", true)
+
+  # The texts come with the chat, and the file shows that a PDF is also a document
+  defp first_time!({:chat, "documents"} = key, records, _user) do
+    [{collection, _count}] = Interfaces.collections(records[key])
+    file = add_file!(collection.project_id, "warranty.pdf", false)
+    {:ok, _document} = Knowledge.add_file(collection, file)
+  end
 
   defp first_time!({:form, "request"} = key, records, user) do
     add_rows!(key, records)

@@ -23,6 +23,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   alias Blackboex.Flows.SampleInput
   alias Blackboex.FlowSchedules
   alias Blackboex.Interfaces
+  alias Blackboex.Knowledge
   alias Blackboex.LLM
   alias Blackboex.Policy
   alias Blackboex.Tables
@@ -89,6 +90,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
            node_types: EditHelpers.node_types(),
            org_flows: org_flows,
            tables: [],
+           collections: [],
            tools: [],
            sub_flow_schema: [],
            saving: false,
@@ -1080,6 +1082,9 @@ defmodule BlackboexWeb.FlowLive.Edit do
   defp load_choices(socket, "table"),
     do: assign(socket, tables: Tables.list(socket.assigns.flow.project_id))
 
+  defp load_choices(socket, "knowledge"),
+    do: assign(socket, collections: Knowledge.list(socket.assigns.flow.project_id))
+
   defp load_choices(socket, "ai"),
     do: assign(socket, tools: available_tools(socket.assigns.flow, socket.assigns.org_flows))
 
@@ -1088,7 +1093,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   defp interfaces(flow),
     do: Map.new(~w(form chat), &{&1, Interfaces.for_flow(flow.id, &1)})
 
-  # What an AI node of this flow can use: the tables, the other flows and the APIs that can run
+  # What an AI node of this flow can use: the data, the other flows and the APIs that can run
   defp available_tools(flow, flows) do
     apis =
       for api <- Apis.list_for_project(flow.project_id),
@@ -1099,7 +1104,16 @@ defmodule BlackboexWeb.FlowLive.Edit do
       for table <- Tables.list(flow.project_id),
           do: %{type: "table", id: table.id, name: table.name, description: table.description}
 
-    tables ++ apis ++ Enum.map(flows, &Map.put(&1, :type, "flow"))
+    collections =
+      for collection <- Knowledge.list(flow.project_id),
+          do: %{
+            type: "knowledge",
+            id: collection.id,
+            name: collection.name,
+            description: collection.description
+          }
+
+    tables ++ collections ++ apis ++ Enum.map(flows, &Map.put(&1, :type, "flow"))
   end
 
   defp update_schema_at_path(socket, schema_id, path, update_fn),
@@ -1487,6 +1501,8 @@ defmodule BlackboexWeb.FlowLive.Edit do
           tools={@tools}
           tables={@tables}
           tables_path={"#{@project_path}/tables"}
+          collections={@collections}
+          knowledge_path={"#{@project_path}/knowledge"}
           integrations_url={if !@llm_configured?, do: @configure_url}
         />
 

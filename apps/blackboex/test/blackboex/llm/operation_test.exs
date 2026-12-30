@@ -224,10 +224,24 @@ defmodule Blackboex.LLM.OperationTest do
     end
   end
 
-  defmodule SuccessTextClient do
-    @behaviour Blackboex.LLM.ClientBehaviour
+  test "a call that nobody asked for has no person, and what a person spent stays", ctx do
+    options = [
+      operation: "x",
+      client: __MODULE__.SuccessTextClient,
+      provider: :anthropic,
+      model: "m"
+    ]
 
-    @impl true
+    scope = [organization_id: ctx.org.id, project_id: ctx.project.id]
+    {:ok, alone} = LLM.generate_text("Hi", scope ++ options)
+    {:ok, asked} = LLM.generate_text("Hi", [user_id: ctx.user.id] ++ scope ++ options)
+    Repo.delete!(ctx.user)
+
+    for %{usage_id: id} <- [alone, asked],
+        do: assert(%{user_id: nil, cost_cents: 7} = Repo.get(Usage, id))
+  end
+
+  defmodule SuccessTextClient do
     def generate_text(_prompt, _opts) do
       {:ok,
        %{
@@ -236,14 +250,10 @@ defmodule Blackboex.LLM.OperationTest do
        }}
     end
 
-    @impl true
     def stream_text(_prompt, _opts), do: {:ok, ["generated"]}
   end
 
   defmodule CacheTextClient do
-    @behaviour Blackboex.LLM.ClientBehaviour
-
-    @impl true
     def generate_text(_prompt, _opts) do
       {:ok,
        %{
@@ -261,27 +271,18 @@ defmodule Blackboex.LLM.OperationTest do
        }}
     end
 
-    @impl true
     def stream_text(_prompt, _opts), do: {:ok, ["generated"]}
   end
 
   defmodule FailingTextClient do
-    @behaviour Blackboex.LLM.ClientBehaviour
-
-    @impl true
     def generate_text(_prompt, _opts), do: {:error, :timeout}
 
-    @impl true
     def stream_text(_prompt, _opts), do: {:error, :timeout}
   end
 
   defmodule UnexpectedTextClient do
-    @behaviour Blackboex.LLM.ClientBehaviour
-
-    @impl true
     def generate_text(_prompt, _opts), do: raise("provider should not be called")
 
-    @impl true
     def stream_text(_prompt, _opts), do: raise("provider should not be called")
   end
 

@@ -125,6 +125,7 @@ skipped   (branch not taken)
 | `load_plan/1` | `(execution)` | `FlowExecution.t()` | Loads its definition and saved nodes |
 | `definition/1` | `(id)` | `map()` | The flow as it was when the execution started |
 | `list_executions_with_result/2` | `(flow_id, node_id \| nil)` | `[FlowExecution.t()]` | The last 20 that can give a node its data |
+| `found/1` | `([id])` | `%{id => [result]}` | What searches in documents, sub-flows and the tools of the AI gave: the sources of an answer |
 | `last_fix_test/2` | `(source_id, definition)` | `FlowExecution.t() \| nil` | The last test of a definition as a fix |
 | `allow_node/2` | `(id, node_id)` | `{:ok, NodeExecution.t()} \| {:error, :not_waiting}` | Lets a node of the test of a fix call the outside |
 | `reuse_nodes/3` | `(id, source_id, node_ids)` | `:ok` | Copies the results of some nodes from another execution |

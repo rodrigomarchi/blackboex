@@ -24,6 +24,7 @@ defmodule Blackboex.Files do
   alias Blackboex.Files.StoredFile
   alias Blackboex.Files.Upload
   alias Blackboex.FlowExecutions.FlowExecution
+  alias Blackboex.Knowledge.Document
   alias Blackboex.Projects
   alias Blackboex.Repo
   alias Blackboex.Tables.Row
@@ -206,12 +207,28 @@ defmodule Blackboex.Files do
     insert_uses(project_id, data, :row_id, id)
   end
 
-  @doc "What has a file: the last executions, with their flow, and the last rows, with their table."
-  @spec uses(StoredFile.t()) :: %{executions: [FlowExecution.t()], rows: [Row.t()]}
+  @doc "Records the file that a document of a collection is made of."
+  @spec use_in_document(Ecto.UUID.t(), Ecto.UUID.t()) :: :ok
+  def use_in_document(document_id, file_id) do
+    use = %{file_id: file_id, document_id: document_id}
+    Repo.insert_all(FileUse, [use], on_conflict: :nothing)
+    :ok
+  end
+
+  @doc """
+  What has a file: the last executions, with their flow, the last rows, with their table, and the
+  documents, with their collection.
+  """
+  @spec uses(StoredFile.t()) :: %{
+          executions: [FlowExecution.t()],
+          rows: [Row.t()],
+          documents: [Document.t()]
+        }
   def uses(%StoredFile{id: id}) do
     %{
       executions: id |> FileQueries.executions() |> Repo.all(),
-      rows: id |> FileQueries.rows() |> Repo.all()
+      rows: id |> FileQueries.rows() |> Repo.all(),
+      documents: id |> FileQueries.documents() |> Repo.all()
     }
   end
 

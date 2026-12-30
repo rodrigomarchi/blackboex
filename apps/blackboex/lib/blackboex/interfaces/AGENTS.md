@@ -11,7 +11,7 @@ The pages where people start a flow, without knowing that it exists. Facade:
 | `Entry` | The door: open, allowed, limit. `start/3` is the only way to start a flow from a page |
 | `Conversations` | A chat: messages, history, and the list for the project |
 | `Result` | How an execution is, for the person who started it |
-| `Starters` | Pages that come ready: creates a table, a flow that uses it, and the page, from the `plan/1` of `FormStarters` or `ChatStarters` |
+| `Starters` | Pages that come ready: creates a table or a collection of documents, a flow that uses it, and the page, from the `plan/1` of `FormStarters` or `ChatStarters` |
 | `InterfaceQueries` | Queries |
 
 ## Public API
@@ -25,6 +25,7 @@ The pages where people start a flow, without knowing that it exists. Facade:
 | `publish(interface)`, `unpublish(interface)` | `{:ok, interface} \| {:error, reason}` | `publish` also activates the flow. A text says why the flow cannot run |
 | `missing_ai?(interface)` | `boolean` | The flow has an AI step and the project has no provider |
 | `tables(interface)` | `[{table, rows}]` | What its flow uses, in a table step or as a tool of the AI |
+| `collections(interface)` | `[{collection, documents}]` | The same, for documents |
 | `starters(kind)`, `create_from_starter(project, user, kind, id, flow_attrs \\ %{})` | `[map]`, `{:ok, interface} \| {:error, _}` | |
 | `fields(form)` | `[FormField.t()]` | What the Start step has now, with the saved looks |
 | `get_by_token(token, kind)` | `Interface.t() \| nil` | For the public page: with flow, project and organization |
@@ -50,6 +51,8 @@ The pages where people start a flow, without knowing that it exists. Facade:
 - A conversation is only the executions with the same `conversation_id`. The input of each one has
   `message`, `history` (the last 20 exchanges: `role` is `person` or `assistant`, and `text`) and
   `conversation_id`. Its output is the answer. One message at a time in a conversation.
+- An answer that says where it comes from has numbers and `sources` in its turn. The history of the
+  conversation goes to the AI without them.
 - Files arrive as lists of `%Files.Upload{}`, in the values of a form or in `uploads` of a message.
   What comes from a browser is never trusted as a reference. They are saved only after all the rest
   is right. A turn and the history have them in `files`, and a message with only files has their

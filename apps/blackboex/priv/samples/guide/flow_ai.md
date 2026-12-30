@@ -17,8 +17,9 @@ Without tools, the step is one question and one answer. With tools, the AI decid
 - An API of the project
 - Another flow
 - A [table]({{page:tables}}). You choose what the AI can do there. At first it can only find rows
+- A [collection of documents]({{page:knowledge}}). The AI searches it, and in a chat it says which documents it used
 
-For each tool you can mark **Ask a person first**. The AI prepares the call, and waits in [Approvals]({{page:approvals}}) until somebody decides. When the person refuses, the AI reads the note and can try another way.
+For each tool that can change something you can mark **Ask a person first**. The AI prepares the call, and waits in [Approvals]({{page:approvals}}) until somebody decides. When the person refuses, the AI reads the note and can try another way.
 
 > [!IMPORTANT]
 > Give only what the task needs. In a public chat, anyone can write to your AI.

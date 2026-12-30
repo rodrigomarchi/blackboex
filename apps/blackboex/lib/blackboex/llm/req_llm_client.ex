@@ -64,6 +64,22 @@ defmodule Blackboex.LLM.ReqLLMClient do
     end
   end
 
+  @impl true
+  @spec embed([String.t()], keyword()) :: {:ok, ClientBehaviour.embeddings()} | {:error, term()}
+  def embed(texts, opts) do
+    with :ok <- require_credentials(opts) do
+      options = opts |> Keyword.drop([:model, :provider]) |> Keyword.put(:return_usage, true)
+
+      case ReqLLM.embed(Keyword.fetch!(opts, :model), texts, options) do
+        {:ok, %{embedding: vectors, usage: usage}} ->
+          {:ok, %{vectors: vectors, usage: usage || %{}}}
+
+        {:error, reason} ->
+          {:error, map_error(reason)}
+      end
+    end
+  end
+
   # Some providers refuse an empty system message
   @spec context(ClientBehaviour.prompt(), String.t() | nil) :: ReqLLM.Context.t()
   defp context(prompt, system) when is_binary(prompt),

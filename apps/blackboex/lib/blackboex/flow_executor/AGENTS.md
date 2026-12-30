@@ -100,6 +100,7 @@ are `%{input: _, state: _}`.
 | `ai` | `Ai` | Asks a model, which can use tools. See below |
 | `approval` | `Approval` | Waits for a person. Port 0 approved, 1 rejected or expired. The decision is in `state["approval"]` |
 | `table` | `Table` | Finds, inserts, updates or deletes rows of a table of the project. See below |
+| `knowledge` | `Knowledge` | Searches a collection of documents of the project. See below |
 | `debug` | `Debug` | Logs an expression |
 | `fail` | `Fail` | Ends the flow with a message |
 | `end` | `EndNode` | Maps the state to the response |
@@ -110,7 +111,8 @@ type can have a `skip_condition`, and `CodeValidator` checks it.
 ### The `ai` node
 
 `instructions`, `answer_format` (`text` or `fields`), `answer_fields`, `state_key`, `max_turns` (10,
-at most 50) and `tools`: `[{type: "api" | "flow" | "table", id, approval, actions}]`, at most 30, of the same project.
+at most 50) and `tools`: `[{type: "api" | "flow" | "table" | "knowledge", id, approval, actions}]`, at most 30, of the same
+project.
 
 - It reads the files of its input and the ones that the instructions name: images and PDF files as
   they are, texts as untrusted data. At most 10, and in a chat the newest ones first.
@@ -122,6 +124,8 @@ at most 50) and `tools`: `[{type: "api" | "flow" | "table", id, approval, action
   with the note, and it can try something else.
 - A table is one tool. `actions` says what it can do (`find`, `insert`, `update`, `delete`), and
   without it, only `find`. Only the ones that change the table wait for a person.
+- A collection of documents is one tool with a `query`. It gives 6 pieces and never waits for a person.
+  In a chat, the model writes the `source` of each piece that it uses.
 - An error of a tool also goes to the model. An error of the provider fails the node; the ones that
   pass (rate limit, HTTP 5xx) are retried.
 - What comes from the flow or from a tool is wrapped as untrusted data
@@ -143,6 +147,12 @@ at most 50) and `tools`: `[{type: "api" | "flow" | "table", id, approval, action
   deploy does not add a second row.
 - To write counts as acting outside the flow (`Nodes.calls_outside?/2`): the test of a fix asks
   before. To read does not.
+
+### The `knowledge` node
+
+`collection_id`, `query` (a text with placeholders), `limit` (5, at most 20) and `state_key`
+(`knowledge`). The output is a list of pieces, the best one first: `text`, `section`, `page`, `document`,
+`document_id` and `source`. Nothing found is an empty list, and an empty question is an error.
 
 ## Invariants
 

@@ -26,7 +26,7 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
   alias Blackboex.Tables
 
   @current_version "1.0"
-  @valid_node_types ~w(start elixir_code condition end http_request delay sub_flow for_each webhook_wait fail debug ai approval table)
+  @valid_node_types ~w(start elixir_code condition end http_request delay sub_flow for_each webhook_wait fail debug ai approval table knowledge)
   @node_id_format ~r/^n\d+$/
 
   @spec current_version() :: String.t()
@@ -203,6 +203,7 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
     "webhook_wait" => 1,
     "ai" => 1,
     "table" => 1,
+    "knowledge" => 1,
     # Approved, and not approved
     "approval" => 2
   }
@@ -369,6 +370,14 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
     end
   end
 
+  defp validate_single_node_schema(%{"id" => id, "type" => "knowledge", "data" => data}) do
+    with :ok <- validate_optional_string(data, "collection_id", id),
+         :ok <- validate_optional_string(data, "query", id),
+         :ok <- validate_optional_positive_integer(data, "limit", id) do
+      validate_optional_identifier(data, "state_key", id)
+    end
+  end
+
   defp validate_single_node_schema(_node), do: :ok
 
   # ── Table node ──────────────────────────────────────────────
@@ -419,7 +428,7 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
 
       true ->
         {:error,
-         "node #{id}: each tool needs a type (api, flow or table) and an id, and a table can have actions"}
+         "node #{id}: each tool needs a type (api, flow, table or knowledge) and an id, and a table can have actions"}
     end
   end
 
@@ -428,7 +437,7 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
 
   defp validate_tools(_data, _id), do: :ok
 
-  defp tool?(%{"type" => type, "id" => id} = tool) when type in ~w(api flow table),
+  defp tool?(%{"type" => type, "id" => id} = tool) when type in ~w(api flow table knowledge),
     do:
       match?({:ok, _id}, Ecto.UUID.cast(id)) and is_boolean(Map.get(tool, "approval", false)) and
         actions?(tool)

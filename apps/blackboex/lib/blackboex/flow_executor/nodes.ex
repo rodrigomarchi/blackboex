@@ -14,6 +14,7 @@ defmodule Blackboex.FlowExecutor.Nodes do
     Fail,
     ForEach,
     HttpRequest,
+    Knowledge,
     Start,
     SubFlow,
     Table,
@@ -135,6 +136,14 @@ defmodule Blackboex.FlowExecutor.Nodes do
      insert_missing: data["insert_missing"] == true,
      undo: data["undo"] == true,
      state_key: text(data["state_key"], "table")}
+  end
+
+  def fetch(%ParsedNode{type: :knowledge, data: data}) do
+    {Knowledge,
+     collection_id: data["collection_id"] || "",
+     query: data["query"] || "",
+     limit: positive(data["limit"], 5),
+     state_key: text(data["state_key"], "knowledge")}
   end
 
   @doc "Whether the node reaches something outside the flow, or waits for someone."

@@ -13,6 +13,7 @@ Blackboex runs the work that repeats: it receives a request, looks at your data,
 | Let people ask questions and get answers | A [chat]({{page:chats}}) |
 | Have a person decide before it continues | An [approval]({{page:approvals}}) |
 | Keep customers, orders or requests | A [table]({{page:tables}}) |
+| Answer with what your documents say | A [collection of documents]({{page:knowledge}}) |
 | Receive photos, PDF and documents | [Files]({{page:files}}) |
 | Give another system an address to call | An [API]({{page:apis}}) or a [webhook]({{page:flow_webhooks}}) |
 | Try a few lines of code | A [playground]({{page:playgrounds}}) |

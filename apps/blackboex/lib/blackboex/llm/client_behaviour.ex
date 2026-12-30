@@ -22,6 +22,12 @@ defmodule Blackboex.LLM.ClientBehaviour do
   @callback generate_text(prompt :: prompt(), opts :: keyword()) ::
               {:ok, answer()} | {:error, term()}
 
+  @typedoc "One list of numbers for each text, in the same order."
+  @type embeddings :: %{vectors: [[number()]], usage: map()}
+
+  @callback embed(texts :: [String.t()], opts :: keyword()) ::
+              {:ok, embeddings()} | {:error, term()}
+
   @callback stream_text(prompt :: String.t(), opts :: keyword()) ::
               {:ok, Enumerable.t()} | {:error, term()}
 end

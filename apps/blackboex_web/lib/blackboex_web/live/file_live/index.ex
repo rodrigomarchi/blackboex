@@ -97,31 +97,13 @@ defmodule BlackboexWeb.FileLive.Index do
 
   # ── Uploads ──────────────────────────────────────────────────
 
-  # A file does not come as an event, so the policy is checked here
   defp arrived(:files, %{done?: true} = entry, socket) do
-    scope = socket.assigns.current_scope
+    %{project: project, user: user} = socket.assigns.current_scope
+    attrs = %{source: "person", kept: true, created_by_id: user.id}
 
-    result =
-      consume_uploaded_entry(socket, entry, fn %{content: content} ->
-        upload = %Files.Upload{name: entry.client_name, content: content}
-        attrs = %{source: "person", kept: true, created_by_id: scope.user.id}
-
-        {:ok,
-         with(
-           :ok <- Policy.authorize_and_track(:file_create, scope, scope.organization),
-           do: Files.store(scope.project.id, upload, attrs)
-         )}
-      end)
-
-    case result do
-      {:ok, _file} ->
-        {:noreply, load(socket)}
-
-      {:error, problem} when is_binary(problem) ->
-        {:noreply, put_flash(socket, :error, "#{entry.client_name} #{problem}.")}
-
-      {:error, _forbidden} ->
-        {:noreply, put_flash(socket, :error, "Not authorized.")}
+    case FileUploads.take(socket, entry, :file_create, &Files.store(project.id, &1, attrs)) do
+      :ok -> {:noreply, load(socket)}
+      {:error, problem} -> {:noreply, put_flash(socket, :error, problem)}
     end
   end
 

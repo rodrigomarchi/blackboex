@@ -206,6 +206,53 @@ defmodule Blackboex.LLM.Providers do
     end
   end
 
+  @doc """
+  The options of a call that asks for the meaning of texts: only the address and the credentials of
+  the integration, with another model. Its other options are about writing.
+  """
+  @spec embedding_options(Integration.t(), String.t()) ::
+          {:ok, keyword()} | {:error, :unknown_provider | :invalid_options}
+  def embedding_options(%Integration{} = integration, model) do
+    with {:ok, options} <- request_options(%{integration | model: model, options: %{}}) do
+      {:ok, provider} = get(integration.provider)
+
+      {:ok,
+       options
+       |> Keyword.drop([:model_spec, :on_finch_request])
+       |> Keyword.put(:model_spec, embedding_model(provider, model))}
+    end
+  end
+
+  # ReqLLM only accepts a model that says that it does this, and a server can have any model
+  defp embedding_model(provider, id) do
+    model = "#{provider.id}:#{id}" |> ReqLLM.model() |> model_or_new(provider, id)
+    capabilities = model.capabilities || %{}
+
+    if capabilities[:embeddings] in [nil, false],
+      do: %{model | capabilities: Map.put(capabilities, :embeddings, true)},
+      else: model
+  end
+
+  @doc "Whether the provider can say the meaning of texts."
+  @spec embeds?(t()) :: boolean()
+  def embeds?(%__MODULE__{key: key} = provider),
+    do: key in @keyless or embedding_choices(provider) != []
+
+  @doc "Like `model_choices/1`, for the models that give the meaning of texts."
+  @spec embedding_choices(t()) :: [{String.t(), String.t()}]
+  def embedding_choices(%__MODULE__{key: key}) do
+    key
+    |> LLMDB.models()
+    |> Enum.filter(&embedding?/1)
+    |> Enum.map(&{&1.id, about(&1)})
+    |> Enum.sort()
+  end
+
+  defp embedding?(model) do
+    (model.capabilities || %{})[:embeddings] not in [nil, false] and not model.retired and
+      ReqLLM.ProviderDispatch.executable?(model)
+  end
+
   defp explicit_base_url(%{key: key}) when key in @picks_base_url, do: nil
   defp explicit_base_url(provider), do: provider.default_base_url
 

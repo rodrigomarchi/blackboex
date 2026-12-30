@@ -121,7 +121,8 @@ config :blackboex, Oban,
   queues: [
     analytics: 5,
     flows: 5,
-    agents: 10
+    agents: 10,
+    knowledge: 3
   ],
   plugins: [
     Oban.Plugins.Pruner,
@@ -131,6 +132,7 @@ config :blackboex, Oban,
        {"20 * * * *", Blackboex.Workers.HistoryWorker},
        {"* * * * *", Blackboex.Workers.FlowExecutionWorker},
        {"* * * * *", Blackboex.Agents.KickoffWorker},
+       {"*/5 * * * *", Blackboex.Workers.KnowledgeWorker},
        {"@reboot", Blackboex.Workers.SamplesSyncWorker}
      ]}
   ]

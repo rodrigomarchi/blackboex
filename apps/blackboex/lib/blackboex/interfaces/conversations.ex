@@ -3,11 +3,15 @@ defmodule Blackboex.Interfaces.Conversations do
   The conversations of a chat. Each message of a person is an execution of the flow, which gets
   the message and the history, and what the flow gives is the answer. So a conversation is only
   the executions with the same `conversation_id`: a `turn` is one of them.
+
+  An answer that uses documents has a number after each thing that comes from one, and `sources`
+  says which document each number is.
   """
 
   alias Blackboex.Accounts.User
   alias Blackboex.Files
   alias Blackboex.Files.Upload
+  alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutions.FlowExecution
   alias Blackboex.FlowExecutor.SchemaValidator
   alias Blackboex.Flows
@@ -16,6 +20,8 @@ defmodule Blackboex.Interfaces.Conversations do
   alias Blackboex.Interfaces.Interface
   alias Blackboex.Interfaces.InterfaceQueries
   alias Blackboex.Interfaces.Result
+  alias Blackboex.Knowledge
+  alias Blackboex.Knowledge.Sources
   alias Blackboex.Repo
 
   @max_length 4_000
@@ -36,7 +42,8 @@ defmodule Blackboex.Interfaces.Conversations do
           files: [Files.ref()],
           from: String.t() | nil,
           at: DateTime.t(),
-          result: Result.t()
+          result: Result.t(),
+          sources: [Sources.source()]
         }
 
   @type summary :: %{
@@ -80,31 +87,12 @@ defmodule Blackboex.Interfaces.Conversations do
 
   @doc "For who opens the page: nothing when it is the conversation of another person."
   @spec turns_of(Interface.t(), String.t() | nil, User.t() | nil) :: [turn()]
-  def turns_of(chat, conversation_id, user) do
-    turns = turns(chat, conversation_id)
-
-    if chat.access == "public" or Enum.all?(turns, &(user != nil and &1.from == user.email)),
-      do: turns,
-      else: []
-  end
+  def turns_of(chat, conversation_id, user),
+    do: chat |> visible(conversation_id, user) |> with_sources()
 
   @doc "Oldest first. Only the last #{@max_turns}."
   @spec turns(Interface.t(), String.t() | nil) :: [turn()]
-  def turns(chat, conversation_id) do
-    case Ecto.UUID.cast(conversation_id) do
-      {:ok, id} ->
-        chat.id
-        |> InterfaceQueries.executions()
-        |> InterfaceQueries.in_conversation(id)
-        |> InterfaceQueries.page(@max_turns, 0)
-        |> Repo.all()
-        |> Enum.reverse()
-        |> Enum.map(&turn/1)
-
-      :error ->
-        []
-    end
-  end
+  def turns(chat, conversation_id), do: chat |> load(conversation_id) |> with_sources()
 
   @doc "The last ones that changed first. Options: `:limit` and `:offset`."
   @spec list(Interface.t(), keyword()) :: [summary()]
@@ -120,6 +108,54 @@ defmodule Blackboex.Interfaces.Conversations do
 
   # ── Private ──────────────────────────────────────────────────
 
+  defp visible(chat, conversation_id, user) do
+    turns = load(chat, conversation_id)
+
+    if chat.access == "public" or Enum.all?(turns, &(user != nil and &1.from == user.email)),
+      do: turns,
+      else: []
+  end
+
+  defp load(chat, conversation_id) do
+    case Ecto.UUID.cast(conversation_id) do
+      {:ok, id} ->
+        chat.id
+        |> InterfaceQueries.executions()
+        |> InterfaceQueries.in_conversation(id)
+        |> InterfaceQueries.page(@max_turns, 0)
+        |> Repo.all()
+        |> Enum.reverse()
+        |> Enum.map(&turn/1)
+
+      :error ->
+        []
+    end
+  end
+
+  # Only the answers that say where something comes from need the searches of their flow
+  defp with_sources(turns) do
+    found = FlowExecutions.found(for turn <- turns, sources?(turn), do: turn.id)
+
+    for turn <- turns do
+      if sources?(turn) do
+        {text, sources} =
+          turn.result |> answer() |> Knowledge.cite(Knowledge.hits(found[turn.id] || []))
+
+        %{turn | result: {:done, text}, sources: sources}
+      else
+        turn
+      end
+    end
+  end
+
+  defp sources?(%{result: result}) do
+    answer = answer(result)
+    answer != nil and Knowledge.sources?(answer)
+  end
+
+  defp answer({:done, output}), do: Result.text(output)
+  defp answer(_no_answer), do: nil
+
   defp turn(execution) do
     %{
       id: execution.id,
@@ -127,7 +163,8 @@ defmodule Blackboex.Interfaces.Conversations do
       files: execution.input["files"] || [],
       from: execution.input["submitted_by"],
       at: execution.inserted_at,
-      result: Result.of(execution)
+      result: Result.of(execution),
+      sources: []
     }
   end
 
@@ -149,7 +186,7 @@ defmodule Blackboex.Interfaces.Conversations do
   defp file_name(_not_an_upload), do: "file"
 
   defp prepare(chat, conversation_id, message, user) do
-    turns = turns_of(chat, conversation_id, user)
+    turns = visible(chat, conversation_id, user)
     id = if turns == [], do: Ecto.UUID.generate(), else: conversation_id
 
     cond do
@@ -179,7 +216,7 @@ defmodule Blackboex.Interfaces.Conversations do
   defp sample, do: input("Hello", [], [], Ecto.UUID.generate())
 
   defp messages(%{result: {:done, output}} = turn) do
-    answer = Result.text(output) || Jason.encode!(output)
+    answer = Knowledge.without_sources(Result.text(output) || Jason.encode!(output))
 
     [
       person(turn),

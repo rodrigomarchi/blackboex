@@ -2,9 +2,10 @@ A chat is a page where people write and a flow answers. Each message starts the 
 
 ## Try it
 
-This project has four, one for each starting point:
+This project has five, one for each starting point:
 
 - [Support assistant]({{chat:support}}) answers only with what is in a table of questions and answers.
+- [Answers from documents]({{chat:documents}}) searches [documents]({{page:knowledge}}), and says which ones it used.
 - [Take requests]({{chat:requests}}) asks what is missing, and saves the request in a table.
 - [Where is my order]({{chat:orders}}) finds an order by its number.
 - [Assistant of the team]({{chat:team}}) writes, summarizes and reads files, only for the project.

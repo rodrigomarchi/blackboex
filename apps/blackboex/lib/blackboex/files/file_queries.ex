@@ -8,6 +8,7 @@ defmodule Blackboex.Files.FileQueries do
   alias Blackboex.Files.FileUse
   alias Blackboex.Files.StoredFile
   alias Blackboex.FlowExecutions.FlowExecution
+  alias Blackboex.Knowledge.Document
   alias Blackboex.SearchPattern
   alias Blackboex.Tables.Row
   alias Blackboex.Tenancy
@@ -109,6 +110,15 @@ defmodule Blackboex.Files.FileQueries do
       order_by: [desc: r.inserted_at],
       limit: 20,
       preload: :table
+  end
+
+  @spec documents(Ecto.UUID.t()) :: Ecto.Query.t()
+  def documents(file_id) do
+    from d in Document,
+      where: d.file_id == ^file_id,
+      order_by: [asc: d.name],
+      limit: 20,
+      preload: :collection
   end
 
   @spec project_of_execution(Ecto.UUID.t()) :: Ecto.Query.t()

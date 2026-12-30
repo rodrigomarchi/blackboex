@@ -144,6 +144,23 @@ defmodule Blackboex.FlowExecutions.FlowExecutionQueries do
   def waiting_nodes(id, {:node, node_id}),
     do: from(n in waiting_nodes(id), where: n.node_id == ^node_id)
 
+  @doc "What the nodes of these types gave: `{execution_id, output}`."
+  @spec outputs([Ecto.UUID.t()], [String.t()]) :: Ecto.Query.t()
+  def outputs(ids, types) do
+    from n in NodeExecution,
+      where: n.flow_execution_id in ^ids and n.node_type in ^types,
+      select: {n.flow_execution_id, n.output}
+  end
+
+  @doc "What the tools of the AI nodes gave: `{execution_id, result}`."
+  @spec tool_results([Ecto.UUID.t()]) :: Ecto.Query.t()
+  def tool_results(ids) do
+    from s in NodeStep,
+      join: n in assoc(s, :node_execution),
+      where: n.flow_execution_id in ^ids and s.kind == "tool",
+      select: {n.flow_execution_id, s.result}
+  end
+
   @spec steps(Ecto.UUID.t()) :: Ecto.Query.t()
   def steps(node_execution_id) do
     from s in NodeStep,

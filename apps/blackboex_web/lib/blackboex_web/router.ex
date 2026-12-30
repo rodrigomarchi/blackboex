@@ -201,6 +201,10 @@ defmodule BlackboexWeb.Router do
       live "/tables/new", TableLive.Edit, :new
       live "/tables/:id", TableLive.Show, :show
       live "/tables/:id/columns", TableLive.Edit, :edit
+      live "/knowledge", KnowledgeLive.Index, :index
+      live "/knowledge/new", KnowledgeLive.Edit, :new
+      live "/knowledge/:id", KnowledgeLive.Show, :show
+      live "/knowledge/:id/settings", KnowledgeLive.Edit, :edit
       live "/files", FileLive.Index, :index
       live "/pages", PageLive.Index, :index
       live "/pages/:page_slug", PageLive.Show, :show

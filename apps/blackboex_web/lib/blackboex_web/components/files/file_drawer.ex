@@ -35,7 +35,7 @@ defmodule BlackboexWeb.Components.Files.FileDrawer do
         kind: ContentType.kind(file.content_type),
         path: FileAccess.path(file),
         shared?: shared?(file, now),
-        used?: uses.executions != [] or uses.rows != []
+        used?: Enum.any?(uses, fn {_kind, uses} -> uses != [] end)
       )
 
     ~H"""
@@ -108,6 +108,16 @@ defmodule BlackboexWeb.Components.Files.FileDrawer do
                 <.icon name="hero-table-cells-mini" class="size-3.5 text-accent-teal" />
                 <span class="min-w-0 flex-1 truncate">{row.table.name}</span>
                 <span class="text-2xs text-muted-foreground">Row</span>
+              </.link>
+            </li>
+            <li :for={document <- @uses.documents}>
+              <.link
+                navigate={"#{@project_path}/knowledge/#{document.collection_id}?open=#{document.id}"}
+                class="flex items-center gap-2 px-3 py-2 hover:bg-muted/40"
+              >
+                <.icon name="hero-book-open-mini" class="size-3.5 text-accent-amber" />
+                <span class="min-w-0 flex-1 truncate">{document.collection.name}</span>
+                <span class="text-2xs text-muted-foreground">Document</span>
               </.link>
             </li>
           </ul>

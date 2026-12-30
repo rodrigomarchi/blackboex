@@ -34,6 +34,7 @@ defmodule BlackboexWeb.ConnCase do
       import Blackboex.OrganizationsFixtures
       import Blackboex.ApisFixtures
       import Blackboex.ApprovalsFixtures
+      import Blackboex.KnowledgeFixtures
       import Blackboex.TablesFixtures
       import Blackboex.ApiFilesFixtures
       import Blackboex.ProjectsFixtures

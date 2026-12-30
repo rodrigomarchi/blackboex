@@ -27,11 +27,17 @@ defmodule Blackboex.LLM do
           {:ok, Blackboex.LLM.Operation.operation_result()} | {:error, term()}
   defdelegate generate_object(messages, schema, opts \\ []), to: Blackboex.LLM.Operation
 
+  @spec embed([String.t()], keyword()) ::
+          {:ok, Blackboex.LLM.Operation.embed_result()} | {:error, term()}
+  defdelegate embed(texts, opts), to: Blackboex.LLM.Operation
+
   # ── Providers and integrations ──────────────────────────────
 
   defdelegate list_providers(), to: Providers, as: :list
   defdelegate get_provider(id), to: Providers, as: :get
   defdelegate list_models(provider), to: Providers, as: :model_choices
+  defdelegate embeds?(provider), to: Providers
+  defdelegate list_embedding_models(provider), to: Providers, as: :embedding_choices
 
   defdelegate list_integrations(project_id), to: Integrations, as: :list
   defdelegate get_integration(project_id, id), to: Integrations, as: :get

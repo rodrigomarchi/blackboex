@@ -7,8 +7,6 @@ defmodule Blackboex.PlaygroundAgent.CodePipelineTest do
   setup :create_user_and_org
 
   defmodule StubClient do
-    @behaviour Blackboex.LLM.ClientBehaviour
-
     @canned """
     Here it is:
     ```elixir
@@ -17,12 +15,10 @@ defmodule Blackboex.PlaygroundAgent.CodePipelineTest do
     Summary: simple sum
     """
 
-    @impl true
     def generate_text(_prompt, _opts) do
       {:ok, %{content: @canned, usage: %{input_tokens: 42, output_tokens: 17, cost_cents: 6}}}
     end
 
-    @impl true
     def stream_text(_prompt, _opts) do
       usage = %{input_tokens: 42, output_tokens: 17, cost_cents: 6}
       {:ok, Blackboex.LlmFixtures.stream_response_fixture(@canned, usage)}
@@ -30,10 +26,7 @@ defmodule Blackboex.PlaygroundAgent.CodePipelineTest do
   end
 
   defmodule EmptyBlockClient do
-    @behaviour Blackboex.LLM.ClientBehaviour
-    @impl true
     def generate_text(_p, _o), do: {:ok, %{content: "only prose", usage: %{}}}
-    @impl true
     def stream_text(_p, _o), do: {:ok, ["only prose"]}
   end
 

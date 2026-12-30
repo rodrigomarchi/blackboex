@@ -900,6 +900,26 @@ defmodule Blackboex.FlowExecutor.BlackboexFlowTest do
     end
   end
 
+  describe "validate/1 — knowledge node" do
+    defp knowledge_flow(data), do: linear_definition([{"knowledge", data}])
+
+    test "accepts a draft without its collection" do
+      for data <- [%{}, %{"collection_id" => "c", "query" => "{{input.question}}", "limit" => 3}],
+          do: assert(:ok = BlackboexFlow.validate(knowledge_flow(data)))
+    end
+
+    test "rejects what cannot run" do
+      for {data, problem} <- [
+            {%{"query" => 1}, "query"},
+            {%{"limit" => 0}, "limit"},
+            {%{"state_key" => "my key"}, "state_key"}
+          ] do
+        assert {:error, message} = BlackboexFlow.validate(knowledge_flow(data))
+        assert message =~ problem
+      end
+    end
+  end
+
   describe "validate/1 — table node" do
     defp table_flow(data),
       do: linear_definition([{"table", Map.merge(%{"table_id" => "t"}, data)}])

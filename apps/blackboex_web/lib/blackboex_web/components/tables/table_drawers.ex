@@ -7,7 +7,7 @@ defmodule BlackboexWeb.Components.Tables.TableDrawers do
   import BlackboexWeb.Components.Shared.Drawer
   import BlackboexWeb.Components.Shared.FileDrop
   import BlackboexWeb.Components.Shared.Hint
-  import BlackboexWeb.Components.Shared.IconBadge
+  import BlackboexWeb.Components.Shared.HowTo
   import BlackboexWeb.Components.Shared.LinkTile
   import BlackboexWeb.Components.Shared.ValueField
   import BlackboexWeb.Components.Tables.TableFormat
@@ -160,48 +160,31 @@ defmodule BlackboexWeb.Components.Tables.TableDrawers do
       data-role="use-drawer"
     >
       <section class="space-y-3">
-        <.way icon="hero-arrow-path" color="accent-violet" title="In a flow">
+        <.how_to icon="hero-arrow-path" color="accent-violet" title="In a flow">
           Add the <strong>Table</strong> step to find, add, change or delete rows.
-        </.way>
+        </.how_to>
         <.link_tile navigate={@flows_path} title="Open the flows">
           <:media><.icon name="hero-arrow-path" class="size-4 text-accent-violet" /></:media>
         </.link_tile>
       </section>
 
       <section>
-        <.way icon="hero-sparkles" color="accent-amber" title="With an agent">
+        <.how_to icon="hero-sparkles" color="accent-amber" title="With an agent">
           In an <strong>AI</strong> step, turn this table on as a tool. The agent looks for the rows
           that it needs, and you choose if a change waits for approval.
-        </.way>
+        </.how_to>
       </section>
 
       <section class="space-y-3">
-        <.way icon="hero-cube" color="accent-blue" title="In the code of an API">
+        <.how_to icon="hero-cube" color="accent-blue" title="In the code of an API">
           The code knows the table as <code class="font-mono text-foreground">{@table.slug}</code>.
-        </.way>
+        </.how_to>
         <pre
           phx-no-format
           class="overflow-x-auto rounded-lg border bg-muted/30 p-3 font-mono text-xs leading-relaxed"
         >{@code}</pre>
       </section>
     </.drawer>
-    """
-  end
-
-  attr :icon, :string, required: true
-  attr :color, :string, required: true
-  attr :title, :string, required: true
-  slot :inner_block, required: true
-
-  defp way(assigns) do
-    ~H"""
-    <div class="flex gap-3">
-      <.icon_badge icon={@icon} color={@color} />
-      <div>
-        <h3 class="text-sm font-semibold">{@title}</h3>
-        <p class="text-muted-caption">{render_slot(@inner_block)}</p>
-      </div>
-    </div>
     """
   end
 

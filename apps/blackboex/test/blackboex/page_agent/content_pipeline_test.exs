@@ -16,8 +16,6 @@ defmodule Blackboex.PageAgent.ContentPipelineTest do
   end
 
   defmodule StubClient do
-    @behaviour Blackboex.LLM.ClientBehaviour
-
     @canned """
     Here it is:
     ~~~markdown
@@ -28,12 +26,10 @@ defmodule Blackboex.PageAgent.ContentPipelineTest do
     Summary: wrote intro.
     """
 
-    @impl true
     def generate_text(_prompt, _opts) do
       {:ok, %{content: @canned, usage: %{input_tokens: 42, output_tokens: 17, cost_cents: 9}}}
     end
 
-    @impl true
     def stream_text(_prompt, _opts) do
       tokens = String.graphemes(@canned)
       {:ok, Stream.map(tokens, & &1)}
@@ -41,18 +37,14 @@ defmodule Blackboex.PageAgent.ContentPipelineTest do
   end
 
   defmodule RecordingClient do
-    @behaviour Blackboex.LLM.ClientBehaviour
-
     def start, do: Agent.start_link(fn -> %{} end, name: __MODULE__)
     def last_prompt, do: Agent.get(__MODULE__, & &1)
 
-    @impl true
     def generate_text(prompt, opts) do
       Agent.update(__MODULE__, fn _ -> %{prompt: prompt, opts: opts} end)
       {:ok, %{content: "~~~markdown\nx\n~~~\nSummary: r", usage: %{}}}
     end
 
-    @impl true
     def stream_text(prompt, opts) do
       Agent.update(__MODULE__, fn _ -> %{prompt: prompt, opts: opts} end)
       {:ok, Stream.map(["~~~markdown\nx\n~~~"], & &1)}
@@ -60,10 +52,7 @@ defmodule Blackboex.PageAgent.ContentPipelineTest do
   end
 
   defmodule EmptyBlockClient do
-    @behaviour Blackboex.LLM.ClientBehaviour
-    @impl true
     def generate_text(_p, _o), do: {:ok, %{content: "only prose, no block", usage: %{}}}
-    @impl true
     def stream_text(_p, _o), do: {:ok, ["only prose, no block"]}
   end
 

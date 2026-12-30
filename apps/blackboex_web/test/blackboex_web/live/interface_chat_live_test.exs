@@ -34,7 +34,7 @@ defmodule BlackboexWeb.InterfaceChatLiveTest do
     assert preview =~ "What can I help you with?"
     assert preview =~ "How do I return a product?"
 
-    assert view |> element("[data-role=interface-table]") |> render() =~ "3 rows"
+    assert view |> element("[data-role=interface-data]") |> render() =~ "3 rows"
 
     llm_integration_fixture(%{project: ctx.project})
     [chat] = Interfaces.list(ctx.project.id, "chat")

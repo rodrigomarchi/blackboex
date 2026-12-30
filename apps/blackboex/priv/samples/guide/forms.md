@@ -5,13 +5,14 @@ A form is a page with fields. When somebody sends it, a flow starts with the ans
 This project has one of each starting point:
 
 - [Request with approval]({{form:request}}) is open, only for the project. It already has an answer that waits for a decision.
-- [Contact us]({{form:contact}}), [Event sign-up]({{form:event}}) [Feedback]({{form:feedback}}) and [Expense receipts]({{form:expense}}) are closed. Open one, choose **Publish**, and copy the address.
+- [Contact us]({{form:contact}}), [Event sign-up]({{form:event}}), [Feedback]({{form:feedback}}) and [Expense receipts]({{form:expense}}) are closed. Open one, choose **Publish**, and copy the address.
+- [Search in documents]({{form:search}}) is also closed. People ask, and the page answers with what the [documents]({{page:knowledge}}) say.
 
 ## Create one
 
 Open [Forms]({{screen:/forms}}) and choose **New form**:
 
-- *From a starting point:* you get the form, its flow and the table for the answers.
+- *From a starting point:* you get the form, its flow, and the table or the documents that it uses.
 - *From a flow that you have:* its fields are the ones of the Start step.
 
 A flow has one form. You also find it in **Automation**, in the editor of the flow.

@@ -6,7 +6,7 @@ AI model interface layer. Facade: `Blackboex.LLM` (`llm.ex`).
 
 ```
 1. LLM.generate_text/2 or LLM.generate_object/3
-2. LLM.Operation validates project/user/org metadata
+2. LLM.Operation validates project/org metadata (`:user_id` is optional)
 3. LLM.Operation resolves client, model, provider and credentials through Config
 4. LLM.Operation checks CircuitBreaker.allow?({project_id, integration_id})
 5. LLM.Operation calls the provider/client
@@ -56,6 +56,7 @@ The facade now exposes circuit breaker operations directly:
 LLM.generate_text(prompt, opts)             # guarded text call + usage persistence
 LLM.stream_text(prompt, opts)               # guarded streaming call + usage persistence
 LLM.generate_object(messages, schema, opts) # guarded structured call + usage persistence
+LLM.embed(texts, opts)                      # the meaning of texts; `:model` and `:integration_id` are required
 LLM.record_usage(attrs)                    # persists LLM.Usage record
 LLM.list_providers() / get_provider(id) / list_models(provider)
 LLM.list_integrations(project_id) / get_integration(project_id, id)
@@ -74,7 +75,7 @@ LLM.prohibited_modules()                  # delegates to SecurityConfig
 use the Ecto type `LLM.StoredMessage`: JSON would lose the signatures of the provider.
 
 All production LLM calls should go through `LLM.generate_text/2`,
-`LLM.stream_text/2`, or `LLM.generate_object/3`. Direct provider-client calls
+`LLM.stream_text/2`, `LLM.generate_object/3` or `LLM.embed/2`. Direct provider-client calls
 belong only inside `LLM.Operation` / provider adapters such as `ReqLLMClient`.
 
 ## SecurityConfig — Single Source of Truth
@@ -105,7 +106,7 @@ SecurityConfig.blocked_functions() :: %{String.t() => [atom()]}   # inside allow
 | `Prompts` | System prompts and generation prompt builders (composes from PromptFragments) |
 | `EditPrompts` | SEARCH/REPLACE diff format for conversational editing |
 | `StreamHandler` | Fire-and-forget streaming task backed by `LLM.stream_text/2` |
-| `Usage` | Schema for `llm_usage` table |
+| `Usage` | Schema for `llm_usage` table. `user_id` is empty when nobody asked for the call, and when the person left: what was spent stays |
 
 ## Prompt-cache discipline (stable system prefix / volatile user message)
 

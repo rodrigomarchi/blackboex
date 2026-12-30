@@ -11,7 +11,7 @@ the organization or the project: the query that reads the record does that.
 | Check | Looks at | For |
 |---|---|---|
 | `org_role: role` | The role in the organization, exactly | What belongs to the organization: itself, its members, its projects, API keys |
-| `project_role: role` | The role in the project of the scope, at least | What is inside a project: APIs, flows, pages, playgrounds, tables |
+| `project_role: role` | The role in the project of the scope, at least | What is inside a project: APIs, flows, pages, playgrounds, tables, documents |
 
 The order in a project is `:admin` > `:editor` > `:viewer`. The owners and the admins of the
 organization are admins of all of its projects.

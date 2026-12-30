@@ -1,7 +1,8 @@
 defmodule Blackboex.Interfaces.ChatStarters do
   @moduledoc """
-  Chats that work from the first minute: an AI step answers, and most of them use a table. The AI
-  can do in the table only what the chat needs, because anyone can write in a public one.
+  Chats that work from the first minute: an AI step answers, and most of them use a table or
+  documents. The AI can do in the table only what the chat needs, because anyone can write in a
+  public one.
   """
 
   import Blackboex.Samples.FlowTemplates.Builder
@@ -53,6 +54,69 @@ defmodule Blackboex.Interfaces.ChatStarters do
           "What are your opening hours?",
           "How do I return a product?",
           "How long does delivery take?"
+        ]
+      }
+    },
+    %{
+      id: "documents",
+      name: "Answers from documents",
+      icon: "hero-book-open",
+      color: "accent-amber",
+      description: "Searches your documents, and says which ones it used",
+      documents: %{
+        name: "Help for customers",
+        description: "How the shop works: returns, delivery and warranty of the lamps."
+      },
+      texts: [
+        {"Returns and refunds",
+         """
+         # Returns
+
+         You can return a lamp for 30 days after you receive it, with its box. Write to us with the
+         number of the order, and we send you a label. The return is free.
+
+         # Refunds
+
+         We give the money back in 5 working days after the lamp arrives, to the card that you paid
+         with. A gift card gets a new gift card.
+
+         # What cannot come back
+
+         Bulbs that were used, and lamps that were made to order.
+         """},
+        {"Delivery",
+         """
+         # How long it takes
+
+         Three to five working days. To the islands, up to ten.
+
+         # Prices
+
+         Delivery costs 6 euros, and it is free for orders of more than 80 euros.
+
+         # When nobody is at home
+
+         The driver tries again on the next working day. After the second time, the lamp waits for 7
+         days at the closest shop.
+         """}
+      ],
+      instructions: """
+      You answer the customers of a shop of lamps, with what its documents say.
+
+      - Search the documents before you answer. Search again with other words when it is not there
+      - Answer only with what you find. Never invent a price, a date or a rule
+      - When the documents do not have the answer, say it, and that the team can help
+      - Be short and friendly
+      """,
+      page: %{
+        title: "Ask the shop",
+        description: "Returns, delivery and warranty",
+        color: "amber",
+        greeting: "Hi! Ask me about returns, delivery or the warranty of your lamp.",
+        suggestions: [
+          "How long do I have to return a lamp?",
+          "When is the delivery free?",
+          "What does the warranty not cover?"
         ]
       }
     },
@@ -139,9 +203,6 @@ defmodule Blackboex.Interfaces.ChatStarters do
       icon: "hero-user-group",
       color: "accent-sky",
       description: "Writes, summarizes and reads files, only for the project",
-      table: nil,
-      rows: [],
-      actions: [],
       instructions: """
       You are the assistant of a team. You write texts, summarize, translate and give ideas. People
       can send you images, PDF files and texts to read.
@@ -172,18 +233,23 @@ defmodule Blackboex.Interfaces.ChatStarters do
   @spec plan(map()) :: map()
   def plan(starter),
     do: %{
-      table: starter.table,
-      rows: starter.rows,
+      data: data(starter),
       definition: &flow_definition(starter, &1),
       page: starter.page
     }
 
-  defp flow_definition(starter, table) do
-    tools =
-      if table,
-        do: [%{"type" => "table", "id" => table.id, "actions" => starter.actions}],
-        else: []
+  defp data(%{table: table, rows: rows}), do: {:table, table, rows}
+  defp data(%{documents: documents, texts: texts}), do: {:documents, documents, texts}
+  defp data(_only_the_model), do: nil
 
+  defp tools(_starter, nil), do: []
+
+  defp tools(%{actions: actions}, table),
+    do: [%{"type" => "table", "id" => table.id, "actions" => actions}]
+
+  defp tools(_starter, collection), do: [%{"type" => "knowledge", "id" => collection.id}]
+
+  defp flow_definition(starter, data) do
     nodes = [
       node("n1", "start", {50, 200}, %{
         "name" => "Message",
@@ -192,7 +258,7 @@ defmodule Blackboex.Interfaces.ChatStarters do
       node("n2", "ai", {290, 200}, %{
         "name" => "Answer",
         "instructions" => String.trim(starter.instructions),
-        "tools" => tools
+        "tools" => tools(starter, data)
       }),
       node("n3", "end", {530, 200}, %{"name" => "End"})
     ]

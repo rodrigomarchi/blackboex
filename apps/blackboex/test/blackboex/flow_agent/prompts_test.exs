@@ -5,6 +5,7 @@ defmodule Blackboex.FlowAgent.PromptsTest do
   alias Blackboex.FlowAgent.Prompts
   alias Blackboex.FlowAgent.Prompts.Examples
   alias Blackboex.FlowExecutor.BlackboexFlow
+  alias Blackboex.Knowledge.Collection
   alias Blackboex.Tables.Column
   alias Blackboex.Tables.DataTable
 
@@ -145,6 +146,13 @@ defmodule Blackboex.FlowAgent.PromptsTest do
 
       refute Prompts.user_message(:generate, "save it", nil) =~ "Tables of the project"
     end
+  end
+
+  test "the collections of documents go in the user message" do
+    collection = %Collection{id: "c-1", name: "Manuals", description: "How things work"}
+    message = Prompts.user_message(:generate, "answer it", nil, collections: [collection])
+    assert message =~ "- Manuals (id c-1): How things work"
+    refute Prompts.user_message(:generate, "answer it", nil) =~ "Collections of documents of the"
   end
 
   describe "Examples.few_shot_json/0 (quality gate)" do

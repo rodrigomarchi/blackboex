@@ -1,12 +1,12 @@
 defmodule Blackboex.FlowExecutor.Ai.Tools do
   @moduledoc """
-  The APIs, flows and tables that an AI node can use.
+  The APIs, flows, tables and collections of documents that an AI node can use.
 
   Each one becomes a tool for the model, with a name, a description and the shape of its
   arguments. The failure of a tool is an answer for the model, which decides what to do.
 
   A table is one tool with the `actions` that the node allows: only `find` when it says nothing.
-  Only the ones that change it can need a person.
+  Only the ones that change it can need a person. A search in documents never does.
   """
 
   alias Blackboex.Apis
@@ -18,6 +18,8 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
   alias Blackboex.Flows
   alias Blackboex.Flows.Flow
   alias Blackboex.JsonSchema
+  alias Blackboex.Knowledge
+  alias Blackboex.Knowledge.Collection
   alias Blackboex.Tables
   alias Blackboex.Tables.DataTable
 
@@ -26,10 +28,12 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
   @flow_timeout_ms 120_000
   # Rows that a model reads in one call
   @max_rows 100
+  # Pieces of documents that one search gives
+  @max_pieces 6
 
   @type tool :: %{
           name: String.t(),
-          target: Api.t() | Flow.t() | DataTable.t(),
+          target: Api.t() | Flow.t() | DataTable.t() | Collection.t(),
           target_type: String.t(),
           actions: [String.t()],
           needs_approval: boolean()
@@ -101,11 +105,23 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
          do: {:ok, output}
   end
 
+  def run(%{target: %Collection{} = collection}, step, _context) do
+    case step.arguments["query"] do
+      query when is_binary(query) and query != "" ->
+        {:ok,
+         collection |> Knowledge.search(query, @max_pieces) |> Enum.map(&Knowledge.hit_map/1)}
+
+      _no_text ->
+        {:error, "query must be a text"}
+    end
+  end
+
   @doc "Whether a person must decide before this call."
   @spec needs_approval?(tool(), map()) :: boolean()
   def needs_approval?(%{target: %DataTable{}} = tool, arguments),
     do: tool.needs_approval and arguments["action"] in (tool.actions -- ["find"])
 
+  def needs_approval?(%{target: %Collection{}}, _arguments), do: false
   def needs_approval?(tool, _arguments), do: tool.needs_approval
 
   # ── Private ──────────────────────────────────────────────────
@@ -117,6 +133,9 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
     do: Flows.get_project_flow(context.project_id, id)
 
   defp find(%{"type" => "table", "id" => id}, context), do: Tables.get(context.project_id, id)
+
+  defp find(%{"type" => "knowledge", "id" => id}, context),
+    do: Knowledge.get(context.project_id, id)
 
   defp tool(%{"type" => type} = spec, target) do
     slug = String.replace(target.slug, ~r/[^a-zA-Z0-9_]/, "_")
@@ -151,6 +170,14 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
           "Update and delete need filters, and apply to every row that matches all of them. " <>
             "To point at one row, filter by id."
       )
+    ])
+  end
+
+  defp description(%{target: %Collection{} = collection}) do
+    join([
+      "Searches the documents of #{collection.name}, and gives the pieces that answer a question.",
+      collection.description,
+      "Search again with other words when the pieces do not answer it."
     ])
   end
 
@@ -191,6 +218,20 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
         "limit" => %{"type" => "integer", "description" => "At most #{@max_rows}"}
       },
       "required" => ["action"]
+    }
+  end
+
+  defp parameters(%{target: %Collection{}}) do
+    %{
+      "type" => "object",
+      "properties" => %{
+        "query" => %{
+          "type" => "string",
+          "description" =>
+            "What to look for: a complete question, in the language of the documents"
+        }
+      },
+      "required" => ["query"]
     }
   end
 

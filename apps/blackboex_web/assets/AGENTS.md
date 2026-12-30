@@ -27,6 +27,7 @@ assets/
 ├── js/
 │   ├── app.js                 # user-facing LiveSocket bootstrap
 │   ├── api_docs.js            # Swagger UI of the public API docs, with css/api_docs.css
+│   ├── embed.js               # Runs in the sites of other people: no imports, no globals, 2 KB at most
 │   ├── hooks/                 # LiveView hook wiring
 │   └── lib/                   # testable logic and adapters
 └── test/
@@ -52,6 +53,9 @@ JavaScript test suite through an umbrella `cmd` step.
 and register every public `phx-hook` name used by that layout before calling
 `new LiveSocket(...)`. Do not register hooks through `window.__hooks` or a
 conditional feature bundle.
+
+A layout can give another path for the socket in `<meta name="live-path">`. The one of the pages inside
+other sites does, because their socket has no session.
 
 The socket sends the `timezone` of the browser. A LiveView reads it in `mount` with
 `BlackboexWeb.ViewerTimezone.get(socket)`, which is `"UTC"` before it connects.

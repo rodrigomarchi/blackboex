@@ -24,7 +24,7 @@ const OUTDIR = fs.mkdtempSync(
 const METAFILE = path.join(OUTDIR, "meta.json");
 
 // Entrypoints built by `config :esbuild`.
-const ENTRYPOINTS = ["js/app.js", "js/api_docs.js"];
+const ENTRYPOINTS = ["js/app.js", "js/api_docs.js", "js/embed.js"];
 
 const BUDGETS = {
   // Critical path: each entrypoint + its static imports, must stay lean.
@@ -32,6 +32,8 @@ const BUDGETS = {
     "app.js": 80 * KIB,
     // Swagger UI, only in the public API documentation page
     "api_docs.js": 480 * KIB,
+    // Runs in the sites of other people
+    "embed.js": 2 * KIB,
   },
   // Any single lazily-loaded chunk (editors, katex, mermaid diagrams, ...).
   chunkGzip: 320 * KIB,
@@ -178,13 +180,23 @@ function checkBudget(rows) {
   return failures;
 }
 
+// Other sites load it with a plain <script>, where an import is a syntax error.
+function checkClassicScript(meta) {
+  const [, output] = Object.entries(meta.outputs).find(
+    ([file]) => path.basename(file) === "embed.js",
+  );
+  return output.imports.length || output.exports.length
+    ? ["embed.js must not import or export anything"]
+    : [];
+}
+
 function main() {
   try {
     runEsbuild();
 
     const meta = JSON.parse(fs.readFileSync(METAFILE, "utf8"));
     const rows = outputRows(meta);
-    const failures = checkBudget(rows);
+    const failures = [...checkBudget(rows), ...checkClassicScript(meta)];
 
     outputLine("Bundle budget report (gzip):");
     for (const row of rows.slice(0, 12)) {

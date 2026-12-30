@@ -37,7 +37,7 @@ Documents that flows, and the AI inside them, search for an answer. Facade: `Bla
 | `index(document_id)`, `fail(id, reason)`, `delay(id, reason)`, `index_forgotten()` | `:ok \| {:error, text}` | For `Workers.KnowledgeWorker` |
 | `search(collection, question, limit)` | `[%{piece: _, by: [:words, :meaning]}]` | The best ones first |
 | `hit_map(hit)`, `hits(data)` | map, `[map]` | A hit as a flow and a model see it, and every one inside some data |
-| `cite(answer, hits)`, `without_sources(answer)`, `sources?(answer)` | `{text, [source]}`, text, `boolean` | For chats |
+| `cite(answer, hits)`, `without_sources(answer)`, `without_unfinished_sources(answer)`, `sources?(answer)` | `{text, [source]}`, text, text, `boolean` | For chats |
 
 ## Rules
 

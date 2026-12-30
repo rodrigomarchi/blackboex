@@ -9,6 +9,7 @@ defmodule Blackboex.Samples.WorkspaceTest do
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutor
   alias Blackboex.Flows
+  alias Blackboex.Flows.Flow
   alias Blackboex.FlowSchedules
   alias Blackboex.Interfaces
   alias Blackboex.Knowledge
@@ -299,6 +300,26 @@ defmodule Blackboex.Samples.WorkspaceTest do
     end
   end
 
+  test "a flow of a person can have the address of a sample" do
+    org = org_fixture(%{user: user_fixture(), materialize_samples: true})
+    project = Projects.get_default_project(org.id)
+    sample = Repo.get_by!(Flow, project_id: project.id, slug: "notification-sub-flow")
+    Repo.delete!(sample)
+    mine = flow_fixture(%{org: org, project: project, slug: sample.slug})
+
+    assert {:ok, _result} = Samples.sync_workspace(project)
+    again = Repo.get_by!(Flow, project_id: project.id, sample_uuid: sample.sample_uuid)
+    assert again.slug != sample.slug
+    assert Repo.reload!(mine).slug == sample.slug
+  end
+
+  test "a project that somebody deleted meanwhile is not a problem" do
+    org = org_fixture(%{user: user_fixture(), materialize_samples: true})
+    project = Projects.get_default_project(org.id)
+    Repo.delete!(project)
+    assert {:error, :deleted} = Samples.sync_workspace(project)
+  end
+
   describe "sync_all_workspaces/1" do
     test "syncs sample projects and ignores regular projects" do
       user = user_fixture()
@@ -306,7 +327,7 @@ defmodule Blackboex.Samples.WorkspaceTest do
       sample_project = Projects.get_default_project(org.id)
       {:ok, %{project: regular_project}} = Projects.create_project(org, user, %{name: "Regular"})
 
-      assert {:ok, [result]} = Samples.sync_all_workspaces(project_id: sample_project.id)
+      assert [result] = Samples.sync_all_workspaces(project_id: sample_project.id)
       assert result.project.id == sample_project.id
 
       assert Samples.dry_run(project_id: regular_project.id).projects == 0
@@ -318,7 +339,7 @@ defmodule Blackboex.Samples.WorkspaceTest do
       project = Projects.get_default_project(org.id)
 
       assert {:ok, _} = Projects.delete_project(project)
-      assert {:ok, []} = Samples.sync_all_workspaces(org_id: org.id)
+      assert [] = Samples.sync_all_workspaces(org_id: org.id)
       assert [] = Projects.list_user_projects(org.id, user.id)
     end
   end

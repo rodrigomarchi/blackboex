@@ -1,6 +1,7 @@
 /**
  * @file LiveView hook for the field where a person writes in a public chat.
  */
+import { recall, remember } from "../../lib/browser/session_memory";
 
 /**
  * Sends with Enter, grows with the text, and keeps the id of the conversation
@@ -27,8 +28,7 @@ const ChatComposer = {
     });
 
     this.handleEvent("chat:conversation", ({ id }) => {
-      if (id) sessionStorage.setItem(this.key, id);
-      else sessionStorage.removeItem(this.key);
+      remember(this.key, id);
       this.field.value = "";
       this.resize();
       this.field.focus();
@@ -43,7 +43,7 @@ const ChatComposer = {
   },
 
   resume() {
-    const id = sessionStorage.getItem(this.key);
+    const id = recall(this.key);
     if (id) this.pushEvent("resume", { id });
   },
 

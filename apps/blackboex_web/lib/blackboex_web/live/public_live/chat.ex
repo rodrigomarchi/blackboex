@@ -30,7 +30,8 @@ defmodule BlackboexWeb.PublicLive.Chat do
        page_title: Access.title(chat, user, "Chat"),
        chat: chat,
        user: user,
-       state: Access.state(chat, user),
+       state: Access.state(chat, user, socket.assigns.live_action),
+       writing: nil,
        conversation_id: nil,
        turns: [],
        error: nil
@@ -83,7 +84,7 @@ defmodule BlackboexWeb.PublicLive.Chat do
 
     case Interfaces.turns_of(chat, id, user) do
       [] -> {:noreply, push_event(socket, "chat:conversation", %{id: nil})}
-      turns -> {:noreply, socket |> assign(conversation_id: id, turns: turns) |> check_later()}
+      turns -> {:noreply, socket |> assign(conversation_id: id, turns: turns) |> wait()}
     end
   end
 
@@ -97,6 +98,12 @@ defmodule BlackboexWeb.PublicLive.Chat do
   # The person already started another conversation
   def handle_info({:check, _id}, socket), do: {:noreply, socket}
 
+  def handle_info({:answered, _id}, socket), do: {:noreply, load(socket)}
+
+  # Each one has all the text until now
+  def handle_info({:writing, id, text}, socket),
+    do: {:noreply, assign(socket, writing: %{id: id, text: Interfaces.unfinished_answer(text)})}
+
   @impl true
   def render(%{state: state} = assigns) when state in [:missing, :log_in, :forbidden] do
     ~H"""
@@ -106,12 +113,16 @@ defmodule BlackboexWeb.PublicLive.Chat do
 
   def render(assigns) do
     ~H"""
-    <.public_frame color={@chat.color} class="h-dvh sm:px-4 sm:pt-8">
+    <.public_frame
+      color={@chat.color}
+      class={["h-dvh", @live_action == :show && "sm:px-4 sm:pt-8"]}
+    >
       <main class="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col">
         <.chat_view
           id="public-chat"
           chat={@chat}
           turns={@turns}
+          writing={@writing}
           max_length={Interfaces.max_message_length()}
           closed={@state == :closed}
           error={@error}
@@ -120,7 +131,7 @@ defmodule BlackboexWeb.PublicLive.Chat do
           title_tag="h1"
         />
       </main>
-      <div class="max-sm:hidden"><.made_with /></div>
+      <div :if={@live_action == :show} class="max-sm:hidden"><.made_with /></div>
     </.public_frame>
     """
   end
@@ -143,7 +154,7 @@ defmodule BlackboexWeb.PublicLive.Chat do
         |> assign(conversation_id: id, error: nil)
         |> push_event("chat:conversation", %{id: id})
         |> load()
-        |> check_later()
+        |> wait()
 
       {:error, :closed} ->
         assign(socket, state: :closed)
@@ -169,6 +180,12 @@ defmodule BlackboexWeb.PublicLive.Chat do
 
   defp load(%{assigns: %{chat: chat, conversation_id: id, user: user}} = socket),
     do: assign(socket, turns: Interfaces.turns_of(chat, id, user))
+
+  # Shows the answer while the AI writes it. The one that counts is in the database
+  defp wait(socket) do
+    for %{id: id, result: :running} <- socket.assigns.turns, do: Interfaces.follow_answer(id)
+    check_later(socket)
+  end
 
   defp check_later(%{assigns: %{turns: turns, conversation_id: id}} = socket) do
     if Enum.any?(turns, &(&1.result in [:running, :waiting])),

@@ -265,6 +265,16 @@ Hooks in this project are split by responsibility:
 
 ---
 
+### `FrameHeight` (`hooks/global/frame_height_hook.js`)
+
+**Purpose:** Says to the site around a form how tall it is, each time it changes, so its frame has no scroll bar. `assets/js/embed.js` hears the message `{blackboexHeight}`.
+
+**Used by:** `live/public_live/form.ex`, only in `/embed/f/:token`
+
+**Tests:** `test/hooks/global/frame_height_hook.test.js`
+
+---
+
 ### `ChatAutoScroll` (`hooks/global/chat_auto_scroll_hook.js`)
 
 **Purpose:** Keeps a scrollable chat timeline pinned to the bottom as new messages and streaming tokens arrive. Uses both a `MutationObserver` and a 150 ms polling interval to catch morphdom text patches that the observer may miss. Pauses auto-scroll when the user manually scrolls up.

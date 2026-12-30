@@ -47,7 +47,7 @@ defmodule Blackboex.LLM.ReqLLMClient do
   end
 
   @impl true
-  @spec stream_text(String.t(), keyword()) ::
+  @spec stream_text(ClientBehaviour.prompt(), keyword()) ::
           {:ok, Enumerable.t()}
           | {:error, :missing_api_key | :invalid_api_key | :rate_limited | term()}
   def stream_text(prompt, opts \\ []) do

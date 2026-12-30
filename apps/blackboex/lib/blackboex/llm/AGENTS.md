@@ -54,7 +54,7 @@ The facade now exposes circuit breaker operations directly:
 
 ```elixir
 LLM.generate_text(prompt, opts)             # guarded text call + usage persistence
-LLM.stream_text(prompt, opts)               # guarded streaming call + usage persistence
+LLM.stream_text(prompt, opts)               # the same, with each piece to `:token_callback`. Also with messages and tools
 LLM.generate_object(messages, schema, opts) # guarded structured call + usage persistence
 LLM.embed(texts, opts)                      # the meaning of texts; `:model` and `:integration_id` are required
 LLM.record_usage(attrs)                    # persists LLM.Usage record

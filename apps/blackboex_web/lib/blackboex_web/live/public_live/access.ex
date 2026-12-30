@@ -7,12 +7,18 @@ defmodule BlackboexWeb.PublicLive.Access do
 
   @spec user(Phoenix.LiveView.Socket.t()) :: User.t() | nil
   def user(%{assigns: %{current_scope: scope}}), do: scope && scope.user
+  # Inside another site there is no session
+  def user(_embedded), do: nil
 
-  @spec state(Interface.t() | nil, User.t() | nil) ::
+  @doc "Inside another site nobody can log in, so a page for the project is not there."
+  @spec state(Interface.t() | nil, User.t() | nil, atom()) ::
           :missing | :log_in | :forbidden | :open | :closed
-  def state(nil, _user), do: :missing
+  def state(%{access: "project"}, _user, :embed), do: :missing
+  def state(interface, user, _where), do: state(interface, user)
 
-  def state(interface, user) do
+  defp state(nil, _user), do: :missing
+
+  defp state(interface, user) do
     cond do
       Interfaces.allowed?(interface, user) ->
         if Interfaces.open?(interface), do: :open, else: :closed

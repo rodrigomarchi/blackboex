@@ -11,6 +11,8 @@ defmodule Blackboex.FlowExecutor.Node do
   - `:env`, the env vars of the project
   - `:request`, the headers and the query of the webhook that started the flow, or `nil`
   - `:depth`, how many flows are above this one
+  - `:chat`, whether the flow answers a person in a chat, and `:writes`, the ids of the AI steps
+    whose text that person reads while the model writes it
   """
 
   @type arguments :: %{

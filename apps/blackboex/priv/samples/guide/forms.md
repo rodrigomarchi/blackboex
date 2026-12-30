@@ -27,6 +27,8 @@ A field of the type `file` asks for a photo or a document. In the flow you choos
 
 **Anyone with the link**, with a limit of answers in an hour to protect your flow. Or **Only the project**: people log in first, and the flow gets their email in `submitted_by`.
 
+Put it [inside your site]({{page:other_sites}}) too, so people do not leave it.
+
 ## What people see after
 
 A message of thanks, or the result of the flow. When the result takes time, or waits for a person, the page waits for it.

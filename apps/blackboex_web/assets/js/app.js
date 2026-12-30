@@ -17,6 +17,7 @@ import ChatComposer from "./hooks/global/chat_composer_hook";
 import CommandPaletteNav from "./hooks/global/command_palette_nav_hook";
 import EditorAutoScroll from "./hooks/global/editor_auto_scroll_hook";
 import FlashTimeout from "./hooks/global/flash_timeout_hook";
+import FrameHeight from "./hooks/global/frame_height_hook";
 import KeyboardShortcuts from "./hooks/global/keyboard_shortcuts_hook";
 import ResizablePanels from "./hooks/resizable_panels";
 import SidebarTreeDnD from "./hooks/sidebar_tree_dnd";
@@ -36,6 +37,7 @@ const hooks = {
   ChatComposer,
   EditorAutoScroll,
   FlashTimeout,
+  FrameHeight,
   CommandPaletteNav,
   MarkdownDiagrams: lazyHook(() => import("./hooks/markdown_diagrams")),
   PlaygroundEditor: lazyHook(() => import("./hooks/playground_editor")),

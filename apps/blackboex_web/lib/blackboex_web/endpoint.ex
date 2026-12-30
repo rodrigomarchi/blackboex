@@ -15,6 +15,12 @@ defmodule BlackboexWeb.Endpoint do
     websocket: [connect_info: [session: @session_options]],
     longpoll: [connect_info: [session: @session_options]]
 
+  # Inside another site a browser does not send the cookie. These pages have no user and need none.
+  # The code that a site gets always has the public address of this server
+  socket "/embed/live", Phoenix.LiveView.Socket,
+    websocket: [check_origin: true],
+    longpoll: [check_origin: true]
+
   plug BlackboexWeb.Plugs.HealthCheck
   plug BlackboexWeb.PromExPlug, path: "/metrics"
 

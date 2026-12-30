@@ -7,6 +7,7 @@ defmodule BlackboexWeb.InterfaceLive.Edit do
 
   import BlackboexWeb.Components.Interfaces.ChatSettings
   import BlackboexWeb.Components.Interfaces.ChatView
+  import BlackboexWeb.Components.Interfaces.EmbedSettings
   import BlackboexWeb.Components.Interfaces.FormSettings
   import BlackboexWeb.Components.Interfaces.FormView
   import BlackboexWeb.Components.Interfaces.InterfaceCard, only: [interface_status: 1]
@@ -246,6 +247,17 @@ defmodule BlackboexWeb.InterfaceLive.Edit do
                 </.hint>
               </div>
             </.form_section>
+
+            <.embed_settings
+              form={@form}
+              draft={@draft}
+              sites={@params["sites"] || @draft.sites}
+              code={embed_code(@saved)}
+              example_path={
+                if @saved.access == "public" and Interfaces.open?(@saved),
+                  do: url(~p"/embed/#{@saved.token}/site")
+              }
+            />
           </.panel>
         </.form>
 
@@ -295,6 +307,7 @@ defmodule BlackboexWeb.InterfaceLive.Edit do
               </.sheet>
             </.public_frame>
           </div>
+          <.embed_preview :if={@draft.access == "public" and @draft.sites != []} draft={@draft} />
         </aside>
       </div>
     </.page>
@@ -306,7 +319,6 @@ defmodule BlackboexWeb.InterfaceLive.Edit do
   defp uses(%{kind: "chat"} = chat), do: Interfaces.count_conversations(chat)
   defp uses(form), do: Interfaces.use_counts([form], 1)[form.id].total
 
-  # The preview shows where people choose the files
   # What its flow reads or changes, to open it from here
   defp data(interface, scope) do
     tables =
@@ -332,6 +344,7 @@ defmodule BlackboexWeb.InterfaceLive.Edit do
     tables ++ collections
   end
 
+  # The preview shows where people choose the files
   defp allow_files(socket, %{kind: "chat", flow: flow}),
     do: FileUploads.allow(socket, :files, flow.project_id)
 

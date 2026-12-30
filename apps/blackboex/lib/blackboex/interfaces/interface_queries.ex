@@ -9,18 +9,18 @@ defmodule Blackboex.Interfaces.InterfaceQueries do
   @doc "With their flow, newest first."
   @spec for_project(Ecto.UUID.t(), String.t()) :: Ecto.Query.t()
   def for_project(project_id, kind),
-    do: where(with_flow(kind), [_i, f], f.project_id == ^project_id)
+    do: where(with_flow([kind]), [_i, f], f.project_id == ^project_id)
 
   @spec for_flow(Ecto.UUID.t(), String.t()) :: Ecto.Query.t()
-  def for_flow(flow_id, kind), do: where(with_flow(kind), [_i, f], f.id == ^flow_id)
+  def for_flow(flow_id, kind), do: where(with_flow([kind]), [_i, f], f.id == ^flow_id)
 
   @spec by_id(Ecto.Query.t(), Ecto.UUID.t()) :: Ecto.Query.t()
   def by_id(query, id), do: where(query, [i], i.id == ^id)
 
   @doc "With its flow, project and organization."
-  @spec by_token(String.t(), String.t()) :: Ecto.Query.t()
-  def by_token(token, kind) do
-    from [i, f] in with_flow(kind),
+  @spec by_token(String.t(), [String.t()]) :: Ecto.Query.t()
+  def by_token(token, kinds) do
+    from [i, f] in with_flow(kinds),
       where: i.token == ^token,
       preload: [flow: {f, [:project, :organization]}]
   end
@@ -92,10 +92,10 @@ defmodule Blackboex.Interfaces.InterfaceQueries do
       select: {e.interface_id, count(e.id)}
   end
 
-  defp with_flow(kind) do
+  defp with_flow(kinds) do
     from i in Interface,
       join: f in assoc(i, :flow),
-      where: i.kind == ^kind,
+      where: i.kind in ^kinds,
       preload: [flow: f],
       order_by: [desc: i.inserted_at, desc: i.id]
   end

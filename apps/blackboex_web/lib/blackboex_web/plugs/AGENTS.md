@@ -338,6 +338,16 @@ The `title` attribute in the Swagger UI HTML is escaped with a minimal HTML esca
 
 ---
 
+### `BlackboexWeb.Plugs.EmbedSites`
+
+**File:** `embed_sites.ex`
+
+**Purpose:** Says to the browser which other sites can show a form or a chat: writes the `sites` of the page in `frame-ancestors`. A page that is for the project, or does not exist, has only this server.
+
+**Position:** Last of the pipeline `:embed`, after `put_secure_browser_headers`.
+
+---
+
 ## Plug Composition Order
 
 ### Endpoint (`BlackboexWeb.Endpoint`) — every request

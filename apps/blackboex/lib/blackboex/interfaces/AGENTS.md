@@ -5,7 +5,7 @@ The pages where people start a flow, without knowing that it exists. Facade:
 
 | Module | Role |
 |--------|------|
-| `Interface` | Table `interfaces`: `flow_id`, `kind` (`form` or `chat`), `token`, `title`, `description`, `color`, `access`, `hourly_limit`, `published`, and what is only of a form or of a chat. A flow has one of each kind |
+| `Interface` | Table `interfaces`: `flow_id`, `kind` (`form` or `chat`), `token`, `title`, `description`, `color`, `access`, `hourly_limit`, `published`, `sites` (the other sites that can show it), and what is only of a form or of a chat. A flow has one of each kind |
 | `FormField` | Embedded: how a field looks (`label`, `type`, `help`, `hidden`). Its rules come from the flow |
 | `FormFields` | Start step → fields of the form, and values of a person → input of the flow |
 | `Entry` | The door: open, allowed, limit. `start/3` is the only way to start a flow from a page |
@@ -28,7 +28,9 @@ The pages where people start a flow, without knowing that it exists. Facade:
 | `collections(interface)` | `[{collection, documents}]` | The same, for documents |
 | `starters(kind)`, `create_from_starter(project, user, kind, id, flow_attrs \\ %{})` | `[map]`, `{:ok, interface} \| {:error, _}` | |
 | `fields(form)` | `[FormField.t()]` | What the Start step has now, with the saved looks |
-| `get_by_token(token, kind)` | `Interface.t() \| nil` | For the public page: with flow, project and organization |
+| `get_by_token(token, kinds \\\\ all)` | `Interface.t() \| nil` | For the public page: with flow, project and organization |
+| `shows_in?(interface, origin)` | `boolean` | Whether another site, such as `https://shop.example`, can show it |
+| `follow_answer(turn_id)`, `unfinished_answer(text)` | `:ok`, text | Receives `{:writing, turn_id, text}` while the AI writes: all the text until now, to clean before it is shown. At the end, `{:answered, turn_id}` |
 | `open?(interface)`, `allowed?(interface, user)` | `boolean` | Published with an active flow; who can see it |
 | `submit(form, values, user)` | `{:ok, %{execution_id: _}} \| {:error, :closed \| :limit \| {:fields, errors}}` | Starts the flow |
 | `result(interface, execution_id)` | `:running \| :waiting \| :failed \| {:done, output}` | For who sent it |
@@ -53,6 +55,10 @@ The pages where people start a flow, without knowing that it exists. Facade:
   `conversation_id`. Its output is the answer. One message at a time in a conversation.
 - An answer that says where it comes from has numbers and `sources` in its turn. The history of the
   conversation goes to the AI without them.
+- What the AI writes is only shown. The answer that counts is the output of the execution, so a page
+  that lost a message still gets it.
+- `sites` goes in a header, so the changeset accepts only `scheme://host[:port]`, with `*.` at the
+  start of the host. A page for the project needs a login, so it is never inside another site.
 - Files arrive as lists of `%Files.Upload{}`, in the values of a form or in `uploads` of a message.
   What comes from a browser is never trusted as a reference. They are saved only after all the rest
   is right. A turn and the history have them in `files`, and a message with only files has their

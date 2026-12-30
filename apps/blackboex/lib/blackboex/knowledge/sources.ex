@@ -54,6 +54,10 @@ defmodule Blackboex.Knowledge.Sources do
   @spec clean(String.t()) :: String.t()
   def clean(answer), do: Regex.replace(@group, answer, "")
 
+  @doc "A text that a model still writes: without marks, and without one that is not complete yet."
+  @spec clean_unfinished(String.t()) :: String.t()
+  def clean_unfinished(text), do: Regex.replace(~r/\s*\[[^\]\n]{0,80}$/, clean(text), "")
+
   @doc "Every result of a search inside some data, such as the output of a step."
   @spec hits(term()) :: [map()]
   def hits(%{"source" => "[doc:" <> _rest, "document" => _name} = hit), do: [hit]

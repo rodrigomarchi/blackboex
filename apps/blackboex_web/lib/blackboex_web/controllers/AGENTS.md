@@ -46,6 +46,20 @@ Sends a person to log in, and back to the form or the chat after.
 
 ---
 
+### `BlackboexWeb.EmbedController`
+
+**File:** `controllers/embed_controller.ex`
+
+| Action | Method | Path | Auth |
+|--------|--------|------|------|
+| `show/2` | GET | `/embed/:token` | None (public) |
+| `site/2` | GET | `/embed/:token/site` | None (public) |
+
+`show` gives the kind, title, color and path of an open and public page to `assets/js/embed.js`. The
+browser lets only the `sites` of the page read it. `site` is an example of a site that has it.
+
+---
+
 ### `BlackboexWeb.GuideController`
 
 **File:** `controllers/guide_controller.ex`

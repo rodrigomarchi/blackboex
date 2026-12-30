@@ -33,6 +33,12 @@ With **People can send files, such as photos and PDF**, people send up to 5 in a
 
 A flow without AI also works: it can read `message` and look in a table.
 
+## What people see
+
+The answer appears while the AI writes it, when the AI step is the last one before the End. When more steps come after it, people see the answer when the flow ends.
+
+The chat has its own address. It can also be [inside your site]({{page:other_sites}}), as a button in the corner.
+
 ## Read the conversations
 
 The tab **Conversations** has all of them, with each message and its reply. They stay for as long as [the history of the project]({{page:people}}).

@@ -64,23 +64,25 @@ defmodule Blackboex.Samples.Workspace do
           {:ok, sync_result()} | {:error, term()}
   def sync_workspace(project, user \\ nil)
 
-  def sync_workspace(%Project{sample_workspace: true} = project, user) do
-    Repo.transaction(fn -> sync_project!(project, user) end)
+  def sync_workspace(%Project{sample_workspace: true, id: id}, user) do
+    Repo.transaction(fn ->
+      # Nobody deletes it, and no other server updates it, until this ends
+      case Repo.one(from p in Project, where: p.id == ^id, lock: "FOR UPDATE") do
+        nil -> Repo.rollback(:deleted)
+        project -> sync_project!(project, user)
+      end
+    end)
   end
 
   def sync_workspace(%Project{} = project, _user) do
     {:error, {:not_sample_workspace, project.id}}
   end
 
-  @spec sync_all_workspaces(keyword()) ::
-          {:ok, [sync_result()]} | {:error, term()}
+  @spec sync_all_workspaces(keyword()) :: [sync_result()]
   def sync_all_workspaces(opts \\ []) do
-    Repo.transaction(fn ->
-      opts
-      |> sample_workspace_query()
-      |> Repo.all()
-      |> Enum.map(&sync_project!(&1, nil))
-    end)
+    for project <- opts |> sample_workspace_query() |> Repo.all(),
+        {:ok, result} <- [sync_workspace(project)],
+        do: result
   end
 
   @doc """
@@ -99,7 +101,7 @@ defmodule Blackboex.Samples.Workspace do
   end
 
   defp sync_one(project) do
-    {:ok, _result} = sync_workspace(project)
+    sync_workspace(project)
   rescue
     error ->
       Logger.error(
@@ -337,7 +339,9 @@ defmodule Blackboex.Samples.Workspace do
 
     case Repo.get_by(Flow, project_id: project.id, sample_uuid: sample.sample_uuid) do
       nil ->
-        {:ok, flow} = attrs |> Map.put(:slug, sample[:slug]) |> Flows.create_flow()
+        {:ok, flow} =
+          attrs |> Map.put(:slug, free_slug(project, sample[:slug])) |> Flows.create_flow()
+
         activate(flow)
 
       flow ->
@@ -350,6 +354,14 @@ defmodule Blackboex.Samples.Workspace do
           activate(flow)
         end
     end
+  end
+
+  # A person can have a flow with the address of a sample. The sample gets another one then
+  defp free_slug(_project, nil), do: nil
+
+  defp free_slug(project, slug) do
+    taken = from f in Flow, where: f.project_id == ^project.id and f.slug == ^slug
+    if Repo.exists?(taken), do: nil, else: slug
   end
 
   defp activate(flow) do

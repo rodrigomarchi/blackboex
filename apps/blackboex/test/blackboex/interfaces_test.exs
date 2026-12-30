@@ -10,6 +10,7 @@ defmodule Blackboex.InterfacesTest do
   alias Blackboex.FlowExecutor
   alias Blackboex.Flows
   alias Blackboex.Interfaces
+  alias Blackboex.Interfaces.Interface
   alias Blackboex.Knowledge
   alias Blackboex.Tables
 
@@ -322,6 +323,57 @@ defmodule Blackboex.InterfacesTest do
 
       assert {:error, :not_found} =
                Interfaces.create_from_starter(ctx.project, ctx.user, "form", "nothing")
+    end
+  end
+
+  describe "sites" do
+    test "keeps only the address, also of a page that somebody pastes" do
+      sites = [
+        " Shop.example ",
+        "https://shop.example/a?b=1",
+        "http://localhost:3000",
+        "*.a.example",
+        ""
+      ]
+
+      {:ok, form} = Interfaces.update(form_fixture(), %{sites: sites})
+
+      assert form.sites == [
+               "https://shop.example",
+               "http://localhost:3000",
+               "https://*.a.example"
+             ]
+    end
+
+    test "refuses what is not an address, or could change the header" do
+      form = form_fixture()
+
+      for site <- [
+            "not a site",
+            "ftp://a.example",
+            "https://a.example; script-src *",
+            "*",
+            "https://"
+          ] do
+        assert {:error, changeset} = Interfaces.update(form, %{sites: [site]})
+        assert %{sites: [message]} = errors_on(changeset)
+        assert message =~ "is not the address of a site"
+      end
+
+      too_many = for n <- 1..21, do: "a#{n}.example"
+      assert {:error, _changeset} = Interfaces.update(form, %{sites: too_many})
+    end
+
+    test "says which ones can show it" do
+      page = %Interface{access: "public", sites: ["https://shop.example", "https://*.a.example"]}
+      assert Interfaces.shows_in?(page, "https://shop.example")
+      assert Interfaces.shows_in?(page, "https://www.a.example")
+
+      for origin <- ~w(http://shop.example https://a.example https://xa.example null) do
+        refute Interfaces.shows_in?(page, origin)
+      end
+
+      refute Interfaces.shows_in?(%{page | access: "project"}, "https://shop.example")
     end
   end
 end

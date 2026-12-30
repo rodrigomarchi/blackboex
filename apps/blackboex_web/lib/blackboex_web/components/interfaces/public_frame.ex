@@ -12,13 +12,14 @@ defmodule BlackboexWeb.Components.Interfaces.PublicFrame do
 
   attr :color, :string, required: true
   attr :class, :any, default: nil
+  attr :rest, :global
   slot :inner_block, required: true
 
   @doc "The whole page. Its color paints all that is inside."
   @spec public_frame(map()) :: Phoenix.LiveView.Rendered.t()
   def public_frame(assigns) do
     ~H"""
-    <div class={[scope_class(@color), "relative isolate flex flex-col bg-background", @class]}>
+    <div class={[scope_class(@color), "relative isolate flex flex-col bg-background", @class]} {@rest}>
       <div class="absolute inset-x-0 top-0 -z-10 h-80 bg-linear-to-b from-primary/25 to-transparent" />
       {render_slot(@inner_block)}
     </div>

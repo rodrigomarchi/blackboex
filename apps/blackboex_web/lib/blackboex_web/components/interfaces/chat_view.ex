@@ -15,6 +15,11 @@ defmodule BlackboexWeb.Components.Interfaces.ChatView do
   attr :id, :string, required: true
   attr :chat, :map, required: true, doc: "the interface"
   attr :turns, :list, required: true, doc: "from `Interfaces.turns/2`"
+
+  attr :writing, :map,
+    default: nil,
+    doc: "the answer that the AI writes now: `id` of its turn and `text`"
+
   attr :max_length, :integer, default: nil, doc: "of a message"
   attr :closed, :boolean, default: false, doc: "keeps the conversation, without the field"
   attr :error, :string, default: nil
@@ -79,7 +84,13 @@ defmodule BlackboexWeb.Components.Interfaces.ChatView do
         role="log"
         aria-label="Conversation"
       >
-        <.chat_turns turns={@turns} greeting={@chat.greeting} retry={!@closed} file_path={@file_path} />
+        <.chat_turns
+          turns={@turns}
+          writing={@writing}
+          greeting={@chat.greeting}
+          retry={!@closed}
+          file_path={@file_path}
+        />
         <div
           :if={@turns == [] and @chat.suggestions != [] and !@closed}
           class="mt-4 flex flex-wrap gap-2 pl-11"
@@ -157,6 +168,7 @@ defmodule BlackboexWeb.Components.Interfaces.ChatView do
 
   attr :turns, :list, required: true
   attr :greeting, :string, required: true
+  attr :writing, :map, default: nil
   attr :retry, :boolean, default: false, doc: "lets the person send the last one again"
   attr :file_path, :any, default: nil
   slot :after_turn, doc: "gets the turn: more about it, for the project"
@@ -184,7 +196,11 @@ defmodule BlackboexWeb.Components.Interfaces.ChatView do
           >{turn.message}</p>
         </div>
         <.reply data-role="reply" data-state={state(turn.result)}>
-          <.answer result={turn.result} file_path={@file_path} />
+          <.answer
+            result={turn.result}
+            text={@writing && @writing.id == turn.id && @writing.text}
+            file_path={@file_path}
+          />
           <.sources :if={turn.sources != []} sources={turn.sources} />
           <.button
             :if={@retry and turn.result == :failed and turn.id == @last_id}
@@ -222,11 +238,18 @@ defmodule BlackboexWeb.Components.Interfaces.ChatView do
   end
 
   attr :result, :any, required: true
+  attr :text, :any, required: true, doc: "what is written of it"
   attr :file_path, :any, required: true
 
   defp answer(%{result: {:done, output}} = assigns) do
     assigns = assign(assigns, :output, output)
     ~H"<.result_view output={@output} file_path={@file_path} />"
+  end
+
+  defp answer(%{result: :running, text: <<_, _::binary>>} = assigns) do
+    ~H"""
+    <div data-role="writing"><.result_view output={@text} /></div>
+    """
   end
 
   defp answer(%{result: :running} = assigns) do

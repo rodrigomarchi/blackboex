@@ -13,18 +13,22 @@ export type AiRequest = {
 /**
  * An OpenAI-compatible server, so the real client runs with no key and no network. `answer` gets
  * the request and returns the text of the model, or an object: the fields that a step asks for, or
- * the arguments for its only tool. `meaning` gives the numbers of a text.
+ * the arguments for its only tool. `meaning` gives the numbers of a text. With `wordDelay`, a model
+ * that streams takes that many milliseconds for each word.
  */
 export async function startAiServer(
   answer: (request: AiRequest) => string | object,
   meaning: (text: string) => number[] = () => [1],
+  { wordDelay = 0 }: { wordDelay?: number } = {},
 ) {
   const requests: AiRequest[] = [];
+
+  const pause = () => new Promise((resolve) => setTimeout(resolve, wordDelay));
 
   const server = createServer((request, response) => {
     let body = '';
     request.on('data', (chunk) => (body += chunk));
-    request.on('end', () => {
+    request.on('end', async () => {
       const received = { path: request.url, headers: request.headers, body: JSON.parse(body) };
       requests.push(received);
       if (request.url?.endsWith('/embeddings')) {
@@ -52,8 +56,16 @@ export async function startAiServer(
           object: 'chat.completion.chunk',
           choices: [{ index: 0, delta, finish_reason: finish }],
         });
-        send(chunk({ role: 'assistant', content }, null));
-        send({ ...chunk({}, 'stop'), usage });
+        const { tool_calls = [] } = fieldsCall(received, given);
+        for (const [index, call] of tool_calls.entries())
+          send(chunk({ role: 'assistant', content: null, tool_calls: [{ index, ...call }] }, null));
+        // With a delay, a word at a time, as a real model
+        const words = wordDelay && content ? content.split(/(?<= )/) : [content];
+        for (const word of tool_calls.length ? [] : words) {
+          send(chunk({ role: 'assistant', content: word }, null));
+          if (wordDelay) await pause();
+        }
+        send({ ...chunk({}, tool_calls.length ? 'tool_calls' : 'stop'), usage });
         response.end('data: [DONE]\n\n');
       } else {
         response.writeHead(200, { 'content-type': 'application/json' });
@@ -75,7 +87,7 @@ export async function startAiServer(
 }
 
 // An object is a call of the only tool that the client sends
-function fieldsCall({ body }: AiRequest, given: string | object) {
+function fieldsCall({ body }: AiRequest, given: string | object): { tool_calls?: object[] } {
   if (typeof given === 'string') return {};
   const [tool] = body.tools as { function: { name: string } }[];
   const call = { name: tool.function.name, arguments: JSON.stringify(given) };

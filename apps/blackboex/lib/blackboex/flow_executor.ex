@@ -23,6 +23,7 @@ defmodule Blackboex.FlowExecutor do
     Runner
   }
 
+  alias Blackboex.FlowExecutor.Ai.Writing
   alias Blackboex.Flows
   alias Blackboex.Flows.Flow
   alias Blackboex.ProjectEnvVars
@@ -216,10 +217,15 @@ defmodule Blackboex.FlowExecutor do
         user_id: execution.flow.user_id,
         env: ProjectEnvVars.load_runtime_map(execution.project_id),
         depth: origin.depth,
-        chat: execution.conversation_id != nil
+        chat: execution.conversation_id != nil,
+        writes: writes(execution, flow)
       })
     end
   end
+
+  # Nobody reads the answer of a test while the model writes it
+  defp writes(%{kind: "run", conversation_id: id}, flow) when id != nil, do: Writing.steps(flow)
+  defp writes(_execution, _flow), do: []
 
   # An error in another node does not stop the test of this one
   defp to_validate(flow, nil), do: flow
@@ -282,6 +288,7 @@ defmodule Blackboex.FlowExecutor do
   defp finish(execution, fun) do
     parent = FlowExecutions.finish(execution.id, fun)
     if parent, do: {:ok, _job} = FlowExecutionWorker.enqueue(parent.id)
+    if execution.conversation_id, do: Writing.ended(execution.id)
     :ok
   end
 

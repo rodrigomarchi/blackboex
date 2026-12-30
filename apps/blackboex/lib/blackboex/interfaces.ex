@@ -118,6 +118,10 @@ defmodule Blackboex.Interfaces do
         do: {collection, (counts[collection.id] || %{}) |> Map.values() |> Enum.sum()}
   end
 
+  @doc "Whether another site, such as `https://shop.example`, can show the page inside it."
+  @spec shows_in?(Interface.t(), String.t()) :: boolean()
+  defdelegate shows_in?(interface, origin), to: Interface
+
   # ── Starting points ──────────────────────────────────────────
 
   @spec starters(String.t()) :: [map()]
@@ -147,9 +151,10 @@ defmodule Blackboex.Interfaces do
 
   # ── Who opens it ─────────────────────────────────────────────
 
-  @doc "The page of a public address, with its flow, project and organization."
-  @spec get_by_token(String.t(), String.t()) :: Interface.t() | nil
-  def get_by_token(token, kind), do: token |> InterfaceQueries.by_token(kind) |> Repo.one()
+  @doc "The page of a public address, with its flow, project and organization. Of any kind without one."
+  @spec get_by_token(String.t(), String.t() | [String.t()]) :: Interface.t() | nil
+  def get_by_token(token, kinds \\ Interface.kinds()),
+    do: token |> InterfaceQueries.by_token(List.wrap(kinds)) |> Repo.one()
 
   @spec open?(Interface.t()) :: boolean()
   defdelegate open?(interface), to: Entry
@@ -241,6 +246,17 @@ defmodule Blackboex.Interfaces do
   @doc "The same, for the project."
   @spec turns(Interface.t(), String.t() | nil) :: [Conversations.turn()]
   defdelegate turns(chat, conversation_id), to: Conversations
+
+  @doc """
+  Who calls it gets `{:writing, turn_id, text}` while the AI writes the answer of a turn. Each one
+  has all the text until now. After `{:answered, turn_id}`, the answer is in `turns_of/3`.
+  """
+  @spec follow_answer(Ecto.UUID.t()) :: :ok | {:error, term()}
+  defdelegate follow_answer(turn_id), to: Conversations, as: :follow
+
+  @doc "The text of `follow_answer/1`, for a person to read."
+  @spec unfinished_answer(String.t()) :: String.t()
+  defdelegate unfinished_answer(text), to: Knowledge, as: :without_unfinished_sources
 
   @spec list_conversations(Interface.t(), keyword()) :: [Conversations.summary()]
   defdelegate list_conversations(chat, opts \\ []), to: Conversations, as: :list

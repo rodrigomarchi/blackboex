@@ -82,13 +82,13 @@ defmodule Blackboex.Interfaces.ConversationsTest do
         )
       )
 
-      expect(ClientMock, :generate_text, fn _messages, options ->
+      expect(ClientMock, :stream_text, fn _messages, options ->
         assert options[:system] =~ "[doc:"
         [%{name: name}] = options[:tools]
         {:ok, tool_calls_fixture([{name, %{"query" => "refund"}}])}
       end)
 
-      expect(ClientMock, :generate_text, fn messages, _options ->
+      expect(ClientMock, :stream_text, fn messages, _options ->
         [mark] = Regex.run(~r/\[doc:\w{8}\]/, hd(List.last(messages).content).text)
         {:ok, %{content: "Ten days #{mark}. Never less [doc:00000000].", usage: %{}}}
       end)
@@ -104,6 +104,74 @@ defmodule Blackboex.Interfaces.ConversationsTest do
       assert [_, %{id: execution_id, sources: []}] = Interfaces.turns(chat, id)
       assert [_, answer] = FlowExecutions.get_execution(execution_id).input["history"]
       assert answer["text"] == "Ten days. Never less."
+    end
+
+    test "a person reads the answer while the AI writes it, and not its work before" do
+      chat = opened(chat_fixture())
+      project = Blackboex.Repo.preload(chat.flow, :project).project
+      collection = collection_fixture(%{project: project})
+      tool = %{"type" => "knowledge", "id" => collection.id}
+      set_ai!(chat, %{"tools" => [tool]})
+
+      expect(ClientMock, :stream_text, fn _messages, options ->
+        [%{name: name}] = options[:tools]
+        {:ok, tool_calls_fixture([{name, %{"query" => "refund"}}], "I will look for it")}
+      end)
+
+      expect(ClientMock, :stream_text, fn _messages, _options ->
+        {:ok, stream_response_fixture(["Ten ", "days"], %{input_tokens: 5, output_tokens: 2})}
+      end)
+
+      {:ok, id} = send_text(chat, nil, "How long?", nil)
+      [%{id: turn_id}] = Interfaces.turns(chat, id)
+      Interfaces.follow_answer(turn_id)
+      FlowExecutor.execute(turn_id)
+
+      assert written(turn_id) == ["", "I will look for it", "", "", "Ten ", "Ten days"]
+      assert_received {:answered, ^turn_id}
+      assert [%{result: {:done, "Ten days"}}] = Interfaces.turns(chat, id)
+    end
+
+    test "nothing is written before its time when another step changes the text", _ctx do
+      code = {"elixir_code", %{"code" => "{String.upcase(input), state}"}}
+      chat = opened(chat_fixture())
+      set_ai!(chat, %{}, [code])
+      expect(ClientMock, :generate_text, fn _, _ -> {:ok, %{content: "hi", usage: %{}}} end)
+
+      {:ok, id} = send_text(chat, nil, "Hello", nil)
+      [%{id: turn_id}] = Interfaces.turns(chat, id)
+      Interfaces.follow_answer(turn_id)
+      FlowExecutor.execute(turn_id)
+
+      assert written(turn_id) == []
+      assert_received {:answered, ^turn_id}
+      assert [%{result: {:done, "HI"}}] = Interfaces.turns(chat, id)
+    end
+
+    test "a source that is not complete is not in the text yet" do
+      for {text, shown} <- [
+            {"Ten days [doc:1a2b", "Ten days"},
+            {"Ten days [doc:1a2b3c4d]. Never", "Ten days. Never"},
+            {"A [link](https://x.example) and", "A [link](https://x.example) and"}
+          ],
+          do: assert(Interfaces.unfinished_answer(text) == shown)
+    end
+
+    defp set_ai!(chat, data, others \\ []) do
+      set_definition!(
+        chat.flow,
+        linear_definition([{"ai", Map.merge(%{"instructions" => "Answer"}, data)} | others],
+          start: %{"payload_schema" => [Builder.field("message", "string", true)]}
+        )
+      )
+    end
+
+    defp written(turn_id) do
+      receive do
+        {:writing, ^turn_id, text} -> [text | written(turn_id)]
+      after
+        0 -> []
+      end
     end
 
     test "waits for the answer before another message" do
@@ -264,7 +332,7 @@ defmodule Blackboex.Interfaces.ConversationsTest do
 
         assert {:ok, chat} = Interfaces.publish(chat)
 
-        expect(ClientMock, :generate_text, fn _messages, options ->
+        expect(ClientMock, :stream_text, fn _messages, options ->
           assert options[:system] =~ "a person in a chat"
           assert length(options[:tools]) == if(starter.id == "team", do: 0, else: 1)
           {:ok, %{content: "Hi there", usage: %{}}}
@@ -282,11 +350,11 @@ defmodule Blackboex.Interfaces.ConversationsTest do
       table = Tables.get_by_slug(ctx.project.id, "questions-and-answers")
       name = "table_questions_and_answers"
 
-      expect(ClientMock, :generate_text, fn _messages, _options ->
+      expect(ClientMock, :stream_text, fn _messages, _options ->
         {:ok, tool_calls_fixture([{name, %{"action" => "delete", "filters" => []}}])}
       end)
 
-      expect(ClientMock, :generate_text, fn messages, _options ->
+      expect(ClientMock, :stream_text, fn messages, _options ->
         assert hd(List.last(messages).content).text =~ "action must be one of: find"
         {:ok, %{content: "I cannot do that", usage: %{}}}
       end)

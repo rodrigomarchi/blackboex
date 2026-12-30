@@ -17,6 +17,7 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 - `GET /` → PageController.home
 - `GET /p/:org_slug/:project_slug/:api_slug` → PublicApiController.show (public API page)
 - `/f/:token` → `PublicLive.Form` (a form for people), `/c/:token` → `PublicLive.Chat` (a chat); `GET /f/:token/log-in` and `/c/:token/log-in` → `PublicInterfaceController`
+- `/embed/f/:token`, `/embed/c/:token` → the same pages inside another site (`:embed`), with no session and the socket `/embed/live`. `GET /embed/:token` → `EmbedController.show`, what `assets/js/embed.js` asks; `GET /embed/:token/site` → an example of a site
 - `POST /webhooks/flows/:org_id/:project_id/:flow_slug` → FlowWebhookController.execute
 - `GET /webhooks/flows/:org_id/:project_id/:flow_slug/executions/:execution_id` → FlowWebhookController.show_execution
 - `POST /webhooks/flows/:org_id/:project_id/:flow_slug/executions/:execution_id/resume/:event_type` → FlowWebhookController.resume
@@ -94,6 +95,7 @@ Login → UserSessionController.create
 | `ScriptNonce` | Lets inline scripts of the development tools run with a nonce |
 | `RequireSetup` | Mounted in `:browser` pipeline. Redirects to `/setup` until first-run setup is complete; 404s `/setup*` afterwards. |
 | `CacheBodyReader` | Keeps the raw body, used to log the request size |
+| `EmbedSites` | Which other sites can show a form or a chat (`frame-ancestors`) |
 | `HealthCheck` | Health check endpoint (bypass before router) |
 | `ApiDocsPlug` | Serves Swagger/OpenAPI docs for published APIs |
 
@@ -113,6 +115,10 @@ Backend: `RateLimiterBackend` (ETS-based GenServer, cleanup every 10 min)
 `router.ex` sends a policy that allows only scripts of this server, with no inline scripts or
 `on*=` attributes. Use `phx-*`, `JS` commands or a hook. The Swagger page has its own bundle
 (`assets/js/api_docs.js`) and policy (`ApiDocsPlug`).
+
+Only this server can show its pages in a frame. The exception is `/embed/*`, which also accepts the
+`sites` of the form or the chat (`EmbedSites`). These pages have no session, so nobody can use them
+to act as a person who is logged in. Never put a page that needs a login there.
 
 ## LiveView Patterns
 

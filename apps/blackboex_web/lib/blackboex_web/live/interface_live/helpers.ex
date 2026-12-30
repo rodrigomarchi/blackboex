@@ -12,6 +12,7 @@ defmodule BlackboexWeb.InterfaceLive.Helpers do
   alias Blackboex.Interfaces
   alias Blackboex.Interfaces.Interface
   alias BlackboexWeb.Components.Helpers
+  alias BlackboexWeb.Endpoint
 
   @kinds %{
     "form" => %{
@@ -88,7 +89,13 @@ defmodule BlackboexWeb.InterfaceLive.Helpers do
   @doc "The public address."
   @spec public_url(Interface.t()) :: String.t()
   def public_url(%{kind: kind, token: token}),
-    do: "#{BlackboexWeb.Endpoint.url()}#{about(kind).public_path}/#{token}"
+    do: "#{Endpoint.url()}#{about(kind).public_path}/#{token}"
+
+  @doc "What another site needs to show it."
+  @spec embed_code(Interface.t()) :: String.t()
+  def embed_code(%{token: token}),
+    do:
+      ~s|<script async src="#{Endpoint.url()}/assets/js/embed.js" data-page="#{token}"></script>|
 
   @doc "The two pages of one, for `link_tabs`. `uses` is how many answers or conversations it has."
   @spec tabs(String.t(), Interface.t(), non_neg_integer()) :: [map()]

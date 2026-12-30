@@ -23,6 +23,21 @@ defmodule BlackboexWeb.Components.Shared.ColorSwatches do
   def scope_class(color),
     do: "[--primary-foreground:var(--background)] " <> (@colors[color] || @colors["blue"])
 
+  # The same as in app.css, for a page that does not have it
+  @css %{
+    "blue" => "217 91% 65%",
+    "violet" => "258 90% 72%",
+    "emerald" => "160 84% 45%",
+    "teal" => "172 66% 55%",
+    "amber" => "38 92% 55%",
+    "orange" => "25 95% 58%",
+    "rose" => "347 77% 55%"
+  }
+
+  @doc "The color in CSS, for another site."
+  @spec css_color(String.t()) :: String.t()
+  def css_color(color), do: "hsl(#{@css[color] || @css["blue"]})"
+
   attr :colors, :list, required: true
   attr :selected, :string, required: true
   attr :event, :string, required: true

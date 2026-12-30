@@ -219,6 +219,10 @@ defmodule Blackboex.Knowledge do
   @spec without_sources(String.t()) :: String.t()
   defdelegate without_sources(answer), to: Sources, as: :clean
 
+  @doc "The same, for an answer that is not finished yet."
+  @spec without_unfinished_sources(String.t()) :: String.t()
+  defdelegate without_unfinished_sources(text), to: Sources, as: :clean_unfinished
+
   @doc "Whether an answer says where something comes from."
   @spec sources?(String.t()) :: boolean()
   defdelegate sources?(answer), to: Sources, as: :any?

@@ -297,30 +297,9 @@ defmodule Blackboex.LLM.OperationTest do
   end
 
   defmodule SuccessStreamClient do
-    alias ReqLLM.StreamChunk
-    alias ReqLLM.StreamResponse
-    alias ReqLLM.StreamResponse.MetadataHandle
-
     def stream_text(_prompt, _opts) do
-      {:ok, metadata_handle} =
-        MetadataHandle.start_link(fn ->
-          %{usage: %{input_tokens: 21, output_tokens: 13, total_cost: 0.05}}
-        end)
-
-      stream =
-        [
-          StreamChunk.text("streamed "),
-          StreamChunk.text("text")
-        ]
-
-      {:ok,
-       %StreamResponse{
-         stream: stream,
-         metadata_handle: metadata_handle,
-         cancel: fn -> :ok end,
-         model: nil,
-         context: nil
-       }}
+      usage = %{input_tokens: 21, output_tokens: 13, total_cost: 0.05}
+      {:ok, Blackboex.LlmFixtures.stream_response_fixture(["streamed ", "text"], usage)}
     end
   end
 

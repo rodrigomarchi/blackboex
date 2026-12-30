@@ -163,6 +163,23 @@ defmodule Blackboex.QualityTest do
     assert %{status: :error, error: "the test has no answer for the tool" <> _} = second
   end
 
+  test "a case of a chat gives the AI the instructions of a chat", %{flow: flow} do
+    flow = set_definition!(flow, linear_definition([{"ai", %{"instructions" => "Help"}}]))
+
+    expect(ClientMock, :generate_text, 2, fn _messages, options ->
+      chat? = options[:system] =~ "a person in a chat"
+      {:ok, %{content: "chat: #{chat?}", usage: %{}}}
+    end)
+
+    for {id, chat?} <- [{Ecto.UUID.generate(), true}, {"other", false}] do
+      input = %{"message" => "Hi", "conversation_id" => id}
+      quality_case_fixture(%{flow: flow, input: input, checks: [check("has", "chat: #{chat?}")]})
+    end
+
+    [version | _older] = Flows.list_versions(flow)
+    assert %{passed: 2, total: 2} = run(flow, version.number)
+  end
+
   test "a case comes from an execution, with what the outside answered", %{flow: flow} do
     Req.Test.stub(Blackboex.FlowHttpStub, &Req.Test.json(&1, %{"price" => 7}))
     http = {"http_request", %{"url" => "http://api.test/price", "method" => "GET"}}

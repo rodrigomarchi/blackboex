@@ -72,8 +72,18 @@ defmodule Blackboex.Quality.Runs do
 
   defp origin(test_case) do
     state = if test_case.request, do: %{"request" => test_case.request}, else: %{}
-    %{kind: "case", answers: test_case.answers, shared_state: state}
+    %{kind: "case", answers: test_case.answers, shared_state: state} |> in_chat(test_case.input)
   end
+
+  # The AI of a chat gets other instructions, also in a test
+  defp in_chat(origin, %{"conversation_id" => id}) do
+    case Ecto.UUID.cast(id) do
+      {:ok, id} -> Map.put(origin, :conversation_id, id)
+      :error -> origin
+    end
+  end
+
+  defp in_chat(origin, _input), do: origin
 
   # ── One case ─────────────────────────────────────────────────
 

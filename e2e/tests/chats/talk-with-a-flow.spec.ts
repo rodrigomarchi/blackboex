@@ -60,6 +60,8 @@ test.describe('@feature:chats Chats', () => {
     await shot(visitor, 'public-chat-writing');
     await expect(visitor.getByText('Monday to Friday')).toBeVisible({ timeout: 30_000 });
 
+    // The next message waits for the end of the answer
+    await expect(visitor.locator('[data-role="writing"]')).toHaveCount(0);
     const field = visitor.getByLabel('Message');
     await field.fill('Thank you.');
     await field.press('Shift+Enter');

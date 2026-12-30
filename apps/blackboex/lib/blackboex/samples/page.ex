@@ -134,6 +134,15 @@ defmodule Blackboex.Samples.Page do
       screens: ["/chats"]
     },
     %{
+      id: "other_sites",
+      title: "In your site",
+      description: "Forms and chats inside the site that you have",
+      icon: "hero-window",
+      color: "accent-orange",
+      category: "People",
+      screens: []
+    },
+    %{
       id: "approvals",
       title: "Approvals",
       description: "Flows that wait for the decision of a person",

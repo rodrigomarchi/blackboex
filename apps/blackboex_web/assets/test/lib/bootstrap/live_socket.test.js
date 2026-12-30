@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildLiveSocket,
   csrfToken,
+  livePath,
 } from "../../../js/lib/bootstrap/live_socket";
 import { keepTypedValue } from "../../../js/lib/bootstrap/typed_values";
 
@@ -16,6 +17,11 @@ describe("live_socket", () => {
     document.head.innerHTML = '<meta name="csrf-token" content="token-1">';
 
     expect(csrfToken()).toBe("token-1");
+  });
+
+  it("reads the path of the socket from the page", () => {
+    document.head.innerHTML = '<meta name="live-path" content="/embed/live">';
+    expect(livePath()).toBe("/embed/live");
   });
 
   it("constructs LiveSocket with default Phoenix params and hook map", () => {

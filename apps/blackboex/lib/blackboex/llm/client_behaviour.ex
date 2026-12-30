@@ -28,6 +28,7 @@ defmodule Blackboex.LLM.ClientBehaviour do
   @callback embed(texts :: [String.t()], opts :: keyword()) ::
               {:ok, embeddings()} | {:error, term()}
 
-  @callback stream_text(prompt :: String.t(), opts :: keyword()) ::
-              {:ok, Enumerable.t()} | {:error, term()}
+  @doc "The pieces of the text, or a whole answer at once."
+  @callback stream_text(prompt :: prompt(), opts :: keyword()) ::
+              {:ok, Enumerable.t() | answer()} | {:error, term()}
 end

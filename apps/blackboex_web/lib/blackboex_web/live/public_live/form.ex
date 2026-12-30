@@ -31,7 +31,7 @@ defmodule BlackboexWeb.PublicLive.Form do
        page_title: Access.title(form, user, "Form"),
        form: form,
        user: user,
-       state: Access.state(form, user),
+       state: Access.state(form, user, socket.assigns.live_action),
        fields: fields,
        values: %{},
        errors: %{},
@@ -94,8 +94,13 @@ defmodule BlackboexWeb.PublicLive.Form do
 
   def render(assigns) do
     ~H"""
-    <.public_frame color={@form.color} class="min-h-screen px-4 pt-10 sm:pt-16">
-      <main class="mx-auto w-full max-w-xl flex-1">
+    <.public_frame
+      id="public-form-frame"
+      color={@form.color}
+      class={@live_action == :show && "min-h-screen px-4 pt-10 sm:pt-16"}
+      phx-hook={@live_action == :embed && "FrameHeight"}
+    >
+      <main class={["mx-auto w-full flex-1", @live_action == :show && "max-w-xl"]}>
         <.sheet title={@form.title} description={if @state == :open, do: @form.description}>
           <.form_view
             :if={@state == :open}
@@ -137,7 +142,7 @@ defmodule BlackboexWeb.PublicLive.Form do
           </div>
         </.sheet>
       </main>
-      <.made_with />
+      <.made_with :if={@live_action == :show} />
     </.public_frame>
     """
   end

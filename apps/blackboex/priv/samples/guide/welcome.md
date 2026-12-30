@@ -11,6 +11,7 @@ Blackboex runs the work that repeats: it receives a request, looks at your data,
 | Run it every morning | A [schedule]({{page:schedules}}) |
 | Let people fill in a request | A [form]({{page:forms}}) |
 | Let people ask questions and get answers | A [chat]({{page:chats}}) |
+| Put a form or a chat in the site that I have | [In your site]({{page:other_sites}}) |
 | Have a person decide before it continues | An [approval]({{page:approvals}}) |
 | Keep customers, orders or requests | A [table]({{page:tables}}) |
 | Answer with what your documents say | A [collection of documents]({{page:knowledge}}) |

@@ -13,6 +13,7 @@ defmodule Blackboex.Interfaces.Conversations do
   alias Blackboex.Files.Upload
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutions.FlowExecution
+  alias Blackboex.FlowExecutor.Ai.Writing
   alias Blackboex.FlowExecutor.SchemaValidator
   alias Blackboex.Flows
   alias Blackboex.Flows.Flow
@@ -89,6 +90,9 @@ defmodule Blackboex.Interfaces.Conversations do
   @spec turns_of(Interface.t(), String.t() | nil, User.t() | nil) :: [turn()]
   def turns_of(chat, conversation_id, user),
     do: chat |> visible(conversation_id, user) |> with_sources()
+
+  @spec follow(Ecto.UUID.t()) :: :ok | {:error, term()}
+  defdelegate follow(turn_id), to: Writing, as: :subscribe
 
   @doc "Oldest first. Only the last #{@max_turns}."
   @spec turns(Interface.t(), String.t() | nil) :: [turn()]

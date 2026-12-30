@@ -12,7 +12,8 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
   The model also reads the files of the input, and the ones that the instructions name: images and
   PDF files as they are, and texts as text.
 
-  When the flow answers a chat, the model knows that a person reads its answer.
+  When the flow answers a chat, the model knows that a person reads its answer, and the person
+  sees it while the model writes (`FlowExecutor.Ai.Writing`).
   """
 
   @behaviour Blackboex.FlowExecutor.Node
@@ -22,6 +23,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
   alias Blackboex.Files.ContentType
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutor.Ai.Tools
+  alias Blackboex.FlowExecutor.Ai.Writing
   alias Blackboex.FlowExecutor.Node
   alias Blackboex.FlowExecutor.Rehearsal
   alias Blackboex.FlowExecutor.SchemaValidator
@@ -99,18 +101,41 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
         Context.user([ContentPart.text(agent.task) | agent.files]) | Enum.map(steps, &message/1)
       ]
 
-      call = fn options -> LLM.generate_text(messages, options) end
+      options = [system: system_prompt(agent.context), tools: definitions(agent)]
 
-      with {:ok, result} <-
-             call(agent, call, system: system_prompt(agent.context), tools: definitions(agent)),
+      with {:ok, result} <- call(agent, &write(agent, messages, &1), options),
            :ok <- complete(result) do
         calls = result.message.tool_calls || []
+        say(agent, written(calls, result.content))
         model = %{kind: "model", text: result.content, message: result.message}
         save(agent, [usage(model, result) | Enum.map(calls, &tool_step(agent, &1))])
         continue(agent)
       end
     end
   end
+
+  # A person reads the answer while the model writes it
+  defp write(agent, messages, options) do
+    say(agent, "")
+
+    if read?(agent) do
+      callback = Writing.sink(agent.context.execution_id)
+      LLM.stream_text(messages, Keyword.put(options, :token_callback, callback))
+    else
+      LLM.generate_text(messages, options)
+    end
+  end
+
+  # With fields, the text is only the work before the answer
+  defp read?(%{fields: fields, context: context}),
+    do: fields in [nil, []] and context.node_id in Map.get(context, :writes, [])
+
+  # What comes with a call of a tool is not the answer
+  defp written([], text), do: text
+  defp written(_calls, _text), do: ""
+
+  defp say(agent, text),
+    do: if(read?(agent), do: Writing.say(agent.context.execution_id, text), else: :ok)
 
   defp definitions(agent), do: Enum.map(agent.tools, &Tools.definition/1)
 

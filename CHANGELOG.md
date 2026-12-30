@@ -31,6 +31,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and `make ci` for dependencies with known vulnerabilities
 
 ### Added
+- Forms and chats inside other sites, with one line of code. Each one has the list of the sites that can
+  show it. The chat is a button in the corner, and the form is as tall as it needs
+- The answer of a chat appears while the AI writes it
 - Tests of quality for a flow: cases with an input and what a good answer has, written by hand or made
   from a run of the history. Rules and an AI check the answers, and each run says what got better or
   worse than the one before. Nothing outside is called, except the AI
@@ -95,6 +98,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The names of the tests that users write no longer use up memory that the server never frees
 - A flow that waits for a webhook works when it runs in the background, and a repeated job no
   longer starts it again
+- The Examples project gets its updates also when it has a flow with the address of an example
 - Agent chats no longer show the end of an answer as code when it arrives all at once
 - Long names get a shorter address instead of an error
 - The API docs page works without access to the internet

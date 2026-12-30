@@ -121,17 +121,17 @@ defmodule Blackboex.LlmFixtures do
   end
 
   @doc "The answer of a provider that streams `text` in one piece."
-  @spec stream_response_fixture(String.t(), map()) :: StreamResponse.t()
+  @spec stream_response_fixture(String.t() | [String.t()], map()) :: StreamResponse.t()
   def stream_response_fixture(text, usage) do
     {:ok, metadata_handle} =
       MetadataHandle.start_link(fn -> %{usage: usage} end)
 
     %StreamResponse{
-      stream: [StreamChunk.text(text)],
+      stream: text |> List.wrap() |> Enum.map(&StreamChunk.text/1),
       metadata_handle: metadata_handle,
       cancel: fn -> :ok end,
-      model: nil,
-      context: nil
+      model: LLMDB.Model.new!(%{id: "local", provider: :openai}),
+      context: ReqLLM.Context.new([])
     }
   end
 end

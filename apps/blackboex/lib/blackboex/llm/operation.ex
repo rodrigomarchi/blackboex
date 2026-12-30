@@ -137,10 +137,13 @@ defmodule Blackboex.LLM.Operation do
   end
 
   @doc """
-  Executes a streaming text generation call with circuit/usage guardrails.
+  The same as `generate_text/2`, and `:token_callback` gets each piece of the text when it arrives,
+  in the process that calls this.
   """
-  @spec stream_text(String.t(), keyword()) :: {:ok, operation_result()} | {:error, term()}
-  def stream_text(prompt, opts \\ []) when is_binary(prompt) and is_list(opts) do
+  @spec stream_text(ClientBehaviour.prompt(), keyword()) ::
+          {:ok, operation_result()} | {:error, term()}
+  def stream_text(prompt, opts \\ [])
+      when (is_binary(prompt) or is_list(prompt)) and is_list(opts) do
     with {:ok, client, llm_opts, meta} <- resolve(opts),
          :ok <- allow(meta) do
       provider_opts =
@@ -420,11 +423,14 @@ defmodule Blackboex.LLM.Operation do
   defp from_response(_response, _key), do: nil
 
   @spec materialize_stream_response(term(), (String.t() -> term()) | nil) ::
-          {:ok, map()} | {:error, term()}
+          {:ok, ReqLLM.Response.t() | map()} | {:error, term()}
   defp materialize_stream_response(%ReqLLM.StreamResponse{} = response, callback) do
-    with {:ok, content} <- collect_stream_tokens(ReqLLM.StreamResponse.tokens(response), callback) do
-      {:ok, %{content: content, usage: ReqLLM.StreamResponse.usage(response) || %{}}}
-    end
+    ReqLLM.StreamResponse.process_stream(response, on_result: &emit_token(callback, &1))
+  end
+
+  defp materialize_stream_response(%{content: content} = answer, callback) do
+    emit_token(callback, content)
+    {:ok, answer}
   end
 
   defp materialize_stream_response(stream, callback) when is_list(stream) or is_map(stream) do
@@ -474,7 +480,12 @@ defmodule Blackboex.LLM.Operation do
 
   defp emit_token(_callback, _token), do: :ok
 
-  @spec call_stream_client(module(), String.t(), keyword(), (String.t() -> term()) | nil) ::
+  @spec call_stream_client(
+          module(),
+          ClientBehaviour.prompt(),
+          keyword(),
+          (String.t() -> term()) | nil
+        ) ::
           {:ok, map()} | {:error, term()}
   defp call_stream_client(client, prompt, provider_opts, callback) do
     case client.stream_text(prompt, provider_opts) do

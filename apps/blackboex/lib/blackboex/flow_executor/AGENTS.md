@@ -21,7 +21,9 @@ FlowExecutor (facade)
   ├── ChildFlow         — Runs another flow for a node: `sub_flow`, or a tool of `ai`
   ├── Replay            — Creates executions from the data of one that ended
   ├── Rehearsal         — The answers of a test (of a fix or of quality), without calling the outside
-  └── Ai.Tools          — The APIs and flows that an `ai` node can use
+  ├── Ai.Tools          — The APIs and flows that an `ai` node can use
+  └── Ai.Writing        — In a chat, sends the text while the model writes it, each 100 ms. Only of the
+                          `ai` nodes whose text is the answer of the flow: just End nodes after them
 ```
 
 ## Public API

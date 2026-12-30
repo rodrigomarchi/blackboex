@@ -31,7 +31,7 @@ A part is done when:
 | 7 | Limit of AI spending | Done |
 | 8 | Copy, import and promote flows | Done |
 | 9 | Quality tests for the AI of a flow | Done |
-| 10 | Chat inside a site, with answers as they are written | To do |
+| 10 | Chat inside a site, with answers as they are written | Done |
 | 11 | Login in two steps | To do |
 | 12 | Audit screen | To do |
 | 13 | Approval pages for people without an account | To do |
@@ -321,11 +321,31 @@ A flow goes to another project, or to a file, with all that it needs.
 
 ## 10. Chat inside a site, with answers as they are written
 
-- [ ] The answer appears while the AI writes it
-- [ ] A small script that opens the chat inside another site
-- [ ] Choose which sites can show it
-- [ ] Forms inside another site, in the same way
-- [ ] Guide, browser test
+- [x] The answer appears while the AI writes it
+- [x] A small script that opens the chat inside another site
+- [x] Choose which sites can show it
+- [x] Forms inside another site, in the same way
+- [x] Guide, browser test
+
+**Decisions**
+
+- The page inside another site is the page that already exists, in a frame, with other addresses. The
+  style and the scripts of the site cannot break it, and it cannot read them.
+- These addresses have no session. Browsers do not send our cookie there, and without a session no site
+  can use the login of a person. So a page for the project is never inside another site.
+- The browser does the check of the sites, with `frame-ancestors`. The list of the script is a second one.
+- The text shows only when it is the answer: the AI step is the last one before the End. Each message has
+  all the text until now, so a lost one does no harm, and the database has the one that counts.
+- An example of a site is part of the product, so a person sees how it looks before touching their own.
+
+**Learned**
+
+- A LiveView without a session needs its own socket. With the usual one, it reloads forever.
+- A browser can forbid `sessionStorage` inside another site, and then each access is an error.
+- The AI of a quality test did not know that it was in a chat, so it was not the AI that people get.
+- A bundler can wrap a script in a module, which a site cannot load. `make lint.bundle` now checks it.
+- A flow of a person with the address of an example stopped every update of the Examples project. The
+  example now gets another address. Two servers that start together also update it one at a time.
 
 ## 11. Login in two steps
 

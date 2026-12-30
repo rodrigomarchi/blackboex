@@ -61,6 +61,32 @@ defmodule BlackboexWeb.InterfaceChatLiveTest do
              live(ctx.conn, ctx.path <> "/#{chat_fixture().id}/conversations")
   end
 
+  test "goes inside the sites that somebody chooses", ctx do
+    chat = new_chat(ctx, %{published: false})
+    {:ok, view, _html} = live(ctx.conn, ctx.path <> "/#{chat.id}")
+    embed = fn -> view |> element("[data-role=embed]") |> render() end
+    assert embed.() =~ "data-page=&quot;#{chat.token}&quot;"
+    refute embed.() =~ "Try it in a site"
+    refute_has(view, "[data-role=site-preview]")
+
+    change = &render_change(element(view, "#interface-editor"), %{form: %{sites: &1}})
+    change.(["not a site"])
+    assert embed.() =~ "https://not a site is not the address of a site"
+    change.(["https://Shop.example/products"])
+    assert view |> element("[data-role=site-preview]") |> render() =~ "https://shop.example"
+    view |> element("[data-testid=interface-publish]") |> render_click()
+    assert embed.() =~ "/embed/#{chat.token}/site"
+    assert %{sites: ["https://shop.example"]} = Interfaces.get(ctx.project.id, "chat", chat.id)
+
+    change.([""])
+    view |> element("#interface-editor") |> render_submit()
+    assert %{sites: []} = Interfaces.get(ctx.project.id, "chat", chat.id)
+
+    # One for the project needs a login
+    render_click(view, "choose", %{"field" => "access", "value" => "project"})
+    refute_has(view, "[data-role=embed]")
+  end
+
   test "the editor changes how it starts, and publishes", ctx do
     chat = new_chat(ctx, %{published: false})
     {:ok, view, _html} = live(ctx.conn, ctx.path <> "/#{chat.id}")

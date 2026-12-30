@@ -13,15 +13,27 @@ export function csrfToken(doc = document) {
 }
 
 /**
+ * The address of the socket. A page inside another site has its own, without a session.
+ * @param {Document} [doc=document] - Document to inspect.
+ * @returns {string} Path of the LiveView socket.
+ */
+export function livePath(doc = document) {
+  return (
+    doc.querySelector("meta[name='live-path']")?.getAttribute("content") ||
+    "/live"
+  );
+}
+
+/**
  * Constructs a Phoenix LiveSocket with Blackboex defaults.
  * @param {new (path: string, socket: Function, options: object) => object} LiveSocket - Phoenix LiveSocket constructor.
  * @param {Function} Socket - Phoenix Socket constructor.
  * @param {object} hooks - Hook map registered with LiveSocket.
- * @param {{path?: string, params?: object, document?: Document}} [opts={}] - Testable construction overrides.
+ * @param {{params?: object, document?: Document}} [opts={}] - Testable construction overrides.
  * @returns {object} Configured LiveSocket instance.
  */
 export function buildLiveSocket(LiveSocket, Socket, hooks, opts = {}) {
-  return new LiveSocket(opts.path || "/live", Socket, {
+  return new LiveSocket(livePath(opts.document), Socket, {
     longPollFallbackMs: 2500,
     params: opts.params || {
       _csrf_token: csrfToken(opts.document || document),

@@ -78,6 +78,7 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | A small chart for a card | `<.mini_bars>` | `shared/mini_bars.ex` |
 | Previous and next, under a long list | `<.pager>` | `shared/pager.ex` |
 | Chooses the color of a page for people | `<.color_swatches>` | `shared/color_swatches.ex` |
+| Where something of ours goes in the site of somebody else | `<.site_preview>` | `shared/site_preview.ex` |
 | A field for a value whose type comes from data: a column, or a field of a form | `<.value_field>`, `<.value_input>` | `shared/value_field.ex` |
 | A file inside a text, a row or a message | `<.file_chip>`, `<.file_chips>`, `<.file_picture>` | `shared/file_chip.ex` |
 | Where a person drops or chooses files | `<.file_drop>`, `<.chosen_files>` | `shared/file_drop.ex` |
@@ -1156,18 +1157,34 @@ Attrs (`*` required): `colors*`, `selected*`, `event*`, `field`, `label`.
 <div class={scope_class("violet")}><.button variant="primary">Its color</.button></div>
 ```
 
+`css_color(color)` is the same color for a page without our CSS.
+
+#### `<.site_preview>`
+
+Module: `BlackboexWeb.Components.Shared.SitePreview`
+
+The site of somebody else in a small window, to show where something of ours goes. `<.site_lines>` is the same site in the whole page.
+Attrs (`*` required, `:` slot): `address*`, `class`, `:inner_block` (in the text), `:corner`.
+
+```heex
+<.site_preview address="https://shop.example">
+  <:corner><.button variant="primary" size="compact">In the corner</.button></:corner>
+</.site_preview>
+```
+
 ### Pages for people (`components/interfaces/`)
 
 | Component | Module | Use |
 |---|---|---|
 | `<.public_frame>`, `<.sheet>`, `<.notice>`, `<.made_with>` | `PublicFrame` | The look of every page for people outside: its color, the sheet with a title, and a message in the place of the content |
 | `<.closed_door>` | `PublicFrame` | The whole page for who cannot come in (`state`: `:missing`, `:log_in`, `:forbidden`) |
-| `<.chat_view>` | `ChatView` | A chat as the person sees it: the public page and the preview (`preview`). It fills the height of its parent. An answer with `sources` has its documents below it |
+| `<.chat_view>` | `ChatView` | A chat as the person sees it: the public page and the preview (`preview`). It fills the height of its parent. An answer with `sources` has its documents below it, and `writing` (`%{id, text}`) is the one that the AI writes now |
 | `<.chat_turns>` | `ChatView` | Only the messages and the answers. `:after_turn` adds more about each one, for the project |
 | `<.result_view>` | `ResultView` | What a flow gave: a text to read, or data |
 | `<.form_view>` | `FormView` | A form as the person who answers sees it: the public page and the preview (`preview`) |
 | `<.form_field_editor>` | `FormFieldEditor` | The label, type, help and visibility of each field, inside the form of the editor |
 | `<.form_settings>`, `<.chat_settings>` | `FormSettings`, `ChatSettings` | The sections of the editor that only one kind has |
+| `<.embed_settings>`, `<.embed_preview>` | `EmbedSettings` | The section of the editor to put a page inside another site, and how it looks there |
 | `<.page_picture>` | `PagePicture` | A small drawing of a form or a chat, for its card |
 | `<.use_stats>`, `<.no_uses>`, `<.flow_status>` | `Uses` | How much a page is used, what to do when nobody did, and what the flow did with one use |
 | `<.interface_card>`, `<.interface_status>`, `<.access_label>` | `InterfaceCard` | A published page in a list: a picture, its flow, who opens it and how much it is used |

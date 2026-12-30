@@ -46,6 +46,8 @@ Tests of what a flow answers, above all of its AI. Facade: `Blackboex.Quality` (
   the others say, by the key of `FlowExecutor.outside/1`. Without an answer the result is an `error`.
 - An execution of a case has the kind `case`. It is not in the history of the flow or in its numbers,
   but what its AI spends counts for the limits.
+- A case whose input has a `conversation_id` runs as a message of a chat: its AI gets the same
+  instructions.
 - All the `ai` checks of a case go in one question, with the input and the answer as data.
 - The queue `quality` is apart, so tests never delay a real flow. A case continues after a deploy.
 - Runs go away with the history of the project (`HistoryQueries`). Cases stay.

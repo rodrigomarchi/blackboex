@@ -23,6 +23,14 @@ defmodule BlackboexWeb.Router do
     plug BlackboexWeb.Plugs.RequireSetup
   end
 
+  # Public pages inside other sites. No session: whoever opens them is nobody here
+  pipeline :embed do
+    plug :accepts, ["html"]
+    plug :put_root_layout, html: {BlackboexWeb.Layouts, :embed}
+    plug :put_secure_browser_headers, @security_headers
+    plug BlackboexWeb.Plugs.EmbedSites
+  end
+
   pipeline :api do
     plug :accepts, ["json"]
   end
@@ -67,6 +75,24 @@ defmodule BlackboexWeb.Router do
 
     get "/files/:id", FileController, :show
     get "/d/:token", FileController, :shared
+  end
+
+  scope "/embed", BlackboexWeb do
+    pipe_through :embed
+
+    live_session :embed,
+      layout: {BlackboexWeb.Layouts, :public},
+      root_layout: {BlackboexWeb.Layouts, :embed} do
+      live "/f/:token", PublicLive.Form, :embed
+      live "/c/:token", PublicLive.Chat, :embed
+    end
+
+    get "/:token/site", EmbedController, :site
+  end
+
+  scope "/embed", BlackboexWeb do
+    pipe_through :api
+    get "/:token", EmbedController, :show
   end
 
   # Flow webhooks — public, no auth, no CSRF

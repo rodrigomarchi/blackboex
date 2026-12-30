@@ -25,13 +25,8 @@ defmodule Mix.Tasks.Blackboex.Samples.Sync do
         "Sample workspace dry-run: projects=#{counts.projects} apis=#{counts.apis} flows=#{counts.flows} pages=#{counts.pages} playgrounds=#{counts.playgrounds}"
       )
     else
-      case Samples.sync_all_workspaces(sync_opts) do
-        {:ok, results} ->
-          Mix.shell().info("Synchronized #{length(results)} sample workspace(s).")
-
-        {:error, reason} ->
-          Mix.raise("Sample workspace sync failed: #{inspect(reason)}")
-      end
+      results = Samples.sync_all_workspaces(sync_opts)
+      Mix.shell().info("Synchronized #{length(results)} sample workspace(s).")
     end
   end
 end

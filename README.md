@@ -55,7 +55,7 @@ docker compose exec app cat /data/secrets.env > secrets.env
 - **Natural language → live API** — describe what your endpoint should do; the AI agent generates and deploys it
 - **Visual flow editor** — build multi-step workflows with a drag-and-drop interface (Drawflow-based)
 - **Forms and chats** — pages where people start a flow, with or without an account
-- **Approvals** — a flow, or its AI, waits for the decision of a person
+- **Approvals** — a flow, or its AI, waits for the decision of a person, also one without an account, with a link
 - **Schedules** — flows that run by themselves
 - **Tables** — data that people, flows, AI and APIs share
 - **Files** — photos, PDF and documents in forms, chats, flows and tables, read by the AI

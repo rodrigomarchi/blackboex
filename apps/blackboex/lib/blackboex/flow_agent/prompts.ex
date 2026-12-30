@@ -85,7 +85,10 @@ defmodule Blackboex.FlowAgent.Prompts do
     To read, classify, extract, write or decide with language, use this node, not http_request.
 
   - approval: a person of the team decides on the Approvals page. title and message (strings,
-    accept {{input.X}} and {{state.X}}), expires_in_hours (int, optional). The input goes on
+    accept {{input.X}} and {{state.X}}), expires_in_hours (int, optional). For a person without an
+    account (a customer, a supplier), link_flow_id is another flow of the project, which receives
+    title, message, link, expires_at and input, and sends the link. Never invent its id: leave it
+    empty and say in the summary that the user chooses it in the step. The input goes on
     unchanged by output 0 when approved, and by output 1 when rejected or expired. The decision
     is in state["approval"]: status, note, decided_by. To wait for another system, use
     webhook_wait.

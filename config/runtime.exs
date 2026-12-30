@@ -96,6 +96,8 @@ if config_env() == :prod do
       {list, _scheme} -> list |> String.split(",", trim: true) |> Enum.map(&String.trim/1)
     end
 
+  config :blackboex, :public_url, app_url |> URI.to_string() |> String.trim_trailing("/")
+
   # Playgrounds call the APIs and flows of this same instance
   config :blackboex, Blackboex.Playgrounds.Http,
     base_url: System.get_env("PLAYGROUND_BASE_URL") || "http://localhost:#{port}"
@@ -106,7 +108,6 @@ if config_env() == :prod do
   end
 
   config :blackboex, Blackboex.Files,
-    base_url: app_url |> URI.to_string() |> String.trim_trailing("/"),
     max_size: megabytes.("MAX_FILE_MB", "25"),
     max_space: megabytes.("MAX_PROJECT_FILES_MB", "5000")
 

@@ -12,8 +12,12 @@ defmodule Blackboex.Flows.References do
   @steps %{
     "sub_flow" => {"flow", "flow_id"},
     "table" => {"table", "table_id"},
-    "knowledge" => {"knowledge", "collection_id"}
+    "knowledge" => {"knowledge", "collection_id"},
+    "approval" => {"flow", "link_flow_id"}
   }
+
+  # The team can decide without a link
+  @optional ["approval"]
 
   @spec list(map()) :: [t()]
   def list(definition) do
@@ -34,6 +38,7 @@ defmodule Blackboex.Flows.References do
   @spec empty_steps(map()) :: [String.t()]
   def empty_steps(definition) do
     for %{"type" => type, "id" => id, "data" => data} <- nodes(definition),
+        type not in @optional,
         {_kind, field} <- List.wrap(@steps[type]),
         data[field] in [nil, ""],
         do: data["name"] || id

@@ -35,6 +35,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and `make ci` for dependencies with known vulnerabilities
 
 ### Added
+- Approvals for people without an account: a page with its own address, that a flow sends. It takes one
+  decision, and stops working when the time ends
 - Activity: who did what in the organization and when, for owners and admins, with filters and a CSV file.
   Each organization says for how long it stays
 - Forms and chats inside other sites, with one line of code. Each one has the list of the sites that can

@@ -20,6 +20,12 @@ defmodule Blackboex.Samples.Activity do
   alias Blackboex.Tables
 
   @failed_input %{"name" => "Ana", "strict_mode" => true}
+  @quote %{
+    "customer" => "Rita",
+    "email" => "rita@example.com",
+    "service" => "New website",
+    "total" => 2400
+  }
   @check_input %{"url" => "https://example.com", "method" => "GET"}
 
   # The last one is not good on purpose: the guide shows how to fix the flow and see it get better
@@ -212,6 +218,12 @@ defmodule Blackboex.Samples.Activity do
     {:ok, _flow} = Flows.set_ai_limit(flow, "5")
     project = Projects.get_project(flow.organization_id, flow.project_id)
     {:ok, _project} = Projects.update_project(project, %{ai_limit_micros: "20"})
+  end
+
+  # Its link waits in Approvals for who wants to see the page
+  defp first_time!({:flow, "quote_approval"} = key, records, _user) do
+    flow = Flows.get_flow(org_id(records), records[key].id)
+    {:ok, _execution} = FlowExecutor.execute_async(flow, @quote)
   end
 
   # The first event, so that its table has what a second one finds

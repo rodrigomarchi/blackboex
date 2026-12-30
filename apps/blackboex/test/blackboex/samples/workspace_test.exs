@@ -124,7 +124,13 @@ defmodule Blackboex.Samples.WorkspaceTest do
          %{project: project} do
       for job <- all_enqueued(worker: FlowExecutionWorker), do: run(job)
 
-      assert [%{title: "Purchase: Two monitors"}] = Approvals.list_pending(project.id)
+      pending = Approvals.list_pending(project.id)
+
+      assert ["Purchase: Two monitors", "Quote: New website"] ==
+               pending |> Enum.map(& &1.title) |> Enum.sort()
+
+      # One of them has a page for the customer
+      assert [%{title: "Quote: New website"}] = Enum.filter(pending, & &1.token)
 
       failed = flow_named(project, "Advanced Features")
 

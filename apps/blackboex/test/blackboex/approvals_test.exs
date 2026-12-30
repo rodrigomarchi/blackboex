@@ -8,6 +8,7 @@ defmodule Blackboex.ApprovalsTest do
   alias Blackboex.Approvals.Approval
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutor
+  alias Blackboex.Flows.References
   alias Blackboex.Samples.FlowTemplates.Builder
   alias Blackboex.Workers.FlowExecutionWorker
 
@@ -207,6 +208,121 @@ defmodule Blackboex.ApprovalsTest do
                "reason" => note,
                "approved_by" => ctx.user.email
              }
+    end
+  end
+
+  describe "a page for a person without an account" do
+    # The flow that sends the link gives back what it received
+    defp sender(ctx, code \\ "{input, state}") do
+      %{user: ctx.user, org: ctx.org, name: "Send the link"}
+      |> flow_fixture()
+      |> set_definition!(linear_definition([{"elixir_code", %{"code" => code}}]))
+    end
+
+    defp ask_outside(ctx, data \\ %{}) do
+      data = Map.merge(%{"title" => "A quote", "link_flow_id" => sender(ctx).id}, data)
+      ask(ctx, data, %{"email" => "ana@example.com"})
+    end
+
+    defp sent(approval) do
+      from(e in FlowExecutions.FlowExecution,
+        where: e.parent_execution_id == ^approval.flow_execution_id
+      )
+      |> Repo.all()
+    end
+
+    test "the flow that sends it receives the address, once", ctx do
+      approval = ask_outside(ctx, %{"message" => "1200 euros"})
+      url = Approvals.page_url(approval)
+      assert url =~ ~r"^http.+/a/[\w-]{32}$"
+
+      assert [%{status: "completed", output: output}] = sent(approval)
+
+      assert %{
+               "title" => "A quote",
+               "message" => "1200 euros",
+               "link" => ^url,
+               "expires_at" => _time,
+               "input" => %{"email" => "ana@example.com"}
+             } = output
+
+      # Another step of the flow, or a deploy, runs the node again
+      run_jobs(approval.flow_execution_id)
+      assert [_one] = sent(approval)
+      assert execution(approval).status == "halted"
+    end
+
+    test "the address stops working after three days, or when the step says", ctx do
+      hours = &DateTime.diff(&1.expires_at, DateTime.utc_now(), :hour)
+      assert hours.(ask_outside(ctx)) in 71..72
+      assert hours.(ask_outside(ctx, %{"expires_in_hours" => 5})) in 4..5
+    end
+
+    test "a visitor decides with their name, and the flow gets it", ctx do
+      token = ask_outside(ctx).token
+      approval = Approvals.get_by_token(token)
+
+      assert {:error, %Ecto.Changeset{}} =
+               Approvals.decide(approval, :visitor, :approved, %{"decided_by_name" => " "})
+
+      attrs = %{"decided_by_name" => "Ana Lima", "note" => "Good price"}
+      assert {:ok, decided} = Approvals.decide(approval, :visitor, :approved, attrs)
+      assert Approvals.decided_by(decided) == "Ana Lima"
+      assert {:error, :already_decided} = Approvals.decide(approval, :visitor, :rejected, attrs)
+
+      run_jobs(approval.flow_execution_id)
+      assert %{output: "yes", shared_state: %{"approval" => state}} = execution(approval)
+      assert %{"decided_by" => "Ana Lima", "note" => "Good price"} = state
+
+      assert [%{action: "approval.approved", detail: "Ana Lima, with the link"}] =
+               Enum.filter(Blackboex.Audit.list(ctx.org.id), &(&1.action =~ "approval"))
+    end
+
+    test "nobody decides after the time, also before the server closes it", ctx do
+      approval = ask_outside(ctx)
+      past = DateTime.add(DateTime.utc_now(), -1, :second)
+      approval = approval |> Ecto.Changeset.change(expires_at: past) |> Repo.update!()
+
+      assert Approvals.status(approval) == "expired"
+      attrs = %{"decided_by_name" => "Ana"}
+      assert {:error, :already_decided} = Approvals.decide(approval, :visitor, :approved, attrs)
+      assert {:error, :already_decided} = Approvals.decide(approval, ctx.user, :approved)
+    end
+
+    test "the team can decide first", ctx do
+      approval = ask_outside(ctx)
+      assert {:ok, _approval} = Approvals.decide(approval, ctx.user, :rejected)
+      assert Approvals.get_by_token(approval.token).status == "rejected"
+    end
+
+    test "without a flow that sends it, there is no page", ctx do
+      approval = ask(ctx, %{"link_flow_id" => ""})
+      assert approval.token == nil
+      assert Approvals.page_url(approval) == nil
+      assert_raise FunctionClauseError, fn -> Approvals.decide(approval, :visitor, :approved) end
+      assert Approvals.get_by_token("nothing") == nil
+    end
+
+    test "the flow fails when the address was not sent, and nobody can decide", ctx do
+      for {flow_id, reason} <- [
+            {sender(ctx, ~s(raise "no answer")).id, "no answer"},
+            {flow_fixture().id, "not found"}
+          ] do
+        flow = flow_fixture(%{user: ctx.user, org: ctx.org})
+        flow = set_definition!(flow, two_paths(%{"link_flow_id" => flow_id}))
+        assert {:error, %{error: error, execution_id: id}} = FlowExecutor.execute_sync(flow, %{})
+        assert error =~ "the link of the approval was not sent"
+        assert error =~ reason
+        assert %{status: "cancelled"} = Repo.get_by!(Approval, flow_execution_id: id)
+      end
+    end
+
+    test "the flow that sends the link is something that the step uses", ctx do
+      sender = sender(ctx)
+      definition = two_paths(%{"link_flow_id" => sender.id})
+      assert References.list(definition) == [{"flow", sender.id}]
+      # The team can decide without it
+      assert References.empty_steps(two_paths()) == []
     end
   end
 end

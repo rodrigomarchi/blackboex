@@ -17,6 +17,11 @@ defmodule BlackboexWeb.Components.Shared.MarkdownTest do
     assert html("| a | b |\n|---|---|\n| 1 | 2 |") =~ "<table"
   end
 
+  test "keeps each line of a text only when it is asked" do
+    refute html("one\ntwo") =~ "<br"
+    assert render_component(&markdown/1, content: "one\ntwo", breaks: true) =~ "<br"
+  end
+
   test "highlights code" do
     html = html("```elixir\nx = 1\n```")
     assert html =~ "language-elixir"

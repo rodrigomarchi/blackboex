@@ -34,7 +34,7 @@ A part is done when:
 | 10 | Chat inside a site, with answers as they are written | Done |
 | 11 | Login in two steps | Done |
 | 12 | Audit screen | Done |
-| 13 | Approval pages for people without an account | To do |
+| 13 | Approval pages for people without an account | Done |
 
 ## 1. Safe webhooks
 
@@ -401,7 +401,27 @@ A flow goes to another project, or to a file, with all that it needs.
 
 ## 13. Approval pages for people without an account
 
-- [ ] An approval can have a page with its own address, which expires
-- [ ] The page shows what the flow asks, and takes one decision only
-- [ ] The flow receives the address, to send it to the person
-- [ ] Guide, example, browser test
+- [x] An approval can have a page with its own address, which expires
+- [x] The page shows what the flow asks, and takes one decision only
+- [x] The flow receives the address, to send it to the person
+- [x] Guide, example, browser test
+
+**Decisions**
+
+- The step chooses the flow that sends the link, and that choice is what gives the approval a page. There is no
+  other setting. Another flow must send it, because this one stops at the step.
+- That flow is a sub-flow of the step. So the link goes once, also after a deploy, and the step fails when it
+  was not sent: if not, a flow would wait for somebody who was never asked.
+- The address always has an end, of 72 hours when the step says none.
+- The page shows the question and the details, and never the data of the step. Who made the flow chooses what
+  a person outside reads.
+- The person writes their name. It is not proof of who they are: who has the link can decide.
+- The public address of the instance is one setting for all (`Blackboex.public_url/1`), and not one of the files.
+
+**Learned**
+
+- Programs that read emails open each link, so to open the page must decide nothing.
+- Enter in a field presses the first button of the form, which would decide. A disabled button before the
+  others stops it.
+- An approval could be decided in the seconds between the end of its time and the job that closes it.
+- The activity said that the server did what a person without an account did.

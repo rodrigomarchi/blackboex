@@ -374,7 +374,7 @@ defmodule Blackboex.Files do
 
   @doc "The address of a file that `share/2` opened."
   @spec shared_url(StoredFile.t()) :: String.t()
-  def shared_url(%StoredFile{link_token: token}), do: "#{config(:base_url)}/d/#{token}"
+  def shared_url(%StoredFile{link_token: token}), do: Blackboex.public_url("/d/#{token}")
 
   @doc "The address stops working at once."
   @spec stop_sharing(StoredFile.t()) :: StoredFile.t()

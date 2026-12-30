@@ -10,11 +10,11 @@ defmodule Blackboex.ApprovalsFixtures do
   Runs a flow that stops at an approval node, and returns the pending approval.
 
   Takes the options of `flow_fixture/1`, `:input`, and the data of the node: `:title`,
-  `:message` and `:expires_in_hours`.
+  `:message`, `:expires_in_hours` and `:link_flow_id`.
   """
   @spec approval_fixture(map()) :: Approval.t()
   def approval_fixture(attrs \\ %{}) do
-    {node, attrs} = Map.split(attrs, [:title, :message, :expires_in_hours])
+    {node, attrs} = Map.split(attrs, [:title, :message, :expires_in_hours, :link_flow_id])
     {input, attrs} = Map.pop(attrs, :input, %{})
     data = Map.new(node, fn {key, value} -> {Atom.to_string(key), value} end)
 

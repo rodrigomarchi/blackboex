@@ -19,7 +19,7 @@ The activity of an organization: who did what, and when. Facade: `Blackboex.Audi
 | `list(organization_id, filters, page)`, `counts(organization_id, filters)` | `[AuditLog.t()]`, map | Filters: `:user_id` (or `:server`), `:group`, `:days` |
 | `people(organization_id)` | `[User.t()]` | Also who left |
 | `export_csv(organization_id, filters, acc, fun)` | `acc` | A part at a time |
-| `person(log)`, `words(action)`, `group(action)`, `groups()` | texts and groups | |
+| `person(log)`, `words(action)`, `group(action)`, `groups()` | texts and groups | Without a user, `person/1` is the server, or someone without an account when there is an address |
 | `prune()` | `:ok` | Deletes what is older than `Organization.activity_days`. `HistoryWorker` calls it |
 
 ## How to record something new

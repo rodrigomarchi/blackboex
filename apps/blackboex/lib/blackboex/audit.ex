@@ -158,9 +158,10 @@ defmodule Blackboex.Audit do
     ])
   end
 
-  @doc "The email of who did it."
+  @doc "The email of who did it. Without a user, an address says that it was not the server."
   @spec person(AuditLog.t()) :: String.t()
   def person(%{user: %{email: email}}), do: email
+  def person(%{ip_address: address}) when is_binary(address), do: "Someone without an account"
   def person(_log), do: "The server"
 
   defp query(organization_id, filters) do

@@ -17,13 +17,17 @@ defmodule BlackboexWeb.Components.Shared.Markdown do
   @doc "Renders Markdown. The styles come from `class`."
   attr :content, :string, default: nil
   attr :class, :string, default: "chat-markdown text-xs leading-relaxed"
+  attr :breaks, :boolean, default: false, doc: "keeps each line, for a text that is not Markdown"
 
   @spec markdown(map()) :: Phoenix.LiveView.Rendered.t()
   def markdown(assigns) do
     ~H"""
-    <div class={@class}>{to_safe_html(@content || "")}</div>
+    <div class={@class}>{to_safe_html(lines(@content, @breaks))}</div>
     """
   end
+
+  defp lines(content, breaks),
+    do: MDEx.new(markdown: content || "", render: [hardbreaks: breaks])
 
   @doc """
   A text to read as a page: titles that a link can point to, notes that stand out (`> [!TIP]`) and

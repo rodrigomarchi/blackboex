@@ -117,10 +117,16 @@ defmodule Blackboex.FlowExecutor.Nodes do
   end
 
   def fetch(%ParsedNode{type: :approval, data: data}) do
-    {Approval,
-     title: text(data["title"], "Approval"),
-     message: data["message"] || "",
-     expires_in_hours: positive(data["expires_in_hours"], nil)}
+    link_flow_id = text(data["link_flow_id"], nil)
+
+    {
+      Approval,
+      # An address that anybody can open does not work forever
+      title: text(data["title"], "Approval"),
+      message: data["message"] || "",
+      link_flow_id: link_flow_id,
+      expires_in_hours: positive(data["expires_in_hours"], if(link_flow_id, do: 72))
+    }
   end
 
   def fetch(%ParsedNode{type: :table, data: data}) do

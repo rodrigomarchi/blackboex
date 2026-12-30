@@ -887,6 +887,7 @@ Markdown somewhere else.
 |------|------|---------|
 | `content` | string | `nil` |
 | `class` | string | `"chat-markdown text-xs leading-relaxed"` |
+| `breaks` | boolean | `false`. Keeps each line, for a text that a person wrote without knowing Markdown |
 
 ---
 

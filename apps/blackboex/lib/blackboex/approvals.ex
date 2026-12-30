@@ -5,6 +5,9 @@ defmodule Blackboex.Approvals do
   A node calls `request/2` each time it runs. The first time it creates the approval; later it
   finds the same one, with the decision. A decision and the order to continue the flow are
   saved together, so neither is lost.
+
+  An approval can have a page of its own, for a person without an account. Its address has a
+  `token` that cannot be guessed, and stops working with the decision or when the time ends.
   """
 
   alias Blackboex.Accounts.User
@@ -44,9 +47,31 @@ defmodule Blackboex.Approvals do
     end
   end
 
+  @doc "The approval of a page."
+  @spec get_by_token(String.t()) :: Approval.t() | nil
+  def get_by_token(token), do: token |> ApprovalQueries.by_token() |> Repo.one()
+
+  @doc "The address of its page, or `nil` when only the team decides."
+  @spec page_url(Approval.t()) :: String.t() | nil
+  def page_url(%Approval{token: nil}), do: nil
+  def page_url(%Approval{token: token}), do: Blackboex.public_url("/a/#{token}")
+
+  @doc "Its status now: the time can end some seconds before the status says so."
+  @spec status(Approval.t()) :: String.t()
+  def status(%Approval{status: "pending", expires_at: %DateTime{} = expires_at}) do
+    if DateTime.after?(expires_at, DateTime.utc_now()), do: "pending", else: "expired"
+  end
+
+  def status(%Approval{status: status}), do: status
+
+  @doc "Who decided: the email of a person of the team, or the name that a visitor wrote."
+  @spec decided_by(Approval.t()) :: String.t() | nil
+  def decided_by(%Approval{decided_by: %User{email: email}}), do: email
+  def decided_by(%Approval{decided_by_name: name}), do: name
+
   @doc """
   The approval of a node, or of one of its steps. `context` is the one of the node. Creates it
-  the first time.
+  the first time. With `page?: true`, it has a page for a person without an account.
   """
   @spec request(map(), map()) :: Approval.t()
   def request(context, attrs) do
@@ -55,25 +80,46 @@ defmodule Blackboex.Approvals do
     Repo.one(query) || create(context, attrs)
   end
 
-  @doc "Saves the decision of a person and continues the flow."
-  @spec decide(Approval.t(), User.t(), :approved | :rejected, map()) ::
+  @doc """
+  Saves the decision and continues the flow. It comes from a person of the team, or from a
+  `:visitor` of the page, who writes their name in `decided_by_name`.
+  """
+  @spec decide(Approval.t(), User.t() | :visitor, :approved | :rejected, map()) ::
           {:ok, Approval.t()} | {:error, :already_decided | Ecto.Changeset.t()}
-  def decide(%Approval{} = approval, %User{} = user, decision, attrs \\ %{})
+  def decide(approval, by, decision, attrs \\ %{})
+
+  def decide(%Approval{} = approval, %User{} = user, decision, attrs)
       when decision in [:approved, :rejected] do
     changeset = Approval.decision_changeset(approval, attrs)
 
     with {:ok, %{note: note}} <- Ecto.Changeset.apply_action(changeset, :update),
          do:
            approval
-           |> close(status: "#{decision}", decided_by_id: user.id, note: note)
+           |> close(open(), status: "#{decision}", decided_by_id: user.id, note: note)
            |> Audit.record("approval.#{decision}", by: user)
   end
+
+  def decide(%Approval{token: token} = approval, :visitor, decision, attrs)
+      when is_binary(token) and decision in [:approved, :rejected] do
+    changeset = Approval.visitor_changeset(approval, attrs)
+
+    with {:ok, %{note: note, decided_by_name: name}} <-
+           Ecto.Changeset.apply_action(changeset, :update),
+         do:
+           approval
+           |> close(open(), status: "#{decision}", decided_by_name: name, note: note)
+           |> Audit.record("approval.#{decision}", detail: "#{name}, with the link")
+  end
+
+  @doc "What a visitor writes in the page, for its form."
+  @spec change_visitor(Approval.t(), map()) :: Ecto.Changeset.t()
+  defdelegate change_visitor(approval, attrs), to: Approval, as: :visitor_changeset
 
   @doc "Closes the approvals whose time ended. Their flows continue without the approval."
   @spec expire_due() :: :ok
   def expire_due do
     for approval <- Repo.all(ApprovalQueries.expired(DateTime.utc_now())),
-        do: close(approval, status: "expired")
+        do: close(approval, ApprovalQueries.pending(), status: "expired")
 
     :ok
   end
@@ -108,7 +154,8 @@ defmodule Blackboex.Approvals do
         project_id: context.project_id,
         flow_execution_id: context.execution_id,
         node_execution_id: context.node_execution_id,
-        node_step_id: attrs[:node_step_id]
+        node_step_id: attrs[:node_step_id],
+        token: if(attrs[:page?], do: Approval.new_token())
       }
       |> Approval.changeset(attrs)
       |> Repo.insert!()
@@ -117,15 +164,18 @@ defmodule Blackboex.Approvals do
     %{approval | decided_by: nil}
   end
 
-  defp close(approval, changes) do
+  defp open, do: ApprovalQueries.open(DateTime.utc_now())
+
+  # Only if it is still in `query`, so there is one decision
+  defp close(approval, query, changes) do
     now = DateTime.utc_now()
     changes = Keyword.merge(changes, decided_at: now, updated_at: now)
-    pending = ApprovalQueries.pending() |> ApprovalQueries.by_id(approval.id)
+    query = ApprovalQueries.by_id(query, approval.id)
 
     # The execution is locked first, always, so this and the end of the flow never block each other
     result =
       FlowExecutions.answer_wait(approval.flow_execution_id, fn ->
-        with {1, _none} <- Repo.update_all(pending, set: changes),
+        with {1, _none} <- Repo.update_all(query, set: changes),
              {:ok, _job} <- FlowExecutionWorker.enqueue(approval.flow_execution_id) do
           {:ok, get(approval.project_id, approval.id)}
         else

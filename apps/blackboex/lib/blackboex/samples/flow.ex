@@ -22,6 +22,7 @@ defmodule Blackboex.Samples.Flow do
     Blackboex.Samples.FlowTemplates.WebhookProcessor,
     Blackboex.Samples.FlowTemplates.SupportTicketRouter,
     Blackboex.Samples.FlowTemplates.EscalationApproval,
+    Blackboex.Samples.FlowTemplates.QuoteApproval,
     Blackboex.Samples.FlowTemplates.DataEnrichmentChain,
     Blackboex.Samples.FlowTemplates.IncidentAlertPipeline,
     Blackboex.Samples.FlowTemplates.CustomerOnboarding,

@@ -16,7 +16,7 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 ### Public (no auth)
 - `GET /` → PageController.home
 - `GET /p/:org_slug/:project_slug/:api_slug` → PublicApiController.show (public API page)
-- `/f/:token` → `PublicLive.Form` (a form for people), `/c/:token` → `PublicLive.Chat` (a chat); `GET /f/:token/log-in` and `/c/:token/log-in` → `PublicInterfaceController`
+- `/f/:token` → `PublicLive.Form` (a form for people), `/c/:token` → `PublicLive.Chat` (a chat), `/a/:token` → `PublicLive.Approval` (a decision that a flow asks); `GET /f/:token/log-in` and `/c/:token/log-in` → `PublicInterfaceController`
 - `/embed/f/:token`, `/embed/c/:token` → the same pages inside another site (`:embed`), with no session and the socket `/embed/live`. `GET /embed/:token` → `EmbedController.show`, what `assets/js/embed.js` asks; `GET /embed/:token/site` → an example of a site
 - `POST /webhooks/flows/:org_id/:project_id/:flow_slug` → FlowWebhookController.execute
 - `GET /webhooks/flows/:org_id/:project_id/:flow_slug/executions/:execution_id` → FlowWebhookController.show_execution

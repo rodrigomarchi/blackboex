@@ -108,7 +108,7 @@ are `%{input: _, state: _}`.
 | `for_each` | `ForEach` | Runs code for each item, in batches |
 | `webhook_wait` | `WebhookWait` | Returns `{:wait, _}`: the branch stops until its event |
 | `ai` | `Ai` | Asks a model, which can use tools. See below |
-| `approval` | `Approval` | Waits for a person. Port 0 approved, 1 rejected or expired. The decision is in `state["approval"]` |
+| `approval` | `Approval` | Waits for a person. Port 0 approved, 1 rejected or expired. The decision is in `state["approval"]`. With `link_flow_id`, that flow runs as a sub-flow and sends the link of a page for a person without an account; if it fails, the node fails |
 | `table` | `Table` | Finds, inserts, updates or deletes rows of a table of the project. See below |
 | `knowledge` | `Knowledge` | Searches a collection of documents of the project. See below |
 | `debug` | `Debug` | Logs an expression |

@@ -1,7 +1,8 @@
 defmodule Blackboex.Audit.AuditLog do
   @moduledoc """
   One thing that somebody did. Nobody changes it later. `name` and `detail` are written at that
-  time, because the thing can get another name or go away. Without a `user`, the server did it.
+  time, because the thing can get another name or go away. Without a `user`, the server did it, or a person
+  without an account when there is an `ip_address`.
   """
   use Blackboex.Schema
 

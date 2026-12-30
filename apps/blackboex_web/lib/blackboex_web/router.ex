@@ -64,6 +64,7 @@ defmodule BlackboexWeb.Router do
       on_mount: [{BlackboexWeb.UserAuth, :mount_current_scope}] do
       live "/f/:token", PublicLive.Form, :show
       live "/c/:token", PublicLive.Chat, :show
+      live "/a/:token", PublicLive.Approval, :show
     end
 
     get "/f/:token/log-in", PublicInterfaceController, :form

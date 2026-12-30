@@ -5,10 +5,12 @@ defmodule BlackboexWeb.ApprovalLive.Index do
   """
   use BlackboexWeb, :live_view
 
+  import BlackboexWeb.Components.Shared.CopyLink
   import BlackboexWeb.Components.Shared.DataView
   import BlackboexWeb.Components.Shared.EmptyState
   import BlackboexWeb.Components.Shared.Hint
   import BlackboexWeb.Components.Shared.IconBadge
+  import BlackboexWeb.Components.Shared.Markdown
   import BlackboexWeb.Components.Shared.Panel
   import BlackboexWeb.Components.TimeFormat
   import BlackboexWeb.Components.UI.InlineTextarea
@@ -153,8 +155,19 @@ defmodule BlackboexWeb.ApprovalLive.Index do
 
       <div class="space-y-3 px-5 py-4 sm:pl-[4.75rem]">
         <p :if={@look.about} class="text-sm text-muted-foreground">{@look.about}</p>
-        <p :if={@approval.message not in [nil, ""]} phx-no-format class="whitespace-pre-wrap text-sm">{@approval.message}</p>
+        <.markdown
+          :if={@approval.message not in [nil, ""]}
+          content={@approval.message}
+          class="chat-markdown text-sm leading-relaxed"
+          breaks
+        />
         <.data_view data={Tables.written(@approval.payload)} />
+        <div :if={@approval.token} class="space-y-1.5 pt-1" data-role="approval-link">
+          <.copy_link url={Approvals.page_url(@approval)} />
+          <.hint icon="hero-user-mini">
+            A person without an account can decide with this link. The flow of the step sends it.
+          </.hint>
+        </div>
       </div>
 
       <form
@@ -204,7 +217,8 @@ defmodule BlackboexWeb.ApprovalLive.Index do
       <div class="min-w-0 flex-1">
         <p class="truncate text-sm font-medium">{@approval.title}</p>
         <p class="truncate text-xs text-muted-foreground">
-          {@result.label}{if @approval.decided_by, do: " by #{@approval.decided_by.email}"} ·
+          {@result.label}{if name = Approvals.decided_by(@approval), do: " by #{name}"} ·
+          <span :if={@approval.decided_by_name}>with the link ·</span>
           <.link navigate={execution_path(@base, @approval)} class="hover:underline">
             {@approval.flow_execution.flow.name}
           </.link>

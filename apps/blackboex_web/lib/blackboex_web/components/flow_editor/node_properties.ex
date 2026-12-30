@@ -942,11 +942,30 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
         label="Expires After (hours)"
         field="expires_in_hours"
         value={@data["expires_in_hours"] || ""}
-        placeholder="Never"
+        placeholder={if @data["link_flow_id"] in [nil, ""], do: "Never", else: "72"}
         type="number"
         icon="hero-clock"
         icon_color="text-accent-orange"
       />
+      <.prop_select
+        label="A person without an account can decide"
+        field="link_flow_id"
+        value={@data["link_flow_id"] || ""}
+        options={[
+          {"No, only the team", ""}
+          | Enum.map(@org_flows, &{"Yes, this flow sends the link: #{&1.name}", &1.id})
+        ]}
+        icon="hero-link"
+        icon_color="text-accent-emerald"
+      />
+      <.hint :if={@data["link_flow_id"] not in [nil, ""]} icon="hero-paper-airplane-mini">
+        That flow receives <.inline_code>title</.inline_code>, <.inline_code>message</.inline_code>, <.inline_code>link</.inline_code>,
+        <.inline_code>expires_at</.inline_code>
+        and the
+        <.inline_code>input</.inline_code>
+        of this step. The page shows only the question and the details, and the link works for one
+        decision.
+      </.hint>
       <.hint>
         The input goes on by <strong>Approved</strong>, or by <strong>Rejected</strong> when the
         person refuses or the time ends. The decision is in <.inline_code>state["approval"]</.inline_code>.

@@ -31,7 +31,10 @@ defmodule Blackboex.Audit.AuditQueries do
   def filter(query, filters), do: Enum.reduce(filters, query, &filter_by/2)
 
   defp filter_by({_any, nil}, query), do: query
-  defp filter_by({:user_id, :server}, query), do: where(query, [l], is_nil(l.user_id))
+
+  defp filter_by({:user_id, :server}, query),
+    do: where(query, [l], is_nil(l.user_id) and is_nil(l.ip_address))
+
   defp filter_by({:user_id, id}, query), do: where(query, [l], l.user_id == ^id)
   defp filter_by({:group, group}, query), do: where(query, [l], l.action in ^Actions.of(group))
   defp filter_by({:days, days}, query), do: where(query, [l], l.inserted_at > ago(^days, "day"))

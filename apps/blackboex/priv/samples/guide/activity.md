@@ -14,7 +14,7 @@
 
 Each edit is not there. To see who changed what in a flow, open its versions in the editor.
 
-A line of **The server** has no person: the server did it by itself.
+A line of **The server** has no person: the server did it by itself. When a person without an account decides an approval with a link, the line says so, with the name that they wrote.
 
 ## Find something
 

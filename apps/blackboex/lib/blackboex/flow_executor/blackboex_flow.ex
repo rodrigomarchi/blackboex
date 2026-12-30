@@ -343,7 +343,8 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
 
   defp validate_single_node_schema(%{"id" => id, "type" => "approval", "data" => data}) do
     with :ok <- validate_optional_string(data, "title", id),
-         :ok <- validate_optional_string(data, "message", id) do
+         :ok <- validate_optional_string(data, "message", id),
+         :ok <- validate_optional_string(data, "link_flow_id", id) do
       validate_optional_positive_integer(data, "expires_in_hours", id)
     end
   end

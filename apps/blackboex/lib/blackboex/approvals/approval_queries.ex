@@ -45,6 +45,19 @@ defmodule Blackboex.Approvals.ApprovalQueries do
       preload: :decided_by
   end
 
+  @doc "The one of a page, with the organization that asks."
+  @spec by_token(String.t()) :: Ecto.Query.t()
+  def by_token(token) do
+    from a in Approval,
+      where: a.token == ^token,
+      preload: [:decided_by, :organization]
+  end
+
+  @doc "The pending ones whose time did not end."
+  @spec open(DateTime.t()) :: Ecto.Query.t()
+  def open(now),
+    do: from(a in pending(), where: is_nil(a.expires_at) or a.expires_at > ^now)
+
   @spec expired(DateTime.t()) :: Ecto.Query.t()
   def expired(now), do: from(a in pending(), where: a.expires_at <= ^now)
 

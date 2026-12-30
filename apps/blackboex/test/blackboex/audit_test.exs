@@ -71,9 +71,17 @@ defmodule Blackboex.AuditTest do
     end
 
     test "without a person, the server did it", %{org: org, project: project} do
-      Audit.track(user_id: nil)
+      Audit.track(user_id: nil, ip_address: nil)
       Audit.record(project, "project.updated")
       assert Audit.person(newest(org)) == "The server"
+      assert [_one] = Audit.list(org.id, %{user_id: :server})
+    end
+
+    test "without a user but with an address, it was a person", %{org: org, project: project} do
+      Audit.track(user_id: nil, ip_address: "10.0.0.9")
+      Audit.record(project, "project.deleted")
+      assert Audit.person(newest(org)) == "Someone without an account"
+      assert Audit.list(org.id, %{user_id: :server}) == []
     end
   end
 
@@ -268,7 +276,7 @@ defmodule Blackboex.AuditTest do
       other = user_fixture()
       {:ok, _membership} = Organizations.add_member(org, other, :member)
       Audit.record(project, "project.updated", by: other)
-      Audit.track(user_id: nil)
+      Audit.track(user_id: nil, ip_address: nil)
       Audit.record(project, "project.deleted")
       %{other: other}
     end

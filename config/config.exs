@@ -99,9 +99,11 @@ config :llm_db,
 # Playground API self-call base URL (override via PLAYGROUND_BASE_URL in prod)
 config :blackboex, Blackboex.Playgrounds.Http, base_url: "http://localhost:4010"
 
+# The address of the instance, for the links that leave it
+config :blackboex, :public_url, "http://localhost:4010"
+
 # The files of the projects. Sizes are in bytes
 config :blackboex, Blackboex.Files,
-  base_url: "http://localhost:4010",
   max_size: 25_000_000,
   max_space: 5_000_000_000
 

@@ -35,6 +35,12 @@ A part is done when:
 | 11 | Login in two steps | Done |
 | 12 | Audit screen | Done |
 | 13 | Approval pages for people without an account | Done |
+| 14 | One way to move around: shared lists | Done |
+| 15 | One way to move around: a list for each kind of thing | To do |
+| 16 | One way to move around: one way to create | To do |
+| 17 | One way to move around: one header for the editors | To do |
+| 18 | One way to move around: the menu and the first screens | To do |
+| 19 | One way to move around: without the tree | To do |
 
 ## 1. Safe webhooks
 
@@ -425,3 +431,73 @@ A flow goes to another project, or to a file, with all that it needs.
   others stops it.
 - An approval could be decided in the seconds between the end of its time and the job that closes it.
 - The activity said that the server did what a person without an account did.
+
+## One way to move around (parts 14 to 19)
+
+The sidebar showed some things as a tree and others as links, lists were tables or cards, there were three
+ways to create and three headers for the editors. Now there is one rule: **the menu opens a screen, the
+screen lists the things, and a thing opens in its editor**.
+
+**Decisions**
+
+- Nothing is a tree in the menu. Only pages have a real hierarchy, and it stays in the screen of pages.
+- Each list shows cards, with a preview of what is inside. Files, Approvals and Schedules keep their own
+  content, because they are a gallery, a queue and a calendar.
+- The menu has the areas of one scope. Organization: Projects, Usage, Members, Activity, Settings. Project:
+  Overview, then **Build** (Flows, APIs, Playgrounds, Pages), **People** (Forms, Chats, Approvals),
+  **Data** (Tables, Knowledge, Files), **Run** (Schedules), and Settings. The groups do not close.
+- An organization opens in Projects. Its charts are in Usage.
+- To move a thing to another project is an action, and not a drag.
+- The menu changes in part 18, when every screen is there, so nothing is out of reach on the way.
+
+## 14. Shared lists
+
+- [x] One list of the areas, with the name, icon, color and address of each one, for the menu, headers and lists
+- [x] One screen of a list: search, filters and order in the address, and what to do when it is empty
+- [x] One card, with a place for a preview and a menu of actions
+- [x] Rename and delete in one way for every kind of thing
+- [x] Tables, Forms, Chats and Knowledge use them
+
+**Decisions**
+
+- A screen of a list only says what there is and how a card looks. `BlackboexWeb.Hooks.ThingList` has the search,
+  the order, the pages and the dialogs, so a new kind of thing has them without more code.
+- `/new` has the ways to start, and `/new/:from` makes the thing. An empty list shows the same ways.
+- A form or a chat asks for its name before it exists.
+
+**Learned**
+
+- The check of the events read again the role in the organization, and not the one in the project. Who lost a role in
+  a project kept it in the pages that were open.
+
+## 15. A list for each kind of thing
+
+- [ ] Flows: a small drawing of the flow, its status and its last runs
+- [ ] APIs: method and address, whether it is published, and its last calls
+- [ ] Playgrounds: the first lines of the code and the last run
+- [ ] Pages: the hierarchy, to drag and order, with a preview
+- [ ] Projects: what is inside, what waits and what failed
+- [ ] Move a thing to another project, from its menu
+- [ ] To open Pages or Playgrounds creates nothing
+
+## 16. One way to create
+
+- [ ] Each kind of thing has `/new`, with starting points
+- [ ] Without the modals to create
+
+## 17. One header for the editors
+
+- [ ] Back, name, status and actions, the same for every editor
+- [ ] The name opens a search to go to another thing of the same kind
+
+## 18. The menu and the first screens
+
+- [ ] The menu of the organization and the one of the project, also on a phone
+- [ ] One switcher of organization and project, which stays in the same area
+- [ ] Overview of a project: what waits, what failed, what runs next and what AI spent
+- [ ] Settings has only settings, with one component of tabs
+
+## 19. Without the tree
+
+- [ ] Remove the tree, its drag, its saved preferences, the modals and the old headers
+- [ ] The guide and the browser tests use the new way

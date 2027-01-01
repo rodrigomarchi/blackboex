@@ -23,6 +23,7 @@ another project, and records who has each file. A CSV has only its name.
 | Function | Returns | Description |
 |----------|---------|-------------|
 | `list(project_id)`, `row_counts(project_id)` | `[DataTable.t()]`, `%{id => count}` | An empty table is not in the counts |
+| `newest_rows(tables, count)` | `%{id => [Row.t()]}` | For a preview of each one |
 | `get(project_id, id)`, `get_by_slug(project_id, slug)` | `DataTable.t() \| nil` | Never returns a table of another project |
 | `change(table, attrs)` | `Ecto.Changeset.t()` | For a form |
 | `create(project, attrs)`, `update(table, attrs)`, `delete(table)` | `{:ok, table} \| {:error, changeset}` | `update` also converts the rows |

@@ -95,6 +95,22 @@ defmodule Blackboex.Projects do
 
   def enter(_scope, _project), do: {:error, :forbidden}
 
+  @doc """
+  The same scope with the roles that the person has now. A screen can be open for hours, and a
+  role that changed applies to what the person does next.
+  """
+  @spec refresh(Scope.t()) :: Scope.t()
+  def refresh(%Scope{organization: nil} = scope), do: scope
+
+  def refresh(%Scope{organization: org, user: user, project: project} = scope) do
+    scope = %{scope | membership: Organizations.get_user_membership(org, user)}
+
+    case enter(scope, project) do
+      {:ok, scope} -> scope
+      {:error, :forbidden} -> %{scope | project_membership: nil}
+    end
+  end
+
   defp enter_as_member(scope, project) do
     case get_project_membership(project, scope.user) do
       nil -> {:error, :forbidden}

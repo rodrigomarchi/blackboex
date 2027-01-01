@@ -8,6 +8,7 @@ defmodule BlackboexWeb.GuideTest do
   alias Blackboex.Samples.Guide
   alias Blackboex.Samples.GuideContent
   alias Blackboex.Samples.Manifest
+  alias BlackboexWeb.Areas
   alias BlackboexWeb.FlowLive.EditHelpers
 
   @project "/orgs/:org_slug/projects/:project_slug"
@@ -63,8 +64,15 @@ defmodule BlackboexWeb.GuideTest do
 
   test "bold is only for names that are on the screen" do
     source = Enum.map_join(@sources, "\n", &File.read!/1)
-    # The screens of forms and chats are the same, with another name
-    sources = Enum.map_join(~w(form chat), "\n", &String.replace(source, "{@about.name}", &1))
+    # The screens of every kind of thing are the same, with another name
+    names = for %{one: one} when one != nil <- Areas.project(), do: one
+
+    sources =
+      Enum.map_join(
+        names,
+        "\n",
+        &String.replace(source, ~r/\{@(about\.name|(list\.)?area\.one)\}/, &1)
+      )
 
     missing =
       for page <- pages(),

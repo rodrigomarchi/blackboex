@@ -10,7 +10,7 @@ defmodule BlackboexWeb.InterfaceLive.Edit do
   import BlackboexWeb.Components.Interfaces.EmbedSettings
   import BlackboexWeb.Components.Interfaces.FormSettings
   import BlackboexWeb.Components.Interfaces.FormView
-  import BlackboexWeb.Components.Interfaces.InterfaceCard, only: [interface_status: 1]
+  import BlackboexWeb.Components.Interfaces.InterfaceStatus, only: [interface_status: 1]
   import BlackboexWeb.Components.Interfaces.PublicFrame
   import BlackboexWeb.Components.Shared.ChoiceTiles
   import BlackboexWeb.Components.Shared.ColorSwatches

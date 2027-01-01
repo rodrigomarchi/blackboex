@@ -20,8 +20,9 @@ test.describe('@feature:forms Forms', () => {
 
     // From a starting point: a table, a flow and the form
     await page.locator('[data-starter="event"]').click();
+    await page.getByRole('button', { name: /^Create/ }).click();
     const preview = page.locator('[data-role="interface-preview"]');
-    await expect(preview).toContainText('Save your place');
+    await expect(preview).toContainText('Event sign-up');
     await page.getByLabel('Title').fill('Elixir meetup');
     await expect(preview).toContainText('Elixir meetup');
     await page.getByRole('radio', { name: 'Teal' }).click();
@@ -68,7 +69,7 @@ test.describe('@feature:forms Forms', () => {
     await shot(page, 'forms-answers');
 
     await page.goto(`${base}/forms`);
-    await expect(page.locator('[data-role="interface-card"]')).toContainText('Elixir meetup');
+    await expect(page.locator('[data-role="thing-card"]')).toContainText('Elixir meetup');
     await shot(page, 'forms-list');
     await page.goto(`${base}/tables`);
     await page.getByRole('link', { name: 'Guests', exact: true }).click();

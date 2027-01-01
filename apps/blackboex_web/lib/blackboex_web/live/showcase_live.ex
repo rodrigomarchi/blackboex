@@ -130,6 +130,7 @@ defmodule BlackboexWeb.ShowcaseLive do
       {"file-chip", "File Chip", :shared, Sections.FileChip},
       {"file-drop", "File Drop", :shared, Sections.FileDrop},
       {"link-tabs", "Link Tabs", :shared, Sections.LinkTabs},
+      {"thing-list", "Thing List", :shared, Sections.ThingList},
       {"filter-tabs", "Filter Tabs", :shared, Sections.FilterTabs},
       {"copy-link", "Copy Link", :shared, Sections.CopyLink},
       {"mini-bars", "Mini Bars", :shared, Sections.MiniBars},

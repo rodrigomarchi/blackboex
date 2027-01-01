@@ -65,6 +65,17 @@ defmodule BlackboexWeb.Components.Helpers do
 
   def project_path(%{organization: _org} = scope, _suffix), do: org_path(scope, "/projects")
 
+  @doc "A path with only the parameters that say something: no empty ones, and no first page."
+  @spec with_params(String.t(), keyword()) :: String.t()
+  def with_params(path, params) do
+    params =
+      Enum.reject(params, fn {name, value} ->
+        value in [nil, ""] or {name, value} == {:page, 1}
+      end)
+
+    if params == [], do: path, else: "#{path}?#{URI.encode_query(params)}"
+  end
+
   @doc "Where a page opens, inside its project. The guide is only to read, and the others to edit."
   @spec page_path(Blackboex.Pages.Page.t()) :: String.t()
   def page_path(%{slug: slug, sample_uuid: nil}), do: "/pages/#{slug}/edit"

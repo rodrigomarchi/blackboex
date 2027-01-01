@@ -28,6 +28,16 @@ defmodule Blackboex.Tables do
   def row_counts(project_id),
     do: project_id |> TableQueries.row_counts() |> Repo.all() |> Map.new()
 
+  @doc "The newest rows of each of some tables, for a preview."
+  @spec newest_rows([DataTable.t()], pos_integer()) :: %{Ecto.UUID.t() => [Row.t()]}
+  def newest_rows(tables, count) do
+    tables
+    |> Enum.map(& &1.id)
+    |> TableQueries.newest_rows(count)
+    |> Repo.all()
+    |> Enum.group_by(& &1.table_id)
+  end
+
   @spec get(Ecto.UUID.t(), String.t()) :: DataTable.t() | nil
   def get(project_id, id) do
     case Ecto.UUID.cast(id) do

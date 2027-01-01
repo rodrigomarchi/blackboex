@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Starting a flow by its address needs the secret of the flow, sent or used to sign the request. The
   signatures of GitHub, Stripe, Shopify, Slack and Standard Webhooks work without any setting
 - Webhooks of flows have a limit of calls
+- A new role in a project applies at once to the pages that are open
 - The sidebar checks the role in the project of each item. Before, it used the role in the open project,
   so a person could change things in a project they could only see, or see the names in a closed one
 - The dashboard of an organization counts and names only what is in the projects that the person can enter
@@ -82,6 +83,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - OpenTelemetry tracing, Prometheus metrics, and structured JSON logging
 
 ### Changed
+- Tables, forms, chats and knowledge have the same kind of list: cards that show what is inside, a search, an order
+  and a menu with what you can do. A form or a chat asks for its name before it is made
 - A sub-flow and the flow that runs after a failure have to be in the same project
 - A flow or an API that others in its project use can no longer be moved to another project. Copy it instead
 - Anthropic keys saved before this version are removed. Add the provider again in LLM Integrations

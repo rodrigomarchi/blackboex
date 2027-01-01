@@ -149,7 +149,7 @@ defmodule BlackboexWeb.TableLive.Edit do
     |> assign(
       page_title: if(table.id, do: "Columns", else: "New table"),
       table: table,
-      back: if(table.id, do: "#{base}/#{table.id}", else: base)
+      back: if(table.id, do: "#{base}/#{table.id}", else: "#{base}/new")
     )
     |> put_params(params)
   end

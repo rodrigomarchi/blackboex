@@ -6,7 +6,7 @@ Open [Tables]({{screen:/tables}}). Each form and chat of this project came with 
 
 ## Create one
 
-Choose **New table**, and start from one of the suggestions or from your own columns. In **What it keeps**, write what the table is for: the AI reads it to know when to use it.
+Choose **New table**, and start from one of the suggestions or from your own columns. The list shows the last rows of each table, and the menu of a card has **Rename** and **Delete**. In **What it keeps**, write what the table is for: the AI reads it to know when to use it.
 
 | Type | For |
 |---|---|

@@ -3,7 +3,7 @@ defmodule BlackboexWeb.InterfaceLive.Conversations do
   use BlackboexWeb, :live_view
 
   import BlackboexWeb.Components.Interfaces.ChatView
-  import BlackboexWeb.Components.Interfaces.InterfaceCard, only: [interface_status: 1]
+  import BlackboexWeb.Components.Interfaces.InterfaceStatus, only: [interface_status: 1]
   import BlackboexWeb.Components.Interfaces.Uses
   import BlackboexWeb.Components.Shared.ColorSwatches, only: [scope_class: 1]
   import BlackboexWeb.Components.Shared.LinkTabs
@@ -75,7 +75,7 @@ defmodule BlackboexWeb.InterfaceLive.Conversations do
           <ul class="min-h-0 flex-1 divide-y overflow-y-auto">
             <li :for={conversation <- @conversations}>
               <.link
-                patch={page_url(@path, page: @page, conversation: conversation.id)}
+                patch={with_params(@path, page: @page, conversation: conversation.id)}
                 aria-current={conversation.id == @chosen_id && "true"}
                 class={[
                   "block border-l-2 px-4 py-3 transition-colors hover:bg-muted/40",
@@ -99,7 +99,7 @@ defmodule BlackboexWeb.InterfaceLive.Conversations do
               </.link>
             </li>
           </ul>
-          <.pager page={@page} pages={@pages} path={&page_url(@path, page: &1)} />
+          <.pager page={@page} pages={@pages} path={&with_params(@path, page: &1)} />
         </nav>
 
         <section

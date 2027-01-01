@@ -219,19 +219,23 @@ defmodule BlackboexWeb.Router do
       live "/schedules/new", ScheduleLive.Edit, :new
       live "/schedules/:id/edit", ScheduleLive.Edit, :edit
       live "/forms", InterfaceLive.Index, :forms
-      live "/forms/new", InterfaceLive.Index, :new_form
+      live "/forms/new", StartLive, :forms
+      live "/forms/new/:from", StartLive, :forms
       live "/forms/:id", InterfaceLive.Edit, :form
       live "/forms/:id/answers", InterfaceLive.Answers, :form
       live "/chats", InterfaceLive.Index, :chats
-      live "/chats/new", InterfaceLive.Index, :new_chat
+      live "/chats/new", StartLive, :chats
+      live "/chats/new/:from", StartLive, :chats
       live "/chats/:id", InterfaceLive.Edit, :chat
       live "/chats/:id/conversations", InterfaceLive.Conversations, :chat
       live "/tables", TableLive.Index, :index
-      live "/tables/new", TableLive.Edit, :new
+      live "/tables/new", StartLive, :tables
+      live "/tables/new/:from", TableLive.Edit, :new
       live "/tables/:id", TableLive.Show, :show
       live "/tables/:id/columns", TableLive.Edit, :edit
       live "/knowledge", KnowledgeLive.Index, :index
-      live "/knowledge/new", KnowledgeLive.Edit, :new
+      live "/knowledge/new", StartLive, :knowledge
+      live "/knowledge/new/:from", KnowledgeLive.Edit, :new
       live "/knowledge/:id", KnowledgeLive.Show, :show
       live "/knowledge/:id/settings", KnowledgeLive.Edit, :edit
       live "/files", FileLive.Index, :index

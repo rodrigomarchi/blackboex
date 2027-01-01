@@ -20,7 +20,10 @@ defmodule Blackboex.Interfaces.Starters do
   @spec all(String.t()) :: [map()]
   def all(kind), do: @modules[kind].all()
 
-  @doc "`flow_attrs` are more attributes of its flow, such as the identity of a sample."
+  @doc """
+  `flow_attrs` are more attributes of its flow, such as the identity of a sample. With `:name`, the
+  page also has it.
+  """
   @spec create(Project.t(), User.t() | nil, String.t(), String.t(), map()) ::
           {:ok, Interface.t()} | {:error, term()}
   def create(%Project{} = project, user, kind, id, flow_attrs) do
@@ -31,14 +34,19 @@ defmodule Blackboex.Interfaces.Starters do
       starter ->
         plan = @modules[kind].plan(starter)
 
-        flow_attrs =
-          Map.merge(flow_attrs, %{
-            name: starter.name,
-            description: starter.description,
-            user_id: user && user.id
-          })
+        page = if name = flow_attrs[:name], do: Map.put(plan.page, :title, name), else: plan.page
 
-        Repo.transact(fn -> create_all(plan, project, kind, flow_attrs) end)
+        flow_attrs =
+          Map.merge(
+            %{
+              name: starter.name,
+              description: starter.description,
+              user_id: user && user.id
+            },
+            flow_attrs
+          )
+
+        Repo.transact(fn -> create_all(%{plan | page: page}, project, kind, flow_attrs) end)
     end
   end
 

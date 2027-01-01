@@ -40,6 +40,17 @@ defmodule Blackboex.Knowledge do
     end
   end
 
+  @doc "The documents of each of some collections that changed last, with their files."
+  @spec newest_documents([Collection.t()], pos_integer()) :: %{Ecto.UUID.t() => [Document.t()]}
+  def newest_documents(collections, count) do
+    collections
+    |> Enum.map(& &1.id)
+    |> KnowledgeQueries.newest_documents(count)
+    |> Repo.all()
+    |> Repo.preload(:file)
+    |> Enum.group_by(& &1.collection_id)
+  end
+
   @spec get(Ecto.UUID.t(), String.t()) :: Collection.t() | nil
   def get(project_id, id) do
     case Ecto.UUID.cast(id) do

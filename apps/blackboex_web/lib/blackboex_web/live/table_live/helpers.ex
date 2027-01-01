@@ -34,19 +34,12 @@ defmodule BlackboexWeb.TableLive.Helpers do
   def rows_text(1), do: "1 row"
   def rows_text(count), do: "#{count} rows"
 
-  @impl true
-  def build_confirm("delete_table", params) do
-    %{
-      title: "Delete #{params["name"]}?",
-      description:
-        "Its #{params["rows"]} go away too, and there is no way back. Flows and APIs that use this table start to fail.",
-      variant: :danger,
-      confirm_label: "Delete table",
-      event: "delete_table",
-      meta: Map.take(params, ["id"])
-    }
-  end
+  @doc ~S|"1 column", "4 columns"|
+  @spec columns_text(pos_integer()) :: String.t()
+  def columns_text(1), do: "1 column"
+  def columns_text(count), do: "#{count} columns"
 
+  @impl true
   def build_confirm("delete_row", params) do
     %{
       title: "Delete this row?",

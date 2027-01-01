@@ -39,7 +39,7 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | Warning of a limit of AI spending, above every page of a project | `<.spending_banner>` | `shared/spending_banner.ex` |
 | Key-value pairs | `<.description_list>` | `shared/description_list.ex` |
 | Usage meter | `<.progress_bar>` | `shared/progress_bar.ex` |
-| Dropdown actions | `<.dropdown_menu>` | `ui/dropdown_menu.ex` |
+| Dropdown actions | `<.dropdown_menu>`, `<.menu_item>` | `ui/dropdown_menu.ex` |
 | Section that opens and closes | `<.disclosure>` | `ui/disclosure.ex` |
 | Content sections | `<.card>` | `ui/card.ex` |
 | Virtual file tree | `<.file_tree>` | `editor/file_tree.ex` |
@@ -75,6 +75,9 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | Parts of a long form: the title at the left and the fields at the right | `<.form_section>`, `<.form_choice>` | `shared/form_section.ex` |
 | A short line of help, warning or error next to what it is about | `<.hint>` | `shared/hint.ex` |
 | Tabs that are pages | `<.link_tabs>` | `shared/link_tabs.ex` |
+| The screen of a list of things | `<.thing_list>` | `shared/thing_list.ex` |
+| A thing in its list | `<.thing_card>`, `<.preview_sheet>` | `shared/thing_card.ex` |
+| The ways to start a new thing | `<.start_points>` | `shared/start_points.ex` |
 | Filters of a list, with how many each one has | `<.filter_tabs>` | `shared/filter_tabs.ex` |
 | An address to share | `<.copy_link>` | `shared/copy_link.ex` |
 | A small chart for a card | `<.mini_bars>` | `shared/mini_bars.ex` |
@@ -589,6 +592,7 @@ Module: `BlackboexWeb.Components.DropdownMenu`
 | `<.dropdown_menu>` | `class` |
 | `<.dropdown_menu_trigger>` | `as_tag` (default `"div"`) |
 | `<.dropdown_menu_content>` | `side` (`"top"/"right"/"bottom"/"left"`, default `"bottom"`), `align` (`"start"/"center"/"end"`, default `"start"`) |
+| `<.menu_item>` | `icon*`, `danger`, and what a link has: `navigate`, `patch`, `href`, `phx-click` |
 
 Trigger uses `phx-click` + `phx-click-away` for show/hide. No JS setup needed.
 
@@ -598,8 +602,8 @@ Trigger uses `phx-click` + `phx-click-away` for show/hide. No JS setup needed.
     <.button variant="ghost" size="icon"><.icon name="hero-ellipsis-horizontal" /></.button>
   </.dropdown_menu_trigger>
   <.dropdown_menu_content align="end">
-    <.button variant="ghost" size="list-item" phx-click="edit" phx-value-id={@item.id}>Edit</.button>
-    <.button variant="ghost" size="list-item" phx-click="delete" phx-value-id={@item.id}>Delete</.button>
+    <.menu_item icon="hero-pencil-mini" phx-click="edit" phx-value-id={@item.id}>Edit</.menu_item>
+    <.menu_item icon="hero-trash-mini" danger phx-click="delete" phx-value-id={@item.id}>Delete</.menu_item>
   </.dropdown_menu_content>
 </.dropdown_menu>
 ```
@@ -1077,6 +1081,32 @@ Attrs (`*` required): `upload*` (from `BlackboexWeb.FileUploads.allow/4`), `hint
 </form>
 ```
 
+#### `<.thing_list>`
+
+Module: `BlackboexWeb.Components.Shared.ThingList`
+
+The screen of a list, from `@list` of `BlackboexWeb.Hooks.ThingList`: header, search, filters, order, cards,
+pages and dialogs. An empty list shows `<.start_points>`. See "A list of things" in `live/AGENTS.md`.
+Attrs (`*` required, `:` slot): `list*`, `:actions` (more buttons of the header), `:card*` (gets the thing).
+
+#### `<.thing_card>`
+
+Module: `BlackboexWeb.Components.Shared.ThingCard`
+
+A thing in its list. The whole card opens it, and the menu has what the person can do with it.
+Attrs (`*` required, `:` slot): `list*`, `thing*`, `path*`, `color` (when it is not the one of the area), `class`,
+`:preview*` (a picture of what is inside), `:subtitle`, `:status`, `:inner_block`, `:footer`, `:menu` (more
+`<.menu_item>`). A link inside the card needs `relative z-10`, or the link of the card covers it.
+`<.preview_sheet>` is a sheet of paper for the preview. `<.table_picture>` (`TableFormat`) and
+`<.documents_picture>` (`Documents`) are the pictures of a table and of a collection.
+
+#### `<.start_points>`
+
+Module: `BlackboexWeb.Components.Shared.StartPoints`
+
+The ways to start a thing of a kind, from `BlackboexWeb.Starters`.
+Attrs (`*` required, `:` slot): `kind*`, `path*` (of `/new`), `:inner_block` (other ways to start).
+
 #### `<.link_tabs>`
 
 Module: `BlackboexWeb.Components.Shared.LinkTabs`
@@ -1213,7 +1243,7 @@ Attrs (`*` required, `:` slot): `address*`, `class`, `:inner_block` (in the text
 | `<.embed_settings>`, `<.embed_preview>` | `EmbedSettings` | The section of the editor to put a page inside another site, and how it looks there |
 | `<.page_picture>` | `PagePicture` | A small drawing of a form or a chat, for its card |
 | `<.use_stats>`, `<.no_uses>`, `<.flow_status>` | `Uses` | How much a page is used, what to do when nobody did, and what the flow did with one use |
-| `<.interface_card>`, `<.interface_status>`, `<.access_label>` | `InterfaceCard` | A published page in a list: a picture, its flow, who opens it and how much it is used |
+| `<.interface_status>`, `<.access_label>` | `InterfaceStatus` | If people can use a published page now, and who can open it |
 
 #### `<.how_to>`
 

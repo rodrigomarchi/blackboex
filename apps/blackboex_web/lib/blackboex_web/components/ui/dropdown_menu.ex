@@ -1,6 +1,8 @@
 defmodule BlackboexWeb.Components.DropdownMenu do
-  @moduledoc false
+  @moduledoc "A menu that opens under a button. `<.menu_item>` is one thing to do or a place to go."
   use BlackboexWeb.Component
+
+  import BlackboexWeb.Components.Icon
 
   alias Phoenix.LiveView.JS
 
@@ -14,20 +16,9 @@ defmodule BlackboexWeb.Components.DropdownMenu do
           <.button variant="outline">Open</.button>
         </.dropdown_menu_trigger>
 
-        <.dropdown_menu_content>
-          <.dropdown_menu_label>Account</.dropdown_menu_label>
-          <.dropdown_menu_separator />
-
-          <.dropdown_menu_group>
-            <.dropdown_menu_item>
-              Profile
-              <.dropdown_menu_shortcut>⌘P</.dropdown_menu_shortcut>
-            </.dropdown_menu_item>
-            <.dropdown_menu_item>
-              Settings
-              <.dropdown_menu_shortcut>⌘S</.dropdown_menu_shortcut>
-            </.dropdown_menu_item>
-          </.dropdown_menu_group>
+        <.dropdown_menu_content class="w-44 rounded-lg border bg-popover p-1 shadow-lg">
+          <.menu_item icon="hero-pencil-mini" phx-click="rename">Rename</.menu_item>
+          <.menu_item icon="hero-trash-mini" danger phx-click="delete">Delete</.menu_item>
         </.dropdown_menu_content>
       </.dropdown_menu>
   """
@@ -49,7 +40,7 @@ defmodule BlackboexWeb.Components.DropdownMenu do
   attr :as_tag, :any, default: "div"
   slot :inner_block, required: true
 
-  attr :rest, :global
+  attr :rest, :global, include: ~w(type)
 
   @spec dropdown_menu_trigger(map()) :: Phoenix.LiveView.Rendered.t()
   def dropdown_menu_trigger(assigns) do
@@ -92,6 +83,30 @@ defmodule BlackboexWeb.Components.DropdownMenu do
         {render_slot(@inner_block)}
       </div>
     </div>
+    """
+  end
+
+  attr :icon, :string, required: true
+  attr :danger, :boolean, default: false, doc: "for what has no way back"
+  attr :rest, :global, include: ~w(navigate patch href target method)
+  slot :inner_block, required: true
+
+  @spec menu_item(map()) :: Phoenix.LiveView.Rendered.t()
+  def menu_item(assigns) do
+    ~H"""
+    <.link
+      class={[
+        "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none",
+        @danger && "text-destructive"
+      ]}
+      {@rest}
+    >
+      <.icon
+        name={@icon}
+        class={["size-4 shrink-0", if(@danger, do: "text-destructive", else: "text-muted-foreground")]}
+      />
+      {render_slot(@inner_block)}
+    </.link>
     """
   end
 

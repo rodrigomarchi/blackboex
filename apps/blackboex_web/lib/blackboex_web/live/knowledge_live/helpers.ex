@@ -35,18 +35,6 @@ defmodule BlackboexWeb.KnowledgeLive.Helpers do
   def documents_text(count), do: "#{count} documents"
 
   @impl true
-  def build_confirm("delete_collection", params) do
-    %{
-      title: "Delete #{params["name"]}?",
-      description:
-        "Flows and chats that search in it start to fail. The files and pages of the project stay, and the texts written here go away.",
-      variant: :danger,
-      confirm_label: "Delete collection",
-      event: "delete_collection",
-      meta: Map.take(params, ["id"])
-    }
-  end
-
   def build_confirm("delete_document", params) do
     %{
       title: "Take out #{params["name"]}?",

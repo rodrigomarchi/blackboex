@@ -41,6 +41,24 @@ defmodule Blackboex.Knowledge.KnowledgeQueries do
       order_by: [asc: d.name, asc: d.id]
   end
 
+  @doc "The documents of each collection that changed last, for a preview."
+  @spec newest_documents([Ecto.UUID.t()], pos_integer()) :: Ecto.Query.t()
+  def newest_documents(collection_ids, count) do
+    documents =
+      from d in Document,
+        where: d.collection_id == parent_as(:collection).id,
+        order_by: [desc: d.updated_at, desc: d.id],
+        limit: ^count
+
+    from c in Collection,
+      as: :collection,
+      where: c.id in ^collection_ids,
+      inner_lateral_join: d in subquery(documents),
+      on: true,
+      order_by: [desc: d.updated_at, desc: d.id],
+      select: d
+  end
+
   @spec document(Ecto.UUID.t(), Ecto.UUID.t()) :: Ecto.Query.t()
   def document(collection_id, id), do: where(documents(collection_id), [d], d.id == ^id)
 

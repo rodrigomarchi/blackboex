@@ -1,10 +1,8 @@
 defmodule BlackboexWeb.InterfaceLive.Helpers do
   @moduledoc """
   What the pages of the forms and of the chats share: the words and icons of each kind, finding
-  the one of the URL, its address and its dialogs. The kind comes from the live action.
+  the one of the URL, and its address. The kind comes from the live action.
   """
-
-  @behaviour BlackboexWeb.Hooks.ConfirmDialog
 
   import Phoenix.Component, only: [assign: 2]
   import Phoenix.LiveView, only: [push_navigate: 2, put_flash: 3]
@@ -23,10 +21,6 @@ defmodule BlackboexWeb.InterfaceLive.Helpers do
       color: "accent-rose",
       path: "/forms",
       public_path: "/f",
-      lead: "Ask people, and a flow does the rest",
-      about:
-        "Share a link. Each answer starts a flow. These ones come ready, with a table that keeps the answers:",
-      from_flow: "The form asks for the fields of its Start step.",
       uses: "answers",
       use: "answer",
       uses_title: "Answers",
@@ -42,10 +36,6 @@ defmodule BlackboexWeb.InterfaceLive.Helpers do
       color: "accent-violet",
       path: "/chats",
       public_path: "/c",
-      lead: "Talk with people, with AI and your data",
-      about:
-        "Share a link. Each message starts a flow, and what the flow gives is the reply. These ones come ready:",
-      from_flow: "The Start step gets the text of the person in message.",
       uses: "messages",
       use: "message",
       uses_title: "Conversations",
@@ -62,7 +52,7 @@ defmodule BlackboexWeb.InterfaceLive.Helpers do
   @doc "Assigns `:about`, and the path of the list as `:base`."
   @spec assign_kind(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   def assign_kind(socket) do
-    kind = if socket.assigns.live_action in [:chats, :new_chat, :chat], do: "chat", else: "form"
+    kind = if socket.assigns.live_action in [:chats, :chat], do: "chat", else: "form"
     about = about(kind)
     base = Helpers.project_path(socket.assigns.current_scope, about.path)
     assign(socket, about: about, base: base)
@@ -113,28 +103,4 @@ defmodule BlackboexWeb.InterfaceLive.Helpers do
       }
     ]
   end
-
-  @doc "A path with only the parameters that say something: no empty ones, and no first page."
-  @spec page_url(String.t(), keyword()) :: String.t()
-  def page_url(path, params) do
-    params =
-      Enum.reject(params, fn {name, value} -> value == nil or {name, value} == {:page, 1} end)
-
-    if params == [], do: path, else: "#{path}?#{URI.encode_query(params)}"
-  end
-
-  @impl true
-  def build_confirm("delete", params) do
-    %{
-      title: "Delete #{params["name"]}?",
-      description:
-        "Its link stops working. The flow stays, and so does all that it did in its history.",
-      variant: :danger,
-      confirm_label: "Delete",
-      event: "delete",
-      meta: Map.take(params, ["id"])
-    }
-  end
-
-  def build_confirm(_action, _params), do: nil
 end

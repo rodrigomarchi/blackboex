@@ -110,6 +110,35 @@ defmodule BlackboexWeb.Components.Tables.TableFormat do
     """
   end
 
+  attr :columns, :list, required: true
+  attr :rows, :list, required: true, doc: "of `Tables.newest_rows/2`"
+
+  @doc "The first columns with some rows, as small as a picture, for the card of a table."
+  @spec table_picture(map()) :: Phoenix.LiveView.Rendered.t()
+  def table_picture(assigns) do
+    assigns = assign(assigns, :columns, Enum.take(assigns.columns, 3))
+
+    ~H"""
+    <div class="w-full max-w-72 self-start overflow-hidden rounded-lg border bg-card text-2xs shadow-lg mt-3">
+      <div class="grid auto-cols-fr grid-flow-col gap-2 border-b bg-muted/40 px-2.5 py-1.5 font-semibold">
+        <span :for={column <- @columns} class="flex min-w-0 items-center gap-1">
+          <.type_icon type={column.type} class="size-3" />
+          <span class="truncate">{column_label(column.name)}</span>
+        </span>
+      </div>
+      <div
+        :for={row <- @rows}
+        class="grid auto-cols-fr grid-flow-col gap-2 border-b border-border/50 px-2.5 py-1 text-muted-foreground **:text-2xs"
+      >
+        <span :for={column <- @columns} class="truncate">
+          <.cell column={column} value={row.data[column.name]} />
+        </span>
+      </div>
+      <p :if={@rows == []} class="px-2.5 py-3 text-center text-muted-foreground">No rows yet</p>
+    </div>
+    """
+  end
+
   attr :column, :map, required: true
   attr :value, :any, required: true
 

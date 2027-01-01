@@ -16,7 +16,7 @@ Change the answers of the first one without touching the flow: open its table an
 
 ## Create one
 
-Open [Chats]({{screen:/chats}}) and choose **New chat**. Pick a starting point, or a flow that you have. The Start step of that flow can only require a field called `message`.
+Open [Chats]({{screen:/chats}}) and choose **New chat**. Pick a way to start and give it a name, or pick a flow that you have. The Start step of that flow can only require a field called `message`.
 
 You choose the title, the color, the first message, some suggestions that people send with one click, and who can open it.
 

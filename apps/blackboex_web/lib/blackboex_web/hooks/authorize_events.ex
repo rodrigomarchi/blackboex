@@ -4,15 +4,15 @@ defmodule BlackboexWeb.Hooks.AuthorizeEvents do
 
   Hiding a button does not protect its event: any member can send it. `@actions`
   maps each protected event to its `Blackboex.Policy` action. A denied event never
-  reaches the LiveView. The membership is read again on each check, so a role change
-  applies to pages that are already open.
+  reaches the LiveView. The lists of things and `/new` are for many kinds, so they check the policy
+  of each kind themselves (`BlackboexWeb.Things.can?/3`). The roles are read again on each check (`Projects.refresh/1`), so a
+  change of role applies to pages that are already open.
   """
 
   import Phoenix.LiveView, only: [attach_hook: 4, put_flash: 3]
 
-  alias Blackboex.Accounts.Scope
-  alias Blackboex.Organizations
   alias Blackboex.Policy
+  alias Blackboex.Projects
 
   @chat_events ~w(send_chat new_chat cancel_chat accept_proposal reject_proposal approve_plan discard_plan)
 
@@ -86,11 +86,6 @@ defmodule BlackboexWeb.Hooks.AuthorizeEvents do
     BlackboexWeb.ApprovalLive.Index => %{"decide" => :flow_update},
     BlackboexWeb.ScheduleLive.Index => Map.from_keys(~w(toggle run_now delete), :flow_update),
     BlackboexWeb.ScheduleLive.Edit => %{"save" => :flow_update},
-    BlackboexWeb.InterfaceLive.Index => %{
-      "start_from" => :flow_create,
-      "pick_flow" => :flow_update,
-      "delete" => :flow_update
-    },
     BlackboexWeb.InterfaceLive.Edit => Map.from_keys(~w(save publish unpublish), :flow_update),
     BlackboexWeb.FileLive.Index => %{
       "share" => :file_update,
@@ -98,11 +93,9 @@ defmodule BlackboexWeb.Hooks.AuthorizeEvents do
       "keep" => :file_update,
       "delete_file" => :file_delete
     },
-    BlackboexWeb.KnowledgeLive.Index => %{"delete_collection" => :knowledge_delete},
     BlackboexWeb.KnowledgeLive.Edit => %{"save" => :knowledge_update},
     BlackboexWeb.KnowledgeLive.Show =>
       Map.from_keys(~w(add_item save_text read_again delete_document), :knowledge_update),
-    BlackboexWeb.TableLive.Index => %{"delete_table" => :table_delete},
     BlackboexWeb.TableLive.Edit => %{"save" => :table_update},
     BlackboexWeb.TableLive.Show => Map.from_keys(~w(save_row delete_row import), :table_update)
   }
@@ -128,17 +121,11 @@ defmodule BlackboexWeb.Hooks.AuthorizeEvents do
   end
 
   defp authorize(action, socket) do
-    scope = refresh_membership(socket.assigns.current_scope)
+    scope = Projects.refresh(socket.assigns.current_scope)
 
     case Policy.authorize_and_track(action, scope, scope.organization) do
       :ok -> {:cont, socket}
       {:error, _reason} -> {:halt, put_flash(socket, :error, "Not authorized.")}
     end
-  end
-
-  defp refresh_membership(%Scope{organization: nil} = scope), do: scope
-
-  defp refresh_membership(%Scope{organization: org, user: user} = scope) do
-    %{scope | membership: Organizations.get_user_membership(org, user)}
   end
 end

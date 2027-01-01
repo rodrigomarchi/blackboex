@@ -22,7 +22,6 @@ defmodule BlackboexWeb.KnowledgeLive.Show do
   alias Blackboex.Knowledge
   alias Blackboex.Pages
   alias BlackboexWeb.FileUploads
-  alias Plug.Conn.Query
 
   @adds ~w(files pages text)
   @max_at_once 20
@@ -427,11 +426,7 @@ defmodule BlackboexWeb.KnowledgeLive.Show do
   defp go(socket, changes), do: push_patch(socket, to: page_url(socket.assigns.view, changes))
 
   defp page_url(view, changes) do
-    query =
-      %{q: view.question, open: view.open}
-      |> Map.merge(Map.new(changes))
-      |> Map.reject(fn {_name, value} -> value in [nil, ""] end)
-
-    if query == %{}, do: view.path, else: "#{view.path}?#{Query.encode(query)}"
+    params = [q: view.question, open: view.open]
+    with_params(view.path, Keyword.merge(params, changes))
   end
 end

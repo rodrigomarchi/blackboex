@@ -30,6 +30,7 @@ test.describe('@feature:chats Chats', () => {
 
     // Without a provider, it says what is missing
     await page.locator('[data-starter="support"]').click();
+    await page.getByRole('button', { name: /^Create/ }).click();
     await expect(page.locator('[data-role="missing-ai"]')).toBeVisible();
     await shot(page, 'chats-without-ai');
     const editor = page.url();
@@ -106,7 +107,7 @@ test.describe('@feature:chats Chats', () => {
     await shot(page, 'chats-permissions');
 
     await page.goto(`${base}/chats`);
-    await expect(page.locator('[data-role="interface-card"]')).toContainText('Help of the bike shop');
+    await expect(page.locator('[data-role="thing-card"]')).toContainText('Help of the bike shop');
     await shot(page, 'chats-list');
 
     await page.goto(editor);

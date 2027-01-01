@@ -4,7 +4,7 @@
 
 `on_mount` hooks are called once per LiveView mount (and once per live navigation between views within the same `live_session`). They run before `mount/3` on the LiveView itself, in the order declared in the `live_session` block. Each hook receives `(action, params, session, socket)` and must return either `{:cont, socket}` to continue mounting or `{:halt, socket}` to abort (e.g. redirect).
 
-Except `ConfirmDialog` and `PlanReview`, the hooks in this directory are registered exclusively via `live_session ... on_mount: [...]` in `router.ex`. Never call them directly from a LiveView's `mount/3`.
+Except `ConfirmDialog`, `ThingList` and `PlanReview`, the hooks in this directory are registered exclusively via `live_session ... on_mount: [...]` in `router.ex`. Never call them directly from a LiveView's `mount/3`.
 
 ---
 
@@ -84,9 +84,21 @@ limit of the flow. It asks nothing to the database when the project has no limit
 
 ---
 
+### `ThingList` (`hooks/thing_list.ex`)
+
+**Purpose:** All that a list of things does: the search, the filter, the order and the page, which are in the address, and to rename and delete a thing. It reads the list again each 10 s.
+
+**Sets assigns:** `list` — what `<.thing_list>` and `<.thing_card>` show. `list.details` is what `details/2` of the LiveView gave.
+
+**Use when:** A LiveView lists things of one kind: `on_mount {BlackboexWeb.Hooks.ThingList, :tables}`, and its callbacks `list/2`, `details/2` and, if it has filters, `filters/0`.
+
+**Notes:** It checks the policy of the kind itself (`BlackboexWeb.Things.can?/3`), with the roles that the person has now.
+
+---
+
 ### `AuthorizeEvents` (`hooks/authorize_events.ex`)
 
-**Purpose:** Checks `Blackboex.Policy` before an event that changes data. Its `@actions` map links each LiveView event to a policy action. A denied event shows "Not authorized." and never reaches the LiveView. The membership is read again on each check.
+**Purpose:** Checks `Blackboex.Policy` before an event that changes data. Its `@actions` map links each LiveView event to a policy action. A denied event shows "Not authorized." and never reaches the LiveView. The roles in the organization and in the project are read again on each check (`Projects.refresh/1`).
 
 **Requires:** The organization and project hooks must run first.
 

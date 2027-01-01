@@ -45,17 +45,10 @@ defmodule BlackboexWeb.Showcase.Sections.DropdownMenu do
               Actions <.icon name="hero-chevron-down" class="size-3 ml-1" />
             </.button>
           </.dropdown_menu_trigger>
-          <.dropdown_menu_content>
-            <.button variant="ghost" size="list-item">
-              <.icon name="hero-pencil" class="size-4" /> Edit
-            </.button>
-            <.button variant="ghost" size="list-item">
-              <.icon name="hero-document-duplicate" class="size-4" /> Duplicate
-            </.button>
-            <div class="my-1 border-t"></div>
-            <.button variant="ghost" size="list-item" class="text-destructive">
-              <.icon name="hero-trash" class="size-4" /> Delete
-            </.button>
+          <.dropdown_menu_content class="w-44 rounded-lg border bg-popover p-1 shadow-lg">
+            <.menu_item icon="hero-pencil-mini" navigate="#">Edit</.menu_item>
+            <.menu_item icon="hero-document-duplicate-mini" navigate="#">Duplicate</.menu_item>
+            <.menu_item icon="hero-trash-mini" danger navigate="#">Delete</.menu_item>
           </.dropdown_menu_content>
         </.dropdown_menu>
       </.showcase_block>

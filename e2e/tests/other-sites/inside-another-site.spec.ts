@@ -40,6 +40,7 @@ test.describe('@feature:other-sites Inside another site', () => {
 
     await page.goto(`${base}/chats`);
     await page.locator('[data-starter="support"]').click();
+    await page.getByRole('button', { name: /^Create/ }).click();
     const chatCode = await publish(page, site.url);
     await page.locator('[data-role="embed"]').scrollIntoViewIfNeeded();
     await shot(page, 'embed-chat-settings');
@@ -96,6 +97,7 @@ test.describe('@feature:other-sites Inside another site', () => {
     // A form is in the place of the code, as tall as it needs
     await page.goto(`${base}/forms`);
     await page.locator('[data-starter="contact"]').click();
+    await page.getByRole('button', { name: /^Create/ }).click();
     const formCode = await publish(page, site.url);
     await page.locator('[data-role="embed"]').scrollIntoViewIfNeeded();
     await shot(page, 'embed-form-settings');

@@ -29,6 +29,9 @@ defmodule BlackboexWeb.InterfaceChatLiveTest do
     {:ok, view, _html} =
       view |> element("[data-starter=support]") |> render_click() |> follow_redirect(ctx.conn)
 
+    {:ok, view, _html} =
+      view |> form("#start-form") |> render_submit() |> follow_redirect(ctx.conn)
+
     assert_has(view, "[data-role=missing-ai] a[href='#{ctx.base}/integrations']")
     preview = view |> element("[data-role=interface-preview]") |> render()
     assert preview =~ "What can I help you with?"

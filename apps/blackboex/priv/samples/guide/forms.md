@@ -10,7 +10,7 @@ This project has one of each starting point:
 
 ## Create one
 
-Open [Forms]({{screen:/forms}}) and choose **New form**:
+Open [Forms]({{screen:/forms}}) and choose **New form**. Pick a way to start and give it a name:
 
 - *From a starting point:* you get the form, its flow, and the table or the documents that it uses.
 - *From a flow that you have:* its fields are the ones of the Start step.

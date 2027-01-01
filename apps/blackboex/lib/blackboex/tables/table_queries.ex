@@ -35,6 +35,24 @@ defmodule Blackboex.Tables.TableQueries do
       select: {r.table_id, count()}
   end
 
+  @doc "The newest rows of each table, for a preview."
+  @spec newest_rows([Ecto.UUID.t()], pos_integer()) :: Ecto.Query.t()
+  def newest_rows(table_ids, count) do
+    rows =
+      from r in Row,
+        where: r.table_id == parent_as(:table).id,
+        order_by: [desc: r.inserted_at, desc: r.id],
+        limit: ^count
+
+    from t in DataTable,
+      as: :table,
+      where: t.id in ^table_ids,
+      inner_lateral_join: r in subquery(rows),
+      on: true,
+      order_by: [desc: r.inserted_at, desc: r.id],
+      select: r
+  end
+
   @spec rows(Ecto.UUID.t()) :: Ecto.Query.t()
   def rows(table_id), do: from(r in Row, where: r.table_id == ^table_id)
 

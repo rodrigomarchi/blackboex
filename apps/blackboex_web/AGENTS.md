@@ -47,9 +47,10 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 - `/apis`, `/flows` → `ApiLive.Index`, `FlowLive.Index`
 - `/approvals` → `ApprovalLive.Index`: what flows ask people to decide
 - `/schedules` → `ScheduleLive.Index`; `/schedules/new?flow=&cron=`, `/schedules/:id/edit` → `ScheduleLive.Edit`
-- `/forms`, `/forms/new`, `/chats`, `/chats/new` → `InterfaceLive.Index`; `/forms/:id`, `/chats/:id` → `InterfaceLive.Edit`; `/forms/:id/answers` → `InterfaceLive.Answers`; `/chats/:id/conversations` → `InterfaceLive.Conversations`
-- `/tables` → `TableLive.Index`; `/tables/new?from=`, `/tables/:id/columns` → `TableLive.Edit`; `/tables/:id` → `TableLive.Show`; `GET /tables/:id/export` → `TableController`
-- `/knowledge` → `KnowledgeLive.Index`; `/knowledge/new?from=`, `/knowledge/:id/settings` → `KnowledgeLive.Edit`; `/knowledge/:id` → `KnowledgeLive.Show`
+- `/forms`, `/chats` → `InterfaceLive.Index`; `/forms/:id`, `/chats/:id` → `InterfaceLive.Edit`; `/forms/:id/answers` → `InterfaceLive.Answers`; `/chats/:id/conversations` → `InterfaceLive.Conversations`
+- `/tables` → `TableLive.Index`; `/tables/new/:from`, `/tables/:id/columns` → `TableLive.Edit`; `/tables/:id` → `TableLive.Show`; `GET /tables/:id/export` → `TableController`
+- `/knowledge` → `KnowledgeLive.Index`; `/knowledge/new/:from`, `/knowledge/:id/settings` → `KnowledgeLive.Edit`; `/knowledge/:id` → `KnowledgeLive.Show`
+- `/{forms,chats,tables,knowledge}/new` → `StartLive`: the ways to start a thing. `/new/:from` makes it from one of them, and the forms and the chats only need a name there
 - `/files` → `FileLive.Index`. Outside of the project: `GET /files/:id` and `GET /d/:token` → `FileController`
 - `/pages`, `/playgrounds` → `PageLive.Index`, `PlaygroundLive.Index` (redirect to an editor)
 - `/pages/:page_slug` → `PageLive.Show`: a page of the guide, to read. Other pages go to the editor

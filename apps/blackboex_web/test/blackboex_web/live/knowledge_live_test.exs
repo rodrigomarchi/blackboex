@@ -23,7 +23,7 @@ defmodule BlackboexWeb.KnowledgeLiveTest do
 
       {:ok, view, _html} =
         view
-        |> element("a[href='#{ctx.path}/new?from=help']")
+        |> element("a[href='#{ctx.path}/new/help']")
         |> render_click()
         |> follow_redirect(ctx.conn)
 
@@ -52,8 +52,9 @@ defmodule BlackboexWeb.KnowledgeLiveTest do
       assert view |> element("[data-role=document-count]") |> render() =~ "3"
       assert html =~ "1 reading"
       assert html =~ "1 failed"
+      assert html =~ "Third"
 
-      assert view |> element("button[phx-value-action=delete_collection]") |> render_click() =~
+      assert view |> element("[phx-value-verb=delete]") |> render_click() =~
                "start to fail"
 
       assert view |> element("#confirm-dialog-accept") |> render_click() =~ "Manuals deleted."
@@ -173,7 +174,7 @@ defmodule BlackboexWeb.KnowledgeLiveTest do
       assert view |> element("[data-role=hit]") |> render() =~ "Words"
 
       view |> element("[data-role=hit] a") |> render_click()
-      assert_patched(view, "#{ctx.page}?open=#{document.id}&q=Can+I+get+a+refund%3F")
+      assert_patched(view, "#{ctx.page}?q=Can+I+get+a+refund%3F&open=#{document.id}")
       assert_has(view, "[data-role=document-drawer]")
 
       view |> form("#try-search", q: "zebra") |> render_submit()

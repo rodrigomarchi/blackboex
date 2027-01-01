@@ -183,9 +183,10 @@ test.describe('@feature:knowledge Knowledge', () => {
     await test.step('without collections, the screen offers some', async () => {
       await page.goto(`${base}/knowledge`);
       for (const left of [1, 0]) {
-        await page.getByRole('button', { name: 'Delete' }).first().click();
+        await page.getByRole('button', { name: /^What to do/ }).first().click();
+        await page.getByRole('link', { name: 'Delete', exact: true }).first().click();
         await page.locator('#confirm-dialog-accept').click();
-        await expect(page.locator('[data-role="collection-card"]')).toHaveCount(
+        await expect(page.locator('[data-role="thing-card"]')).toHaveCount(
           left,
         );
       }

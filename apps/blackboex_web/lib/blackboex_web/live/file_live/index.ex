@@ -25,7 +25,6 @@ defmodule BlackboexWeb.FileLive.Index do
   alias Blackboex.Files.ContentType
   alias Blackboex.Policy
   alias BlackboexWeb.FileUploads
-  alias Plug.Conn.Query
 
   @refresh_ms 15_000
   @kinds ["all" | ContentType.kinds()]
@@ -301,15 +300,11 @@ defmodule BlackboexWeb.FileLive.Index do
   defp page_url(base, view, changes) do
     view = Map.merge(view, Map.new(changes))
 
-    query =
-      %{
-        "kind" => if(view.kind != "all", do: view.kind),
-        "q" => view.search,
-        "page" => if(view.page > 1, do: view.page),
-        "file" => view[:file]
-      }
-      |> Map.reject(fn {_name, value} -> value in [nil, ""] end)
-
-    if query == %{}, do: base, else: "#{base}?#{Query.encode(query)}"
+    with_params(base,
+      kind: if(view.kind != "all", do: view.kind),
+      q: view.search,
+      page: view.page,
+      file: view[:file]
+    )
   end
 end

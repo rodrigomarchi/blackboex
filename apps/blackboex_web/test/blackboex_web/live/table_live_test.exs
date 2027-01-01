@@ -35,15 +35,26 @@ defmodule BlackboexWeb.TableLiveTest do
       {:ok, view, html} = live(ctx.conn, ctx.path)
 
       assert html =~ "Keep data in your project"
-      refute_has(view, "[data-testid=table-new]")
+      refute_has(view, "[data-testid=list-new]")
 
       {:ok, _view, html} =
         view
-        |> element("a[href='#{ctx.path}/new?from=orders']")
+        |> element("a[href='#{ctx.path}/new/orders']")
         |> render_click()
         |> follow_redirect(ctx.conn)
 
       assert html =~ "New, Paid, Sent, Canceled"
+    end
+
+    test "shows the newest rows of each table", ctx do
+      people = table_fixture(%{project: ctx.project, name: "People"})
+      for name <- ~w(Ana Bia Caio Davi), do: row_fixture(people, %{"name" => name})
+      table_fixture(%{project: ctx.project, name: "Empty"})
+
+      {:ok, _view, html} = live(ctx.conn, ctx.path)
+      assert html =~ "Davi"
+      refute html =~ "Ana"
+      assert html =~ "No rows yet"
     end
 
     test "shows what each table has, and deletes one after asking", ctx do
@@ -54,8 +65,8 @@ defmodule BlackboexWeb.TableLiveTest do
       assert html =~ "Who they are"
       assert view |> element("[data-role=row-count]") |> render() =~ "1"
 
-      html = view |> element("button[phx-value-action=delete_table]") |> render_click()
-      assert html =~ "Its 1 row go away too"
+      html = view |> element("[phx-value-verb=delete]") |> render_click()
+      assert html =~ "Its 1 row goes away too"
       assert view |> element("#confirm-dialog-accept") |> render_click() =~ "People deleted."
       assert Tables.list(ctx.project.id) == []
     end
@@ -78,7 +89,7 @@ defmodule BlackboexWeb.TableLiveTest do
     defp type(view, params), do: view |> form("#table-form", table: params) |> render_change()
 
     test "a new table, from its name to its first row", ctx do
-      {:ok, view, _html} = live(ctx.conn, ctx.path <> "/new")
+      {:ok, view, _html} = live(ctx.conn, ctx.path <> "/new/blank")
 
       # Names become names of code while the user types
       html = type(view, %{name: "Clientes", columns: %{"0" => %{name: "Tamaño (cm)"}}})
@@ -104,7 +115,7 @@ defmodule BlackboexWeb.TableLiveTest do
     end
 
     test "says what is missing", ctx do
-      {:ok, view, html} = live(ctx.conn, ctx.path <> "/new")
+      {:ok, view, html} = live(ctx.conn, ctx.path <> "/new/blank")
       refute html =~ "can&#39;t be blank"
 
       assert view |> form("#table-form") |> render_submit() =~ "can&#39;t be blank"

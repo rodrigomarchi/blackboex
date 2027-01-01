@@ -40,6 +40,35 @@ defmodule BlackboexWeb.Components.Knowledge.Documents do
     """
   end
 
+  attr :documents, :list, required: true, doc: "of `Knowledge.newest_documents/2`"
+
+  @doc "Some documents, as small as a picture, for the card of a collection."
+  @spec documents_picture(map()) :: Phoenix.LiveView.Rendered.t()
+  def documents_picture(assigns) do
+    ~H"""
+    <ul class="mt-3 w-full max-w-64 self-start overflow-hidden rounded-lg border bg-card text-2xs shadow-lg">
+      <li
+        :for={document <- @documents}
+        class="flex items-center gap-1.5 border-b border-border/50 px-2.5 py-1.5 last:border-b-0"
+      >
+        <.kind_icon kind={Knowledge.kind(document)} />
+        <span class="truncate">{document.name}</span>
+      </li>
+      <li :if={@documents == []} class="px-2.5 py-4 text-center text-muted-foreground">
+        No documents yet
+      </li>
+    </ul>
+    """
+  end
+
+  attr :kind, :string, required: true
+
+  defp kind_icon(assigns) do
+    {icon, color} = kind_look(assigns.kind)
+    assigns = assign(assigns, icon: icon, color: color)
+    ~H|<.icon name={@icon} class={"size-3 shrink-0 text-#{@color}"} />|
+  end
+
   attr :document, :map, required: true
 
   @doc "The kind of a document: a file with the icon of its type, a page, or a text."

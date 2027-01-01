@@ -26,7 +26,7 @@ The pages where people start a flow, without knowing that it exists. Facade:
 | `missing_ai?(interface)` | `boolean` | The flow has an AI step and the project has no provider |
 | `tables(interface)` | `[{table, rows}]` | What its flow uses, in a table step or as a tool of the AI |
 | `collections(interface)` | `[{collection, documents}]` | The same, for documents |
-| `starters(kind)`, `create_from_starter(project, user, kind, id, flow_attrs \\ %{})` | `[map]`, `{:ok, interface} \| {:error, _}` | |
+| `starters(kind)`, `create_from_starter(project, user, kind, id, flow_attrs \\ %{})` | `[map]`, `{:ok, interface} \| {:error, _}` | `flow_attrs[:name]` names the flow and the page |
 | `fields(form)` | `[FormField.t()]` | What the Start step has now, with the saved looks |
 | `get_by_token(token, kinds \\\\ all)` | `Interface.t() \| nil` | For the public page: with flow, project and organization |
 | `shows_in?(interface, origin)` | `boolean` | Whether another site, such as `https://shop.example`, can show it |

@@ -207,7 +207,7 @@ defmodule BlackboexWeb.KnowledgeLive.Edit do
     |> assign(
       page_title: if(collection.id, do: "Settings", else: "New collection"),
       collection: collection,
-      back: if(collection.id, do: "#{base}/#{collection.id}", else: base)
+      back: if(collection.id, do: "#{base}/#{collection.id}", else: "#{base}/new")
     )
     |> put_params(params)
   end

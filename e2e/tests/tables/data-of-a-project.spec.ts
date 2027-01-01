@@ -144,7 +144,7 @@ test.describe('@feature:tables Tables', () => {
     expect(flow.name).toBe('New customers');
 
     await page.goto(`${base}/tables`);
-    await expect(page.locator('[data-role="row-count"]')).toHaveText('5');
+    await expect(page.locator('[data-role="row-count"]')).toHaveText('5 rows');
     await shot(page, 'tables-list');
     await page.getByRole('link', { name: 'Customers', exact: true }).click();
     await expect(rows(page).first()).toContainText('Eva Prado');

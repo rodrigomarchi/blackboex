@@ -29,10 +29,13 @@ defmodule BlackboexWeb.InterfaceFormLiveTest do
       {:ok, view, html} = live(ctx.conn, ctx.path)
       assert html =~ "a flow does the rest"
 
-      {:ok, _view, html} =
+      {:ok, view, _html} =
         view |> element("[data-starter=event]") |> render_click() |> follow_redirect(ctx.conn)
 
-      assert html =~ "Save your place"
+      {:ok, _view, html} =
+        view |> form("#start-form") |> render_submit() |> follow_redirect(ctx.conn)
+
+      assert html =~ "Event sign-up"
       assert [%{name: "Guests"}] = Tables.list(ctx.project.id)
     end
 
@@ -42,14 +45,14 @@ defmodule BlackboexWeb.InterfaceFormLiveTest do
       for _ <- 1..2 do
         {:ok, view, _html} = live(ctx.conn, ctx.path <> "/new")
 
-        assert view |> form("#interface-flow-search", %{search: "nothing"}) |> render_change() =~
+        assert view |> form("#start-flow-search", %{search: "nothing"}) |> render_change() =~
                  "No results"
 
-        view |> form("#interface-flow-search", %{search: "refu"}) |> render_change()
+        view |> form("#start-flow-search", %{search: "refu"}) |> render_change()
 
         {:ok, _view, html} =
           view
-          |> element("#interface-flow button[phx-value-id='#{flow.id}']")
+          |> element("#start-flow button[phx-value-id='#{flow.id}']")
           |> render_click()
           |> follow_redirect(ctx.conn)
 
@@ -57,7 +60,7 @@ defmodule BlackboexWeb.InterfaceFormLiveTest do
       end
 
       assert [%{title: "Refunds"}] = Interfaces.list(ctx.project.id, "form")
-      {:ok, view, _html} = live(ctx.conn, ctx.path)
+      {:ok, view, _html} = live(ctx.conn, ctx.path <> "/new")
       assert render_hook(view, "pick_flow", %{id: flow_fixture().id}) =~ "Flow not found."
     end
 
@@ -70,7 +73,7 @@ defmodule BlackboexWeb.InterfaceFormLiveTest do
       assert html =~ "Published"
       assert view |> element("[data-role=total]") |> render() =~ "1"
 
-      assert view |> element("button[phx-value-action=delete]") |> render_click() =~
+      assert view |> element("[phx-value-verb=delete]") |> render_click() =~
                "Its link stops working"
 
       assert view |> element("#confirm-dialog-accept") |> render_click() =~ "Join us deleted."
@@ -80,7 +83,8 @@ defmodule BlackboexWeb.InterfaceFormLiveTest do
     test "does not touch the form of another project", ctx do
       other = form_fixture()
       {:ok, view, _html} = live(ctx.conn, ctx.path)
-      render_hook(view, "delete", %{id: other.id})
+      html = render_hook(view, "list:ask", %{verb: "delete", id: other.id})
+      assert html =~ "It is not here any more."
       assert Interfaces.get_by_token(other.token, "form")
       assert {:error, {:live_redirect, %{to: to}}} = live(ctx.conn, ctx.path <> "/#{other.id}")
       assert to == ctx.path

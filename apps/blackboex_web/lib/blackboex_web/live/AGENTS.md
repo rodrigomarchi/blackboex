@@ -466,17 +466,18 @@ end
 | `ApprovalLive.Index` | app | What flows ask people to decide, live, with their data and what was decided. | `note`, `decide` |
 | `ScheduleLive.Index` | app | Flows of a project that run by themselves: the next 24 hours, last runs, next run. Refreshes each 15 s. | `toggle`, `run_now`, `delete` |
 | `ScheduleLive.Edit` | app | Creates or changes a schedule by clicking, with a preview. | `cadence`, `cadence_cron`, `timezone`, `pick_flow`, `input`, `save` |
-| `InterfaceLive.Index` | app | The forms (`/forms`) or the chats (`/chats`) of a project, with their use in the last 14 days. The live action says the kind, and `InterfaceLive.Helpers` has its words and icons. `:new_*` has the starting points and the flows. | `start_from`, `search_flows`, `pick_flow`, `delete` |
+| `StartLive` | app | `/new` of every kind of thing, which is the live action: the ways to start of `BlackboexWeb.Starters`, and then its name (`/new/:from`). It checks the policy of the kind itself. | `create`, `search_flows`, `pick_flow` |
+| `InterfaceLive.Index` | app | The forms (`/forms`) or the chats (`/chats`) of a project, with a picture and their use in the last 14 days. A list of things (see below). `InterfaceLive.Helpers` has the words and icons of each kind. | |
 | `InterfaceLive.Edit` | app | How a form or a chat looks, what it asks or says, its data and who opens it, with a preview. `params` has what is not saved. | `validate`, `choose`, `save`, `publish`, `unpublish` |
 | `InterfaceLive.Answers` | app | The answers of a form as rows, and one in a drawer (`?answer=`). Refreshes each 10 s. | `close` |
 | `InterfaceLive.Conversations` | app | The conversations of a chat, and one open at the side (`?conversation=`). Refreshes each 5 s. | |
 | `PublicLive.Form` | public | `/f/:token`: the form for people. `state` is `:open`, `:closed`, `:sent`, `:running`, `:waiting`, `:done`, `:failed`, `:log_in`, `:forbidden` or `:missing`. | `change`, `send`, `again` |
 | `PublicLive.Chat` | public | `/c/:token`: the chat for people. The browser keeps the id of the conversation (hook `ChatComposer`). Shows the answer while the AI writes it (`{:writing, id, text}`), and the final one at the end (`{:answered, id}`). Also looks for it each second, if a message is lost. Inside another site the action of both is `:embed`: no session and nothing around. `PublicLive.Access` says who can come in, here and in the form. | `send`, `retry`, `new`, `resume` |
 | `PublicLive.Approval` | public | `/a/:token`: what a flow asks a person without an account. Takes one decision, and changes by itself when somebody decides or the time ends. | `change`, `decide` |
-| `TableLive.Index` | app | The tables of a project, with their columns and how many rows each one has. Offers starting points when there is none (`TableLive.Starters`). | `delete_table` |
+| `TableLive.Index` | app | The tables of a project, each with its newest rows. A list of things (see below). | |
 | `TableLive.Edit` | app | Creates a table or changes its columns, with a preview. The columns live in `params` as a list, and each event changes that list. | `validate`, `add_column`, `remove_column`, `move_column`, `save` |
 | `TableLive.Show` | app | The rows: search, conditions, order, pages and a drawer (a row, a CSV file, how to use it). All of it is in the URL. Refreshes each 15 s. | `search`, `filter`, `add_filter`, `remove_filter`, `change_row`, `save_row`, `delete_row`, `import` |
-| `KnowledgeLive.Index` | app | The collections of documents of a project, and whether their documents are ready. Offers starting points when there is none (`KnowledgeLive.Starters`). | `delete_collection` |
+| `KnowledgeLive.Index` | app | The collections of documents of a project, and whether their documents are ready. A list of things (see below). | |
 | `KnowledgeLive.Edit` | app | Creates a collection, or changes its language and how it searches: by words, or also by meaning with an integration and a model. | `validate`, `choose`, `save` |
 | `KnowledgeLive.Show` | app | A search to try (`?q=`), the documents with their state, and a drawer to add files, pages or a text, to see one, or to use the collection (`?open=`). It changes by itself while the documents are read. | `ask`, `add_item`, `change_text`, `save_text`, `read_again`, `delete_document` |
 | `FileLive.Index` | app | The files of a project: kinds, search, space, and one in a drawer with who can open it and what uses it (`?kind=`, `?q=`, `?file=`). A file dropped here is saved at once, and the policy is checked in `arrived/3`, because an upload is not an event. | `share`, `stop_sharing`, `keep`, `delete_file` |
@@ -549,6 +550,36 @@ a subdirectory group goes in a `shared.ex` module in that subdirectory (see `Edi
 These patterns appear in multiple LiveViews. Copy them verbatim — do not invent variants.
 
 ---
+
+### A list of things
+
+Every screen that lists things of one kind works in the same way. To make one:
+
+1. Add the area to `BlackboexWeb.Areas`: name, icon, color and address.
+2. Add the kind to `BlackboexWeb.Things` (get, rename, delete, its policy) and to `BlackboexWeb.Starters`.
+3. Write a LiveView that only says what there is and how a card looks:
+
+```elixir
+on_mount {BlackboexWeb.Hooks.ThingList, :tables}
+@behaviour BlackboexWeb.Hooks.ThingList
+
+def list(:tables, scope), do: Tables.list(scope.project.id)
+def details(tables, _scope), do: %{rows: Tables.newest_rows(tables, 3)}
+
+def render(assigns) do
+  ~H"""
+  <.thing_list list={@list}>
+    <:card :let={table}>
+      <.thing_card list={@list} thing={table} path={"#{@list.base}/#{table.id}"}>
+        <:preview>...</:preview>
+      </.thing_card>
+    </:card>
+  </.thing_list>
+  """
+end
+```
+
+The search, the filters, the order, the pages and the dialogs come from the hook and from `<.thing_list>`.
 
 ### Pattern: Confirm Dialog
 

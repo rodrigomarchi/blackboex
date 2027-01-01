@@ -25,6 +25,7 @@ Documents that flows, and the AI inside them, search for an answer. Facade: `Bla
 | Function | Returns | Description |
 |----------|---------|-------------|
 | `list(project_id)`, `get(project_id, id)`, `get_by_slug(project_id, slug)` | `[collection]`, `collection \| nil` | Never one of another project |
+| `newest_documents(collections, count)` | `%{id => [document]}` | The ones that changed last, with their files |
 | `counts(project_id)` | `%{id => %{"ready" => 3}}` | Documents by status |
 | `change(collection, attrs)`, `create(project, attrs)`, `update(collection, attrs)`, `delete(collection)` | changeset, `{:ok, _} \| {:error, changeset}` | |
 | `languages()`, `by_meaning?(collection)`, `describe(collections)` | `[text]`, `boolean`, text | |

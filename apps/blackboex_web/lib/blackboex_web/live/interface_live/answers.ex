@@ -2,7 +2,7 @@ defmodule BlackboexWeb.InterfaceLive.Answers do
   @moduledoc "What people answered in a form, and what the flow did with each answer."
   use BlackboexWeb, :live_view
 
-  import BlackboexWeb.Components.Interfaces.InterfaceCard, only: [interface_status: 1]
+  import BlackboexWeb.Components.Interfaces.InterfaceStatus, only: [interface_status: 1]
   import BlackboexWeb.Components.Interfaces.Uses
   import BlackboexWeb.Components.Shared.ColorSwatches, only: [scope_class: 1]
   import BlackboexWeb.Components.Shared.DataView
@@ -57,7 +57,8 @@ defmodule BlackboexWeb.InterfaceLive.Answers do
   @impl true
   def handle_event("close", _params, socket),
     do:
-      {:noreply, push_patch(socket, to: page_url(socket.assigns.path, page: socket.assigns.page))}
+      {:noreply,
+       push_patch(socket, to: with_params(socket.assigns.path, page: socket.assigns.page))}
 
   @impl true
   def render(%{form: nil} = assigns), do: ~H""
@@ -90,7 +91,7 @@ defmodule BlackboexWeb.InterfaceLive.Answers do
           columns={@columns}
           rows={@rows}
           selected={@open && @open.id}
-          row_path={&page_url(@path, page: @page, answer: &1.id)}
+          row_path={&with_params(@path, page: @page, answer: &1.id)}
         >
           <:lead :let={row} label="When">
             <span class="inline-flex items-center gap-2">
@@ -98,7 +99,7 @@ defmodule BlackboexWeb.InterfaceLive.Answers do
             </span>
           </:lead>
         </.data_grid>
-        <.pager page={@page} pages={@pages} path={&page_url(@path, page: &1)} />
+        <.pager page={@page} pages={@pages} path={&with_params(@path, page: &1)} />
       </div>
 
       <.drawer

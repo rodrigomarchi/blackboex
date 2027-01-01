@@ -451,21 +451,21 @@ defmodule Blackboex.Samples.Playground do
       id: "read_env_vars",
       sample_uuid: Id.uuid(:playground, "read_env_vars"),
       name: "Project Env Vars",
-      description: "Reading variables configured in Project Settings.",
+      description: "Reads the env vars of the project.",
       category: "Blackboex",
       code: """
       # `env` is an automatic binding in the Playground.
-      # Configure variables in Project Settings -> Env Vars.
+      # Create the variables in Settings, in the tab Env Vars.
 
       api_url = env["API_URL"]
       api_key = env["API_KEY"]
 
       cond do
         is_nil(api_url) ->
-          IO.puts("API_URL is not configured; define it in Project Settings")
+          IO.puts("API_URL is not configured; create it in Settings, Env Vars")
 
         is_nil(api_key) ->
-          IO.puts("API_KEY is not configured; define it in Project Settings")
+          IO.puts("API_KEY is not configured; create it in Settings, Env Vars")
 
         true ->
           # Mask the key in logs to avoid leaking it.

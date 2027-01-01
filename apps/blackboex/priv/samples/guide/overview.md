@@ -35,3 +35,14 @@ The [same page of the organization]({{org:/usage}}) adds up the projects that yo
 The menu on the left has the same areas in every project. The name of the project, at the top, goes to another one, and stays in the same area: from the tables of a project to the tables of the other. It also goes to the list of all the projects, and to the other organizations where you are.
 
 Outside a project, the menu has what belongs to the whole organization: its projects, usage, members, activity and settings.
+
+## The lists
+
+Each kind of thing has its list, and they all work the same way:
+
+- A card shows what is inside before you open it: the drawing of a flow, the last rows of a table, the first lines of a playground.
+- Search the names and descriptions at the top, and choose the order. Some lists also have filters, such as the flows that are active. The address of the page keeps the choice, so you can send it to somebody.
+- The button at the top, such as **New flow**, goes to the ways to start: empty, from an example, or with AI where it can help.
+- The menu of a card has what you can do with it, such as **Rename** and **Delete**.
+
+[Pages]({{screen:/pages}}) is the one that is different: its list shows which page is inside which.

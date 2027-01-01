@@ -40,6 +40,7 @@ defmodule Blackboex.Agents.PlanGenerator do
     and up to 3 details that the person could want to change, such as a limit, a name, or what happens when
     somebody refuses.
   - Write the fewest steps that say everything, and never more than 6. For a change, say only what changes.
+  - What the request does not speak of stays as it is now. An assumption never changes it.
   - Say what it does, and never how it is built: nothing about nodes, connections, functions, files or tests.
   - Use what the project already has, with its name.
   - Assumptions are what the request does not say, can be done in more than one way, and changes the result. Choose the

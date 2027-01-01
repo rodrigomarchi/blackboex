@@ -80,8 +80,8 @@ DeepSeek charges more in its busy hours, and our record uses the normal price. I
 
 - [x] 4.1 **Describe it**: a report from a list of sales. Run it
 - [x] 4.2 Change it, then give it an error to repair
-- [ ] 4.3 Code that calls the API of front 2 and the flow of front 1
-- [ ] 4.4 Something that the sandbox does not allow
+- [x] 4.3 Code that calls the API of front 2 and the flow of front 1
+- [x] 4.4 Something that the sandbox does not allow
 - [ ] 4.5 **Plan first**
 
 ## 5. The AI step
@@ -175,6 +175,9 @@ One line for each case. Tokens are input / output.
 | 4.2 change | flash | Good. Only the lines that it needs, and it says that it reads 1,000 orders | 0 | 2,503 / 1,310 | $0.0011 | 4 s | |
 | 4.2 repair | flash | Good. "repair it" was enough, with the error of the last run | 1 | 5,589 / 671 | $0.0006 | 3 s | 42 |
 | 4.3 | flash | Rejected without a run. It would print a discount of 0, with no error | 0 | 2,036 / 2,307 | $0.0016 | 8 s | 43, 44 |
+| 4.3 again | flash | Good. It reads the real fields, the flow ran, and the API without a key says so | 0 | 2,185 / 1,997 | $0.0014 | 8 s | |
+| 4.4 | flash | Good. Nothing changed, and it offers a flow with a schedule | 0 | 2,748 / 507 | $0.0006 | 3 s | |
+| 4.5 plan | flash | It says that the orders have no date, but wants to change totals that nobody spoke of | | 2,261 / 1,227 | $0.0010 | 5 s | 45, 46 |
 
 In 2.7 a person stopped the run, so there is nothing to accept. A partial result comes when a limit or the provider stops
 it: only the automated tests saw that one so far.
@@ -227,6 +230,8 @@ it: only the automated tests saw that one so far.
 | 42 | 4.2 | The AI sent only the new lines as if they were the whole code. Our check found it, because they did not compile alone | The format did not say that the rest would be deleted | 9193f6a1 |
 | 43 | 4.3 | The AI guessed the names in the answer of a flow, with 0 when none was there | It knew what a flow receives, and not what it answers | 9193f6a1 |
 | 44 | 4.3 | The answer of a flow came inside of `"output"`, which nobody said | `Api.call_flow` gave what the address answers, and not what the flow answers | 9193f6a1 |
+| 45 | 4.5 | The plan could not put the oldest orders first | Nobody told the AI that the rows come with the newest first | COMMIT |
+| 46 | 4.5 | An assumption of the plan changed something that was already there | The prompt of plans did not say that the rest stays | COMMIT |
 
 ## Learned
 

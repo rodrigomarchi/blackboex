@@ -11,6 +11,7 @@ defmodule Blackboex.Tables.Prompt do
   def describe(tables) do
     """
     Tables of the project:
+    (A list of rows comes with the newest first, unless it is sorted by a column. A row does not say when it was made.)
     #{Enum.map_join(tables, "\n", &table/1)}
 
     """
@@ -18,8 +19,11 @@ defmodule Blackboex.Tables.Prompt do
 
   defp table(table) do
     "- #{PromptSanitizer.sanitize(table.name)} (slug \"#{table.slug}\", table_id #{table.id}): " <>
-      Enum.map_join(table.columns, ", ", &column/1)
+      Enum.map_join(table.columns, ", ", &column/1) <> about(table.description)
   end
+
+  defp about(text) when text in [nil, ""], do: ""
+  defp about(text), do: ". What it has: #{PromptSanitizer.sanitize(text, max_chars: 500)}"
 
   defp column(column) do
     options = Enum.map_join(column.options, " | ", &PromptSanitizer.sanitize/1)

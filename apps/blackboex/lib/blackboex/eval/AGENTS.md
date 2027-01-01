@@ -39,10 +39,17 @@ Every fixed injection or harness bug should become a permanent case here. Add a
 `%Case{}` to the relevant `*_cases/0` builder in `eval.ex`; the ExUnit wrapper
 picks it up automatically (it iterates `Eval.cases/0` at compile time).
 
-## Scope / future work
+## The quality of what a model builds: `mix blackboex.bench`
 
-This harness grades the *deterministic* layers (prompts + validators). Grading
-the *model's actual output quality* needs a record/replay (cassette) LLM client
-keyed off recorded responses — designed but not yet built; see the roadmap
-(`docs/agent-eval-and-audit.md`). Live-LLM eval runs would be manual/nightly,
-not in the default CI suite.
+It calls the real provider of a project, **costs money** and never runs in the CI.
+
+| Module | Role |
+|--------|------|
+| `Blackboex.Eval.Bench` | `run/5` (jobs, project, user id, times, limit of cost), `run_job/3`, `report/1`. Each job uses the same pipeline as the request of a person, on a scratch flow or API that it deletes |
+| `Bench.Job`, `Bench.Jobs` | A request with the checks that the model never sees |
+| `Bench.Grader` | `problems/3`: runs what was built, with nothing outside |
+| `Mix.Tasks.Blackboex.Bench` | `--project SLUG --only flow_cart,api --times 1 --max-cost 0.10 --out results.json` |
+
+Verdicts: `right`, `wrong` (it says that it is done and it is not) and `stopped`. Measure before and after a change of
+a prompt or of a harness, and read each `wrong`: a check can be the one that is wrong. The numbers are in
+`docs/code-generation.md`.

@@ -1,7 +1,8 @@
 # How the AI builds code: the new harness
 
 Design for flows, APIs and playgrounds, written on 2027-01-01 during the
-[tests with a real provider](llm-real-tests.md). **Status: design. Nothing here is built yet.**
+[tests with a real provider](llm-real-tests.md). **Status: step 1 is done, and its numbers
+changed the plan. See [The numbers of today](#the-numbers-of-today).**
 
 ## Why
 
@@ -113,7 +114,7 @@ The list of tools never changes during a run, and the conversation only grows. T
 ## How we know that it is better
 
 No change of prompt or harness is kept because one case worked. A set of requests, with checks that we write and the
-model never sees, runs on both harnesses with the same model, three times each.
+model never sees, runs on both harnesses with the same model. Once each, and again only what fails or is in doubt.
 
 | We measure | Why |
 |---|---|
@@ -128,12 +129,46 @@ the CI, because it costs money. The new harness replaces the old one only if it 
 Each part of the cycle costs calls, so each one must earn its place: we also measure without it. A part that does not
 help goes out [5].
 
+## Spend little
+
+- First a fake provider and recorded answers, which are free. Then one real request, once.
+- Repeat only what failed or is in doubt. The first measure ran everything three times and cost $0.44. Most of it
+  passed the first time and taught nothing.
+- The saved result (`--out`) is enough to look at a problem, or to correct a check, without a new call.
+- Say the expected cost before a run of more than a few cents.
+
+## The numbers of today
+
+`mix blackboex.bench` on 2027-01-01, `deepseek-v4-flash`, 15 requests, three times each, with the two fixes of prompt of that day:
+
+| | Right | Wrong, and says it is done | Stopped | Calls | Tokens | Cost | Time |
+|---|---|---|---|---|---|---|---|
+| Flow | 26 of 27 | 1 | 0 | 1.2 | 16,170 | $0.0020 | 10 s |
+| API | 10 of 12 | 1 | 1 | 7.3 | 93,040 | $0.0318 | 164 s |
+| Playground | 6 of 6 | 0 | 0 | 1.0 | 1,665 | $0.0005 | 4 s |
+
+- **Flow: the small harness works.** The one that is wrong leaves `status` empty for an expense of up to 100. To run it once
+  shows it. Two others looked wrong because our check was too strict.
+- **API: here is the problem.** It takes 16 times longer than a flow, and up to 398 s. A small API gets from 160 to 685 lines in up to 4
+  files. In the wrong one a price of 0 gives an error, after 398 s and with all its own tests green.
+- **The requests are too easy** for flows and playgrounds: almost everything passes, so they cannot show that something is better.
+  Each one says every rule, and the real requests do not.
+
+So we do not build the whole cycle for everything. Each kind gets only what its numbers ask for:
+
+| Kind | What changes |
+|---|---|
+| API | The whole cycle, in place of the pipeline of today |
+| Flow | One call as today, then **Understand** and **Prove**: run the examples, and give the model what came |
+| Playground | One call as today. Run it when it calls nothing outside |
+
 ## Order
 
-- [ ] 1. The set of requests, and the numbers of today
+- [x] 1. The set of requests, and the numbers of today
+- [ ] 1b. Harder requests: open ones, long flows, large changes, tables. Measure again
 - [ ] 2. The cycle, with its tools and limits, tested with a fake provider
-- [ ] 3. Flow: examples, files and steps. Compare the two ways to write code
-- [ ] 4. API
+- [ ] 3. API. Compare the two ways to write code
+- [ ] 4. Flow: examples, and run them
 - [ ] 5. Playground
 - [ ] 6. Remove the old pipelines, their prompts and their tests
 - [ ] 7. Proposal with examples and assumptions, guide, `AGENTS.md` and changelog

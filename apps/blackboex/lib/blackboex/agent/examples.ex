@@ -17,6 +17,17 @@ defmodule Blackboex.Agent.Examples do
     "webhook" => ~w(handle_webhook)
   }
   @with_id ~w(handle_get handle_update handle_delete)
+  @methods %{
+    "handle" => "POST /",
+    "handle_webhook" => "POST /",
+    "handle_list" => "GET /",
+    "handle_get" => "GET /:id",
+    "handle_create" => "POST /",
+    "handle_update" => "PUT /:id",
+    "handle_delete" => "DELETE /:id"
+  }
+  # How many go in the docs
+  @shown 3
   @test_file "/test/handler_test.ex"
 
   @type t :: %{
@@ -199,6 +210,34 @@ defmodule Blackboex.Agent.Examples do
 
   # Data, and never code: `inspect` also escapes what interpolates
   defp lit(value), do: inspect(value, limit: :infinity, printable_limit: :infinity)
+
+  # ── As docs ────────────────────────────────────────────────────
+
+  @doc """
+  The first examples that say the whole answer, for the docs, or `nil`. They passed, so what the docs
+  show is what the API does.
+  """
+  @spec to_markdown([t()]) :: String.t() | nil
+  def to_markdown(examples) do
+    case examples |> Enum.reject(&open?(&1.expected)) |> Enum.take(@shown) do
+      [] -> nil
+      shown -> Enum.join(["## Examples" | Enum.map(shown, &show/1)], "\n\n")
+    end
+  end
+
+  defp show(example) do
+    method = @methods[example.call]
+    input = if example.input == %{}, do: "", else: " with\n\n#{json(example.input)}\n\n"
+    "**#{example.name}**: `#{method}`#{input} answers\n\n#{json(example.expected)}"
+  end
+
+  defp json(value), do: "```json\n#{Jason.encode!(value, pretty: true)}\n```"
+
+  # An answer with something that we did not write down
+  defp open?(value) when value in [@anything, nil], do: true
+  defp open?(%{} = value), do: value |> Map.values() |> Enum.any?(&open?/1)
+  defp open?(value) when is_list(value), do: Enum.any?(value, &open?/1)
+  defp open?(_value), do: false
 
   # ── Examples that are wrong ────────────────────────────────────
 

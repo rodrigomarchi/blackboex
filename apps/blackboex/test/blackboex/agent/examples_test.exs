@@ -123,6 +123,33 @@ defmodule Blackboex.Agent.ExamplesTest do
     assert Examples.path([%{path: "/test/examples_test.ex"} | one]) == "/test/examples_2_test.ex"
   end
 
+  describe "to_markdown/1" do
+    defp shown(name, expected, more \\ %{}) do
+      Map.merge(%{name: name, call: "handle", input: %{"x" => 1}, expected: expected}, more)
+    end
+
+    test "shows the first ones whose answer is all written" do
+      docs =
+        Examples.to_markdown([
+          shown("refused", %{"error" => "*"}),
+          shown("one", %{"y" => 2}),
+          shown("list", %{"items" => []}, %{call: "handle_list", input: %{}}),
+          shown("no field", %{"y" => nil}),
+          shown("three", %{"y" => 6}),
+          shown("four", %{"y" => 8})
+        ])
+
+      for name <- ["one", "list", "three"], do: assert(docs =~ "**#{name}**")
+      for name <- ["refused", "no field", "four"], do: refute(docs =~ name)
+      assert docs =~ "`POST /` with"
+      assert docs =~ "`GET /` answers"
+    end
+
+    test "gives nothing when there is none" do
+      assert Examples.to_markdown([shown("refused", %{"error" => "*"})]) == nil
+    end
+  end
+
   describe "decide/2" do
     setup do
       {:ok, %{examples: examples}} = read([@example, %{@example | "name" => "other"}])

@@ -119,14 +119,14 @@ defmodule BlackboexWeb.Components.Editor.Chat.PipelineStatus do
       <.button
         type="button"
         variant="ghost"
-        class="h-auto w-full rounded-none px-0 py-0 text-left group ml-2 hover:bg-transparent"
+        class="h-auto w-full justify-start rounded-none px-0 py-0 text-left group ml-2 hover:bg-transparent"
         phx-click={
           JS.toggle(to: "##{@step_id}-detail")
           |> JS.toggle(to: "##{@step_id}-chev-r")
           |> JS.toggle(to: "##{@step_id}-chev-d")
         }
       >
-        <div class="flex items-center gap-1.5 py-0.5">
+        <div class="flex flex-1 items-center gap-1.5 py-0.5 pr-2">
           <span id={"#{@step_id}-chev-r"} class={if(is_nil(@result), do: "hidden", else: "")}>
             <.icon name="hero-chevron-right-mini" class="size-3 text-muted-foreground" />
           </span>

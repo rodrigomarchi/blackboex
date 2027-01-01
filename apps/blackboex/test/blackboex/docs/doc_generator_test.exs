@@ -36,6 +36,16 @@ defmodule Blackboex.Docs.DocGeneratorTest do
     assert usage.cost_micros == 80_000
   end
 
+  test "the address of the provider goes to the call, and not to the docs", ctx do
+    expect(ClientMock, :stream_text, fn prompt, opts ->
+      assert opts[:base_url] == "http://my-model.local"
+      refute prompt =~ "my-model"
+      {:ok, %{content: @docs, usage: %{input_tokens: 1, output_tokens: 1}}}
+    end)
+
+    assert {:ok, @docs} = DocGenerator.generate(ctx.api, base_url: "http://my-model.local")
+  end
+
   test "works without the code", ctx do
     answers(@docs)
     assert {:ok, @docs} = DocGenerator.generate(ctx.api)

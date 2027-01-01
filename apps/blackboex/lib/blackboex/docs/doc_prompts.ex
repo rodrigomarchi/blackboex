@@ -1,6 +1,9 @@
 defmodule Blackboex.Docs.DocPrompts do
   @moduledoc """
-  Prompt templates for LLM-based API documentation generation.
+  The prompt for the README of an API.
+
+  The model says only what the code does. What it cannot know, such as the address, and what we know better,
+  such as the examples, is not in its hands.
   """
 
   alias Blackboex.Apis.Api
@@ -9,43 +12,36 @@ defmodule Blackboex.Docs.DocPrompts do
   @spec system_prompt() :: String.t()
   def system_prompt do
     """
-    You are a technical writer specializing in API documentation. \
-    Generate clear, comprehensive Markdown documentation for REST APIs.
+    You write the README of an API, for the person who will call it. This person may not program in Elixir. Say what
+    the code does, and nothing else. Use these parts, and leave out the ones that have nothing to say:
 
-    ## Requirements
+    - The name as a title, and one or two sentences: what it is for.
+    - `## What it receives`: a table with each field, its type, if it is required, and its rules.
+    - `## What it answers`: a table with each field and what it means.
+    - `## Rules`: what the code calculates or decides, with the numbers that it uses.
+    - `## When it refuses`: each case, and what the answer has then.
 
-    1. Write in clear, concise English.
-    2. Include all sections: description, authentication, endpoints, \
-    request/response examples, error codes, rate limiting, and code examples.
-    3. Use proper Markdown formatting with headers, code blocks, and tables.
-    4. Code examples should include: cURL, Python (requests), JavaScript (fetch), and Elixir (Req).
-    5. Return ONLY the Markdown content — no preamble or meta-commentary.
+    How to write:
+
+    - Say each thing one time. A short text that is right is better than a long one.
+    - An answer that refuses is an answer as the others, with the status 200. What tells them apart is its fields.
+    - You do not know the address of the API, its keys, its limits of calls or its other status codes, and another
+      screen shows them. Do not write about them.
+    - Write no examples of calls, of answers or of code. The ones of the tests go after your text.
+    - Write in the language of the description.
+    - Answer only with the Markdown.
     """
   end
 
-  @spec build_doc_prompt(Api.t(), map(), String.t() | nil) :: String.t()
-  def build_doc_prompt(%Api{} = api, openapi_spec, source_code \\ nil) do
-    spec_json = Jason.encode!(openapi_spec, pretty: true)
-
+  @spec build_doc_prompt(Api.t(), String.t() | nil) :: String.t()
+  def build_doc_prompt(%Api{} = api, source_code \\ nil) do
     """
-    Generate comprehensive API documentation for the following API:
+    Name: #{sanitize_field(api.name)}
+    Description: #{sanitize_field(api.description || "There is none")}
 
-    ## API Details
-    - Name: #{sanitize_field(api.name)}
-    - Description: #{sanitize_field(api.description || "No description provided")}
-    - Type: #{api.template_type}
-    - Method: #{api.method}
-    - Requires Authentication: #{api.requires_auth}
+    The code:
 
-    ## Source Code
-    #{PromptSanitizer.block(source_code || "# No source code available", "elixir")}
-
-    ## OpenAPI Specification
-    ```json
-    #{spec_json}
-    ```
-
-    Generate the complete Markdown documentation now.
+    #{PromptSanitizer.block(source_code || "# There is no code", "elixir")}
     """
   end
 

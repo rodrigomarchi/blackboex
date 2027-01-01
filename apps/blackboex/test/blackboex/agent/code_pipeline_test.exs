@@ -64,7 +64,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
       system =~ "You write examples" -> :examples
       system =~ "You build" -> :build
       system =~ "You decide" -> :judge
-      system =~ "technical writer" -> :docs
+      system =~ "You write the README" -> :docs
     end
   end
 
@@ -119,7 +119,8 @@ defmodule Blackboex.Agent.CodePipelineTest do
     assert result.code == content(result.files, @handler)
     assert [%{path: @test_file, content: tests}] = result.test_files
     assert tests =~ ~s|Handler.handle(%{"x" => 4})|
-    assert result.documentation_md == "# Doubles a number"
+    assert "# Doubles a number\n\n## Examples\n\n" <> shown = result.documentation_md
+    assert shown =~ ~s("x": 4)
     assert result.summary =~ "1 example passes"
     assert result.summary =~ "Only whole numbers"
     assert Enum.map([:examples, :build, :judge, :docs], &asked/1) == [1, 1, 0, 1]

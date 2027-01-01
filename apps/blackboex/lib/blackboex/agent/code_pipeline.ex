@@ -240,7 +240,7 @@ defmodule Blackboex.Agent.CodePipeline do
       state = remember(ctx, state, source, tests, tested)
 
       if tested.failed == [],
-        do: {:ok, finish(ctx, source, tests, passed(state))},
+        do: {:ok, finish(ctx, source, tests, state)},
         else: again(ctx, state, notes, tested.report)
     else
       {:error, problem} -> again(ctx, state, notes, problem)
@@ -323,7 +323,7 @@ defmodule Blackboex.Agent.CodePipeline do
         count -> "#{count} examples pass"
       end
 
-    Enum.join(["The API was updated, and its #{count}." | said_assumptions(assumptions)], "\n")
+    Enum.join(["The API is ready, and its #{count}." | said_assumptions(assumptions)], "\n")
   end
 
   defp said_assumptions([]), do: []
@@ -331,26 +331,33 @@ defmodule Blackboex.Agent.CodePipeline do
   defp said_assumptions(list),
     do: ["Your request did not say this, so the AI decided:" | Enum.map(list, &"- #{&1}")]
 
-  defp finish(ctx, source, tests, summary) do
-    docs = write_docs(ctx, source)
+  defp finish(ctx, source, tests, state) do
+    docs = write_docs(ctx, source, state.examples)
     ctx.broadcast.({:step_completed, %{step: :submitting}})
-    result(source, tests, docs, summary)
+    result(source, tests, docs, passed(state))
   end
 
   # Code that works does not wait for its docs, so a failure gives `nil`
-  defp write_docs(ctx, source) do
+  defp write_docs(ctx, source, examples) do
     code = Enum.map_join(source, "\n\n", &"# #{&1.path}\n#{&1.content}")
     options = ctx.llm ++ [source_code: code, token_callback: ctx.show]
     start(ctx, :generating_docs)
 
     {docs, content} =
       case DocGenerator.generate(ctx.api, options) do
-        {:ok, docs} -> {docs, docs}
+        {:ok, docs} -> with_examples(docs, Examples.to_markdown(examples))
         {:error, reason} -> {nil, "There are no new docs. #{reason}"}
       end
 
     completed(ctx, :generating_docs, docs != nil, content)
     docs
+  end
+
+  defp with_examples(docs, nil), do: {docs, docs}
+
+  defp with_examples(docs, examples) do
+    docs = "#{docs}\n\n#{examples}"
+    {docs, docs}
   end
 
   defp result(source, tests, docs, summary) do

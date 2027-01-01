@@ -17,7 +17,6 @@ Documentation generation for user-defined APIs. Facade: `Blackboex.Docs` (`docs.
 
 ```elixir
 Docs.generate(api, opts \\ []) :: {:ok, String.t()} | {:error, String.t()}   # the error is for the person
-Docs.generate_openapi(api, opts \\ []) :: map()
 ```
 
 Options for `generate/2`: `:source_code`, and the ones of `LLM.stream_text/2` as they are. Give all the
@@ -54,5 +53,6 @@ Deterministic, no LLM. Returns plain `map()` (JSON-serializable).
 ## Gotchas
 
 1. **Use the wrapper** — DocGenerator LLM calls must stay on `Blackboex.LLM.stream_text/2` so circuit breaker recording, rate limits, and `llm_usage` rows remain consistent.
-2. **Stub Api in pipeline** — generates with `name: "API"`, `method: "POST"`, `requires_auth: true`. OpenAPI spec is for LLM context only.
+2. **The model says only what the code does.** The address, the keys and the limits are in other screens, and the examples
+   come from the tests that passed (`Agent.Examples.to_markdown/1`). Do not ask the model for them: it invents.
 3. **Mock LLM, not DocGenerator** — use `Blackboex.LLM.ClientMock` in tests. `DocGeneratorTest` uses `async: false` (global mock).

@@ -3,7 +3,6 @@ defmodule Blackboex.Docs.DocGenerator do
 
   alias Blackboex.Apis.Api
   alias Blackboex.Docs.DocPrompts
-  alias Blackboex.Docs.OpenApiGenerator
   alias Blackboex.LLM
   alias Blackboex.LLM.Block
 
@@ -13,9 +12,8 @@ defmodule Blackboex.Docs.DocGenerator do
   """
   @spec generate(Api.t(), keyword()) :: {:ok, String.t()} | {:error, String.t()}
   def generate(%Api{} = api, opts \\ []) do
-    {own, llm_opts} = Keyword.split(opts, [:source_code, :base_url, :project_tables])
-    openapi_spec = OpenApiGenerator.generate(api, own)
-    prompt = DocPrompts.build_doc_prompt(api, openapi_spec, own[:source_code])
+    {source_code, llm_opts} = Keyword.pop(opts, :source_code)
+    prompt = DocPrompts.build_doc_prompt(api, source_code)
 
     llm_opts =
       [project_id: api.project_id, organization_id: api.organization_id, user_id: api.user_id]

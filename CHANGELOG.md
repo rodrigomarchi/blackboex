@@ -135,6 +135,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- A click below the last line of a code editor puts the cursor there
+- The example request of an API that the AI builds comes from an example that passed, and not from a guess by the name
+  of the field. It stays when you change the code and the fields are the same.
 - The docs of an API are written also with a provider that has its own address
 - The state of a flow with a field of the type object opens in the editor. Before, it closed the page
 - A step that the AI adds is no longer on top of the others

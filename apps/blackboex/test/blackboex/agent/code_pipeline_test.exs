@@ -121,6 +121,12 @@ defmodule Blackboex.Agent.CodePipelineTest do
     assert tests =~ ~s|Handler.handle(%{"x" => 4})|
     assert "# Doubles a number\n\n## Examples\n\n" <> shown = result.documentation_md
     assert shown =~ ~s("x": 4)
+
+    assert result.sample == %{
+             example_request: %{"x" => 4},
+             example_response: %{"result" => 8}
+           }
+
     assert result.summary =~ "1 example passes"
     assert result.summary =~ "Only whole numbers"
     assert Enum.map([:examples, :build, :judge, :docs], &asked/1) == [1, 1, 0, 1]

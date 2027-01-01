@@ -150,6 +150,19 @@ defmodule Blackboex.Agent.ExamplesTest do
     end
   end
 
+  describe "sample/1" do
+    test "is the first one with a request and its whole answer" do
+      assert Examples.sample([
+               shown("refused", %{"error" => "*"}),
+               shown("list", %{"items" => []}, %{call: "handle_list"}),
+               shown("nothing", %{"y" => 0}, %{input: %{}}),
+               shown("one", %{"y" => 2})
+             ]) == %{example_request: %{"x" => 1}, example_response: %{"y" => 2}}
+
+      assert Examples.sample([shown("refused", %{"error" => "*"})]) == %{}
+    end
+  end
+
   describe "decide/2" do
     setup do
       {:ok, %{examples: examples}} = read([@example, %{@example | "name" => "other"}])

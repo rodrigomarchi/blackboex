@@ -143,8 +143,10 @@ defmodule Blackboex.Apis.Code do
 
   defp write(api, files, module, report, opts) do
     attrs =
-      (opts[:attrs] || %{})
-      |> Map.merge(CodeGen.extract_schema_attrs(module))
+      module
+      |> CodeGen.extract_schema_attrs()
+      |> keep_example(api)
+      |> Map.merge(opts[:attrs] || %{})
       |> Map.merge(%{status: status(api), validation_report: report})
 
     revision = %{
@@ -169,6 +171,22 @@ defmodule Blackboex.Apis.Code do
       end
     end)
   end
+
+  # An example that comes from the schema is a guess, and one that is there can be real. It stays while the
+  # fields are the same
+  defp keep_example(attrs, api) do
+    same? = attrs[:param_schema] == api.param_schema
+
+    if same? and fits?(api.example_request, attrs[:example_request]) and
+         fits?(api.example_response, attrs[:example_response]),
+       do: Map.drop(attrs, [:example_request, :example_response]),
+       else: attrs
+  end
+
+  defp fits?(%{} = example, %{} = fields) when example != %{},
+    do: Enum.all?(Map.keys(example), &is_map_key(fields, &1))
+
+  defp fits?(_example, _fields), do: false
 
   defp status(%Api{status: "published"}), do: "published"
   defp status(%Api{}), do: "compiled"

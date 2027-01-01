@@ -59,6 +59,8 @@ defmodule Blackboex.Agent.CodePipeline do
           required(:test_files) => [file()],
           required(:documentation_md) => String.t() | nil,
           required(:summary) => String.t(),
+          # A request and its answer, from an example that passed
+          optional(:sample) => map(),
           optional(:partial) => true
         }
 
@@ -334,7 +336,10 @@ defmodule Blackboex.Agent.CodePipeline do
   defp finish(ctx, source, tests, state) do
     docs = write_docs(ctx, source, state.examples)
     ctx.broadcast.({:step_completed, %{step: :submitting}})
-    result(source, tests, docs, passed(state))
+
+    source
+    |> result(tests, docs, passed(state))
+    |> Map.put(:sample, Examples.sample(state.examples))
   end
 
   # Code that works does not wait for its docs, so a failure gives `nil`

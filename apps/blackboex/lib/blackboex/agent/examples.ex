@@ -26,6 +26,8 @@ defmodule Blackboex.Agent.Examples do
     "handle_update" => "PUT /:id",
     "handle_delete" => "DELETE /:id"
   }
+  # The ones that a person can send without an id of something that is already there
+  @first_calls ~w(handle handle_webhook handle_create)
   # How many go in the docs
   @shown 3
   @test_file "/test/handler_test.ex"
@@ -222,6 +224,20 @@ defmodule Blackboex.Agent.Examples do
     case examples |> Enum.reject(&open?(&1.expected)) |> Enum.take(@shown) do
       [] -> nil
       shown -> Enum.join(["## Examples" | Enum.map(shown, &show/1)], "\n\n")
+    end
+  end
+
+  @doc """
+  The request and the answer to show first in an API, from an example that passed. An empty map when none
+  says the whole answer.
+  """
+  @spec sample([t()]) :: %{optional(:example_request | :example_response) => map()}
+  def sample(examples) do
+    good? = &(&1.call in @first_calls and &1.input != %{} and not open?(&1.expected))
+
+    case Enum.find(examples, good?) do
+      nil -> %{}
+      example -> %{example_request: example.input, example_response: example.expected}
     end
   end
 

@@ -17,6 +17,7 @@ const theme = EditorView.theme(
     ".cm-content": {
       caretColor: "hsl(var(--primary))",
       padding: "8px 0",
+      alignSelf: "stretch",
     },
     ".cm-cursor, .cm-dropCursor": {
       borderLeftColor: "hsl(var(--primary))",
@@ -39,7 +40,9 @@ const theme = EditorView.theme(
     "&.cm-focused": {
       outline: "none",
     },
+    // All the height of the editor is text, so a click below the last line also puts the cursor there
     ".cm-scroller": {
+      flexGrow: "1",
       overflow: "auto",
     },
     ".cm-matchingBracket": {

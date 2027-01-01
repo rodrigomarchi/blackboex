@@ -205,5 +205,22 @@ defmodule Blackboex.AgentIntegrationTest do
       assert proposal.validation_metadata["run_status"] == "completed"
       assert Apis.get_api(org.id, api.id).generation_status == "completed"
     end
+
+    test "the example that passed is the one of the API after the proposal is accepted",
+         %{user: user, org: org} do
+      api = api_fixture(%{user: user, org: org})
+      {_conv, run} = running_run(api, user, %{run_type: :edit, trigger_message: "edit it"})
+      sample = %{example_request: %{"weight" => 2.0}, example_response: %{"price" => 9.5}}
+
+      result = Map.merge(@edit_result, %{sample: sample, documentation_md: "# Freight"})
+      :ok = ChainRunner.handle_chain_success(session(run), result)
+
+      proposal = ArtifactProposals.get_proposal_by_run(org.id, run.id)
+      assert {:ok, _applied} = ArtifactProposals.accept_proposal(org.id, proposal.id)
+
+      saved = Apis.get_api(org.id, api.id)
+      assert Map.take(saved, Map.keys(sample)) == sample
+      assert saved.documentation_md == "# Freight"
+    end
   end
 end

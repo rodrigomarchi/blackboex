@@ -135,7 +135,7 @@ defmodule Blackboex.Agents.Adapters.Api do
       summary: result[:summary] || run.trigger_message,
       payload: %{
         files: files,
-        api_attrs: %{} |> maybe_put(:documentation_md, result[:documentation_md])
+        api_attrs: maybe_put(result[:sample] || %{}, :documentation_md, result[:documentation_md])
       },
       validation_metadata: proposal_validation_metadata(result, status)
     }

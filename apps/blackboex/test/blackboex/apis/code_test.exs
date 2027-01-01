@@ -59,6 +59,55 @@ defmodule Blackboex.Apis.CodeTest do
     end
   end
 
+  describe "the example of an API" do
+    defp typed(request, response) do
+      [
+        %{
+          path: "/src/handler.ex",
+          content: """
+          defmodule Request do
+            use Blackboex.Schema
+            embedded_schema do
+              field(:#{request}, :float)
+            end
+          end
+
+          defmodule Response do
+            use Blackboex.Schema
+            embedded_schema do
+              field(:#{response}, :float)
+            end
+          end
+
+          def handle(_), do: %{#{response}: 1.0}
+          """
+        }
+      ]
+    end
+
+    @real %{example_request: %{"weight" => 2.0}, example_response: %{"price" => 9.5}}
+
+    test "is the one that comes with the code, and stays while the fields are the same", ctx do
+      assert {:ok, %{api: api}} =
+               Apis.save_code(ctx.api, typed(:weight, :price), attrs: @real)
+
+      assert Map.take(api, Map.keys(@real)) == @real
+
+      assert {:ok, %{api: api}} = Apis.save_code(api, [])
+      assert Map.take(api, Map.keys(@real)) == @real
+    end
+
+    test "is a new one when a field changes", ctx do
+      {:ok, %{api: api}} = Apis.save_code(ctx.api, typed(:weight, :price), attrs: @real)
+
+      assert {:ok, %{api: changed}} = Apis.save_code(api, typed(:weight, :total))
+      assert Map.keys(changed.example_response) == ["total"]
+
+      assert {:ok, %{api: changed}} = Apis.save_code(api, typed(:size, :price))
+      assert Map.keys(changed.example_request) == ["size"]
+    end
+  end
+
   test "code that does not compile changes nothing and says why", %{api: api} do
     {:ok, %{api: api}} = Apis.save_code(api, handler("%{v: 1}"))
 

@@ -28,8 +28,11 @@ defmodule Blackboex.Playgrounds.Api do
   alias Blackboex.Projects
   alias Blackboex.Projects.Project
 
-  @doc "Runs an active flow of the project, by its slug, and gives its result. It needs no key."
-  @spec call_flow(String.t(), map()) :: {:ok, map()} | {:error, String.t()}
+  @doc """
+  Runs an active flow of the project, by its slug, and gives what the flow answers. It needs no key.
+  A flow that does not wait, or that stops for a person, gives a map with `"execution_id"` and `"status_url"`.
+  """
+  @spec call_flow(String.t(), map()) :: {:ok, term()} | {:error, String.t()}
   def call_flow(flow_slug, input \\ %{}) when is_binary(flow_slug) and is_map(input) do
     with {:ok, project} <- project(),
          %Flow{} = flow <-
@@ -37,7 +40,9 @@ defmodule Blackboex.Playgrounds.Api do
       url =
         "#{Http.base_url()}/webhooks/flows/#{project.organization_id}/#{project.id}/#{flow.slug}"
 
-      post(url, input, flow.webhook_secret)
+      with {:ok, %{"output" => output, "execution_id" => _id}} <-
+             post(url, input, flow.webhook_secret),
+           do: {:ok, output}
     else
       nil -> {:error, "there is no flow \"#{flow_slug}\" in this project"}
       {:error, reason} -> {:error, reason}

@@ -194,6 +194,12 @@ defmodule Blackboex.Flows do
   @spec payload_schema(Flow.t()) :: [map()]
   defdelegate payload_schema(flow), to: Flow
 
+  @spec answer_fields(Flow.t() | %{definition: map()}) :: [[map()]]
+  defdelegate answer_fields(flow), to: Flow
+
+  @spec waits_for_answer?(Flow.t()) :: boolean()
+  defdelegate waits_for_answer?(flow), to: Flow
+
   # ── Activation ─────────────────────────────────────────────
 
   @spec activate_flow(Flow.t()) :: {:ok, Flow.t()} | {:error, String.t() | Ecto.Changeset.t()}

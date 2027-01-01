@@ -31,7 +31,8 @@ IO.puts(response.status)
 ```elixir
 alias Blackboex.Playgrounds.Api
 
-# A flow needs no key. An API that requires one gets it from an env var
+# A flow needs no key, and gives what its End step answers.
+# An API that requires a key gets it from an env var
 {:ok, order} = Api.call_flow("new-order", %{"name" => "Ana"})
 {:ok, price} = Api.call_api("freight", %{"weight" => 3}, env["FREIGHT_KEY"])
 ```

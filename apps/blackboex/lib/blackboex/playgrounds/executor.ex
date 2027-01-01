@@ -124,7 +124,7 @@ defmodule Blackboex.Playgrounds.Executor do
       try do
         {:ok, UserCode.eval(ast, [env: env_map], %{__ENV__ | file: @file_name})}
       rescue
-        e -> {:error, Exception.message(e) <> line(__STACKTRACE__)}
+        e -> {:error, String.trim(Exception.message(e)) <> line(__STACKTRACE__)}
       catch
         kind, reason -> {:error, "#{kind}: #{inspect(reason)}" <> line(__STACKTRACE__)}
       end

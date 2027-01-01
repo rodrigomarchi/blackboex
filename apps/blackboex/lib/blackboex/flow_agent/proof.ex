@@ -119,9 +119,9 @@ defmodule Blackboex.FlowAgent.Proof do
 
   @doc "What goes in and out of a flow, for who writes the examples."
   @spec describe(map()) :: String.t()
-  def describe(%{"nodes" => nodes}) do
+  def describe(%{"nodes" => nodes} = definition) do
     receives = for %{"type" => "start", "data" => data} <- nodes, do: data["payload_schema"]
-    answers = for %{"type" => "end", "data" => data} <- nodes, do: answer_fields(data)
+    answers = Flow.answer_fields(%{definition: definition})
     outside = Enum.flat_map(nodes, &outside/1)
 
     """
@@ -130,13 +130,6 @@ defmodule Blackboex.FlowAgent.Proof do
     - It answers with: #{fields(answers)}
     #{if outside == [], do: "- No step reaches the outside", else: "- Steps that reach the outside, and the form of their answers:\n" <> Enum.join(outside, "\n")}
     """
-  end
-
-  defp answer_fields(data) do
-    case data["response_schema"] do
-      [_ | _] = schema -> schema
-      _none -> Enum.map(data["response_mapping"] || [], &%{"name" => &1["response_field"]})
-    end
   end
 
   defp fields(lists) do

@@ -34,7 +34,8 @@ defmodule Blackboex.PlaygroundAgent.Prompts do
   - Blackboex.Playgrounds.Http — get/2, post/3, put/3, patch/3, delete/2.
     Returns {:ok, %{status, headers, body}} | {:error, reason}.
   - Blackboex.Playgrounds.Api — only for the flows and the APIs of this project, named by the slug of the
-    list in the request. Both return {:ok, map} | {:error, text}, and the map has text keys.
+    list in the request. Both return {:ok, answer} | {:error, text}, where answer is a map with text keys. Read only the
+    fields that the list says, never a guess or a default in the place of one: a wrong value is worse than an error.
     call_flow(slug, input): needs no key.
     call_api(slug, params): for an API without a key.
     call_api(slug, params, env["SOME_KEY"]): for one that needs it. The person creates the key in the API and saves

@@ -25,6 +25,8 @@ Facade: `Blackboex.Flows` (`flows.ex`). All web/worker code calls through this f
 | `webhook_allowed?(flow, headers, raw_body)` | Whether a request has the secret of the flow, or a signature made with it. `Flows.Webhook` knows the formats |
 | `webhook_request(method, headers, query)` | What the flow reads in `state["request"]`, without the headers that open something |
 | `set_webhook_secret(flow, secret)`, `new_webhook_secret(flow)` | Change the secret. The one before stops working at once |
+| `payload_schema(flow)`, `answer_fields(flow)` | The fields that Start asks for, and the ones that each End answers |
+| `waits_for_answer?(flow)` | `false` when who calls gets only the id of the execution |
 | `set_error_flow(flow, id)` | Chooses the flow of the same project that runs when this one fails. `nil` for none |
 | `set_ai_limit(flow, dollars)` | How much its AI steps can cost in a month (`ai_limit_micros`). Empty for no limit |
 | `error_flow(flow)` | That flow, or `nil` |

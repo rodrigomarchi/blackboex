@@ -28,6 +28,18 @@ defmodule Blackboex.PlaygroundAgent.ProjectTest do
     refute text =~ "very-secret"
   end
 
+  test "says what each flow answers, at each of its ends", ctx do
+    flow = active_flow_fixture(Map.take(ctx, [:user, :org, :project]))
+    assert Project.describe(ctx.project.id) =~ "answers: unknown fields"
+
+    fields = [%{"name" => "price", "type" => "float"}, %{"name" => "days", "type" => "integer"}]
+    set_definition!(flow, linear_definition([], end: %{"response_schema" => fields}))
+    assert Project.describe(ctx.project.id) =~ "answers: price (float), days (integer)"
+
+    set_definition!(flow, linear_definition([], start: %{"execution_mode" => "async"}))
+    assert Project.describe(ctx.project.id) =~ "answers: only execution_id"
+  end
+
   test "the last run counts only for the code that ran", %{playground: playground} do
     assert Project.last_run(playground.id, "1 / 0") == ""
     {:ok, execution} = Playgrounds.create_execution(playground, "1 / 0")

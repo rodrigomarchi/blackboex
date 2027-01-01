@@ -10,13 +10,18 @@ defmodule Blackboex.Playgrounds.ApiTest do
     import Plug.Conn
     def init(pid), do: pid
 
+    defp flow_answer, do: ~s({"output":{"ok":1},"execution_id":"1","duration_ms":2})
+
     def call(conn, pid) do
       {:ok, body, conn} = read_body(conn)
       send(pid, {:call, conn.request_path, get_req_header(conn, "authorization"), body})
 
-      if body =~ "fail",
-        do: send_resp(conn, 422, ~s({"error":"bad"})),
-        else: send_resp(conn, 200, ~s({"ok":1}))
+      cond do
+        body =~ "fail" -> send_resp(conn, 422, ~s({"error":"bad"}))
+        body =~ "wait" -> send_resp(conn, 202, ~s({"execution_id":"1","status_url":"/1"}))
+        conn.request_path =~ "webhooks" -> send_resp(conn, 200, flow_answer())
+        true -> send_resp(conn, 200, ~s({"ok":1}))
+      end
     end
   end
 
@@ -47,6 +52,8 @@ defmodule Blackboex.Playgrounds.ApiTest do
     path = "/webhooks/flows/#{org.id}/#{project.id}/#{flow.slug}"
     secret = ["Bearer #{flow.webhook_secret}"]
     assert_received {:call, ^path, ^secret, ~s({"name":"Ana"})}
+
+    assert {:ok, %{"execution_id" => "1"}} = Api.call_flow(flow.slug, %{"name" => "wait"})
   end
 
   test "a flow of another project does not exist here", %{user: user, org: org} do

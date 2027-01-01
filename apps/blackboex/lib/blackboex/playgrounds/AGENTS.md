@@ -46,7 +46,7 @@ project in the process, and without one the tables are empty and live only in th
 
 ## Api Module (Flow/API Invocation)
 
-- `Api.call_flow(flow_slug, input)` — POST to the address of the flow, returns parsed JSON. `Executor` puts the project in the process, and `Api` finds the flow in it and sends its secret
+- `Api.call_flow(flow_slug, input)` — POST to the address of the flow, returns what the flow answers, or the id of the execution when it does not wait. `Executor` puts the project in the process, and `Api` finds the flow in it and sends its secret
 - `Api.call_api(api_slug, params, api_key)` — POST to the address of an API of the same project. The key is only for the ones that require it
 - Uses `Http` internally — all SSRF protections, rate limits, and timeouts apply
 - Self-calls go through HTTP (not direct context invocation) so all middleware runs (auth, rate limiting)

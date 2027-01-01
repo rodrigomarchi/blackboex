@@ -127,6 +127,25 @@ defmodule Blackboex.Flows.Flow do
     start["data"]["payload_schema"] || []
   end
 
+  @doc "The fields of the answer of each End step. An empty list is a step that does not say them."
+  @spec answer_fields(t() | %{definition: map()}) :: [[map()]]
+  def answer_fields(%{definition: definition}) do
+    for %{"type" => "end"} = node <- definition["nodes"] || [],
+        do: end_fields(node["data"] || %{})
+  end
+
+  defp end_fields(%{"response_schema" => [_ | _] = schema}), do: schema
+
+  defp end_fields(data),
+    do: Enum.map(data["response_mapping"] || [], &%{"name" => &1["response_field"]})
+
+  @doc "Whether who calls the flow gets its answer, or only the id of an execution that goes on."
+  @spec waits_for_answer?(t()) :: boolean()
+  def waits_for_answer?(%{definition: definition}) do
+    start = Enum.find(definition["nodes"] || [], %{}, &(&1["type"] == "start"))
+    start["data"]["execution_mode"] != "async"
+  end
+
   defp validate_definition_structure(changeset) do
     case get_change(changeset, :definition) do
       nil ->

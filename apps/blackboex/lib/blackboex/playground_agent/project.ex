@@ -59,13 +59,34 @@ defmodule Blackboex.PlaygroundAgent.Project do
   defp list(lines), do: Enum.join(lines, "\n")
 
   defp flow(flow) do
-    fields =
-      flow
-      |> Flows.payload_schema()
-      |> Enum.map_join(", ", &"#{&1["name"]} (#{&1["type"]})")
-
-    "- #{title(flow)}: receives #{if fields == "", do: "any map", else: fields}"
+    """
+    - #{title(flow)}#{about(flow)}
+      receives: #{fields(Flows.payload_schema(flow), "any map")}
+      answers: #{answer(flow)}\
+    """
   end
+
+  defp answer(flow) do
+    if Flows.waits_for_answer?(flow) do
+      flow
+      |> Flows.answer_fields()
+      |> Enum.map(&fields(&1, "unknown fields: print them to see"))
+      |> Enum.uniq()
+      |> Enum.join(", or: ")
+    else
+      "only execution_id and status_url, because it does not wait for the end"
+    end
+  end
+
+  defp fields([], nothing), do: nothing
+
+  defp fields(fields, _nothing),
+    do: Enum.map_join(fields, ", ", &"#{&1["name"]}#{if &1["type"], do: " (#{&1["type"]})"}")
+
+  defp about(%{description: description}) when description not in [nil, ""],
+    do: ": #{PromptSanitizer.sanitize(description, max_chars: 500)}"
+
+  defp about(_nothing), do: ""
 
   defp api(api) do
     "- #{title(api)}#{if api.requires_auth, do: ", needs its key"}: " <>

@@ -79,7 +79,7 @@ DeepSeek charges more in its busy hours, and our record uses the normal price. I
 ## 4. Playground
 
 - [x] 4.1 **Describe it**: a report from a list of sales. Run it
-- [ ] 4.2 Change it, then give it an error to repair
+- [x] 4.2 Change it, then give it an error to repair
 - [ ] 4.3 Code that calls the API of front 2 and the flow of front 1
 - [ ] 4.4 Something that the sandbox does not allow
 - [ ] 4.5 **Plan first**
@@ -172,6 +172,9 @@ One line for each case. Tokens are input / output.
 | 3.4 build | flash | Good. Only the new section, as in the plan | 0 | 2,604 / 756 | $0.0007 | 3 s | |
 | 4.1 | flash | Rejected without a run: all in Portuguese, and too long | 0 | 1,818 / 3,812 | $0.0025 | 15 s | 37, 38 |
 | 4.1 again | flash | Good. 35 lines, the right sums, in English. It reads 1,000 orders and did not say it | 0 | 1,962 / 961 | $0.0009 | 5 s | 39, 40, 41 |
+| 4.2 change | flash | Good. Only the lines that it needs, and it says that it reads 1,000 orders | 0 | 2,503 / 1,310 | $0.0011 | 4 s | |
+| 4.2 repair | flash | Good. "repair it" was enough, with the error of the last run | 1 | 5,589 / 671 | $0.0006 | 3 s | 42 |
+| 4.3 | flash | Rejected without a run. It would print a discount of 0, with no error | 0 | 2,036 / 2,307 | $0.0016 | 8 s | 43, 44 |
 
 In 2.7 a person stopped the run, so there is nothing to accept. A partial result comes when a limit or the provider stops
 it: only the automated tests saw that one so far.
@@ -221,6 +224,9 @@ it: only the automated tests saw that one so far.
 | 39 | 4.1 | **Run** with the chat open showed nothing | The screen stayed in the chat | f5c2afd1 |
 | 40 | 4.1 | An error lost what the code had printed, and did not say the line | The output died with the process. Found in the code, before 4.2 | f5c2afd1 |
 | 41 | 4.1 | After **Accept** nobody could go back to the code of before | We kept it, and no screen gave it back | f5c2afd1 |
+| 42 | 4.2 | The AI sent only the new lines as if they were the whole code. Our check found it, because they did not compile alone | The format did not say that the rest would be deleted | COMMIT |
+| 43 | 4.3 | The AI guessed the names in the answer of a flow, with 0 when none was there | It knew what a flow receives, and not what it answers | COMMIT |
+| 44 | 4.3 | The answer of a flow came inside of `"output"`, which nobody said | `Api.call_flow` gave what the address answers, and not what the flow answers | COMMIT |
 
 ## Learned
 

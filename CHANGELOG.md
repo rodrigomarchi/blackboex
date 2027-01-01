@@ -118,6 +118,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - OpenTelemetry tracing, Prometheus metrics, and structured JSON logging
 
 ### Changed
+- In a playground, `Api.call_flow` gives the answer of the flow, and no longer a map with it inside `"output"`
 - The docs that the AI writes for an API are short and say only what its code does, with examples of the tests that
   passed. Before, they could invent an address, limits and status codes
 - A plan of the AI says what the result will do in plain words, and what the request did not say. You can change its

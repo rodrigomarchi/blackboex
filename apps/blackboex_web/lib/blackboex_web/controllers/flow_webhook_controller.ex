@@ -82,13 +82,9 @@ defmodule BlackboexWeb.FlowWebhookController do
   end
 
   defp start(conn, flow, input, origin) do
-    case get_execution_mode(flow) do
-      "async" ->
-        execute_async(conn, flow, input, origin)
-
-      _sync ->
-        render_outcome(conn, flow, FlowExecutor.execute_sync(flow, input, origin))
-    end
+    if Flows.waits_for_answer?(flow),
+      do: render_outcome(conn, flow, FlowExecutor.execute_sync(flow, input, origin)),
+      else: execute_async(conn, flow, input, origin)
   end
 
   defp render_outcome(conn, _flow, {:ok, %{output: _} = outcome}), do: json(conn, outcome)
@@ -176,12 +172,6 @@ defmodule BlackboexWeb.FlowWebhookController do
       _not_found ->
         not_found(conn)
     end
-  end
-
-  defp get_execution_mode(flow) do
-    nodes = flow.definition["nodes"] || []
-    start_node = Enum.find(nodes, fn n -> n["type"] == "start" end)
-    (start_node && start_node["data"] && start_node["data"]["execution_mode"]) || "sync"
   end
 
   defp fetch_flow(%{"org_id" => org_id, "project_id" => project_id, "flow_slug" => slug}) do

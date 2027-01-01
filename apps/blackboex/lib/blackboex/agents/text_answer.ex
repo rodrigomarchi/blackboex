@@ -29,6 +29,7 @@ defmodule Blackboex.Agents.TextAnswer do
     Answer in ONE of these three ways, with no text before it.
 
     1. To write the #{name} for the first time, or when almost all of it changes: one block with ALL of it.
+    What is not in the block is deleted, so a block never has only the part that changes.
 
     #{fence}
     the whole #{name}

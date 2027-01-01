@@ -5,8 +5,8 @@ A real provider costs money, so these problems must end first.
 
 ## How to use this file
 
-- **Status: the five stages and the second audit are done.** Next are the tests with a real provider, when
-  the user asks.
+- **Status: the five stages and the second audit are done.** Next are the tests with a real provider, in
+  [`llm-real-tests.md`](llm-real-tests.md).
 - Work from stage 1 to stage 5. Finish one before the next one starts.
 - `[ ]` to do, `[~]` started, `[x]` done and verified. Mark a task in the same commit as its code.
 - Open the code before you change it. The lines here are of the commit above and they move.
@@ -207,11 +207,7 @@ Limits that stay, because they are of the library or of the provider:
 
 Only when the user asks. They choose the provider and create the key.
 
-1. A key only for this, with a limit of spending in the panel of the provider
-2. A low monthly limit in the project
-3. From cheap to expensive: button of the integration, short page, playground, flow, AI step with fields
-   and tools, documents, agent of APIs
-4. Write here the tokens, the cost and the time of each one
+The script, its rules and its results are in [`llm-real-tests.md`](llm-real-tests.md).
 
 Only this shows the quality of the answers, the time of the agent of APIs, and how each model takes the
 structured answers.

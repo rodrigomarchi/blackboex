@@ -3,7 +3,7 @@
 The script to try, in the browser, everything that calls a model. The provider is DeepSeek.
 What came before is in [`llm-fixes.md`](llm-fixes.md).
 
-**Status: front 1 stopped in case 1.1. Before we go on, the way the AI builds code changes:
+**Status: fronts 0 and 1 are closed. Front 2, the API, is next. The way the AI builds code changed on the way:
 see [`code-generation.md`](code-generation.md).**
 
 ## Rules
@@ -46,15 +46,15 @@ DeepSeek charges more in its busy hours, and our record uses the normal price. I
 
 ## 1. Flow
 
-- [ ] 1.1 **Describe it**: receive an order, check the total, and answer with a discount or not.
+- [x] 1.1 **Describe it**: receive an order, check the total, and answer with a discount or not.
       Accept it, run it with two inputs, and activate it
-- [ ] 1.2 Change it in the chat: one new step, and the others stay as they were
-- [ ] 1.3 Ask a question in the chat. It explains, and proposes no change
+- [x] 1.2 Change it in the chat: one new step, and the others stay as they were
+- [x] 1.3 Ask a question in the chat. It explains, and proposes no change
 - [x] 1.4 Reject a proposal. The flow stays the same
-- [ ] 1.5 **Plan first**, with a flow that has a condition, a table and an approval. Edit the plan before
+- [x] 1.5 **Plan first**, with a flow that has a condition, a table and an approval. Edit the plan before
       **Approve**, and see that the flow follows the edited plan
-- [ ] 1.6 Stop in the middle, then reload in the middle of another one
-- [ ] 1.7 **Fix with AI** in a run that failed. Test the repair with the input that failed, then accept
+- [x] 1.6 Stop in the middle, then reload in the middle of another one
+- [x] 1.7 **Fix with AI** in a run that failed. Test the repair with the input that failed, then accept
 
 ## 2. API
 
@@ -137,20 +137,42 @@ One line for each case. Tokens are input / output.
 
 | Case | Model | Result | Repairs | Tokens | Cost | Time | Problem |
 |---|---|---|---|---|---|---|---|
-| 1 | 1.1 | The summary speaks of a first answer that the person never saw | The request of a correction did not say it | This one |
-| 2 | 1.1 | One correction for a function that is not allowed | The prompt of flows did not list the allowed modules | This one |
-| 3 | 1.1 | The same request gives two different rules, and both pass | We check that a flow can run, not what it does | The new harness |
 | 0.1 | flash | Good | 0 | 639 / 123 | $0.0001 | 2.6 s | |
 | 1.1 | flash | It runs, but nobody knows if it is right | 1 | 22,023 / 6,933 | $0.0060 | 21 s | 1, 2, 3 |
 | 1.1 again | flash | The same, with another rule for VIP | 0 | 10,561 / 3,314 | $0.0035 | 9 s | 3 |
 | 1.4 | | Good. The flow stays empty | | | | | |
+| 1.2 | flash | Good. Only 3 steps changed, and the 5 examples passed | 0 | 14,550 / 3,985 | $0.0030 | 13 s | |
+| 1.3 | flash | Good. A right answer, and no proposal | 0 | 12,275 / 473 | $0.0006 | 3 s | |
+| 1.5 plan | flash | The plan could not be approved, and it was for engineers | | 851 / 768 | $0.0006 | 4 s | 5, 6 |
+| 1.5 plan again | flash | Good. 5 steps in plain words, and what the request did not say | | 1,091 / 828 | $0.0007 | 5 s | |
+| 1.5 build | flash | Good. The limit that we changed in the plan, 500, is in the flow. Approved and refused are right | 0 | 12,510 / 7,492 | $0.0048 | 27 s | 7, 8 |
+| 1.6 stop | flash | It stops, but the chat forgot it | | | | 3 s | 9 |
+| 1.6 reload | flash | Good. The work goes on, and the page finds it again | 0 | 14,825 / 17,238 | $0.0109 | 63 s | 10 |
+| 1.7 | flash | Good. The right cause, and the repair passed with the input that failed | 0 | 13,202 / 4,696 | $0.0033 | 16 s | |
 
 ## Problems
 
 | # | Case | Problem | Cause | Commit |
 |---|---|---|---|---|
+| 1 | 1.1 | The summary speaks of a first answer that the person never saw | The request of a correction did not say it | 235f90f2 |
+| 2 | 1.1 | One correction for a function that is not allowed | The prompt of flows did not list the allowed modules | 235f90f2 |
+| 3 | 1.1 | The same request gives two different rules, and both pass | We checked that a flow can run, not what it does | 4ad2a3cf |
+| 4 | 1.1 | **See changes** did not say what the AI did and decided | Only the chat had it, and the panel closes the chat | 6793b3ef |
+| 5 | 1.5 | A long plan had its buttons out of the screen, could not be changed, and was lost in a reload | The card had no scroll, and the screen did not read the saved plan | d5521676 |
+| 6 | 1.5 | The plan spoke of nodes and tests, and did not know the tables | The prompt asked for a plan of engineering | d5521676 |
+| 7 | 1.5 | The request was twice in the chat, and the approved plan was not there. The next request read the old limit | The build saved the first message again | 51128cd1 |
+| 8 | 1.5 | A `<div>` in a message disappears | Our Markdown removed HTML, and did not escape it | 51128cd1 |
+| 9 | 1.6 | After a reload the chat does not say that a request was stopped, and the AI reads it as one that waits | The editors and the history did not read this event | 4cf9ab49 |
+| 10 | 1.6 | The new steps were on top of others | We kept the places that the model gave | 0a2bcfba |
+| 11 | 1.6 | The state of a flow with an object closed the page | `@max_depth` inside of a template is an assign, and not the constant | 0a2bcfba |
 
 ## Learned
 
 - **To check that code can run says nothing about what it does.** See problem 3.
+- **What a person approves or stops is part of the conversation.** If the history does not have it, the next request
+  starts from something that is no longer true.
+- A plan, a message and a summary are for a person who may not program. Say it in the prompt.
+- The model gives good places to the steps of a new flow, and bad ones when it adds a step in the middle.
+- The call that writes the examples can think more than the one that builds (11,769 tokens, 45 s). Watch it in the
+  next fronts.
 - DeepSeek keeps part of the prompt in its cache, and our cost counts it right.

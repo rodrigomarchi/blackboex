@@ -33,4 +33,4 @@ A run takes at most 15 seconds and makes at most 5 calls to other addresses. It 
 
 ## Ask the AI
 
-The chat of the editor writes and explains the code. Before it changes yours, the old one goes to the history, so you can go back.
+The chat of the editor writes the code, and answers questions about it without a change. You see the lines that change before you accept them. Then the old one goes to the history, so you can go back.

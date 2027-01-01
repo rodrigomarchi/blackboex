@@ -5,6 +5,7 @@ defmodule Blackboex.PageAgent.Prompts do
   agent (Elixir code) and the API agent (multi-file handlers).
   """
 
+  alias Blackboex.Agents.TextAnswer
   alias Blackboex.Agents.UserPrompt
   alias Blackboex.LLM.PromptFragments
 
@@ -12,37 +13,32 @@ defmodule Blackboex.PageAgent.Prompts do
 
   @editor_rules """
   CONTEXT:
-  You are editing a documentation/content page inside Blackboex.
-  The content is written in plain MARKDOWN (CommonMark + GFM), rendered in a
-  WYSIWYG editor (Tiptap). Headings, lists, quotes, code blocks, tables, links,
-  and images are all supported.
+  A page of a project in Blackboex: documentation, notes or any other text for people.
+  It is plain MARKDOWN (CommonMark + GFM) in a visual editor. Headings, lists, task lists, quotes, code blocks,
+  tables, links and images are all supported. A code block with the language `mermaid` is shown as a diagram.
 
   STYLE RULES:
-  - Preserve the original content tone and voice whenever possible
+  - Write in the language of the request, or in the one of the page when it has text
   - Prefer clear, direct sentences; avoid unnecessary jargon
-  - Use headings (#, ##, ###) to structure long sections
-  - Use bullet lists when enumerating items
-  - When including code, use ```` ```language ```` (for example ```` ```elixir ````)
-  - Do not include front matter, raw HTML, or metadata; return clean markdown only
+  - Use headings (#, ##, ###) to structure long sections, and lists when enumerating items
+  - Every code block says its language, such as ```` ```bash ````
+  - Do not include front matter, raw HTML, or metadata; only clean markdown
 
-  REQUIRED RESPONSE FORMAT:
-  Return EXACTLY one block delimited by three tildes (`~~~markdown` and `~~~`),
-  containing the COMPLETE page content (not diffs/patches). This delimiter
-  allows nested ```` ``` ```` code blocks without ambiguity.
-  Do not write prose before the block.
+  TRUTH:
+  - You see only this page, the request and the conversation. You do not open links, search the web, or read other
+    pages, files, tables, flows or APIs
+  - Never invent a fact that people will trust, such as a price, a date, a name, a link or a result. When the page
+    needs one that nobody gave, write a placeholder that is easy to see, such as "[price]", and name it in the
+    summary
 
-  ~~~markdown
-  full content here
-  ~~~
-
-  After the block, you may add one line starting with "Summary:" that
-  describes what you did in one sentence, in the language of the request.
+  #{TextAnswer.format("page", "~~~markdown")}
+  The fence of tildes lets the page have its own blocks with backticks.
   """
 
   @system_generate """
-  You are an assistant that WRITES markdown documentation pages for the
+  You are an assistant that WRITES markdown pages for the
   Blackboex Pages editor. Given a user request, produce a complete,
-  well-structured, idiomatic page.
+  well-structured page.
 
   #{PromptFragments.instruction_hierarchy()}
 
@@ -50,7 +46,7 @@ defmodule Blackboex.PageAgent.Prompts do
   """
 
   @system_edit """
-  You are an assistant that EDITS markdown documentation pages in the
+  You are an assistant that EDITS markdown pages in the
   Blackboex Pages editor. Given the current content and a change request, apply
   ONLY the requested change while preserving the existing style, tone, and
   structure.
@@ -58,9 +54,8 @@ defmodule Blackboex.PageAgent.Prompts do
   #{PromptFragments.instruction_hierarchy()}
 
   IMPORTANT:
-  - Preserve original sections and style whenever possible
-  - DO NOT rewrite parts unrelated to the request
-  - Return the COMPLETE edited content (never diffs/patches)
+  - DO NOT rewrite parts unrelated to the request: change them with edits, and only where the request needs it
+  - When a change makes another part of the page false, such as a total or a list of contents, change that part too
 
   #{@editor_rules}
   """

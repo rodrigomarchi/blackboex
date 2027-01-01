@@ -20,6 +20,12 @@ defmodule BlackboexWeb.Components.Editor.ArtifactReviewBar do
   attr :accept_event, :string, default: "accept_proposal"
   attr :reject_event, :string, default: "reject_proposal"
   attr :disabled, :boolean, default: false
+
+  attr :show_changes, :boolean,
+    default: nil,
+    doc:
+      "whether the lines that change are on the screen, and not the whole text. Sends `toggle_changes`"
+
   slot :actions, doc: "before the decision, such as a button that shows the change"
 
   @spec artifact_review_bar(map()) :: Phoenix.LiveView.Rendered.t()
@@ -49,6 +55,19 @@ defmodule BlackboexWeb.Components.Editor.ArtifactReviewBar do
 
       <div class="flex shrink-0 items-center gap-2">
         {render_slot(@actions)}
+        <.button
+          :if={@show_changes != nil}
+          type="button"
+          variant="ghost-muted"
+          size="compact"
+          phx-click="toggle_changes"
+          class="rounded-md"
+        >
+          <.icon
+            name={if @show_changes, do: "hero-document-text", else: "hero-arrows-right-left"}
+            class="size-3"
+          /> {if @show_changes, do: "Whole text", else: "Changes"}
+        </.button>
         <.button
           type="button"
           variant="ghost-muted"

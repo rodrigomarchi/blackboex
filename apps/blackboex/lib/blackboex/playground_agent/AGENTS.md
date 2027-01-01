@@ -11,9 +11,9 @@ a bespoke Playground runtime or conversation context.
 | Module | Role |
 |--------|------|
 | `Blackboex.PlaygroundAgent` | Thin facade — `start/3` delegates to `Blackboex.Agents.Engine.start(Blackboex.Agents.Adapters.Playground, …)`. |
-| `Blackboex.Agents.Adapters.Playground` | The family seam: `subject_type :playground`, 10-min timeout, org-ownership `authorize/3`, `load_subject/1` (`Playgrounds.get_playground/2`), `build_run_args/3` (generate/edit + `code_before` in `input`), `run_pipeline/3` (calls `CodePipeline`), `apply_result/2` (creates/links a pending `ArtifactProposal`), and the ```elixir fence parser (`parse_stream_chunk/2`). |
-| `PlaygroundAgent.CodePipeline` | The call, through `Agents.SingleCall`. The code is checked as the Executor does before it runs, and the model corrects what is refused, at most twice. Nothing runs here: a script can call the outside. |
-| `PlaygroundAgent.CodeParser` | Takes the code with `LLM.Block.code/1`, which ends where it parses, also with fences in a `@doc`; picks up an optional `Summary:` line. |
+| `Blackboex.Agents.Adapters.Playground` | The family seam: `subject_type :playground`, 10-min timeout, org-ownership `authorize/3`, `load_subject/1` (`Playgrounds.get_playground/2`), `build_run_args/3` (generate/edit + `code_before` in `input`), `run_pipeline/3` (calls `CodePipeline`), `apply_result/2` (creates/links a pending `ArtifactProposal`), and the streaming (`kind: :code`, or `:explain` for an answer). |
+| `PlaygroundAgent.CodePipeline` | The call, through `Agents.SingleCall`. The code is checked as the Executor does before it runs, and the model corrects what is refused, at most twice. `Agents.TextAnswer` reads the answer: the whole code, edits of a part, or the answer to a question (`%{kind: :explain, summary}`, without a proposal). Nothing runs here: a script can call the outside. |
+| `PlaygroundAgent.CodeParser` | Takes the code with `LLM.Block.code/1`, which ends where it parses, also with fences in a `@doc`. |
 | `PlaygroundAgent.Prompts` | Dedicated `:generate`/`:edit` system prompts (sandbox allowlist, helpers, forbidden constructs, fence/cap sanitization). |
 
 The generic runtime (Engine, KickoffWorker, Session, ChainRunner, StreamManager,
@@ -33,7 +33,7 @@ accepting the proposal persists it through `ArtifactProposals.accept_proposal/3`
 ## PubSub
 
 One topic, `Topics.subject_topic(:playground, playground_id)`, with the messages of
-`Blackboex.Agents.Topics` (see `agents/AGENTS.md`). The deltas have the kind `:code`.
+`Blackboex.Agents.Topics` (see `agents/AGENTS.md`). The deltas have the kind `:code` or `:explain`.
 `PlaygroundLive.Edit` follows it with `AgentChat.follow/3` in `mount`.
 
 ## Safety / budgeting

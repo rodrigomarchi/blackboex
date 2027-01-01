@@ -170,6 +170,8 @@ defmodule BlackboexWeb.Components.Editor.Chat.Panel do
             <.message_step message={msg} />
           <% "system" -> %>
             <.system_step content={message_content(msg)} />
+          <% "note" -> %>
+            <p class="text-muted-caption py-1 pl-2" data-role="chat-note">{message_content(msg)}</p>
           <% _ -> %>
         <% end %>
       <% end %>

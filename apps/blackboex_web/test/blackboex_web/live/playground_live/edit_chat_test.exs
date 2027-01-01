@@ -305,6 +305,44 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
       assert reloaded.code == new_code
     end
 
+    test "the answer to a question changes nothing",
+         %{conn: conn, org: org, project: project, playground: playground} do
+      {:ok, view, _} = live(conn, edit_path(org, project, playground))
+      send(view.pid, {:agent_run_started, %{run_id: "a", run_type: :edit}})
+
+      result = %{kind: :explain, summary: "It adds **two** numbers."}
+      send(view.pid, {:agent_run_completed, %{run_id: "a", result: result}})
+
+      assert render(view) =~ "<strong>two</strong>"
+      refute has_element?(view, ~s([data-role="artifact-review-bar"]))
+    end
+
+    test "the review shows the lines that change, or the whole code, and the chat the decision",
+         %{conn: conn, org: org, project: project, playground: playground, user: user} do
+      {:ok, pg} = Playgrounds.update_playground(playground, %{code: "x = 1\ny = 2"})
+      {_conv, run} = seed_active_run(pg, user)
+      {:ok, _} = AgentConversations.mark_run_running(run)
+
+      {:ok, view, _} = live(conn, edit_path(org, project, pg))
+      assert has_element?(view, "#playground-code-editor")
+
+      payload = %{"code" => "x = 1\ny = 3", "code_before" => pg.code}
+      {:ok, proposal} = Blackboex.ArtifactProposals.propose_for_run(pg, run, payload)
+      result = Map.merge(proposal, %{code: payload["code"], summary: "y is 3"})
+      send(view.pid, {:agent_run_completed, %{run_id: run.id, result: result}})
+
+      assert has_element?(view, ~s(#playground-changes [data-change="ins"]), "y = 3")
+      refute has_element?(view, "#playground-code-editor")
+
+      view |> element(~s(button[phx-click="toggle_changes"])) |> render_click()
+      assert has_element?(view, "#playground-code-editor")
+
+      html = view |> element(~s(button[phx-click="accept_proposal"])) |> render_click()
+      assert html =~ "The change was accepted."
+      assert Playgrounds.get_playground(project.id, pg.id).code == "x = 1\ny = 3"
+      assert has_element?(view, "#playground-code-editor")
+    end
+
     test "new_chat archives the active conversation and clears chat_messages",
          %{conn: conn, org: org, project: project, playground: playground, user: user} do
       {conv, run} = seed_active_run(playground, user)

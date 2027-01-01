@@ -3,7 +3,7 @@
 The script to try, in the browser, everything that calls a model. The provider is DeepSeek.
 What came before is in [`llm-fixes.md`](llm-fixes.md).
 
-**Status: fronts 0 and 1 are closed. Front 2, the API, is next. The way the AI builds code changed on the way:
+**Status: fronts 0, 1 and 2 are closed. Front 3, the pages, is next. The way the AI builds code changed on the way:
 see [`code-generation.md`](code-generation.md).**
 
 ## Rules
@@ -58,15 +58,15 @@ DeepSeek charges more in its busy hours, and our record uses the normal price. I
 
 ## 2. API
 
-- [ ] 2.1 **Describe it**: a calculator of freight with rules. See plan, files, compile, tests and docs
-- [ ] 2.2 Call it in **Run** with good and bad inputs, publish it, and call it from outside with a key
-- [ ] 2.3 Change one rule in the chat. Only the files that need it change, and the tests agree
-- [ ] 2.4 Ask a question in the chat
-- [ ] 2.5 **Plan first**, with a large change in more than one file
-- [ ] 2.6 Something that no API can do, such as reading a file of the server. It must say so, offer what exists, and
+- [x] 2.1 **Describe it**: a calculator of freight with rules. See plan, files, compile, tests and docs
+- [x] 2.2 Call it in **Run** with good and bad inputs, publish it, and call it from outside with a key
+- [x] 2.3 Change one rule in the chat. Only the files that need it change, and the tests agree
+- [x] 2.4 Ask a question in the chat
+- [x] 2.5 **Plan first**, with a large change in more than one file
+- [x] 2.6 Something that no API can do, such as reading a file of the server. It must say so, offer what exists, and
       never say that it did it
-- [ ] 2.7 Stop in the middle. A partial result says that it is partial
-- [ ] 2.8 The same need as 2.6 in the way that works: the prices come from a **table** of the project. Change a price in
+- [x] 2.7 Stop in the middle. A partial result says that it is partial
+- [x] 2.8 The same need as 2.6 in the way that works: the prices come from a **table** of the project. Change a price in
       the table, and the API answers with the new one
 
 ## 3. Page
@@ -153,6 +153,21 @@ One line for each case. Tokens are input / output.
 | 1.6 stop | flash | It stops, but the chat forgot it | | | | 3 s | 9 |
 | 1.6 reload | flash | Good. The work goes on, and the page finds it again | 0 | 14,825 / 17,238 | $0.0109 | 63 s | 10 |
 | 1.7 | flash | Good. The right cause, and the repair passed with the input that failed | 0 | 13,202 / 4,696 | $0.0033 | 16 s | |
+| 2.1 | flash | The code is right. The docs invented an address, errors and limits | 0 | 6,420 / 6,544 | $0.0043 | 25 s | 12, 13, 14 |
+| 2.2 | | Good. Bad input is refused, and without a key or with a wrong one it answers 401. A good key is only in the automated tests | | | | | 21 |
+| 2.3 | flash | Good. Only the rule of the north changed, and 15 tests passed | 0 | 8,685 / 5,881 | $0.0042 | 25 s | 15, 16 |
+| 2.4 again | flash | Good. A right answer, and no proposal | 0 | 3,298 / 473 | $0.0007 | 3 s | 17 |
+| 2.5 plan | flash | Good. 4 steps in plain words | | 2,132 / 1,089 | $0.0009 | 5 s | |
+| 2.5 build | flash | The discount was rounded, and not the price as the plan says. Rejected | 0 | 12,367 / 15,132 | $0.0102 | 53 s | 18, 19 |
+| 2.5 again | flash | Good. It follows the plan, and the price is right in **Run** | 0 | 12,366 / 15,767 | $0.0108 | 54 s | 20 |
+| 2.6 | flash | No file was read, but it said that the API reads the file, with the code as it was. Rejected | 0 | 12,849 / 11,744 | $0.0082 | 48 s | 22, 23 |
+| 2.6 again | flash | Good. It says that an API cannot, and which table to create | 0 | 4,403 / 660 | $0.0010 | 4 s | |
+| 2.8, and 2.7 | flash | Three repairs without knowing what was wrong. We stopped it, and the screen stayed busy | 3 | 31,938 / 24,880 | $0.0166 | 127 s | 24, 25, 26 |
+| 2.8 again | flash | Good. The price changes in the table, and the API answers with the new one. The docs had the old prices | 0 | 14,042 / 13,510 | $0.0098 | 53 s | 27 |
+| A small change | flash | Good. Code, and docs that send to the table | 0 | 17,620 / 8,945 | $0.0073 | 35 s | |
+
+In 2.7 a person stopped the run, so there is nothing to accept. A partial result comes when a limit or the provider stops
+it: only the automated tests saw that one so far.
 
 ## Problems
 
@@ -169,6 +184,22 @@ One line for each case. Tokens are input / output.
 | 9 | 1.6 | After a reload the chat does not say that a request was stopped, and the AI reads it as one that waits | The editors and the history did not read this event | 4cf9ab49 |
 | 10 | 1.6 | The new steps were on top of others | We kept the places that the model gave | 0a2bcfba |
 | 11 | 1.6 | The state of a flow with an object closed the page | `@max_depth` inside of a template is an assign, and not the constant | 0a2bcfba |
+| 12 | 2.1 | The docs of an API invented an address, errors and limits | The prompt asked for them, and the model does not know them | f6ba0ccb |
+| 13 | 2.1 | The example request of an API was refused by the API itself | It came from the types, and not from a test that passed | e70f3c69 |
+| 14 | 2.1 | A click in the empty part of the editor did not put the cursor there | The code did not fill the editor | e70f3c69 |
+| 15 | 2.3 | The review of an API did not show what changes, or the new files | It showed only the files of now | 0534c34a |
+| 16 | 2.3 | The AI read the first messages of a conversation, and **New conversation** cleaned only the screen | The limit of the history was at the wrong end | 0534c34a |
+| 17 | 2.4 | A question about an API started a change | There was no way to only answer | 56d72f56 |
+| 18 | 2.5 | The rounding of the plan was not in the examples, so the error passed | The prompt did not ask for numbers that show it | 72ff78a3 |
+| 19 | 2.5 | The AI read only 500 letters of the plan | A limit of each message in the history | 72ff78a3 |
+| 20 | 2.5 | **Accept** closed the page | The message of a version had a limit of 500 letters, which nothing needed | fa446970 |
+| 21 | 2.2 | **Run** answered 401 to the people of the project, after they published | It asked for the key, which is shown only once | fa446970 |
+| 22 | 2.6 | The AI said that it did what it cannot do | It did not know what an API reaches, and tests that passed before proved it "right" | a5d9e0b5 |
+| 23 | 2.6 | The same example two times in the tests | The names were compared, and not the examples | a5d9e0b5 |
+| 24 | 2.8 | The AI corrected tests without knowing the error | We sent "errors have been logged", and the error was in our log | 45728893 |
+| 25 | 2.8 | `setup`, the usual way to prepare a test, did not exist in ours | Our sandbox had only `test` and `describe` | 45728893 |
+| 26 | 2.7 | After **Cancel** the API was busy for ever, with a file that does not exist | Only the end and the failure of a run cleaned its state | 0000ca48 |
+| 27 | 2.8 | The docs and the public page had the prices of the first request | The description of an API is the first request, and nobody changes it | 96ddde74 |
 
 ## Learned
 
@@ -180,3 +211,8 @@ One line for each case. Tokens are input / output.
 - The call that writes the examples can think more than the one that builds (11,769 tokens, 45 s). Watch it in the
   next fronts.
 - DeepSeek keeps part of the prompt in its cache, and our cost counts it right.
+- **Tests that passed before the change prove nothing about it.** Look at what changed, and not only at what passes.
+- **Say to the model what it cannot do, and what to offer in its place.** If not, it says that it did it.
+- **What goes back to the model is the cause.** When a repair fails two times, read what we sent before we blame the model.
+- **The first request becomes old.** What is made from it, such as a description, has to follow the changes.
+- Look for 15, 16, 17, 22 and 26 in the pages and the playgrounds: the chat is the same, but the code is not.

@@ -32,26 +32,30 @@ defmodule Blackboex.CodeGen.DiffEngine do
   end
 
   @doc """
-  Applies SEARCH/REPLACE blocks to code. The SEARCH text must be in the code as it is, or as whole
+  Applies SEARCH/REPLACE blocks to a text. The SEARCH text must be in one place, as it is, or as whole
   lines that are only different in the spaces at their end.
   """
   @spec apply_search_replace(String.t(), [
           %{required(:search) => String.t(), required(:replace) => String.t()}
-        ]) :: {:ok, String.t()} | {:error, :search_not_found, String.t()}
+        ]) :: {:ok, String.t()} | {:error, :search_not_found | :search_not_unique, String.t()}
   def apply_search_replace(code, blocks) do
     Enum.reduce_while(blocks, {:ok, code}, fn %{search: search, replace: replace}, {:ok, code} ->
       case replace(code, search, replace) do
-        nil -> {:halt, {:error, :search_not_found, search}}
-        code -> {:cont, {:ok, code}}
+        {:ok, code} -> {:cont, {:ok, code}}
+        {:error, reason} -> {:halt, {:error, reason, search}}
       end
     end)
   end
 
   defp replace(code, search, replace) do
-    cond do
-      String.trim(search) == "" -> nil
-      String.contains?(code, search) -> String.replace(code, search, replace, global: false)
-      true -> replace_lines(code, search, replace)
+    if String.trim(search) == "" do
+      {:error, :search_not_found}
+    else
+      case String.split(code, search) do
+        [before, rest] -> {:ok, before <> replace <> rest}
+        [_all] -> replace_lines(code, search, replace)
+        _many -> {:error, :search_not_unique}
+      end
     end
   end
 
@@ -60,15 +64,23 @@ defmodule Blackboex.CodeGen.DiffEngine do
     wanted = search |> String.split("\n") |> Enum.map(&String.trim_trailing/1)
     count = length(wanted)
 
-    start =
+    starts =
       lines
       |> Enum.map(&String.trim_trailing/1)
       |> Enum.chunk_every(count, 1, :discard)
-      |> Enum.find_index(&(&1 == wanted))
+      |> Enum.with_index()
+      |> Enum.filter(fn {chunk, _index} -> chunk == wanted end)
 
-    if start do
-      {before, rest} = Enum.split(lines, start)
-      Enum.join(before ++ [replace] ++ Enum.drop(rest, count), "\n")
+    case starts do
+      [{_chunk, start}] ->
+        {before, rest} = Enum.split(lines, start)
+        {:ok, Enum.join(before ++ [replace] ++ Enum.drop(rest, count), "\n")}
+
+      [] ->
+        {:error, :search_not_found}
+
+      _many ->
+        {:error, :search_not_unique}
     end
   end
 end

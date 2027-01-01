@@ -305,6 +305,68 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
     end
   end
 
+  describe "what the agent gives back" do
+    test "the answer to a question stays in the chat, and there is nothing to review", ctx do
+      {:ok, view, _} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
+      send(view.pid, {:agent_run_started, %{run_id: "a", run_type: :edit}})
+      send(view.pid, {:agent_delta, %{kind: :explain, delta: "It is **ne", run_id: "a"}})
+      assert render(view) =~ "It is"
+
+      result = %{kind: :explain, summary: "It is **near** the sea."}
+      send(view.pid, {:agent_run_completed, %{run_id: "a", result: result}})
+
+      html = render(view)
+      assert html =~ "<strong>near</strong>"
+      refute html =~ "Agent thinking"
+      refute has_element?(view, ~s([data-role="artifact-review-bar"]))
+    end
+
+    test "the review shows the lines that change, or the whole page", ctx do
+      {:ok, _page} = Pages.update_page(ctx.page, %{content: "# Trip\n\nFish."})
+      {view, html} = proposal(ctx, "# Trip\n\nMeat.")
+
+      assert html =~ "Fish."
+      assert has_element?(view, ~s(#page-changes [data-change="ins"]), "Meat.")
+      assert has_element?(view, ~s(#page-changes [data-change="del"]), "Fish.")
+      refute has_element?(view, "#page-tiptap-editor")
+
+      view |> element(~s(button[phx-click="toggle_changes"])) |> render_click()
+      assert has_element?(view, "#page-tiptap-editor")
+      refute has_element?(view, "#page-changes")
+
+      html = view |> element(~s(button[phx-click="accept_proposal"])) |> render_click()
+      assert html =~ "The change was accepted."
+      assert Pages.get_page(ctx.project.id, ctx.page.id).content == "# Trip\n\nMeat."
+
+      {:ok, _view, html} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
+      assert html =~ "The change was accepted."
+    end
+
+    test "a page that was empty has nothing to compare", ctx do
+      {:ok, _page} = Pages.update_page(ctx.page, %{content: ""})
+      {view, _html} = proposal(ctx, "# New")
+      assert has_element?(view, ~s([data-role="artifact-review-bar"]))
+      refute has_element?(view, "#page-changes")
+      refute has_element?(view, ~s(button[phx-click="toggle_changes"]))
+
+      html = view |> element(~s(button[phx-click="reject_proposal"])) |> render_click()
+      assert html =~ "The change was rejected."
+    end
+  end
+
+  # Opens the page after a run that ended with a proposal
+  defp proposal(ctx, content) do
+    {_conv, run} = seed_active_run(ctx.page, ctx.user)
+    page = Pages.get_page(ctx.project.id, ctx.page.id)
+
+    {:ok, _} =
+      Blackboex.ArtifactProposals.propose_for_run(page, run, %{"content" => content})
+
+    {:ok, _} = AgentConversations.complete_run(run, %{})
+    {:ok, view, html} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
+    {view, html}
+  end
+
   describe "new_chat" do
     test "archives active conversation and clears chat_messages", ctx do
       {conv, run} = seed_active_run(ctx.page, ctx.user)

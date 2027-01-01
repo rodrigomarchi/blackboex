@@ -89,7 +89,7 @@ defmodule BlackboexWeb.Components.Editor.AgentChat do
 
   attr :current_stream_mode, :atom,
     default: nil,
-    doc: "Flow only: `:edit` streams code, `:explain` streams markdown."
+    doc: "`:explain` streams markdown, anything else streams code."
 
   attr :doing, :string, default: nil, doc: "What the agent does while nothing is written."
 

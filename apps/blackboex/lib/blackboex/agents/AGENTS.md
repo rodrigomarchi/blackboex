@@ -18,7 +18,8 @@ session+kickoff+chain+stream). Persists exclusively through
 | `Agents.PlanGenerator` | Shared single-artifact planner. Typed emission (`LLM.generate_object`, title + steps + assumptions, in words for the person; `:data` of the spec says which tables and documents exist) → `plan_result` (title + editable markdown + steps). Used by every leaf adapter's `plan_pipeline/3`. Test seam `:agent_plan_client`. |
 | `Agents.UserPrompt` | User message of every agent: `build/2` (history, current content, request) and `current/4`. The current content is always whole. |
 | `Agents.SingleCall` | `run/5`: the call of the flow, page and playground agents. A `check` of the agent reads the answer, and when it refuses, the model hears why and answers again, at most twice. `{:error, problem, result}` is an answer that is still good to show after the last correction. |
-| `Agents.FenceStream` | `new/0`, `push/3`, `flush/2`: returns the content of the fenced block as it arrives. |
+| `Agents.TextAnswer` | How the model answers about one text, a page or the code of a playground: the whole text in a block, SEARCH/REPLACE edits of a part, or `Answer:` when nothing changes. `format/2` for the prompt, `read/3` and `check/2` for the answer, `stream_config/2` for the chat. The same text again is never a change. |
+| `Agents.FenceStream` | `new/0`, `push/3`, `flush/2`: returns the content of the fenced block as it arrives, or the text of an answer that has none (`:prose`). An answer that matches `:hidden` is not sent. |
 | `Agents.Subject` | `types/0`, `put_foreign_key/3`, `validate/1`: type and foreign key of what an agent works on. |
 | `Agents.Topics` | Unified PubSub vocabulary. |
 

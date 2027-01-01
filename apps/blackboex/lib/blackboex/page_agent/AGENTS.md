@@ -12,10 +12,10 @@ the reused content pipeline.
 | Module | Role |
 |--------|------|
 | `Blackboex.PageAgent` | Facade — `start/3` delegates to `Blackboex.Agents.Engine.start/5` with the `Blackboex.Agents.Adapters.Page` adapter. |
-| `Blackboex.Agents.Adapters.Page` | The single page-specific seam (`@behaviour Blackboex.Agents.Adapter`). subject_type `:page`, 10-minute timeout, org-ownership authorize, `load_subject` via `Pages.get_page/2`, `build_run_args` (generate/edit; empty `input`), `run_pipeline` (reads page content **fresh** from the DB → `ContentPipeline.run`), `apply_result` via `Pages.record_ai_edit/3`, and the markdown fence `parse_stream_chunk/2` (emits `kind: :content` deltas). The streaming parser records the outer fence delimiter so `~~~markdown` output can safely contain nested backtick code blocks without stopping the chat stream early. |
-| `PageAgent.ContentPipeline` | The call, through `Agents.SingleCall`. An answer without a block, or with one that does not end, goes back to the model, at most twice. |
-| `PageAgent.ContentParser` | Takes the `~~~markdown` / `~~~md` / `~~~` block (or the one with backticks) with `LLM.Block`, which keeps the fences inside; picks up an optional `Summary:` line. |
-| `PageAgent.Prompts` | Dedicated system prompts (`:generate` and `:edit`) in English. Teaches the model to return CommonMark+GFM markdown, instructs preservation of tone/style on edit, and uses `LLM.PromptSanitizer` for `content_before`, user messages, and rendered history. |
+| `Blackboex.Agents.Adapters.Page` | The single page-specific seam (`@behaviour Blackboex.Agents.Adapter`). subject_type `:page`, 10-minute timeout, org-ownership authorize, `load_subject` via `Pages.get_page/2`, `build_run_args` (generate/edit; empty `input`), `run_pipeline` (reads page content **fresh** from the DB → `ContentPipeline.run`), `apply_result` (creates a pending `ArtifactProposal`, or nothing for the answer to a question), and the streaming (`kind: :content` for a page, `:explain` for an answer; edits are not shown). |
+| `PageAgent.ContentPipeline` | The call, through `Agents.SingleCall`. `Agents.TextAnswer` reads the answer. What cannot be used goes back to the model, at most twice. Returns `%{content, summary}` or `%{kind: :explain, summary}`. |
+| `PageAgent.ContentParser` | Takes the `~~~markdown` / `~~~md` / `~~~` block (or the one with backticks) with `LLM.Block`, which keeps the fences inside. |
+| `PageAgent.Prompts` | Dedicated system prompts (`:generate` and `:edit`) in English. CommonMark+GFM markdown, diagrams, never invent facts, and the format of `Agents.TextAnswer`; and uses `LLM.PromptSanitizer` for `content_before`, user messages, and rendered history. |
 
 The generic runtime (`Agents.Engine`, `Agents.KickoffWorker`, `Agents.Session`,
 `Agents.ChainRunner`, `Agents.StreamManager`, `Agents.Topics`) is shared with
@@ -33,16 +33,14 @@ every other migrated family — see `lib/blackboex/agents/AGENTS.md`.
 ## PubSub
 
 One topic, `Topics.subject_topic(:page, page_id)`, with the messages of `Blackboex.Agents.Topics`
-(see `agents/AGENTS.md`). The deltas have the kind `:content`. `PageLive.Edit` follows it with
+(see `agents/AGENTS.md`). The deltas have the kind `:content` or `:explain`. `PageLive.Edit` follows it with
 `AgentChat.follow/3` in `mount`.
 
 ## Prompt response contract
 
-The LLM must respond with exactly one `~~~markdown ... ~~~` block (tilde fences
-allow nested ` ```language ` code blocks inside). Everything outside the fence
-is ignored for content extraction, but a `Summary: ...` line (if present)
-becomes the run's `run_summary`. Without a block the model is
-asked again, and after 2 corrections the run fails with the reason.
+The one of `Agents.TextAnswer`: a `~~~markdown` block with the whole page (tildes, so the page can have
+blocks with backticks), or SEARCH/REPLACE edits of the lines that change, and then a `Summary:` line. Or
+`Answer:` and a text, for a question: the run ends without a proposal.
 
 ## Budgeting and safety
 
@@ -59,13 +57,9 @@ asked again, and after 2 corrections the run fails with the reason.
 
 ## Applying the edit
 
-`Agents.Adapters.Page.apply_result/2` calls `Blackboex.Pages.record_ai_edit/3`,
-which:
-1. Validates the page belongs to the run's organization (defense-in-depth IDOR).
-2. Updates `page.content` via `update_page/2` with the new markdown.
-
-The `BlackboexWeb.PageLive.Edit` LiveView updates its `page` assign on the
-`:agent_run_completed` broadcast.
+`Agents.Adapters.Page.apply_result/2` only creates the `ArtifactProposal`. `PageLive.Edit` shows the lines that
+change, or the whole page, and accepting it writes the page with `Pages.record_ai_edit/3`, which checks the
+organization again.
 
 ## Tests
 

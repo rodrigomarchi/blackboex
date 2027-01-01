@@ -12,6 +12,7 @@ defmodule BlackboexWeb.PageLive.Edit do
   import BlackboexWeb.Components.Editor.ArtifactReviewBar
   import BlackboexWeb.Components.Editor.AgentChat
   import BlackboexWeb.Components.Editor.SaveIndicator
+  import BlackboexWeb.Components.Shared.TextDiff
   import BlackboexWeb.Components.Shared.ThingHeader
   import BlackboexWeb.Components.Shared.TiptapEditorField
 
@@ -43,6 +44,7 @@ defmodule BlackboexWeb.PageLive.Edit do
       page ->
         active_run_id = AgentChat.follow(socket, :page, page.id)
         pending_proposal = AgentChat.pending_review(page)
+        changes = pending_changes(page, pending_proposal)
         page = page_with_pending_payload(page, pending_proposal)
         chat_messages = AgentChat.messages(:page, page.id, @max_chat_messages)
 
@@ -59,7 +61,10 @@ defmodule BlackboexWeb.PageLive.Edit do
            chat_slow_timer: nil,
            current_run_id: active_run_id,
            current_stream: nil,
+           current_stream_mode: nil,
            pending_proposal: pending_proposal,
+           changes: changes,
+           show_changes: true,
            plan_first: false,
            pending_plan: PlanReview.pending(:page, page.id),
            llm_configured?: llm_configured?(project.id),
@@ -116,9 +121,15 @@ defmodule BlackboexWeb.PageLive.Edit do
         </div>
 
         <%!-- WYSIWYG editor --%>
-        <.artifact_review_bar proposal={@pending_proposal} label="Page proposal ready" />
+        <.artifact_review_bar
+          proposal={@pending_proposal}
+          label="Page proposal ready"
+          show_changes={if @changes, do: @show_changes}
+        />
         <div class="flex-1 px-8 py-2 overflow-y-auto">
+          <.text_diff :if={@changes && @show_changes} id="page-changes" lines={@changes} wrap />
           <.tiptap_editor_field
+            :if={!(@changes && @show_changes)}
             id="page-tiptap-editor"
             value={@page.content || ""}
             event="update_content"
@@ -146,6 +157,7 @@ defmodule BlackboexWeb.PageLive.Edit do
             input={@chat_input}
             loading={@chat_loading}
             current_stream={@current_stream}
+            current_stream_mode={@current_stream_mode}
             cancelable={not is_nil(@current_run_id)}
             plan={@pending_plan}
             plan_first={@plan_first}
@@ -168,6 +180,10 @@ defmodule BlackboexWeb.PageLive.Edit do
       persist_page_content(socket, content)
     end
   end
+
+  @impl true
+  def handle_event("toggle_changes", _params, socket),
+    do: {:noreply, update(socket, :show_changes, &(not &1))}
 
   @impl true
   def handle_event("save_title", %{"page" => %{"title" => title}}, socket) do
@@ -230,7 +246,8 @@ defmodule BlackboexWeb.PageLive.Edit do
           {:ok, %{page: page}} ->
             {:noreply,
              socket
-             |> assign(page: page, form: to_form(Pages.change_page(page)), pending_proposal: nil)
+             |> show_page(page)
+             |> AgentChat.decided(:accepted)
              |> put_flash(:info, "Proposal applied.")}
 
           {:error, _reason} ->
@@ -256,7 +273,8 @@ defmodule BlackboexWeb.PageLive.Edit do
 
             {:noreply,
              socket
-             |> assign(page: page, form: to_form(Pages.change_page(page)), pending_proposal: nil)
+             |> show_page(page)
+             |> AgentChat.decided(:rejected)
              |> put_flash(:info, "Proposal rejected.")}
 
           {:error, _reason} ->
@@ -275,7 +293,7 @@ defmodule BlackboexWeb.PageLive.Edit do
 
   @impl true
   def handle_event("cancel_chat", _params, socket) do
-    {:noreply, socket |> AgentChat.cancel_chat() |> update(:chat_messages, &cap_messages/1)}
+    {:noreply, socket |> AgentChat.cancel_chat() |> cap_messages_of()}
   end
 
   # ── AI Agent PubSub ────────────────────────────────────────
@@ -299,9 +317,14 @@ defmodule BlackboexWeb.PageLive.Edit do
   end
 
   @impl true
-  def handle_info({:agent_delta, %{kind: :content, delta: delta, run_id: run_id}}, socket) do
+  def handle_info({:agent_delta, %{kind: kind, delta: delta, run_id: run_id}}, socket)
+      when kind in [:content, :explain] do
     if AgentChat.current_run?(socket, run_id) do
-      {:noreply, assign(socket, current_stream: (socket.assigns.current_stream || "") <> delta)}
+      {:noreply,
+       assign(socket,
+         current_stream: (socket.assigns.current_stream || "") <> delta,
+         current_stream_mode: kind
+       )}
     else
       {:noreply, socket}
     end
@@ -333,6 +356,16 @@ defmodule BlackboexWeb.PageLive.Edit do
 
   @impl true
   def handle_info(
+        {:agent_run_completed, %{run_id: run_id, result: %{kind: :explain, summary: answer}}},
+        socket
+      ) do
+    if AgentChat.current_run?(socket, run_id),
+      do: {:noreply, socket |> AgentChat.answered(answer, run_id) |> cap_messages_of()},
+      else: {:noreply, socket}
+  end
+
+  @impl true
+  def handle_info(
         {:agent_run_completed,
          %{run_id: run_id, result: %{content: content, summary: summary} = result}},
         socket
@@ -341,6 +374,7 @@ defmodule BlackboexWeb.PageLive.Edit do
       AgentChat.cancel_slow_timer(socket)
       project = socket.assigns.current_scope.project
       page = Pages.get_page(project.id, socket.assigns.page.id) || socket.assigns.page
+      changes = AgentChat.changes(page.content, content)
       page = %{page | content: content}
       assistant_msg = %{role: "assistant", content: summary, run_id: run_id}
       pending_proposal = AgentChat.completed_review(socket, result)
@@ -349,6 +383,8 @@ defmodule BlackboexWeb.PageLive.Edit do
        assign(socket,
          page: page,
          pending_proposal: pending_proposal,
+         changes: if(pending_proposal, do: changes),
+         show_changes: true,
          chat_loading: false,
          chat_slow_timer: nil,
          current_run_id: nil,
@@ -434,12 +470,33 @@ defmodule BlackboexWeb.PageLive.Edit do
          assign(socket,
            page: %{socket.assigns.page | content: content},
            pending_proposal: AgentChat.review(proposal),
+           changes: saved_changes(socket, content),
            save_status: :saved
          )}
 
       {:error, _reason} ->
         {:noreply, assign(socket, save_status: :unsaved)}
     end
+  end
+
+  defp saved_changes(socket, proposed) do
+    scope = socket.assigns.current_scope
+    page = Pages.get_page(scope.project.id, socket.assigns.page.id)
+    AgentChat.changes(page && page.content, proposed)
+  end
+
+  defp pending_changes(_page, nil), do: nil
+
+  defp pending_changes(page, proposal),
+    do: AgentChat.changes(page.content, proposal.payload["content"])
+
+  defp show_page(socket, page) do
+    assign(socket,
+      page: page,
+      form: to_form(Pages.change_page(page)),
+      pending_proposal: nil,
+      changes: nil
+    )
   end
 
   defp page_subject(page) do
@@ -497,6 +554,8 @@ defmodule BlackboexWeb.PageLive.Edit do
   # Bound the in-memory chat history so very long sessions don't leak memory
   # and so the rendered DOM stays manageable. Older messages remain in the DB
   # and would re-hydrate on reconnect via AgentChat.messages/3.
+  defp cap_messages_of(socket), do: update(socket, :chat_messages, &cap_messages/1)
+
   defp cap_messages(messages) when length(messages) <= @max_chat_messages, do: messages
   defp cap_messages(messages), do: Enum.take(messages, -@max_chat_messages)
 end

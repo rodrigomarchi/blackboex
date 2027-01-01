@@ -173,14 +173,14 @@ defmodule Blackboex.CodeGen.DiffEngineTest do
       assert result =~ "def handle"
     end
 
-    test "replaces only first occurrence when search matches multiple times" do
-      code = "x = 1\nx = 1\nx = 1"
-      blocks = [%{search: "x = 1", replace: "x = 2"}]
+    test "refuses a search that is in more than one place, and never chooses one" do
+      assert {:error, :search_not_unique, "x = 1"} =
+               DiffEngine.apply_search_replace("x = 1\nx = 1", [
+                 %{search: "x = 1", replace: "x = 2"}
+               ])
 
-      assert {:ok, result} = DiffEngine.apply_search_replace(code, blocks)
-
-      # global: false means only first match
-      assert result == "x = 2\nx = 1\nx = 1"
+      assert {:error, :search_not_unique, _search} =
+               DiffEngine.apply_search_replace("a  \nb\na \nb", [%{search: "a\nb", replace: "c"}])
     end
 
     test "handles empty blocks list (no-op)" do

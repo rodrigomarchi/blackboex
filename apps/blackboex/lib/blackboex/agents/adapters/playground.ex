@@ -2,17 +2,15 @@ defmodule Blackboex.Agents.Adapters.Playground do
   @moduledoc """
   Playground family adapter for the unified `Blackboex.Agents` runtime.
 
-  Reuses the existing single-file code pipeline (`PlaygroundAgent.CodePipeline`,
-  `CodeParser`, `Prompts`). The ```elixir fence state machine that used
-  to live in `PlaygroundAgent.StreamManager` is relocated here as a pure
-  `parse_stream_chunk/2` (emitting `kind: :code` deltas), so the generic
-  `Agents.StreamManager` owns only buffering + broadcasting.
+  The call is `PlaygroundAgent.CodePipeline`. The chat shows a whole code while it arrives
+  (`kind: :code`) and the answer to a question (`kind: :explain`), but not the edits of a part.
   """
 
   @behaviour Blackboex.Agents.Adapter
 
   alias Blackboex.Agents.FenceStream
   alias Blackboex.Agents.PlanGenerator
+  alias Blackboex.Agents.TextAnswer
   alias Blackboex.ArtifactProposals
   alias Blackboex.PlaygroundAgent.CodePipeline
   alias Blackboex.Playgrounds
@@ -54,6 +52,8 @@ defmodule Blackboex.Agents.Adapters.Playground do
   end
 
   @impl true
+  def apply_result(_run, %{kind: :explain}), do: {:ok, :no_artifact}
+
   def apply_result(run, %{code: code}) do
     case load_subject(run) do
       nil ->
@@ -81,7 +81,7 @@ defmodule Blackboex.Agents.Adapters.Playground do
 
   # ── Streaming ─────────────────────────────────────────────
 
-  defp stream_config, do: %{kind: :code, open: ~r/(`{3,})(?:elixir|ex)?\s*\n/}
+  defp stream_config, do: TextAnswer.stream_config(:code, ~r/(`{3,})(?:elixir|ex)?\s*\n/)
 
   @impl true
   def initial_stream_state, do: FenceStream.new()

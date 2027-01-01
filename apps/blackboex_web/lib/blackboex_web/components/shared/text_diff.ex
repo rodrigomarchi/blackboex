@@ -9,6 +9,7 @@ defmodule BlackboexWeb.Components.Shared.TextDiff do
   @context 2
 
   attr :lines, :list, required: true, doc: "`{:eq | :ins | :del, lines}` tuples, in order"
+  attr :wrap, :boolean, default: false, doc: "breaks long lines, for text and not code"
   attr :class, :any, default: nil
   attr :rest, :global
 
@@ -32,13 +33,19 @@ defmodule BlackboexWeb.Components.Shared.TextDiff do
       }
       {@rest}
     >
-      <div class="w-max min-w-full">
+      <div class={if @wrap, do: "w-full", else: "w-max min-w-full"}>
         <div :for={{kind, text} <- @rows} class={["flex", row_class(kind)]} data-change={kind}>
           <span class="w-6 shrink-0 select-none text-center opacity-70" aria-hidden="true">
             {sign(kind)}
           </span>
           <span :if={kind == :fold} class="py-0.5 pr-3 font-sans text-2xs">{text}</span>
-          <span :if={kind != :fold} class="whitespace-pre pr-3">{text}</span>
+          <span
+            :if={kind != :fold}
+            class={[
+              "pr-3",
+              if(@wrap, do: "min-w-0 whitespace-pre-wrap break-words", else: "whitespace-pre")
+            ]}
+          >{text}</span>
         </div>
       </div>
     </div>

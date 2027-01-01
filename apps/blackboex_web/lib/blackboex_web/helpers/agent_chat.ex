@@ -10,6 +10,7 @@ defmodule BlackboexWeb.Helpers.AgentChat do
   alias Blackboex.Agents.Engine
   alias Blackboex.Agents.Topics
   alias Blackboex.ArtifactProposals
+  alias Blackboex.CodeGen
 
   @type review :: %{
           proposal_id: Ecto.UUID.t(),
@@ -99,7 +100,7 @@ defmodule BlackboexWeb.Helpers.AgentChat do
   defp list_events(type, id, limit) do
     AgentConversations.list_active_conversation_events(%{type: type, id: id},
       limit: limit,
-      types: [:user_message, :completed, :failed, :canceled]
+      types: [:user_message, :completed, :failed, :canceled, :status_change]
     )
   end
 
@@ -107,7 +108,32 @@ defmodule BlackboexWeb.Helpers.AgentChat do
   defp said(%{event_type: :completed, content: text}), do: [{"assistant", text || ""}]
   defp said(%{event_type: :failed, content: reason}), do: [{"system", "Agent failed: #{reason}"}]
   defp said(%{event_type: :canceled}), do: [{"system", canceled()}]
+
+  defp said(%{event_type: :status_change, content: "proposal_accepted"}),
+    do: [{"note", decision(:accepted)}]
+
+  defp said(%{event_type: :status_change, content: "proposal_rejected"}),
+    do: [{"note", decision(:rejected)}]
+
   defp said(_event), do: []
+
+  @doc "Adds to the chat what the person decided about a change."
+  @spec decided(Phoenix.LiveView.Socket.t(), :accepted | :rejected) :: Phoenix.LiveView.Socket.t()
+  def decided(socket, decision) do
+    message = %{role: "note", content: decision(decision)}
+    assign(socket, chat_messages: socket.assigns.chat_messages ++ [message])
+  end
+
+  @doc "What the chat says when the person decided about a change."
+  @spec decision(:accepted | :rejected) :: String.t()
+  def decision(:accepted), do: "The change was accepted."
+  def decision(:rejected), do: "The change was rejected."
+
+  @doc "The lines that change, for `<.text_diff>`. In a text that was empty there is nothing to compare."
+  @spec changes(String.t() | nil, String.t() | nil) :: [{:eq | :ins | :del, [String.t()]}] | nil
+  def changes(before, proposed) do
+    if String.trim(before || "") != "", do: CodeGen.compute_diff(before, proposed || "")
+  end
 
   @doc "What the chat says when the person stopped the agent."
   @spec canceled() :: String.t()
@@ -127,6 +153,16 @@ defmodule BlackboexWeb.Helpers.AgentChat do
       current_run_id: nil,
       current_stream: nil
     )
+  end
+
+  @doc "The chat of a page or playground after an answer that changes nothing."
+  @spec answered(Phoenix.LiveView.Socket.t(), String.t(), Ecto.UUID.t() | nil) ::
+          Phoenix.LiveView.Socket.t()
+  def answered(socket, answer, run_id) do
+    cancel_slow_timer(socket)
+    message = %{role: "assistant", content: answer, run_id: run_id}
+
+    socket |> finish() |> assign(chat_messages: socket.assigns.chat_messages ++ [message])
   end
 
   @doc "Starts an empty chat about a page or playground."

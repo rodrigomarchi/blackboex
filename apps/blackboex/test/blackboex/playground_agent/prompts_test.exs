@@ -42,7 +42,7 @@ defmodule Blackboex.PlaygroundAgent.PromptsTest do
       prompt = Prompts.system_prompt(:edit)
       assert prompt =~ "EDITS"
       assert prompt =~ "Preserve"
-      assert prompt =~ "diffs"
+      assert prompt =~ "<<<<<<< SEARCH"
     end
   end
 

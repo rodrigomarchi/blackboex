@@ -8,7 +8,7 @@ The editors of APIs, flows, playgrounds and pages have a chat. You say what you 
 
 ## Nothing changes before you accept
 
-What the AI makes is a proposal. You see it in the editor, you can still edit it, and until you accept, what runs is what was there before.
+What the AI makes is a proposal. You see it in the editor, with what changes, you can still edit it, and until you accept, what runs is what was there before.
 
 Before it shows you a change, the AI checks its own work and corrects it: an API must compile and give the right answers, a flow must run and give the right answers, and the code of a playground must be allowed.
 

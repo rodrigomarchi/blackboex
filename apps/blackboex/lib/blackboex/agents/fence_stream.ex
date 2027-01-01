@@ -3,20 +3,27 @@ defmodule Blackboex.Agents.FenceStream do
   Finds the fenced block in a streamed answer and returns its content as it arrives.
 
   The text before and after the block is not sent. With `:prose`, an answer that has no block
-  in its first bytes is sent as text of another kind.
+  in its first bytes is sent as text of another kind. An answer that matches `:hidden` is not sent.
 
   States: `:before_fence`, `:inside_fence`, `:prose` and `:after_fence`.
   """
 
   @min_flush_chars 20
 
-  @type prose :: %{kind: atom(), after_bytes: pos_integer(), prefix: Regex.t()}
+  @typedoc "The prefix is not sent. With `:required`, only an answer that has it is prose."
+  @type prose :: %{
+          required(:kind) => atom(),
+          required(:after_bytes) => pos_integer(),
+          required(:prefix) => Regex.t(),
+          optional(:required) => boolean()
+        }
 
   @typedoc "`:open` has one group, with the fence: three tildes or backticks, or more."
   @type config :: %{
           required(:kind) => atom(),
           required(:open) => Regex.t(),
-          optional(:prose) => prose()
+          optional(:prose) => prose(),
+          optional(:hidden) => Regex.t()
         }
 
   @type state :: %{
@@ -41,6 +48,12 @@ defmodule Blackboex.Agents.FenceStream do
   def flush(%{flush: ""} = state, _config), do: {[], state}
   def flush(state, config), do: emit(state, "", kind(state.mode, config), true)
 
+  defp step(%{mode: :before_fence} = state, %{hidden: hidden} = config) do
+    if state.accum =~ hidden,
+      do: {[], %{state | mode: :after_fence}},
+      else: step(state, Map.delete(config, :hidden))
+  end
+
   defp step(%{mode: :before_fence} = state, config) do
     case Regex.run(config.open, state.accum, return: :index) do
       [{start, length}, {fence_start, fence_length}] ->
@@ -62,16 +75,16 @@ defmodule Blackboex.Agents.FenceStream do
   defp step(%{mode: :after_fence} = state, _config), do: {[], state}
 
   defp try_prose(state, %{prose: prose}) when byte_size(state.accum) >= prose.after_bytes do
-    offset =
-      case Regex.run(prose.prefix, state.accum, return: :index) do
-        [{0, length} | _groups] -> length
-        _no_prefix -> 0
-      end
-
-    emit_rest(%{state | mode: :prose, emitted: offset}, prose.kind, false)
+    case Regex.run(prose.prefix, state.accum, return: :index) do
+      [{0, length} | _groups] -> start_prose(state, prose, length)
+      _no_prefix -> if prose[:required], do: {[], state}, else: start_prose(state, prose, 0)
+    end
   end
 
   defp try_prose(state, _config), do: {[], state}
+
+  defp start_prose(state, prose, offset),
+    do: emit_rest(%{state | mode: :prose, emitted: offset}, prose.kind, false)
 
   defp continue(state, config, force?) do
     rest = rest(state)

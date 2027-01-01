@@ -25,7 +25,7 @@ Source code
 | `AstValidator` | Security validation on parsed AST | `ast_validator.ex` |
 | `AstHardener` | Rewrites `data.field` so that it only reads maps | `ast_hardener.ex` |
 | `Linter` | Credo + auto-format | `linter.ex` |
-| `DiffEngine` | `compute_diff/2`, `apply_search_replace/2`: exact, then line by line without the spaces at their end. Without a match it is an error, never a guess | `diff_engine.ex` |
+| `DiffEngine` | `compute_diff/2`, `apply_search_replace/2`: exact, then line by line without the spaces at their end. Without a match, or with more than one, it is an error, never a guess | `diff_engine.ex` |
 | `SchemaExtractor` | Extract param/response JSON schemas | `schema_extractor.ex` |
 | `ModuleBuilder` | `build_module/3`: the Plug module around the code, by type of API | `module_builder.ex` |
 | `Sandbox` | Runs modules in an isolated process with heap and time limits | `sandbox.ex` |

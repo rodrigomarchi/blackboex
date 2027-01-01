@@ -87,6 +87,27 @@ defmodule Blackboex.Agents.Adapters.PageTest do
     assert emitted_content(tokens) == "# Hi there\n"
   end
 
+  test "an answer to a question is text of another kind, without its prefix" do
+    {shown, state} = Page.parse_stream_chunk(Page.initial_stream_state(), "Answer: It is near")
+    {rest, state} = Page.parse_stream_chunk(state, " the sea, with\n```bash\nls\n```\n")
+    {last, _state} = Page.flush_stream(state)
+    messages = shown ++ rest ++ last
+
+    assert Enum.all?(messages, &(&1.kind == :explain))
+
+    assert Enum.map_join(messages, & &1.delta) ==
+             "It is near the sea, with\n```bash\nls\n```\n"
+  end
+
+  test "edits are not shown, also with blocks inside" do
+    assert emitted_content([
+             "<<<<",
+             "<<< SEARCH\nold\n",
+             "=======\n```bash\nls\n```\n",
+             ">>>>>>> REPLACE\n"
+           ]) == ""
+  end
+
   test "fresh initial state does not leak between parses" do
     assert emitted_content(["~~~markdown\n", "a\n", "~~~"]) == "a\n"
     assert emitted_content(["no fence here"]) == ""

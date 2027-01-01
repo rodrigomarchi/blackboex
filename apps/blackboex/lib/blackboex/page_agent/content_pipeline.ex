@@ -2,18 +2,21 @@ defmodule Blackboex.PageAgent.ContentPipeline do
   @moduledoc """
   Markdown-content pipeline for the Page AI agent.
 
-  Streams tokens through the given callback and returns the extracted markdown content plus a
-  short summary. Nothing is executed: the output is just prose for the `content` of the page.
+  Streams tokens through the given callback and returns the whole new content and a summary, or
+  only the answer to a question (`kind: :explain`). Nothing is executed: the output is just prose
+  for the `content` of the page.
   """
 
   alias Blackboex.Agents.SingleCall
+  alias Blackboex.Agents.TextAnswer
   alias Blackboex.LLM.PromptSanitizer
   alias Blackboex.PageAgent.ContentParser
   alias Blackboex.PageAgent.Prompts
 
   @type run_type :: :generate | :edit
 
-  @type result :: %{content: String.t(), summary: String.t()}
+  @type result ::
+          %{content: String.t(), summary: String.t()} | %{kind: :explain, summary: String.t()}
 
   @spec run(run_type(), String.t(), String.t() | nil, SingleCall.opts()) ::
           {:ok, result()} | {:error, String.t()}
@@ -23,23 +26,21 @@ defmodule Blackboex.PageAgent.ContentPipeline do
       Prompts.user_message(run_type, message, content_before, history: opts[:history] || [])
 
     with :ok <- PromptSanitizer.check_size(content_before || "") do
-      SingleCall.run("page_agent", Prompts.system_prompt(run_type), prompt, opts, &read/1)
+      SingleCall.run(
+        "page_agent",
+        Prompts.system_prompt(run_type),
+        prompt,
+        opts,
+        &read(&1, content_before || "")
+      )
     end
   end
 
-  defp read(answer) do
-    case ContentParser.extract_content(answer) do
-      {:ok, ""} ->
-        {:error, "The markdown block is empty."}
-
-      {:ok, content} ->
-        {:ok, %{content: content, summary: ContentParser.extract_summary(answer)}}
-
-      {:error, :no_block} ->
-        {:error, "There is no markdown block. It starts with `~~~markdown` and ends with `~~~`."}
-
-      {:error, :open_block} ->
-        {:error, "The markdown block does not end. Its last line must be `~~~`."}
-    end
+  defp read(answer, content_before) do
+    answer
+    |> TextAnswer.read(content_before, &ContentParser.extract_content/1)
+    |> TextAnswer.check(fn content, summary ->
+      {:ok, %{content: content, summary: summary || "The page has a new text."}}
+    end)
   end
 end

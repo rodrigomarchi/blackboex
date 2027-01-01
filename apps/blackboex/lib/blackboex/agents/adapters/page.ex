@@ -2,11 +2,8 @@ defmodule Blackboex.Agents.Adapters.Page do
   @moduledoc """
   Page family adapter for the unified `Blackboex.Agents` runtime.
 
-  Reuses the existing markdown content pipeline (`PageAgent.ContentPipeline`,
-  `ContentParser`, `Prompts`) unchanged. The `~~~markdown` / ```` ``` ```` fence
-  state machine that used to live in `PageAgent.StreamManager` is relocated here
-  as a pure `parse_stream_chunk/2` (emitting `kind: :content` deltas), so the
-  generic `Agents.StreamManager` owns only buffering + broadcasting.
+  The call is `PageAgent.ContentPipeline`. The chat shows a whole page while it arrives
+  (`kind: :content`) and the answer to a question (`kind: :explain`), but not the edits of a part.
 
   Unlike the Playground adapter, the page's current content (`content_before`)
   is NOT carried in the run `input` — a page can hold up to ~1MB of markdown and
@@ -18,6 +15,7 @@ defmodule Blackboex.Agents.Adapters.Page do
 
   alias Blackboex.Agents.FenceStream
   alias Blackboex.Agents.PlanGenerator
+  alias Blackboex.Agents.TextAnswer
   alias Blackboex.ArtifactProposals
   alias Blackboex.PageAgent.ContentPipeline
   alias Blackboex.Pages
@@ -66,6 +64,8 @@ defmodule Blackboex.Agents.Adapters.Page do
   end
 
   @impl true
+  def apply_result(_run, %{kind: :explain}), do: {:ok, :no_artifact}
+
   def apply_result(run, %{content: content}) do
     case load_subject(run) do
       nil -> {:error, :page_not_found}
@@ -96,7 +96,8 @@ defmodule Blackboex.Agents.Adapters.Page do
   # ── Streaming ─────────────────────────────────────────────
 
   # Tildes are preferred: the content can have its own blocks with backticks
-  defp stream_config, do: %{kind: :content, open: ~r/(?:^|\n)(~{3,}|`{3,})(?:markdown|md)?\s*\n/}
+  defp stream_config,
+    do: TextAnswer.stream_config(:content, ~r/(?:^|\n)(~{3,}|`{3,})(?:markdown|md)?\s*\n/)
 
   @impl true
   def initial_stream_state, do: FenceStream.new()

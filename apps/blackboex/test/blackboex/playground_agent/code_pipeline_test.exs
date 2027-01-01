@@ -24,6 +24,39 @@ defmodule Blackboex.PlaygroundAgent.CodePipelineTest do
     def stream_text(_p, _o), do: {:ok, ["only prose"]}
   end
 
+  defmodule AnswerClient do
+    def stream_text(_p, _o), do: {:ok, ["Answer: It adds two numbers."]}
+  end
+
+  defmodule EditClient do
+    def stream_text(_p, _o),
+      do: {:ok, ["<<<<<<< SEARCH\ny = 2\n=======\ny = 3\n>>>>>>> REPLACE\nSummary: y is 3."]}
+  end
+
+  describe "code that exists" do
+    test "a question gets an answer, and the code stays", ctx do
+      assert {:ok, result} =
+               CodePipeline.run(
+                 :edit,
+                 "what?",
+                 "x = 1",
+                 operation_opts(ctx, client: AnswerClient)
+               )
+
+      assert result == %{kind: :explain, summary: "It adds two numbers."}
+    end
+
+    test "an edit changes only its lines", ctx do
+      assert {:ok, %{code: "x = 1\ny = 3\nx + y", summary: "y is 3."}} =
+               CodePipeline.run(
+                 :edit,
+                 "y is 3",
+                 "x = 1\ny = 2\nx + y",
+                 operation_opts(ctx, client: EditClient)
+               )
+    end
+  end
+
   describe "run/4" do
     test ":generate returns code + summary, and records the usage", ctx do
       assert {:ok, result} =
@@ -60,7 +93,7 @@ defmodule Blackboex.PlaygroundAgent.CodePipelineTest do
                  operation_opts(ctx, client: EmptyBlockClient)
                )
 
-      assert msg =~ "code block"
+      assert msg =~ "no block"
     end
 
     test "returns error when client fails", ctx do

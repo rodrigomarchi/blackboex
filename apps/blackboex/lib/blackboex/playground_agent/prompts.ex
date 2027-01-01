@@ -8,6 +8,7 @@ defmodule Blackboex.PlaygroundAgent.Prompts do
   execution model — different from the multi-file API generation prompts.
   """
 
+  alias Blackboex.Agents.TextAnswer
   alias Blackboex.Agents.UserPrompt
   alias Blackboex.LLM.PromptFragments
   alias Blackboex.Playgrounds.Executor
@@ -38,15 +39,7 @@ defmodule Blackboex.PlaygroundAgent.Prompts do
   - Pipe operator |> for chaining transformations
   - Handle errors explicitly with {:ok, _} | {:error, _}
 
-  RESPONSE FORMAT:
-  Return EXACTLY one complete Elixir code block, with no prose before or after:
-
-  ```elixir
-  # full code here
-  ```
-
-  Optionally, add one line starting with "Summary:" AFTER the block, describing what the
-  script does in one sentence, in the language of the request.
+  #{TextAnswer.format("code", "```elixir")}
   """
 
   @system_generate """
@@ -67,9 +60,8 @@ defmodule Blackboex.PlaygroundAgent.Prompts do
   #{PromptFragments.instruction_hierarchy()}
 
   IMPORTANT:
-  - Preserve original comments and code style whenever possible
-  - DO NOT rewrite parts unrelated to the request
-  - Return the COMPLETE edited code (never diffs/patches)
+  - DO NOT rewrite parts unrelated to the request: change them with edits, and only where the request needs it
+  - Preserve original comments and code style
 
   #{@environment_rules}
   """

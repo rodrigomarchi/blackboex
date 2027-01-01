@@ -114,6 +114,61 @@ defmodule Blackboex.PageAgent.ContentPipelineTest do
     end
   end
 
+  defmodule ScriptedClient do
+    def start(answers), do: Agent.start_link(fn -> {answers, []} end, name: __MODULE__)
+    def prompts, do: Agent.get(__MODULE__, &elem(&1, 1))
+
+    def stream_text(prompt, _opts) do
+      answer =
+        Agent.get_and_update(__MODULE__, fn {[answer | rest], prompts} ->
+          {answer, {rest, prompts ++ [inspect(prompt, structs: false)]}}
+        end)
+
+      {:ok, [answer]}
+    end
+  end
+
+  describe "a page that has text" do
+    @page "# Trip\n\n## Hotel\n\nNear the sea.\n\n## Food\n\nFish."
+
+    defp edit(ctx, answers) do
+      start_supervised!(%{id: :client, start: {ScriptedClient, :start, [answers]}})
+      ContentPipeline.run(:edit, "go", @page, operation_opts(ctx, client: ScriptedClient))
+    end
+
+    test "a question gets an answer, and the page stays", ctx do
+      assert {:ok, %{kind: :explain, summary: "Near the sea."} = result} =
+               edit(ctx, ["Answer: Near the sea."])
+
+      refute Map.has_key?(result, :content)
+    end
+
+    test "an edit changes only its lines", ctx do
+      answer =
+        "<<<<<<< SEARCH\nFish.\n=======\nMeat.\n>>>>>>> REPLACE\nSummary: The food is meat."
+
+      assert {:ok, %{content: content, summary: "The food is meat."}} = edit(ctx, [answer])
+      assert content == String.replace(@page, "Fish.", "Meat.")
+    end
+
+    test "an edit that is not in the page goes back to the model, with what was wrong", ctx do
+      wrong = "<<<<<<< SEARCH\nPasta.\n=======\nMeat.\n>>>>>>> REPLACE"
+      right = "<<<<<<< SEARCH\nFish.\n=======\nMeat.\n>>>>>>> REPLACE"
+
+      assert {:ok, %{content: content}} = edit(ctx, [wrong, right])
+      assert content =~ "Meat."
+      assert [_first, second] = ScriptedClient.prompts()
+      assert second =~ "Pasta."
+    end
+
+    test "a page that comes back the same is never a change", ctx do
+      same = "~~~markdown\n#{@page}\n~~~\nSummary: I made it better."
+
+      assert {:ok, %{kind: :explain, summary: summary}} = edit(ctx, [same, same, same])
+      assert summary =~ "Nothing changed"
+    end
+  end
+
   describe "run/4 with streaming" do
     test "invokes token_callback for each streamed token", ctx do
       parent = self()

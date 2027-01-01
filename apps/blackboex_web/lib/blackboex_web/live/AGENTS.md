@@ -477,9 +477,9 @@ end
 | `FlowLive.Import` | app | `/flows/import`: reads the file in memory, shows the plan, and does it. | `choose_file`, `cancel_file`, `another`, `import` |
 | `PageLive.Index` | app | The pages of a project, one inside the other, in the order that people give them (`by_hand?/0`). It checks the policy of a move itself. | `toggle`, `move_node`, `step` |
 | `PageLive.Show` | app | A page of the guide: text, titles, the pages below, previous and next. | `copy` |
-| `PageLive.Edit` | app | Tiptap page editor with agent chat and draft review. A page of the guide goes to `PageLive.Show`. | `update_content`, `save_title`, `send_chat`, `accept_proposal`, `reject_proposal` |
+| `PageLive.Edit` | app | Tiptap page editor with agent chat and draft review, with the lines that change or the whole page. A page of the guide goes to `PageLive.Show`. | `update_content`, `save_title`, `send_chat`, `toggle_changes`, `accept_proposal`, `reject_proposal` |
 | `PlaygroundLive.Index` | app | The playgrounds of a project: the first lines of the code and the last run. A list of things. | |
-| `PlaygroundLive.Edit` | app | Single-cell code editor with execution history, agent chat and draft review. | `run`, `save`, `format_code`, `select_execution`, `send_chat`, `accept_proposal`, `reject_proposal` |
+| `PlaygroundLive.Edit` | app | Single-cell code editor with execution history, agent chat and draft review, with the lines that change or the whole code. | `run`, `save`, `format_code`, `select_execution`, `send_chat`, `toggle_changes`, `accept_proposal`, `reject_proposal` |
 | `SetupLive` | auth | First-run setup form (owner account + first organization). Reachable only when `Blackboex.Settings.setup_completed?/0` is `false` — afterwards `RequireSetup` returns 404. On submit, calls `Blackboex.Onboarding.complete_first_run/1` and hops through `/setup/finish` to log the new admin in. | `validate`, `next`, `back`, `complete` |
 | `InvitationLive.Accept` | auth | Replaces the removed public registration. Accepts `/invitations/:token`: new users set a password, existing users join the inviting org. Calls `Blackboex.Organizations.accept_invitation/2`. | `accept` |
 | `UserLive.Login` | auth | Dual-mode login: password form (`phx-trigger-action`) and magic link form. | `submit_password`, `submit_magic` |

@@ -46,8 +46,8 @@ defmodule Blackboex.Agent.Prompts do
     #{PromptFragments.instruction_hierarchy()}
 
     ## Examples
-    - Write from 4 to 8: the normal case, each rule of the request, the exact limits of each rule ("more than 30" has
-      one with 30 and one with just above it), and input that the request refuses.
+    - Write from 4 to 8 for a new API: the normal case, each rule of the request, the exact limits of each rule
+      ("more than 30" has one with 30 and one with just above it), and input that the request refuses.
     - Calculate each number step by step before you write it.
     - When something is rounded, one example has numbers where another way to round, or to round another part, gives a different
       answer. 10% of 20 says nothing, and 10% of 25 does.
@@ -57,8 +57,9 @@ defmodule Blackboex.Agent.Prompts do
     - `expected` has the fields that matter, and the answer can have others. `"*"` is any value, for a text that the
       request does not give, such as the one of an error. `null` is a field that is not in the answer.
     - Input that is not valid answers `{"error": "*"}`.
-    - When the API has code, write examples of what changes. Its tests run too, so never write again what one of them has.
-      Only when it has no tests, write also one or two of what must stay as it is.
+    - When the API has code, write examples only of what changes: one or two are enough for a small change. Its
+      tests run too, so never write again what one of them has. Only when it has no tests, write also one or two of
+      what must stay as it is.
 
     ## Assumptions
     What the request does not say, can be done in more than one way, and changes the answers. Choose the most simple way,

@@ -23,7 +23,11 @@ flowchart LR
 
 ## Ask the AI
 
-The chat on the side writes a page from some notes, summarizes, or changes the tone. You see the result in the page, and accept it or not. See [Build with AI]({{page:ai_agents}}).
+The chat on the side writes a page from some notes, summarizes, or changes the tone. In a page that has text, you see the lines that change, in red and green, and **Whole text** shows the page as it would be. Then accept it or not.
+
+It can also answer a question about the page, and nothing changes. The AI sees only this page and what you write: when a fact is missing, such as a price, it leaves a mark like *[price]* for you to fill.
+
+See [Build with AI]({{page:ai_agents}}).
 
 ## Good pages to have
 

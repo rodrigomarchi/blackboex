@@ -223,13 +223,13 @@ defmodule Blackboex.PlaygroundAgentIntegrationTest do
       end)
 
       assert {:error, reason} = ChainRunner.run_chain(session(run))
-      assert reason =~ "code block"
+      assert reason =~ "no block"
 
       :ok = ChainRunner.handle_chain_failure(session(run), reason)
 
       assert AgentConversations.get_run!(run.id).status == :failed
       assert_receive {:agent_run_failed, %{reason: r}}, 500
-      assert r =~ "code block"
+      assert r =~ "no block"
     end
 
     test "late success does not apply code after cancellation", %{user: user, org: org} do

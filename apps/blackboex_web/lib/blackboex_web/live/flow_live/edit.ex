@@ -310,6 +310,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
              |> assign(flow: flow, pending_proposal: nil)
              |> offer_run_again(fixed)
              |> push_event("flow_chat:reload_definition", %{definition: flow.definition})
+             |> AgentChat.decided(:accepted)
              |> put_flash(:info, "Proposal applied.")}
 
           {:error, _reason} ->
@@ -339,6 +340,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
              |> Debug.close()
              |> assign(flow: flow, pending_proposal: nil)
              |> push_event("flow_chat:reload_definition", %{definition: flow.definition})
+             |> AgentChat.decided(:rejected)
              |> put_flash(:info, "Proposal rejected.")}
 
           {:error, _reason} ->

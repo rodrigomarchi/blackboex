@@ -9,12 +9,11 @@ defmodule Blackboex.Agent.Answer do
   What cannot be applied changes nothing and comes back as a problem, for the model to know it.
   """
 
-  alias Blackboex.CodeGen.DiffEngine
   alias Blackboex.LLM.Block
+  alias Blackboex.LLM.Edits
   alias Blackboex.LLM.PromptSanitizer
 
   @header ~r/^<<<<[ \t]+(\/\S+|DISPUTE[ \t].+?)[ \t]*$/m
-  @edit ~r/<<<<<<< SEARCH\n(.*?)=======\n(.*?)>>>>>>> REPLACE/s
   @new_file ~r"^/src/([a-z][a-z0-9_]*/)*[a-z][a-z0-9_]*\.ex$"
   @handler "/src/handler.ex"
 
@@ -84,7 +83,7 @@ defmodule Blackboex.Agent.Answer do
     current = Enum.find(answer.files, &(&1.path == path))
 
     result =
-      case Regex.scan(@edit, body, capture: :all_but_first) do
+      case Edits.read(body) do
         [] -> whole(path, current, body)
         edits -> edit(path, current, edits)
       end
@@ -110,16 +109,9 @@ defmodule Blackboex.Agent.Answer do
   defp edit(path, nil, _edits), do: {:error, "There is no file #{path} to change."}
 
   defp edit(path, current, edits) do
-    edits =
-      for [search, replace] <- edits,
-          do: %{search: without_break(search), replace: without_break(replace)}
-
-    with {:error, :search_not_found, search} <-
-           DiffEngine.apply_search_replace(current.content, edits),
-         do: {:error, "#{path} did not change. This SEARCH is not in it:\n#{search}"}
+    with {:error, problem} <- Edits.apply(current.content, edits),
+         do: {:error, "#{path} did not change. #{problem}"}
   end
-
-  defp without_break(text), do: String.trim_trailing(text, "\n")
 
   defp put(files, nil, path, content) do
     file = %{path: path, content: content, file_type: "source"}

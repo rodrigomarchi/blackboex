@@ -65,31 +65,4 @@ defmodule Blackboex.PageAgent.ContentParserTest do
       assert {:ok, "hello\nworld"} = ContentParser.extract_content(input)
     end
   end
-
-  describe "extract_summary/1" do
-    test "extracts line starting with 'Summary:'" do
-      input = """
-      ~~~markdown
-      body
-      ~~~
-
-      Summary: added intro.
-      """
-
-      assert ContentParser.extract_summary(input) == "added intro."
-    end
-
-    test "returns default when no Summary line" do
-      assert ContentParser.extract_summary("~~~markdown\nx\n~~~") ==
-               "Content updated by the agent"
-    end
-
-    test "truncates very long summary to ~200 chars" do
-      huge = String.duplicate("a", 500)
-      input = "~~~markdown\nx\n~~~\n\nSummary: #{huge}"
-
-      result = ContentParser.extract_summary(input)
-      assert String.length(result) <= 205
-    end
-  end
 end

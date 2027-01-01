@@ -217,13 +217,13 @@ defmodule Blackboex.PageAgentIntegrationTest do
       end)
 
       assert {:error, reason} = ChainRunner.run_chain(session(run))
-      assert reason =~ "markdown block"
+      assert reason =~ "no block"
 
       :ok = ChainRunner.handle_chain_failure(session(run), reason)
 
       assert AgentConversations.get_run!(run.id).status == :failed
       assert_receive {:agent_run_failed, %{reason: r}}, 500
-      assert r =~ "markdown block"
+      assert r =~ "no block"
     end
 
     test "late success does not apply content after cancellation", %{user: user, org: org} do

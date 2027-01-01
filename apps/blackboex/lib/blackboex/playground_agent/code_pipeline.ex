@@ -2,12 +2,14 @@ defmodule Blackboex.PlaygroundAgent.CodePipeline do
   @moduledoc """
   Single-file Elixir code pipeline for the Playground AI agent.
 
-  Streams tokens through the given callback and returns the extracted code plus a short summary.
+  Streams tokens through the given callback and returns the whole new code and a summary, or only the
+  answer to a question (`kind: :explain`).
   The code is checked as the Executor does before it runs, and nothing runs here: a script can
   call the outside.
   """
 
   alias Blackboex.Agents.SingleCall
+  alias Blackboex.Agents.TextAnswer
   alias Blackboex.LLM.PromptSanitizer
   alias Blackboex.PlaygroundAgent.CodeParser
   alias Blackboex.PlaygroundAgent.Prompts
@@ -15,7 +17,8 @@ defmodule Blackboex.PlaygroundAgent.CodePipeline do
 
   @type run_type :: :generate | :edit
 
-  @type result :: %{code: String.t(), summary: String.t()}
+  @type result ::
+          %{code: String.t(), summary: String.t()} | %{kind: :explain, summary: String.t()}
 
   @spec run(run_type(), String.t(), String.t() | nil, SingleCall.opts()) ::
           {:ok, result()} | {:error, String.t()}
@@ -23,23 +26,21 @@ defmodule Blackboex.PlaygroundAgent.CodePipeline do
     prompt = Prompts.user_message(run_type, message, code_before, history: opts[:history] || [])
 
     with :ok <- PromptSanitizer.check_size(code_before || "") do
-      SingleCall.run("playground_agent", Prompts.system_prompt(run_type), prompt, opts, &read/1)
+      check = &read(&1, code_before || "")
+      SingleCall.run("playground_agent", Prompts.system_prompt(run_type), prompt, opts, check)
     end
   end
 
-  defp read(answer) do
-    with {:ok, code} <- CodeParser.extract_code(answer),
-         :ok <- Executor.check(code) do
-      {:ok, %{code: code, summary: CodeParser.extract_summary(answer)}}
-    else
-      {:error, :no_block} ->
-        {:error, "There is no Elixir code block. It starts with ```elixir and ends with ```."}
+  defp read(answer, code_before) do
+    answer
+    |> TextAnswer.read(code_before, &CodeParser.extract_code/1)
+    |> TextAnswer.check(&accept/2)
+  end
 
-      {:error, :open_block} ->
-        {:error, "The code block does not end, or its code is not complete."}
-
-      {:error, problem} ->
-        {:error, "The playground does not accept this code: #{problem}"}
+  defp accept(code, summary) do
+    case Executor.check(code) do
+      :ok -> {:ok, %{code: code, summary: summary || "The code is ready."}}
+      {:error, problem} -> {:error, "The playground does not accept this code: #{problem}"}
     end
   end
 end

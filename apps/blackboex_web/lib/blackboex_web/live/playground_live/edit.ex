@@ -16,6 +16,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   import BlackboexWeb.Components.Editor.ExecutionHistory
   import BlackboexWeb.Components.Editor.TerminalOutput
   import BlackboexWeb.Components.Shared.PlaygroundEditorField
+  import BlackboexWeb.Components.Shared.TextDiff
   import BlackboexWeb.Components.Shared.ThingHeader
   import BlackboexWeb.Components.Shared.UnderlineTabs
 
@@ -46,6 +47,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
       playground ->
         active_run_id = AgentChat.follow(socket, :playground, playground.id)
         pending_proposal = AgentChat.pending_review(playground)
+        changes = pending_changes(playground, pending_proposal)
         playground = playground_with_pending_payload(playground, pending_proposal)
         executions = Playgrounds.list_executions(playground.id)
         {selected, selected_id} = select_latest(executions)
@@ -67,7 +69,10 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
            chat_slow_timer: nil,
            current_run_id: active_run_id,
            current_stream: nil,
+           current_stream_mode: nil,
            pending_proposal: pending_proposal,
+           changes: changes,
+           show_changes: true,
            plan_first: false,
            pending_plan: PlanReview.pending(:playground, playground.id),
            llm_configured?: llm_configured?(project.id),
@@ -91,6 +96,18 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   @impl true
   def handle_event("update_code", %{"value" => code}, socket) do
     {:noreply, assign(socket, current_code: code)}
+  end
+
+  @impl true
+  def handle_event("toggle_changes", _params, socket) do
+    # The editor opens again with what was written in it
+    playground = socket.assigns.playground
+    code = socket.assigns[:current_code] || playground.code
+
+    {:noreply,
+     socket
+     |> assign(playground: %{playground | code: code})
+     |> update(:show_changes, &(not &1))}
   end
 
   @impl true
@@ -303,8 +320,10 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
              |> assign(
                playground: playground,
                pending_proposal: nil,
+               changes: nil,
                current_code: playground.code
              )
+             |> AgentChat.decided(:accepted)
              |> push_event("playground_editor:set_value", %{code: playground.code || ""})
              |> put_flash(:info, "Proposal applied.")}
 
@@ -335,8 +354,10 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
              |> assign(
                playground: playground,
                pending_proposal: nil,
+               changes: nil,
                current_code: playground.code
              )
+             |> AgentChat.decided(:rejected)
              |> push_event("playground_editor:set_value", %{code: playground.code || ""})
              |> put_flash(:info, "Proposal rejected.")}
 
@@ -438,6 +459,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
          |> assign(
            playground: %{socket.assigns.playground | code: code},
            pending_proposal: AgentChat.review(proposal),
+           changes: AgentChat.changes(code_before, code),
            current_code: code
          )
          |> put_flash(:info, "Draft saved.")}
@@ -513,9 +535,14 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   end
 
   @impl true
-  def handle_info({:agent_delta, %{kind: :code, delta: delta, run_id: run_id}}, socket) do
+  def handle_info({:agent_delta, %{kind: kind, delta: delta, run_id: run_id}}, socket)
+      when kind in [:code, :explain] do
     if AgentChat.current_run?(socket, run_id) do
-      {:noreply, assign(socket, current_stream: (socket.assigns.current_stream || "") <> delta)}
+      {:noreply,
+       assign(socket,
+         current_stream: (socket.assigns.current_stream || "") <> delta,
+         current_stream_mode: kind
+       )}
     else
       {:noreply, socket}
     end
@@ -547,6 +574,16 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
 
   @impl true
   def handle_info(
+        {:agent_run_completed, %{run_id: run_id, result: %{kind: :explain, summary: answer}}},
+        socket
+      ) do
+    if AgentChat.current_run?(socket, run_id),
+      do: {:noreply, AgentChat.answered(socket, answer, run_id)},
+      else: {:noreply, socket}
+  end
+
+  @impl true
+  def handle_info(
         {:agent_run_completed,
          %{run_id: run_id, result: %{code: code, summary: summary} = result}},
         socket
@@ -566,7 +603,10 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
        socket
        |> assign(
          playground: %{playground | code: code},
+         current_code: code,
          pending_proposal: pending_proposal,
+         changes: pending_changes(playground, pending_proposal),
+         show_changes: true,
          chat_loading: false,
          chat_slow_timer: nil,
          current_run_id: nil,
@@ -669,6 +709,11 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
     }
   end
 
+  defp pending_changes(_playground, nil), do: nil
+
+  defp pending_changes(playground, proposal),
+    do: AgentChat.changes(playground.code, proposal.payload["code"])
+
   defp playground_with_pending_payload(playground, nil), do: playground
 
   defp playground_with_pending_payload(playground, proposal) do
@@ -741,8 +786,16 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
               <.artifact_review_bar
                 proposal={@pending_proposal}
                 label="Playground proposal ready"
+                show_changes={if @changes, do: @show_changes}
+              />
+              <.text_diff
+                :if={@changes && @show_changes}
+                id="playground-changes"
+                lines={@changes}
+                class="min-h-0 flex-1 overflow-y-auto rounded-none border-0"
               />
               <.playground_editor_field
+                :if={!(@changes && @show_changes)}
                 id="playground-code-editor"
                 value={@playground.code || ""}
                 max_height="max-h-full"
@@ -789,6 +842,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
                   input={@chat_input}
                   loading={@chat_loading}
                   current_stream={@current_stream}
+                  current_stream_mode={@current_stream_mode}
                   cancelable={not is_nil(@current_run_id)}
                   plan={@pending_plan}
                   plan_first={@plan_first}

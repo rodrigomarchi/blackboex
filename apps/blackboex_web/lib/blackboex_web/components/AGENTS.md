@@ -1357,7 +1357,7 @@ Attrs (`*` required, `:` slot): `tone` (`success`, `error`, `warning`, `ai`, `de
 Module: `BlackboexWeb.Components.Shared.TextDiff`
 
 The lines that changed in a text. Long parts without changes are folded.
-Attrs (`*` required): `lines*` (`{:eq | :ins | :del, lines}` in order, from `Blackboex.Flows.changes/2`), `class`, `rest`.
+Attrs (`*` required): `lines*` (`{:eq | :ins | :del, lines}` in order, from `Blackboex.Flows.changes/2` or `AgentChat.changes/2`), `wrap` (breaks long lines, for text and not code), `class`, `rest`.
 
 ```heex
 <.text_diff lines={[
@@ -1777,11 +1777,11 @@ The API chat (`ChatPanel` LiveComponent) is NOT routed through this component â€
 | Attr | Type | Default | Description |
 |------|------|---------|-------------|
 | `variant` | `:atom` | required | `:flow`, `:page`, or `:playground` â€” selects title/icon/timeline id/placeholder/empty copy |
-| `messages` | `:list` | required | List of `%{role, content}` maps (role: `"user"`, `"assistant"`, `"system"`) |
+| `messages` | `:list` | required | List of `%{role, content}` maps (role: `"user"`, `"assistant"`, `"system"` for a warning, `"note"` for what the person decided) |
 | `input` | `:string` | `""` | Current input value |
 | `loading` | `:boolean` | `false` | Shows thinking/streaming indicator |
 | `current_stream` | `:string` | `nil` | Streaming tokens in progress |
-| `current_stream_mode` | `:atom` | `nil` | Flow only: `:edit` streams code, `:explain` streams markdown |
+| `current_stream_mode` | `:atom` | `nil` | `:explain` streams markdown, anything else streams code |
 | `doing` | `:string` | `nil` | What the agent does while nothing is written, in place of "Agent thinking..." |
 | `cancelable` | `:boolean` | `false` | Shows the shared cancel button while `loading` when a backend run id exists |
 | `llm_configured?` | `:boolean` | `true` | Shows the `LlmNotConfiguredBanner` when `false` |
@@ -1811,7 +1811,7 @@ Events consumed from parent: `"send_chat"` (form submit, `"message"` field), `"c
 | Component | Module | Required assigns |
 |-----------|--------|-----------------|
 | ChatPanel | `BlackboexWeb.Components.Editor.ChatPanel` | `events`, `streaming_tokens`, `loading`, `run`, `input`, `template_type` |
-| ArtifactReviewBar | `BlackboexWeb.Components.Editor.ArtifactReviewBar` | `proposal` (slot `:actions` for more buttons) |
+| ArtifactReviewBar | `BlackboexWeb.Components.Editor.ArtifactReviewBar` | `proposal`, `show_changes` (not `nil` shows the button that sends `toggle_changes`), slot `:actions` for more buttons |
 | RequestBuilder | `BlackboexWeb.Components.Editor.RequestBuilder` | `method`, `url`, `loading`, `active_tab`, `params`, `headers`, `body_json`, `body_error`, `api_key` |
 | ResponseViewer | `BlackboexWeb.Components.Editor.ResponseViewer` | `response`, `loading`, `error`, `violations`, `response_tab` |
 

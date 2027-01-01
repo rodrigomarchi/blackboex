@@ -215,8 +215,8 @@ it: only the automated tests saw that one so far.
 | 34 | 4 | Code with a name that does not exist was "ready", and the run only said that errors were logged | Nobody compiled it before the run | 3346e033 |
 | 35 | 4 | The AI of a playground did not know the flows, the APIs, the env vars or how the last run ended | It had only the code | 3346e033 |
 | 36 | 4 | The example of **Describe it** spoke of the table Orders, and a playground could not read tables | Found in the code, before any call | d2c4427c |
-| 37 | 4.1 | A request in English had its comments, its texts and its summary in Portuguese | The rule was only about comments, and far from the request. Now it comes right after it, for every agent | COMMIT |
-| 38 | 4.1 | 130 lines for a simple report, full of checks for what never happens | We asked to "handle errors explicitly", did not say what tables return, and had nothing to write cents | COMMIT |
+| 37 | 4.1 | A request in English had its comments, its texts and its summary in Portuguese | The rule was only about comments, and far from the request. Now it comes right after it, for every agent | 385a7a93 |
+| 38 | 4.1 | 130 lines for a simple report, full of checks for what never happens | We asked to "handle errors explicitly", did not say what tables return, and had nothing to write cents | 385a7a93 |
 
 ## Learned
 

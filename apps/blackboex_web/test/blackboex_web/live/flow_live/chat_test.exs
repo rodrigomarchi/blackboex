@@ -132,7 +132,10 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
       html = view |> element(~s(button[phx-click="edit_plan"])) |> render_click()
       assert html =~ "<strong>Up to 500</strong>"
 
-      view |> element(~s(button[phx-click="approve_plan"])) |> render_click()
+      html = view |> element(~s(button[phx-click="approve_plan"])) |> render_click()
+      refute html =~ ~s(data-role="plan-review-card")
+      assert html =~ "Build this plan:"
+      assert html =~ "<strong>Up to 500</strong>"
 
       assert %{status: "approved", markdown_body: "1. **Up to 500**"} =
                Blackboex.Plans.get_plan!(plan.id)

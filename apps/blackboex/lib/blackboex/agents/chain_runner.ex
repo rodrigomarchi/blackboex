@@ -26,7 +26,7 @@ defmodule Blackboex.Agents.ChainRunner do
       run
       |> subject_ref()
       |> AgentConversations.thread_history(limit: 10)
-      |> drop_current_user_message(run.trigger_message)
+      |> drop_current_message()
 
     # A `:plan` run produces a reviewable plan (never touches the artifact); every
     # other run_type implements via the family pipeline.
@@ -57,13 +57,10 @@ defmodule Blackboex.Agents.ChainRunner do
 
   defp request(run), do: run.trigger_message
 
-  # The KickoffWorker already persisted the current user_message; strip it from
-  # history so the LLM doesn't see the same message twice.
-  defp drop_current_user_message([], _message), do: []
-
-  defp drop_current_user_message(history, message) do
+  # The KickoffWorker already wrote what the person says now, and `request/1` says it again
+  defp drop_current_message(history) do
     case List.last(history) do
-      %{role: "user", content: ^message} -> Enum.drop(history, -1)
+      %{role: "user"} -> Enum.drop(history, -1)
       _ -> history
     end
   end

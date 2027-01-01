@@ -26,6 +26,7 @@ There is no project-level plan subject and no project-level agent/orchestrator.
 @spec list_plans_for_conversation(Ecto.UUID.t(), keyword()) :: [Plan.t()]
 @spec get_plan!(Ecto.UUID.t()) :: Plan.t()
 @spec get_draft_plan(atom(), Ecto.UUID.t()) :: Plan.t() | nil  # waits for the person. A new draft replaces it
+@spec approval_message(Plan.t()) :: String.t()  # what the chat keeps when the person approves
 @spec get_active_plan(subject()) :: Plan.t() | nil
 @spec get_active_plan_for_conversation(Ecto.UUID.t()) :: Plan.t() | nil
 @spec list_tasks(Plan.t()) :: [PlanTask.t()]

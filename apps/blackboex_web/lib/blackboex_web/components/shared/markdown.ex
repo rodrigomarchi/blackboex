@@ -10,7 +10,7 @@ defmodule BlackboexWeb.Components.Shared.Markdown do
 
   @options [
     extension: [table: true, strikethrough: true, autolink: true, tasklist: true, footnotes: true],
-    render: [unsafe: false],
+    render: [unsafe: false, escape: true],
     syntax_highlight: [engine: :lumis, opts: [formatter: {:html_inline, theme: "github_dark"}]]
   ]
 

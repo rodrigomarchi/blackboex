@@ -28,6 +28,10 @@ defmodule BlackboexWeb.Components.Shared.MarkdownTest do
     assert html =~ ~r/<span style="color: #[0-9a-f]{6};">/
   end
 
+  test "shows HTML as text" do
+    assert html("wrap it in a <div>") =~ "wrap it in a &lt;div&gt;"
+  end
+
   test "never lets the content run code" do
     refute html("```nosuchlang\n<script>\n```") =~ "<script>"
     refute html("<script>alert(1)</script>") =~ "<script>"

@@ -52,11 +52,7 @@ defmodule BlackboexWeb.Components.Editor.Chat.ChatMessage do
             />
           </span>
         </div>
-        <%= if @event.role == "assistant" do %>
-          <.markdown content={@event.content} />
-        <% else %>
-          <p class="whitespace-pre-wrap text-xs leading-relaxed">{@event.content || ""}</p>
-        <% end %>
+        <.markdown content={@event.content} breaks={@event.role == "user"} />
       </div>
     </div>
     """

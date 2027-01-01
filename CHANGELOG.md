@@ -108,7 +108,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 - A plan of the AI says what the result will do in plain words, and what the request did not say. You can change its
-  text before you approve it, and the AI follows your text. The AI that plans knows the tables of the project
+  text before you approve it, the AI follows your text, and the chat keeps it. The AI that plans knows the tables of the project
 - The AI that builds a flow runs it with examples of the request before you see it, and corrects what is wrong.
   It says what it decided when the request did not. Nothing outside is called
 - The AI that builds an API first writes examples from the request, and the code must pass them. Before, it wrote the
@@ -133,6 +133,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- Messages, pages and answers that talk about HTML, such as `<div>`, show it as text. Before, it disappeared
 - A long plan of the AI can be read and approved. Before, its buttons were out of the screen. It is also still there
   after the page is opened again
 - **See changes**, in a flow, also says what the AI did and decided. Before, only the chat did, and the panel closes it

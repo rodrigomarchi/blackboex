@@ -32,6 +32,7 @@ defmodule Blackboex.Agents.KickoffWorker do
   alias Blackboex.Agents.Engine
   alias Blackboex.Agents.Session
   alias Blackboex.Agents.Topics
+  alias Blackboex.Plans
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: args}) when args == %{}, do: Engine.end_interrupted_runs()
@@ -75,7 +76,7 @@ defmodule Blackboex.Agents.KickoffWorker do
            AgentConversations.append_event(run, %{
              event_type: :user_message,
              role: :user,
-             content: params.trigger_message
+             content: said(params)
            }) do
       Topics.broadcast(run, {
         :agent_run_started,
@@ -100,6 +101,12 @@ defmodule Blackboex.Agents.KickoffWorker do
         {:error, reason}
     end
   end
+
+  # To approve a plan is also a message. The request is already in the chat, from the run that planned
+  defp said(%{input: %{"approved_plan_id" => id}}) when is_binary(id),
+    do: id |> Plans.get_plan!() |> Plans.approval_message()
+
+  defp said(params), do: params.trigger_message
 
   defp create_run(conversation, subject, params) do
     AgentConversations.create_run(%{

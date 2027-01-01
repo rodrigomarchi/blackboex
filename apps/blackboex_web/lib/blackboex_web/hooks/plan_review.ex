@@ -8,7 +8,7 @@ defmodule BlackboexWeb.Hooks.PlanReview do
   The LiveView has the assigns `:pending_plan` (from `pending/2`), `:plan_first` and `:chat_loading`.
   """
 
-  import Phoenix.Component, only: [assign: 2]
+  import Phoenix.Component, only: [assign: 2, update: 3]
   import Phoenix.LiveView, only: [attach_hook: 4, put_flash: 3]
 
   alias Blackboex.Agents.Engine
@@ -86,13 +86,22 @@ defmodule BlackboexWeb.Hooks.PlanReview do
     scope = scope(socket.assigns)
 
     case Engine.approve_and_execute(plan, scope, scope.user, markdown_body: markdown) do
-      {:ok, _approved, _job} ->
-        assign(socket, pending_plan: nil, plan_first: false, chat_loading: true)
+      {:ok, approved, _job} ->
+        socket
+        |> assign(pending_plan: nil, plan_first: false, chat_loading: true)
+        |> say(Plans.approval_message(approved))
 
       {:error, reason} ->
         Logger.warning("approve_and_execute failed: #{inspect(reason)}")
         put_flash(socket, :error, "Could not start the build. Try again.")
     end
+  end
+
+  # The same message that the run saves in the conversation
+  defp say(socket, text) do
+    message = %{type: :message, role: "user", content: text, timestamp: DateTime.utc_now()}
+    key = if Map.has_key?(socket.assigns, :agent_events), do: :agent_events, else: :chat_messages
+    update(socket, key, &(&1 ++ [message]))
   end
 
   # The API editor finds the organization by itself on the routes without a project

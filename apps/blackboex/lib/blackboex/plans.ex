@@ -20,6 +20,10 @@ defmodule Blackboex.Plans do
   defdelegate get_plan!(id), to: Plans
   defdelegate get_draft_plan(subject_type, subject_id), to: Plans
 
+  @doc "What the person says in the chat when they approve a plan."
+  @spec approval_message(Blackboex.Plans.Plan.t()) :: String.t()
+  def approval_message(plan), do: "Build this plan:\n\n#{plan.markdown_body}"
+
   # ── Plan transitions ──────────────────────────────────────────
 
   defdelegate create_draft_plan(subject, user, attrs), to: Plans

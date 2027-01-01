@@ -11,7 +11,7 @@ session+kickoff+chain+stream). Persists exclusively through
 |--------|------|
 | `Agents.Adapter` | Behaviour. The ONLY per-family seam. |
 | `Agents.Engine` | Public entry every family facade delegates to: validate → authorize → enqueue. `cancel/1` cancels a run and stops its work. `end_interrupted_runs/0` ends the runs whose session died. |
-| `Agents.KickoffWorker` | Single Oban worker (queue `:agents`, one run at a time per subject): get-or-create conversation, create run, seq-0 `user_message`, `:agent_run_started`, start Session. With no args, each minute, it calls `Engine.end_interrupted_runs/0`. |
+| `Agents.KickoffWorker` | Single Oban worker (queue `:agents`, one run at a time per subject): get-or-create conversation, create run, seq-0 `user_message` (the approved plan, when there is one), `:agent_run_started`, start Session. With no args, each minute, it calls `Engine.end_interrupted_runs/0`. |
 | `Agents.Session` | Generic GenServer (timeout/kill_task/async_nolink, `keep_partial/2`), keyed by `run_id` under `Agents.SessionRegistry`/`Agents.SessionSupervisor`. Timeout = `adapter.timeout_ms()`. `stop/1` ends the work of a canceled run. |
 | `Agents.ChainRunner` | Runs `adapter.run_pipeline`, then `adapter.apply_result`; persists completion/failure + stats; broadcasts terminals. `handle_partial/3` ends a run that failed with what it had. |
 | `Agents.StreamManager` | Generic token buffering → `:agent_delta`; fence parsing delegated to `adapter.parse_stream_chunk/2`. `reset/1` clears the text before a correction. |

@@ -232,6 +232,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
 
       html = render_click(lv, "approve_plan")
       refute html =~ ~s(data-role="plan-review-card")
+      assert html =~ "Build this plan:"
 
       assert Plans.get_plan!(plan.id).status == "approved"
       assert_enqueued(worker: KickoffWorker, args: %{"subject_id" => api.id})

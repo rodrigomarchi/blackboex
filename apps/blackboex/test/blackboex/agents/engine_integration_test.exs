@@ -251,6 +251,17 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
     assert %{success: 1} = Oban.drain_queue(queue: :agents)
     assert_receive {:prompt, prompt}, 2_000
     assert prompt =~ plan.markdown_body
+
+    # The chat and the next requests know what was approved
+    subject = %{
+      type: :playground,
+      id: pg.id,
+      organization_id: pg.organization_id,
+      project_id: pg.project_id
+    }
+
+    assert [%{role: "user", content: said}] = AgentConversations.thread_history(subject)
+    assert said == Plans.approval_message(approved)
   end
 
   test "approve_and_execute is atomic — a conflicting enqueue rolls back the approval",

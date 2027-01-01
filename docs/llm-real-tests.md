@@ -120,10 +120,10 @@ The search by meaning waits for a provider that has it.
 
 ## 8. Tests of quality
 
-- [ ] 8.1 Three cases for the flow of front 5, with **An AI confirms**. One must fail
-- [ ] 8.2 **Make a test** from a run in **History**
-- [ ] 8.3 Change the instructions and run again. **Better** and **Worse** are right
-- [ ] 8.4 Nothing outside is really called, and the cost is in the run
+- [x] 8.1 Three cases for the flow of front 5, with **An AI confirms**. One must fail
+- [x] 8.2 **Make a test** from a run in **History**
+- [x] 8.3 Change the instructions and run again. **Better** and **Worse** are right
+- [x] 8.4 Nothing outside is really called, and the cost is in the run
 
 ## 9. Spending, limits and failures
 
@@ -207,6 +207,11 @@ One line for each case. Tokens are input / output.
 | 7.3 | flash | Good. It searches in three ways and says that no document has it | | 6,488 / 318 | $0.0005 | 4 s | |
 | 7.5 | flash | Good. It finds the page some seconds after it is added. Then the price changes in the page, and the answer changes, with the old price still in the conversation | | 8,473 / 606 | $0.0007 | 4 s | |
 | 7.6 | flash | Good. It says that an API cannot, and offers a flow or a table. One sentence let the person think that an API calls a flow | | 8,638 / 447 | $0.0015 | 2 s | 65 |
+| 8.2 | | Good. The input and the refusal of the person are already in the case | | | | | |
+| 8.1, 8.4 | flash | Good. 2 of 3, and the one that had to fail failed. Nobody got an approval to decide, and the run says $0.0017. The replies still say that the team is looking at it | | 5,679 / 1,950 | $0.0017 | 4 s | 66, 67, 68, 69 |
+| 8.3 | flash | Good. New instructions: one case **Better**, one **Worse**, and nothing invented | | 6,687 / 2,106 | $0.0017 | 4 s | 69 |
+| 8.1 again | flash | Good. After problem 69: 3 calls of the flow for 3 cases, and the same quality | | 4,718 / 575 | $0.0011 | 1 s | |
+| Plan | flash | Good. A plan is an object too, so it was asked once after problem 69. It is clear for a person who does not program | | 3,278 / 360 | $0.0007 | 2 s | |
 
 In 2.7 a person stopped the run, so there is nothing to accept. A partial result comes when a limit or the provider stops
 it: only the automated tests saw that one so far.
@@ -280,6 +285,10 @@ it: only the automated tests saw that one so far.
 | 63 | 7.1 | **By words and meaning** could be chosen, and nothing happened | The project has no provider with it. Now the choice is off, and the hint says that the providers of the project do not have it | f8896b3d |
 | 64 | 7.4 | The first searches were in the language of the person, and not in the one of the documents | The collection knows its language, and the model did not | f8896b3d |
 | 65 | 7.6 | "The API can receive the rule from the flow" | The prompt did not say who calls who | f8896b3d |
+| 66 | 8.1 | The reply of **Support Assistant** said that the team is looking at the case, and where the invoices are | The rule of problem 56 is general. The template now says what the AI does not know, and to ask for what is missing | COMMIT |
+| 67 | 8.1 | The check was in English, and its reason in Spanish | The model followed the language of the answer | COMMIT |
+| 68 | 8.1 | The answer was JSON, with `\n` in the text | An object inside another was never shown as lines | COMMIT |
+| 69 | 8.1 | An answer with fields needed a second call in half of the cases | DeepSeek does not have to call a tool while it thinks, and our prompt asked for a plain text. Objects now go without the thinking, and the prompt asks only for the fields | COMMIT |
 
 ## Learned
 
@@ -315,3 +324,8 @@ it: only the automated tests saw that one so far.
 - The chats and the form cost $0.009, in 34 calls.
 - **What the project already knows about its data belongs in the description of the tool**: the language, the order, what a filter does.
 - The documents cost $0.0032, in 13 calls.
+- **Say what the model does not know, and what to do then.** "You do not know it: ask" worked where "never invent" did not.
+- **The tests of quality find what we stopped seeing.** The first real run showed a problem that we thought was closed.
+- **Compare the number of calls with the number of cases.** The answers were right, so only the count showed the second calls.
+- **A prompt that asks for a text and for fields gets the text half of the times.** Ask for one form, and read what the provider says about tools and thinking.
+- The tests of quality cost $0.0068, in 31 calls.

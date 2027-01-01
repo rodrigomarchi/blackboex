@@ -97,7 +97,8 @@ defmodule Blackboex.LLM.ProvidersTest do
           {:openrouter, "anthropic/claude-opus-5.5",
            [openrouter_structured_output_mode: :json_schema]},
           {:openrouter, "openai/gpt-new", []},
-          {:openai, "gpt-new", []}
+          {:openai, "gpt-new", []},
+          {:deepseek, "deepseek-v4-flash", [thinking: %{type: "disabled"}]}
         ],
         do: assert(Providers.object_options(provider, model) == options)
   end

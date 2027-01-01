@@ -155,6 +155,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The AI finds what is in a table also when the person writes in another language
 - The AI knows the language of the documents, so it finds them at the first search
 - A collection says when no provider of the project has the search by meaning
+- Data shows an object inside another as lines, and not as JSON
+- In a test of quality, the reason of the AI is in the language of the check
+- An AI step with fields answers with one call in DeepSeek, and not two
 - The starters of the chats only suggest what they can answer, and say what they create
 - Long texts in the history of a flow are no longer cut, and a text shows as a text
 - A name with a hyphen between spaces no longer gives an address with three hyphens

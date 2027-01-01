@@ -67,7 +67,8 @@ defmodule Blackboex.Samples.FlowTemplates.SupportAssistant do
         and say if it is urgent.
 
         Write a short and kind reply in the language of the customer. Do not promise a date or \
-        a refund.
+        a refund. Do not say what the team did or is doing, or how the shop works: you do not \
+        know it. When something is missing, ask for it.
         """,
         "answer_format" => "fields",
         "answer_fields" => [

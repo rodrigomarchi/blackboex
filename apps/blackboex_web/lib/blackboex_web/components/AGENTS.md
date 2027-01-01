@@ -1008,7 +1008,7 @@ Attrs (`*` required, `:` slot): `items*` (`:type`, `:id`, `:name`, `:description
 
 Module: `BlackboexWeb.Components.Shared.DataView`
 
-Data for people to read: one line for each field. Lists and nested objects show as JSON.
+Data for people to read: one line for each field. An object inside another shows as lines too. Lists and deeper objects show as JSON.
 Attrs (`*` required, `:` slot): `data*`, `class`.
 
 ```heex

@@ -1,7 +1,7 @@
 defmodule BlackboexWeb.Components.Shared.DataView do
   @moduledoc """
-  Data for people to read: one line for each field of an object. A list or a nested object
-  shows as JSON inside its line, and a file as something to open.
+  Data for people to read: one line for each field of an object, and of an object inside it. A list
+  or what is deeper shows as JSON inside its line, and a file as something to open.
   """
   use BlackboexWeb.Component
 
@@ -28,7 +28,10 @@ defmodule BlackboexWeb.Components.Shared.DataView do
         class="grid gap-x-4 gap-y-0.5 px-3 py-2 sm:grid-cols-[10rem_1fr]"
       >
         <dt class="truncate text-muted-foreground" title={name}>{label(name)}</dt>
-        <dd class="min-w-0"><.value value={value} file_path={@file_path} /></dd>
+        <dd class="min-w-0">
+          <.fields :if={object?(value)} data={value} file_path={@file_path} />
+          <.value :if={!object?(value)} value={value} file_path={@file_path} />
+        </dd>
       </div>
     </dl>
     """
@@ -43,6 +46,23 @@ defmodule BlackboexWeb.Components.Shared.DataView do
     </div>
     """
   end
+
+  attr :data, :map, required: true
+  attr :file_path, :any, required: true
+
+  defp fields(assigns) do
+    ~H"""
+    <dl class="space-y-2">
+      <div :for={{name, value} <- Enum.sort(@data)}>
+        <dt class="truncate text-xs text-muted-foreground" title={name}>{label(name)}</dt>
+        <dd class="min-w-0"><.value value={value} file_path={@file_path} /></dd>
+      </div>
+    </dl>
+    """
+  end
+
+  defp object?(%{"file_id" => _id}), do: false
+  defp object?(value), do: is_map(value) and value != %{}
 
   attr :value, :any, required: true
   attr :file_path, :any, required: true

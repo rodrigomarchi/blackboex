@@ -322,9 +322,14 @@ defmodule Blackboex.LLM.Providers do
   ReqLLM can ask for it with a tool that the model must call, and the newest Claude models refuse
   that (HTTP 400). So Claude always gets the schema as the format of its answer. In Azure, ReqLLM
   has no such option.
+
+  DeepSeek only obeys that tool when it does not think first: while it thinks it can write a text in
+  its place, and its documentation says that it will refuse.
   """
   @spec object_options(atom(), String.t()) :: keyword()
   def object_options(:anthropic, _model), do: [anthropic_structured_output_mode: :json_schema]
+
+  def object_options(:deepseek, _model), do: [thinking: %{type: "disabled"}]
 
   def object_options(provider, model)
       when provider in [:amazon_bedrock, :google_vertex, :openrouter] do

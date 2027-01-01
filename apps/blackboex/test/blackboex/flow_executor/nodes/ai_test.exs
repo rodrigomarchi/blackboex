@@ -180,7 +180,10 @@ defmodule Blackboex.FlowExecutor.Nodes.AiTest do
 
       # The first answer is not valid, so the model hears why
       assert {:ok, %{output: %{"kind" => "refund"}, execution_id: id}} = run(ctx, data)
-      assert_received {:object, _messages, %{"required" => ["kind"]}}
+      assert_received {:object, [system | _user], %{"required" => ["kind"]}}
+      # To ask for a text here made the model write one, and not the fields
+      assert hd(system.content).text =~ "only in the fields"
+      refute hd(system.content).text =~ "Write plain text"
       assert_received {:object, messages, _schema}
       assert [%{text: correction}] = List.last(messages).content
       assert correction =~ "This answer is not right"

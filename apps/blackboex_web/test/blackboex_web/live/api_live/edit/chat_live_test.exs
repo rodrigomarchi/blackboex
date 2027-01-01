@@ -249,6 +249,18 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
       end
     end
 
+    test "an API whose run was cancelled is free, also after a reload", ctx do
+      %{conn: conn, api: api, user: user} = ctx
+      {:ok, _api} = Apis.update_api(api, %{generation_status: "generating"})
+      running_agent_run(api, user)
+      {:ok, lv, html} = live(conn, api_editor(api, "chat"))
+      assert html =~ "AI is working"
+
+      refute render_click(lv, "cancel_pipeline") =~ "AI is working"
+      {:ok, _lv, html} = live(conn, api_editor(api, "chat"))
+      refute html =~ "AI is working"
+    end
+
     test "late file events after cancel are ignored", %{
       conn: conn,
       api: api,

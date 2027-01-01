@@ -87,6 +87,8 @@ defmodule Blackboex.Agents.Engine do
   def cancel(%AgentRun{} = run) do
     with {:ok, canceled} <- AgentConversations.cancel_run(run) do
       Session.stop(run.id)
+      {:ok, adapter} = leaf_adapter(run.subject_type)
+      ChainRunner.handle_cancel(adapter, canceled)
       {:ok, canceled}
     end
   end

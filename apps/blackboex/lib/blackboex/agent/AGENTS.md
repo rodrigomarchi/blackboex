@@ -57,6 +57,7 @@ The API-specific behaviour for the generic runtime (see `lib/blackboex/agents/`)
   when the user accepts the proposal from the main editor shell. Returns a plain map
   (`status`/`code`/`test_code` + `proposal_id`) that the generic `ChainRunner` merges
   into the run `output`, completion columns, and the `:agent_run_completed` broadcast.
+- `on_cancel/1` — clears `Api.generation_status`, so the API is not busy after a person cancels.
 - `on_failure/2` — flips `Api.generation_status` to `"failed"` and writes `generation_error`.
 
 ### PipelineBridge (`adapters/api/pipeline_bridge.ex`)

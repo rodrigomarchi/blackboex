@@ -20,7 +20,7 @@ defmodule Blackboex.Agents.Adapters.Api do
   API no longer exposes separate generation/edit execution branches. Every
   direct run is an `:edit` change run: it reads the current files, plans the
   target multi-file artifact, and emits a reviewable proposal. Failure flips
-  `Api.generation_status` through the optional `on_failure/2` callback.
+  `Api.generation_status` through the optional `on_failure/2` and `on_cancel/1` callbacks.
   """
 
   @behaviour Blackboex.Agents.Adapter
@@ -196,6 +196,15 @@ defmodule Blackboex.Agents.Adapters.Api do
     api_id
     |> Apis.get_source_for_compilation()
     |> Enum.map_join("\n\n", fn file -> "# #{file.path}\n#{file.content}" end)
+  end
+
+  # As it was before the run: whoever opens the API again must not find it busy
+  @impl true
+  def on_cancel(%AgentRun{} = run) do
+    with %Api{} = api <- load_subject(run),
+         do: Apis.update_api(api, %{generation_status: nil, generation_error: nil})
+
+    :ok
   end
 
   @impl true

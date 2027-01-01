@@ -76,7 +76,7 @@ Required: `subject_type/0`, `timeout_ms/0`, `authorize/3`, `load_subject/1`,
 `build_run_args/3` (run_type + variant `input`), `run_pipeline/3` (reuses the
 existing per-family pipeline; gets a `token_sink`), `apply_result/2` (persists the
 artifact). Optional: `initial_stream_state/0`, `parse_stream_chunk/2`,
-`flush_stream/1` (stateful fence parsing), `on_failure/2` (terminal-failure side
+`flush_stream/1` (stateful fence parsing), `on_cancel/1` (after a person cancels), `on_failure/2` (terminal-failure side
 effect), `supports_planning?/0` + `plan_pipeline/3` (the planning seam — see
 "Planning mode" below; all four leaf adapters implement them via
 `Agents.PlanGenerator`).

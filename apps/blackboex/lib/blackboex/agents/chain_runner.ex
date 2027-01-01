@@ -251,6 +251,16 @@ defmodule Blackboex.Agents.ChainRunner do
     :ok
   end
 
+  @doc "What the family does after a person cancels a run. Most do nothing."
+  @spec handle_cancel(module(), AgentRun.t()) :: :ok
+  def handle_cancel(adapter, run) do
+    if Code.ensure_loaded?(adapter) and function_exported?(adapter, :on_cancel, 1) do
+      adapter.on_cancel(run)
+    end
+
+    :ok
+  end
+
   @spec handle_circuit_open(Session.t()) :: :ok
   def handle_circuit_open(%Session{} = state) do
     handle_chain_failure(state, :llm_circuit_open)

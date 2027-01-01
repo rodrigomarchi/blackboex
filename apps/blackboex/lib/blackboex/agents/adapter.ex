@@ -69,6 +69,9 @@ defmodule Blackboex.Agents.Adapter do
   # state simply don't implement it.
   @callback on_failure(run(), reason :: String.t()) :: :ok
 
+  # Optional side effect when a person cancels the run: nothing failed, and nothing works.
+  @callback on_cancel(run()) :: :ok
+
   # ── Optional planning seam ───────────────────────────────────────────────
   #
   # A family opts into "plan before implement" by exporting `plan_pipeline/3`
@@ -88,6 +91,7 @@ defmodule Blackboex.Agents.Adapter do
     parse_stream_chunk: 2,
     flush_stream: 1,
     on_failure: 2,
+    on_cancel: 1,
     supports_planning?: 0,
     plan_pipeline: 3
   ]

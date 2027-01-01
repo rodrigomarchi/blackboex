@@ -900,6 +900,8 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     socket
     |> forget_unwritten_files()
     |> assign(
+      api: Apis.get_api(socket.assigns.org.id, socket.assigns.api.id) || socket.assigns.api,
+      generation_status: nil,
       agent_events: events ++ [H.canceled(DateTime.utc_now(), length(events))],
       pipeline_status: nil,
       chat_loading: false,

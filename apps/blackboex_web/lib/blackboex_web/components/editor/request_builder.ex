@@ -173,7 +173,7 @@ defmodule BlackboexWeb.Components.Editor.RequestBuilder do
         name="test_api_key"
         value={@api_key}
         phx-change="update_test_api_key"
-        placeholder="Enter API key"
+        placeholder="Optional here: paste a key to test it"
         class="rounded-md px-2 py-1 text-xs font-mono"
       />
       <p class="text-muted-caption">

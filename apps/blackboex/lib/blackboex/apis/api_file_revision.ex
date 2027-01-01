@@ -46,7 +46,6 @@ defmodule Blackboex.Apis.ApiFileRevision do
     )
     |> validate_required([:api_file_id, :source, :revision_number])
     |> validate_inclusion(:source, @valid_sources)
-    |> validate_length(:message, max: 500)
     |> unique_constraint([:api_file_id, :revision_number])
     |> foreign_key_constraint(:created_by_id)
   end

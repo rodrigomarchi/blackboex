@@ -5,7 +5,8 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouter do
   Pipeline: resolve → draft access → rate_limit → auth → key_rate_limit → execute → log
 
   Compiled APIs that are not published need no API key, but answer only to users with access
-  to the project (`DraftAccess`). For everyone else they do not exist.
+  to the project (`DraftAccess`). For everyone else they do not exist. The tab Run of the editor also
+  calls the published ones without a key.
   """
 
   @behaviour Plug
@@ -93,13 +94,15 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouter do
     end
   end
 
-  defp maybe_authenticate(conn, api, metadata) do
-    if api.status == "published" do
-      ApiAuth.authenticate(conn, api, metadata)
-    else
-      {:ok, conn}
+  # A key is shown only once, so who works on the API does not need one to try it. One that is sent
+  # is checked
+  defp maybe_authenticate(conn, %{status: "published"} = api, metadata) do
+    with {:error, :missing_key} = refused <- ApiAuth.authenticate(conn, api, metadata) do
+      if DraftAccess.from_editor?(conn, api), do: {:ok, conn}, else: refused
     end
   end
+
+  defp maybe_authenticate(conn, _api, _metadata), do: {:ok, conn}
 
   defp send_auth_error(conn, :missing_key) do
     send_json(conn, 401, %{

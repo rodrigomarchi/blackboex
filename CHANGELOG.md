@@ -136,6 +136,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- Accepting a change that the AI explains with a long text no longer closes the editor of an API. The version keeps
+  what you asked, whole
+- The tab **Run** of a published API works without pasting its key
 - The examples of the next changes of an API go to the same file of tests, and not to a new one each time
 - The AI reads a plan that you approved whole when you ask for something else after it
 - The AI reads the last messages of a conversation. In a long one it read only the first ones

@@ -179,6 +179,40 @@ defmodule Blackboex.ArtifactProposalsTest do
       assert user_id == ctx.user.id
     end
 
+    test "the version of an API keeps what was asked, whole", ctx do
+      api = api_fixture(%{user: ctx.user, org: ctx.org, project: ctx.project})
+
+      file = %{
+        "path" => "/src/handler.ex",
+        "content" => "def handle(_), do: %{}",
+        "file_type" => "source"
+      }
+
+      request = String.duplicate("Round the price. ", 100)
+
+      run =
+        agent_run_fixture(%{
+          subject_type: :api,
+          api: api,
+          user: ctx.user,
+          run_type: :edit,
+          trigger_message: request
+        })
+
+      {:ok, %{id: id}} =
+        ArtifactProposals.create_proposal(api, %{
+          run_id: run.id,
+          created_by_id: ctx.user.id,
+          summary: String.duplicate("Done. ", 200),
+          payload: %{"files" => [file]}
+        })
+
+      assert {:ok, %{version: version}} =
+               ArtifactProposals.accept_proposal(ctx.org.id, id, %{user_id: ctx.user.id})
+
+      assert version.prompt == request
+    end
+
     test "accepting a draft API proposal compiles and registers the runtime", ctx do
       api = api_fixture(%{user: ctx.user, org: ctx.org, project: ctx.project, status: "draft"})
 

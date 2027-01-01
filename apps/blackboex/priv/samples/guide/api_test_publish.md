@@ -1,5 +1,7 @@
 An API that compiles can already be called by the project, to test it. Publishing opens it to other systems.
 
+The tab **Run** never needs a key, also after you publish. Paste one in **Auth** to test the key itself.
+
 ## Publish
 
 In the tab **Publish** of the API, choose **Publish API**. The first time, Blackboex creates a key for it and shows it once. Copy it.

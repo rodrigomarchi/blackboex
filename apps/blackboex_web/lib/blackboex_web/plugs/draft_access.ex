@@ -1,6 +1,7 @@
 defmodule BlackboexWeb.Plugs.DraftAccess do
   @moduledoc """
-  Decides who can call an API that is not published: only users with access to its project.
+  Decides who can call an API that is not published: only users with access to its project. From the editor
+  they can also call the published ones without a key (`from_editor?/2`).
 
   Called inline from DynamicApiRouter, not as a Plug. The user comes from the session of the
   browser, or from `preview/2` when the editor makes the call.
@@ -29,8 +30,15 @@ defmodule BlackboexWeb.Plugs.DraftAccess do
   @spec allowed?(Plug.Conn.t(), Api.t()) :: boolean()
   def allowed?(_conn, %Api{status: "published"}), do: true
 
-  def allowed?(conn, %Api{} = api) do
-    with %User{} = user <- user(conn),
+  def allowed?(conn, %Api{} = api), do: conn |> user() |> can_enter?(api)
+
+  @doc "If the call comes from the editor (`preview/2`), from a user with access to the project."
+  @spec from_editor?(Plug.Conn.t(), Api.t()) :: boolean()
+  def from_editor?(%Plug.Conn{private: %{@preview_user => user}}, api), do: can_enter?(user, api)
+  def from_editor?(_conn, _api), do: false
+
+  defp can_enter?(user, api) do
+    with %User{} <- user,
          %Project{} = project <- Projects.get_project(api.organization_id, api.project_id) do
       Projects.can_enter?(user, project)
     else

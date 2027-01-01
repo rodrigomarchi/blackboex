@@ -8,6 +8,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
   alias Blackboex.Apis.Registry
   alias Blackboex.ArtifactProposals
   alias Blackboex.CodeGen.Compiler
+  alias BlackboexWeb.Plugs.DraftAccess
 
   # An API that is not published answers only to who has access to its project
   setup %{conn: conn} do
@@ -494,6 +495,32 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       response = json_response(conn, 401)
       assert response["error"] == "API key required"
       assert response["hint"] =~ "Authorization"
+    end
+
+    test "the editor calls it without a key, only for who can enter the project", ctx do
+      %{org: org, user: user} = ctx
+      create_published_api(org, user)
+
+      call = fn who ->
+        build_conn(:get, "/api/testorg/default/published-api") |> DraftAccess.preview(who)
+      end
+
+      assert user |> call.() |> json_response(200)
+
+      member = user_fixture()
+      org_member_fixture(%{org: org, user: member, role: :member})
+      assert member |> call.() |> json_response(401)
+    end
+
+    test "a wrong key is refused in the editor too", %{org: org, user: user} do
+      create_published_api(org, user)
+
+      conn =
+        build_conn(:get, "/api/testorg/default/published-api")
+        |> put_req_header("x-api-key", "wrong")
+        |> DraftAccess.preview(user)
+
+      assert json_response(conn, 401)["error"] == "Invalid API key"
     end
 
     test "returns 401 with invalid message for wrong API key", %{

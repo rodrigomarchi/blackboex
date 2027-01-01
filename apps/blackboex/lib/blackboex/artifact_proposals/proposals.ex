@@ -187,7 +187,7 @@ defmodule Blackboex.ArtifactProposals.Proposals do
          {:ok, saved} <-
            Apis.save_code(api, payload_value(proposal, "files") || [],
              source: "chat_edit",
-             message: proposal.summary,
+             message: requested(proposal),
              user_id: resolved_by_id(proposal, opts),
              attrs: api_attrs(proposal),
              report: proposal.validation_metadata
@@ -250,6 +250,16 @@ defmodule Blackboex.ArtifactProposals.Proposals do
           {:error, reason} ->
             {:error, reason}
         end
+    end
+  end
+
+  # What the person asked says more in a list of versions than what the AI answered
+  defp requested(%ArtifactProposal{run_id: nil, summary: summary}), do: summary
+
+  defp requested(%ArtifactProposal{run_id: run_id, summary: summary}) do
+    case AgentConversations.get_run(run_id) do
+      %AgentRun{trigger_message: <<_, _::binary>> = message} -> message
+      _none -> summary
     end
   end
 

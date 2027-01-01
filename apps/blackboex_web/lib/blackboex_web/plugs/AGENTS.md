@@ -249,6 +249,7 @@ Applied to `compiled` and non-published APIs — IP only, no API-key or global l
 **Purpose:** Only users with access to the project can call an API that is not published. Called inline by `DynamicApiRouter`.
 
 - `allowed?/2` — `true` for published APIs; otherwise the user must be logged in and have access to the project (`Projects.enter/2`).
+- `from_editor?/2` — `true` when the call comes from `preview/2`, by a user with access to the project. `DynamicApiRouter` then needs no key for a published API. A key that is sent is still checked.
 - `preview/2` — calls the endpoint in the same process, on behalf of a user. The Run tab uses it. The user goes in `conn.private`, which no request from the network can fill.
 
 ---

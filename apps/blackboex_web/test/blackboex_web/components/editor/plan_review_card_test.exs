@@ -25,7 +25,7 @@ defmodule BlackboexWeb.Components.Editor.PlanReviewCardTest do
       refute html =~ "<textarea"
 
       area = html |> LazyHTML.from_fragment() |> LazyHTML.query(~s([data-role="plan-text"]))
-      assert area |> LazyHTML.attribute("class") |> hd() =~ "overflow-y-auto"
+      assert area |> LazyHTML.attribute("class") |> hd() =~ "min-h-0 overflow-y-auto"
       assert area |> LazyHTML.query("button") |> Enum.empty?()
 
       for event <- ~w(edit_plan approve_plan discard_plan),

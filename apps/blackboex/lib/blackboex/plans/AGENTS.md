@@ -35,7 +35,7 @@ There is no project-level plan subject and no project-level agent/orchestrator.
 @spec create_draft_plan(subject(), User.t() | nil, map()) ::
         {:ok, Plan.t()} | {:error, plan_error()}
 @spec attach_run(Plan.t(), Ecto.UUID.t()) :: {:ok, Plan.t()} | {:error, Ecto.Changeset.t()}
-@spec discard_plan(Ecto.UUID.t()) :: :ok
+@spec discard_plan(Ecto.UUID.t()) :: :ok  # the conversation keeps that it was discarded
 @spec approve_plan(Plan.t(), map(), %{markdown_body: String.t()}) ::
         {:ok, Plan.t()} | {:error, plan_error()}
 @spec mark_plan_running(Plan.t()) :: {:ok, Plan.t()} | {:error, plan_error()}

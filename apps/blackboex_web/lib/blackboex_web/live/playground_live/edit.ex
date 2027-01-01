@@ -847,7 +847,13 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
             <%!-- Output / Chat tabs --%>
             <div
               id="output-pane"
-              class="shrink-0 overflow-hidden flex flex-col h-[var(--playground-output-pane-height,320px)]"
+              class={[
+                "shrink-0 overflow-hidden flex flex-col",
+                if(@pending_plan && @active_bottom_tab == "chat",
+                  do: "h-[max(var(--playground-output-pane-height,320px),65vh)]",
+                  else: "h-[var(--playground-output-pane-height,320px)]"
+                )
+              ]}
             >
               <div class="shrink-0 bg-zinc-800 border-b border-zinc-700">
                 <.underline_tabs

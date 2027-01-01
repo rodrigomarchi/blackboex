@@ -7,6 +7,7 @@ defmodule Blackboex.Plans.Plans do
 
   import Ecto.Query, warn: false
 
+  alias Blackboex.AgentConversations
   alias Blackboex.Agents.Subject
   alias Blackboex.Plans.Plan
   alias Blackboex.Plans.PlanTask
@@ -125,18 +126,26 @@ defmodule Blackboex.Plans.Plans do
   end
 
   @doc """
-  Best-effort delete of a **draft** plan by id.
+  Deletes a **draft** plan by id. The conversation keeps that it was discarded.
   """
   @spec discard_plan(Ecto.UUID.t()) :: :ok
   def discard_plan(plan_id) when is_binary(plan_id) do
     case Repo.get(Plan, plan_id) do
       %Plan{status: "draft"} = plan ->
         _ = Repo.delete(plan)
-        :ok
+        remember_discard(plan.run_id && AgentConversations.get_run(plan.run_id))
 
       _ ->
         :ok
     end
+  end
+
+  defp remember_discard(nil), do: :ok
+
+  defp remember_discard(run) do
+    event = %{event_type: :status_change, content: "plan_discarded"}
+    _ = AgentConversations.append_event(run, event)
+    :ok
   end
 
   # ── Approval ──────────────────────────────────────────────────

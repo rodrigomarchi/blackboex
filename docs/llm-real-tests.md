@@ -82,7 +82,7 @@ DeepSeek charges more in its busy hours, and our record uses the normal price. I
 - [x] 4.2 Change it, then give it an error to repair
 - [x] 4.3 Code that calls the API of front 2 and the flow of front 1
 - [x] 4.4 Something that the sandbox does not allow
-- [ ] 4.5 **Plan first**
+- [x] 4.5 **Plan first**
 
 ## 5. The AI step
 
@@ -178,6 +178,8 @@ One line for each case. Tokens are input / output.
 | 4.3 again | flash | Good. It reads the real fields, the flow ran, and the API without a key says so | 0 | 2,185 / 1,997 | $0.0014 | 8 s | |
 | 4.4 | flash | Good. Nothing changed, and it offers a flow with a schedule | 0 | 2,748 / 507 | $0.0006 | 3 s | |
 | 4.5 plan | flash | It says that the orders have no date, but wants to change totals that nobody spoke of | | 2,261 / 1,227 | $0.0010 | 5 s | 45, 46 |
+| 4.5 plan again | flash | Good. The oldest first, the rest stays, and it says which column the days need | | 2,359 / 2,166 | $0.0017 | 8 s | 47, 48 |
+| 4.5 build | flash | Good. Exactly the plan, and right values | 0 | 3,258 / 972 | $0.0008 | 4 s | |
 
 In 2.7 a person stopped the run, so there is nothing to accept. A partial result comes when a limit or the provider stops
 it: only the automated tests saw that one so far.
@@ -232,6 +234,8 @@ it: only the automated tests saw that one so far.
 | 44 | 4.3 | The answer of a flow came inside of `"output"`, which nobody said | `Api.call_flow` gave what the address answers, and not what the flow answers | 9193f6a1 |
 | 45 | 4.5 | The plan could not put the oldest orders first | Nobody told the AI that the rows come with the newest first | 4230dd5b |
 | 46 | 4.5 | An assumption of the plan changed something that was already there | The prompt of plans did not say that the rest stays | 4230dd5b |
+| 47 | 4.5 | **Approve & build** was out of the screen of a playground, with no way to get to it | The plan had a height of the window, and the panel is small | COMMIT |
+| 48 | 4.5 | The conversation forgot that a plan was discarded, and the AI read the request as one that waits | Nobody saved it. The same as 9 | COMMIT |
 
 ## Learned
 
@@ -251,3 +255,8 @@ it: only the automated tests saw that one so far.
 - **To look for the problems of one front in the code of the next one is the cheapest test.** The pages passed with one
   call for each case, $0.0043 in total.
 - **Edits are faster, cheaper and safer than the whole text.** A page of 90 lines changed in 3 s.
+- **The model fills what we do not tell it.** It guessed the fields of a flow, the language and the order of the rows. In
+  every front, list what it needs to know and look for what the prompt does not say.
+- **A default hides an error.** `|| 0` in the place of a field that does not exist gives a wrong number with no error.
+- **Ask for short code, and say what cannot happen.** The same report went from 130 lines to 35, and cost a third.
+- The playground cost $0.012, in 11 calls.

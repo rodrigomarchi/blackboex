@@ -62,6 +62,9 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveHelpers do
   def event_to_display(%{event_type: :status_change, content: "proposal_rejected"} = e),
     do: decided(:rejected, e.inserted_at, e.sequence)
 
+  def event_to_display(%{event_type: :status_change, content: "plan_discarded"} = e),
+    do: decided(:discarded, e.inserted_at, e.sequence)
+
   def event_to_display(_), do: nil
 
   @doc "Why the agent stopped, in the timeline."
@@ -73,10 +76,9 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveHelpers do
   @spec canceled(DateTime.t(), integer()) :: map()
   def canceled(at, id), do: notice(AgentChat.canceled(), at, id)
 
-  @doc "What the person decided about a change, in the timeline."
-  @spec decided(:accepted | :rejected, DateTime.t(), integer()) :: map()
-  def decided(:accepted, at, id), do: status("The change was accepted.", at, id)
-  def decided(:rejected, at, id), do: status("The change was rejected.", at, id)
+  @doc "What the person decided about a change or a plan, in the timeline."
+  @spec decided(AgentChat.decision(), DateTime.t(), integer()) :: map()
+  def decided(decision, at, id), do: decision |> AgentChat.decision() |> status(at, id)
 
   defp status(text, at, id), do: %{type: :status, content: text, timestamp: at, id: id}
 

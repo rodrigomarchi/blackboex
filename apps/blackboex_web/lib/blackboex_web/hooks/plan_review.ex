@@ -13,6 +13,8 @@ defmodule BlackboexWeb.Hooks.PlanReview do
 
   alias Blackboex.Agents.Engine
   alias Blackboex.Plans
+  alias BlackboexWeb.ApiLive.Edit.ChatLiveHelpers
+  alias BlackboexWeb.Helpers.AgentChat
 
   require Logger
 
@@ -55,11 +57,25 @@ defmodule BlackboexWeb.Hooks.PlanReview do
   defp handle_event("approve_plan", _params, socket), do: {:halt, approve(socket)}
 
   defp handle_event("discard_plan", _params, socket) do
-    if plan = socket.assigns.pending_plan, do: Plans.discard_plan(plan.id)
-    {:halt, assign(socket, pending_plan: nil)}
+    case socket.assigns.pending_plan do
+      nil ->
+        {:halt, socket}
+
+      plan ->
+        Plans.discard_plan(plan.id)
+        {:halt, socket |> assign(pending_plan: nil) |> say_discarded()}
+    end
   end
 
   defp handle_event(_event, _params, socket), do: {:cont, socket}
+
+  # The chat of an API has a timeline of events, and the others have messages
+  defp say_discarded(%{assigns: %{agent_events: events}} = socket) do
+    event = ChatLiveHelpers.decided(:discarded, DateTime.utc_now(), length(events))
+    assign(socket, agent_events: events ++ [event])
+  end
+
+  defp say_discarded(socket), do: AgentChat.decided(socket, :discarded)
 
   defp change(%{assigns: %{pending_plan: nil}} = socket, _change), do: socket
 

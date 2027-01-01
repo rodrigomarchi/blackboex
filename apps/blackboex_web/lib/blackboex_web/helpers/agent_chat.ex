@@ -127,19 +127,25 @@ defmodule BlackboexWeb.Helpers.AgentChat do
   defp said(%{event_type: :status_change, content: "proposal_rejected"}),
     do: [{"note", decision(:rejected)}]
 
+  defp said(%{event_type: :status_change, content: "plan_discarded"}),
+    do: [{"note", decision(:discarded)}]
+
   defp said(_event), do: []
 
-  @doc "Adds to the chat what the person decided about a change."
-  @spec decided(Phoenix.LiveView.Socket.t(), :accepted | :rejected) :: Phoenix.LiveView.Socket.t()
+  @type decision :: :accepted | :rejected | :discarded
+
+  @doc "Adds to the chat what the person decided about a change or a plan."
+  @spec decided(Phoenix.LiveView.Socket.t(), decision()) :: Phoenix.LiveView.Socket.t()
   def decided(socket, decision) do
     message = %{role: "note", content: decision(decision)}
     assign(socket, chat_messages: socket.assigns.chat_messages ++ [message])
   end
 
-  @doc "What the chat says when the person decided about a change."
-  @spec decision(:accepted | :rejected) :: String.t()
+  @doc "What the chat says when the person decided about a change or a plan."
+  @spec decision(decision()) :: String.t()
   def decision(:accepted), do: "The change was accepted."
   def decision(:rejected), do: "The change was rejected."
+  def decision(:discarded), do: "The plan was discarded."
 
   @doc "The lines that change, for `<.text_diff>`. In a text that was empty there is nothing to compare."
   @spec changes(String.t() | nil, String.t() | nil) :: [{:eq | :ins | :del, [String.t()]}] | nil

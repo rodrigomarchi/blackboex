@@ -30,10 +30,10 @@ defmodule BlackboexWeb.Components.Editor.PlanReviewCard do
     ~H"""
     <.panel
       variant="default"
-      class="space-y-3 border-primary/40 bg-primary/5"
+      class="flex min-h-0 flex-col gap-3 border-primary/40 bg-primary/5"
       data-role="plan-review-card"
     >
-      <div class="flex items-start justify-between gap-3">
+      <div class="flex shrink-0 items-start justify-between gap-3">
         <div class="min-w-0 space-y-1">
           <div class="flex items-center gap-2">
             <.icon name="hero-document-text" class="size-4 shrink-0 text-primary" />
@@ -57,7 +57,13 @@ defmodule BlackboexWeb.Components.Editor.PlanReviewCard do
         </.button>
       </div>
 
-      <.form :if={@plan.editing} for={%{}} id="plan-form" phx-change="change_plan">
+      <.form
+        :if={@plan.editing}
+        for={%{}}
+        id="plan-form"
+        phx-change="change_plan"
+        class="flex min-h-0 flex-col"
+      >
         <.inline_textarea
           name="plan"
           value={@plan.markdown}
@@ -65,15 +71,15 @@ defmodule BlackboexWeb.Components.Editor.PlanReviewCard do
           maxlength="50000"
           phx-debounce="blur"
           aria-label="Plan"
-          class="text-xs leading-relaxed"
+          class="min-h-0 text-xs leading-relaxed"
         />
       </.form>
-      <%!-- The buttons below are always on the screen, whatever the size of the plan --%>
-      <div :if={!@plan.editing} class="max-h-[40vh] overflow-y-auto" data-role="plan-text">
+      <%!-- The buttons below are always on the screen, whatever the size of the plan and of the panel --%>
+      <div :if={!@plan.editing} class="max-h-[40vh] min-h-0 overflow-y-auto" data-role="plan-text">
         <.markdown content={@plan.markdown} />
       </div>
 
-      <div class="flex items-center justify-end gap-2 border-t border-primary/20 pt-2">
+      <div class="flex shrink-0 items-center justify-end gap-2 border-t border-primary/20 pt-2">
         <.button
           type="button"
           variant="ghost-muted"
@@ -110,7 +116,7 @@ defmodule BlackboexWeb.Components.Editor.PlanReviewCard do
   @spec plan_first_toggle(map()) :: Phoenix.LiveView.Rendered.t()
   def plan_first_toggle(assigns) do
     ~H"""
-    <div class="flex items-center justify-between px-1" data-role="plan-first-toggle">
+    <div class="flex shrink-0 items-center justify-between px-1" data-role="plan-first-toggle">
       <span class="text-2xs text-muted-foreground">Draft a plan before building</span>
       <.button
         type="button"

@@ -337,6 +337,16 @@ defmodule Blackboex.AgentConversationsTest do
                subject |> AgentConversations.thread_history() |> Enum.map(& &1.content)
     end
 
+    test "a discarded plan is part of the conversation", %{subject: subject, run: run} do
+      AgentConversations.append_event(run, %{event_type: :user_message, content: "one"})
+      plan = plan_fixture(%{subject: subject, run_id: run.id})
+
+      assert :ok = Blackboex.Plans.discard_plan(plan.id)
+
+      assert ["one", "(The user discarded" <> _] =
+               subject |> AgentConversations.thread_history() |> Enum.map(& &1.content)
+    end
+
     test "thread_history is empty when there is no active conversation", %{user: user, org: org} do
       other = api_fixture(%{user: user, org: org})
       assert AgentConversations.thread_history(subject_for(other)) == []

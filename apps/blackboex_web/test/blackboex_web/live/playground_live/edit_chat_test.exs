@@ -256,6 +256,7 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
       html = view |> element(~s(button[phx-click="discard_plan"])) |> render_click()
       refute html =~ ~s(data-role="plan-review-card")
       assert html =~ "Plan first: off"
+      assert html =~ "The plan was discarded."
 
       # The discarded draft is removed — no orphaned rows accumulate.
       assert_raise Ecto.NoResultsError, fn -> Blackboex.Plans.get_plan!(plan.id) end

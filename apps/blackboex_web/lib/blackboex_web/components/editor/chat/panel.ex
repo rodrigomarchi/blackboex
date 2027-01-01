@@ -99,7 +99,8 @@ defmodule BlackboexWeb.Components.Editor.Chat.Panel do
         <div class="h-4" />
       </div>
 
-      <div class="shrink-0 space-y-2 border-t bg-card p-3">
+      <%!-- A plan can be taller than the panel: it shrinks, and the rest stays on the screen --%>
+      <div class="flex min-h-0 flex-col gap-2 border-t bg-card p-3">
         {render_slot(@composer_before)}
         <.form
           for={%{}}
@@ -107,7 +108,7 @@ defmodule BlackboexWeb.Components.Editor.Chat.Panel do
           id={"#{@timeline_id}-form"}
           phx-submit={@submit_event}
           phx-change={@change_event}
-          class="flex gap-2"
+          class="flex shrink-0 gap-2"
         >
           <.inline_input
             name={@input_name}

@@ -356,7 +356,9 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
 
       assert render(lv) =~ ~s(data-role="plan-review-card")
 
-      refute render_click(lv, "discard_plan") =~ ~s(data-role="plan-review-card")
+      html = render_click(lv, "discard_plan")
+      refute html =~ ~s(data-role="plan-review-card")
+      assert html =~ "The plan was discarded."
       assert_raise Ecto.NoResultsError, fn -> Plans.get_plan!(plan.id) end
     end
   end

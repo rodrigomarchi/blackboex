@@ -387,5 +387,8 @@ defmodule Blackboex.AgentConversations do
   defp event_to_history_message(%{event_type: :status_change, content: "proposal_rejected"}),
     do: [%{role: "assistant", content: "(The user rejected this change. Nothing changed.)"}]
 
+  defp event_to_history_message(%{event_type: :status_change, content: "plan_discarded"}),
+    do: [%{role: "assistant", content: "(The user discarded the plan of this. Nothing changed.)"}]
+
   defp event_to_history_message(_), do: []
 end

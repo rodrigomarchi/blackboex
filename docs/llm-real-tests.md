@@ -230,8 +230,8 @@ it: only the automated tests saw that one so far.
 | 42 | 4.2 | The AI sent only the new lines as if they were the whole code. Our check found it, because they did not compile alone | The format did not say that the rest would be deleted | 9193f6a1 |
 | 43 | 4.3 | The AI guessed the names in the answer of a flow, with 0 when none was there | It knew what a flow receives, and not what it answers | 9193f6a1 |
 | 44 | 4.3 | The answer of a flow came inside of `"output"`, which nobody said | `Api.call_flow` gave what the address answers, and not what the flow answers | 9193f6a1 |
-| 45 | 4.5 | The plan could not put the oldest orders first | Nobody told the AI that the rows come with the newest first | COMMIT |
-| 46 | 4.5 | An assumption of the plan changed something that was already there | The prompt of plans did not say that the rest stays | COMMIT |
+| 45 | 4.5 | The plan could not put the oldest orders first | Nobody told the AI that the rows come with the newest first | 4230dd5b |
+| 46 | 4.5 | An assumption of the plan changed something that was already there | The prompt of plans did not say that the rest stays | 4230dd5b |
 
 ## Learned
 

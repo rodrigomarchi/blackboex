@@ -703,7 +703,7 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
 
       assert invoke_api(conn, api_call(api)) == %{"version" => 1}
 
-      assert {:error, {:compilation, ["blocked module: System" <> _]}} =
+      assert {:error, {:compilation, ["System is not allowed" <> _]}} =
                ArtifactProposals.accept_proposal(org.id, proposal.id, %{user_id: user.id})
 
       assert Apis.get_file(api.id, "/src/handler.ex").content == old_source

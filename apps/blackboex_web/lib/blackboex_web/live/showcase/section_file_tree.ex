@@ -59,6 +59,17 @@ defmodule BlackboexWeb.Showcase.Sections.FileTree do
   </div>
   """
 
+  @code_movable ~S"""
+  <div class="h-64 rounded-lg overflow-hidden border">
+    <.file_tree
+      files={@files}
+      selected_path="request.ex"
+      changed={["request.ex"]}
+      movable={&(&1.path != "handler.ex")}
+    />
+  </div>
+  """
+
   @flat_files [
     %{path: "handler.ex", file_type: "source", read_only: false},
     %{path: "request.ex", file_type: "source", read_only: false},
@@ -82,6 +93,7 @@ defmodule BlackboexWeb.Showcase.Sections.FileTree do
       |> assign(:code_generating, @code_generating)
       |> assign(:code_nested, @code_nested)
       |> assign(:code_empty, @code_empty)
+      |> assign(:code_movable, @code_movable)
       |> assign(:flat_files, @flat_files)
       |> assign(:nested_files, @nested_files)
 
@@ -113,6 +125,17 @@ defmodule BlackboexWeb.Showcase.Sections.FileTree do
       <.showcase_block title="Nested structure (with tests/ directory)" code={@code_nested}>
         <div class="h-64 rounded-lg overflow-hidden border">
           <.file_tree files={@nested_files} />
+        </div>
+      </.showcase_block>
+
+      <.showcase_block title="For who can change the files" code={@code_movable}>
+        <div class="h-64 rounded-lg overflow-hidden border">
+          <.file_tree
+            files={@flat_files}
+            selected_path="request.ex"
+            changed={["request.ex"]}
+            movable={&(&1.path != "handler.ex")}
+          />
         </div>
       </.showcase_block>
 

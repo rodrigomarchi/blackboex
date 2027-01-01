@@ -6,7 +6,8 @@ defmodule BlackboexWeb.Hooks.ConfirmDialog do
 
   The module has `build_confirm/2`, which describes the dialog of an action in `@confirm`, or
   returns `nil`. The confirm button sends the `:event` of the dialog with its `:meta`, like any
-  other button. This hook closes the dialog and the LiveView handles the event.
+  other button. This hook closes the dialog and the LiveView handles the event. When another hook
+  handles it, this one comes first.
   """
 
   import Phoenix.Component, only: [assign: 2]

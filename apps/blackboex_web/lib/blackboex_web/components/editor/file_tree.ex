@@ -8,6 +8,9 @@ defmodule BlackboexWeb.Components.Editor.FileTree do
 
   use Phoenix.Component
 
+  import BlackboexWeb.Components.Button
+  import BlackboexWeb.Components.Icon
+
   @doc """
   Renders a file tree from a list of ApiFile structs.
   """
@@ -16,6 +19,11 @@ defmodule BlackboexWeb.Components.Editor.FileTree do
   attr :generating, :boolean, default: false
   attr :changed, :list, default: [], doc: "paths with changes that are not saved"
 
+  attr :movable, :any,
+    default: nil,
+    doc:
+      "who can change the files gives a function that says which ones have a new name or go away"
+
   @spec file_tree(map()) :: Phoenix.LiveView.Rendered.t()
   def file_tree(assigns) do
     tree = build_tree(assigns.files)
@@ -23,8 +31,19 @@ defmodule BlackboexWeb.Components.Editor.FileTree do
 
     ~H"""
     <div class="flex flex-col h-full bg-card border-r">
-      <div class="flex items-center h-8 px-3 text-2xs font-semibold uppercase tracking-wider text-muted-foreground border-b shrink-0">
+      <div class="flex items-center justify-between h-8 pl-3 pr-1 text-2xs font-semibold uppercase tracking-wider text-muted-foreground border-b shrink-0">
         Explorer
+        <.button
+          :if={@movable}
+          type="button"
+          variant="ghost-muted"
+          size="icon-xs"
+          phx-click="new_file"
+          title="New file"
+          aria-label="New file"
+        >
+          <.icon name="hero-document-plus" class="size-4 text-accent-sky" />
+        </.button>
       </div>
       <nav class="flex-1 overflow-y-auto py-1 text-xs" role="tree">
         <.tree_node
@@ -34,6 +53,7 @@ defmodule BlackboexWeb.Components.Editor.FileTree do
           depth={0}
           generating={@generating}
           changed={@changed}
+          movable={@movable}
         />
       </nav>
     </div>
@@ -45,6 +65,7 @@ defmodule BlackboexWeb.Components.Editor.FileTree do
   attr :depth, :integer, default: 0
   attr :generating, :boolean, default: false
   attr :changed, :list, default: []
+  attr :movable, :any, default: nil
 
   defp tree_node(%{node: %{type: :directory}} = assigns) do
     ~H"""
@@ -64,6 +85,7 @@ defmodule BlackboexWeb.Components.Editor.FileTree do
           depth={@depth + 1}
           generating={@generating}
           changed={@changed}
+          movable={@movable}
         />
       </div>
     </div>
@@ -77,7 +99,7 @@ defmodule BlackboexWeb.Components.Editor.FileTree do
       phx-click="select_file"
       phx-value-path={@node.path}
       class={[
-        "flex items-center gap-1 px-2 py-0.5 cursor-pointer select-none hover:bg-accent/50",
+        "group/file flex items-center gap-1 px-2 py-0.5 cursor-pointer select-none hover:bg-accent/50",
         if(@selected_path == @node.path,
           do: "bg-accent text-accent-foreground",
           else: "text-foreground/80"
@@ -96,11 +118,39 @@ defmodule BlackboexWeb.Components.Editor.FileTree do
       <%= if @node.read_only do %>
         <span class="hero-lock-closed size-2.5 shrink-0 text-muted-foreground/50"></span>
       <% end %>
-      <span
-        :if={@node.path in @changed}
-        class="ml-auto size-1.5 shrink-0 rounded-full bg-accent-amber"
-        title="Not saved"
-      ></span>
+      <span class="ml-auto flex shrink-0 items-center gap-1">
+        <span
+          :if={@movable && @movable.(@node)}
+          class={["flex", @selected_path != @node.path && "invisible group-hover/file:visible"]}
+        >
+          <button
+            type="button"
+            phx-click="rename_file"
+            phx-value-path={@node.path}
+            title="Rename"
+            aria-label={"Rename #{@node.name}"}
+            class="rounded p-0.5 text-muted-foreground hover:text-foreground"
+          >
+            <.icon name="hero-pencil-mini" class="size-3.5" />
+          </button>
+          <button
+            type="button"
+            phx-click="request_confirm"
+            phx-value-action="delete_file"
+            phx-value-path={@node.path}
+            title="Delete"
+            aria-label={"Delete #{@node.name}"}
+            class="rounded p-0.5 text-muted-foreground hover:text-destructive"
+          >
+            <.icon name="hero-trash-mini" class="size-3.5" />
+          </button>
+        </span>
+        <span
+          :if={@node.path in @changed}
+          class="size-1.5 rounded-full bg-accent-amber"
+          title="Not saved"
+        ></span>
+      </span>
     </div>
     """
   end

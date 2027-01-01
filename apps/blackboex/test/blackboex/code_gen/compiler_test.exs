@@ -437,7 +437,7 @@ defmodule Blackboex.CodeGen.CompilerTest do
         ]
 
         assert {:error, {:validation, [message]}} = Compiler.compile_files(build_api(), files)
-        assert message =~ "helper files can only contain modules"
+        assert message =~ "helper.ex: can only have modules inside"
       end
 
       refute Code.ensure_loaded?(Escaped)

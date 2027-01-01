@@ -110,7 +110,7 @@ defmodule Blackboex.CodeGen.Compiler do
              :ok <- validate_embedded_changesets(source_files),
              helper_modules = extract_helper_module_names(helper_files),
              namespaced_helpers = namespace_helpers(module_name, helper_files),
-             :ok <- check_namespaces(module_name, namespaced_helpers),
+             :ok <- check_namespaces(module_name, helper_files, namespaced_helpers),
              {:ok, full_code} <-
                ModuleBuilder.build_module_with_helpers(
                  module_name,
@@ -190,7 +190,7 @@ defmodule Blackboex.CodeGen.Compiler do
     Enum.flat_map(helper_files, fn file ->
       content = file.content || file[:content] || ""
 
-      Regex.scan(~r/\bdefmodule\s+([A-Z]\w+(?:\.[A-Z]\w+)*)\b/, content)
+      Regex.scan(~r/\bdefmodule\s+([A-Z]\w*(?:\.[A-Z]\w*)*)\b/, content)
       |> Enum.map(fn [_, name] -> name end)
     end)
   end
@@ -200,7 +200,7 @@ defmodule Blackboex.CodeGen.Compiler do
       content = file.content || file[:content] || ""
 
       namespaced =
-        Regex.replace(~r/\bdefmodule\s+([A-Z]\w+(?:\.[A-Z]\w+)*)\b/, content, fn _, name ->
+        Regex.replace(~r/\bdefmodule\s+([A-Z]\w*(?:\.[A-Z]\w*)*)\b/, content, fn _, name ->
           "defmodule #{base_module}.#{name}"
         end)
 
@@ -210,15 +210,16 @@ defmodule Blackboex.CodeGen.Compiler do
 
   # A helper file runs at the top level, so everything in it must be a module inside the
   # namespace of the API. Otherwise it could define a module for the whole system.
-  defp check_namespaces(base_module, namespaced_helpers) do
+  defp check_namespaces(base_module, helper_files, namespaced_helpers) do
     base = String.split(base_module, ".")
 
-    if Enum.all?(namespaced_helpers, &only_modules_of?(&1, base)) do
-      :ok
-    else
-      {:error,
-       {:validation, ["helper files can only contain modules: defmodule Name do ... end"]}}
-    end
+    problems =
+      for {file, code} <- Enum.zip(helper_files, namespaced_helpers),
+          not only_modules_of?(code, base) do
+        "#{file.path}: can only have modules inside: defmodule Name do ... end"
+      end
+
+    if problems == [], do: :ok, else: {:error, {:validation, problems}}
   end
 
   defp only_modules_of?(code, base) do

@@ -38,6 +38,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 - The code of an API can be written by hand, in the tab Code. Save compiles it, runs the tests and makes a
   version, and code that does not compile changes nothing
+- Files of an API, like a module with rules or more tests, are added, renamed and deleted in the tab Code. It
+  happens on Save, together with the code that uses them
 - The first time an API is published, its key is created and shown once
 - `validation_errors(changeset)` in the code of an API: what is wrong in a request, as sentences
 - A person who can only see a project has "View only" beside its name
@@ -129,6 +131,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A person with a very long email can register
 - The address and the links in the tab Publish and in the public page of an API have the project
 - Every time is in the time zone of who reads it. Many were in UTC, and some did not say so
+- A module with a name of one letter works in the files of an API, and a file with something else than modules
+  is named in the error
 - A name that is too long is refused when renaming, and not cut
 - An empty file is refused with the reason, in Files and in the import of a table
 - A step that is dropped in a flow stays where it was dropped, and not to the left and above

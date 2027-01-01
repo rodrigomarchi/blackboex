@@ -131,6 +131,17 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveHelpers do
     }
   end
 
+  def build_confirm("delete_file", %{"path" => path}) do
+    %{
+      title: "Delete #{Path.basename(path)}?",
+      description: "It goes away when you save. Until then, Discard brings back what is saved.",
+      variant: :danger,
+      confirm_label: "Delete file",
+      event: "delete_file",
+      meta: %{path: path}
+    }
+  end
+
   def build_confirm(_, _), do: nil
 
   # ── File helpers ───────────────────────────────────────────────────────

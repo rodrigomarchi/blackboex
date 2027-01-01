@@ -4,11 +4,14 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   use BlackboexWeb, :live_view
 
   on_mount BlackboexWeb.Hooks.PlanReview
-  on_mount BlackboexWeb.ApiLive.Edit.CodeEditing
+  # Before the hooks that answer events, to close its dialog
   on_mount {BlackboexWeb.Hooks.ConfirmDialog, BlackboexWeb.ApiLive.Edit.ChatLiveHelpers}
+  on_mount BlackboexWeb.ApiLive.Edit.CodeEditing
+  on_mount BlackboexWeb.ApiLive.Edit.CodeFiles
 
   import BlackboexWeb.ApiLive.Edit.EditorShell
   import BlackboexWeb.Components.Editor.ArtifactReviewBar
+  import BlackboexWeb.Components.Editor.FileDialog
   import BlackboexWeb.Components.Editor.FileTree
   import BlackboexWeb.Components.Editor.FileEditor
   import BlackboexWeb.Components.Shared.LlmNotConfiguredBanner
@@ -22,6 +25,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   alias Blackboex.LLM
   alias BlackboexWeb.ApiLive.Edit.ChatLiveHelpers, as: H
   alias BlackboexWeb.ApiLive.Edit.CodeEditing
+  alias BlackboexWeb.ApiLive.Edit.CodeFiles
   alias BlackboexWeb.ApiLive.Edit.Helpers, as: EditHelpers
   alias BlackboexWeb.ApiLive.Edit.Shared
   alias BlackboexWeb.Helpers.AgentChat
@@ -83,10 +87,11 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
         <%!-- File Tree (left) --%>
         <div class="w-48 shrink-0 max-lg:h-44 max-lg:w-full max-lg:border-b">
           <.file_tree
-            files={@files}
+            files={CodeEditing.files(@files, @drafts)}
             selected_path={if(@selected_file, do: @selected_file.path)}
             generating={@chat_loading}
             changed={Map.keys(@drafts)}
+            movable={CodeEditing.writable?(assigns) && (&CodeFiles.movable?/1)}
           />
         </div>
         <%!-- Code Editor (center) --%>
@@ -128,6 +133,8 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
         </div>
       </div>
 
+      <.file_dialog :if={@file_dialog} dialog={@file_dialog} />
+
       <.confirm_dialog
         :if={@confirm}
         title={@confirm.title}
@@ -147,12 +154,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
 
   @impl true
   def handle_event("select_file", %{"path" => path}, socket) do
-    file = Enum.find(socket.assigns.files, &(&1.path == path))
-
-    {:noreply,
-     socket
-     |> assign(selected_file: file)
-     |> recompute_editor_content()}
+    {:noreply, socket |> CodeEditing.open(path) |> recompute_editor_content()}
   end
 
   def handle_event("copy_file", _params, socket) do

@@ -258,7 +258,10 @@ defmodule Blackboex.CodeGen.ASTValidator do
     if Enum.any?(resolve(name, ctx), &(&1 in ctx.allowed or &1 in ctx.local)) and
          not hidden_module?(name, ctx),
        do: acc,
-       else: ["blocked module: #{prefix}#{name} is not allowed" | acc]
+       else: [
+         "#{prefix}#{name} is not allowed: it is not written here, nor a module that the code can use"
+         | acc
+       ]
   end
 
   # An alias or a nested module only counts inside its scope. Outside of it the same name

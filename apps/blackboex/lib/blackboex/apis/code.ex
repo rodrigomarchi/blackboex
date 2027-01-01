@@ -36,15 +36,17 @@ defmodule Blackboex.Apis.Code do
     * `:user_id` - who did it
     * `:attrs` - other fields of the API to save together
     * `:report` - what the checks said, when they already ran for these files
-    * `:only_these` - deletes the files that are not in the list
+    * `:delete` - paths of the files that go away. The handler stays
   """
   @spec save(Api.t(), [map()], keyword()) :: {:ok, saved()} | {:error, problem()}
   def save(%Api{} = api, files, opts \\ []) do
     files = Enum.map(files, &normalize/1)
-    all = if opts[:only_these], do: files, else: merge(Files.list_files(api.id), files)
+    delete = opts[:delete] || []
+    all = api.id |> Files.list_files() |> merge(files) |> Enum.reject(&(&1.path in delete))
     sources = all |> of_type("source") |> Enum.sort_by(&{&1.path != @handler, &1.path})
 
-    with {:ok, module} <- compile(api, sources) do
+    with :ok <- check_paths(files, delete),
+         {:ok, module} <- compile(api, sources) do
       report = CodeReport.build(sources, of_type(all, "test"), opts[:report])
 
       case write(api, files, module, report, opts) do
@@ -68,11 +70,14 @@ defmodule Blackboex.Apis.Code do
         {:error, :version_not_found}
 
       version ->
+        kept = Enum.map(version.file_snapshots, &value(&1, :path))
+        newer = for %{path: path} <- Files.list_files(api.id), path not in kept, do: path
+
         save(api, version.file_snapshots,
           source: "rollback",
           message: "Back to version #{number}",
           user_id: user_id,
-          only_these: true
+          delete: newer
         )
     end
   end
@@ -96,6 +101,26 @@ defmodule Blackboex.Apis.Code do
   end
 
   # ── Private ─────────────────────────────────────────────────
+
+  defp check_paths(files, delete) do
+    problems = Enum.flat_map(files, &path_problems/1)
+
+    cond do
+      @handler in delete ->
+        {:error, {:compilation, ["#{@handler}: answers the calls, so it stays"]}}
+
+      problems != [] ->
+        {:error, {:compilation, problems}}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp path_problems(%{path: path}) do
+    changeset = %ApiFile{} |> Ecto.Changeset.change(path: path) |> ApiFile.validate_path()
+    for {:path, {message, _details}} <- changeset.errors, do: "#{path}: #{message}"
+  end
 
   # Its own name, so that the code that answers now stays until everything is saved
   defp compile(%Api{} = api, sources) do
@@ -138,7 +163,7 @@ defmodule Blackboex.Apis.Code do
     Repo.transact(fn ->
       with {:ok, api} <- api |> Api.update_changeset(attrs) |> Repo.update(),
            {:ok, written} <- Files.upsert_files(api, files, revision),
-           :ok <- delete_others(api, files, opts[:only_these]),
+           :ok <- delete(api, opts[:delete] || []),
            {:ok, version} <- Versions.create_version(api, version) do
         {:ok, %{api: api, version: version, files: written}}
       end
@@ -148,12 +173,8 @@ defmodule Blackboex.Apis.Code do
   defp status(%Api{status: "published"}), do: "published"
   defp status(%Api{}), do: "compiled"
 
-  defp delete_others(_api, _files, nil), do: :ok
-
-  defp delete_others(api, files, true) do
-    paths = Enum.map(files, & &1.path)
-
-    for file <- Files.list_files(api.id), file.path not in paths, do: Files.delete_file(file)
+  defp delete(api, paths) do
+    for file <- Files.list_files(api.id), file.path in paths, do: Files.delete_file(file)
     :ok
   end
 

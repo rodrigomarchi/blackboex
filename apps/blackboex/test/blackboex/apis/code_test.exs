@@ -119,6 +119,58 @@ defmodule Blackboex.Apis.CodeTest do
     assert answer(api) == %{"v" => 2}
   end
 
+  describe "files that come and go" do
+    @prices %{
+      path: "/src/prices.ex",
+      content: "defmodule Prices do\n  def two, do: 2\nend\n"
+    }
+
+    test "a file goes away together with the code that used it", %{api: api} do
+      {:ok, %{api: api}} = Apis.save_code(api, [@prices | handler("%{v: Prices.two()}")])
+
+      assert {:error, {:compilation, [_ | _]}} =
+               Apis.save_code(api, [], delete: ["/src/prices.ex"])
+
+      assert Apis.get_file(api.id, "/src/prices.ex")
+
+      {:ok, %{api: api, version: version}} =
+        Apis.save_code(api, handler("%{v: 1}"), delete: ["/src/prices.ex"])
+
+      assert Apis.get_file(api.id, "/src/prices.ex") == nil
+      refute Enum.any?(version.file_snapshots, &(&1["path"] == "/src/prices.ex"))
+      assert answer(api) == %{"v" => 1}
+
+      # And an old version brings it back
+      {:ok, %{api: api}} = Apis.restore_version(api, 1)
+      assert answer(api) == %{"v" => 2}
+    end
+
+    test "a module can have one letter, and what is not a module says the file", %{api: api} do
+      one = %{path: "/src/a.ex", content: "defmodule A do\n  def two, do: 2\nend\n"}
+      {:ok, %{api: api}} = Apis.save_code(api, [one | handler("%{v: A.two()}")])
+      assert answer(api) == %{"v" => 2}
+
+      assert {:error, {:compilation, [problem]}} =
+               Apis.save_code(api, [%{one | content: "1 + 1\n"} | handler("%{v: 1}")])
+
+      assert problem =~ "/src/a.ex: can only have modules"
+    end
+
+    test "the file that answers the calls cannot go away", %{api: api} do
+      assert {:error, {:compilation, [problem]}} =
+               Apis.save_code(api, [@prices], delete: ["/src/handler.ex"])
+
+      assert problem =~ "/src/handler.ex"
+      assert Apis.get_file(api.id, "/src/handler.ex")
+    end
+
+    test "a name that is not of a file is refused with the reason", %{api: api} do
+      file = %{path: "/src/my prices.ex", content: ""}
+      assert {:error, {:compilation, [problem]}} = Apis.save_code(api, [file])
+      assert problem =~ "/src/my prices.ex: must start with /"
+    end
+  end
+
   describe "restore_version/3" do
     test "brings back the files, and deletes the newer ones", %{api: api, user: user} do
       {:ok, %{api: api}} = Apis.save_code(api, handler("%{v: 1}"))

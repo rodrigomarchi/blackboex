@@ -43,6 +43,7 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | Section that opens and closes | `<.disclosure>` | `ui/disclosure.ex` |
 | Content sections | `<.card>` | `ui/card.ex` |
 | Virtual file tree | `<.file_tree>` | `editor/file_tree.ex` |
+| Name and kind of a file of an API | `<.file_dialog>` | `editor/file_dialog.ex` |
 | File editor display | `<.file_editor>` | `editor/file_editor.ex` |
 | Section title | `<.section_heading>` | `ui/section_heading.ex` |
 | Form-free label | `<.field_label>` | `ui/field_label.ex` |
@@ -1689,7 +1690,13 @@ One file of an API, to write or to read. Sends `edit_file`, `save_code`, `discar
 
 Module: `BlackboexWeb.Components.Editor.FileTree`
 
-`files` (required), `selected_path`, `generating`, and `changed`: the paths with changes that are not saved, which have a dot.
+`files` (required), `selected_path`, `generating`, and `changed`: the paths with changes that are not saved, which have a dot. `movable` is for who can change the files: a function that says which ones can have another name or go away. With it there is the button **New file**. Sends `new_file`, `rename_file` and `request_confirm` (`delete_file`), with `path`.
+
+#### `<.file_dialog>`
+
+Module: `BlackboexWeb.Components.Editor.FileDialog`
+
+`dialog` (required): `%{renames, kind, name, path, error}`, from `ApiLive.Edit.CodeFiles`. Shows where the file goes while the person writes. Sends `change_file`, `save_file` and `close_file`.
 
 ---
 

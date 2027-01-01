@@ -3,6 +3,9 @@ defmodule BlackboexWeb.ApiLive.Edit.CodeEditing do
   A person who writes the code of an API, in the tab Code: the changes that are not saved yet, and the
   **Save** that compiles and tests them (`Blackboex.Apis.save_code/3`).
 
+  In `drafts`, the path of a file has its new text, or `:deleted`. A path that is not saved yet is a
+  new file (`BlackboexWeb.ApiLive.Edit.CodeFiles` adds, renames and deletes them).
+
   A hook of `BlackboexWeb.ApiLive.Edit.ChatLive`. `reload/2` shows the code after
   anyone saves it, also when it was a proposal of the AI.
   """
@@ -10,7 +13,7 @@ defmodule BlackboexWeb.ApiLive.Edit.CodeEditing do
   import Phoenix.Component, only: [assign: 2]
 
   import Phoenix.LiveView,
-    only: [attach_hook: 4, put_flash: 3, start_async: 3]
+    only: [attach_hook: 4, clear_flash: 1, put_flash: 3, start_async: 3]
 
   alias Blackboex.Apis
   alias Blackboex.Policy
@@ -35,13 +38,36 @@ defmodule BlackboexWeb.ApiLive.Edit.CodeEditing do
   def content(_drafts, nil), do: ""
   def content(drafts, file), do: Map.get(drafts, file.path, file.content || "")
 
+  @doc "The files as the person sees them: with the new ones, and without the ones they deleted."
+  @spec files([map()], map()) :: [map()]
+  def files(files, drafts) do
+    saved = Enum.map(files, & &1.path)
+
+    new =
+      for {path, text} <- drafts, text != :deleted, path not in saved do
+        %{path: path, content: "", file_type: Apis.infer_file_type(path), read_only: false}
+      end
+
+    Enum.reject(files, &(drafts[&1.path] == :deleted)) ++ new
+  end
+
   @doc "If this person can write now: not while the AI writes, or when its proposal waits for an answer."
+  @spec writable?(map()) :: boolean()
+  def writable?(assigns) do
+    not assigns.chat_loading and assigns.pending_proposal == nil and
+      not Policy.view_only?(assigns.current_scope)
+  end
+
+  @doc "If this person can write now in the file that is open."
   @spec editable?(map()) :: boolean()
   def editable?(%{selected_file: nil}), do: false
+  def editable?(assigns), do: not assigns.selected_file.read_only and writable?(assigns)
 
-  def editable?(assigns) do
-    not assigns.selected_file.read_only and not assigns.chat_loading and
-      assigns.pending_proposal == nil and not Policy.view_only?(assigns.current_scope)
+  @doc "Opens a file. The handler, when this one does not exist any more."
+  @spec open(Socket.t(), String.t() | nil) :: Socket.t()
+  def open(%{assigns: assigns} = socket, path) do
+    files = files(assigns.files, assigns.drafts)
+    assign(socket, selected_file: find(files, path) || find(files, @handler) || List.first(files))
   end
 
   @doc "Shows the code, the versions and the checks as they are saved."
@@ -53,7 +79,6 @@ defmodule BlackboexWeb.ApiLive.Edit.CodeEditing do
     assign(socket,
       api: api,
       files: files,
-      selected_file: find(files, selected) || find(files, @handler) || List.first(files),
       code: text_of(files, "source"),
       test_code: text_of(files, "test"),
       drafts: changed(socket.assigns.drafts, files),
@@ -61,6 +86,7 @@ defmodule BlackboexWeb.ApiLive.Edit.CodeEditing do
       validation_report: Helpers.restore_validation_report(api.validation_report),
       test_summary: Helpers.derive_test_summary(api.validation_report)
     )
+    |> open(selected)
   end
 
   @doc "The files of a type, as one text."
@@ -75,7 +101,7 @@ defmodule BlackboexWeb.ApiLive.Edit.CodeEditing do
        when is_binary(text) do
     %{files: files, drafts: drafts} = socket.assigns
 
-    if Enum.any?(files, &(&1.path == path and not &1.read_only)),
+    if files |> files(drafts) |> Enum.any?(&(&1.path == path and not &1.read_only)),
       do: {:halt, assign(socket, drafts: drafts |> Map.put(path, text) |> changed(files))},
       else: {:halt, socket}
   end
@@ -96,8 +122,8 @@ defmodule BlackboexWeb.ApiLive.Edit.CodeEditing do
     end
   end
 
-  defp handle_event("discard_code", _params, socket),
-    do: {:halt, assign(socket, drafts: %{}, code_errors: [])}
+  defp handle_event("discard_code", _params, %{assigns: %{selected_file: file}} = socket),
+    do: {:halt, socket |> assign(drafts: %{}, code_errors: []) |> open(file && file.path)}
 
   defp handle_event("toggle_preview", _params, socket),
     do: {:halt, assign(socket, preview: not socket.assigns.preview)}
@@ -115,11 +141,14 @@ defmodule BlackboexWeb.ApiLive.Edit.CodeEditing do
 
   # Compiling and testing can take seconds
   defp save(%{assigns: %{api: api, drafts: drafts, current_scope: scope}} = socket) do
-    files = for {path, content} <- drafts, do: %{path: path, content: content}
+    {deleted, written} = Enum.split_with(drafts, fn {_path, text} -> text == :deleted end)
+    files = for {path, content} <- written, do: %{path: path, content: content}
+    opts = [user_id: scope.user.id, delete: Enum.map(deleted, &elem(&1, 0))]
 
     socket
+    |> clear_flash()
     |> assign(saving_code: true, code_errors: [])
-    |> start_async(:save_code, fn -> Apis.save_code(api, files, user_id: scope.user.id) end)
+    |> start_async(:save_code, fn -> Apis.save_code(api, files, opts) end)
   end
 
   defp handle_async(:save_code, {:ok, {:ok, %{api: api}}}, socket) do
@@ -157,7 +186,7 @@ defmodule BlackboexWeb.ApiLive.Edit.CodeEditing do
   defp changed(drafts, files) do
     Map.filter(drafts, fn {path, text} ->
       case find(files, path) do
-        nil -> false
+        nil -> text != :deleted
         file -> text != (file.content || "")
       end
     end)

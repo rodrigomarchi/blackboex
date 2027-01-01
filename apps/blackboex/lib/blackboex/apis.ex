@@ -128,6 +128,9 @@ defmodule Blackboex.Apis do
   defdelegate get_source_for_compilation(api_id), to: Blackboex.Apis.Files
   defdelegate get_tests_for_running(api_id), to: Blackboex.Apis.Files
   defdelegate infer_file_type(path), to: Blackboex.Apis.Files
+  defdelegate new_file_path(kind, name), to: Blackboex.Apis.FileNames, as: :new_path
+  defdelegate renamed_file_path(path, name), to: Blackboex.Apis.FileNames, as: :renamed_path
+  defdelegate new_file_text(path), to: Blackboex.Apis.FileNames, as: :starter
 
   # ── Versions ────────────────────────────────────────────────
 

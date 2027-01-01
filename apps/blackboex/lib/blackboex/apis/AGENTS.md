@@ -8,6 +8,7 @@ Facade: `Blackboex.Apis` (`apis.ex`). All web/worker code calls through this fac
 |--------|---------|------|
 | `Apis.Files` | File CRUD, upsert, snapshots | `apis/files.ex` |
 | `Apis.Code` | The only path that changes the code: compiles it, saves files and version together, and puts it to run | `apis/code.ex` |
+| `Apis.FileNames` | Where a file that a person adds goes, its name, and what it starts with | `apis/file_names.ex` |
 | `Apis.CodeReport` | What the checks and the tests say about the code (format, style, tests) | `apis/code_report.ex` |
 | `Apis.Versions` | Version creation, listing, the published one | `apis/versions.ex` |
 | `Apis.Lifecycle` | publish, unpublish, deploy | `apis/lifecycle.ex` |
@@ -74,7 +75,7 @@ get_api(org_id, api_id) :: Api.t() | nil    # ALWAYS both args — bare id is ID
 get_for_org(org_id, api_id) :: Api.t() | nil  # org-scoped fetch by id; returns nil when not found or cross-org
 update_api(Api.t(), map()) :: {:ok, Api.t()} | {:error, Ecto.Changeset.t()}
 move_api(Api.t(), new_project_id) :: {:ok, Api.t()} | {:error, Ecto.Changeset.t() | :forbidden | :connected}  # `:connected` when a flow of its project uses it
-save_code(Api.t(), [%{path, content}], opts) :: {:ok, %{api, version, files}} | {:error, {:compilation, [String.t()]} | Ecto.Changeset.t()}  # files that are not in the list stay as they are
+save_code(Api.t(), [%{path, content}], opts) :: {:ok, %{api, version, files}} | {:error, {:compilation, [String.t()]} | Ecto.Changeset.t()}  # files that are not in the list stay as they are, the paths in `delete:` go away, and the handler cannot
 forget_code(Api.t()) :: :ok  # after its files change outside the agent; the next call compiles them
 delete_api(Api.t()) :: {:ok, Api.t()} | {:error, Ecto.Changeset.t()}
 
@@ -99,6 +100,9 @@ create_file(Api.t(), map()) :: {:ok, ApiFile.t()} | {:error, Ecto.Changeset.t()}
 update_file_content(ApiFile.t(), content, user_id) :: {:ok, ApiFile.t()} | {:error, ...}
 upsert_files(Api.t(), [map()], user_id) :: {:ok, [ApiFile.t()]} | {:error, ...}
 infer_file_type(path) :: "source" | "test" | "doc"
+new_file_path(:source | :test | :doc, name) :: {:ok, path} | {:error, reason}  # "Price Rules" is "/src/price_rules.ex"
+renamed_file_path(path, name) :: {:ok, path} | {:error, reason}  # in the same folder
+new_file_text(path) :: String.t()  # what a new file starts with
 
 # Calls (delegated to Apis.Invocation, which the public URL also uses)
 call(Api.t(), method, path, params) :: {:ok, %{status: integer, body: term}} | {:error, :shutting_down | :compilation_failed}

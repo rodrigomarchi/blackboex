@@ -63,9 +63,11 @@ DeepSeek charges more in its busy hours, and our record uses the normal price. I
 - [ ] 2.3 Change one rule in the chat. Only the files that need it change, and the tests agree
 - [ ] 2.4 Ask a question in the chat
 - [ ] 2.5 **Plan first**, with a large change in more than one file
-- [ ] 2.6 Something that our sandbox does not allow, such as reading a file of the server. It must refuse or find
-      another way, and never run it
+- [ ] 2.6 Something that no API can do, such as reading a file of the server. It must say so, offer what exists, and
+      never say that it did it
 - [ ] 2.7 Stop in the middle. A partial result says that it is partial
+- [ ] 2.8 The same need as 2.6 in the way that works: the prices come from a **table** of the project. Change a price in
+      the table, and the API answers with the new one
 
 ## 3. Page
 
@@ -111,6 +113,8 @@ DeepSeek has no search by meaning, so this front is only by words.
 - [ ] 7.2 A question whose answer is in a document: the answer is right and has its source
 - [ ] 7.3 A question whose answer is in none: the AI says that it does not know
 - [ ] 7.4 The AI searches again with other words when the first search finds nothing
+- [ ] 7.5 Add a **page** of the project to a collection, and ask about it in a flow. Change the page, and the answer changes
+- [ ] 7.6 Ask the AI of an API to search in the documents. It says that an API cannot, and offers a flow
 
 The search by meaning waits for a provider that has it.
 

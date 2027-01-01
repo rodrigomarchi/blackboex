@@ -63,7 +63,9 @@ Open a file to see the buttons that rename and delete it. Nothing is final until
 - What is wrong in a request, field by field, with `validation_errors(changeset)`.
 - The modules of Elixir for texts, numbers, dates, lists and JSON.
 
-The code runs isolated from the server: no files, no processes, and a limit of time and memory. To call other systems, use a [flow]({{page:flows}}).
+The code runs isolated from the server: no files, no processes, and a limit of time and memory. To call other systems, or to search in [documents and pages]({{page:knowledge}}), use a [flow]({{page:flows}}).
+
+Keep values that change, such as prices, in a table: you change them there, and the code stays as it is. When you ask the AI for something that an API cannot do, it says so and what to do in its place.
 
 ## Next
 

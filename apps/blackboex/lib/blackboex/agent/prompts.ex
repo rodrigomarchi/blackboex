@@ -57,7 +57,8 @@ defmodule Blackboex.Agent.Prompts do
     - `expected` has the fields that matter, and the answer can have others. `"*"` is any value, for a text that the
       request does not give, such as the one of an error. `null` is a field that is not in the answer.
     - Input that is not valid answers `{"error": "*"}`.
-    - When the API has code, write examples of what changes, and one or two of what must stay as it is.
+    - When the API has code, write examples of what changes. Its tests run too, so never write again what one of them has.
+      Only when it has no tests, write also one or two of what must stay as it is.
 
     ## Assumptions
     What the request does not say, can be done in more than one way, and changes the answers. Choose the most simple way,
@@ -70,7 +71,12 @@ defmodule Blackboex.Agent.Prompts do
     ```json
     {"answer": "It costs 14, because..."}
     ```
-    A request that asks for any change is never a question.
+    A request that asks for a change is not a question.
+
+    ## What cannot be done
+    #{PromptFragments.api_reach()}
+    When the request needs something that the code does not reach, there are no examples either: an API that only seems to do it
+    is worse than none. Use the same block, with `answer`: what an API cannot do, and what to ask in its place.
 
     ## Each example
     - `name`: a short sentence, different in each one.

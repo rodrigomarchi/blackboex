@@ -47,7 +47,7 @@ defmodule Blackboex.Agent.Examples do
   @type file :: %{path: String.t(), content: String.t(), file_type: String.t()}
   @type understood :: %{assumptions: [String.t()], examples: [t()]}
 
-  @typedoc "The person only asked something, and wants no change."
+  @typedoc "The person only asked something, or wants what an API cannot do. Nothing changes."
   @type answered :: %{answer: String.t()}
 
   @doc "The functions that the handler of a template has."
@@ -155,7 +155,7 @@ defmodule Blackboex.Agent.Examples do
 
   @doc """
   The tests of an API with the examples of a run. They go to the file where the ones of the last run are, or
-  to a new one: what a person wrote is not theirs to change.
+  to a new one: what a person wrote is not theirs to change. One that is already a test is not written again.
   """
   @spec add_to([file()], [t()]) :: [file()]
   def add_to(tests, examples) do
@@ -164,7 +164,9 @@ defmodule Blackboex.Agent.Examples do
         tests ++ [test_file(path(tests), examples)]
 
       ours ->
-        Enum.map(tests, &if(&1 == ours, do: %{ours | content: insert(ours, examples)}, else: &1))
+        new = Enum.reject(examples, &String.contains?(ours.content, body(&1)))
+        content = if new == [], do: ours.content, else: insert(ours, new)
+        Enum.map(tests, &if(&1 == ours, do: %{ours | content: content}, else: &1))
     end
   end
 
@@ -193,14 +195,19 @@ defmodule Blackboex.Agent.Examples do
   defp ours?(file), do: String.contains?(file.content, @compare)
 
   defp insert(file, examples) do
-    tests =
-      examples
-      |> Enum.map_join("\n\n", &test/1)
-      |> Code.format_string!(line_length: 96)
-      |> IO.iodata_to_binary()
-      |> String.replace(~r/^(?=.)/m, "  ")
-
+    tests = Enum.map_join(examples, "\n\n", &in_file/1)
     String.replace(file.content, @compare, "#{tests}\n\n#{@compare}", global: false)
+  end
+
+  # As it is in the file, and without the line of the name
+  defp body(example), do: example |> in_file() |> String.split("\n", parts: 2) |> List.last()
+
+  defp in_file(example) do
+    example
+    |> test()
+    |> Code.format_string!(line_length: 96)
+    |> IO.iodata_to_binary()
+    |> String.replace(~r/^(?=.)/m, "  ")
   end
 
   defp path(tests) do

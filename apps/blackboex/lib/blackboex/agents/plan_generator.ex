@@ -44,6 +44,8 @@ defmodule Blackboex.Agents.PlanGenerator do
   - Use what the project already has, with its name.
   - Assumptions are what the request does not say, can be done in more than one way, and changes the result. Choose the
     most simple way and write one short sentence for each. Do not repeat the steps. None is good too.
+  - When the request needs something that the project cannot do, never plan it. Plan the nearest way that exists, and say
+    in the first assumption what cannot be done.
   - No code, no JSON, and not the content itself.
 
   #{PromptFragments.instruction_hierarchy()}

@@ -117,6 +117,22 @@ defmodule Blackboex.LLM.PromptFragments do
     """
   end
 
+  @doc "What the code of an API reaches, for who decides if a request can be done."
+  @spec api_reach() :: String.t()
+  def api_reach do
+    """
+    The code of an API reaches only what comes in the call, the tables of the project and its settings and secrets. It
+    writes only in those tables. It never reaches files, of the server or of the project, nor pages, documents, other
+    addresses, email or other programs.
+
+    What to offer in place of that:
+    - Values that people change, such as prices: a table of the project, with its name and its columns. The person creates it
+      in Tables, and a table that is not in the list of the request does not exist yet.
+    - A secret or a setting: an env var of the project.
+    - To call another system, send an email, or search in documents and pages: a flow.
+    """
+  end
+
   # ── Module Lists ──────────────────────────────────────────────
 
   @doc "Formatted allowed/prohibited module sections from SecurityConfig."

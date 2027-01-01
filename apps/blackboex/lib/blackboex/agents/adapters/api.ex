@@ -34,6 +34,7 @@ defmodule Blackboex.Agents.Adapters.Api do
   alias Blackboex.Apis
   alias Blackboex.Apis.Api
   alias Blackboex.ArtifactProposals
+  alias Blackboex.LLM.PromptFragments
   alias Blackboex.Tables
 
   @impl true
@@ -182,7 +183,8 @@ defmodule Blackboex.Agents.Adapters.Api do
 
     PlanGenerator.generate(run, %{
       subject_label: "an HTTP API",
-      data: run.project_id |> Tables.list() |> Tables.describe(),
+      data:
+        "#{PromptFragments.api_reach()}\n#{run.project_id |> Tables.list() |> Tables.describe()}",
       current_content: content,
       user_request: run.trigger_message,
       history: opts[:history],

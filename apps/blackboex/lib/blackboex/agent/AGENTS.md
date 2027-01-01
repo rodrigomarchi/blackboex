@@ -73,7 +73,7 @@ The design and the reasons are in `docs/code-generation.md`.
 
 | Step | Module | What happens |
 |------|--------|--------------|
-| Understand | `Examples`, `Prompts.examples_system/1` | One call writes examples and assumptions from the request and the current files. It never sees new code. When the request is only a question, it answers and the run ends, with `%{kind: :explain}` |
+| Understand | `Examples`, `Prompts.examples_system/1` | One call writes examples and assumptions from the request and the current files. It never sees new code. When the request is only a question, or needs what an API does not reach (`PromptFragments.api_reach/0`, which the plan also reads), it says it and the run ends, with `%{kind: :explain}` |
 | Build | `Answer` | The model writes files as text: whole, or with SEARCH/REPLACE edits. One conversation until the end |
 | Prove | `Checks` | Compiles and lints all files, and runs the examples (as a file of tests) and the tests that the API had. What came goes back to the model |
 | Disputes | `Examples.decide/2`, `Prompts.judge_system/0` | The writer cannot change an example. It can say that one is wrong, once, and a call that does not see the code decides |
@@ -92,6 +92,9 @@ The design and the reasons are in `docs/code-generation.md`.
 - **The examples are the tests.** They go to `/test/handler_test.ex` in a new API, and the next runs add
   theirs to the same file (`Examples.add_to/2`). When the tests are of a person, they go to a file of their own
   (`/test/examples_test.ex`): those belong to the person, and also run.
+- **Code that did not change is never "ready".** The summary says that it did not change, without the assumptions and
+  without paying for docs. When the tests did not change either, there is no proposal. An edit that was not applied goes back to
+  the model, also when all the tests pass.
 - **What the request left open** is in the summary, for the person to see.
 - **Code that compiles is never lost.** The best one goes to `:on_partial` at once. When the time, a limit or the
   provider stops the run later, the person gets a `:partial` proposal with the reason.

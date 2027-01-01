@@ -9,7 +9,8 @@ defmodule Blackboex.Agent.CodePipeline do
      to the model, in the same conversation, until all pass
   4. The docs, when all pass
 
-  When the request is only a question, the first call answers it and nothing else happens.
+  When the request is only a question, or needs what an API cannot do, the first call says it and nothing else
+  happens.
 
   The writer of the code cannot change an example. It can say that one does not agree with the request, and a
   call that does not see the code decides.
@@ -54,7 +55,7 @@ defmodule Blackboex.Agent.CodePipeline do
           | {:token_callback, (String.t() -> term())}
 
   @type file :: Answer.file()
-  @typedoc "The answer to a question."
+  @typedoc "A text for the person, when there is nothing to accept."
   @type answer :: %{kind: :explain, summary: String.t()}
 
   @type result :: %{
@@ -153,7 +154,7 @@ defmodule Blackboex.Agent.CodePipeline do
     end)
   end
 
-  defp describe(%{answer: _text}), do: "It is a question, so nothing changes."
+  defp describe(%{answer: _text}), do: "Nothing changes in the API."
 
   defp describe(%{examples: examples, assumptions: assumptions}) do
     Enum.join(
@@ -171,7 +172,7 @@ defmodule Blackboex.Agent.CodePipeline do
         answer = Answer.apply(state.files, text)
         files = Checks.format(answer.files, ctx.kept)
         {state, notes} = decide(ctx, %{state | files: files, messages: messages}, answer.disputes)
-        prove(ctx, state, answer.problems ++ notes)
+        prove(ctx, state, answer.problems, notes)
 
       {:error, reason} ->
         give_up(state, reason)
@@ -245,7 +246,7 @@ defmodule Blackboex.Agent.CodePipeline do
 
   # ── Prove ──────────────────────────────────────────────────────
 
-  defp prove(ctx, state, notes) do
+  defp prove(ctx, state, not_applied, notes) do
     {source, tests} = Enum.split_with(state.files, &(&1.file_type == "source"))
     tests = Examples.add_to(tests, state.examples)
 
@@ -256,10 +257,27 @@ defmodule Blackboex.Agent.CodePipeline do
       state = remember(ctx, state, source, tests, tested)
 
       if tested.failed == [],
-        do: {:ok, finish(ctx, source, tests, state)},
-        else: again(ctx, state, notes, tested.report)
+        do: passed(ctx, state, source, tests, {not_applied, notes}),
+        else: again(ctx, state, not_applied ++ notes, tested.report)
     else
-      {:error, problem} -> again(ctx, state, notes, problem)
+      {:error, problem} -> again(ctx, state, not_applied ++ notes, problem)
+    end
+  end
+
+  # Tests that passed before prove nothing about an answer that was not applied
+  defp passed(ctx, state, source, tests, {not_applied, notes}) do
+    changed? = source != Enum.filter(ctx.kept, &(&1.file_type == "source"))
+    problem = Enum.join(["All the tests pass, but this was not applied:" | not_applied], "\n")
+
+    cond do
+      not_applied != [] and (changed? or problem not in state.problems) ->
+        again(ctx, state, notes, problem)
+
+      changed? ->
+        {:ok, finish(ctx, source, tests, state)}
+
+      true ->
+        {:ok, unchanged(ctx, source, tests, state)}
     end
   end
 
@@ -332,7 +350,7 @@ defmodule Blackboex.Agent.CodePipeline do
     {:ok, Map.put(result, :partial, true)}
   end
 
-  defp passed(%{examples: examples, assumptions: assumptions}) do
+  defp ready(%{examples: examples, assumptions: assumptions}) do
     count =
       case length(examples) do
         1 -> "1 example passes"
@@ -340,6 +358,22 @@ defmodule Blackboex.Agent.CodePipeline do
       end
 
     Enum.join(["The API is ready, and its #{count}." | said_assumptions(assumptions)], "\n")
+  end
+
+  # What was assumed is about code that nobody wrote, so it is not said
+  defp unchanged(ctx, source, tests, state) do
+    examples = Enum.map(state.examples, &"- #{&1.name}")
+
+    summary =
+      Enum.join(
+        ["The code did not change. It already passes these examples:" | examples] ++
+          ["", "If you wanted something else, say it in another way."],
+        "\n"
+      )
+
+    if tests == Enum.filter(ctx.kept, &(&1.file_type == "test")),
+      do: %{kind: :explain, summary: summary},
+      else: result(source, tests, nil, summary)
   end
 
   defp said_assumptions([]), do: []
@@ -352,7 +386,7 @@ defmodule Blackboex.Agent.CodePipeline do
     ctx.broadcast.({:step_completed, %{step: :submitting}})
 
     source
-    |> result(tests, docs, passed(state))
+    |> result(tests, docs, ready(state))
     |> Map.put(:sample, Examples.sample(state.examples))
   end
 

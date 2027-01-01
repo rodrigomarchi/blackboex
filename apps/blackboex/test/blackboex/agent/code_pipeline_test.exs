@@ -313,6 +313,38 @@ defmodule Blackboex.Agent.CodePipelineTest do
     assert second =~ "no files in the format"
   end
 
+  test "an edit that was not applied goes back, also when all the tests pass", ctx do
+    missing = edit(@helpers, "not there", "other")
+    done = edit(@helpers, "value * 2", "2 * value")
+    stub_llm(%{build: [missing, done]})
+
+    assert {:ok, result} = build(ctx, [], files(@good))
+    refute Map.has_key?(result, :partial)
+    assert content(result.files, @helpers) =~ "2 * value"
+    assert_received {:asked, :build, _first, _opts}
+    assert_received {:asked, :build, second, _opts}
+    assert second =~ "helpers.ex did not change"
+  end
+
+  test "code that did not change is never called ready, and pays for no docs", ctx do
+    stub_llm(%{examples: examples([@example], ["It reads a file"]), build: "I cannot do it"})
+
+    assert {:ok, result} = build(ctx, [], files(@good))
+    assert result.summary =~ "The code did not change"
+    refute result.summary =~ "It reads a file"
+    assert result.documentation_md == nil
+    assert [%{path: @test_file}] = result.test_files
+    assert Enum.map([:build, :docs], &asked/1) == [2, 0]
+  end
+
+  test "when not even the tests change, there is nothing to accept", ctx do
+    stub_llm()
+    {:ok, %{test_files: tests}} = build(ctx, [], files(@good))
+
+    assert {:ok, %{kind: :explain, summary: "The code did not change" <> _}} =
+             build(ctx, [], files(@good), tests)
+  end
+
   test "code that uses all the memory goes back", ctx do
     forever = "def double(value), do: double([value | value])"
     stub_llm(%{build: [whole(files(forever)), edit(@helpers, forever, @good)]})

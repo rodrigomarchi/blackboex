@@ -139,13 +139,19 @@ defmodule Blackboex.Agent.ExamplesTest do
     test "uses the file of the last run, without a name two times" do
       tests = Examples.add_to([], [named("a"), named(~s(say "hi"))])
 
-      again = Examples.own_names([named("a"), named(~s(say "hi")), named("b")], tests)
+      other = fn name -> %{named(name) | input: %{"x" => 2}} end
+      again = Examples.own_names([other.("a"), other.(~s(say "hi")), other.("b")], tests)
       assert Enum.map(again, & &1.name) == ["a (2)", ~s{say "hi" (2)}, "b"]
 
       assert [%{path: "/test/handler_test.ex", content: code}] = Examples.add_to(tests, again)
       assert code == code |> Code.format_string!() |> IO.iodata_to_binary() |> Kernel.<>("\n")
       assert length(Regex.scan(~r/^  test /m, code)) == 5
       assert length(Regex.scan(~r/defp assert_answer/, code)) == 1
+    end
+
+    test "does not write again an example that is already a test" do
+      tests = Examples.add_to([], [named("a")])
+      assert Examples.add_to(tests, [named("other name")]) == tests
     end
   end
 

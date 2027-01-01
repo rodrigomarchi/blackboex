@@ -277,9 +277,9 @@ it: only the automated tests saw that one so far.
 | 60 | 6.1 | In another language, the chat did not find what is in the table | It looked for the words of the person in rows in English. Now the tool says that a filter compares letters, and the support chat reads all the table | 4912618f |
 | 61 | 6.1 | A request that changes after it was sent would be two requests for the team | The instructions did not speak of it. Now the new row says that it takes the place of the other | 4912618f |
 | 62 | 6.1 | The screen of the team assistant promised a table that it does not make | The text was the same for all the chats and forms | 4912618f |
-| 63 | 7.1 | **By words and meaning** could be chosen, and nothing happened | The project has no provider with it. Now the choice is off, and the hint says that the providers of the project do not have it | COMMIT |
-| 64 | 7.4 | The first searches were in the language of the person, and not in the one of the documents | The collection knows its language, and the model did not | COMMIT |
-| 65 | 7.6 | "The API can receive the rule from the flow" | The prompt did not say who calls who | COMMIT |
+| 63 | 7.1 | **By words and meaning** could be chosen, and nothing happened | The project has no provider with it. Now the choice is off, and the hint says that the providers of the project do not have it | f8896b3d |
+| 64 | 7.4 | The first searches were in the language of the person, and not in the one of the documents | The collection knows its language, and the model did not | f8896b3d |
+| 65 | 7.6 | "The API can receive the rule from the flow" | The prompt did not say who calls who | f8896b3d |
 
 ## Learned
 

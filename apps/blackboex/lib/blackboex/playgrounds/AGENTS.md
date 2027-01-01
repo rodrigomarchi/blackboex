@@ -88,7 +88,7 @@ Defined in `Blackboex.Policy` under `object :playground`:
 `record_ai_edit(playground, new_code, code_before)` is the transactional hand-off from
 `Blackboex.Agents.Adapters.Playground.apply_result/2` into this context. Inside a single `Repo.transaction`
 it creates a `PlaygroundExecution` with `status: "ai_snapshot"` and `code_snapshot: code_before`
-(so the history sidebar can revert), then updates `playground.code` to `new_code`. Either both
+(the history shows it as "Before the AI", and **Restore this code** puts it back in the editor), then updates `playground.code` to `new_code`. Either both
 changes land or both roll back. The execution appears in the standard history list alongside
 user-run executions — the status badge distinguishes them.
 

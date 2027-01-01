@@ -84,6 +84,21 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
     end
   end
 
+  describe "run" do
+    test "shows the output, also from the chat",
+         %{conn: conn, org: org, project: project, playground: playground} do
+      {:ok, playground} = Playgrounds.update_playground(playground, %{code: "1 + 1"})
+      {:ok, view, _} = live(conn, edit_path(org, project, playground))
+
+      view
+      |> element(~s(button[phx-click="switch_bottom_tab"][phx-value-tab="chat"]))
+      |> render_click()
+
+      html = render_click(view, "run")
+      assert html =~ "Executing..."
+    end
+  end
+
   describe "send_chat" do
     test "empty message is a no-op",
          %{conn: conn, org: org, project: project, playground: playground} do
@@ -341,6 +356,17 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
       assert html =~ "The change was accepted."
       assert Playgrounds.get_playground(project.id, pg.id).code == "x = 1\ny = 3"
       assert has_element?(view, "#playground-code-editor")
+
+      # The code of before is in the history, and can come back
+      view |> element("#history-sidebar [phx-click]", "Before the AI") |> render_click()
+
+      view
+      |> element(~s(button[phx-click="switch_bottom_tab"][phx-value-tab="output"]))
+      |> render_click()
+
+      view |> element(~s(button[phx-click="restore_code"])) |> render_click()
+      assert_push_event(view, "playground_editor:set_value", %{code: "x = 1\ny = 2"})
+      refute has_element?(view, ~s(button[phx-click="restore_code"]))
     end
 
     test "new_chat archives the active conversation and clears chat_messages",

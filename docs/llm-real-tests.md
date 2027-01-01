@@ -78,7 +78,7 @@ DeepSeek charges more in its busy hours, and our record uses the normal price. I
 
 ## 4. Playground
 
-- [ ] 4.1 **Describe it**: a report from a list of sales. Run it
+- [x] 4.1 **Describe it**: a report from a list of sales. Run it
 - [ ] 4.2 Change it, then give it an error to repair
 - [ ] 4.3 Code that calls the API of front 2 and the flow of front 1
 - [ ] 4.4 Something that the sandbox does not allow
@@ -171,6 +171,7 @@ One line for each case. Tokens are input / output.
 | 3.4 plan | flash | Good. It says what the request did not | | 2,369 / 1,537 | $0.0013 | 6 s | |
 | 3.4 build | flash | Good. Only the new section, as in the plan | 0 | 2,604 / 756 | $0.0007 | 3 s | |
 | 4.1 | flash | Rejected without a run: all in Portuguese, and too long | 0 | 1,818 / 3,812 | $0.0025 | 15 s | 37, 38 |
+| 4.1 again | flash | Good. 35 lines, the right sums, in English. It reads 1,000 orders and did not say it | 0 | 1,962 / 961 | $0.0009 | 5 s | 39, 40, 41 |
 
 In 2.7 a person stopped the run, so there is nothing to accept. A partial result comes when a limit or the provider stops
 it: only the automated tests saw that one so far.
@@ -217,6 +218,9 @@ it: only the automated tests saw that one so far.
 | 36 | 4 | The example of **Describe it** spoke of the table Orders, and a playground could not read tables | Found in the code, before any call | d2c4427c |
 | 37 | 4.1 | A request in English had its comments, its texts and its summary in Portuguese | The rule was only about comments, and far from the request. Now it comes right after it, for every agent | 385a7a93 |
 | 38 | 4.1 | 130 lines for a simple report, full of checks for what never happens | We asked to "handle errors explicitly", did not say what tables return, and had nothing to write cents | 385a7a93 |
+| 39 | 4.1 | **Run** with the chat open showed nothing | The screen stayed in the chat | COMMIT |
+| 40 | 4.1 | An error lost what the code had printed, and did not say the line | The output died with the process. Found in the code, before 4.2 | COMMIT |
+| 41 | 4.1 | After **Accept** nobody could go back to the code of before | We kept it, and no screen gave it back | COMMIT |
 
 ## Learned
 

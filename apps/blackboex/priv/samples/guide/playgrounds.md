@@ -40,6 +40,12 @@ alias Blackboex.Playgrounds.Api
 
 A run takes at most 15 seconds and makes at most 5 calls to other addresses. It cannot read files or reach your private network. You can run 10 times in a minute.
 
+When the code fails, the output says the line, and shows what the code printed before.
+
 ## Ask the AI
 
-The chat of the editor writes the code, and answers questions about it without a change. It knows the tables, the flows, the APIs and the names of the env vars of the project, and how your last run ended: when it fails, write *repair it*. You see the lines that change before you accept them. Then the old one goes to the history, so you can go back.
+The chat of the editor writes the code, and answers questions about it without a change. It knows the tables, the flows, the APIs and the names of the env vars of the project, and how your last run ended: when it fails, write *repair it*. You see the lines that change before you accept them. Then the old one goes to the history.
+
+## Go back
+
+The history keeps the code of each run, and the code from before each change of the AI. Choose one and press **Restore this code**: it goes back to the editor, and **Save** or **Run** keeps it.

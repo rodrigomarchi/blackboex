@@ -20,6 +20,10 @@ defmodule BlackboexWeb.Components.Editor.TerminalOutput do
   attr :duration_ms, :integer, default: nil
   attr :run_number, :integer, default: nil
 
+  attr :restore, :boolean,
+    default: false,
+    doc: "Shows the button that brings back the code of the run"
+
   @spec terminal_output(map()) :: Phoenix.LiveView.Rendered.t()
   def terminal_output(assigns) do
     ~H"""
@@ -40,6 +44,14 @@ defmodule BlackboexWeb.Components.Editor.TerminalOutput do
         <span :if={is_nil(@status)} class="text-zinc-500">
           <.icon name="hero-command-line-micro" class="size-3.5 inline mr-1" />Output
         </span>
+        <button
+          :if={@restore}
+          type="button"
+          phx-click="restore_code"
+          class="ml-auto flex items-center gap-1 text-zinc-400 hover:text-zinc-100"
+        >
+          <.icon name="hero-arrow-uturn-left-micro" class="size-3.5" />Restore this code
+        </button>
       </div>
 
       <%!-- Output area --%>
@@ -61,7 +73,9 @@ defmodule BlackboexWeb.Components.Editor.TerminalOutput do
         >{@output}</pre>
 
         <p :if={is_nil(@output) && @status != "running"} class="text-zinc-500 text-sm font-mono">
-          Click Run or press Cmd+Enter to execute.
+          {if @status == "ai_snapshot",
+            do: "The code as it was before the AI changed it.",
+            else: "Click Run or press Cmd+Enter to execute."}
         </p>
       </div>
     </div>
@@ -76,5 +90,6 @@ defmodule BlackboexWeb.Components.Editor.TerminalOutput do
   defp status_label("success"), do: "Done"
   defp status_label("error"), do: "Error"
   defp status_label("running"), do: "Running"
+  defp status_label("ai_snapshot"), do: "Before the AI"
   defp status_label(_), do: ""
 end

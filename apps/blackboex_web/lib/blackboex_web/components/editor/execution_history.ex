@@ -59,6 +59,9 @@ defmodule BlackboexWeb.Components.Editor.ExecutionHistory do
       <.status_dot status={@execution.status} />
       <span class="font-mono text-2xs shrink-0">#{@execution.run_number}</span>
       <span class="flex-1 truncate text-2xs">{relative_time(@execution.inserted_at)}</span>
+      <span :if={@execution.status == "ai_snapshot"} class="text-2xs text-muted-foreground shrink-0">
+        Before the AI
+      </span>
       <span :if={@execution.duration_ms} class="text-2xs tabular-nums text-muted-foreground shrink-0">
         {format_duration(@execution.duration_ms)}
       </span>

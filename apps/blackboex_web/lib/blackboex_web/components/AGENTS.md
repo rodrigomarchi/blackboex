@@ -61,7 +61,7 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | Compact metric box | `<.stat_mini>` | `shared/stat_mini.ex` |
 | Icon marker (colored chip) | `<.icon_badge>` | `shared/icon_badge.ex` |
 | Execution history sidebar | `<.execution_history>` | `editor/execution_history.ex` |
-| Terminal-style output pane | `<.terminal_output>` | `editor/terminal_output.ex` |
+| Terminal-style output pane. `restore` shows the button that sends `restore_code` | `<.terminal_output>` | `editor/terminal_output.ex` |
 | Tabs of the settings of a project | `<.settings_tabs>` | `shared/settings_tabs.ex` |
 | Panel with a title for one subject | `<.titled_panel>` | `shared/titled_panel.ex` |
 | How much of a limit of AI is gone | `<.limit_bar>` | `shared/limit_bar.ex` |

@@ -126,6 +126,7 @@ defmodule Blackboex.LLM.PromptFragments do
         `table_find` gives 100 rows, or up to 1000 with `limit:`, and the next ones with `offset:`.
         It always returns a list: a table or a column that does not exist stops the code with a clear error.
         A number column has numbers, and a column that is not required can be `nil`.
+        When a result counts only the rows of one call, and the table can have more, say it in the summary.
     """)
   end
 

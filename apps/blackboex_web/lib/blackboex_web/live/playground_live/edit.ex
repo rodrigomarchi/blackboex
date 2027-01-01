@@ -56,6 +56,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
         {:ok,
          assign(socket,
            playground: playground,
+           current_code: playground.code,
            form: to_form(Playgrounds.change_playground(playground)),
            page_title: playground.name,
            running: false,
@@ -102,7 +103,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   def handle_event("toggle_changes", _params, socket) do
     # The editor opens again with what was written in it
     playground = socket.assigns.playground
-    code = socket.assigns[:current_code] || playground.code
+    code = socket.assigns.current_code
 
     {:noreply,
      socket
@@ -121,7 +122,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
 
   @impl true
   def handle_event("save_code", _params, socket) do
-    code = socket.assigns[:current_code] || socket.assigns.playground.code
+    code = socket.assigns.current_code
 
     if socket.assigns.pending_proposal do
       update_pending_playground_proposal(socket, code)
@@ -155,7 +156,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
 
   @impl true
   def handle_event("format_code", _params, socket) do
-    code = socket.assigns[:current_code] || socket.assigns.playground.code || ""
+    code = socket.assigns.current_code || ""
 
     case format_elixir_code(code) do
       {:ok, formatted} ->
@@ -251,6 +252,21 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
      )}
   end
 
+  @impl true
+  def handle_event("restore_code", _params, socket) do
+    case socket.assigns do
+      %{pending_proposal: nil, selected_execution: %{code_snapshot: code}} ->
+        {:noreply,
+         socket
+         |> assign(current_code: code)
+         |> push_event("playground_editor:set_value", %{code: code || ""})
+         |> put_flash(:info, "The code is back in the editor. Save or run it to keep it.")}
+
+      _nothing_to_restore ->
+        {:noreply, socket}
+    end
+  end
+
   # ── Chat (AI Agent) Events ─────────────────────────────────
 
   @impl true
@@ -292,7 +308,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
          put_flash(socket, :error, "Review the current proposal before sending another request.")}
 
       true ->
-        current_code = socket.assigns[:current_code]
+        current_code = socket.assigns.current_code
         playground = ensure_code_synced(playground, current_code)
         opts = if socket.assigns.plan_first, do: [mode: :plan], else: []
 
@@ -321,7 +337,8 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
                playground: playground,
                pending_proposal: nil,
                changes: nil,
-               current_code: playground.code
+               current_code: playground.code,
+               executions: Playgrounds.list_executions(playground.id)
              )
              |> AgentChat.decided(:accepted)
              |> push_event("playground_editor:set_value", %{code: playground.code || ""})
@@ -408,7 +425,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   end
 
   defp run_saved_playground_code(socket) do
-    code = socket.assigns[:current_code] || socket.assigns.playground.code
+    code = socket.assigns.current_code
     playground = socket.assigns.playground
 
     case Playgrounds.create_execution(playground, code) do
@@ -419,6 +436,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
         {:noreply,
          assign(socket,
            running: true,
+           active_bottom_tab: "output",
            executions: executions,
            selected_execution_id: execution.id,
            selected_execution: execution
@@ -756,6 +774,14 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
     e in [SyntaxError, TokenMissingError] -> {:error, Exception.message(e)}
   end
 
+  # Only when there is other code to go back to
+  defp can_restore?(
+         %{pending_proposal: nil, selected_execution: %{code_snapshot: code}} = assigns
+       ),
+       do: (code || "") != (assigns.current_code || "")
+
+  defp can_restore?(_assigns), do: false
+
   defp select_latest([latest | _]), do: {latest, latest.id}
   defp select_latest([]), do: {nil, nil}
 
@@ -838,6 +864,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
                   status={if @selected_execution, do: @selected_execution.status}
                   duration_ms={if @selected_execution, do: @selected_execution.duration_ms}
                   run_number={if @selected_execution, do: @selected_execution.run_number}
+                  restore={can_restore?(assigns)}
                 />
               </div>
 

@@ -33,6 +33,19 @@ defmodule Blackboex.Playgrounds.ExecutorTest do
       assert {:error, _msg} = Executor.execute("raise \"boom\"")
     end
 
+    test "an error says its line, and keeps what the code printed before it" do
+      code = """
+      add = fn total -> total + 1 end
+      IO.puts("first")
+
+      Enum.map([nil], add)
+      """
+
+      assert {:error, message} = Executor.execute(code)
+      assert message =~ "bad argument in arithmetic expression (line 1)"
+      assert message =~ "Printed before the error:\nfirst"
+    end
+
     test "handles timeout" do
       Application.put_env(:blackboex, Executor, timeout_ms: 50)
       on_exit(fn -> Application.delete_env(:blackboex, Executor) end)
@@ -123,6 +136,11 @@ defmodule Blackboex.Playgrounds.ExecutorTest do
       code = ~S[IO.puts("hello world")]
       assert {:ok, output} = Executor.execute(code)
       assert output =~ "hello world"
+    end
+
+    test "the :ok of IO.puts is not part of what the code printed" do
+      assert {:ok, "hello"} = Executor.execute(~S[IO.puts("hello")])
+      assert {:ok, ":ok"} = Executor.execute(":ok")
     end
 
     test "captures IO.puts and returns result" do

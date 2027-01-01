@@ -28,6 +28,8 @@ defmodule Blackboex.Playgrounds.Executor do
     Blackboex.Playgrounds.Http Blackboex.Playgrounds.Api
   )
 
+  # Names the code of the person in a stack trace
+  @file_name "playground"
   @rate_limit_window 60_000
   @rate_limit_max 10
 
@@ -104,42 +106,32 @@ defmodule Blackboex.Playgrounds.Executor do
   end
 
   defp run_sandboxed(ast, env_map, project_id) do
-    task =
-      Task.Supervisor.async_nolink(
-        Blackboex.SandboxTaskSupervisor,
-        fn ->
-          Process.flag(:max_heap_size, %{size: @max_heap_size, kill: true, error_logger: false})
-          Process.put(:playground_project_id, project_id)
-          HandlerTables.put_project(project_id)
+    # It lives out of the task, so what the code printed stays when the task dies
+    {:ok, printed} = StringIO.open("")
+    result = ast |> run_task(env_map, project_id, printed) |> await()
+    {:ok, {_input, text}} = StringIO.close(printed)
 
-          try do
-            {:ok, string_io} = StringIO.open("")
-            original_gl = Process.group_leader()
-            Process.group_leader(self(), string_io)
+    output(result, String.trim_trailing(text))
+  end
 
-            result = UserCode.eval(ast, [env: env_map], __ENV__)
+  defp run_task(ast, env_map, project_id, printed) do
+    Task.Supervisor.async_nolink(Blackboex.SandboxTaskSupervisor, fn ->
+      Process.flag(:max_heap_size, %{size: @max_heap_size, kill: true, error_logger: false})
+      Process.put(:playground_project_id, project_id)
+      HandlerTables.put_project(project_id)
+      Process.group_leader(self(), printed)
 
-            Process.group_leader(self(), original_gl)
-            {_input, io_output} = StringIO.contents(string_io)
-            StringIO.close(string_io)
+      try do
+        {:ok, UserCode.eval(ast, [env: env_map], %{__ENV__ | file: @file_name})}
+      rescue
+        e -> {:error, Exception.message(e) <> line(__STACKTRACE__)}
+      catch
+        kind, reason -> {:error, "#{kind}: #{inspect(reason)}" <> line(__STACKTRACE__)}
+      end
+    end)
+  end
 
-            result_str = inspect(result, pretty: true, limit: 1000)
-
-            output =
-              case io_output do
-                "" -> result_str
-                _ -> String.trim_trailing(io_output) <> "\n" <> result_str
-              end
-
-            {:ok, String.slice(output, 0, @max_output_length)}
-          rescue
-            e -> {:error, Exception.message(e)}
-          catch
-            kind, reason -> {:error, "#{kind}: #{inspect(reason)}"}
-          end
-        end
-      )
-
+  defp await(task) do
     timeout = timeout_ms()
 
     case Task.yield(task, timeout) || Task.shutdown(task) do
@@ -155,6 +147,27 @@ defmodule Blackboex.Playgrounds.Executor do
       nil ->
         {:error, "Execution timed out after #{timeout}ms"}
     end
+  end
+
+  # `IO.puts` and `Enum.each` at the end give `:ok`, which says nothing to who reads the output
+  defp output({:ok, :ok}, printed) when printed != "", do: {:ok, cut(printed)}
+
+  defp output({:ok, value}, printed) do
+    value = inspect(value, pretty: true, limit: 1000)
+    {:ok, cut(if printed == "", do: value, else: "#{printed}\n#{value}")}
+  end
+
+  defp output({:error, message}, ""), do: {:error, message}
+
+  defp output({:error, message}, printed),
+    do: {:error, cut("#{message}\n\nPrinted before the error:\n#{printed}")}
+
+  defp cut(text), do: String.slice(text, 0, @max_output_length)
+
+  defp line(stacktrace) do
+    Enum.find_value(stacktrace, "", fn {_module, _function, _arity, location} ->
+      if location[:file] == to_charlist(@file_name), do: " (line #{location[:line]})"
+    end)
   end
 
   defp timeout_ms do

@@ -2,7 +2,8 @@ defmodule Blackboex.Eval.Bench do
   @moduledoc """
   Measures how well the AI builds, with a real provider: `mix blackboex.bench`.
 
-  Each job goes through the same code as a request of a person. A change of a prompt or of the harness stays only when these numbers get better.
+  Each job goes through the same code as a request of a person. A change of a prompt or of the
+  harness stays only when these numbers get better. What passed is not paid for again (`pending/2`).
 
   - `right`: every hidden check passes
   - `wrong`: it says that it is done, and it is not. The worst for a person
@@ -32,6 +33,9 @@ defmodule Blackboex.Eval.Bench do
           seconds: float()
         }
 
+  @typedoc "The name of each job that passed, with the version of it that did."
+  @type passed :: %{String.t() => non_neg_integer()}
+
   @doc """
   Runs the jobs one at a time, and stops at the first one that is not right: look at it, correct it,
   and only then run again. Nothing starts after the cost gets to `max_cost_micros`.
@@ -49,6 +53,23 @@ defmodule Blackboex.Eval.Bench do
     end)
     |> Enum.reverse()
   end
+
+  @doc "The jobs that did not pass yet, as they are now."
+  @spec pending([Job.t()], passed()) :: [Job.t()]
+  def pending(jobs, passed), do: Enum.reject(jobs, &(passed[&1.id] == version(&1)))
+
+  @doc "What passed until now: adds what is right, and takes out what is not anymore."
+  @spec passed(passed(), [Job.t()], [result() | map()]) :: passed()
+  def passed(passed, jobs, results) do
+    Enum.reduce(results, passed, fn result, passed ->
+      if result.verdict == :right,
+        do: Map.put(passed, result.job, version(Enum.find(jobs, &(&1.id == result.job)))),
+        else: Map.delete(passed, result.job)
+    end)
+  end
+
+  # Another request, or other checks, make it another job
+  defp version(job), do: :erlang.phash2(job, 4_294_967_296)
 
   @spec run_job(Job.t(), Project.t(), integer()) :: result()
   def run_job(%Job{} = job, %Project{} = project, user_id) do

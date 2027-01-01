@@ -45,10 +45,10 @@ It calls the real provider of a project, **costs money** and never runs in the C
 
 | Module | Role |
 |--------|------|
-| `Blackboex.Eval.Bench` | `run/4` (jobs, project, user id, limit of cost): one at a time, and stops at the first that is not right, `run_job/3`, `report/1`. Each job uses the same pipeline as the request of a person, on a scratch flow or API that it deletes |
+| `Blackboex.Eval.Bench` | `run/4` (jobs, project, user id, limit of cost): one at a time, and stops at the first that is not right, `run_job/3`, `report/1`. `pending/2` and `passed/3` keep what passed, so it is not paid for again. Each job uses the same pipeline as the request of a person, on a scratch flow or API that it deletes |
 | `Bench.Job`, `Bench.Jobs` | A request with the checks that the model never sees |
 | `Bench.Grader` | `problems/3`: runs what was built, with nothing outside |
-| `Mix.Tasks.Blackboex.Bench` | `--project SLUG --only flow_cart,api --max-cost 0.10 --out results.json` |
+| `Mix.Tasks.Blackboex.Bench` | `--project SLUG --only flow_cart,api --max-cost 0.10 --out results.json`. Skips what is in `docs/bench-passed.json`, and `--again` does not |
 
 Verdicts: `right`, `wrong` (it says that it is done and it is not) and `stopped`. Measure before and after a change of
 a prompt or of a harness, and read each `wrong`: a check can be the one that is wrong. The numbers are in

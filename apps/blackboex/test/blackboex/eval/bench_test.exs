@@ -97,6 +97,22 @@ defmodule Blackboex.Eval.BenchTest do
              Bench.run(jobs, ctx.project, ctx.user.id, 1_000_000)
   end
 
+  test "what passed does not run again, until its request or its checks change" do
+    [one, two] = [job("flow_cart"), job("flow_tickets")]
+    passed = Bench.passed(%{}, [one, two], [%{job: one.id, verdict: :right}])
+
+    assert Bench.pending([one, two], passed) == [two]
+    assert Bench.pending([%{one | request: "Another"}], passed) == [%{one | request: "Another"}]
+    # As it comes back from the file
+    assert passed |> Jason.encode!() |> Jason.decode!() == passed
+  end
+
+  test "what stops passing runs again" do
+    one = job("flow_cart")
+    passed = Bench.passed(%{}, [one], [%{job: one.id, verdict: :right}])
+    assert Bench.passed(passed, [one], [%{job: one.id, verdict: :wrong}]) == %{}
+  end
+
   test "the report has a line for each job and each kind" do
     result = %{job: "a", kind: :flow, verdict: :right, problems: [], artifact: nil, calls: 2}
     usage = %{input_tokens: 10, output_tokens: 5, cost_micros: 2_000, seconds: 3.0}

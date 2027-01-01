@@ -135,7 +135,9 @@ help goes out [5].
 - Then **one** request to the real provider. Look at the result, correct what is wrong, and only then ask again. Many at
   the same time repeat one mistake many times. `mix blackboex.bench` works like this: one at a time, and it stops at
   the first that is not right.
-- Do not repeat what passed. The first measure ran everything three times, six at once, and cost $0.44.
+- What passed does not run again. `docs/bench-passed.json` has it, and the command skips it. A job comes back when its
+  request or its checks change, and with `--again`, which is only for a change in how that kind is built or another
+  model. The first measure ran everything three times, six at once, and cost $0.44.
 - The saved result (`--out`) is enough to look at a problem, or to correct a check, without a new call.
 - Say the expected cost before a run of more than a few cents.
 

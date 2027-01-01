@@ -36,6 +36,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and `make ci` for dependencies with known vulnerabilities
 
 ### Added
+- The code of a playground can use `Decimal`, for money
 - Tests of an API can have `setup`, to put rows in the tables before each test
 - Ask something about an API, a page or a playground in its chat, such as why it gives a value. The AI answers, and
   changes nothing

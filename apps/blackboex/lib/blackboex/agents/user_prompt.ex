@@ -16,13 +16,17 @@ defmodule Blackboex.Agents.UserPrompt do
 
   @doc """
   Builds the message. `:history` has the previous turns, oldest first, and `:current` is the
-  content that the agent edits.
+  content that the agent edits. The language comes after the request: far from it, in the system prompt,
+  models forget it.
   """
   @spec build(String.t(), history: [turn()], current: String.t() | nil) :: String.t()
   def build(request, opts \\ []) do
     """
     #{history(opts[:history] || [])}#{opts[:current]}User request:
     #{request(request)}
+    Write in the language of that request everything that a person reads: your words, comments in code, and the
+    texts that the result shows. Only when you change something that has texts in another language, its new texts
+    follow that one.
     """
   end
 

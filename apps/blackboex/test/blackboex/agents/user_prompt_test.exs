@@ -12,6 +12,13 @@ defmodule Blackboex.Agents.UserPromptTest do
     assert prompt =~ "Add a title"
   end
 
+  test "asks for the language of the request, right after it" do
+    prompt = UserPrompt.build("Add a title", current: "Current content:\n# Title\n")
+
+    assert [_before, rule] = String.split(prompt, "Add a title")
+    assert rule =~ "⟦END UNTRUSTED⟧\n\nWrite in the language of that request"
+  end
+
   test "has the history, then the current content, then the request" do
     prompt =
       UserPrompt.build("Now add a list",

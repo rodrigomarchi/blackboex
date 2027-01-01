@@ -15,7 +15,7 @@ The [examples]({{page:examples}}) teach the language of the steps and of the API
 
 ## What you can use
 
-- The modules for lists, maps, texts, numbers and dates, and `Jason` for JSON.
+- The modules for lists, maps, texts, numbers and dates, `Decimal` for money, and `Jason` for JSON.
 - The [tables]({{page:tables}}) of the project, with `table_find` and the others, as in an API. See [Adding the Expenses]({{playground:read_table}}).
 - `env`, with the [env vars]({{page:env_vars}}) of the project. See [Project Env Vars]({{playground:read_env_vars}}).
 - `Blackboex.Playgrounds.Http`, to call an address on the internet. See [HTTP GET]({{playground:http_get}}).

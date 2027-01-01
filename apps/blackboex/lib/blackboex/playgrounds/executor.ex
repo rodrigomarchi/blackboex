@@ -24,7 +24,7 @@ defmodule Blackboex.Playgrounds.Executor do
   @allowed_modules ~w(
     Enum Map List String Integer Float Tuple Keyword MapSet
     Date Time DateTime NaiveDateTime Calendar Regex URI Base
-    Jason Access Stream Range Atom IO Kernel Bitwise Exception
+    Decimal Jason Access Stream Range Atom IO Kernel Bitwise Exception
     Blackboex.Playgrounds.Http Blackboex.Playgrounds.Api
   )
 

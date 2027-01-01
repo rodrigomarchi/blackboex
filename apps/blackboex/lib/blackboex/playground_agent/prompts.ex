@@ -42,11 +42,13 @@ defmodule Blackboex.PlaygroundAgent.Prompts do
 
   #{PromptFragments.playground_reach()}
   REQUIRED STYLE:
-  - Comments in the language of the request, explaining the "why"
+  - As short as the request allows: a person reads this code to trust it. No checks for what cannot happen
+  - Few comments, and only to explain a "why"
   - IO.puts for readable output (do not rely only on final result inspection)
   - Pattern matching in case/cond instead of nested if/else
   - Pipe operator |> for chaining transformations
-  - Handle errors explicitly with {:ok, _} | {:error, _}
+  - Handle {:error, _} only from the functions that return it
+  - Two decimals, for money: `Decimal.from_float(value / 1) |> Decimal.round(2)`, for any number
 
   #{TextAnswer.format("code", "```elixir")}
   """

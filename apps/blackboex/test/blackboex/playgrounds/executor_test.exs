@@ -18,6 +18,13 @@ defmodule Blackboex.Playgrounds.ExecutorTest do
       assert {:ok, "30"} = Executor.execute(code)
     end
 
+    test "money has two decimals with Decimal" do
+      code = "IO.puts(Decimal.from_float(620.5) |> Decimal.round(2))"
+
+      assert {:ok, output} = Executor.execute(code)
+      assert output =~ "620.50"
+    end
+
     test "returns error for syntax errors" do
       assert {:error, _msg} = Executor.execute("def foo(")
     end

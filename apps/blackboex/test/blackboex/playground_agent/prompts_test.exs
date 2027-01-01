@@ -38,6 +38,12 @@ defmodule Blackboex.PlaygroundAgent.PromptsTest do
       assert prompt =~ "Summary:"
     end
 
+    test "asks for short code, and says what tables never do" do
+      prompt = Prompts.system_prompt(:generate)
+      assert prompt =~ "As short as the request allows"
+      assert prompt =~ "It always returns a list"
+    end
+
     test ":edit includes preservation rules" do
       prompt = Prompts.system_prompt(:edit)
       assert prompt =~ "EDITS"

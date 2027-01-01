@@ -170,6 +170,7 @@ One line for each case. Tokens are input / output.
 | 3.3 | flash | Good. A right answer, and the page stays | 0 | 2,146 / 235 | $0.0003 | 2 s | |
 | 3.4 plan | flash | Good. It says what the request did not | | 2,369 / 1,537 | $0.0013 | 6 s | |
 | 3.4 build | flash | Good. Only the new section, as in the plan | 0 | 2,604 / 756 | $0.0007 | 3 s | |
+| 4.1 | flash | Rejected without a run: all in Portuguese, and too long | 0 | 1,818 / 3,812 | $0.0025 | 15 s | 37, 38 |
 
 In 2.7 a person stopped the run, so there is nothing to accept. A partial result comes when a limit or the provider stops
 it: only the automated tests saw that one so far.
@@ -213,6 +214,9 @@ it: only the automated tests saw that one so far.
 | 33 | 4 | The code of a playground needed the ids of the organization and the project to call a flow, and stopped after 3 s | Found in the code. Now the slug is enough, and it waits 12 s | 3346e033 |
 | 34 | 4 | Code with a name that does not exist was "ready", and the run only said that errors were logged | Nobody compiled it before the run | 3346e033 |
 | 35 | 4 | The AI of a playground did not know the flows, the APIs, the env vars or how the last run ended | It had only the code | 3346e033 |
+| 36 | 4 | The example of **Describe it** spoke of the table Orders, and a playground could not read tables | Found in the code, before any call | d2c4427c |
+| 37 | 4.1 | A request in English had its comments, its texts and its summary in Portuguese | The rule was only about comments, and far from the request. Now it comes right after it, for every agent | COMMIT |
+| 38 | 4.1 | 130 lines for a simple report, full of checks for what never happens | We asked to "handle errors explicitly", did not say what tables return, and had nothing to write cents | COMMIT |
 
 ## Learned
 

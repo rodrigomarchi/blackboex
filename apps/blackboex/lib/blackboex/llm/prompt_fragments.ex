@@ -124,6 +124,8 @@ defmodule Blackboex.LLM.PromptFragments do
         return `{:ok, row}` or `{:error, errors}`, where errors is a map of column to message (or
         `:not_found`); `table_delete("customers", id)` returns `{:ok, row}` or `{:error, :not_found}`.
         `table_find` gives 100 rows, or up to 1000 with `limit:`, and the next ones with `offset:`.
+        It always returns a list: a table or a column that does not exist stops the code with a clear error.
+        A number column has numbers, and a column that is not required can be `nil`.
     """)
   end
 

@@ -125,7 +125,7 @@ These are the only modules callable from playground code (`Executor.allowed_modu
 | Numbers | `Integer`, `Float`, `Bitwise` |
 | Data structures | `Tuple`, `Inspect` |
 | Date/Time | `Date`, `Time`, `DateTime`, `NaiveDateTime`, `Calendar` |
-| I/O & formatting | `IO`, `Kernel`, `Jason` |
+| I/O & formatting | `IO`, `Kernel`, `Jason`, `Decimal` |
 | Playground helpers | `Blackboex.Playgrounds.Http`, `Blackboex.Playgrounds.Api` |
 | Aliased short names | Any suffix of an allowed module (e.g. `Http` after `alias Blackboex.Playgrounds.Http`) |
 

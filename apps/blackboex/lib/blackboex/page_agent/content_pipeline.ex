@@ -18,12 +18,17 @@ defmodule Blackboex.PageAgent.ContentPipeline do
   @type result ::
           %{content: String.t(), summary: String.t()} | %{kind: :explain, summary: String.t()}
 
-  @spec run(run_type(), String.t(), String.t() | nil, SingleCall.opts()) ::
+  @spec run(run_type(), String.t(), String.t() | nil, [
+          {:title, String.t() | nil} | {atom(), term()}
+        ]) ::
           {:ok, result()} | {:error, String.t()}
   def run(run_type, message, content_before, opts \\ [])
       when run_type in [:generate, :edit] do
     prompt =
-      Prompts.user_message(run_type, message, content_before, history: opts[:history] || [])
+      Prompts.user_message(run_type, message, content_before,
+        history: opts[:history] || [],
+        title: opts[:title]
+      )
 
     with :ok <- PromptSanitizer.check_size(content_before || "") do
       SingleCall.run(

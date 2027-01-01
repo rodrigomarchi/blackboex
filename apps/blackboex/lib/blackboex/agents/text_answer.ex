@@ -106,8 +106,11 @@ defmodule Blackboex.Agents.TextAnswer do
   end
 
   defp change(edits, current) do
-    with {:error, problem} <- Edits.apply(current, edits),
-         do: {:error, "Nothing changed. #{problem}"}
+    case Edits.apply(current, edits) do
+      # An edit that deletes the first lines leaves their break
+      {:ok, text} -> {:ok, String.trim_leading(text, "\n")}
+      {:error, problem} -> {:error, "Nothing changed. #{problem}"}
+    end
   end
 
   defp whole({:ok, ""}), do: {:error, "The block is empty."}

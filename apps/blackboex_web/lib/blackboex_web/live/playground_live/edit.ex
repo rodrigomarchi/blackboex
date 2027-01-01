@@ -521,6 +521,12 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
     {:noreply,
      assign(socket,
        chat_loading: true,
+       chat_messages:
+         AgentChat.started(
+           socket.assigns.chat_messages,
+           :playground,
+           socket.assigns.playground.id
+         ),
        current_run_id: run_id,
        current_stream: "",
        active_bottom_tab: "chat"

@@ -18,7 +18,8 @@ defmodule Blackboex.Playgrounds.Http do
   """
 
   @max_calls_per_execution 5
-  @request_timeout 3_000
+  # A flow with AI takes some seconds. The run itself stops after 15
+  @request_timeout 12_000
   @max_body_size 65_536
 
   @type response :: %{status: integer(), headers: map(), body: String.t()}

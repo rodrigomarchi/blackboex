@@ -18,7 +18,7 @@ The [examples]({{page:examples}}) teach the language of the steps and of the API
 - The modules for lists, maps, texts, numbers and dates, and `Jason` for JSON.
 - `env`, with the [env vars]({{page:env_vars}}) of the project. See [Project Env Vars]({{playground:read_env_vars}}).
 - `Blackboex.Playgrounds.Http`, to call an address on the internet. See [HTTP GET]({{playground:http_get}}).
-- `Blackboex.Playgrounds.Api`, to call the flows and the APIs of the project.
+- `Blackboex.Playgrounds.Api`, to call the flows and the APIs of the project, by the name in their address.
 
 ```elixir
 alias Blackboex.Playgrounds.Http
@@ -27,10 +27,18 @@ alias Blackboex.Playgrounds.Http
 IO.puts(response.status)
 ```
 
+```elixir
+alias Blackboex.Playgrounds.Api
+
+# A flow needs no key. An API that requires one gets it from an env var
+{:ok, order} = Api.call_flow("new-order", %{"name" => "Ana"})
+{:ok, price} = Api.call_api("freight", %{"weight" => 3}, env["FREIGHT_KEY"])
+```
+
 ## Limits
 
 A run takes at most 15 seconds and makes at most 5 calls to other addresses. It cannot read files or reach your private network. You can run 10 times in a minute.
 
 ## Ask the AI
 
-The chat of the editor writes the code, and answers questions about it without a change. You see the lines that change before you accept them. Then the old one goes to the history, so you can go back.
+The chat of the editor writes the code, and answers questions about it without a change. It knows the flows, the APIs and the names of the env vars of the project, and how your last run ended: when it fails, write *repair it*. You see the lines that change before you accept them. Then the old one goes to the history, so you can go back.

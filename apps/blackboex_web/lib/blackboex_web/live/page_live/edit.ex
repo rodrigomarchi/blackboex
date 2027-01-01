@@ -303,6 +303,8 @@ defmodule BlackboexWeb.PageLive.Edit do
     {:noreply,
      assign(socket,
        chat_loading: true,
+       chat_messages:
+         AgentChat.started(socket.assigns.chat_messages, :page, socket.assigns.page.id),
        current_run_id: run_id,
        current_stream: "",
        chat_open: true

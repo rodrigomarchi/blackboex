@@ -2,72 +2,84 @@ defmodule Blackboex.Playgrounds.ApiTest do
   use Blackboex.DataCase, async: false
 
   alias Blackboex.Playgrounds.Api
+  alias Blackboex.Playgrounds.Http
 
-  describe "call_flow/4" do
-    test "builds correct webhook URL and calls Http.post" do
-      # Will fail at connection, but validates URL construction
-      result =
-        Api.call_flow(
-          "00000000-0000-0000-0000-000000000001",
-          "00000000-0000-0000-0000-000000000002",
-          "test-flow",
-          %{"name" => "Alice"}
-        )
+  setup [:create_user_and_org, :create_project]
 
-      assert {:error, _msg} = result
-    end
+  defmodule Server do
+    import Plug.Conn
+    def init(pid), do: pid
 
-    test "accepts empty input" do
-      result =
-        Api.call_flow(
-          "00000000-0000-0000-0000-000000000001",
-          "00000000-0000-0000-0000-000000000002",
-          "test-flow",
-          %{}
-        )
+    def call(conn, pid) do
+      {:ok, body, conn} = read_body(conn)
+      send(pid, {:call, conn.request_path, get_req_header(conn, "authorization"), body})
 
-      assert {:error, _msg} = result
+      if body =~ "fail",
+        do: send_resp(conn, 422, ~s({"error":"bad"})),
+        else: send_resp(conn, 200, ~s({"ok":1}))
     end
   end
 
-  describe "call_api/5" do
-    test "builds correct API URL with auth header" do
-      result = Api.call_api("my-org", "my-project", "my-api", %{"key" => "val"}, "api-key-123")
-      assert {:error, _msg} = result
-    end
-
-    test "accepts empty params" do
-      result = Api.call_api("org", "proj", "api", %{}, "key")
-      assert {:error, _msg} = result
-    end
-  end
-
-  describe "base_url configuration" do
-    test "uses configured base_url" do
-      original = Application.get_env(:blackboex, Blackboex.Playgrounds.Http)
-
-      Application.put_env(:blackboex, Blackboex.Playgrounds.Http,
-        base_url: "http://custom-host:8080"
+  setup %{project: project} do
+    server =
+      start_supervised!(
+        {Bandit, plug: {Server, self()}, port: 0, ip: :loopback, startup_log: false}
       )
 
-      # call_flow will try to connect to custom-host — validates config is read
-      result =
-        Api.call_flow(
-          "00000000-0000-0000-0000-000000000001",
-          "00000000-0000-0000-0000-000000000002",
-          "test-flow",
-          %{}
-        )
+    {:ok, {_address, port}} = ThousandIsland.listener_info(server)
+    before = Application.get_env(:blackboex, Http)
+    Application.put_env(:blackboex, Http, base_url: "http://localhost:#{port}")
 
-      assert {:error, msg} = result
-      # Should not be an SSRF error since custom-host would be allowed
-      refute msg =~ "private/internal networks"
+    on_exit(fn ->
+      if before,
+        do: Application.put_env(:blackboex, Http, before),
+        else: Application.delete_env(:blackboex, Http)
+    end)
 
-      if original do
-        Application.put_env(:blackboex, Blackboex.Playgrounds.Http, original)
-      else
-        Application.delete_env(:blackboex, Blackboex.Playgrounds.Http)
-      end
-    end
+    Process.put(:playground_project_id, project.id)
+    :ok
+  end
+
+  test "a flow of the project needs only its slug", %{user: user, org: org, project: project} do
+    flow = active_flow_fixture(%{user: user, org: org, project: project})
+
+    assert {:ok, %{"ok" => 1}} = Api.call_flow(flow.slug, %{"name" => "Ana"})
+    path = "/webhooks/flows/#{org.id}/#{project.id}/#{flow.slug}"
+    secret = ["Bearer #{flow.webhook_secret}"]
+    assert_received {:call, ^path, ^secret, ~s({"name":"Ana"})}
+  end
+
+  test "a flow of another project does not exist here", %{user: user, org: org} do
+    flow =
+      active_flow_fixture(%{
+        user: user,
+        org: org,
+        project: project_fixture(%{user: user, org: org})
+      })
+
+    assert {:error, reason} = Api.call_flow(flow.slug)
+    assert reason =~ "no flow"
+    refute_received {:call, _path, _secret, _body}
+  end
+
+  test "an API of the project, with a key or not", %{org: org, project: project} do
+    path = "/api/#{org.slug}/#{project.slug}/prices"
+    assert {:ok, %{"ok" => 1}} = Api.call_api("prices", %{"a" => 1}, "a-key")
+    assert_received {:call, ^path, ["Bearer a-key"], ~s({"a":1})}
+
+    assert {:error, "bad"} = Api.call_api("prices", %{"a" => "fail"})
+    assert_received {:call, ^path, [], _body}
+  end
+
+  test "a slug cannot leave the address of the project" do
+    Api.call_api("../../other/project/api", %{})
+    assert_received {:call, path, _key, _body}
+    refute path =~ "/../"
+  end
+
+  test "outside a project there is nothing to call" do
+    Process.delete(:playground_project_id)
+    assert {:error, _reason} = Api.call_flow("a")
+    assert {:error, _reason} = Api.call_api("a")
   end
 end

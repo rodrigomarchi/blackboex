@@ -35,6 +35,23 @@ defmodule Blackboex.Playgrounds.ExecutorTest do
     end
   end
 
+  describe "what the compiler says" do
+    test "a run that cannot compile says what and where" do
+      assert {:error, message} = Executor.execute("x = 1\nx + total")
+      assert message =~ "total"
+      assert message =~ "line 2"
+      refute message =~ "errors have been logged"
+    end
+
+    test "the check finds functions that do not exist, and nothing runs" do
+      assert {:error, message} = Executor.check("IO.puts(1)\nEnum.total([1, 2])")
+      assert message =~ "Enum.total/1"
+      assert message =~ "line 2"
+      assert :ok = Executor.check("raise env[\"NAME\"]")
+      assert :ok = Executor.check("alias Blackboex.Playgrounds.Http\nHttp.get(\"https://a.com\")")
+    end
+  end
+
   describe "execute/1 security — blocked modules" do
     test "blocks System module via AST validator" do
       assert {:error, msg} = Executor.execute("System.cmd(\"ls\", [])")

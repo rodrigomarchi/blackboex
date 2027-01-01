@@ -8,6 +8,7 @@ defmodule Blackboex.PageAgent.Prompts do
   alias Blackboex.Agents.TextAnswer
   alias Blackboex.Agents.UserPrompt
   alias Blackboex.LLM.PromptFragments
+  alias Blackboex.LLM.PromptSanitizer
 
   @type run_type :: :generate | :edit
 
@@ -20,7 +21,7 @@ defmodule Blackboex.PageAgent.Prompts do
   STYLE RULES:
   - Write in the language of the request, or in the one of the page when it has text
   - Prefer clear, direct sentences; avoid unnecessary jargon
-  - Use headings (#, ##, ###) to structure long sections, and lists when enumerating items
+  - The page already shows its title above the text: never write it again. The headings are ##, ### and ####, and lists when enumerating items
   - Every code block says its language, such as ```` ```bash ````
   - Do not include front matter, raw HTML, or metadata; only clean markdown
 
@@ -69,15 +70,26 @@ defmodule Blackboex.PageAgent.Prompts do
   maps from previous turns, oldest-first; rendered as "Conversation history:".
 
   For `:generate`, only the request (plus optional history) is passed. For
-  `:edit`, the whole current content is included above the request.
+  `:edit`, the whole current content is included above the request. `title` is the one of the page.
   """
   @spec user_message(run_type(), String.t(), String.t() | nil,
-          history: [%{role: String.t(), content: String.t()}]
+          history: [%{role: String.t(), content: String.t()}],
+          title: String.t() | nil
         ) :: String.t()
   def user_message(run_type, message, content_before, opts \\ []) do
     current =
       if run_type == :edit, do: UserPrompt.current("content", "~", "markdown", content_before)
 
-    UserPrompt.build(message, history: opts[:history], current: current)
+    UserPrompt.build(message,
+      history: opts[:history],
+      current: "#{title(opts[:title])}#{current}"
+    )
+  end
+
+  defp title(nil), do: nil
+
+  defp title(title) do
+    title = title |> PromptSanitizer.sanitize() |> PromptFragments.untrusted_data_wrapper("title")
+    "Title of the page:\n#{title}\n"
   end
 end

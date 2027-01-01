@@ -13,6 +13,7 @@ defmodule Blackboex.Playgrounds.Executor do
 
   alias Blackboex.CodeGen.ASTValidator
   alias Blackboex.CodeGen.UserCode
+  alias Blackboex.Playgrounds.CompileCheck
 
   @max_heap_size 10_485_760
   @timeout 15_000
@@ -32,13 +33,13 @@ defmodule Blackboex.Playgrounds.Executor do
   @spec allowed_modules() :: [String.t()]
   def allowed_modules, do: @allowed_modules
 
-  @doc "Whether the code can run here. It does not run it."
+  @doc "Whether the code can run here, and calls only functions that exist. It does not run it."
   @spec check(String.t()) :: :ok | {:error, String.t()}
-  def check(source_code), do: with({:ok, _ast} <- validate(source_code), do: :ok)
+  def check(source_code), do: with({:ok, _ast} <- validate(source_code, :all), do: :ok)
 
   @spec execute(String.t()) :: {:ok, String.t()} | {:error, String.t()}
   def execute(source_code) when is_binary(source_code) do
-    with {:ok, ast} <- validate(source_code) do
+    with {:ok, ast} <- validate(source_code, :errors) do
       run_sandboxed(ast, %{}, nil)
     end
   end
@@ -57,7 +58,7 @@ defmodule Blackboex.Playgrounds.Executor do
           {:ok, String.t()} | {:error, String.t()}
   def execute(source_code, user_id, project_id) when is_binary(source_code) do
     with :ok <- check_rate_limit(user_id),
-         {:ok, ast} <- validate(source_code) do
+         {:ok, ast} <- validate(source_code, :errors) do
       env_map = load_env_map(project_id)
       run_sandboxed(ast, env_map, project_id)
     end
@@ -81,10 +82,15 @@ defmodule Blackboex.Playgrounds.Executor do
     end
   end
 
-  defp validate(source_code) do
-    case ASTValidator.validate(source_code, allowed_modules: @allowed_modules, defmodule: false) do
-      {:ok, ast} -> {:ok, ast}
+  defp validate(source_code, problems) do
+    options = [allowed_modules: @allowed_modules, defmodule: false]
+
+    with {:ok, ast} <- ASTValidator.validate(source_code, options),
+         [] <- CompileCheck.problems(ast, source_code, problems) do
+      {:ok, ast}
+    else
       {:error, reasons} -> {:error, Enum.join(reasons, "; ")}
+      [_ | _] = problems -> {:error, Enum.join(problems, "\n")}
     end
   end
 

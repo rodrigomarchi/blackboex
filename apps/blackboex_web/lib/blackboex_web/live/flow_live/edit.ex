@@ -1109,6 +1109,8 @@ defmodule BlackboexWeb.FlowLive.Edit do
     {:noreply,
      assign(socket,
        chat_loading: true,
+       chat_messages:
+         AgentChat.started(socket.assigns.chat_messages, :flow, socket.assigns.flow.id),
        current_run_id: run_id,
        current_stream: "",
        current_stream_mode: nil,

@@ -1,0 +1,36 @@
+defmodule Blackboex.PlaygroundAgent.ProjectTest do
+  use Blackboex.DataCase, async: true
+
+  alias Blackboex.PlaygroundAgent.Project
+  alias Blackboex.Playgrounds
+
+  setup [:create_user_and_org, :create_project, :create_playground]
+
+  test "names what the code can call, and never the value of an env var", ctx do
+    attrs = Map.take(ctx, [:user, :org, :project])
+    flow = active_flow_fixture(Map.put(attrs, :name, "Discounts"))
+    draft = flow_fixture(Map.put(attrs, :name, "Not ready"))
+
+    project_env_var_fixture(%{
+      organization_id: ctx.org.id,
+      project_id: ctx.project.id,
+      name: "FREIGHT_KEY",
+      value: "very-secret"
+    })
+
+    text = Project.describe(ctx.project.id)
+    assert text =~ flow.slug
+    refute text =~ draft.slug
+    assert text =~ "FREIGHT_KEY"
+    refute text =~ "very-secret"
+  end
+
+  test "the last run counts only for the code that ran", %{playground: playground} do
+    assert Project.last_run(playground.id, "1 / 0") == ""
+    {:ok, execution} = Playgrounds.create_execution(playground, "1 / 0")
+    {:ok, _} = Playgrounds.complete_execution(execution, "bad argument", "error", 1)
+
+    assert Project.last_run(playground.id, "1 / 0") =~ "bad argument"
+    assert Project.last_run(playground.id, "1 / 1") == ""
+  end
+end

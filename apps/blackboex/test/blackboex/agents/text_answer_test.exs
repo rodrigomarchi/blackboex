@@ -40,6 +40,11 @@ defmodule Blackboex.Agents.TextAnswerTest do
     assert {:ok, "# Trip\n\n## Hotel\n\nNear the sea.\n", _summary} = read(answer)
   end
 
+  test "a title that leaves does not leave its empty line" do
+    answer = "<<<<<<< SEARCH\n# Trip\n=======\n>>>>>>> REPLACE"
+    assert {:ok, "## Hotel" <> _rest, _summary} = read(answer)
+  end
+
   test "an edit that is not in the text, or is in two places, changes nothing" do
     assert {:error, problem} = read(edit("Near the lake.", "x"))
     assert problem =~ "Near the lake."

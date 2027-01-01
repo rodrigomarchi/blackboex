@@ -46,13 +46,14 @@ defmodule Blackboex.Agents.Adapters.Page do
 
   @impl true
   def run_pipeline(run, token_sink, opts) do
-    content_before =
+    {title, content_before} =
       case load_subject(run) do
-        %Page{content: content} -> content || ""
-        nil -> ""
+        %Page{title: title, content: content} -> {title, content || ""}
+        nil -> {nil, ""}
       end
 
     ContentPipeline.run(run.run_type, opts[:request], content_before,
+      title: title,
       run_id: run.id,
       token_callback: token_sink,
       history: opts[:history] || [],

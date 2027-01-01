@@ -39,6 +39,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Tests of an API can have `setup`, to put rows in the tables before each test
 - Ask something about an API, a page or a playground in its chat, such as why it gives a value. The AI answers, and
   changes nothing
+- The AI of a playground knows the flows, the APIs and the names of the env vars of the project, and how the last run
+  ended, so it can repair the code
+- A playground calls a flow or an API of its project only by the slug: `Api.call_flow("new-order", input)`
+- Code of a playground that cannot compile says what is wrong, and in which line
 - The AI changes only the lines that need it in a page or a playground, and the review shows them before you accept
 - The code of an API can be written by hand, in the tab Code. Save compiles it, runs the tests and makes a
   version, and code that does not compile changes nothing

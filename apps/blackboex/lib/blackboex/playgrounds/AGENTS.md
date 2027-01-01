@@ -12,8 +12,9 @@ Interactive single-cell Elixir REPL within projects for code experimentation.
 | `Blackboex.Playgrounds.PlaygroundQueries` | Query builders — `list_for_project/1`, `by_project_and_slug/2`, `search/2` |
 | `Blackboex.Playgrounds.ExecutionQueries` | Query builders — `list_for_playground/1` (desc, limit 50), `latest_run_number/1`, `beyond_retention/2` |
 | `Blackboex.Playgrounds.Executor` | Sandboxed code execution with allowlist security, IO capture via StringIO |
-| `Blackboex.Playgrounds.Http` | Safe HTTP client wrapper — SSRF protection, 5 calls/execution, 3s timeout, 64KB body truncation |
-| `Blackboex.Playgrounds.Api` | Convenience wrappers to call project flows (`call_flow/2`) and APIs (`call_api/5`) from playground code |
+| `Blackboex.Playgrounds.Http` | Safe HTTP client wrapper — SSRF protection, 5 calls/execution, 12s timeout, 64KB body truncation |
+| `Blackboex.Playgrounds.Api` | Convenience wrappers to call project flows (`call_flow/2`) and APIs (`call_api/3`), by slug, from playground code |
+| `Blackboex.Playgrounds.CompileCheck` | `problems/3`: compiles the code without running it, and says what is wrong with the line. Every run uses it, and the check of the AI also finds functions that do not exist |
 | `Blackboex.Playgrounds.Completer` | Code completion engine — module introspection via `__info__/1` for allowed modules |
 
 ## Executor Security
@@ -33,15 +34,15 @@ Interactive single-cell Elixir REPL within projects for code experimentation.
 - **Blocked IPs**: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 127.0.0.0/8
 - **Exception**: configured base URL host is allowed (for self-calls to project APIs/flows)
 - **Per-execution limit**: 5 HTTP calls (tracked via process dictionary)
-- **Per-request timeout**: 3 seconds
+- **Per-request timeout**: 12 seconds, because a flow with AI takes some. The run stops after 15
 - **Response body truncation**: 64KB
 - **No redirect following** (prevents SSRF via redirect to internal IPs)
 - **Config**: `config :blackboex, Blackboex.Playgrounds.Http, base_url: "http://localhost:4010"` — override via `PLAYGROUND_BASE_URL` env var
 
 ## Api Module (Flow/API Invocation)
 
-- `Api.call_flow(org_id, project_id, flow_slug, input)` — POST to `/webhooks/flows/:org_id/:project_id/:flow_slug`, returns parsed JSON. Only for flows of the project that runs the code: `Executor` puts the project in the process, and `Api` sends the secret of the flow
-- `Api.call_api(org, project, api, params, api_key)` — POST to `/api/:org/:project/:api` with Bearer auth
+- `Api.call_flow(flow_slug, input)` — POST to the address of the flow, returns parsed JSON. `Executor` puts the project in the process, and `Api` finds the flow in it and sends its secret
+- `Api.call_api(api_slug, params, api_key)` — POST to the address of an API of the same project. The key is only for the ones that require it
 - Uses `Http` internally — all SSRF protections, rate limits, and timeouts apply
 - Self-calls go through HTTP (not direct context invocation) so all middleware runs (auth, rate limiting)
 

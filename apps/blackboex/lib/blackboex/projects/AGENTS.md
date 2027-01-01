@@ -63,6 +63,7 @@ Query builders only — no `Repo` calls, no side effects.
 | `contents/1` | `([Project.t()])` | `%{id => %{area => count}}` | What each project has, the approvals that wait and the runs that failed in the last day. The areas are the keys of `BlackboexWeb.Areas` |
 | `enter_all/2` | `(scope, [Project.t()])` | `%{id => scope}` | The scope of the person in each project, for a list |
 | `get_project/2` | `(organization_id, project_id)` | `Project.t() \| nil` | Org-scoped fetch by ID |
+| `get_project_with_organization/1` | `(project_id)` | `Project.t() \| nil` | Only for an id that the system chose, such as the project of a playground that runs. Never for an id from a person |
 | `ensure_in_org/2` | `(project_id, organization_id)` | `:ok \| {:error, :forbidden}` | Checks that a project belongs to an org. `nil` ids pass: the changeset requires them |
 | `get_project_by_slug/2` | `(organization_id, slug)` | `Project.t() \| nil` | Org-scoped fetch by slug |
 | `get_default_project/1` | `(organization_id)` | `Project.t() \| nil` | Oldest project for an org (used as fallback) |

@@ -97,6 +97,18 @@ defmodule BlackboexWeb.Helpers.AgentChat do
     end
   end
 
+  @doc """
+  The chat when a run starts. A screen that opens before the run exists, as after "Describe it", or
+  a second one of the same thing, does not have the request yet.
+  """
+  @spec started([map()], atom(), Ecto.UUID.t()) :: [map()]
+  def started(messages, subject_type, subject_id) do
+    case List.last(messages) do
+      %{role: "user"} -> messages
+      _other -> messages(subject_type, subject_id)
+    end
+  end
+
   defp list_events(type, id, limit) do
     AgentConversations.list_active_conversation_events(%{type: type, id: id},
       limit: limit,

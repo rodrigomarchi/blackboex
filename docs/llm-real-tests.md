@@ -3,7 +3,7 @@
 The script to try, in the browser, everything that calls a model. The provider is DeepSeek.
 What came before is in [`llm-fixes.md`](llm-fixes.md).
 
-**Status: fronts 0, 1 and 2 are closed. Front 3, the pages, is next. The way the AI builds code changed on the way:
+**Status: fronts 0 to 3 are closed. Front 4, the playground, is next. The way the AI builds code changed on the way:
 see [`code-generation.md`](code-generation.md).**
 
 ## Rules
@@ -71,10 +71,10 @@ DeepSeek charges more in its busy hours, and our record uses the normal price. I
 
 ## 3. Page
 
-- [ ] 3.1 **Describe it**: a guide with a table, code and a diagram. See that they show well
-- [ ] 3.2 Change one section of a long page. The rest stays the same, to the end
-- [ ] 3.3 Ask a question in the chat
-- [ ] 3.4 **Plan first**
+- [x] 3.1 **Describe it**: a guide with a table, code and a diagram. See that they show well
+- [x] 3.2 Change one section of a long page. The rest stays the same, to the end
+- [x] 3.3 Ask a question in the chat
+- [x] 3.4 **Plan first**
 
 ## 4. Playground
 
@@ -165,6 +165,11 @@ One line for each case. Tokens are input / output.
 | 2.8, and 2.7 | flash | Three repairs without knowing what was wrong. We stopped it, and the screen stayed busy | 3 | 31,938 / 24,880 | $0.0166 | 127 s | 24, 25, 26 |
 | 2.8 again | flash | Good. The price changes in the table, and the API answers with the new one. The docs had the old prices | 0 | 14,042 / 13,510 | $0.0098 | 53 s | 27 |
 | A small change | flash | Good. Code, and docs that send to the table | 0 | 17,620 / 8,945 | $0.0073 | 35 s | |
+| 3.1 | flash | Good. Table, diagram and code show well, and what nobody gave is a mark like "[API token]" | 0 | 948 / 1,588 | $0.0011 | 7 s | 31, 32 |
+| 3.2 | flash | Good. 120 days in the table, the text and the diagram, and nothing else changed | 0 | 2,081 / 912 | $0.0009 | 3 s | |
+| 3.3 | flash | Good. A right answer, and the page stays | 0 | 2,146 / 235 | $0.0003 | 2 s | |
+| 3.4 plan | flash | Good. It says what the request did not | | 2,369 / 1,537 | $0.0013 | 6 s | |
+| 3.4 build | flash | Good. Only the new section, as in the plan | 0 | 2,604 / 756 | $0.0007 | 3 s | |
 
 In 2.7 a person stopped the run, so there is nothing to accept. A partial result comes when a limit or the provider stops
 it: only the automated tests saw that one so far.
@@ -200,6 +205,14 @@ it: only the automated tests saw that one so far.
 | 25 | 2.8 | `setup`, the usual way to prepare a test, did not exist in ours | Our sandbox had only `test` and `describe` | 45728893 |
 | 26 | 2.7 | After **Cancel** the API was busy for ever, with a file that does not exist | Only the end and the failure of a run cleaned its state | 0000ca48 |
 | 27 | 2.8 | The docs and the public page had the prices of the first request | The description of an API is the first request, and nobody changes it | 96ddde74 |
+| 28 | 3, 4 | A question about a page or a playground became a change | The answer could only be a whole text. Found in the code, before any call | 66c88f19 |
+| 29 | 3, 4 | A small change wrote everything again, and the review did not say what changed | The same. Now there are edits, and the review shows the lines | 66c88f19 |
+| 30 | 3, 4 | The chat forgot if a change was accepted or rejected | Only the one of the APIs read it | 66c88f19 |
+| 31 | 3.1 | After **Describe it** the chat did not show the request | The screen opens before the run exists | next one |
+| 32 | 3.1 | The page repeated its title | The AI did not know it | next one |
+| 33 | 4 | The code of a playground needed the ids of the organization and the project to call a flow, and stopped after 3 s | Found in the code. Now the slug is enough, and it waits 12 s | next one |
+| 34 | 4 | Code with a name that does not exist was "ready", and the run only said that errors were logged | Nobody compiled it before the run | next one |
+| 35 | 4 | The AI of a playground did not know the flows, the APIs, the env vars or how the last run ended | It had only the code | next one |
 
 ## Learned
 
@@ -216,3 +229,6 @@ it: only the automated tests saw that one so far.
 - **What goes back to the model is the cause.** When a repair fails two times, read what we sent before we blame the model.
 - **The first request becomes old.** What is made from it, such as a description, has to follow the changes.
 - Look for 15, 16, 17, 22 and 26 in the pages and the playgrounds: the chat is the same, but the code is not.
+- **To look for the problems of one front in the code of the next one is the cheapest test.** The pages passed with one
+  call for each case, $0.0043 in total.
+- **Edits are faster, cheaper and safer than the whole text.** A page of 90 lines changed in 3 s.

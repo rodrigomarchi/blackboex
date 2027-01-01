@@ -272,6 +272,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
        current_run_id: run_id,
        current_run: run,
        chat_loading: true,
+       agent_events: started_events(socket.assigns),
        pipeline_status: :generating,
        streaming_tokens: "",
        selected_file: handler_file || socket.assigns.selected_file
@@ -529,17 +530,27 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     |> put_flash(:info, AgentChat.headline(summary) || "Code ready for review")
   end
 
+  # A screen that opened before the run exists does not have the request yet
+  defp started_events(%{agent_events: events, api: api}) do
+    case List.last(events) do
+      %{type: :message, role: "user"} -> events
+      _other -> load_events(api.id)
+    end
+  end
+
   defp load_conversation(_api_id, nil), do: {[], nil}
 
   defp load_conversation(api_id, conversation) do
-    events =
-      %{type: :api, id: api_id}
-      |> AgentConversations.list_active_conversation_events()
-      |> Enum.map(&H.event_to_display/1)
-      |> Enum.reject(&is_nil/1)
-      |> Enum.with_index(&Map.put(&1, :id, &2))
+    run = conversation.id |> AgentConversations.list_runs(limit: 1) |> List.first()
+    {load_events(api_id), run}
+  end
 
-    {events, conversation.id |> AgentConversations.list_runs(limit: 1) |> List.first()}
+  defp load_events(api_id) do
+    %{type: :api, id: api_id}
+    |> AgentConversations.list_active_conversation_events()
+    |> Enum.map(&H.event_to_display/1)
+    |> Enum.reject(&is_nil/1)
+    |> Enum.with_index(&Map.put(&1, :id, &2))
   end
 
   defp terminal_generation_status(api, terminal_status) do

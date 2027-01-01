@@ -134,6 +134,23 @@ defmodule Blackboex.LLM.PromptFragments do
     """
   end
 
+  @doc "What the code of a playground reaches, for who writes it or its plan."
+  @spec playground_reach() :: String.t()
+  def playground_reach do
+    """
+    The code of a playground reaches only the flows, the APIs and the env vars of the project, and public addresses. It
+    never reaches the tables, files, pages and documents of the project, the server, or email, and it runs only when a
+    person chooses Run.
+
+    When the person asks for something else, say that it cannot be done here, and offer the nearest way:
+    - Data of a table, or a search in documents: a flow or an API does it, and the playground calls it.
+    - An email, or something that runs by itself: a flow, with a schedule when it repeats.
+    Never use invented data as if it was the real one. Data of example is only for when the person asks for it, or
+    for a new script that needs some and has none: say it in the summary.
+
+    """
+  end
+
   # ── Module Lists ──────────────────────────────────────────────
 
   @doc "Formatted allowed/prohibited module sections from SecurityConfig."

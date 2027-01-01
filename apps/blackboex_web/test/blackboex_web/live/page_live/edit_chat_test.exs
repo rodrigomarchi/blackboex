@@ -213,6 +213,18 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
       assert render(view) =~ "Agent thinking"
     end
 
+    test "a screen that opened before the run shows what was asked when it starts", ctx do
+      {:ok, view, _} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
+      {_conv, run} = seed_active_run(ctx.page, ctx.user)
+
+      {:ok, _} =
+        AgentConversations.append_event(run, %{event_type: :user_message, content: "a guide"})
+
+      refute render(view) =~ "a guide"
+      send(view.pid, {:agent_run_started, %{run_id: run.id, run_type: :generate}})
+      assert render(view) =~ "a guide"
+    end
+
     test ":agent_delta accumulates into the streaming block", ctx do
       {:ok, view, _} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
       run_id = Ecto.UUID.generate()

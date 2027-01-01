@@ -155,6 +155,11 @@ defmodule Blackboex.Projects do
     |> Repo.one()
   end
 
+  @doc "A project that the system already chose, with its organization. Never for an id from a person."
+  @spec get_project_with_organization(Ecto.UUID.t()) :: Project.t() | nil
+  def get_project_with_organization(project_id),
+    do: Project |> Repo.get(project_id) |> Repo.preload(:organization)
+
   @doc """
   Checks that a project belongs to an organization. Missing ids pass: the changeset is what
   requires them.

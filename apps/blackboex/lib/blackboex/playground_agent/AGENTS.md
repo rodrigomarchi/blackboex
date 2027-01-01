@@ -14,6 +14,7 @@ a bespoke Playground runtime or conversation context.
 | `Blackboex.Agents.Adapters.Playground` | The family seam: `subject_type :playground`, 10-min timeout, org-ownership `authorize/3`, `load_subject/1` (`Playgrounds.get_playground/2`), `build_run_args/3` (generate/edit + `code_before` in `input`), `run_pipeline/3` (calls `CodePipeline`), `apply_result/2` (creates/links a pending `ArtifactProposal`), and the streaming (`kind: :code`, or `:explain` for an answer). |
 | `PlaygroundAgent.CodePipeline` | The call, through `Agents.SingleCall`. The code is checked as the Executor does before it runs, and the model corrects what is refused, at most twice. `Agents.TextAnswer` reads the answer: the whole code, edits of a part, or the answer to a question (`%{kind: :explain, summary}`, without a proposal). Nothing runs here: a script can call the outside. |
 | `PlaygroundAgent.CodeParser` | Takes the code with `LLM.Block.code/1`, which ends where it parses, also with fences in a `@doc`. |
+| `PlaygroundAgent.Project` | `describe/1`: the active flows, the published APIs and the names of the env vars, for the prompt and the plan. `last_run/2`: how the last run of exactly this code ended, so the AI can repair it. |
 | `PlaygroundAgent.Prompts` | Dedicated `:generate`/`:edit` system prompts (sandbox allowlist, helpers, forbidden constructs, fence/cap sanitization). |
 
 The generic runtime (Engine, KickoffWorker, Session, ChainRunner, StreamManager,

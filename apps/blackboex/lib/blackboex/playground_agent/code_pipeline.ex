@@ -12,6 +12,7 @@ defmodule Blackboex.PlaygroundAgent.CodePipeline do
   alias Blackboex.Agents.TextAnswer
   alias Blackboex.LLM.PromptSanitizer
   alias Blackboex.PlaygroundAgent.CodeParser
+  alias Blackboex.PlaygroundAgent.Project
   alias Blackboex.PlaygroundAgent.Prompts
   alias Blackboex.Playgrounds.Executor
 
@@ -20,10 +21,17 @@ defmodule Blackboex.PlaygroundAgent.CodePipeline do
   @type result ::
           %{code: String.t(), summary: String.t()} | %{kind: :explain, summary: String.t()}
 
-  @spec run(run_type(), String.t(), String.t() | nil, SingleCall.opts()) ::
+  @spec run(run_type(), String.t(), String.t() | nil, [
+          {:playground_id, Ecto.UUID.t() | nil} | {atom(), term()}
+        ]) ::
           {:ok, result()} | {:error, String.t()}
   def run(run_type, message, code_before, opts \\ []) when run_type in [:generate, :edit] do
-    prompt = Prompts.user_message(run_type, message, code_before, history: opts[:history] || [])
+    prompt =
+      Prompts.user_message(run_type, message, code_before,
+        history: opts[:history] || [],
+        project: if(id = opts[:project_id], do: Project.describe(id)),
+        last_run: if(id = opts[:playground_id], do: Project.last_run(id, code_before || ""))
+      )
 
     with :ok <- PromptSanitizer.check_size(code_before || "") do
       check = &read(&1, code_before || "")

@@ -75,11 +75,9 @@ defmodule Blackboex.Samples.Playground do
       code: """
       alias Blackboex.Playgrounds.Api
 
-      org_id = "{{flow:#{echo_flow_uuid}:org_id}}"
-      project_id = "{{flow:#{echo_flow_uuid}:project_id}}"
       flow_slug = "{{flow:#{echo_flow_uuid}:flow_slug}}"
 
-      case Api.call_flow(org_id, project_id, flow_slug, %{"message" => "Hello from Playground!"}) do
+      case Api.call_flow(flow_slug, %{"message" => "Hello from Playground!"}) do
         {:ok, response} -> IO.inspect(response, label: "Response")
         {:error, reason} -> IO.puts("Error: \#{reason}")
       end

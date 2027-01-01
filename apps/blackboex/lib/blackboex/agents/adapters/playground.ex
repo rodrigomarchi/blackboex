@@ -12,7 +12,9 @@ defmodule Blackboex.Agents.Adapters.Playground do
   alias Blackboex.Agents.PlanGenerator
   alias Blackboex.Agents.TextAnswer
   alias Blackboex.ArtifactProposals
+  alias Blackboex.LLM.PromptFragments
   alias Blackboex.PlaygroundAgent.CodePipeline
+  alias Blackboex.PlaygroundAgent.Project
   alias Blackboex.Playgrounds
   alias Blackboex.Playgrounds.Playground
 
@@ -42,6 +44,7 @@ defmodule Blackboex.Agents.Adapters.Playground do
   def run_pipeline(run, token_sink, opts) do
     CodePipeline.run(run.run_type, opts[:request], run.input["code_before"] || "",
       run_id: run.id,
+      playground_id: run.subject_id,
       token_callback: token_sink,
       history: opts[:history] || [],
       on_usage: opts[:on_usage],
@@ -72,6 +75,7 @@ defmodule Blackboex.Agents.Adapters.Playground do
   def plan_pipeline(run, _token_sink, opts) do
     PlanGenerator.generate(run, %{
       subject_label: "a short script that runs by hand",
+      data: PromptFragments.playground_reach() <> Project.describe(run.project_id),
       current_content: run.input["code_before"] || "",
       user_request: run.trigger_message,
       history: opts[:history],

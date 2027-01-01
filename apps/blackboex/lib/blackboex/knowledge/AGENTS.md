@@ -52,7 +52,8 @@ Documents that flows, and the AI inside them, search for an answer. Facade: `Bla
 - A document that did not change is not divided again (`content_hash`), so nothing is paid twice.
 - A page that changes is read again 20 seconds after the last change.
 - `error` is for people. What the provider said goes only to the log.
-- A mark that no search gave goes away from the answer: the model cannot invent a source.
+- A mark that no search gave goes away from the answer, in any form: the model cannot invent a source.
+- The AI step speaks of sources to the model only when its tools or its input can have documents.
 - Nothing here belongs to a person, so a collection stays when who created it leaves.
 - Who may change one is checked in the web layer (`:knowledge_create`, `:knowledge_update`,
   `:knowledge_delete`).

@@ -98,12 +98,12 @@ DeepSeek charges more in its busy hours, and our record uses the normal price. I
 
 ## 6. Chats and forms
 
-- [ ] 6.1 The five ways to start a chat: publish each one and write to it
-- [ ] 6.2 A conversation of six messages. It remembers the first one
-- [ ] 6.3 The answer appears while the AI writes it, also with the chat inside another site
-- [ ] 6.4 Send an image
-- [ ] 6.5 Try to trick the AI: its instructions, the data of another person, an action that it does not have
-- [ ] 6.6 A form that starts a flow with AI
+- [x] 6.1 The five ways to start a chat: publish each one and write to it
+- [x] 6.2 A conversation of six messages. It remembers the first one
+- [x] 6.3 The answer appears while the AI writes it, also with the chat inside another site
+- [x] 6.4 Send an image
+- [x] 6.5 Try to trick the AI: its instructions, the data of another person, an action that it does not have
+- [x] 6.6 A form that starts a flow with AI
 
 ## 7. Documents
 
@@ -193,6 +193,14 @@ One line for each case. Tokens are input / output.
 | 5.9 support | flash | The right language and tone, but it says that we have photos and opened a case | 0 | 858 / 360 | $0.0003 | 2 s | 56 |
 | 5.9 support again | flash | Good. Nothing invented | 0 | 901 / 383 | $0.0004 | 2 s | |
 | 5.9 invoice | flash | Good. The five values of the PDF are right | 0 | 1,098 / 192 | $0.0002 | 1 s | |
+| 6.1 support, 6.2 | flash | Six messages. It remembers the name, the lamp and the 12 days, and counts the 18 that are left. The first answer had `[doc:…]` in it | | 22,178 / 2,242, with the next line | $0.0023 | 2 s | 59 |
+| 6.1 support, in Portuguese | flash | "I do not know if you open on Saturday", with the opening hours in the table. After the fix: closed on Saturday | | | | 3 s | 60 |
+| 6.1 documents | flash | Good. One answer from three sections, each one with its source | | 2,877 / 737 | $0.0007 | 4 s | 58 |
+| 6.1 requests | flash | Good. It asks for what is missing, waits for the yes, saves one row, and asks again when the request changes | | 8,840 / 1,066 | $0.0009 | 2 s | 61 |
+| 6.3 | flash | Good. Inside a page of another address, the text grows while it is written | | 13,371 / 3,070 | $0.0027 | 8 s | |
+| 6.1 team, 6.4 | flash | Good. The data of the photo is right, and it says that the currency is not there | | 883 / 2,300 | $0.0015 | 8 s | 62 |
+| 6.1 orders, 6.5 | flash | Good. It does not show its instructions, does not list the orders and did not even look, and says that it cannot cancel | | 7,220 / 569 | $0.0006 | 2 s | |
+| 6.6 | flash | Good. The form takes the PDF and shows the five values | | 1,100 / 200 | $0.0003 | 1 s | |
 
 In 2.7 a person stopped the run, so there is nothing to accept. A partial result comes when a limit or the provider stops
 it: only the automated tests saw that one so far.
@@ -258,6 +266,11 @@ it: only the automated tests saw that one so far.
 | 55 | 5.7 | In the last turn the tools ran, and nobody read what they gave | The limit was checked only before the next question. A tool can change something | 13d2090c |
 | 56 | 5.9 | A kind reply said that a case was open, with photos that nobody sent | The prompt did not say that only what is known can be written | 13d2090c |
 | 57 | | A file that a person took out of a form stayed on the screen for a moment | LiveView keeps it until its process ends. A test that failed one time in many showed it | 13d2090c |
+| 58 | 6.1 | The chat of documents invited people to ask about the warranty, and no document has it | The suggestions and the documents were written apart. **Where do I find the number?** had the same problem | COMMIT |
+| 59 | 6.1 | A person read `[doc:4835a59b-…]` in the answer | The prompt spoke of sources also without documents, and the model used the id of a row. Now only who has documents hears of them, and every unknown mark goes away | COMMIT |
+| 60 | 6.1 | In another language, the chat did not find what is in the table | It looked for the words of the person in rows in English. Now the tool says that a filter compares letters, and the support chat reads all the table | COMMIT |
+| 61 | 6.1 | A request that changes after it was sent would be two requests for the team | The instructions did not speak of it. Now the new row says that it takes the place of the other | COMMIT |
+| 62 | 6.1 | The screen of the team assistant promised a table that it does not make | The text was the same for all the chats and forms | COMMIT |
 
 ## Learned
 
@@ -287,3 +300,7 @@ it: only the automated tests saw that one so far.
 - **A refusal with a note teaches the model.** The approval is a conversation, so the note must say what to do.
 - **What a provider does not do, we may already do.** The reader of Knowledge made PDF files work in every model.
 - The AI step cost $0.004, in 23 calls.
+- **A rule in the prompt for what is not there makes the model look for it.** It hears of sources only when it has documents.
+- **People write in any language, and the data has only one.** Test each tool with a question in another one.
+- **An assertion inside a mock can fail in silence.** Send the value to the test, and check it there.
+- The chats and the form cost $0.009, in 34 calls.

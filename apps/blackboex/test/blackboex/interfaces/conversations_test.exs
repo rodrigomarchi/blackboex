@@ -106,6 +106,36 @@ defmodule Blackboex.Interfaces.ConversationsTest do
       assert answer["text"] == "Ten days. Never less."
     end
 
+    test "the model hears about sources only when a result can come from documents" do
+      chat = opened(chat_fixture())
+      project = Blackboex.Repo.preload(chat.flow, :project).project
+      table = table_fixture(%{project: project})
+
+      set_ai!(chat, %{
+        "tools" => [%{"type" => "table", "id" => table.id, "actions" => ["find"]}]
+      })
+
+      me = self()
+
+      expect(ClientMock, :stream_text, 2, fn _messages, options ->
+        send(me, {:system, options[:system]})
+        {:ok, %{content: "Yes", usage: %{}}}
+      end)
+
+      talk(chat, nil, "Can I?")
+      assert_received {:system, system}
+      refute system =~ "[doc:"
+
+      # A step before this one searched the documents
+      hit = ~S|{%{"message" => "Can I?", "source" => "[doc:1a2b3c4d]"}, state}|
+      definition = [{"elixir_code", %{"code" => hit}}, {"ai", %{"instructions" => "Answer"}}]
+      set_definition!(chat.flow, linear_definition(definition))
+
+      talk(opened(chat), nil, "Can I?")
+      assert_received {:system, system}
+      assert system =~ "[doc:"
+    end
+
     test "a person reads the answer while the AI writes it, and not its work before" do
       chat = opened(chat_fixture())
       project = Blackboex.Repo.preload(chat.flow, :project).project

@@ -114,8 +114,14 @@ defmodule Blackboex.FlowExecutor.RunnerTest do
           ])
         )
 
-      assert {{:ok, %{duration_ms: duration_ms}}, _execution} = run(flow, definition)
-      assert duration_ms < 1_000
+      assert {{:ok, _outcome}, execution} = run(flow, definition)
+      nodes = Enum.filter(execution.node_executions, &(&1.node_id in ["n2", "n3", "n4"]))
+      assert length(nodes) == 3
+
+      # The last one starts before the first one ends, also in a slow computer
+      last_start = nodes |> Enum.map(& &1.started_at) |> Enum.max(DateTime)
+      first_end = nodes |> Enum.map(& &1.finished_at) |> Enum.min(DateTime)
+      assert DateTime.before?(last_start, first_end)
     end
 
     test "a flow with too many nodes does not run", %{flow: flow} do

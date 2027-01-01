@@ -40,8 +40,10 @@ defmodule Blackboex.Interfaces.ChatStarters do
       instructions: """
       You are the support assistant of a company, and you answer its customers.
 
-      - Read the table before you answer. It has all that you know about the company
-      - Answer only with what is there. Never invent a price, a date or a rule
+      - Read the whole table, with no filters, before you answer. It has all that you know about
+        the company
+      - Answer only with what is there, and with what follows from it: open from Monday to Friday
+        means closed on Sunday. Never invent a price, a date or a rule
       - When the answer is not there, say that you do not know and that the team can help
       - Be short and friendly
       """,
@@ -65,7 +67,7 @@ defmodule Blackboex.Interfaces.ChatStarters do
       description: "Searches your documents, and says which ones it used",
       documents: %{
         name: "Help for customers",
-        description: "How the shop works: returns, delivery and warranty of the lamps."
+        description: "How the shop works: returns, refunds and delivery of the lamps."
       },
       texts: [
         {"Returns and refunds",
@@ -110,13 +112,13 @@ defmodule Blackboex.Interfaces.ChatStarters do
       """,
       page: %{
         title: "Ask the shop",
-        description: "Returns, delivery and warranty",
+        description: "Returns, refunds and delivery",
         color: "amber",
-        greeting: "Hi! Ask me about returns, delivery or the warranty of your lamp.",
+        greeting: "Hi! Ask me about returns, refunds or the delivery of your lamp.",
         suggestions: [
           "How long do I have to return a lamp?",
           "When is the delivery free?",
-          "What does the warranty not cover?"
+          "Can I return a bulb?"
         ]
       }
     },
@@ -144,6 +146,8 @@ defmodule Blackboex.Interfaces.ChatStarters do
       - Find out what the person needs, their name and their email. Ask for one thing at a time
       - When you have the three, show a summary and ask if it is right
       - After the person agrees, insert one row in the table. Never insert the same request twice
+      - When the person changes a request that the team already has, agree on it again, and say in
+        the new row that it takes the place of the one before
       - Then say that the team received it and answers by email. Do not promise a time
       """,
       page: %{
@@ -194,7 +198,7 @@ defmodule Blackboex.Interfaces.ChatStarters do
         description: "Have the number of your order with you",
         color: "amber",
         greeting: "Hi! What is the number of your order?",
-        suggestions: ["Where do I find the number?", "My order is A-1001"]
+        suggestions: ["My order is A-1001", "When does A-1002 arrive?"]
       }
     },
     %{

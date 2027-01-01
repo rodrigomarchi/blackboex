@@ -31,6 +31,17 @@ defmodule Blackboex.Knowledge.SourcesTest do
     assert Sources.clean("It is so [doc:12345678].") == "It is so."
   end
 
+  test "a mark with another form goes away, and one with the whole id is still found" do
+    id = "4835a59b-8300-4e9d-bd70-3465feb2f6a1"
+
+    for mark <- ["[doc:#{id}]", "[doc: Refunds]", "[doc:12, doc:#{id}]"] do
+      assert Sources.resolve("It is so #{mark}.", []) == {"It is so.", []}
+    end
+
+    assert {"It is so\u00B9.", [%{document: "Refunds"}]} =
+             Sources.resolve("It is so [doc:#{id}].", [hit("4835a59b", "Refunds")])
+  end
+
   test "results are found inside any data" do
     hit = hit("aaaaaaaa", "Refunds")
     assert Sources.hits(%{"a" => [%{"b" => [hit]}, 1], "c" => %{"source" => "web"}}) == [hit]

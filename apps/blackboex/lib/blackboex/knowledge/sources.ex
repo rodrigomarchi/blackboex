@@ -7,7 +7,8 @@ defmodule Blackboex.Knowledge.Sources do
   the documents below the answer.
   """
 
-  @group ~r/\s*\[(doc:[0-9a-f]{8}(?:[,;]?\s*doc:[0-9a-f]{8})*)\]/
+  # A model also writes marks of its own, and the person must see none of them
+  @group ~r/\s*\[(doc:[^\]\n]*)\]/
   @mark ~r/doc:[0-9a-f]{8}/
 
   @type source :: %{number: pos_integer(), document: String.t(), place: String.t() | nil}
@@ -56,7 +57,7 @@ defmodule Blackboex.Knowledge.Sources do
 
   @doc "A text that a model still writes: without marks, and without one that is not complete yet."
   @spec clean_unfinished(String.t()) :: String.t()
-  def clean_unfinished(text), do: Regex.replace(~r/\s*\[[^\]\n]{0,80}$/, clean(text), "")
+  def clean_unfinished(text), do: Regex.replace(~r/\s*\[[^\]\n]{0,300}$/, clean(text), "")
 
   @doc "Every result of a search inside some data, such as the output of a step."
   @spec hits(term()) :: [map()]

@@ -191,7 +191,8 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
   defp description(%{target: %DataTable{} = table, actions: actions}) do
     join([
       "The table #{table.name} of the project. You can #{Enum.join(actions, ", ")} rows. " <>
-        "Find gives the newest first, unless you sort.",
+        "Find gives the newest first, unless you sort. A filter compares letters, not meaning: " <>
+        "a word in another language, or another word for the same thing, finds nothing.",
       table.description,
       if("update" in actions or "delete" in actions,
         do:

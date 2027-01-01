@@ -223,19 +223,19 @@ defmodule BlackboexWeb.StartLive do
   defp inside(false), do: []
   defp inside(parent), do: [parent: parent.id]
 
-  defp makes(:forms, _starter) do
+  defp makes(:forms, starter) do
     [
       {"hero-clipboard-document-list", "text-accent-rose", "The form, with a link to share"},
-      {"hero-arrow-path", "text-accent-violet", "A flow that runs with each answer"},
-      {"hero-table-cells", "text-accent-teal", "The table or the documents that it needs"}
+      {"hero-arrow-path", "text-accent-violet", "A flow that runs with each answer"}
+      | data_of(starter)
     ]
   end
 
-  defp makes(:chats, _starter) do
+  defp makes(:chats, starter) do
     [
       {"hero-chat-bubble-left-right", "text-accent-violet", "The chat, with a link to share"},
-      {"hero-arrow-path", "text-accent-violet", "A flow that writes each reply"},
-      {"hero-table-cells", "text-accent-teal", "The table or the documents that it needs"}
+      {"hero-arrow-path", "text-accent-violet", "A flow that writes each reply"}
+      | data_of(starter)
     ]
   end
 
@@ -261,6 +261,14 @@ defmodule BlackboexWeb.StartLive do
   end
 
   defp makes(_kind, _only_itself), do: []
+
+  defp data_of(%{table: _table}),
+    do: [{"hero-table-cells", "text-accent-teal", "The table that it uses"}]
+
+  defp data_of(%{documents: _documents}),
+    do: [{"hero-book-open", "text-accent-teal", "The documents that it searches"}]
+
+  defp data_of(_only_the_model), do: []
 
   defp from_flow(:forms), do: "The form asks for the fields of its Start step."
   defp from_flow(:chats), do: "The Start step gets the text of the person in message."

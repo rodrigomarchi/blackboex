@@ -44,4 +44,4 @@ The chat has its own address. It can also be [inside your site]({{page:other_sit
 The tab **Conversations** has all of them, with each message and its reply. They stay for as long as [the history of the project]({{page:people}}).
 
 > [!IMPORTANT]
-> Anyone can write in a public chat, also to try to trick the AI. Give it [only the tools and the actions]({{page:flow_ai}}) that it needs. To look for an order, it only needs to find.
+> Anyone can write in a public chat, also to try to trick the AI. Give it [only the tools and the actions]({{page:flow_ai}}) that it needs. To look for an order, it only needs to find. An instruction such as *never list the orders* helps, but the AI can read every row of a table that it finds in: keep there only what a stranger can see.

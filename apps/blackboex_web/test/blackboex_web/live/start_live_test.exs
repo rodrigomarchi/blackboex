@@ -33,6 +33,20 @@ defmodule BlackboexWeb.StartLiveTest do
     end
   end
 
+  test "a chat says only what it makes", ctx do
+    for {id, says} <- [
+          {"support", "The table that it uses"},
+          {"documents", "The documents that it searches"}
+        ] do
+      assert {:ok, _view, html} = live(ctx.conn, ctx.base <> "/chats/new/#{id}")
+      assert html =~ says
+    end
+
+    {:ok, _view, html} = live(ctx.conn, ctx.base <> "/chats/new/team")
+    refute html =~ "The table that"
+    refute html =~ "The documents that"
+  end
+
   test "the thing has the name that the person wrote", ctx do
     {:ok, view, html} = live(ctx.conn, ctx.base <> "/forms/new/event")
     assert html =~ "A flow that runs with each answer"

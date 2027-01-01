@@ -151,6 +151,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- A chat never shows the mark of a source that is not a document, such as `[doc:…]`
+- The AI finds what is in a table also when the person writes in another language
+- The starters of the chats only suggest what they can answer, and say what they create
 - Long texts in the history of a flow are no longer cut, and a text shows as a text
 - A name with a hyphen between spaces no longer gives an address with three hyphens
 - The buttons of a plan are always on the screen, also in the small panel of a playground, and the chat says when a plan was discarded

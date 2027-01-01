@@ -12,12 +12,12 @@ session+kickoff+chain+stream). Persists exclusively through
 | `Agents.Adapter` | Behaviour. The ONLY per-family seam. |
 | `Agents.Engine` | Public entry every family facade delegates to: validate → authorize → enqueue. `cancel/1` cancels a run and stops its work. `end_interrupted_runs/0` ends the runs whose session died. |
 | `Agents.KickoffWorker` | Single Oban worker (queue `:agents`, one run at a time per subject): get-or-create conversation, create run, seq-0 `user_message`, `:agent_run_started`, start Session. With no args, each minute, it calls `Engine.end_interrupted_runs/0`. |
-| `Agents.Session` | Generic GenServer (timeout/kill_task/async_nolink), keyed by `run_id` under `Agents.SessionRegistry`/`Agents.SessionSupervisor`. Timeout = `adapter.timeout_ms()`. `stop/1` ends the work of a canceled run. |
-| `Agents.ChainRunner` | Runs `adapter.run_pipeline`, then `adapter.apply_result`; persists completion/failure + stats; broadcasts terminals. |
-| `Agents.StreamManager` | Generic token buffering → `:agent_delta`; fence parsing delegated to `adapter.parse_stream_chunk/2`. |
+| `Agents.Session` | Generic GenServer (timeout/kill_task/async_nolink, `keep_partial/2`), keyed by `run_id` under `Agents.SessionRegistry`/`Agents.SessionSupervisor`. Timeout = `adapter.timeout_ms()`. `stop/1` ends the work of a canceled run. |
+| `Agents.ChainRunner` | Runs `adapter.run_pipeline`, then `adapter.apply_result`; persists completion/failure + stats; broadcasts terminals. `handle_partial/3` ends a run that failed with what it had. |
+| `Agents.StreamManager` | Generic token buffering → `:agent_delta`; fence parsing delegated to `adapter.parse_stream_chunk/2`. `reset/1` clears the text before a correction. |
 | `Agents.PlanGenerator` | Shared single-artifact planner. Typed emission (`LLM.generate_object`, title + steps) → `plan_result` (title + editable markdown + steps). Used by every leaf adapter's `plan_pipeline/3`. Test seam `:agent_plan_client`. |
-| `Agents.UserPrompt` | User message of every agent: `build/2` (history, current content, request) and `current/4`. |
-| `Agents.SingleCall` | `run/4`: the one LLM call of the flow, page and playground agents. Streams, and tries once more without streaming when the stream breaks. |
+| `Agents.UserPrompt` | User message of every agent: `build/2` (history, current content, request) and `current/4`. The current content is always whole. |
+| `Agents.SingleCall` | `run/5`: the call of the flow, page and playground agents. A `check` of the agent reads the answer, and when it refuses, the model hears why and answers again, at most twice. `{:error, problem, result}` is an answer that is still good to show after the last correction. |
 | `Agents.FenceStream` | `new/0`, `push/3`, `flush/2`: returns the content of the fenced block as it arrives. |
 | `Agents.Subject` | `types/0`, `put_foreign_key/3`, `validate/1`: type and foreign key of what an agent works on. |
 | `Agents.Topics` | Unified PubSub vocabulary. |
@@ -56,6 +56,20 @@ Engine.approve_and_execute(plan, scope, user)   # leaf only
   fence parsers are code/definition-specific); the plan arrives on the terminal
   `:agent_run_completed` with `result.markdown`.
 
+## What a pipeline receives
+
+`ChainRunner` gives the same options to `run_pipeline/3` and `plan_pipeline/3`:
+
+| Option | What it is |
+|--------|------------|
+| `:request` | What the model must do. Use it, and not `run.trigger_message`: after an approval it also has the text of the plan that the person approved |
+| `:history` | The conversation before this message |
+| `:on_usage` | Give it to each call: it adds the tokens and the cost to the run, also when the run fails |
+| `:on_partial` | Takes a result that is already good. The Session keeps it, outside of the task, and a failure, a crash or the timeout ends the run as `:partial` with it. A cancel gives nothing |
+
+An error is a sentence for the person, or a reason of `LLM` that `LLM.error_message/1` translates. A
+crash goes to the log, and the person reads that it was an internal error.
+
 ## Adapter behaviour (`Agents.Adapter`)
 
 Required: `subject_type/0`, `timeout_ms/0`, `authorize/3`, `load_subject/1`,
@@ -76,6 +90,7 @@ agent:subject:#{subject_type}:#{subject_id}  # the only topic: everything about 
 
 {:agent_run_started,   %{run_id, subject_type, subject_id, run_type}}
 {:agent_delta,         %{run_id, kind, delta}}
+{:agent_stream_reset,  %{run_id}}              # the answer starts again: clear the text
 {:agent_run_completed, %{run_id, result}}
 {:agent_run_failed,    %{run_id, reason}}      # run_id is nil when no run was created
 ```
@@ -93,6 +108,8 @@ would lose the end of a quick one.
   `Engine.end_interrupted_runs/0` when the machine died.
 - `run_pipeline` runs in a `Task.Supervisor.async_nolink` Task; the Session kills
   it on timeout. Never block the Session.
+- The time of a run has room for the corrections: 10 minutes for flow, page and playground, and 20 for the
+  API. `@interrupted_after_ms` of the Engine (30 minutes) must stay longer than all of them.
 - Adapter module strings in Oban args are resolved with `String.to_existing_atom`
   + a behaviour check — never `String.to_atom/1`.
 

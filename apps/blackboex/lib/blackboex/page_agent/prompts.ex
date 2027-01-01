@@ -26,7 +26,7 @@ defmodule Blackboex.PageAgent.Prompts do
   - Do not include front matter, raw HTML, or metadata; return clean markdown only
 
   REQUIRED RESPONSE FORMAT:
-  Return EXACTLY one block delimited by double tildes (`~~~markdown` and `~~~`),
+  Return EXACTLY one block delimited by three tildes (`~~~markdown` and `~~~`),
   containing the COMPLETE page content (not diffs/patches). This delimiter
   allows nested ```` ``` ```` code blocks without ambiguity.
   Do not write prose before the block.
@@ -74,15 +74,14 @@ defmodule Blackboex.PageAgent.Prompts do
   maps from previous turns, oldest-first; rendered as "Conversation history:".
 
   For `:generate`, only the request (plus optional history) is passed. For
-  `:edit`, the current content is included above the request, truncated to
-  ~30k chars to avoid runaway prompts on huge pages.
+  `:edit`, the whole current content is included above the request.
   """
   @spec user_message(run_type(), String.t(), String.t() | nil,
           history: [%{role: String.t(), content: String.t()}]
         ) :: String.t()
   def user_message(run_type, message, content_before, opts \\ []) do
     current =
-      if run_type == :edit, do: UserPrompt.current("content", "~~~", "markdown", content_before)
+      if run_type == :edit, do: UserPrompt.current("content", "~", "markdown", content_before)
 
     UserPrompt.build(message, history: opts[:history], current: current)
   end

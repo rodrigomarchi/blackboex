@@ -12,9 +12,9 @@ the reused content pipeline.
 | Module | Role |
 |--------|------|
 | `Blackboex.PageAgent` | Facade — `start/3` delegates to `Blackboex.Agents.Engine.start/5` with the `Blackboex.Agents.Adapters.Page` adapter. |
-| `Blackboex.Agents.Adapters.Page` | The single page-specific seam (`@behaviour Blackboex.Agents.Adapter`). subject_type `:page`, 3-minute timeout, org-ownership authorize, `load_subject` via `Pages.get_page/2`, `build_run_args` (generate/edit; empty `input`), `run_pipeline` (reads page content **fresh** from the DB → `ContentPipeline.run`), `apply_result` via `Pages.record_ai_edit/3`, and the markdown fence `parse_stream_chunk/2` (emits `kind: :content` deltas). The streaming parser records the outer fence delimiter so `~~~markdown` output can safely contain nested backtick code blocks without stopping the chat stream early. |
-| `PageAgent.ContentPipeline` | Single guarded LLM call via `Blackboex.LLM.generate_text/2` or `stream_text/2`. No validation/fix loops. Streams when a `token_callback` is provided (built by `Agents.StreamManager`). Extracts markdown via `ContentParser` and returns token/cost metrics. |
-| `PageAgent.ContentParser` | Extracts the first `~~~markdown` / `~~~md` / `~~~` (or backtick fallback) fence; picks up an optional `Summary:` line for `summary`. Tilde fence avoids ambiguity with nested ` ```elixir ` code blocks inside the page content. |
+| `Blackboex.Agents.Adapters.Page` | The single page-specific seam (`@behaviour Blackboex.Agents.Adapter`). subject_type `:page`, 10-minute timeout, org-ownership authorize, `load_subject` via `Pages.get_page/2`, `build_run_args` (generate/edit; empty `input`), `run_pipeline` (reads page content **fresh** from the DB → `ContentPipeline.run`), `apply_result` via `Pages.record_ai_edit/3`, and the markdown fence `parse_stream_chunk/2` (emits `kind: :content` deltas). The streaming parser records the outer fence delimiter so `~~~markdown` output can safely contain nested backtick code blocks without stopping the chat stream early. |
+| `PageAgent.ContentPipeline` | The call, through `Agents.SingleCall`. An answer without a block, or with one that does not end, goes back to the model, at most twice. |
+| `PageAgent.ContentParser` | Takes the `~~~markdown` / `~~~md` / `~~~` block (or the one with backticks) with `LLM.Block`, which keeps the fences inside; picks up an optional `Summary:` line. |
 | `PageAgent.Prompts` | Dedicated system prompts (`:generate` and `:edit`) in English. Teaches the model to return CommonMark+GFM markdown, instructs preservation of tone/style on edit, and uses `LLM.PromptSanitizer` for `content_before`, user messages, and rendered history. |
 
 The generic runtime (`Agents.Engine`, `Agents.KickoffWorker`, `Agents.Session`,
@@ -41,21 +41,21 @@ One topic, `Topics.subject_topic(:page, page_id)`, with the messages of `Blackbo
 The LLM must respond with exactly one `~~~markdown ... ~~~` block (tilde fences
 allow nested ` ```language ` code blocks inside). Everything outside the fence
 is ignored for content extraction, but a `Summary: ...` line (if present)
-becomes the run's `run_summary`. Failing to emit a fence yields an error
-`"model response did not contain a markdown block"` and marks the run failed.
+becomes the run's `run_summary`. Without a block the model is
+asked again, and after 2 corrections the run fails with the reason.
 
 ## Budgeting and safety
 
 - IDOR check in the adapter's `authorize/3`: `page.organization_id` must equal `scope.organization.id`.
 - Missing `scope.user.id` returns `{:error, :unauthorized}` and must not enqueue a job.
 - Non-binary `message` payloads return `{:error, :invalid_message}`; binary messages are trimmed and capped at 10_000 chars (`Agents.Engine`).
-- Session timeout: **3 minutes** (`adapter.timeout_ms/0`).
+- Session timeout: **10 minutes** (`adapter.timeout_ms/0`).
 - Unique-job constraint on `subject_id` for 30s prevents double-click spam (`Agents.KickoffWorker`).
 - `LLM.available?(project_id)` gates chain execution; on open, run fails.
 - `ContentPipeline` persists `llm_usage` through `LLM.Operation`; `Agents.ChainRunner` copies returned token/cost metrics into the run (`output` jsonb) and conversation totals.
 - A cancelled run (`status: :cancelled`) makes `Agents.ChainRunner` skip late success/failure persistence — late chain results must not update `page.content` after cancellation.
 - Page content is read **fresh** in `run_pipeline/3` (not carried in the Oban args / run `input`) so a ~1MB page never bloats the queue and the LLM always sees the latest content.
-- `Prompts.user_message/4` caps current content at 30k chars and neutralizes line-start `~~~` / ```` ``` ```` fences in current content, user messages, and history.
+- The current content is always whole and exact (`PromptSanitizer.block/3`). Above 200,000 characters the run ends with a clear reason, before any call. User messages and history are capped and neutralized.
 
 ## Applying the edit
 

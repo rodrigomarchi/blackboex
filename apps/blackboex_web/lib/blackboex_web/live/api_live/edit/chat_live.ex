@@ -403,10 +403,14 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
       failed_run =
         (run_id && AgentConversations.get_run(run_id)) || socket.assigns.current_run
 
+      events = socket.assigns.agent_events
+      failure = H.failure(reason, DateTime.utc_now(), length(events))
+
       {:noreply,
        socket
        |> assign(
          api: refreshed_api,
+         agent_events: events ++ [failure],
          chat_loading: false,
          current_run_id: nil,
          current_run: failed_run,

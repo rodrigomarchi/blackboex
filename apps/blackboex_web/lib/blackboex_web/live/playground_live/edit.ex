@@ -506,6 +506,13 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   end
 
   @impl true
+  def handle_info({:agent_stream_reset, %{run_id: run_id}}, socket) do
+    if AgentChat.current_run?(socket, run_id),
+      do: {:noreply, assign(socket, current_stream: "")},
+      else: {:noreply, socket}
+  end
+
+  @impl true
   def handle_info({:agent_delta, %{kind: :code, delta: delta, run_id: run_id}}, socket) do
     if AgentChat.current_run?(socket, run_id) do
       {:noreply, assign(socket, current_stream: (socket.assigns.current_stream || "") <> delta)}
@@ -605,7 +612,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
     if socket.assigns.chat_loading do
       warning = %{
         role: "system",
-        content: "Agent is taking longer than expected... please wait (timeout: 3 min)."
+        content: "The agent is still working. You can wait or cancel it."
       }
 
       {:noreply,

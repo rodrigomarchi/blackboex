@@ -2,440 +2,115 @@ defmodule Blackboex.Testing.TestGeneratorTest do
   use Blackboex.DataCase, async: false
 
   @moduletag :unit
+  @moduletag :capture_log
 
   import Mox
 
+  alias Blackboex.LLM.ClientMock
   alias Blackboex.LLM.Usage
   alias Blackboex.Testing.TestGenerator
 
-  setup :create_user_and_org
+  setup [:create_user_and_org, :api]
 
-  @valid_test_code ~S'''
-  ```elixir
-  defmodule CalculatorTest do
-    use ExUnit.Case, async: true
+  @files [%{path: "/src/handler.ex", content: ~S|def handle(%{"n" => n}), do: double(n)
+defp double(n), do: %{result: n * 2}|}]
 
-    @api_url "http://localhost:4010/api/org/calculator"
+  defp tests(body) do
+    """
+    defmodule HandlerTest do
+      use ExUnit.Case
 
-    test "happy path - doubles number" do
-      {:ok, resp} = Req.post(@api_url, json: %{number: 42})
-      assert resp.status == 200
-      assert resp.body["result"] == 84
-    end
-
-    test "handles zero" do
-      {:ok, resp} = Req.post(@api_url, json: %{number: 0})
-      assert resp.status == 200
-      assert resp.body["result"] == 0
-    end
-
-    test "handles negative numbers" do
-      {:ok, resp} = Req.post(@api_url, json: %{number: -5})
-      assert resp.status == 200
-      assert resp.body["result"] == -10
-    end
-
-    test "invalid input - missing number" do
-      {:ok, resp} = Req.post(@api_url, json: %{})
-      assert resp.status in [400, 422, 500]
-    end
-
-    test "invalid input - string instead of number" do
-      {:ok, resp} = Req.post(@api_url, json: %{number: "abc"})
-      assert resp.status in [400, 422, 500]
-    end
-  end
-  ```
-  '''
-
-  # ── generate_tests/2 ───────────────────────────────────────────
-
-  describe "generate_tests/2" do
-    test "returns valid test code on successful generation", ctx do
-      api = test_api(ctx)
-
-      Blackboex.LLM.ClientMock
-      |> expect(:generate_text, fn _prompt, _opts ->
-        {:ok,
-         %{
-           content: @valid_test_code,
-           usage: %{input_tokens: 20, output_tokens: 30, total_cost: 0.05}
-         }}
-      end)
-
-      assert {:ok, %{code: code, usage: usage}} = TestGenerator.generate_tests(api)
-      assert String.contains?(code, "defmodule")
-      assert String.contains?(code, "use ExUnit.Case")
-      assert String.contains?(code, "test ")
-      assert usage.cost_micros == 50_000
-
-      persisted = Repo.get_by!(Usage, operation: "test_generator", project_id: api.project_id)
-      assert persisted.cost_micros == 50_000
-    end
-
-    test "retry on syntax error - succeeds on second attempt", ctx do
-      api = test_api(ctx)
-
-      bad_code = """
-      ```elixir
-      defmodule BrokenTest do
-        use ExUnit.Case
-        test "broken" do
-          assert 1 ==
-        end
+      test "doubles" do
+        #{body}
       end
-      ```
-      """
-
-      Blackboex.LLM.ClientMock
-      |> expect(:generate_text, fn _prompt, _opts ->
-        {:ok, %{content: bad_code, usage: %{}}}
-      end)
-      |> expect(:generate_text, fn _prompt, _opts ->
-        {:ok, %{content: @valid_test_code, usage: %{}}}
-      end)
-
-      assert {:ok, %{code: code}} = TestGenerator.generate_tests(api)
-      assert String.contains?(code, "defmodule")
     end
+    """
+  end
 
-    test "returns error after max retries exhausted", ctx do
-      api = test_api(ctx)
+  defp fenced(code), do: "Here:\n```elixir\n#{code}```"
 
-      bad_code = """
-      ```elixir
-      defmodule BrokenTest do
-        use ExUnit.Case
-        test "broken" do
-          assert 1 ==
-        end
-      end
-      ```
-      """
-
-      Blackboex.LLM.ClientMock
-      |> expect(:generate_text, 4, fn _prompt, _opts ->
-        {:ok, %{content: bad_code, usage: %{}}}
+  # The answers of the model, in order. Each prompt comes to the test
+  defp answers(answers) do
+    for answer <- answers do
+      expect(ClientMock, :stream_text, fn prompt, opts ->
+        send(self(), {:prompt, prompt, opts})
+        answer(answer)
       end)
-
-      assert {:error, :compile_error} = TestGenerator.generate_tests(api)
-    end
-
-    test "returns error when LLM fails", ctx do
-      api = test_api(ctx)
-
-      Blackboex.LLM.ClientMock
-      |> expect(:generate_text, fn _prompt, _opts ->
-        {:error, :api_error}
-      end)
-
-      assert {:error, :generation_failed} = TestGenerator.generate_tests(api)
-    end
-
-    test "returns error when no code block found", ctx do
-      api = test_api(ctx)
-
-      Blackboex.LLM.ClientMock
-      |> expect(:generate_text, fn _prompt, _opts ->
-        {:ok, %{content: "Here are some tests but no code block", usage: %{}}}
-      end)
-
-      assert {:error, :no_code_found} = TestGenerator.generate_tests(api)
-    end
-
-    test "delegates to generate_tests/2 from an Api struct with computation template type", ctx do
-      api = test_api(ctx, name: "SimpleAPI", description: "Simple computation")
-
-      Blackboex.LLM.ClientMock
-      |> expect(:generate_text, fn _prompt, _opts ->
-        {:ok, %{content: @valid_test_code, usage: %{input_tokens: 100, output_tokens: 200}}}
-      end)
-
-      assert {:ok, %{code: code, usage: usage}} = TestGenerator.generate_tests(api)
-      assert String.contains?(code, "defmodule")
-      assert Map.has_key?(usage, :input_tokens) or usage == %{}
     end
   end
 
-  # ── generate_tests_for_code/3 ──────────────────────────────────
+  defp answer(text) when is_binary(text),
+    do: {:ok, %{content: text, usage: %{input_tokens: 20, output_tokens: 30, total_cost: 0.05}}}
 
-  describe "generate_tests_for_code/3 - basic generation" do
-    test "returns {:ok, %{code: code}} with valid handler code and compilable LLM response",
-         ctx do
-      source = "def handle(%{\"n\" => n}), do: %{result: n * 2}"
+  defp answer(error), do: error
 
-      Blackboex.LLM.ClientMock
-      |> expect(:generate_text, fn _prompt, _opts ->
-        {:ok,
-         %{
-           content:
-             "```elixir\ndefmodule HandlerTest do\n  use ExUnit.Case\n  test \"returns result\" do\n    assert %{result: _} = Handler.handle(%{})\n  end\nend\n```",
-           usage: %{input_tokens: 100, output_tokens: 200}
-         }}
-      end)
+  defp generate(ctx, opts \\ []),
+    do: TestGenerator.generate(ctx.api, [source_files: @files] ++ opts)
 
-      assert {:ok, %{code: code}} =
-               TestGenerator.generate_tests_for_code(source, "computation", generator_opts(ctx))
+  @good "assert Handler.handle(%{\"n\" => 2}) == %{result: 4}"
 
-      assert String.contains?(code, "defmodule HandlerTest")
-      assert String.contains?(code, "use ExUnit.Case")
-    end
+  test "writes tests, and records what they cost", ctx do
+    answers([fenced(tests(@good))])
+    assert {:ok, code} = generate(ctx)
+    assert code =~ "defmodule HandlerTest"
+    assert_received {:prompt, prompt, _opts}
+    assert prompt =~ "n * 2"
 
-    test "returns usage map alongside code", ctx do
-      source = "def handle(p), do: %{result: p}"
+    usage = Repo.get_by!(Usage, operation: "test_generator", project_id: ctx.api.project_id)
+    assert usage.cost_micros == 50_000
+  end
 
-      Blackboex.LLM.ClientMock
-      |> expect(:generate_text, fn _prompt, _opts ->
-        {:ok,
-         %{
-           content:
-             "```elixir\ndefmodule HandlerTest do\n  use ExUnit.Case\n  test \"ok\" do\n    assert true\n  end\nend\n```",
-           usage: %{input_tokens: 50, output_tokens: 150}
-         }}
-      end)
+  test "the model sees the tests and the tables of the person", ctx do
+    answers([fenced(tests(@good))])
+    generate(ctx, current_tests: "# my tests", project_tables: "the table of orders")
+    assert_received {:prompt, prompt, opts}
+    assert prompt =~ "# my tests"
+    assert prompt =~ "the table of orders"
+    refute Keyword.has_key?(opts, :project_tables)
+  end
 
-      assert {:ok, %{code: _code, usage: usage}} =
-               TestGenerator.generate_tests_for_code(source, "computation", generator_opts(ctx))
-
-      assert is_map(usage)
+  test "the model corrects tests that cannot run, and hears why", ctx do
+    for {wrong, problem} <- [
+          {"no tests today", "There is no ```elixir block"},
+          {"```elixir\ndefmodule HandlerTest do", "does not end"},
+          {fenced(tests("assert 1 ==")), "HandlerTest"},
+          {fenced(tests("assert handle(%{})")), "Call Handler.handle/1 as Handler.handle(...)"},
+          {fenced(tests("assert double(2)")), "Do not call private handler helper double/1"},
+          {fenced(tests("assert Handler.handle(unknown)")), "unknown"}
+        ] do
+      answers([wrong, fenced(tests(@good))])
+      assert {:ok, _code} = generate(ctx)
+      assert_received {:prompt, _first, _opts}
+      assert_received {:prompt, again, _opts}
+      assert again =~ problem, "#{problem} is not in: #{again}"
     end
   end
 
-  describe "generate_tests_for_code/3 - retry loop" do
-    # Code with `assert 1 ==` (incomplete expression) genuinely fails Code.string_to_quoted
-    @bad_syntax_code "```elixir\ndefmodule BrokenTest do\n  use ExUnit.Case\n  test \"broken\" do\n    assert 1 ==\n  end\nend\n```"
-
-    test "succeeds on retry when first LLM response has non-compilable code", ctx do
-      source = "def handle(p), do: %{result: p}"
-
-      good_code =
-        "```elixir\ndefmodule HandlerTest do\n  use ExUnit.Case\n  test \"ok\" do\n    assert true\n  end\nend\n```"
-
-      Blackboex.LLM.ClientMock
-      |> expect(:generate_text, fn _prompt, _opts ->
-        {:ok, %{content: @bad_syntax_code, usage: %{}}}
-      end)
-      |> expect(:generate_text, fn _prompt, _opts ->
-        {:ok, %{content: good_code, usage: %{}}}
-      end)
-
-      assert {:ok, %{code: code}} =
-               TestGenerator.generate_tests_for_code(source, "computation", generator_opts(ctx))
-
-      assert String.contains?(code, "defmodule HandlerTest")
-    end
-
-    test "returns {:error, :compile_error} when all retries fail", ctx do
-      source = "def handle(p), do: %{result: p}"
-
-      # Initial call + 3 retry calls = 4 total
-      Blackboex.LLM.ClientMock
-      |> expect(:generate_text, 4, fn _prompt, _opts ->
-        {:ok, %{content: @bad_syntax_code, usage: %{}}}
-      end)
-
-      assert {:error, :compile_error} =
-               TestGenerator.generate_tests_for_code(source, "computation", generator_opts(ctx))
-    end
-
-    test "retry merges usage tokens across LLM calls", ctx do
-      source = "def handle(p), do: %{result: p}"
-
-      good_code =
-        "```elixir\ndefmodule HandlerTest do\n  use ExUnit.Case\n  test \"ok\" do\n    assert true\n  end\nend\n```"
-
-      Blackboex.LLM.ClientMock
-      |> expect(:generate_text, fn _prompt, _opts ->
-        {:ok, %{content: @bad_syntax_code, usage: %{input_tokens: 10, output_tokens: 20}}}
-      end)
-      |> expect(:generate_text, fn _prompt, _opts ->
-        {:ok, %{content: good_code, usage: %{input_tokens: 5, output_tokens: 15}}}
-      end)
-
-      assert {:ok, %{usage: usage}} =
-               TestGenerator.generate_tests_for_code(source, "computation", generator_opts(ctx))
-
-      assert usage.input_tokens == 15
-      assert usage.output_tokens == 35
-    end
+  test "tests that run and fail are for whoever asked", ctx do
+    answers([fenced(tests("assert 1 == 2"))])
+    assert {:ok, _code} = generate(ctx)
   end
 
-  describe "generate_tests_for_code/3 - LLM failure" do
-    test "returns {:error, :generation_failed} when LLM returns error", ctx do
-      source = "def handle(p), do: %{result: p}"
-
-      Blackboex.LLM.ClientMock
-      |> expect(:generate_text, fn _prompt, _opts ->
-        {:error, :timeout}
-      end)
-
-      assert {:error, :generation_failed} =
-               TestGenerator.generate_tests_for_code(source, "computation", generator_opts(ctx))
-    end
-
-    test "returns {:error, :no_code_found} when LLM returns text without code block", ctx do
-      source = "def handle(p), do: %{result: p}"
-
-      Blackboex.LLM.ClientMock
-      |> expect(:generate_text, fn _prompt, _opts ->
-        {:ok, %{content: "I cannot generate tests for this code.", usage: %{}}}
-      end)
-
-      assert {:error, :no_code_found} =
-               TestGenerator.generate_tests_for_code(source, "computation", generator_opts(ctx))
-    end
+  test "after three corrections it says what is wrong", ctx do
+    answers(List.duplicate(fenced(tests("assert 1 ==")), 4))
+    assert {:error, "The AI did not write tests that run" <> _} = generate(ctx)
   end
 
-  describe "generate_tests_for_code/3 - template types" do
-    test "crud template type generates tests successfully", ctx do
-      source = ~S"""
-      def handle_list(_), do: []
-      def handle_create(p), do: {:ok, p}
-      """
-
-      Blackboex.LLM.ClientMock
-      |> expect(:generate_text, fn _prompt, _opts ->
-        {:ok,
-         %{
-           content:
-             "```elixir\ndefmodule CrudTest do\n  use ExUnit.Case\n  test \"list\" do\n    assert [] = Handler.handle_list(%{})\n  end\nend\n```",
-           usage: %{}
-         }}
-      end)
-
-      assert {:ok, %{code: code}} =
-               TestGenerator.generate_tests_for_code(source, "crud", generator_opts(ctx))
-
-      assert String.contains?(code, "defmodule CrudTest")
-    end
-
-    test "webhook template type generates tests successfully", ctx do
-      source = "def handle_webhook(payload), do: {:ok, payload}"
-
-      Blackboex.LLM.ClientMock
-      |> expect(:generate_text, fn _prompt, _opts ->
-        {:ok,
-         %{
-           content:
-             "```elixir\ndefmodule WebhookTest do\n  use ExUnit.Case\n  test \"webhook\" do\n    assert {:ok, _} = Handler.handle_webhook(%{})\n  end\nend\n```",
-           usage: %{}
-         }}
-      end)
-
-      assert {:ok, %{code: code}} =
-               TestGenerator.generate_tests_for_code(source, "webhook", generator_opts(ctx))
-
-      assert String.contains?(code, "defmodule WebhookTest")
-    end
+  test "a failure of the provider is not corrected", ctx do
+    answers([{:error, :timeout}])
+    assert {:error, "The AI provider took too long to answer"} = generate(ctx)
   end
 
-  describe "generate_tests_for_code/3 - streaming with token_callback" do
-    test "delivers tokens to callback and returns {:ok, result}", ctx do
-      test_pid = self()
-      source = "def handle(p), do: %{result: p}"
+  test "sends the text while the model writes it", ctx do
+    expect(ClientMock, :stream_text, fn _prompt, _opts ->
+      {:ok, stream_response_fixture(fenced(tests(@good)), %{input_tokens: 1, output_tokens: 1})}
+    end)
 
-      token1 = "```elixir\ndefmodule HandlerTest do\n  use ExUnit.Case\n"
-      token2 = "  test \"ok\" do\n    assert true\n  end\nend\n```"
-
-      Blackboex.LLM.ClientMock
-      |> expect(:stream_text, fn _prompt, _opts ->
-        {:ok, [{:token, token1}, {:token, token2}]}
-      end)
-
-      collected = []
-      callback = fn token -> send(test_pid, {:token, token}) end
-
-      assert {:ok, %{code: code}} =
-               TestGenerator.generate_tests_for_code(
-                 source,
-                 "computation",
-                 generator_opts(ctx, token_callback: callback)
-               )
-
-      assert String.contains?(code, "defmodule HandlerTest")
-      assert_received {:token, ^token1}
-      assert_received {:token, ^token2}
-
-      _ = collected
-    end
-
-    test "returns error when stream_text fails", ctx do
-      source = "def handle(p), do: %{result: p}"
-
-      Blackboex.LLM.ClientMock
-      |> expect(:stream_text, fn _prompt, _opts ->
-        {:error, :stream_failed}
-      end)
-
-      assert {:error, :generation_failed} =
-               TestGenerator.generate_tests_for_code(
-                 source,
-                 "computation",
-                 generator_opts(ctx, token_callback: fn _t -> :ok end)
-               )
-    end
+    assert {:ok, _code} = generate(ctx, token_callback: &send(self(), {:token, &1}))
+    assert_received {:token, _text}
   end
 
-  describe "generate_tests_for_code/3 - edge cases" do
-    test "handles empty source code gracefully", ctx do
-      Blackboex.LLM.ClientMock
-      |> expect(:generate_text, fn _prompt, _opts ->
-        {:ok,
-         %{
-           content:
-             "```elixir\ndefmodule HandlerTest do\n  use ExUnit.Case\n  test \"empty\" do\n    assert true\n  end\nend\n```",
-           usage: %{}
-         }}
-      end)
-
-      assert {:ok, %{code: code}} =
-               TestGenerator.generate_tests_for_code("", "computation", generator_opts(ctx))
-
-      assert String.contains?(code, "defmodule")
-    end
-
-    test "handles source code with special characters", ctx do
-      source = ~S'def handle(%{"key" => val}), do: %{result: "value: #{val}"}'
-
-      Blackboex.LLM.ClientMock
-      |> expect(:generate_text, fn _prompt, _opts ->
-        {:ok,
-         %{
-           content:
-             "```elixir\ndefmodule HandlerTest do\n  use ExUnit.Case\n  test \"special chars\" do\n    assert true\n  end\nend\n```",
-           usage: %{}
-         }}
-      end)
-
-      assert {:ok, %{code: _code}} =
-               TestGenerator.generate_tests_for_code(source, "computation", generator_opts(ctx))
-    end
-
-    test "accepts opts keyword list for client override", ctx do
-      source = "def handle(p), do: %{result: p}"
-
-      Blackboex.LLM.ClientMock
-      |> expect(:generate_text, fn _prompt, _opts ->
-        {:ok,
-         %{
-           content:
-             "```elixir\ndefmodule HandlerTest do\n  use ExUnit.Case\n  test \"ok\" do\n    assert true\n  end\nend\n```",
-           usage: %{}
-         }}
-      end)
-
-      assert {:ok, %{code: _code}} =
-               TestGenerator.generate_tests_for_code(
-                 source,
-                 "computation",
-                 generator_opts(ctx,
-                   client: Blackboex.LLM.ClientMock,
-                   provider: :mock,
-                   model: "mock:model"
-                 )
-               )
-    end
-  end
+  defp api(ctx), do: %{api: test_api(ctx)}
 
   defp test_api(ctx, attrs \\ %{}) do
     api_fixture(
@@ -456,17 +131,6 @@ defmodule Blackboex.Testing.TestGeneratorTest do
         },
         Map.new(attrs)
       )
-    )
-  end
-
-  defp generator_opts(ctx, extra \\ []) do
-    Keyword.merge(
-      [
-        project_id: ctx.project.id,
-        organization_id: ctx.org.id,
-        user_id: ctx.user.id
-      ],
-      extra
     )
   end
 end

@@ -26,24 +26,14 @@ defmodule Blackboex.PageAgent.ContentPipelineTest do
     Summary: wrote intro.
     """
 
-    def generate_text(_prompt, _opts) do
-      {:ok, %{content: @canned, usage: %{input_tokens: 42, output_tokens: 17, total_cost: 0.09}}}
-    end
-
     def stream_text(_prompt, _opts) do
-      tokens = String.graphemes(@canned)
-      {:ok, Stream.map(tokens, & &1)}
+      {:ok, %{content: @canned, usage: %{input_tokens: 42, output_tokens: 17, total_cost: 0.09}}}
     end
   end
 
   defmodule RecordingClient do
     def start, do: Agent.start_link(fn -> %{} end, name: __MODULE__)
     def last_prompt, do: Agent.get(__MODULE__, & &1)
-
-    def generate_text(prompt, opts) do
-      Agent.update(__MODULE__, fn _ -> %{prompt: prompt, opts: opts} end)
-      {:ok, %{content: "~~~markdown\nx\n~~~\nSummary: r", usage: %{}}}
-    end
 
     def stream_text(prompt, opts) do
       Agent.update(__MODULE__, fn _ -> %{prompt: prompt, opts: opts} end)
@@ -52,12 +42,11 @@ defmodule Blackboex.PageAgent.ContentPipelineTest do
   end
 
   defmodule EmptyBlockClient do
-    def generate_text(_p, _o), do: {:ok, %{content: "only prose, no block", usage: %{}}}
     def stream_text(_p, _o), do: {:ok, ["only prose, no block"]}
   end
 
-  describe "run/4 without streaming" do
-    test ":generate returns content + summary + token usage", ctx do
+  describe "run/4" do
+    test ":generate returns content + summary, and records the usage", ctx do
       assert {:ok, result} =
                ContentPipeline.run(
                  :generate,
@@ -68,9 +57,6 @@ defmodule Blackboex.PageAgent.ContentPipelineTest do
 
       assert result.content =~ "# Title"
       assert result.summary == "wrote intro."
-      assert result.input_tokens == 42
-      assert result.output_tokens == 17
-      assert result.cost_micros == 90_000
 
       usage = Repo.get_by!(Usage, operation: "page_agent", project_id: ctx.project.id)
       assert usage.cost_micros == 90_000
@@ -113,16 +99,16 @@ defmodule Blackboex.PageAgent.ContentPipelineTest do
                  operation_opts(ctx, client: Blackboex.FailingLLMClient)
                )
 
-      assert msg == "LLM request failed. Please try again."
+      assert msg == "The AI provider took too long to answer"
       refute msg =~ ":timeout"
     end
 
-    test "without token_callback uses generate_text path", ctx do
-      assert {:ok, _} =
+    test "a page that is too long is refused, and never cut", ctx do
+      assert {:error, "This is too long for the AI" <> _} =
                ContentPipeline.run(
-                 :generate,
+                 :edit,
                  "x",
-                 nil,
+                 String.duplicate("a", 200_001),
                  operation_opts(ctx, client: __MODULE__.StubClient)
                )
     end

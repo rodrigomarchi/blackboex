@@ -46,10 +46,6 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
       assert result.kind == :edit
       assert result.definition == linear_definition()
       assert result.summary == "ready."
-      assert result.input_tokens == 10
-      assert result.output_tokens == 20
-      assert result.cost_micros == 40_000
-
       usage = Repo.get_by!(Usage, operation: "flow_agent", project_id: ctx.project.id)
       assert usage.cost_micros == 40_000
     end
@@ -95,54 +91,49 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
   end
 
   describe "run/4 error paths" do
-    test "LLM returns empty content → {:error, :no_content}", ctx do
-      stub_llm_generate("   \n   ")
-
-      assert {:error, :no_content} =
-               DefinitionPipeline.run(
-                 :generate,
-                 "hi",
-                 nil,
-                 operation_opts(ctx,
-                   client: Blackboex.LLM.ClientMock,
-                   provider: :mock,
-                   model: "mock:model"
-                 )
-               )
-    end
-
-    test "LLM returns invalid JSON → {:error, {:invalid_json, _}}", ctx do
-      stub_llm_generate("~~~json\n{not valid\n~~~")
-
-      assert {:error, {:invalid_json, _}} =
-               DefinitionPipeline.run(
-                 :generate,
-                 "hi",
-                 nil,
-                 operation_opts(ctx,
-                   client: Blackboex.LLM.ClientMock,
-                   provider: :mock,
-                   model: "mock:model"
-                 )
-               )
-    end
-
-    test "LLM returns JSON that fails BlackboexFlow.validate → {:error, {:invalid_flow, _}}",
-         ctx do
+    test "an answer that is never good says why", ctx do
       bad = %{"version" => "9.99", "nodes" => [], "edges" => []}
-      stub_llm_generate(fenced(bad))
 
-      assert {:error, {:invalid_flow, _reason}} =
-               DefinitionPipeline.run(
-                 :generate,
-                 "oi",
-                 nil,
-                 operation_opts(ctx,
-                   client: Blackboex.LLM.ClientMock,
-                   provider: :mock,
-                   model: "mock:model"
-                 )
-               )
+      for {answer, problem} <- [
+            {"   \n   ", "The answer is empty"},
+            {"~~~json\n{not valid\n~~~", "The JSON of the flow is not valid"},
+            {fenced(bad), "unsupported version: 9.99"}
+          ] do
+        stub_llm_generate(answer)
+        assert {:error, reason} = generate(ctx)
+        assert reason =~ problem
+      end
+    end
+
+    test "the model corrects a flow that cannot run", ctx do
+      code = &linear_definition([{"elixir_code", %{"code" => &1}}])
+
+      for answer <- ["File.read(1)", "{1, state}"] do
+        expect(Blackboex.LLM.ClientMock, :stream_text, fn _prompt, _opts ->
+          {:ok, %{content: fenced(code.(answer)), usage: %{}}}
+        end)
+      end
+
+      assert {:ok, result} = generate(ctx)
+      assert result.definition == code.("{1, state}")
+      refute result.summary =~ "cannot run"
+    end
+
+    test "a flow that still cannot run comes with the reason", ctx do
+      stub_llm_generate(fenced(linear_definition([{"elixir_code", %{"code" => "File.read(1)"}}])))
+      assert {:ok, %{kind: :edit, summary: summary}} = generate(ctx)
+      assert summary =~ "It cannot run yet: n2.code"
+    end
+
+    defp generate(ctx) do
+      options =
+        operation_opts(ctx,
+          client: Blackboex.LLM.ClientMock,
+          provider: :mock,
+          model: "mock:model"
+        )
+
+      DefinitionPipeline.run(:generate, "hi", nil, options)
     end
 
     test "LLM failure propagates as {:error, reason}", ctx do

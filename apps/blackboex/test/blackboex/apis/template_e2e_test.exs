@@ -110,35 +110,8 @@ defmodule Blackboex.Apis.TemplateE2ETest do
         end
 
         # 4. TESTS — run template's test suite via TestRunner
-        # TestRunner wraps handler_code in defmodule Handler_N do ... end,
-        # so we strip the outer defmodule Handler wrapper from handler.ex
-        # and concatenate all source files as bare content. This matches
-        # how single-file APIs work in the CodePipeline.
         if Enum.any?(test_files) do
-          # Order matters: helpers/schemas first, handler last (stripped).
-          # TestRunner wraps in defmodule Handler_N, so:
-          # - Request/Response/Helpers keep wrappers → become Handler_N.Request etc.
-          # - Handler wrapper stripped → functions live at Handler_N.handle/1
-          {handler_files, helper_files} =
-            Enum.split_with(source_files, &(&1.path == "/src/handler.ex"))
-
-          handler_code =
-            (Enum.map(helper_files, & &1.content) ++
-               Enum.map(handler_files, &strip_defmodule_wrapper(&1.content)))
-            |> Enum.join("\n\n")
-
-          # Qualify bare module refs so TestRunner's Handler. → Handler_N. rewrite works
-          test_code =
-            test_files
-            |> Enum.map_join("\n\n", & &1.content)
-            |> String.replace("Request.changeset", "Handler.Request.changeset")
-            |> String.replace("Response.", "Handler.Response.")
-
-          test_results =
-            TestRunner.run(test_code,
-              handler_code: handler_code,
-              timeout: 30_000
-            )
+          test_results = TestRunner.run_files(test_files, source_files, timeout: 30_000)
 
           case test_results do
             {:ok, results} when is_list(results) ->
@@ -325,17 +298,6 @@ defmodule Blackboex.Apis.TemplateE2ETest do
       assert MapSet.member?(paths, "/docs/param_schema.json")
       assert MapSet.member?(paths, "/docs/examples/request.json")
       assert MapSet.member?(paths, "/docs/examples/response.json")
-    end
-  end
-
-  # Strips the outer `defmodule ModuleName do ... end` wrapper from code,
-  # leaving inner content. Modules like Request, Response keep their wrappers.
-  # Only strips Handler and Helpers top-level wrappers since TestRunner adds its own.
-  defp strip_defmodule_wrapper(code) do
-    # Match: defmodule Handler do\n...content...\nend (outermost)
-    case Regex.run(~r/\Adefmodule (Handler|Helpers) do\n(.*)\nend\s*\z/s, code) do
-      [_, _module_name, inner] -> inner
-      _ -> code
     end
   end
 end

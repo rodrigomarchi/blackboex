@@ -13,31 +13,39 @@ defmodule Blackboex.CodeGen.ModuleBuilderTest do
   end
   """
 
+  defp build(name, body, type),
+    do: ModuleBuilder.build_module(name, %{before: "", body: body}, type)
+
+  test "what goes before the module comes first" do
+    code = ModuleBuilder.build_module("A", %{before: "defmodule A.B do\nend", body: ""}, :crud)
+    assert code =~ ~r/defmodule A.B do.*defmodule A do/s
+  end
+
   describe "build_module/3 with :computation template" do
     test "generates valid Plug module" do
       module_name = "Blackboex.DynamicApi.Api_test_comp"
 
-      assert {:ok, code} = ModuleBuilder.build_module(module_name, @valid_handler, :computation)
+      code = build(module_name, @valid_handler, :computation)
       assert is_binary(code)
       assert {:ok, _ast} = Code.string_to_quoted(code)
     end
 
     test "includes use Plug.Router" do
       module_name = "Blackboex.DynamicApi.Api_test_comp2"
-      {:ok, code} = ModuleBuilder.build_module(module_name, @valid_handler, :computation)
+      code = build(module_name, @valid_handler, :computation)
       assert code =~ "use Plug.Router"
     end
 
     test "includes POST / and GET / routes" do
       module_name = "Blackboex.DynamicApi.Api_test_comp3"
-      {:ok, code} = ModuleBuilder.build_module(module_name, @valid_handler, :computation)
+      code = build(module_name, @valid_handler, :computation)
       assert code =~ ~s(post "/")
       assert code =~ ~s(get "/")
     end
 
     test "uses correct module name" do
       module_name = "Blackboex.DynamicApi.Api_abc123"
-      {:ok, code} = ModuleBuilder.build_module(module_name, @valid_handler, :computation)
+      code = build(module_name, @valid_handler, :computation)
       assert code =~ "Blackboex.DynamicApi.Api_abc123"
     end
   end
@@ -54,7 +62,7 @@ defmodule Blackboex.CodeGen.ModuleBuilderTest do
       def handle_delete(id), do: %{id: id, deleted: true}
       """
 
-      assert {:ok, code} = ModuleBuilder.build_module(module_name, handler, :crud)
+      code = build(module_name, handler, :crud)
       assert code =~ ~s(get "/")
       assert code =~ ~s(get "/:id")
       assert code =~ ~s(post "/")
@@ -73,7 +81,7 @@ defmodule Blackboex.CodeGen.ModuleBuilderTest do
       def handle_delete(id), do: %{id: id, deleted: true}
       """
 
-      {:ok, code} = ModuleBuilder.build_module(module_name, handler, :crud)
+      code = build(module_name, handler, :crud)
       assert {:ok, _ast} = Code.string_to_quoted(code)
     end
   end
@@ -88,7 +96,7 @@ defmodule Blackboex.CodeGen.ModuleBuilderTest do
       end
       """
 
-      assert {:ok, code} = ModuleBuilder.build_module(module_name, handler, :webhook)
+      code = build(module_name, handler, :webhook)
       assert code =~ ~s(post "/")
       # Should not have GET for data modification
       refute code =~ ~s(get "/:id")
@@ -103,17 +111,8 @@ defmodule Blackboex.CodeGen.ModuleBuilderTest do
       end
       """
 
-      {:ok, code} = ModuleBuilder.build_module(module_name, handler, :webhook)
+      code = build(module_name, handler, :webhook)
       assert {:ok, _ast} = Code.string_to_quoted(code)
-    end
-  end
-
-  describe "build_module/3 return format" do
-    test "returns {:ok, module_code_string}" do
-      module_name = "Blackboex.DynamicApi.Api_test_format"
-      result = ModuleBuilder.build_module(module_name, @valid_handler, :computation)
-      assert {:ok, code} = result
-      assert is_binary(code)
     end
   end
 end

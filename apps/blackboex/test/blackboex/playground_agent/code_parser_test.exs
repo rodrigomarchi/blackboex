@@ -27,7 +27,7 @@ defmodule Blackboex.PlaygroundAgent.CodeParserTest do
     end
 
     test "returns error when no fence is present" do
-      assert {:error, :no_code_block} = CodeParser.extract_code("only prose, no code")
+      assert {:error, :no_block} = CodeParser.extract_code("only prose, no code")
     end
 
     test "returns the first fence when multiple are present" do

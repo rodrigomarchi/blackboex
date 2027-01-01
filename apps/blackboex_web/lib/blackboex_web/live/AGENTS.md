@@ -621,6 +621,7 @@ event, and the LiveView handles it in its normal `handle_event/3`.
 ### Pattern: Project LLM Integration Ping
 
 `ProjectLive.LlmIntegrations` tests an integration with `Blackboex.LLM.test_integration/2`,
-also one that is not active. It goes through `Blackboex.LLM.generate_text/2`. Never call a
+also one that is not active. The result has a text, a stream, a tool and an answer with fields, and
+the screen says which one does not work. Never call a
 client's `generate_text/2` directly from a LiveView: that skips the circuit breaker,
 `llm_usage` and the telemetry.

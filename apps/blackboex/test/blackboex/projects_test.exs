@@ -4,7 +4,6 @@ defmodule Blackboex.ProjectsTest do
   alias Blackboex.Accounts.Scope
   alias Blackboex.Projects
   alias Blackboex.Projects.{Project, ProjectMembership}
-  alias Blackboex.Samples.Manifest
 
   describe "create_project/3" do
     test "creates project and admin membership for the creator" do

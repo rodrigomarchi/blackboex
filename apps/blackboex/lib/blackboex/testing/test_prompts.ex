@@ -8,7 +8,7 @@ defmodule Blackboex.Testing.TestPrompts do
 
   alias Blackboex.Apis.Api
   alias Blackboex.LLM.PromptFragments
-  alias Blackboex.LLM.PromptParsers
+  alias Blackboex.LLM.PromptSanitizer
 
   @spec system_prompt() :: String.t()
   def system_prompt do
@@ -207,8 +207,8 @@ defmodule Blackboex.Testing.TestPrompts do
     """
   end
 
-  @spec build_generation_prompt(Api.t(), map(), String.t() | nil) :: String.t()
-  def build_generation_prompt(%Api{} = api, _openapi_spec, source_code \\ nil) do
+  @spec build_generation_prompt(Api.t(), String.t() | nil, String.t() | nil) :: String.t()
+  def build_generation_prompt(%Api{} = api, source_code, current_tests \\ nil) do
     """
     Generate ExUnit unit tests for the following API handler.
     The handler functions are available via the `Handler` module — call them directly.
@@ -219,10 +219,8 @@ defmodule Blackboex.Testing.TestPrompts do
     - Description: #{sanitize_field(api.description || "No description")}
 
     ## Handler Source Code (for reference only — DO NOT copy into tests)
-    ```elixir
-    #{sanitize_code_fence(source_code || "# No source code available")}
-    ```
-
+    #{PromptSanitizer.block(source_code || "# No source code available", "elixir")}
+    #{current_tests(current_tests)}
     ## Available Functions (call via Handler module)
     #{handler_functions_hint(api.template_type)}
 
@@ -237,34 +235,30 @@ defmodule Blackboex.Testing.TestPrompts do
     """
   end
 
-  @spec build_retry_prompt(String.t(), String.t()) :: String.t()
-  def build_retry_prompt(previous_code, compile_error) do
+  defp current_tests(tests) when tests in [nil, ""], do: ""
+
+  defp current_tests(tests) do
     """
-    The following ExUnit test code has compilation errors. \
-    Fix the errors and return the corrected COMPLETE test module.
 
-    ## Previous Code
-    ```elixir
-    #{previous_code}
-    ```
-
-    ## Compilation Error
-    ```
-    #{compile_error}
-    ```
-
-    Remember:
-    - Call handler functions via `Handler.handle(...)` — do NOT redefine them
-    - The `Handler` module is provided automatically at runtime
-    - Do NOT use HTTP requests
-
-    Return the corrected code in a single ```elixir code block.
+    ## Current Tests
+    Keep the ones that are still right for the code above, and change or add the others.
+    #{PromptSanitizer.block(tests, "elixir")}
     """
   end
 
-  @doc "Extract code from a ```elixir code block in LLM response."
-  @spec parse_response(String.t()) :: {:ok, String.t()} | {:error, :no_code_found}
-  defdelegate parse_response(response), to: PromptParsers, as: :parse_code_block
+  @doc "Asks for the corrected module. `prompt` is the first one, so the model still sees the code."
+  @spec build_retry_prompt(String.t(), String.t() | nil, String.t()) :: String.t()
+  def build_retry_prompt(prompt, previous_code, problem) do
+    """
+    #{prompt}
+    ## Your Last Answer
+    It cannot be used. Fix what is wrong and return the corrected COMPLETE test module.
+    #{if previous_code, do: PromptSanitizer.block(previous_code, "elixir")}
+
+    ## Problem
+    #{problem |> PromptSanitizer.sanitize(max_chars: 10_000) |> PromptFragments.untrusted_data_wrapper("problem")}
+    """
+  end
 
   defp handler_functions_hint("crud") do
     """
@@ -284,7 +278,5 @@ defmodule Blackboex.Testing.TestPrompts do
     "- `Handler.handle(params)` — main computation function"
   end
 
-  defp sanitize_code_fence(text), do: PromptParsers.sanitize_code_fence(text)
-
-  defp sanitize_field(text), do: PromptParsers.sanitize_field(text)
+  defp sanitize_field(text), do: PromptSanitizer.sanitize(text, max_chars: 10_000)
 end

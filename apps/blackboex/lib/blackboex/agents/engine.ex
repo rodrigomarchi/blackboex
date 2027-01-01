@@ -28,7 +28,8 @@ defmodule Blackboex.Agents.Engine do
 
   @max_message_chars 10_000
 
-  @interrupted_after_ms :timer.minutes(10)
+  # Longer than the timeout of every adapter
+  @interrupted_after_ms :timer.minutes(30)
 
   @leaf_adapters %{
     api: Blackboex.Agents.Adapters.Api,

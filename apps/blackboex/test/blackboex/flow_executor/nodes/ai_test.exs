@@ -174,23 +174,26 @@ defmodule Blackboex.FlowExecutor.Nodes.AiTest do
         ]
       }
 
-      # The first answer is not valid, so it asks again
+      # The first answer is not valid, so the model hears why
       assert {:ok, %{output: %{"kind" => "refund"}, execution_id: id}} = run(ctx, data)
       assert_received {:object, _messages, %{"required" => ["kind"]}}
+      assert_received {:object, messages, _schema}
+      assert [%{text: correction}] = List.last(messages).content
+      assert correction =~ "This answer is not right"
       assert [%{kind: "answer", result: %{"kind" => "refund"}}] = steps(id)
     end
 
-    test "tries again when the provider is busy", ctx do
-      model([fn _messages, _options -> {:error, :rate_limited} end, say("done")])
+    test "an answer without text is corrected", ctx do
+      model([say(""), say("done")])
       assert {:ok, %{output: "done"}} = run(ctx, %{})
     end
 
     test "says what is wrong", ctx do
       model([fn _messages, _options -> {:error, :invalid_api_key} end])
-      assert {:error, %{error: "the AI provider refused the key" <> _}} = run(ctx, %{})
+      assert {:error, %{error: "The AI provider refused the key" <> _}} = run(ctx, %{})
 
       model([fn _, _ -> {:ok, %{content: "half", finish_reason: :length, usage: %{}}} end])
-      assert {:error, %{error: "the text of the AI is longer" <> _}} = run(ctx, %{})
+      assert {:error, %{error: "The answer of the AI is longer" <> _}} = run(ctx, %{})
     end
   end
 

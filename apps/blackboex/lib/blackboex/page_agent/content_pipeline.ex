@@ -2,44 +2,44 @@ defmodule Blackboex.PageAgent.ContentPipeline do
   @moduledoc """
   Markdown-content pipeline for the Page AI agent.
 
-  Makes exactly ONE LLM call per run. Streams tokens through the given
-  callback and returns the extracted markdown content plus a short summary.
-  Unlike the playground pipeline, nothing is executed — the output is just
-  prose that will be applied to the page's `content` field.
+  Streams tokens through the given callback and returns the extracted markdown content plus a
+  short summary. Nothing is executed: the output is just prose for the `content` of the page.
   """
 
   alias Blackboex.Agents.SingleCall
+  alias Blackboex.LLM.PromptSanitizer
   alias Blackboex.PageAgent.ContentParser
   alias Blackboex.PageAgent.Prompts
 
   @type run_type :: :generate | :edit
 
-  @type result :: %{
-          content: String.t(),
-          summary: String.t(),
-          input_tokens: non_neg_integer(),
-          output_tokens: non_neg_integer(),
-          cost_micros: non_neg_integer()
-        }
+  @type result :: %{content: String.t(), summary: String.t()}
 
   @spec run(run_type(), String.t(), String.t() | nil, SingleCall.opts()) ::
-          {:ok, result()} | {:error, :not_configured | String.t()}
+          {:ok, result()} | {:error, String.t()}
   def run(run_type, message, content_before, opts \\ [])
       when run_type in [:generate, :edit] do
-    system = Prompts.system_prompt(run_type)
-
     prompt =
       Prompts.user_message(run_type, message, content_before, history: opts[:history] || [])
 
-    with {:ok, body, usage} <- SingleCall.run("page_agent", system, prompt, opts),
-         {:ok, content} <- ContentParser.extract_content(body) do
-      {:ok, Map.merge(usage, %{content: content, summary: ContentParser.extract_summary(body)})}
-    else
-      {:error, :no_content_block} ->
-        {:error, "model response did not contain a markdown block"}
+    with :ok <- PromptSanitizer.check_size(content_before || "") do
+      SingleCall.run("page_agent", Prompts.system_prompt(run_type), prompt, opts, &read/1)
+    end
+  end
 
-      {:error, reason} ->
-        {:error, SingleCall.public_error("page_agent", reason)}
+  defp read(answer) do
+    case ContentParser.extract_content(answer) do
+      {:ok, ""} ->
+        {:error, "The markdown block is empty."}
+
+      {:ok, content} ->
+        {:ok, %{content: content, summary: ContentParser.extract_summary(answer)}}
+
+      {:error, :no_block} ->
+        {:error, "There is no markdown block. It starts with `~~~markdown` and ends with `~~~`."}
+
+      {:error, :open_block} ->
+        {:error, "The markdown block does not end. Its last line must be `~~~`."}
     end
   end
 end

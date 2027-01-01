@@ -8,8 +8,8 @@ defmodule Blackboex.Agents.UserPrompt do
   alias Blackboex.LLM.PromptSanitizer
 
   @max_history_chars 500
-  @max_request_chars 10_000
-  @max_current_chars 30_000
+  # The Engine limits what a person writes. The rest is what the agent adds: a plan, or what failed
+  @max_request_chars 200_000
 
   @type turn :: %{role: String.t(), content: String.t()}
 
@@ -26,19 +26,12 @@ defmodule Blackboex.Agents.UserPrompt do
   end
 
   @doc """
-  The block with the content that the agent edits, for `build/2`. The start is kept when the
-  content is too long.
+  The block with the content that the agent edits, for `build/2`. It is always whole: check it
+  before with `PromptSanitizer.check_size/1`.
   """
   @spec current(String.t(), String.t(), String.t(), String.t() | nil) :: String.t()
-  def current(label, fence, language, content) do
-    """
-    Current #{label}:
-    #{fence}#{language}
-    #{PromptSanitizer.sanitize(content || "", max_chars: @max_current_chars)}
-    #{fence}
-
-    """
-  end
+  def current(label, char, language, content),
+    do: "Current #{label}:\n#{PromptSanitizer.block(content, language, char)}\n\n"
 
   defp history(turns) do
     case Enum.flat_map(turns, &turn/1) do

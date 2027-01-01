@@ -132,7 +132,11 @@ defmodule Blackboex.LLM.OperationTest do
       drain_circuit()
 
       assert CircuitBreaker.get_state({ctx.project.id, ctx.provider}) == :open
-      assert Repo.get_by(Usage, operation: "unit_text_failure", project_id: ctx.project.id) == nil
+
+      # Nobody knows what they cost, so they are in the usage with their error
+      failed = Repo.all(where(Usage, operation: "unit_text_failure", project_id: ^ctx.project.id))
+      assert length(failed) == 5
+      assert Enum.all?(failed, &(&1.error == "timeout"))
     end
 
     test "blocks before calling the provider when the circuit is open", ctx do

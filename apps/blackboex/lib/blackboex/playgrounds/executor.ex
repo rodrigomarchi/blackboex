@@ -32,6 +32,10 @@ defmodule Blackboex.Playgrounds.Executor do
   @spec allowed_modules() :: [String.t()]
   def allowed_modules, do: @allowed_modules
 
+  @doc "Whether the code can run here. It does not run it."
+  @spec check(String.t()) :: :ok | {:error, String.t()}
+  def check(source_code), do: with({:ok, _ast} <- validate(source_code), do: :ok)
+
   @spec execute(String.t()) :: {:ok, String.t()} | {:error, String.t()}
   def execute(source_code) when is_binary(source_code) do
     with {:ok, ast} <- validate(source_code) do

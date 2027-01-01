@@ -44,7 +44,7 @@ defmodule Blackboex.Agents.Adapters.Flow do
   def subject_type, do: :flow
 
   @impl true
-  def timeout_ms, do: :timer.minutes(3)
+  def timeout_ms, do: :timer.minutes(10)
 
   # Org ownership AND the definition-size pre-flight live here — `authorize/3` is
   # the only adapter seam that sees the subject before enqueue.
@@ -81,10 +81,11 @@ defmodule Blackboex.Agents.Adapters.Flow do
 
     failed = Fix.failed_execution(run)
 
-    DefinitionPipeline.run(run.run_type, message(run, failed), definition_before,
+    DefinitionPipeline.run(run.run_type, message(opts[:request], failed), definition_before,
       run_id: run.id,
       token_callback: token_sink,
       history: opts[:history] || [],
+      on_usage: opts[:on_usage],
       project_id: run.project_id,
       organization_id: run.organization_id,
       user_id: run.user_id
@@ -93,8 +94,8 @@ defmodule Blackboex.Agents.Adapters.Flow do
     |> test_fix(failed)
   end
 
-  defp message(run, nil), do: run.trigger_message
-  defp message(run, failed), do: run.trigger_message <> "\n\n" <> Fix.prompt(failed)
+  defp message(request, nil), do: request
+  defp message(request, failed), do: request <> "\n\n" <> Fix.prompt(failed)
 
   # A proposal without a test is still useful: the review shows that nobody tested it
   defp test_fix({:ok, %{kind: :edit, definition: definition}} = result, %{} = failed) do
@@ -130,7 +131,7 @@ defmodule Blackboex.Agents.Adapters.Flow do
   def supports_planning?, do: true
 
   @impl true
-  def plan_pipeline(run, _token_sink, _opts) do
+  def plan_pipeline(run, _token_sink, opts) do
     content =
       case load_subject(run) do
         %Flow{definition: definition} -> encode_definition(definition)
@@ -140,7 +141,9 @@ defmodule Blackboex.Agents.Adapters.Flow do
     PlanGenerator.generate(run, %{
       subject_label: "automation flow (JSON node/edge definition)",
       current_content: content,
-      user_request: run.trigger_message
+      user_request: run.trigger_message,
+      history: opts[:history],
+      on_usage: opts[:on_usage]
     })
   end
 

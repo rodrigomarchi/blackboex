@@ -263,17 +263,19 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
       assert reloaded.content == "# AI-generated body"
     end
 
-    test ":agent_run_failed appends a generic system message and flashes", ctx do
+    test ":agent_run_failed says why, in the chat and in a message", ctx do
       {:ok, view, _} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
       run_id = Ecto.UUID.generate()
 
       send(view.pid, {:agent_run_started, %{run_id: run_id, run_type: :edit}})
-      send(view.pid, {:agent_run_failed, %{reason: "LLM failed", run_id: run_id}})
+
+      send(
+        view.pid,
+        {:agent_run_failed, %{reason: "The provider is not available", run_id: run_id}}
+      )
 
       html = render(view)
-      assert html =~ "Agent failed"
-      # Generic message — never echo internal reason to the user.
-      refute html =~ "LLM failed"
+      assert html =~ "Agent failed: The provider is not available"
     end
 
     test ":chat_slow_warning adds a warning message when still loading", ctx do
@@ -283,7 +285,7 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
 
       send(view.pid, :chat_slow_warning)
 
-      assert render(view) =~ "taking longer than expected"
+      assert render(view) =~ "The agent is still working"
     end
 
     test "deltas from a different run_id are ignored", ctx do
@@ -353,17 +355,14 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
   end
 
   describe "error UX" do
-    test "generic flash message — no inspect/internal data leaked", ctx do
+    test "an answer that the model starts again clears what was on the screen", ctx do
       {:ok, view, _} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
-      run_id = Ecto.UUID.generate()
+      send(view.pid, {:agent_run_started, %{run_id: "a", run_type: :edit}})
+      send(view.pid, {:agent_delta, %{kind: :content, delta: "FIRSTTRY", run_id: "a"}})
+      assert render(view) =~ "FIRSTTRY"
 
-      send(view.pid, {:agent_run_started, %{run_id: run_id, run_type: :edit}})
-      send(view.pid, {:agent_run_failed, %{reason: "boom %Internal{...}", run_id: run_id}})
-
-      html = render(view)
-      assert html =~ "Agent failed"
-      # Flash uses the generic message, not the raw reason.
-      refute html =~ "%Internal{"
+      send(view.pid, {:agent_stream_reset, %{run_id: "a"}})
+      refute render(view) =~ "FIRSTTRY"
     end
 
     test "slow_warning is suppressed after run_completed arrived first", ctx do
@@ -381,7 +380,7 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
 
       send(view.pid, :chat_slow_warning)
 
-      refute render(view) =~ "taking longer than expected"
+      refute render(view) =~ "The agent is still working"
     end
   end
 

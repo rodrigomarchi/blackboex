@@ -11,6 +11,9 @@ defmodule Blackboex.Agents.Session do
      marked failed and `:agent_run_failed` is broadcast.
   6. Terminates after completion.
 
+  The pipeline can give something good before its end (`keep_partial/2`). It stays here, and not in
+  the task, so a failure, a crash or the timeout ends the run with it and not with nothing.
+
   A run always ends: `terminate/2` ends it when a deploy or an error stops this process, and
   `Agents.Engine.end_interrupted_runs/0` ends the ones whose machine died.
 
@@ -34,10 +37,11 @@ defmodule Blackboex.Agents.Session do
           adapter: module() | nil,
           task_ref: reference() | nil,
           task_pid: pid() | nil,
-          timeout_timer: reference() | nil
+          timeout_timer: reference() | nil,
+          partial: map() | nil
         }
 
-  defstruct [:run_id, :adapter, :task_ref, :task_pid, :timeout_timer]
+  defstruct [:run_id, :adapter, :task_ref, :task_pid, :timeout_timer, :partial]
 
   # ── Client API ─────────────────────────────────────────────
 
@@ -49,6 +53,10 @@ defmodule Blackboex.Agents.Session do
   @doc "Stops the work of a run that the person canceled."
   @spec stop(Ecto.UUID.t()) :: :ok
   def stop(run_id), do: GenServer.cast(via(run_id), :stop)
+
+  @doc "Keeps the last good result of a run that did not end yet."
+  @spec keep_partial(Ecto.UUID.t(), map()) :: :ok
+  def keep_partial(run_id, result), do: GenServer.cast(via(run_id), {:partial, result})
 
   @doc false
   @spec start_link(start_opts()) :: GenServer.on_start()
@@ -99,14 +107,14 @@ defmodule Blackboex.Agents.Session do
   def handle_info({ref, {:error, error}}, %{task_ref: ref} = state) do
     Process.demonitor(ref, [:flush])
     cancel_timer(state.timeout_timer)
-    ChainRunner.handle_chain_failure(state, error)
+    fail(state, error)
     {:stop, :normal, state}
   end
 
   @impl true
   def handle_info({:DOWN, ref, :process, _pid, reason}, %{task_ref: ref} = state) do
     cancel_timer(state.timeout_timer)
-    ChainRunner.handle_chain_failure(state, {:crashed, reason})
+    fail(state, {:crashed, reason})
     {:stop, :normal, state}
   end
 
@@ -115,7 +123,8 @@ defmodule Blackboex.Agents.Session do
     Logger.warning("Agent task timeout for run #{state.run_id}")
     cancel_timer(state.timeout_timer)
     kill_task(state)
-    ChainRunner.handle_chain_failure(state, "Agent exceeded the timeout")
+    minutes = div(state.adapter.timeout_ms(), 60_000)
+    fail(state, "The agent did not finish in #{minutes} minutes")
     {:stop, :normal, state}
   end
 
@@ -123,6 +132,8 @@ defmodule Blackboex.Agents.Session do
   def handle_info(_msg, state), do: {:noreply, state}
 
   @impl true
+  def handle_cast({:partial, result}, state), do: {:noreply, %{state | partial: result}}
+
   def handle_cast(:stop, state) do
     cancel_timer(state.timeout_timer)
     kill_task(state)
@@ -134,8 +145,14 @@ defmodule Blackboex.Agents.Session do
 
   def terminate(_reason, state) do
     kill_task(state)
-    ChainRunner.handle_interruption(state)
+
+    if state.partial,
+      do: fail(state, "The agent was interrupted"),
+      else: ChainRunner.handle_interruption(state)
   end
+
+  defp fail(%{partial: nil} = state, error), do: ChainRunner.handle_chain_failure(state, error)
+  defp fail(state, error), do: ChainRunner.handle_partial(state, state.partial, error)
 
   # ── Chain execution ────────────────────────────────────────
 

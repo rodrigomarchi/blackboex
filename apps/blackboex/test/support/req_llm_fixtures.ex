@@ -231,7 +231,12 @@ defmodule Blackboex.ReqLLMFixtures do
     @behaviour ReqLLM.FinchRequestAdapter
 
     @impl true
+    # A server of the test itself: see `Blackboex.FakeProvider`
     def call(request) do
+      if request.port in Blackboex.FakeProvider.ports(), do: request, else: replay(request)
+    end
+
+    defp replay(request) do
       # ReqLLM builds the request in a process that the test started
       case Blackboex.ReqLLMFixtures.port() do
         nil -> raise "a test tried to reach #{request.host}: use ReqLLMFixtures.replay/1"

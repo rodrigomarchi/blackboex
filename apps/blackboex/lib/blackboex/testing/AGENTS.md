@@ -17,10 +17,10 @@ API test framework. Facade: `Blackboex.Testing` (`testing.ex`).
 |--------|---------|
 | `Testing` | Facade: the requests of the Run tab, and what is hidden in them |
 | `TestingQueries` | Query builders of the requests |
-| `TestGenerator` | Guarded LLM call via `Blackboex.LLM.Operation` + syntax/runner compile validation retry (max 3 retries), returning token/cost usage |
+| `TestGenerator` | `generate(api, opts)` → `{:ok, code}` or `{:error, sentence}`. The tests must compile and run with the code; when they do not, the model corrects them, at most 3 times. `opts` go whole to `LLM.stream_text/2` |
 | `TestRunner` | Executes tests in isolated sandbox (30s timeout, 20MB heap) |
 | `TestRequest` | Schema: `test_requests`. One per manual HTTP request from UI. |
-| `TestPrompts` | Prompt builders: `system_prompt/0`, `build_generation_prompt/3`, `build_retry_prompt/2`, `parse_response/1` |
+| `TestPrompts` | `system_prompt/0`, `build_generation_prompt/3` (with the tests of now, to keep them), `build_retry_prompt/3` |
 | `SandboxCase` | Replaces `use ExUnit.Case` in generated tests (prevents ExUnit registration) |
 | `ResponseValidator` | Checks manual test responses: 2xx status and JSON body |
 | `ContractValidator` | Full OpenAPI contract validation via ExJsonSchema |
@@ -48,10 +48,10 @@ clear_history(api_id) :: {:ok, non_neg_integer()}
 
 ## Gotchas
 
-1. **Use the LLM wrapper** — TestGenerator calls must go through `Blackboex.LLM.generate_text/2` / `stream_text/2`; retry usage is merged and API pipeline callers accumulate it into run metrics.
+1. **Give all the options of the integration** to `TestGenerator`: without the prices a call costs 0, and no limit stops it.
 1. **Generated test validation is compile-focused** — TestGenerator parses generated ExUnit, rejects bare calls to handler functions such as `handle(...)`, rejects direct calls to private handler helpers, and uses `TestRunner` to ensure tests compile with the handler loaded as `Handler`. Assertion failures are accepted here and handled later by the API pipeline's run/fix loop.
-1. **Handler module name collision** — `TestRunner` always compiles handler as `Handler`. Concurrent runs for different APIs overwrite each other. Safe only with single-tenant execution.
+1. **The same code as the API** — `TestRunner` and `Compiler` build the module with `CodeGen.SourceFiles`, so code cannot compile in one and fail in the other. Each run has names of its own (`Handler_N`), and the tests run in `Handler_N.Suite`, where `Handler` and the modules of the helper files are aliases. Runs at the same time never meet.
 2. **Empty test module** — `TestRunner` errors if no module has tests. LLM may generate arity-2 tests that SandboxCase doesn't define.
-3. **Module leak on crash** — `purge_modules/1` only runs in success path. Leaked modules persist until node restart.
+3. **An error to compile the code is an answer, not a log** — it goes to the model, or to the Validation tab, with its reason.
 4. **`ContractValidator` requires decoded body** — body must be a map, not binary. Use `ResponseValidator` for binary bodies.
 5. **`RequestExecutor` SSRF guard** — only allows relative paths `^/api/[^/]+/[^/]+`. Any URL with scheme or host is rejected.

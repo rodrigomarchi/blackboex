@@ -443,4 +443,15 @@ defmodule Blackboex.CodeGen.CompilerTest do
       refute Code.ensure_loaded?(Escaped)
     end
   end
+
+  test "check_files/2 says what is wrong, and does not change the code that answers" do
+    api = build_api()
+    {:ok, module} = Compiler.compile(api, "def handle(_), do: %{from: :live}")
+    on_exit(fn -> Compiler.unload(module) end)
+
+    file = &[%{path: "/src/handler.ex", content: &1}]
+    assert :ok = Compiler.check_files(api, file.("def handle(_), do: %{from: :agent}"))
+    assert {:error, _problem} = Compiler.check_files(api, file.("def handle(_), do: nothing"))
+    assert module.handle(%{}) == %{from: :live}
+  end
 end

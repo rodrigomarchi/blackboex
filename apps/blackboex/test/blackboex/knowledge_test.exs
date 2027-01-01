@@ -279,7 +279,9 @@ defmodule Blackboex.KnowledgeTest do
 
       assert {:error, _reason} = perform_job(KnowledgeWorker, args, attempt: 1)
       document = Knowledge.get_document(collection, document.id)
-      assert %{status: "waiting", error: "The AI provider received too many" <> _} = document
+
+      assert %{status: "waiting", error: "The AI provider is not available: too many" <> _} =
+               document
 
       # The words are ready before the meaning
       assert [_hit] = Knowledge.search(collection, "refunds", 5)

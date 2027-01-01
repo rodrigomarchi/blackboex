@@ -11,6 +11,7 @@ FlowExecutor (facade)
   ├── EnvResolver       — Replaces {{env.X}} placeholders
   ├── DefinitionParser  — JSON to ParsedFlow / ParsedNode
   ├── CodeValidator     — Syntax and security checks of the code in nodes
+  ├── Check             — Whether a definition can run. The activation and the flow agent both ask it
   ├── Graph             — The order of the nodes, when each one can run and what it receives
   ├── Runner            — Runs the nodes, saves each one, undoes them on failure
   │   └── NodeRunner    — One node: skip condition, run, retries, undo
@@ -136,8 +137,8 @@ project.
   without it, only `find`. Only the ones that change the table wait for a person.
 - A collection of documents is one tool with a `query`. It gives 6 pieces and never waits for a person.
   In a chat, the model writes the `source` of each piece that it uses.
-- An error of a tool also goes to the model. An error of the provider fails the node; the ones that
-  pass (rate limit, HTTP 5xx) are retried.
+- An error of a tool also goes to the model. An error of the provider fails the node, with a
+  sentence. `LLM.Operation` already repeated what can pass, so the node does not retry it.
 - What comes from the flow or from a tool is wrapped as untrusted data
   (`PromptFragments.untrusted_data_wrapper/2`).
 - The calls go through `Blackboex.LLM`, with the operation `flow_ai`.

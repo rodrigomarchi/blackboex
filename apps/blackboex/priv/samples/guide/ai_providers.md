@@ -5,7 +5,9 @@ Blackboex has no AI of its own. Each project connects a provider with its own ke
 1. Open [LLM Integrations]({{screen:/settings/integrations}}).
 2. Choose the provider. There are more than 50, and also local servers such as Ollama, where nothing leaves your machine.
 3. Give the key, and choose the model. The list shows the size and the price of each one.
-4. Choose **Test**, to see that it answers.
+4. Choose **Test**. It tries a text, a text that arrives in pieces, a tool and an answer with fields, and says which one does not work.
+
+A model that fails only with tools or fields can still write pages. The AI step needs them for its tools and for answers in fields.
 
 The key is saved encrypted, and nobody can read it again.
 
@@ -25,4 +27,4 @@ This is useful to compare models, or to have a second provider for when the firs
 [AI spending]({{page:ai_spending}}) shows what each flow, chat and agent cost, and stops the AI at the limit that you choose.
 
 > [!NOTE]
-> When a provider fails many times in a row, Blackboex stops calling it for half a minute, and then tries again by itself.
+> When a provider is busy or down, Blackboex waits and asks again by itself. After many failures in a row it stops calling it for half a minute. A call that takes more than 3 minutes ends and is not repeated, because the provider can charge for both. To wait longer, change the time in the options of the integration.

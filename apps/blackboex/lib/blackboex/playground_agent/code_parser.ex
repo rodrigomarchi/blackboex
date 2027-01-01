@@ -11,25 +11,15 @@ defmodule Blackboex.PlaygroundAgent.CodeParser do
       Summary: brief optional description.
   """
 
-  @elixir_fence ~r/```(?:elixir|ex)\s*\n(.*?)\n```/s
-  @any_fence ~r/```\s*\n(.*?)\n```/s
+  alias Blackboex.CodeGen.UserCode
+  alias Blackboex.LLM.Block
+
+  @open [{"`", ["elixir", "ex"]}, {"`", [""]}]
   @summary_line ~r/^\s*Summary:\s*(.+)$/m
 
-  @spec extract_code(String.t()) :: {:ok, String.t()} | {:error, :no_code_block}
-  def extract_code(content) when is_binary(content) do
-    cond do
-      match = Regex.run(@elixir_fence, content) ->
-        [_, code] = match
-        {:ok, String.trim(code)}
-
-      match = Regex.run(@any_fence, content) ->
-        [_, code] = match
-        {:ok, String.trim(code)}
-
-      true ->
-        {:error, :no_code_block}
-    end
-  end
+  @spec extract_code(String.t()) :: {:ok, String.t()} | {:error, :no_block | :open_block}
+  def extract_code(content) when is_binary(content),
+    do: Block.extract(content, open: @open, complete?: &match?({:ok, _ast}, UserCode.parse(&1)))
 
   @spec extract_summary(String.t()) :: String.t()
   def extract_summary(content) when is_binary(content) do

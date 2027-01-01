@@ -20,30 +20,17 @@ defmodule Blackboex.PageAgent.ContentParser do
       Summary: brief optional description.
   """
 
+  alias Blackboex.LLM.Block
+
   @summary_max 200
   @default_summary "Content updated by the agent"
 
-  @tilde_fence ~r/~~~(?:markdown|md)?\s*\n(.*?)\n~~~/s
-  @backtick_fence ~r/```(?:markdown|md)\s*\n(.*?)\n```/s
   @summary_line ~r/^\s*Summary:\s*(.+)$/m
 
-  @spec extract_content(String.t()) :: {:ok, String.t()} | {:error, :no_content_block}
-  def extract_content(content) when is_binary(content) do
-    normalized = normalize_newlines(content)
+  @open [{"~", ["markdown", "md", ""]}, {"`", ["markdown", "md"]}]
 
-    cond do
-      match = Regex.run(@tilde_fence, normalized) ->
-        [_, body] = match
-        {:ok, String.trim(body)}
-
-      match = Regex.run(@backtick_fence, normalized) ->
-        [_, body] = match
-        {:ok, String.trim(body)}
-
-      true ->
-        {:error, :no_content_block}
-    end
-  end
+  @spec extract_content(String.t()) :: {:ok, String.t()} | {:error, :no_block | :open_block}
+  def extract_content(content) when is_binary(content), do: Block.extract(content, open: @open)
 
   @spec extract_summary(String.t()) :: String.t()
   def extract_summary(content) when is_binary(content) do
@@ -52,8 +39,6 @@ defmodule Blackboex.PageAgent.ContentParser do
       nil -> @default_summary
     end
   end
-
-  defp normalize_newlines(str), do: String.replace(str, "\r\n", "\n")
 
   defp truncate(text) do
     if String.length(text) > @summary_max do

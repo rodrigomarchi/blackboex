@@ -6,6 +6,8 @@ defmodule Blackboex.LLM.Usage do
     price of the model
   - `flow_id` is the flow whose step asked, and `interface_id` the form or the chat that started it.
     The calls of the AI agents and of the documents have only the `operation`
+  - `error` says why it failed (`Blackboex.LLM.Failure`), and is empty in a call that worked. Until
+    the end of a call it is `interrupted`. The provider can charge for a call that failed
   """
 
   use Ecto.Schema
@@ -25,6 +27,7 @@ defmodule Blackboex.LLM.Usage do
     field :cost_micros, Cost, default: 0
     field :operation, :string
     field :duration_ms, :integer, default: 0
+    field :error, :string
 
     belongs_to :user, Blackboex.Accounts.User, type: :id
     belongs_to :organization, Blackboex.Organizations.Organization
@@ -52,7 +55,8 @@ defmodule Blackboex.LLM.Usage do
       :api_id,
       :flow_id,
       :interface_id,
-      :duration_ms
+      :duration_ms,
+      :error
     ])
     |> validate_required([:provider, :model, :operation, :project_id])
     |> foreign_key_constraint(:user_id)

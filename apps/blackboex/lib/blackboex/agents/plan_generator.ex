@@ -14,17 +14,19 @@ defmodule Blackboex.Agents.PlanGenerator do
   """
 
   alias Blackboex.AgentConversations.AgentRun
+  alias Blackboex.Agents.UserPrompt
   alias Blackboex.LLM
+  alias Blackboex.LLM.PromptFragments
   alias Blackboex.LLM.PromptSanitizer
 
   @type spec :: %{
           required(:subject_label) => String.t(),
           required(:user_request) => String.t(),
-          optional(:current_content) => String.t()
+          optional(:current_content) => String.t(),
+          optional(:history) => [UserPrompt.turn()],
+          optional(:on_usage) => (map() -> term())
         }
 
-  @max_content_chars 12_000
-  @max_request_chars 10_000
   @system_prompt """
   You are an engineering planner. Given the current state of a single artifact and
   a user request, produce the SMALLEST ordered list of concrete implementation
@@ -35,6 +37,8 @@ defmodule Blackboex.Agents.PlanGenerator do
     * Each step has a short imperative title and 1–4 acceptance_criteria
       describing the observable result (inputs, outputs, validation, edge cases).
     * Keep steps minimal; merge trivially-related work into one step.
+
+  #{PromptFragments.instruction_hierarchy()}
   """
 
   @plan_schema [
@@ -62,64 +66,40 @@ defmodule Blackboex.Agents.PlanGenerator do
   @spec generate(AgentRun.t(), spec()) ::
           {:ok, Blackboex.Agents.Adapter.plan_result()} | {:error, term()}
   def generate(%AgentRun{} = run, spec) do
-    messages = build_messages(spec)
-
-    case call_backend(run, messages) do
-      {:ok, %{title: title, steps: steps} = backend} when is_binary(title) and is_list(steps) ->
-        {:ok, build_result(title, steps, backend)}
-
-      {:ok, other} ->
-        {:error, {:invalid_plan_emission, other}}
-
-      {:error, _reason} = err ->
-        err
+    with :ok <- PromptSanitizer.check_size(spec[:current_content] || ""),
+         {:ok, object} <- call_backend(run, spec) do
+      plan(object["title"] || object[:title], object["steps"] || object[:steps])
     end
   end
+
+  defp plan(title, [_ | _] = steps) when is_binary(title) and title != "",
+    do: build_result(title, Enum.filter(steps, &is_map/1))
+
+  defp plan(_title, _steps), do: {:error, "The AI did not write a plan. Try again"}
 
   # ── backend ────────────────────────────────────────────────────
 
-  defp call_backend(run, messages) do
+  defp call_backend(run, spec) do
+    messages = build_messages(spec)
+
     case Application.get_env(:blackboex, :agent_plan_client) do
-      fun when is_function(fun, 2) ->
-        with {:ok, %{title: _, steps: _} = obj} <- fun.(run, messages) do
-          {:ok, Map.merge(%{input_tokens: 0, output_tokens: 0, cost_micros: 0}, obj)}
-        end
-
-      _ ->
-        do_generate(run, messages)
+      fun when is_function(fun, 2) -> fun.(run, messages)
+      _ -> do_generate(run, messages, spec[:on_usage])
     end
   end
 
-  defp do_generate(run, messages) do
-    case LLM.generate_object(messages, @plan_schema, operation_opts(run)) do
-      {:ok, %{object: object} = res} ->
-        with {:ok, %{title: title, steps: steps}} <- validate_object(object) do
-          {:ok,
-           %{
-             title: title,
-             steps: steps,
-             input_tokens: res[:input_tokens] || 0,
-             output_tokens: res[:output_tokens] || 0,
-             cost_micros: res[:cost_micros] || 0
-           }}
-        end
-
-      {:error, :not_configured} ->
-        {:error, :planner_backend_not_configured}
-
-      {:error, reason} ->
-        {:error, reason}
-    end
-  end
-
-  defp operation_opts(%AgentRun{} = run) do
-    [
+  defp do_generate(run, messages, on_usage) do
+    options = [
       operation: "agent_planner",
       organization_id: run.organization_id,
       project_id: run.project_id,
       user_id: run.user_id,
-      max_tokens: 16_000
+      max_tokens: 16_000,
+      on_usage: on_usage
     ]
+
+    with {:ok, %{object: object}} <- LLM.generate_object(messages, @plan_schema, options),
+         do: {:ok, object || %{}}
   end
 
   # ── prompt ─────────────────────────────────────────────────────
@@ -127,23 +107,15 @@ defmodule Blackboex.Agents.PlanGenerator do
   defp build_messages(spec) do
     label = Map.fetch!(spec, :subject_label)
 
-    request =
-      PromptSanitizer.sanitize(Map.fetch!(spec, :user_request), max_chars: @max_request_chars)
+    content = spec[:current_content] || ""
+    current = if content != "", do: UserPrompt.current("content", "`", "", content)
 
-    content =
-      spec
-      |> Map.get(:current_content, "")
-      |> PromptSanitizer.sanitize(max_chars: @max_content_chars)
-
-    user_text = """
-    Artifact: #{label}
-
-    Current content:
-    #{content_or_empty(content)}
-
-    User request:
-    #{request}
-    """
+    user_text =
+      "Artifact: #{label}\n\n" <>
+        UserPrompt.build(Map.fetch!(spec, :user_request),
+          history: spec[:history],
+          current: current || "The artifact is new and empty.\n\n"
+        )
 
     ReqLLM.Context.new([
       ReqLLM.Context.system(@system_prompt),
@@ -151,23 +123,22 @@ defmodule Blackboex.Agents.PlanGenerator do
     ])
   end
 
-  defp content_or_empty(""), do: "(empty — this is a new artifact)"
-  defp content_or_empty(content), do: content
-
   # ── result assembly ────────────────────────────────────────────
 
-  defp build_result(title, steps, backend) do
-    norm_steps = steps |> Enum.map(&normalize_step/1) |> Enum.reject(&(&1.title == ""))
+  defp build_result(title, steps) do
+    case steps |> Enum.map(&normalize_step/1) |> Enum.reject(&(&1.title == "")) do
+      [] ->
+        plan(title, nil)
 
-    %{
-      title: title,
-      markdown: render_markdown(title, norm_steps),
-      steps: norm_steps,
-      summary: summary_for(norm_steps),
-      input_tokens: backend[:input_tokens] || 0,
-      output_tokens: backend[:output_tokens] || 0,
-      cost_micros: backend[:cost_micros] || 0
-    }
+      steps ->
+        {:ok,
+         %{
+           title: title,
+           markdown: render_markdown(title, steps),
+           steps: steps,
+           summary: summary_for(steps)
+         }}
+    end
   end
 
   defp normalize_step(step) when is_map(step) do
@@ -178,13 +149,12 @@ defmodule Blackboex.Agents.PlanGenerator do
     }
   end
 
-  defp trimmed(nil), do: ""
   defp trimmed(s) when is_binary(s), do: String.trim(s)
+  defp trimmed(_no_text), do: ""
 
   defp list_of_strings(list) when is_list(list), do: Enum.filter(list, &is_binary/1)
   defp list_of_strings(_), do: []
 
-  defp summary_for([]), do: "Planned 0 steps"
   defp summary_for([_]), do: "Planned 1 step"
   defp summary_for(steps), do: "Planned #{length(steps)} steps"
 
@@ -207,19 +177,4 @@ defmodule Blackboex.Agents.PlanGenerator do
 
     "#{idx}. #{step.title}#{criteria}"
   end
-
-  # ── validation (production emission) ───────────────────────────
-
-  defp validate_object(object) when is_map(object) do
-    title = object["title"] || object[:title]
-    steps = object["steps"] || object[:steps] || []
-
-    if is_binary(title) and String.trim(title) != "" and is_list(steps) do
-      {:ok, %{title: title, steps: steps}}
-    else
-      {:error, {:invalid_plan_emission, object}}
-    end
-  end
-
-  defp validate_object(other), do: {:error, {:invalid_plan_emission, other}}
 end

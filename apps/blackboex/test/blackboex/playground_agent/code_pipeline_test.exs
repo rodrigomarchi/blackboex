@@ -15,23 +15,17 @@ defmodule Blackboex.PlaygroundAgent.CodePipelineTest do
     Summary: simple sum
     """
 
-    def generate_text(_prompt, _opts) do
-      {:ok, %{content: @canned, usage: %{input_tokens: 42, output_tokens: 17, total_cost: 0.06}}}
-    end
-
     def stream_text(_prompt, _opts) do
-      usage = %{input_tokens: 42, output_tokens: 17, cost_micros: 60_000}
-      {:ok, Blackboex.LlmFixtures.stream_response_fixture(@canned, usage)}
+      {:ok, %{content: @canned, usage: %{input_tokens: 42, output_tokens: 17, total_cost: 0.06}}}
     end
   end
 
   defmodule EmptyBlockClient do
-    def generate_text(_p, _o), do: {:ok, %{content: "only prose", usage: %{}}}
     def stream_text(_p, _o), do: {:ok, ["only prose"]}
   end
 
-  describe "run/4 without streaming" do
-    test ":generate returns code + summary + usage", ctx do
+  describe "run/4" do
+    test ":generate returns code + summary, and records the usage", ctx do
       assert {:ok, result} =
                CodePipeline.run(
                  :generate,
@@ -42,9 +36,6 @@ defmodule Blackboex.PlaygroundAgent.CodePipelineTest do
 
       assert result.code =~ "IO.puts"
       assert result.summary == "simple sum"
-      assert result.input_tokens == 42
-      assert result.output_tokens == 17
-      assert result.cost_micros == 60_000
 
       usage = Repo.get_by!(Usage, operation: "playground_agent", project_id: ctx.project.id)
       assert usage.cost_micros == 60_000
@@ -81,7 +72,7 @@ defmodule Blackboex.PlaygroundAgent.CodePipelineTest do
                  operation_opts(ctx, client: Blackboex.FailingLLMClient)
                )
 
-      assert msg == "LLM request failed. Please try again."
+      assert msg == "The AI provider took too long to answer"
       refute msg =~ ":timeout"
     end
   end

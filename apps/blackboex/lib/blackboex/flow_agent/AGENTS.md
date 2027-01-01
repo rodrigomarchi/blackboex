@@ -12,10 +12,10 @@ flow-specific code is the adapter + the reused definition pipeline.
 | Module | Role |
 |--------|------|
 | `Blackboex.FlowAgent` | Facade — `start/3` delegates to `Blackboex.Agents.Engine.start/5` with the `Blackboex.Agents.Adapters.Flow` adapter. |
-| `Blackboex.Agents.Adapters.Flow` | The single flow-specific seam (`@behaviour Blackboex.Agents.Adapter`). subject_type `:flow`, 3-min timeout, authorize = org-ownership **+ definition-size pre-flight** (`:definition_too_large`/`:definition_invalid`), `load_subject` via `Flows.get_flow/2`, `build_run_args` (generate/edit; empty `input`), `run_pipeline` (reads the definition **fresh** → `DefinitionPipeline.run` → normalizes explain to carry `:summary`), `apply_result` (an edit becomes a proposal; explain → no-op), and the `:definition`/`:explain` streaming `parse_stream_chunk/2`. |
+| `Blackboex.Agents.Adapters.Flow` | The single flow-specific seam (`@behaviour Blackboex.Agents.Adapter`). subject_type `:flow`, 10-min timeout, authorize = org-ownership **+ definition-size pre-flight** (`:definition_too_large`/`:definition_invalid`), `load_subject` via `Flows.get_flow/2`, `build_run_args` (generate/edit; empty `input`), `run_pipeline` (reads the definition **fresh** → `DefinitionPipeline.run` → normalizes explain to carry `:summary`), `apply_result` (an edit becomes a proposal; explain → no-op), and the `:definition`/`:explain` streaming `parse_stream_chunk/2`. |
 | `FlowAgent.Fix` | "Fix with AI": the prompt with what failed, the test of the proposal and its verdict. |
-| `FlowAgent.DefinitionPipeline` | Single guarded LLM call. Builds prompts, streams tokens (sink from `Agents.StreamManager`), classifies the response via `DefinitionParser`, runs `AutoLayout`, validates via `BlackboexFlow`. Returns `%{kind: :edit, definition, summary, ...}` or `%{kind: :explain, answer, ...}`. |
-| `FlowAgent.DefinitionParser` | Classifies an LLM response: `~~~json` fence → `{:edit, definition, summary}`; bare prose → `{:explain, answer}`. |
+| `FlowAgent.DefinitionPipeline` | The call, through `Agents.SingleCall`. Classifies the answer via `DefinitionParser`, runs `AutoLayout`, and checks the definition as the activation does (`FlowExecutor.Check`). The model corrects what is wrong, at most twice. A definition with the right structure that still cannot run is a proposal that says "It cannot run yet" and why. Returns `%{kind: :edit, definition, summary}` or `%{kind: :explain, answer}`. |
+| `FlowAgent.DefinitionParser` | Classifies an LLM response: `~~~json` fence → `{:edit, definition, summary}`; bare prose → `{:explain, answer}`. A JSON that is cut or not valid is an error, never an explanation. |
 | `FlowAgent.AutoLayout` | Places the nodes of generated/edited definitions: each one after the longest way to it. |
 | `FlowAgent.Prompts` | System + user prompts (`:generate`/`:edit`), CommonMark-aware, `LLM.PromptSanitizer` over `definition_before`/message/history. |
 
@@ -70,7 +70,7 @@ One topic, `Topics.subject_topic(:flow, flow_id)`, with the messages of `Blackbo
 
 - Org-ownership IDOR check + a definition-size pre-flight (>100KB → `:definition_too_large`) in the adapter's `authorize/3`.
 - Message validation (binary, trim, 10k cap) + missing-user `:unauthorized` from `Agents.Engine`.
-- Session timeout **3 minutes**; unique-job on `subject_id` for 30s; `LLM.available?(project_id)` gate.
+- Session timeout **10 minutes**, with room for 2 corrections; unique-job on `subject_id` for 30s; `LLM.available?(project_id)` gate.
 - `definition_before` is read **fresh** in `run_pipeline/3` (not in the run `input`/Oban args).
 - A cancelled run (`:cancelled`) makes `Agents.ChainRunner` skip late persistence — late results never apply.
 - `DefinitionPipeline` persists `llm_usage`; `Agents.ChainRunner` copies token/cost metrics into the run + conversation totals.

@@ -55,7 +55,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
   @chat_message_cap 200
   # UI safety net: if no terminal broadcast arrives, reset chat_loading so the
   # user isn't stuck with a phantom spinner.
-  @chat_timeout_ms :timer.seconds(200)
 
   @impl true
   def mount(%{"id" => id}, _session, socket) do
@@ -125,7 +124,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
            current_run_id: active_run_id,
            current_stream: nil,
            current_stream_mode: nil,
-           chat_timeout_ref: nil,
            pending_proposal: pending_proposal,
            plan_first: false,
            pending_plan: nil,
@@ -401,7 +399,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
     flow = socket.assigns.flow
 
     _ = AgentConversations.archive_active_conversation(flow_subject(flow))
-    cancel_timer(socket.assigns[:chat_timeout_ref])
 
     {:noreply,
      assign(socket,
@@ -410,8 +407,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
        chat_loading: false,
        current_run_id: nil,
        current_stream: nil,
-       current_stream_mode: nil,
-       chat_timeout_ref: nil
+       current_stream_mode: nil
      )}
   end
 
@@ -419,16 +415,12 @@ defmodule BlackboexWeb.FlowLive.Edit do
   def handle_event("cancel_chat", _params, socket) do
     case AgentChat.cancel_run(socket.assigns.current_run_id) do
       {:ok, _run} ->
-        cancel_timer(socket.assigns[:chat_timeout_ref])
-
         {:noreply,
          socket
          |> assign_cancelled_chat()
          |> put_flash(:info, "Agent run canceled.")}
 
       {:error, :terminal_run} ->
-        cancel_timer(socket.assigns[:chat_timeout_ref])
-
         {:noreply,
          socket
          |> assign_finished_chat()
@@ -1141,6 +1133,13 @@ defmodule BlackboexWeb.FlowLive.Edit do
   end
 
   @impl true
+  def handle_info({:agent_stream_reset, %{run_id: run_id}}, socket) do
+    if AgentChat.current_run?(socket, run_id),
+      do: {:noreply, assign(socket, current_stream: "")},
+      else: {:noreply, socket}
+  end
+
+  @impl true
   def handle_info({:agent_delta, %{kind: :definition, delta: delta, run_id: run_id}}, socket) do
     if AgentChat.current_run?(socket, run_id) do
       next = (socket.assigns.current_stream || "") <> delta
@@ -1179,14 +1178,11 @@ defmodule BlackboexWeb.FlowLive.Edit do
         socket
       ) do
     if AgentChat.current_run?(socket, run_id) do
-      cancel_timer(socket.assigns[:chat_timeout_ref])
-
       {:noreply,
        assign(socket,
          chat_loading: false,
          current_stream: nil,
          current_run_id: nil,
-         chat_timeout_ref: nil,
          pending_plan: %{
            id: result.plan_id,
            title: result.title,
@@ -1206,14 +1202,12 @@ defmodule BlackboexWeb.FlowLive.Edit do
       ) do
     if AgentChat.current_run?(socket, run_id) do
       assistant_msg = %{role: "assistant", content: answer, run_id: run_id}
-      cancel_timer(socket.assigns[:chat_timeout_ref])
 
       {:noreply,
        assign(socket,
          chat_loading: false,
          current_stream: nil,
          current_run_id: nil,
-         chat_timeout_ref: nil,
          chat_messages: cap_messages(socket.assigns.chat_messages ++ [assistant_msg])
        )}
     else
@@ -1235,7 +1229,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
       flow = %{socket.assigns.flow | definition: definition}
       pending_proposal = AgentChat.completed_review(socket, result)
       assistant_msg = %{role: "assistant", content: summary, run_id: run_id}
-      cancel_timer(socket.assigns[:chat_timeout_ref])
 
       {:noreply,
        socket
@@ -1244,7 +1237,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
          chat_loading: false,
          current_stream: nil,
          current_run_id: nil,
-         chat_timeout_ref: nil,
          pending_proposal: pending_proposal,
          chat_messages: cap_messages(socket.assigns.chat_messages ++ [assistant_msg])
        )
@@ -1262,7 +1254,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
   def handle_info({:agent_run_failed, %{run_id: run_id, reason: reason}}, socket) do
     if AgentChat.current_run?(socket, run_id) do
       system_msg = %{role: "system", content: reason}
-      cancel_timer(socket.assigns[:chat_timeout_ref])
 
       {:noreply,
        socket
@@ -1270,25 +1261,9 @@ defmodule BlackboexWeb.FlowLive.Edit do
          chat_loading: false,
          current_stream: nil,
          current_run_id: nil,
-         chat_timeout_ref: nil,
          chat_messages: cap_messages(socket.assigns.chat_messages ++ [system_msg])
        )
        |> put_flash(:error, "Agent failed: #{reason}")}
-    else
-      {:noreply, socket}
-    end
-  end
-
-  @impl true
-  def handle_info(:chat_timeout, socket) do
-    if socket.assigns.chat_loading do
-      {:noreply,
-       socket
-       |> assign(chat_loading: false, current_stream: nil, chat_timeout_ref: nil)
-       |> put_flash(
-         :error,
-         "The agent did not respond in time. Try again."
-       )}
     else
       {:noreply, socket}
     end
@@ -1352,7 +1327,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
     case result do
       {:ok, _job} ->
         user_msg = %{role: "user", content: message, run_id: nil}
-        timer = Process.send_after(self(), :chat_timeout, @chat_timeout_ms)
 
         {:noreply,
          socket
@@ -1360,8 +1334,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
            chat_loading: true,
            chat_input: "",
            chat_messages: cap_messages(socket.assigns.chat_messages ++ [user_msg]),
-           chat_open: true,
-           chat_timeout_ref: timer
+           chat_open: true
          )}
 
       {:error, :empty_message} ->
@@ -1407,9 +1380,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
     if is_map(definition), do: %{flow | definition: definition}, else: flow
   end
 
-  defp cancel_timer(nil), do: :ok
-  defp cancel_timer(ref), do: Process.cancel_timer(ref)
-
   defp assign_cancelled_chat(socket) do
     canceled_msg = %{role: "system", content: "Agent run canceled."}
 
@@ -1418,7 +1388,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
       current_run_id: nil,
       current_stream: nil,
       current_stream_mode: nil,
-      chat_timeout_ref: nil,
       chat_messages: cap_messages(socket.assigns.chat_messages ++ [canceled_msg])
     )
   end
@@ -1440,8 +1409,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
       chat_loading: false,
       current_run_id: nil,
       current_stream: nil,
-      current_stream_mode: nil,
-      chat_timeout_ref: nil
+      current_stream_mode: nil
     )
   end
 

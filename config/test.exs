@@ -79,6 +79,9 @@ config :phoenix_live_view, :test_warnings, missing_form_id: :raise
 # Sends the streaming requests of the provider tests to a local server
 config :req_llm, finch_request_adapter: Blackboex.ReqLLMFixtures.Redirect
 
+# A provider that is busy is asked again in no time
+config :blackboex, :llm_retry_second_ms, 1
+
 # No test reaches the network
 config :req, default_options: [adapter: Blackboex.NetworkGuard]
 

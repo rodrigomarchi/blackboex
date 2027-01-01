@@ -27,7 +27,7 @@ defmodule Blackboex.Agents.Adapters.Page do
   def subject_type, do: :page
 
   @impl true
-  def timeout_ms, do: :timer.minutes(3)
+  def timeout_ms, do: :timer.minutes(10)
 
   @impl true
   def authorize(:start, %{organization: %{id: org_id}}, %Page{organization_id: org_id})
@@ -54,10 +54,11 @@ defmodule Blackboex.Agents.Adapters.Page do
         nil -> ""
       end
 
-    ContentPipeline.run(run.run_type, run.trigger_message, content_before,
+    ContentPipeline.run(run.run_type, opts[:request], content_before,
       run_id: run.id,
       token_callback: token_sink,
       history: opts[:history] || [],
+      on_usage: opts[:on_usage],
       project_id: run.project_id,
       organization_id: run.organization_id,
       user_id: run.user_id
@@ -76,7 +77,7 @@ defmodule Blackboex.Agents.Adapters.Page do
   def supports_planning?, do: true
 
   @impl true
-  def plan_pipeline(run, _token_sink, _opts) do
+  def plan_pipeline(run, _token_sink, opts) do
     content =
       case load_subject(run) do
         %Page{content: c} -> c || ""
@@ -86,7 +87,9 @@ defmodule Blackboex.Agents.Adapters.Page do
     PlanGenerator.generate(run, %{
       subject_label: "markdown documentation page",
       current_content: content,
-      user_request: run.trigger_message
+      user_request: run.trigger_message,
+      history: opts[:history],
+      on_usage: opts[:on_usage]
     })
   end
 

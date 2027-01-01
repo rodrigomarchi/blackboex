@@ -40,7 +40,7 @@ defmodule Blackboex.Agents.Adapters.Api do
   def subject_type, do: :api
 
   @impl true
-  def timeout_ms, do: :timer.minutes(7)
+  def timeout_ms, do: :timer.minutes(20)
 
   @impl true
   def authorize(:start, %{organization: %{id: org_id}}, %Api{organization_id: org_id})
@@ -56,7 +56,7 @@ defmodule Blackboex.Agents.Adapters.Api do
   def build_run_args(%Api{}, _message, _opts), do: %{run_type: :edit, input: %{}}
 
   @impl true
-  def run_pipeline(%AgentRun{} = run, _token_sink, _opts) do
+  def run_pipeline(%AgentRun{} = run, _token_sink, opts) do
     case load_subject(run) do
       nil ->
         {:error, :api_not_found}
@@ -66,17 +66,21 @@ defmodule Blackboex.Agents.Adapters.Api do
           broadcast_fn: PipelineBridge.build_broadcast_fn(run),
           token_callback: PipelineBridge.build_token_callback(run),
           run_id: run.id,
-          conversation_id: run.conversation_id,
-          user_id: run.user_id
+          user_id: run.user_id,
+          history: opts[:history],
+          on_usage: opts[:on_usage],
+          on_partial: &opts[:on_partial].(with_report(&1))
         ]
 
-        run
-        |> run_pipeline_for(api, pipeline_opts)
-        |> normalize_result()
+        with {:ok, result} <- change(api, opts[:request], pipeline_opts),
+             do: {:ok, with_report(result)}
     end
   end
 
-  defp run_pipeline_for(%AgentRun{} = run, api, opts) do
+  # The checks run in this process, and the proposal is written in another one
+  defp with_report(result), do: Map.put(result, :validation_report, PipelineBridge.report())
+
+  defp change(api, request, opts) do
     current_files =
       api.id
       |> Apis.get_source_for_compilation()
@@ -89,27 +93,12 @@ defmodule Blackboex.Agents.Adapters.Api do
 
     CodePipeline.run(
       api,
-      run.trigger_message,
+      request,
       current_files,
       current_test_files,
       opts
     )
   end
-
-  # The pipeline nests metrics under :usage; the generic runtime reads top-level
-  # :input_tokens/:output_tokens/:cost_micros. Flatten them and keep :summary.
-  defp normalize_result({:ok, result}) do
-    usage = result[:usage] || %{}
-
-    {:ok,
-     result
-     |> Map.put(:input_tokens, Map.get(usage, :input_tokens, 0) || 0)
-     |> Map.put(:output_tokens, Map.get(usage, :output_tokens, 0) || 0)
-     |> Map.put(:cost_micros, Map.get(usage, :cost_micros, 0) || 0)
-     |> Map.put_new(:summary, result[:summary] || "Completed")}
-  end
-
-  defp normalize_result(other), do: other
 
   @impl true
   def apply_result(%AgentRun{} = run, result) do
@@ -122,7 +111,7 @@ defmodule Blackboex.Agents.Adapters.Api do
   end
 
   defp propose(api, run, result, status) do
-    files = files_from_result(result)
+    files = changed_files(api, result)
 
     if files == [] do
       _ = update_generation_status(api, status)
@@ -148,7 +137,7 @@ defmodule Blackboex.Agents.Adapters.Api do
         files: files,
         api_attrs: %{} |> maybe_put(:documentation_md, result[:documentation_md])
       },
-      validation_metadata: proposal_validation_metadata(api, status)
+      validation_metadata: proposal_validation_metadata(result, status)
     }
 
     case ArtifactProposals.create_proposal(api, attrs) do
@@ -162,16 +151,21 @@ defmodule Blackboex.Agents.Adapters.Api do
     end
   end
 
-  defp proposal_validation_metadata(api, status) do
-    (api.validation_report || %{})
-    |> Map.put("run_status", to_string(status))
+  defp proposal_validation_metadata(result, status) do
+    report = result[:validation_report] || %{}
+    good? = status == :completed and "fail" not in Map.values(report)
+
+    Map.merge(report, %{
+      "run_status" => to_string(status),
+      "overall" => if(good?, do: "pass", else: "fail")
+    })
   end
 
   @impl true
   def supports_planning?, do: true
 
   @impl true
-  def plan_pipeline(%AgentRun{} = run, _token_sink, _opts) do
+  def plan_pipeline(%AgentRun{} = run, _token_sink, opts) do
     content =
       case load_subject(run) do
         %Api{} = api -> current_source(api)
@@ -181,7 +175,9 @@ defmodule Blackboex.Agents.Adapters.Api do
     PlanGenerator.generate(run, %{
       subject_label: "HTTP API handler (Elixir, multi-file)",
       current_content: content,
-      user_request: run.trigger_message
+      user_request: run.trigger_message,
+      history: opts[:history],
+      on_usage: opts[:on_usage]
     })
   end
 
@@ -198,12 +194,9 @@ defmodule Blackboex.Agents.Adapters.Api do
         :ok
 
       %Api{} = api ->
-        failed_report = Map.put(api.validation_report || %{}, "overall", "fail")
-
         Apis.update_api(api, %{
           generation_status: "failed",
-          generation_error: String.slice(reason, 0, 5000),
-          validation_report: failed_report
+          generation_error: String.slice(reason, 0, 5000)
         })
 
         :ok
@@ -225,27 +218,20 @@ defmodule Blackboex.Agents.Adapters.Api do
     Apis.update_api(api, %{generation_status: gen_status, generation_error: nil})
   end
 
-  defp files_from_result(result) do
-    source_files = result[:files] || fallback_source_files(result)
-    test_files = result[:test_files] || fallback_test_files(result)
-    all = source_files ++ test_files
+  # The result has all the files of the API, and the proposal only what is different
+  defp changed_files(api, result) do
+    current = Map.new(Apis.list_files(api.id), &{&1.path, &1.content})
 
-    if result[:documentation_md] do
-      all ++ [%{path: "/README.md", content: result[:documentation_md], file_type: "doc"}]
-    else
-      all
-    end
+    docs =
+      if result[:documentation_md],
+        do: [%{path: "/README.md", content: result.documentation_md, file_type: "doc"}],
+        else: []
+
+    Enum.reject(
+      (result[:files] || []) ++ (result[:test_files] || []) ++ docs,
+      &(current[&1.path] == &1.content)
+    )
   end
-
-  defp fallback_source_files(%{code: code}) when is_binary(code) and code != "",
-    do: [%{path: "/src/handler.ex", content: code, file_type: "source"}]
-
-  defp fallback_source_files(_result), do: []
-
-  defp fallback_test_files(%{test_code: test_code}) when is_binary(test_code) and test_code != "",
-    do: [%{path: "/test/handler_test.ex", content: test_code, file_type: "test"}]
-
-  defp fallback_test_files(_result), do: []
 
   defp maybe_put(map, _key, nil), do: map
   defp maybe_put(map, key, value), do: Map.put(map, key, value)

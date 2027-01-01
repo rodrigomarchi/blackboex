@@ -1,79 +1,51 @@
 defmodule Blackboex.Agent.Pipeline.Validation do
   @moduledoc """
-  The steps that check what the LLM wrote: format, compile, lint and run the tests.
+  The steps that check what the model wrote: format, compile, lint and run the tests.
 
-  When a check fails, the LLM receives all the files and the error, and answers with edits
+  When a check fails, the model gets all the files and the error, and answers with edits
   (`Blackboex.Agent.FixPrompts`). Each check can ask for three fixes, and `Budget` limits the
-  calls of the whole run.
+  calls of the whole run. Nothing here touches the code that answers the calls of the API.
   """
 
   alias Blackboex.Agent.FixPrompts
   alias Blackboex.Agent.Pipeline.Budget
+  alias Blackboex.Agent.Pipeline.Edits
   alias Blackboex.Agent.Pipeline.Generation
-  alias Blackboex.Apis.Api
-  alias Blackboex.CodeGen.Compiler
+  alias Blackboex.CodeGen
   alias Blackboex.CodeGen.Linter
   alias Blackboex.Testing.TestRunner
 
   @max_fix_attempts 3
 
-  @type broadcast_fn :: (term() -> :ok)
-  @type file_entry :: Generation.file_entry()
-  @type llm_ctx :: Budget.llm_ctx()
+  @type file :: Generation.file()
+  @type context :: Generation.context()
 
-  # What does not change while the steps try again
-  @typep context :: %{
-           api: Api.t(),
-           llm: llm_ctx(),
-           broadcast: broadcast_fn(),
-           run_id: String.t() | nil
-         }
-
-  @doc """
-  Formats and compiles the source files together, with the help of the LLM when they do not
-  compile. Lint problems are only warnings.
-  """
-  @spec step_validate_and_fix_files(
-          Api.t(),
-          [file_entry()],
-          llm_ctx(),
-          broadcast_fn(),
-          String.t() | nil
-        ) :: {:ok, [file_entry()]} | {:error, String.t() | :budget_exhausted}
-  def step_validate_and_fix_files(api, source_files, llm_ctx, broadcast, run_id) do
-    compile(context(api, llm_ctx, broadcast, run_id), source_files, 0)
+  @doc "Formats and compiles the source files together. Lint problems are only warnings."
+  @spec compile(context(), [file()]) :: {:ok, [file()]} | {:error, String.t()}
+  def compile(ctx, files) do
+    with {:ok, files} <- compile(ctx, files, 0, "") do
+      ctx.ready.(files, [])
+      {:ok, files}
+    end
   end
 
   @doc """
-  Runs the tests, with the help of the LLM when they fail. The fix can change the tests and
-  the source files, so both come back.
+  Runs the tests. A fix can change the tests and the source files, so both come back: also when
+  they still fail, with the last code that compiled.
   """
-  @spec step_run_and_fix_test_files(
-          Api.t(),
-          [file_entry()],
-          [file_entry()],
-          llm_ctx(),
-          broadcast_fn(),
-          String.t() | nil
-        ) ::
-          {:ok, [file_entry()], [file_entry()]} | {:error, String.t() | :budget_exhausted}
-  def step_run_and_fix_test_files(api, source_files, test_files, llm_ctx, broadcast, run_id) do
-    run_tests(context(api, llm_ctx, broadcast, run_id), source_files, test_files, 0)
-  end
-
-  defp context(api, llm_ctx, broadcast, run_id),
-    do: %{api: api, llm: llm_ctx, broadcast: broadcast, run_id: run_id}
+  @spec run_tests(context(), [file()], [file()]) ::
+          {:ok, [file()], [file()]} | {:error, String.t(), [file()], [file()]}
+  def run_tests(ctx, source, tests), do: run_tests(ctx, source, tests, 0, "")
 
   # ── Compile ────────────────────────────────────────────────────
 
-  @spec compile(context(), [file_entry()], non_neg_integer()) ::
-          {:ok, [file_entry()]} | {:error, String.t() | :budget_exhausted}
-  defp compile(ctx, files, attempt) do
-    files = Enum.map(files, &format/1)
+  # `note` has the edits of the last fix that were not applied
+  defp compile(ctx, files, attempt, note) do
+    files = Enum.map(files, &format(&1, ctx))
     start(ctx, %{step: :compiling})
 
-    case Compiler.compile_files(ctx.api, files) do
-      {:ok, _module} ->
+    case CodeGen.check_files(ctx.api, files) do
+      :ok ->
         finish(ctx, :compiling, true, "Compiled #{length(files)} files")
         lint(ctx, files)
         {:ok, files}
@@ -81,25 +53,27 @@ defmodule Blackboex.Agent.Pipeline.Validation do
       {:error, {_kind, reason}} ->
         errors = reason |> List.wrap() |> Enum.join("\n")
         finish(ctx, :compiling, false, errors)
-        fix_compilation(ctx, files, errors, attempt)
+        fix_compilation(ctx, files, errors, attempt, note)
     end
   end
 
-  defp fix_compilation(_ctx, _files, errors, @max_fix_attempts),
+  defp fix_compilation(_ctx, _files, errors, @max_fix_attempts, _note),
     do: {:error, "The code does not compile after #{@max_fix_attempts} fixes: #{errors}"}
 
-  defp fix_compilation(ctx, files, errors, attempt) do
-    prompt = FixPrompts.fix_compilation(files, errors, Budget.get_context_log())
+  defp fix_compilation(ctx, files, errors, attempt, note) do
+    prompt = FixPrompts.fix_compilation(files, errors <> note, Budget.log())
 
-    with {:ok, fixed} <- ask_fix(ctx, :fixing_compilation, prompt, files, attempt) do
-      compile(ctx, fixed, attempt + 1)
-    end
+    with {:ok, fixed, note} <- ask_fix(ctx, :fixing_compilation, prompt, files, attempt),
+         do: compile(ctx, fixed, attempt + 1, note)
   end
 
-  defp format(file) do
-    case Linter.auto_format(file.content) do
-      {:ok, formatted} -> %{file | content: formatted}
-      {:error, _reason} -> file
+  # What a person wrote and the model did not change stays as it is
+  defp format(file, ctx) do
+    with false <- file in ctx.source or file in ctx.tests,
+         {:ok, formatted} <- Linter.auto_format(file.content) do
+      %{file | content: formatted}
+    else
+      _stays -> file
     end
   end
 
@@ -124,23 +98,18 @@ defmodule Blackboex.Agent.Pipeline.Validation do
 
   # ── Tests ──────────────────────────────────────────────────────
 
-  @spec run_tests(context(), [file_entry()], [file_entry()], non_neg_integer()) ::
-          {:ok, [file_entry()], [file_entry()]} | {:error, String.t() | :budget_exhausted}
-  defp run_tests(ctx, source_files, test_files, attempt) do
+  defp run_tests(ctx, source, tests, attempt, note) do
+    ctx.ready.(source, tests)
     start(ctx, %{step: :running_tests})
 
-    case test_outcome(TestRunner.run_files(test_files, source_files)) do
+    case test_outcome(TestRunner.run_files(tests, source)) do
       {:passed, content} ->
         finish(ctx, :running_tests, true, content)
-        {:ok, source_files, test_files}
+        {:ok, source, tests}
 
       {:failed, failures} ->
         finish(ctx, :running_tests, false, failures)
-        fix_tests(ctx, source_files, test_files, failures, attempt)
-
-      {:stopped, reason} ->
-        finish(ctx, :running_tests, false, reason)
-        {:error, reason}
+        fix_tests(ctx, source, tests, failures <> note, attempt)
     end
   end
 
@@ -162,46 +131,61 @@ defmodule Blackboex.Agent.Pipeline.Validation do
   defp test_outcome({:error, :compile_error, message}),
     do: {:failed, "The tests do not compile: #{message}"}
 
-  defp test_outcome({:error, :timeout}), do: {:stopped, "Tests timed out"}
-  defp test_outcome({:error, :memory_exceeded}), do: {:stopped, "Tests exceeded memory limit"}
+  defp test_outcome({:error, :timeout}), do: {:failed, "The tests took too long and were stopped"}
 
-  defp fix_tests(_ctx, _source_files, _test_files, failures, @max_fix_attempts),
-    do: {:error, "The tests fail after #{@max_fix_attempts} fixes: #{failures}"}
+  defp test_outcome({:error, :memory_exceeded}),
+    do: {:failed, "The tests used too much memory and were stopped"}
 
-  defp fix_tests(ctx, source_files, test_files, failures, attempt) do
-    files = source_files ++ test_files
-    prompt = FixPrompts.fix_tests(files, failures, Budget.get_context_log())
+  defp fix_tests(_ctx, source, tests, _failures, @max_fix_attempts),
+    do: {:error, "Its tests still fail after #{@max_fix_attempts} fixes", source, tests}
 
-    with {:ok, fixed} <- ask_fix(ctx, :fixing_tests, prompt, files, attempt),
-         {fixed_source, fixed_tests} = Enum.split(fixed, length(source_files)),
-         {:ok, fixed_source} <- compile_when_changed(ctx, source_files, fixed_source) do
-      run_tests(ctx, fixed_source, Enum.map(fixed_tests, &format/1), attempt + 1)
+  defp fix_tests(ctx, source, tests, failures, attempt) do
+    files = source ++ tests
+    prompt = FixPrompts.fix_tests(files, failures, Budget.log())
+
+    with {:ok, fixed, note} <- ask_fix(ctx, :fixing_tests, prompt, files, attempt),
+         {fixed_source, fixed_tests} = Enum.split(fixed, length(source)),
+         {:ok, fixed_source} <- compile_when_changed(ctx, source, fixed_source) do
+      run_tests(ctx, fixed_source, Enum.map(fixed_tests, &format(&1, ctx)), attempt + 1, note)
+    else
+      {:error, reason} -> {:error, reason, source, tests}
     end
   end
 
   defp compile_when_changed(_ctx, files, files), do: {:ok, files}
-  defp compile_when_changed(ctx, _before, files), do: compile(ctx, files, 0)
+  defp compile_when_changed(ctx, _before, files), do: compile(ctx, files, 0, "")
 
   # ── Shared ─────────────────────────────────────────────────────
 
   defp ask_fix(ctx, step, {system, prompt}, files, attempt) do
     start(ctx, %{step: step, attempt: attempt + 1})
 
-    with {:ok, answer} <- Budget.guarded_llm_call(ctx.llm, prompt, system) do
-      content = "Fix applied (attempt #{attempt + 1})"
-      Budget.log_step(to_string(step), :pass, content)
-      ctx.broadcast.({:step_completed, %{step: step, content: content}})
-      {:ok, Generation.apply_path_annotated_edits(files, answer)}
+    case Budget.call(ctx.llm, prompt, system) do
+      {:ok, answer} ->
+        {fixed, problems} = Edits.apply(files, answer)
+        content = Enum.join(["Fix #{attempt + 1}#{changed(files, fixed)}" | problems], "\n")
+        finish(ctx, step, fixed != files, content)
+        {:ok, fixed, note(problems)}
+
+      {:error, reason} ->
+        ctx.broadcast.({:step_failed, %{step: step, error: reason}})
+        {:error, reason}
     end
   end
 
+  defp changed(files, files), do: " changed nothing"
+  defp changed(files, fixed), do: " changed " <> Enum.map_join(fixed -- files, ", ", & &1.path)
+
+  defp note([]), do: ""
+  defp note(problems), do: "\n\nAbout your last fix:\n" <> Enum.join(problems, "\n")
+
   defp start(ctx, event) do
     ctx.broadcast.({:step_started, event})
-    Budget.touch_run(ctx.run_id)
+    ctx.touch.()
   end
 
   defp finish(ctx, step, success?, content) do
-    Budget.log_step(to_string(step), if(success?, do: :pass, else: :fail), content)
+    Budget.log_step(step, if(success?, do: :pass, else: :fail), content)
     ctx.broadcast.({:step_completed, %{step: step, success: success?, content: content}})
   end
 end

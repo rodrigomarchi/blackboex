@@ -24,6 +24,9 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveHelpers do
     }
   end
 
+  def event_to_display(%{event_type: :failed} = e),
+    do: failure(e.content, e.inserted_at, e.sequence)
+
   def event_to_display(%{event_type: :tool_call} = e) do
     args = normalize_tool_input(e.tool_input)
 
@@ -54,6 +57,17 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveHelpers do
   end
 
   def event_to_display(_), do: nil
+
+  @doc "Why the agent stopped, in the timeline."
+  @spec failure(String.t() | nil, DateTime.t(), integer()) :: map()
+  def failure(reason, at, id),
+    do: %{
+      type: :message,
+      role: "system",
+      content: "Agent failed: #{reason}",
+      timestamp: at,
+      id: id
+    }
 
   # ── Tool input normalization ───────────────────────────────────────────
 

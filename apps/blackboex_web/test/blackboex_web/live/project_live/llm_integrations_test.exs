@@ -1,6 +1,7 @@
 defmodule BlackboexWeb.ProjectLive.LlmIntegrationsTest do
   use BlackboexWeb.ConnCase, async: false
 
+  import Ecto.Query, only: [where: 2]
   import Mox
 
   @moduletag :liveview
@@ -208,10 +209,7 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrationsTest do
 
     test "tests the connection of the chosen integration and records its usage",
          %{conn: conn, path: path, project: project, user: user, openai: openai} do
-      expect(ClientMock, :generate_text, fn _prompt, opts ->
-        assert opts[:model] == "openai:gpt-4o"
-        {:ok, %{content: "ok", usage: %{input_tokens: 1, output_tokens: 1, cost_micros: 1}}}
-      end)
+      can_do_everything()
 
       {:ok, view, _html} = live(conn, path)
       click(view, openai, "Test")
@@ -219,8 +217,45 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrationsTest do
 
       assert_has(view, row(openai), "Connection OK")
 
-      usage = Repo.get_by!(Usage, project_id: project.id, operation: "llm_integration_test")
-      assert {usage.provider, usage.user_id} == {"openai", user.id}
+      usages = Repo.all(where(Usage, project_id: ^project.id, operation: "llm_integration_test"))
+      assert length(usages) == 4
+      assert Enum.all?(usages, &({&1.provider, &1.user_id} == {"openai", user.id}))
+    end
+
+    test "says which ability of the model does not work", %{
+      conn: conn,
+      path: path,
+      openai: openai
+    } do
+      can_do_everything()
+      stub(ClientMock, :stream_text, fn _prompt, _opts -> {:error, :timeout} end)
+
+      {:ok, view, _html} = live(conn, path)
+      click(view, openai, "Test")
+      render_async(view)
+
+      refute_has(view, row(openai), "Connection OK")
+      assert_has(view, row(openai), "took too long")
+    end
+
+    defp can_do_everything do
+      usage = %{input_tokens: 1, output_tokens: 1, cost_micros: 1}
+
+      ClientMock
+      |> stub(:generate_text, fn _prompt, opts ->
+        assert opts[:model] == "openai:gpt-4o"
+
+        {:ok,
+         if(opts[:tools],
+           do: tool_calls_fixture([{"say", %{}}]),
+           else: %{content: "ok", usage: usage}
+         )}
+      end)
+      |> stub(:stream_text, fn _prompt, _opts -> {:ok, %{content: "ok", usage: usage}} end)
+
+      stub_objects(fn _model, _messages, _schema, _opts ->
+        {:ok, %{object: %{"word" => "ok"}, usage: usage}}
+      end)
     end
 
     test "shows what the provider answered", %{conn: conn, path: path, openai: openai} do
@@ -232,7 +267,7 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrationsTest do
 
       {:ok, view, _html} = live(conn, path)
 
-      for message <- ["Invalid key", "model not found"] do
+      for message <- ["refused the key", "model not found"] do
         click(view, openai, "Test")
         render_async(view)
         assert_has(view, row(openai), message)

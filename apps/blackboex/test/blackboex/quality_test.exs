@@ -94,7 +94,7 @@ defmodule Blackboex.QualityTest do
     stub_objects(fn _model, _messages, _schema, _options -> {:error, :timeout} end)
 
     {_run, result} = try_checks(flow, ~s|"hi"|, [check("ai", "It is polite")])
-    assert %{status: :error, output: "hi", error: "The AI that checks" <> _} = result
+    assert %{status: :error, output: "hi", error: "The AI provider took too long" <> _} = result
   end
 
   test "calls nothing outside, and uses the answers of the case", %{flow: flow} do

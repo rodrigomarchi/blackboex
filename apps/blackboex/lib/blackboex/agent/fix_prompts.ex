@@ -3,14 +3,13 @@ defmodule Blackboex.Agent.FixPrompts do
   Prompts that ask the LLM to fix what a check found (`Blackboex.Agent.Pipeline.Validation`).
 
   The LLM receives all the files with their paths, and answers with SEARCH/REPLACE edits that
-  say which file they change. `Generation.apply_path_annotated_edits/2` applies them.
+  say which file they change. `Blackboex.Agent.Pipeline.Edits` applies them.
   """
 
   alias Blackboex.LLM.PromptFragments
+  alias Blackboex.LLM.Prompts
   alias Blackboex.LLM.PromptSanitizer
 
-  @max_code_chars 30_000
-  @max_path_chars 200
   @max_context_chars 5_000
   @max_error_chars 10_000
 
@@ -94,7 +93,7 @@ defmodule Blackboex.Agent.FixPrompts do
     #{PromptFragments.untrusted_data_wrapper(problem, label)}
 
     ## Files
-    #{Enum.map_join(files, "\n", &file_section/1)}
+    #{Prompts.sections(files)}
     """
   end
 
@@ -107,15 +106,6 @@ defmodule Blackboex.Agent.FixPrompts do
     ## Pipeline History (what happened before this fix — do NOT repeat previous mistakes)
     #{PromptFragments.untrusted_data_wrapper(context, "pipeline history")}
 
-    """
-  end
-
-  defp file_section(file) do
-    """
-    ### #{PromptSanitizer.sanitize(file.path, max_chars: @max_path_chars)}
-    ```elixir
-    #{PromptSanitizer.sanitize(file.content, max_chars: @max_code_chars)}
-    ```
     """
   end
 end

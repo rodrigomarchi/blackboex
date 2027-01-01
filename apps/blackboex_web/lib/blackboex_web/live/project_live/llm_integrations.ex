@@ -14,7 +14,6 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrations do
   import BlackboexWeb.Components.UI.Disclosure
 
   alias Blackboex.LLM
-  alias Blackboex.LogSanitizer
 
   @rate_window_ms 60_000
   @test_limit 5
@@ -90,9 +89,9 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrations do
           </span>
         </:col>
         <:col :let={integration} label="Connection">
-          <span class={test_class(@tests[integration.id])} data-role="test-result">
-            {test_message(@tests[integration.id])}
-          </span>
+          <div data-role="test-result">
+            <p :for={{class, text} <- test_result(@tests[integration.id])} class={class}>{text}</p>
+          </div>
         </:col>
         <:action :let={integration}>
           <.button
@@ -356,9 +355,8 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrations do
   def handle_async({:test, id}, result, socket) do
     outcome =
       case result do
-        {:ok, :ok} -> :ok
-        {:ok, {:error, reason}} -> {:error, failure(reason)}
-        {:exit, _reason} -> {:error, "The request failed"}
+        {:ok, results} -> results
+        {:exit, _reason} -> [text: {:error, :call_failed}]
       end
 
     {:noreply, update(socket, :tests, &Map.put(&1, id, outcome))}
@@ -498,22 +496,29 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrations do
 
   # ── Result of a test ─────────────────────────────────────────────────────
 
-  defp failure(:invalid_api_key), do: "Invalid key"
-  defp failure(:rate_limited), do: "Rate limited by the provider"
-  defp failure(:llm_circuit_open), do: "Too many failures — try again in 30 seconds"
+  @abilities %{text: "Text", stream: "Streaming", tools: "Tools", fields: "Answers with fields"}
+
+  defp test_result(nil), do: [{"text-muted-foreground", "Not tested"}]
+  defp test_result(:running), do: [{"text-muted-foreground", "Testing…"}]
+
+  defp test_result(results) do
+    case for {ability, {:error, reason}} <- results, do: {ability, reason} do
+      [] ->
+        [{"text-emerald-700", "Connection OK"}]
+
+      # Nothing else was tried
+      [text: reason] ->
+        [{"text-destructive", failure(reason)}]
+
+      failures ->
+        for {ability, reason} <- failures,
+            do: {"text-destructive", "#{@abilities[ability]}: #{failure(reason)}"}
+    end
+  end
+
+  defp failure(:no_answer), do: "The model did not answer as it should"
 
   # The answer of the provider tells what to fix, such as a wrong model or address
-  defp failure(%{__exception__: true} = error),
-    do: error |> Exception.message() |> LogSanitizer.sanitize()
-
-  defp failure(_reason), do: "The request failed"
-
-  defp test_message(nil), do: "Not tested"
-  defp test_message(:running), do: "Testing…"
-  defp test_message(:ok), do: "Connection OK"
-  defp test_message({:error, message}), do: message
-
-  defp test_class(:ok), do: "text-emerald-700"
-  defp test_class({:error, _message}), do: "text-destructive"
-  defp test_class(_state), do: "text-muted-foreground"
+  defp failure({:provider_refused, status, detail}), do: "HTTP #{status}: #{detail}"
+  defp failure(reason), do: LLM.error_message(reason)
 end

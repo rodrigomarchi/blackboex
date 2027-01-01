@@ -32,47 +32,43 @@ defmodule Blackboex.CodeGen.DiffEngine do
   end
 
   @doc """
-  Applies SEARCH/REPLACE blocks to code. Each block's SEARCH text must match
-  a contiguous section of the code exactly. Tries exact match first, then
-  fuzzy match ignoring trailing whitespace.
+  Applies SEARCH/REPLACE blocks to code. The SEARCH text must be in the code as it is, or as whole
+  lines that are only different in the spaces at their end.
   """
-  @spec apply_search_replace(String.t(), [%{search: String.t(), replace: String.t()}]) ::
-          {:ok, String.t()} | {:error, :search_not_found, String.t()}
+  @spec apply_search_replace(String.t(), [
+          %{required(:search) => String.t(), required(:replace) => String.t()}
+        ]) :: {:ok, String.t()} | {:error, :search_not_found, String.t()}
   def apply_search_replace(code, blocks) do
-    Enum.reduce_while(blocks, {:ok, code}, fn block, {:ok, current} ->
-      cond do
-        String.contains?(current, block.search) ->
-          {:cont, {:ok, String.replace(current, block.search, block.replace, global: false)}}
-
-        String.contains?(normalize_ws(current), normalize_ws(block.search)) ->
-          {:cont, {:ok, replace_fuzzy(current, block.search, block.replace)}}
-
-        true ->
-          {:halt, {:error, :search_not_found, block.search}}
+    Enum.reduce_while(blocks, {:ok, code}, fn %{search: search, replace: replace}, {:ok, code} ->
+      case replace(code, search, replace) do
+        nil -> {:halt, {:error, :search_not_found, search}}
+        code -> {:cont, {:ok, code}}
       end
     end)
   end
 
-  defp normalize_ws(text) do
-    text
-    |> String.split("\n")
-    |> Enum.map_join("\n", &String.trim_trailing/1)
+  defp replace(code, search, replace) do
+    cond do
+      String.trim(search) == "" -> nil
+      String.contains?(code, search) -> String.replace(code, search, replace, global: false)
+      true -> replace_lines(code, search, replace)
+    end
   end
 
-  defp replace_fuzzy(code, search, replace) do
-    normalized_code = normalize_ws(code)
-    normalized_search = normalize_ws(search)
+  defp replace_lines(code, search, replace) do
+    lines = String.split(code, "\n")
+    wanted = search |> String.split("\n") |> Enum.map(&String.trim_trailing/1)
+    count = length(wanted)
 
-    case :binary.match(normalized_code, normalized_search) do
-      {start, len} ->
-        # Find the corresponding position in the original code
-        before = binary_part(code, 0, start)
-        after_pos = start + len
-        after_text = binary_part(code, after_pos, byte_size(code) - after_pos)
-        before <> replace <> after_text
+    start =
+      lines
+      |> Enum.map(&String.trim_trailing/1)
+      |> Enum.chunk_every(count, 1, :discard)
+      |> Enum.find_index(&(&1 == wanted))
 
-      :nomatch ->
-        code
+    if start do
+      {before, rest} = Enum.split(lines, start)
+      Enum.join(before ++ [replace] ++ Enum.drop(rest, count), "\n")
     end
   end
 end

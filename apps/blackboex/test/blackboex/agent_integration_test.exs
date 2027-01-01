@@ -199,15 +199,9 @@ defmodule Blackboex.AgentIntegrationTest do
       api = api_fixture(%{user: user, org: org})
       {_conv, run} = running_run(api, user, %{run_type: :edit, trigger_message: "edit it"})
 
-      {:ok, api} =
-        Apis.update_api(api, %{
-          validation_report: %{"compilation" => "pass", "tests" => "pass"}
-        })
-
-      Topics.subscribe(run.subject_type, run.subject_id)
-
-      :ok =
-        ChainRunner.handle_chain_success(session(run), @edit_result)
+      report = %{"compilation" => "pass", "tests" => "pass"}
+      result = Map.put(@edit_result, :validation_report, report)
+      :ok = ChainRunner.handle_chain_success(session(run), result)
 
       proposal = ArtifactProposals.get_proposal_by_run(org.id, run.id)
       assert proposal.validation_metadata["compilation"] == "pass"

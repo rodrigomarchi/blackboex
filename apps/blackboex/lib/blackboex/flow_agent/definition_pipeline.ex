@@ -1,13 +1,9 @@
 defmodule Blackboex.FlowAgent.DefinitionPipeline do
   @moduledoc """
-  Orchestrates a single LLM call for the FlowAgent: builds prompts, streams
-  tokens through the `StreamManager`, parses the response with
-  `DefinitionParser`, auto-fills any missing node positions via `AutoLayout`,
-  and finally validates the resulting definition through the canonical
-  `BlackboexFlow` validator.
+  The call of the FlowAgent: builds the prompts, reads the answer with `DefinitionParser`, fills
+  any missing position with `AutoLayout`, and validates the definition with `BlackboexFlow`.
 
-  Returns `{:ok, %{definition, summary, input_tokens, output_tokens}}` on
-  success or `{:error, reason}` on any failure.
+  The model hears why a definition is not valid, and corrects it (`Agents.SingleCall`).
   """
 
   alias Blackboex.Agents.SingleCall
@@ -15,39 +11,19 @@ defmodule Blackboex.FlowAgent.DefinitionPipeline do
   alias Blackboex.FlowAgent.DefinitionParser
   alias Blackboex.FlowAgent.Prompts
   alias Blackboex.FlowExecutor.BlackboexFlow
+  alias Blackboex.FlowExecutor.Check
   alias Blackboex.Knowledge
+  alias Blackboex.LLM.PromptSanitizer
   alias Blackboex.Tables
 
   @type run_type :: :generate | :edit
 
-  @type edit_result :: %{
-          kind: :edit,
-          definition: map(),
-          summary: String.t(),
-          input_tokens: non_neg_integer(),
-          output_tokens: non_neg_integer(),
-          cost_micros: non_neg_integer()
-        }
-
-  @type explain_result :: %{
-          kind: :explain,
-          answer: String.t(),
-          input_tokens: non_neg_integer(),
-          output_tokens: non_neg_integer(),
-          cost_micros: non_neg_integer()
-        }
-
-  @type result :: edit_result() | explain_result()
+  @type result ::
+          %{kind: :edit, definition: map(), summary: String.t()}
+          | %{kind: :explain, answer: String.t()}
 
   @spec run(run_type(), String.t(), map() | nil, SingleCall.opts()) ::
-          {:ok, result()}
-          | {:error,
-             :no_content
-             | :not_configured
-             | {:invalid_json, term()}
-             | {:invalid_flow, String.t()}
-             | String.t()
-             | term()}
+          {:ok, result()} | {:error, String.t()}
   def run(run_type, message, definition_before, opts \\ [])
       when run_type in [:generate, :edit] do
     system = Prompts.system_prompt(run_type)
@@ -59,33 +35,52 @@ defmodule Blackboex.FlowAgent.DefinitionPipeline do
         collections: if(opts[:project_id], do: Knowledge.list(opts[:project_id]), else: [])
       )
 
-    with {:ok, content, usage} <- SingleCall.run("flow_agent", system, prompt, opts) do
-      interpret_response(content, usage)
+    with :ok <- PromptSanitizer.check_size(Jason.encode!(definition_before || %{})) do
+      SingleCall.run("flow_agent", system, prompt, opts, &read/1)
     end
   end
 
-  defp interpret_response(content, usage) do
-    case DefinitionParser.classify(content) do
+  defp read(answer) do
+    case DefinitionParser.classify(answer) do
       {:edit, definition, summary} ->
-        laid_out = AutoLayout.apply(definition)
-
-        case validate_flow(laid_out) do
-          :ok -> {:ok, Map.merge(usage, %{kind: :edit, definition: laid_out, summary: summary})}
-          {:error, reason} -> {:error, reason}
-        end
+        validate(definition, summary)
 
       {:explain, answer} ->
-        {:ok, Map.merge(usage, %{kind: :explain, answer: answer})}
+        {:ok, %{kind: :explain, answer: answer}}
 
-      {:error, reason} ->
-        {:error, reason}
+      {:error, :no_content} ->
+        {:error, "The answer is empty."}
+
+      {:error, :open_block} ->
+        {:error, "The JSON block does not end. Its last line must be `~~~`."}
+
+      {:error, {:invalid_json, :not_an_object}} ->
+        {:error, "The JSON of the flow is not an object."}
+
+      {:error, {:invalid_json, reason}} ->
+        {:error, "The JSON of the flow is not valid: #{reason}"}
     end
   end
 
-  defp validate_flow(definition) do
-    case BlackboexFlow.validate(definition) do
-      :ok -> :ok
-      {:error, reason} -> {:error, {:invalid_flow, reason}}
+  # The layout needs the nodes and the edges of a valid flow, and the flow needs the positions
+  defp validate(definition, summary) do
+    laid_out = AutoLayout.apply(definition)
+
+    with :ok <- BlackboexFlow.validate(laid_out) do
+      result = %{kind: :edit, definition: laid_out, summary: summary}
+
+      case Check.run(laid_out) do
+        :ok -> {:ok, result}
+        {:error, reason} -> cannot_run(reason, result)
+      end
+    else
+      {:error, reason} -> {:error, "The flow is not valid: #{reason}"}
     end
+  end
+
+  # A person can finish it in the editor, as the flow that they were writing
+  defp cannot_run(reason, result) do
+    summary = "#{result.summary} It cannot run yet: #{reason}."
+    {:error, "The flow cannot run: #{reason}", %{result | summary: summary}}
   end
 end

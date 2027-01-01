@@ -31,19 +31,15 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
   alias Blackboex.JsonSchema
   alias Blackboex.LLM
   alias Blackboex.LLM.PromptFragments
-  alias Blackboex.LLM.SpendingLimitError
-  alias Blackboex.LogSanitizer
   alias ReqLLM.Context
   alias ReqLLM.Message.ContentPart
   alias ReqLLM.ToolCall
 
-  require Logger
-
-  @timeout_ms 180_000
+  # How many times the model hears what is wrong with its answer
+  @corrections 2
   # What one question can have, so that a long conversation does not send all its files again
   @max_files 10
   @max_text 200_000
-  @unavailable "the AI provider is not available"
 
   @impl true
   @spec run(Node.arguments(), Node.context(), keyword()) ::
@@ -62,12 +58,6 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
       {:ok, %{output: answer, state: Map.put(arguments.state, options[:state_key], answer)}}
     end
   end
-
-  @impl true
-  @spec retry?(term()) :: boolean()
-  def retry?(@unavailable <> _rest), do: true
-  def retry?("the answer of the AI" <> _rest), do: true
-  def retry?(_reason), do: false
 
   # ── Steps ────────────────────────────────────────────────────
 
@@ -103,13 +93,31 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
 
       options = [system: system_prompt(agent.context), tools: definitions(agent)]
 
-      with {:ok, result} <- call(agent, &write(agent, messages, &1), options),
-           :ok <- complete(result) do
+      with {:ok, result} <- question(agent, messages, options, @corrections) do
         calls = result.message.tool_calls || []
         say(agent, written(calls, result.content))
         model = %{kind: "model", text: result.content, message: result.message}
         save(agent, [usage(model, result) | Enum.map(calls, &tool_step(agent, &1))])
         continue(agent)
+      end
+    end
+  end
+
+  defp question(agent, messages, options, corrections) do
+    with {:ok, result} <- call(agent, &write(agent, messages, &1), options) do
+      cond do
+        result.content != "" or result.message.tool_calls not in [nil, []] ->
+          {:ok, result}
+
+        corrections > 0 ->
+          again = Context.user("Your last answer was empty. Do the task and write the result.")
+
+          agent
+          |> question(messages ++ [again], options, corrections - 1)
+          |> with_usage_of(result)
+
+        true ->
+          {:error, "The answer of the AI is empty"}
       end
     end
   end
@@ -138,17 +146,6 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
     do: if(read?(agent), do: Writing.say(agent.context.execution_id, text), else: :ok)
 
   defp definitions(agent), do: Enum.map(agent.tools, &Tools.definition/1)
-
-  defp complete(%{finish_reason: :length}),
-    do: {:error, "the text of the AI is longer than the limit of the integration"}
-
-  defp complete(%{finish_reason: :content_filter}),
-    do: {:error, "the AI provider refused to answer"}
-
-  defp complete(%{content: "", message: %{tool_calls: calls}}) when calls in [nil, []],
-    do: {:error, "the answer of the AI is empty"}
-
-  defp complete(_result), do: :ok
 
   defp message(%{kind: "model", message: message}), do: message
 
@@ -281,28 +278,49 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
       Context.user([ContentPart.text(prompt) | agent.files])
     ]
 
-    schema = JsonSchema.from_fields(agent.fields)
-    call = fn options -> LLM.generate_object(messages, schema, options) end
-
-    with {:ok, %{object: object} = result} <- call(agent, call, []),
-         {:ok, answer} <- validate(object, agent.fields) do
+    with {:ok, answer, result} <- object(agent, messages, @corrections) do
       save(agent, [usage(%{kind: "answer", result: answer}, result)])
       {:ok, answer}
     end
   end
 
-  defp validate(%{} = object, fields) do
-    case SchemaValidator.validate_payload(object, fields) do
-      {:ok, answer} ->
-        {:ok, answer}
+  defp object(agent, messages, corrections) do
+    schema = JsonSchema.from_fields(agent.fields)
+    call = fn options -> LLM.generate_object(messages, schema, options) end
 
-      {:error, errors} ->
-        details = Enum.map_join(errors, "; ", &"#{&1.field} #{&1.message}")
-        {:error, "the answer of the AI does not have the right fields: #{details}"}
+    with {:ok, %{object: object} = result} <- call(agent, call, []) do
+      case validate(object, agent.fields) do
+        {:ok, answer} ->
+          {:ok, answer, result}
+
+        {:error, problem} when corrections > 0 ->
+          agent
+          |> object(messages ++ correction(object, problem), corrections - 1)
+          |> with_usage_of(result)
+
+        {:error, problem} ->
+          {:error, "The answer of the AI does not have the right fields: #{problem}"}
+      end
     end
   end
 
-  defp validate(_no_object, _fields), do: {:error, "the answer of the AI has no fields"}
+  defp with_usage_of({:ok, answer}, before), do: {:ok, add_usage(answer, before)}
+  defp with_usage_of({:ok, answer, last}, before), do: {:ok, answer, add_usage(last, before)}
+  defp with_usage_of({:error, reason}, _before), do: {:error, reason}
+
+  defp correction(object, problem) do
+    [
+      Context.assistant(Jason.encode!(object)),
+      Context.user("This answer is not right: #{problem}. Answer again with all the fields.")
+    ]
+  end
+
+  defp validate(%{} = object, fields) do
+    with {:error, errors} <- SchemaValidator.validate_payload(object, fields),
+         do: {:error, Enum.map_join(errors, "; ", &"#{&1.field} #{&1.message}")}
+  end
+
+  defp validate(_no_object, _fields), do: {:error, "it has no fields"}
 
   # ── Model ────────────────────────────────────────────────────
 
@@ -317,40 +335,15 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
         project_id: context.project_id,
         user_id: context.user_id,
         flow_id: context.flow_id,
-        interface_id: context.interface_id,
-        receive_timeout: @timeout_ms
+        interface_id: context.interface_id
       )
       |> fun.()
 
     with {:error, reason} <- result,
-         do: {:error, failure(reason) <> about_files(reason, agent.files)}
+         do: {:error, LLM.error_message(reason) <> about_files(reason, agent.files)}
   end
 
-  defp failure(%SpendingLimitError{message: message}), do: message
-  defp failure(:not_configured), do: "this project has no AI integration"
-
-  defp failure(reason) when reason in [:invalid_api_key, :missing_api_key],
-    do: "the AI provider refused the key of the integration"
-
-  defp failure(:rate_limited), do: "#{@unavailable}: too many requests"
-  defp failure(:llm_circuit_open), do: "#{@unavailable}: too many failures in the last calls"
-
-  defp failure(%{status: status}) when status >= 500 or status == 408,
-    do: "#{@unavailable}: HTTP #{status}"
-
-  defp failure(reason) do
-    Logger.warning("AI node failed: #{LogSanitizer.sanitize(reason)}")
-
-    case reason do
-      %{status: status} when is_integer(status) ->
-        "the AI provider refused the request: HTTP #{status}"
-
-      _no_answer ->
-        @unavailable
-    end
-  end
-
-  defp about_files(%{status: status}, [_ | _]) when status in 400..499,
+  defp about_files({:provider_refused, _status, _detail}, [_ | _]),
     do: ". Check that the model of the integration can read images and PDF files"
 
   defp about_files(_reason, _files), do: ""
@@ -360,8 +353,14 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
     FlowExecutions.add_steps(agent.context.node_execution_id, steps)
   end
 
-  defp usage(step, result),
-    do: Map.merge(step, Map.take(result, [:input_tokens, :output_tokens, :cost_micros]))
+  @usage [:input_tokens, :output_tokens, :cost_micros]
+
+  defp usage(step, result), do: Map.merge(step, Map.take(result, @usage))
+
+  # The step also cost what came before its good answer
+  defp add_usage(result, before) do
+    Map.merge(result, Map.take(before, @usage), fn _key, now, then -> now + then end)
+  end
 
   # ── Files ────────────────────────────────────────────────────
 

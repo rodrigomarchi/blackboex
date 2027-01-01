@@ -34,8 +34,8 @@ defmodule Blackboex.PageAgent.ContentParserTest do
       assert {:ok, "raw content"} = ContentParser.extract_content(input)
     end
 
-    test "returns {:error, :no_content_block} when no fence present" do
-      assert {:error, :no_content_block} = ContentParser.extract_content("just prose, no fence")
+    test "returns {:error, :no_block} when no fence present" do
+      assert {:error, :no_block} = ContentParser.extract_content("just prose, no fence")
     end
 
     test "with multiple ~~~ blocks returns the first" do

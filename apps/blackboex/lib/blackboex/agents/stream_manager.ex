@@ -45,6 +45,14 @@ defmodule Blackboex.Agents.StreamManager do
     :ok
   end
 
+  @doc "Forgets what was streamed: the model will answer again from the start."
+  @spec reset(Ecto.UUID.t()) :: :ok
+  def reset(run_id) do
+    Process.put(@state_key, init_state(Process.get(@adapter_key)))
+    Topics.broadcast(Process.get(@run_key), {:agent_stream_reset, %{run_id: run_id}})
+    :ok
+  end
+
   # `function_exported?/3` does not load the module, so a lazily loaded adapter
   # would look like it has no stream callbacks.
   defp init_state(adapter) do

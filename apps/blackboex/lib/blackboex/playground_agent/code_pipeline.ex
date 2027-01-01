@@ -2,41 +2,44 @@ defmodule Blackboex.PlaygroundAgent.CodePipeline do
   @moduledoc """
   Single-file Elixir code pipeline for the Playground AI agent.
 
-  Makes exactly ONE LLM call per run (no validation/fix loops like the API
-  pipeline — the Executor sandbox catches runtime errors at execution time).
-  Streams tokens through the given callback and returns the extracted code
-  plus a short summary.
+  Streams tokens through the given callback and returns the extracted code plus a short summary.
+  The code is checked as the Executor does before it runs, and nothing runs here: a script can
+  call the outside.
   """
 
   alias Blackboex.Agents.SingleCall
+  alias Blackboex.LLM.PromptSanitizer
   alias Blackboex.PlaygroundAgent.CodeParser
   alias Blackboex.PlaygroundAgent.Prompts
+  alias Blackboex.Playgrounds.Executor
 
   @type run_type :: :generate | :edit
 
-  @type result :: %{
-          code: String.t(),
-          summary: String.t(),
-          input_tokens: non_neg_integer(),
-          output_tokens: non_neg_integer(),
-          cost_micros: non_neg_integer()
-        }
+  @type result :: %{code: String.t(), summary: String.t()}
 
   @spec run(run_type(), String.t(), String.t() | nil, SingleCall.opts()) ::
-          {:ok, result()} | {:error, :not_configured | String.t()}
+          {:ok, result()} | {:error, String.t()}
   def run(run_type, message, code_before, opts \\ []) when run_type in [:generate, :edit] do
-    system = Prompts.system_prompt(run_type)
     prompt = Prompts.user_message(run_type, message, code_before, history: opts[:history] || [])
 
-    with {:ok, content, usage} <- SingleCall.run("playground_agent", system, prompt, opts),
-         {:ok, code} <- CodeParser.extract_code(content) do
-      {:ok, Map.merge(usage, %{code: code, summary: CodeParser.extract_summary(content)})}
-    else
-      {:error, :no_code_block} ->
-        {:error, "model response did not contain an Elixir code block"}
+    with :ok <- PromptSanitizer.check_size(code_before || "") do
+      SingleCall.run("playground_agent", Prompts.system_prompt(run_type), prompt, opts, &read/1)
+    end
+  end
 
-      {:error, reason} ->
-        {:error, SingleCall.public_error("playground_agent", reason)}
+  defp read(answer) do
+    with {:ok, code} <- CodeParser.extract_code(answer),
+         :ok <- Executor.check(code) do
+      {:ok, %{code: code, summary: CodeParser.extract_summary(answer)}}
+    else
+      {:error, :no_block} ->
+        {:error, "There is no Elixir code block. It starts with ```elixir and ends with ```."}
+
+      {:error, :open_block} ->
+        {:error, "The code block does not end, or its code is not complete."}
+
+      {:error, problem} ->
+        {:error, "The playground does not accept this code: #{problem}"}
     end
   end
 end

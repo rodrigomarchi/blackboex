@@ -62,7 +62,7 @@ defmodule Blackboex.Agents.PlanGeneratorTest do
     test "an emission missing :steps is an error" do
       stub_plan({:ok, %{title: "no steps here"}})
 
-      assert {:error, {:invalid_plan_emission, _}} =
+      assert {:error, "The AI did not write a plan" <> _} =
                PlanGenerator.generate(%AgentRun{trigger_message: "x"}, %{
                  subject_label: "flow",
                  user_request: "x"

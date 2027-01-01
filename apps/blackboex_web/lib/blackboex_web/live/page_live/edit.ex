@@ -292,6 +292,13 @@ defmodule BlackboexWeb.PageLive.Edit do
   end
 
   @impl true
+  def handle_info({:agent_stream_reset, %{run_id: run_id}}, socket) do
+    if AgentChat.current_run?(socket, run_id),
+      do: {:noreply, assign(socket, current_stream: "")},
+      else: {:noreply, socket}
+  end
+
+  @impl true
   def handle_info({:agent_delta, %{kind: :content, delta: delta, run_id: run_id}}, socket) do
     if AgentChat.current_run?(socket, run_id) do
       {:noreply, assign(socket, current_stream: (socket.assigns.current_stream || "") <> delta)}
@@ -363,7 +370,7 @@ defmodule BlackboexWeb.PageLive.Edit do
     if AgentChat.current_run?(socket, run_id) do
       AgentChat.cancel_slow_timer(socket)
       Logger.warning("PageAgent run #{run_id} failed: #{reason}")
-      failure_msg = %{role: "system", content: "Agent failed. Try again."}
+      failure_msg = %{role: "system", content: "Agent failed: #{reason}"}
 
       {:noreply,
        socket
@@ -374,7 +381,7 @@ defmodule BlackboexWeb.PageLive.Edit do
          current_stream: nil,
          chat_messages: cap_messages(socket.assigns.chat_messages ++ [failure_msg])
        )
-       |> put_flash(:error, "Agent failed. Try again.")}
+       |> put_flash(:error, "Agent failed: #{reason}")}
     else
       {:noreply, socket}
     end
@@ -385,7 +392,7 @@ defmodule BlackboexWeb.PageLive.Edit do
     if socket.assigns.chat_loading do
       warning = %{
         role: "system",
-        content: "Agent is taking longer than expected... please wait (timeout: 3 min)."
+        content: "The agent is still working. You can wait or cancel it."
       }
 
       {:noreply,
@@ -457,6 +464,9 @@ defmodule BlackboexWeb.PageLive.Edit do
 
   defp event_to_message(%{event_type: :user_message, content: content, inserted_at: ts}),
     do: [%{role: "user", content: content, timestamp: ts}]
+
+  defp event_to_message(%{event_type: :failed, content: content, inserted_at: ts}),
+    do: [%{role: "system", content: "Agent failed: #{content}", timestamp: ts}]
 
   defp event_to_message(%{event_type: :completed, content: content, inserted_at: ts}),
     do: [%{role: "assistant", content: content || "", timestamp: ts}]

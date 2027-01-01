@@ -85,6 +85,7 @@ defmodule Blackboex.LLM.ProviderOptions do
     :previous_response_id,
     :provider_options,
     :response_format,
+    :retry_statuses,
     :stream,
     :stream_transport,
     :system_prompt,
@@ -133,7 +134,6 @@ defmodule Blackboex.LLM.ProviderOptions do
     :max_retries,
     :on_unsupported,
     :receive_timeout,
-    :retry_statuses,
     :stream_idle_timeout,
     :total_timeout
   ]

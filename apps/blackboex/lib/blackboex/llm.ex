@@ -6,8 +6,9 @@ defmodule Blackboex.LLM do
 
   alias Blackboex.LLM.Config
   alias Blackboex.LLM.Cost
+  alias Blackboex.LLM.Failure
   alias Blackboex.LLM.Integrations
-  alias Blackboex.LLM.Integrations.Integration
+  alias Blackboex.LLM.Integrations.Trial
   alias Blackboex.LLM.Providers
   alias Blackboex.LLM.Spending
 
@@ -41,6 +42,10 @@ defmodule Blackboex.LLM do
           {:ok, Blackboex.LLM.Operation.embed_result()} | {:error, term()}
   defdelegate embed(texts, opts), to: Blackboex.LLM.Operation
 
+  @doc "What a person reads when a call fails. The details are in the log."
+  @spec error_message(term()) :: String.t()
+  defdelegate error_message(reason), to: Failure, as: :message
+
   # ── Providers and integrations ──────────────────────────────
 
   defdelegate list_providers(), to: Providers, as: :list
@@ -57,24 +62,7 @@ defmodule Blackboex.LLM do
   defdelegate activate_integration(integration), to: Integrations, as: :activate
   defdelegate delete_integration(integration), to: Integrations, as: :delete
 
-  @doc "Sends a short request through an integration, to check its settings."
-  @spec test_integration(Integration.t(), integer()) :: :ok | {:error, term()}
-  def test_integration(%Integration{} = integration, user_id) do
-    with {:ok, client, llm_opts} <- Config.client_for_integration(integration),
-         {:ok, _result} <-
-           generate_text(
-             "Reply with the word ok.",
-             Keyword.merge(llm_opts,
-               client: client,
-               operation: "llm_integration_test",
-               organization_id: integration.organization_id,
-               project_id: integration.project_id,
-               user_id: user_id
-             )
-           ) do
-      :ok
-    end
-  end
+  defdelegate test_integration(integration, user_id), to: Trial, as: :run
 
   # ── Circuit Breaker ─────────────────────────────────────────
 

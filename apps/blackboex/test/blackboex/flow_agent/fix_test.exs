@@ -93,7 +93,7 @@ defmodule Blackboex.FlowAgent.FixTest do
       })
 
     assert {:ok, %{kind: :edit} = result} =
-             FlowAdapter.run_pipeline(run, fn _token -> :ok end, [])
+             FlowAdapter.run_pipeline(run, fn _token -> :ok end, request: run.trigger_message)
 
     assert_received {:prompt, prompt}
 

@@ -5,17 +5,33 @@ defmodule Blackboex.LLM.Operation do
   This module owns the common operational guardrails around provider calls:
   the limits of spending, circuit breaker checks/recording, usage persistence, cost
   extraction, and stable metadata normalization.
+
+  It is also the only place that repeats a call. It waits for a provider that is busy or down, and
+  never asks again after a timeout, or after a person saw part of the answer: the provider can
+  charge for both. An answer without its end is an error (`Blackboex.LLM.Failure`).
+
+  Each call has its record of usage before it starts, so a call that a crash stops is not lost.
   """
 
   alias Blackboex.LLM.CircuitBreaker
   alias Blackboex.LLM.ClientBehaviour
   alias Blackboex.LLM.Config
   alias Blackboex.LLM.Cost
+  alias Blackboex.LLM.Failure
   alias Blackboex.LLM.Providers
   alias Blackboex.LLM.Spending
   alias Blackboex.LLM.Usage
   alias Blackboex.Repo
   alias Blackboex.Telemetry.Events
+
+  require Logger
+
+  # A model that thinks can say nothing for some minutes
+  @timeout_ms 180_000
+  # With the time doubling, they wait for half a minute in total
+  @retries 5
+  @longest_wait_s 30
+  @interrupted "interrupted"
 
   @type operation_result :: %{
           optional(:content) => String.t(),
@@ -44,6 +60,7 @@ defmodule Blackboex.LLM.Operation do
           required(:interface_id) => Ecto.UUID.t() | nil,
           required(:integration_id) => Ecto.UUID.t() | nil,
           required(:model) => String.t(),
+          required(:on_usage) => (map() -> term()) | nil,
           required(:operation) => String.t(),
           required(:organization_id) => Ecto.UUID.t(),
           required(:project_id) => Ecto.UUID.t(),
@@ -67,6 +84,7 @@ defmodule Blackboex.LLM.Operation do
     :model,
     :model_spec,
     :object_client,
+    :on_usage,
     :operation,
     :organization_id,
     :project_id,
@@ -77,13 +95,13 @@ defmodule Blackboex.LLM.Operation do
     :user_id
   ]
 
-  # `:on_finch_request` is only for streaming: Req refuses it in the other calls
-
   @doc """
   Executes a text generation call with circuit/usage guardrails.
 
   With a list of messages it continues a conversation. With `:tools`, the `:message` of the
   result can have calls to them. Nothing here runs a tool.
+
+  `:on_usage` gets the tokens and the cost of the call, also when it fails.
   """
   @spec generate_text(ClientBehaviour.prompt(), keyword()) ::
           {:ok, operation_result()} | {:error, term()}
@@ -91,15 +109,15 @@ defmodule Blackboex.LLM.Operation do
       when (is_binary(prompt) or is_list(prompt)) and is_list(opts) do
     with {:ok, client, llm_opts, meta} <- resolve(opts),
          :ok <- allow(meta) do
+      # That option is only for streaming: Req refuses it in the other calls
       provider_opts =
         llm_opts
         |> build_provider_opts(opts, meta)
         |> Keyword.delete(:on_finch_request)
         |> Keyword.put(:model, request_model(llm_opts, meta))
 
-      execute_and_record(meta, fn ->
-        client.generate_text(prompt, provider_opts)
-      end)
+      meta
+      |> execute(provider_opts, &client.generate_text(prompt, &1))
       |> format_text_result()
     end
   end
@@ -118,7 +136,7 @@ defmodule Blackboex.LLM.Operation do
         |> Keyword.put(:model, request_model(llm_opts, meta))
 
       meta
-      |> execute_and_record(fn -> client.embed(texts, provider_opts) end)
+      |> execute(provider_opts, &client.embed(texts, &1))
       |> format_embed_result()
     end
   end
@@ -151,11 +169,16 @@ defmodule Blackboex.LLM.Operation do
         |> build_provider_opts(opts, meta)
         |> Keyword.put(:model, request_model(llm_opts, meta))
 
-      callback = Keyword.get(opts, :token_callback)
+      shown = :counters.new(1, [])
+      callback = counted(opts[:token_callback], shown)
+      client = stream_client(opts, client)
 
-      execute_and_record(meta, fn ->
-        call_stream_client(stream_client(opts, client), prompt, provider_opts, callback)
-      end)
+      meta
+      |> execute(
+        stream_opts(provider_opts),
+        &call_stream_client(client, prompt, &1, callback),
+        fn -> :counters.get(shown, 1) == 0 end
+      )
       |> format_text_result()
     end
   end
@@ -174,15 +197,11 @@ defmodule Blackboex.LLM.Operation do
         |> Keyword.delete(:on_finch_request)
         |> add_provider_options(Providers.object_options(meta.provider))
 
-      execute_and_record(meta, fn ->
-        call_object_client(
-          object_client(opts),
-          request_model(llm_opts, meta),
-          messages,
-          schema,
-          provider_opts
-        )
-      end)
+      client = object_client(opts)
+      model = request_model(llm_opts, meta)
+
+      meta
+      |> execute(provider_opts, &call_object_client(client, model, messages, schema, &1))
       |> format_object_result()
     end
   end
@@ -212,6 +231,7 @@ defmodule Blackboex.LLM.Operation do
       interface_id: opts[:interface_id],
       integration_id: llm_opts[:integration_id],
       model: llm_opts[:model],
+      on_usage: opts[:on_usage],
       operation: opts[:operation] || "llm_operation",
       organization_id: opts[:organization_id],
       project_id: opts[:project_id],
@@ -272,30 +292,128 @@ defmodule Blackboex.LLM.Operation do
   defp add_provider_options(opts, extra),
     do: Keyword.update(opts, :provider_options, extra, &Keyword.merge(extra, &1))
 
-  @spec execute_and_record(metadata(), (-> {:ok, term()} | {:error, term()})) ::
+  # ── Call ─────────────────────────────────────────────────────
+
+  @typep call :: (keyword() -> {:ok, term()} | {:error, term()})
+
+  @spec execute(metadata(), keyword(), call(), (-> boolean())) ::
           {:ok, term(), Usage.t(), map()} | {:error, term()}
-  defp execute_and_record(meta, fun) do
-    {duration_ms, result} = timed(fun)
+  defp execute(meta, options, call, unseen? \\ fn -> true end) do
+    {retries, options} = Keyword.pop(options, :max_retries, @retries)
 
-    case result do
-      {:ok, response} ->
-        CircuitBreaker.record_success(circuit(meta))
-        usage = usage_from_response(response)
-        usage_attrs = usage_attrs(meta, usage, duration_ms)
+    options =
+      options |> Keyword.put_new(:receive_timeout, @timeout_ms) |> Keyword.put(:max_retries, 0)
 
-        case record_usage(usage_attrs) do
-          {:ok, usage_row} ->
-            emit_llm_call(meta, usage_attrs)
-            {:ok, response, usage_row, usage_attrs}
+    case start_usage(meta) do
+      {:ok, usage_row} ->
+        {duration_ms, result} =
+          timed(fn -> attempt(call, options, unseen?, retries, 1) end)
 
-          {:error, changeset} ->
-            {:error, {:usage_persistence_failed, changeset}}
-        end
+        finish(result, meta, usage_row, duration_ms)
 
-      {:error, reason} ->
-        CircuitBreaker.record_failure(circuit(meta))
-        emit_llm_call(meta, %{duration_ms: duration_ms, input_tokens: 0, output_tokens: 0})
-        {:error, normalize_error(reason)}
+      {:error, changeset} ->
+        {:error, {:usage_persistence_failed, changeset}}
+    end
+  end
+
+  defp attempt(call, options, unseen?, retries, seconds) do
+    with {:error, reason, failure, nil} = error <- ask(call, options) do
+      wait = Failure.retry_after(reason) || seconds
+
+      if retries > 0 and Failure.repeat?(failure) and wait <= @longest_wait_s and unseen?.() do
+        Process.sleep(wait * Application.get_env(:blackboex, :llm_retry_second_ms, 1_000))
+        attempt(call, options, unseen?, retries - 1, seconds * 2)
+      else
+        error
+      end
+    end
+  end
+
+  # An answer without its end also has a cost
+  defp ask(call, options) do
+    with {:ok, response} <- call.(options),
+         {:ended, :ok, _response} <-
+           {:ended, response |> from_response(:finish_reason) |> ended(response), response} do
+      {:ok, response}
+    else
+      {:ended, failure, response} -> {:error, failure, failure, response}
+      {:error, reason} -> {:error, reason, Failure.from(reason), nil}
+    end
+  rescue
+    error -> {:error, error, Failure.from(error), nil}
+  catch
+    :exit, reason -> {:error, reason, Failure.from(reason), nil}
+  end
+
+  defp ended(:length, _response), do: :answer_too_long
+  defp ended(:content_filter, _response), do: :answer_filtered
+  defp ended(:cancelled, _response), do: :answer_incomplete
+
+  # ReqLLM says `:error` for each reason that it does not know, as the "tool_call" of DeepSeek
+  # in Azure. An answer with a call to a tool is whole
+  defp ended(:error, %{message: %{tool_calls: [_ | _]}}), do: :ok
+  defp ended(:error, _response), do: :answer_incomplete
+
+  # ReqLLM loses the reason that the OpenAI models of Bedrock send in the last piece. That piece
+  # is also the only one with the tokens
+  defp ended(:incomplete, %{model: "openai." <> _, usage: %{output_tokens: tokens}})
+       when tokens > 0,
+       do: :ok
+
+  defp ended(:incomplete, _response), do: :answer_incomplete
+  defp ended(_reason, _response), do: :ok
+
+  defp finish({:ok, response}, meta, usage_row, duration_ms) do
+    CircuitBreaker.record_success(circuit(meta))
+    usage_attrs = usage_attrs(meta, usage_from_response(response), duration_ms)
+    {:ok, response, end_usage(meta, usage_row, usage_attrs, nil), usage_attrs}
+  end
+
+  defp finish({:error, reason, failure, response}, meta, usage_row, duration_ms) do
+    Logger.warning(
+      "LLM call failed: #{meta.operation}: #{Failure.name(failure)}: #{Failure.detail(reason)}"
+    )
+
+    if Failure.provider?(failure), do: CircuitBreaker.record_failure(circuit(meta))
+    usage_attrs = usage_attrs(meta, usage_from_response(response), duration_ms)
+    end_usage(meta, usage_row, usage_attrs, Failure.name(failure))
+    {:error, failure}
+  end
+
+  defp start_usage(meta),
+    do: meta |> usage_attrs(%{}, 0) |> Map.put(:error, @interrupted) |> record_usage()
+
+  # The project can be gone when the answer arrives
+  defp end_usage(meta, usage_row, attrs, error) do
+    usage_row =
+      usage_row
+      |> Usage.changeset(Map.put(attrs, :error, error))
+      |> Repo.update!(allow_stale: true)
+
+    emit_llm_call(meta, attrs)
+
+    if meta.on_usage,
+      do: meta.on_usage.(Map.take(usage_row, [:input_tokens, :output_tokens, :cost_micros]))
+
+    usage_row
+  end
+
+  # The silence of a stream ends the call before the connection does, or ReqLLM would ask again
+  defp stream_opts(options) do
+    silence = options[:stream_idle_timeout] || options[:receive_timeout] || @timeout_ms
+
+    Keyword.merge(options,
+      stream_idle_timeout: silence,
+      receive_timeout: max(silence, options[:receive_timeout] || 0) + 5_000
+    )
+  end
+
+  defp counted(nil, _shown), do: nil
+
+  defp counted(callback, shown) do
+    fn token ->
+      :counters.add(shown, 1, 1)
+      callback.(token)
     end
   end
 
@@ -464,12 +582,6 @@ defmodule Blackboex.LLM.Operation do
       end)
 
     {:ok, content}
-  rescue
-    error ->
-      {:error, {:stream_failed, Exception.message(error)}}
-  catch
-    :exit, reason ->
-      {:error, {:stream_failed, reason}}
   end
 
   @spec emit_token((String.t() -> term()) | nil, String.t()) :: :ok
@@ -532,15 +644,6 @@ defmodule Blackboex.LLM.Operation do
   end
 
   defp coerce_non_negative_integer(_value), do: 0
-
-  @spec normalize_error(term()) :: term()
-  defp normalize_error(%{status: 401}), do: :invalid_api_key
-  defp normalize_error(%{status: 429}), do: :rate_limited
-  defp normalize_error(%{"status" => 401}), do: :invalid_api_key
-  defp normalize_error(%{"status" => 429}), do: :rate_limited
-  defp normalize_error(%{reason: %{status: 401}}), do: :invalid_api_key
-  defp normalize_error(%{reason: %{status: 429}}), do: :rate_limited
-  defp normalize_error(reason), do: reason
 
   @spec object_client(keyword()) :: module() | function()
   defp object_client(opts) do

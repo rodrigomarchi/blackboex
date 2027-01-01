@@ -3,7 +3,7 @@ defmodule Blackboex.Agents.Adapters.Playground do
   Playground family adapter for the unified `Blackboex.Agents` runtime.
 
   Reuses the existing single-file code pipeline (`PlaygroundAgent.CodePipeline`,
-  `CodeParser`, `Prompts`) unchanged. The ```elixir fence state machine that used
+  `CodeParser`, `Prompts`). The ```elixir fence state machine that used
   to live in `PlaygroundAgent.StreamManager` is relocated here as a pure
   `parse_stream_chunk/2` (emitting `kind: :code` deltas), so the generic
   `Agents.StreamManager` owns only buffering + broadcasting.
@@ -22,7 +22,7 @@ defmodule Blackboex.Agents.Adapters.Playground do
   def subject_type, do: :playground
 
   @impl true
-  def timeout_ms, do: :timer.minutes(3)
+  def timeout_ms, do: :timer.minutes(10)
 
   @impl true
   def authorize(:start, %{organization: %{id: org_id}}, %Playground{organization_id: org_id})
@@ -42,10 +42,11 @@ defmodule Blackboex.Agents.Adapters.Playground do
 
   @impl true
   def run_pipeline(run, token_sink, opts) do
-    CodePipeline.run(run.run_type, run.trigger_message, run.input["code_before"] || "",
+    CodePipeline.run(run.run_type, opts[:request], run.input["code_before"] || "",
       run_id: run.id,
       token_callback: token_sink,
       history: opts[:history] || [],
+      on_usage: opts[:on_usage],
       project_id: run.project_id,
       organization_id: run.organization_id,
       user_id: run.user_id
@@ -68,11 +69,13 @@ defmodule Blackboex.Agents.Adapters.Playground do
   def supports_planning?, do: true
 
   @impl true
-  def plan_pipeline(run, _token_sink, _opts) do
+  def plan_pipeline(run, _token_sink, opts) do
     PlanGenerator.generate(run, %{
       subject_label: "code playground (single-file snippet)",
       current_content: run.input["code_before"] || "",
-      user_request: run.trigger_message
+      user_request: run.trigger_message,
+      history: opts[:history],
+      on_usage: opts[:on_usage]
     })
   end
 

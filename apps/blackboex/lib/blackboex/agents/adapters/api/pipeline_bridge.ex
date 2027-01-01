@@ -14,8 +14,10 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
       `:file_completed`/`:stream_reset`) into (a) a persisted unified `AgentEvent`
       (`tool_call`/`tool_result` with the tool_* columns the schema already has)
       and (b) the same rich PubSub tuple (`:agent_action`/`:tool_result`/
-      `:file_*`/`:manifest_ready`/`:stream_reset`) the LiveView consumes — on the topic of the API. It also incrementally writes `Api.validation_report` for the proposal
-      being generated.
+      `:file_*`/`:manifest_ready`/`:stream_reset`) the LiveView consumes — on the topic of the API.
+
+  It also keeps what the checks said (`report/0`), for the proposal. The API only gets that report
+  when a person accepts the code that it talks about.
 
   Everything runs inside the chain Task; the process dictionary is task-local.
   """
@@ -25,11 +27,11 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
   alias Blackboex.AgentConversations
   alias Blackboex.AgentConversations.AgentRun
   alias Blackboex.Agents.Topics
-  alias Blackboex.Apis
 
   @stream_buffer_key :api_stream_buffer
   @stream_file_key :api_current_streaming_file
   @stream_content_key :api_current_streaming_content
+  @report_key :api_validation_report
   @min_flush_chars 20
 
   # ── Token streaming ──────────────────────────────────────────────
@@ -75,8 +77,13 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
 
   @spec build_broadcast_fn(AgentRun.t()) :: (term() -> :ok)
   def build_broadcast_fn(%AgentRun{} = run) do
+    Process.put(@report_key, %{})
     fn event -> translate(event, run) end
   end
+
+  @doc "What the checks of this run said until now."
+  @spec report() :: map()
+  def report, do: Process.get(@report_key, %{})
 
   defp translate({:step_started, %{step: step}}, %AgentRun{} = run) do
     flush_stream(run)
@@ -119,7 +126,7 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
        }}
     )
 
-    persist_validation_result(run, step, success, payload)
+    note_validation(step, success, payload)
     maybe_broadcast_manifest_ready(step, payload, run)
   end
 
@@ -146,7 +153,7 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
        }}
     )
 
-    persist_validation_result(run, step, false, %{content: error})
+    note_validation(step, false, %{content: error})
   end
 
   defp translate({:file_started, payload}, %AgentRun{} = run) do
@@ -185,27 +192,9 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
 
   # ── Incremental validation report ────────────────────────────────
 
-  defp persist_validation_result(%AgentRun{} = run, step, success, payload) do
-    case step_to_validation_attrs(step, success, payload) do
-      nil -> :ok
-      attrs -> update_api_validation_report(attrs, run.subject_id, run.organization_id)
-    end
-  rescue
-    e ->
-      Logger.warning("Failed to persist validation result: #{Exception.message(e)}")
-      :ok
-  end
-
-  defp update_api_validation_report(attrs, api_id, org_id) do
-    case Apis.get_api(org_id, api_id) do
-      nil ->
-        :ok
-
-      api ->
-        merged = Map.merge(api.validation_report || %{}, attrs)
-        Apis.update_api(api, %{validation_report: merged})
-        :ok
-    end
+  defp note_validation(step, success, payload) do
+    attrs = step_to_validation_attrs(step, success, payload) || %{}
+    Process.put(@report_key, Map.merge(report(), attrs))
   end
 
   @spec step_to_validation_attrs(atom(), boolean(), map()) :: map() | nil
@@ -236,7 +225,6 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
     }
   end
 
-  def step_to_validation_attrs(:submitting, _success, _payload), do: %{"overall" => "pass"}
   def step_to_validation_attrs(_step, _success, _payload), do: nil
 
   defp parse_test_results(content) do

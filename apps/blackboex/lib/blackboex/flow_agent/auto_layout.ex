@@ -25,7 +25,8 @@ defmodule Blackboex.FlowAgent.AutoLayout do
 
   def apply(%{"nodes" => nodes, "edges" => edges} = definition)
       when is_list(nodes) and is_list(edges) do
-    if Enum.all?(nodes, &has_position?/1) do
+    # What is not a node or an edge is for the validation to say
+    if Enum.all?(nodes, &has_position?/1) or not Enum.all?(nodes ++ edges, &is_map/1) do
       definition
     else
       computed = compute_positions(nodes, edges)

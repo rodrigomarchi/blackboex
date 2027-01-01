@@ -55,7 +55,7 @@ defmodule BlackboexWeb.UsageLive.SpendingTest do
 
     test "says when nobody knows the price of a model", ctx do
       spend(ctx, 0, %{model: "local-model"})
-      assert_has(open(ctx), "[data-role=unpriced]", "1 call used")
+      assert_has(open(ctx), "[data-role=unpriced]", "1 call is")
     end
 
     test "goes to other months, and never to the future", ctx do

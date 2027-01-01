@@ -13,9 +13,9 @@ defmodule Blackboex.Agents.ChainRunner do
   alias Blackboex.Agents.Session
   alias Blackboex.Agents.StreamManager
   alias Blackboex.Agents.Topics
+  alias Blackboex.LLM
+  alias Blackboex.LogSanitizer
   alias Blackboex.Plans
-
-  @llm_user_error "LLM request failed. Please try again."
 
   @spec run_chain(Session.t()) :: {:ok, map()} | {:error, term()}
   def run_chain(%Session{} = state) do
@@ -30,11 +30,31 @@ defmodule Blackboex.Agents.ChainRunner do
 
     # A `:plan` run produces a reviewable plan (never touches the artifact); every
     # other run_type implements via the family pipeline.
+    opts = [
+      history: history,
+      request: request(run),
+      on_usage: &AgentConversations.add_usage(run.id, &1),
+      on_partial: &Session.keep_partial(run.id, &1)
+    ]
+
     case run.run_type do
-      :plan -> state.adapter.plan_pipeline(run, token_sink, history: history)
-      _ -> state.adapter.run_pipeline(run, token_sink, history: history)
+      :plan -> state.adapter.plan_pipeline(run, token_sink, opts)
+      _ -> state.adapter.run_pipeline(run, token_sink, opts)
     end
   end
+
+  # What the model must do: the message and, when a person approved a plan, the plan
+  defp request(%AgentRun{input: %{"approved_plan_id" => id}} = run) when is_binary(id) do
+    """
+    #{run.trigger_message}
+
+    The user approved this plan. Do all of it, and nothing else:
+
+    #{Plans.get_plan!(id).markdown_body}
+    """
+  end
+
+  defp request(run), do: run.trigger_message
 
   # The KickoffWorker already persisted the current user_message; strip it from
   # history so the LLM doesn't see the same message twice.
@@ -64,6 +84,13 @@ defmodule Blackboex.Agents.ChainRunner do
     end
   end
 
+  @doc "Ends a run that failed after it had something good: the person gets it, and why it stopped."
+  @spec handle_partial(Session.t(), map(), term()) :: :ok
+  def handle_partial(%Session{} = state, partial, error) do
+    summary = "Partial result, review it with care. #{format_error(error)}"
+    handle_chain_success(state, Map.merge(partial, %{summary: summary, partial: true}))
+  end
+
   # A `:plan` run persists its product as a polymorphic draft `Plan` (subject =
   # this run's subject) rather than mutating the artifact. The adapter only
   # produced the plan content; persistence is generic.
@@ -81,18 +108,14 @@ defmodule Blackboex.Agents.ChainRunner do
     # is linked separately after the plan is persisted.
     with {:ok, plan} <- Plans.create_draft_plan(subject, nil, plan_attrs),
          {:ok, plan} <- Plans.attach_run(plan, run.id) do
-      in_tokens = int(result[:input_tokens])
-      out_tokens = int(result[:output_tokens])
-      cost = int(result[:cost_micros])
-
       _ =
         AgentConversations.append_event(run, %{
           event_type: :plan_drafted,
           role: :assistant,
           content: result[:summary],
-          input_tokens: in_tokens,
-          output_tokens: out_tokens,
-          cost_micros: cost,
+          input_tokens: run.input_tokens,
+          output_tokens: run.output_tokens,
+          cost_micros: run.cost_micros,
           metadata: %{"plan_id" => plan.id}
         })
 
@@ -100,20 +123,10 @@ defmodule Blackboex.Agents.ChainRunner do
         AgentConversations.complete_run(run, %{
           status: :completed,
           output: %{"kind" => "plan", "plan_id" => plan.id},
-          run_summary: result[:summary],
-          input_tokens: in_tokens,
-          output_tokens: out_tokens,
-          cost_micros: cost
+          run_summary: result[:summary]
         })
 
-      AgentConversations.increment_conversation_stats(
-        AgentConversations.get_conversation(run.conversation_id),
-        total_runs: 1,
-        total_events: 2,
-        total_input_tokens: in_tokens,
-        total_output_tokens: out_tokens,
-        total_cost_micros: cost
-      )
+      count_run(run)
 
       Topics.broadcast(
         run,
@@ -177,18 +190,14 @@ defmodule Blackboex.Agents.ChainRunner do
         extra = applied_extra(applied)
         result = Map.merge(result, extra)
 
-        in_tokens = int(result[:input_tokens])
-        out_tokens = int(result[:output_tokens])
-        cost = int(result[:cost_micros])
-
         _ =
           AgentConversations.append_event(run, %{
             event_type: :completed,
             role: :assistant,
             content: result[:summary],
-            input_tokens: in_tokens,
-            output_tokens: out_tokens,
-            cost_micros: cost
+            input_tokens: run.input_tokens,
+            output_tokens: run.output_tokens,
+            cost_micros: run.cost_micros
           })
 
         {:ok, _completed} =
@@ -196,20 +205,10 @@ defmodule Blackboex.Agents.ChainRunner do
             status: Map.get(extra, :status, :completed),
             output: artifact_output(result),
             run_summary: result[:summary],
-            input_tokens: in_tokens,
-            output_tokens: out_tokens,
-            cost_micros: cost,
             api_version_id: extra[:api_version_id]
           })
 
-        AgentConversations.increment_conversation_stats(
-          AgentConversations.get_conversation(run.conversation_id),
-          total_runs: 1,
-          total_events: 2,
-          total_input_tokens: in_tokens,
-          total_output_tokens: out_tokens,
-          total_cost_micros: cost
-        )
+        count_run(run)
 
         Topics.broadcast(run, {:agent_run_completed, %{run_id: run.id, result: result}})
         :ok
@@ -237,6 +236,7 @@ defmodule Blackboex.Agents.ChainRunner do
     else
       _ = AgentConversations.append_event(run, %{event_type: :failed, content: reason})
       {:ok, _} = AgentConversations.fail_run(run, reason)
+      count_run(run)
       Topics.broadcast(run, {:agent_run_failed, %{run_id: run.id, reason: reason}})
       maybe_on_failure(state.adapter, run, reason)
       :ok
@@ -255,7 +255,7 @@ defmodule Blackboex.Agents.ChainRunner do
 
   @spec handle_circuit_open(Session.t()) :: :ok
   def handle_circuit_open(%Session{} = state) do
-    handle_chain_failure(state, "LLM circuit breaker is open; try again shortly")
+    handle_chain_failure(state, :llm_circuit_open)
   end
 
   @doc "Ends a run whose session died: a crash or a deploy interrupted it."
@@ -275,34 +275,32 @@ defmodule Blackboex.Agents.ChainRunner do
     }
   end
 
-  # Variant artifact payload (e.g. %{code: ...} / %{definition: ...}) minus the
-  # cross-agent metric/summary keys that have their own typed run columns.
-  defp artifact_output(result) do
-    Map.drop(result, [:summary, :input_tokens, :output_tokens, :cost_micros])
+  # Each call to the model already added what it used to the run
+  defp count_run(run) do
+    AgentConversations.increment_conversation_stats(
+      AgentConversations.get_conversation(run.conversation_id),
+      total_runs: 1,
+      total_events: 2,
+      total_input_tokens: run.input_tokens,
+      total_output_tokens: run.output_tokens,
+      total_cost_micros: run.cost_micros
+    )
   end
 
-  defp int(nil), do: 0
-  defp int(n) when is_integer(n), do: n
-  defp int(_), do: 0
+  # Variant artifact payload (e.g. %{code: ...} / %{definition: ...}) minus the summary, that has
+  # its own column.
+  defp artifact_output(result), do: Map.delete(result, :summary)
+
+  # The pipelines give sentences. The rest is a failure of the model or a bug, which goes to the log
+  defp format_error(reason) when is_binary(reason), do: reason
 
   defp format_error({:crashed, reason}) do
-    Logger.warning("Agent task crashed: #{inspect(reason)}")
-    "Agent process failed. Please try again."
+    Logger.error("Agent task crashed: #{LogSanitizer.sanitize(reason)}")
+    "The agent stopped because of an internal error. Try again"
   end
 
-  defp format_error(err) when is_binary(err) do
-    if technical_error_string?(err), do: @llm_user_error, else: err
-  end
-
-  defp format_error(%{message: msg}) when is_binary(msg), do: format_error(msg)
-
-  defp format_error(err) do
-    Logger.warning("Agent unexpected error: #{inspect(err)}")
-    "Agent failed. Please try again."
-  end
-
-  defp technical_error_string?(error) do
-    String.starts_with?(error, ["LLM call failed:", "LLM stream failed:"]) or
-      String.contains?(error, ["%{", "#Ecto.", "#DBConnection.", "{:"])
+  defp format_error(reason) do
+    Logger.warning("Agent failed: #{LogSanitizer.sanitize(reason)}")
+    LLM.error_message(reason)
   end
 end

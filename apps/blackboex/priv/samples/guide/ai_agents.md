@@ -10,11 +10,13 @@ The editors of APIs, flows, playgrounds and pages have a chat. You say what you 
 
 What the AI makes is a proposal. You see it in the editor, you can still edit it, and until you accept, what runs is what was there before.
 
-Before it shows you a change, the AI checks its own work: an API must compile and pass its tests, and a flow must be valid.
+Before it shows you a change, the AI checks its own work and corrects it: an API must compile and pass its tests, a flow must be able to run, and the code of a playground must be allowed.
+
+When it cannot finish an API, you get a partial result: code that compiles, and the reason why it stopped. Review it with care, or ask the AI to continue.
 
 ## Ask for a plan
 
-For something large, turn on **Plan first**. The AI writes the steps of what it will do, and starts only after you choose **Approve**.
+For something large, turn on **Plan first**. The AI writes the steps of what it will do, and starts only after you choose **Approve**. The AI follows the plan that you approved.
 
 ## Ask well
 
@@ -24,5 +26,7 @@ For something large, turn on **Plan first**. The AI writes the steps of what it 
 - To change to another subject, start a new chat.
 
 ## When something fails
+
+The chat says why: the key, the credit, a limit, or a provider that is down. Content with more than 200,000 characters is too long for the AI: divide it.
 
 In the history of a flow, **Fix with AI** gives the error to the AI, and lets you test the repair before you accept it. See [Find and repair problems]({{page:flow_repair}}).

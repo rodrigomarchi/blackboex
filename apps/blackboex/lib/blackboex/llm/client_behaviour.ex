@@ -5,7 +5,7 @@ defmodule Blackboex.LLM.ClientBehaviour do
   Options come from `Blackboex.LLM.Config.client_for_project/1`: `:model`, `:provider`,
   `:base_url` and the credentials. There is no fallback for the whole instance.
 
-  The real client maps `401` to `:invalid_api_key` and `429` to `:rate_limited`.
+  An error is the one of the provider. `Blackboex.LLM.Failure` reads it.
   """
 
   @typedoc "One text, or the messages of a conversation."

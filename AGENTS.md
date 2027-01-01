@@ -157,7 +157,11 @@ abstraction only to silence the tool.
 | Pattern of an `ilike` search | `Blackboex.SearchPattern.contains/1` |
 | API that a path calls | `Apis.get_callable_api_by_path/1`, `Apis.get_public_api_by_path/1` |
 | Proposal of an agent run | `ArtifactProposals.propose_for_run/3` |
-| Error of an agent that a person can read | `Agents.SingleCall.public_error/2` |
+| Error of a call to a model that a person can read | `LLM.error_message/1` |
+| Block of code or text in the answer of a model | `LLM.Block` |
+| Content in a prompt that the model must give back | `PromptSanitizer.check_size/1` and `block/3`. `sanitize/2` cuts, so only for what it reads |
+| Whether a flow can run | `FlowExecutor.Check.run/1` |
+| Text of the files of an API as one module | `CodeGen.SourceFiles.build/2` |
 | Plan review in the editors | `BlackboexWeb.Hooks.PlanReview` |
 | New chat and cancel in the editors | `BlackboexWeb.Helpers.AgentChat` |
 | How much flows or APIs worked in a time | `Blackboex.Usage` |

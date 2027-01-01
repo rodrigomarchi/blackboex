@@ -324,4 +324,30 @@ defmodule Blackboex.Testing.TestRunnerTest do
       assert message =~ "at most 500 tests"
     end
   end
+
+  test "the tests see the modules of the API with and without Handler, in many runs at once" do
+    source = [
+      %{path: "/src/handler.ex", content: "def handle(_), do: Price.now()"},
+      %{path: "/src/price.ex", content: "defmodule Price do\n  def now, do: 1\nend"}
+    ]
+
+    test = """
+    defmodule GeneratedAPITest do
+      use ExUnit.Case
+
+      test "price" do
+        assert Price.now() == Handler.Price.now()
+        assert Handler.handle(%{}) == 1
+      end
+    end
+    """
+
+    runs =
+      for _run <- 1..8 do
+        Task.async(fn -> TestRunner.run_files([%{path: "/test/a.ex", content: test}], source) end)
+      end
+
+    for run <- Task.await_many(runs, 30_000),
+        do: assert({:ok, [%{name: "price", status: "passed"}]} = run)
+  end
 end

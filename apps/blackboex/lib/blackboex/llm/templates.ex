@@ -4,7 +4,9 @@ defmodule Blackboex.LLM.Templates do
   Each template provides a structural guide for the LLM to follow.
   """
 
-  @spec get(atom()) :: String.t()
+  @type type :: :computation | :crud | :webhook
+
+  @spec get(type()) :: String.t()
   def get(:computation) do
     """
     ## Template: computation (pure function)
@@ -14,7 +16,8 @@ defmodule Blackboex.LLM.Templates do
     no database, no external calls.
 
     IMPORTANT RULES:
-    - Define `defmodule Request` and `defmodule Response` with `use Blackboex.Schema`.
+    - `Request` and `Response` use `Blackboex.Schema`. The example has them together with the
+      handler. When they have their own files, the handler only uses them.
     - Define `def handle(params)` that receives a map and returns a map.
     - The handler MUST use `Request.changeset(params)` to validate input.
     - Do NOT use `conn`, `json/2`, `put_status/2`, or any Plug/Phoenix functions.
@@ -78,7 +81,8 @@ defmodule Blackboex.LLM.Templates do
     - `def handle_delete(id)` — returns `%{id: id, deleted: true}`
 
     IMPORTANT RULES:
-    - Define `defmodule Request` and `defmodule Response` with `use Blackboex.Schema`.
+    - `Request` and `Response` use `Blackboex.Schema`. The example has them together with the
+      handler. When they have their own files, the handler only uses them.
     - Each function receives params (a map) and returns a map.
     - Create and update handlers MUST use `Request.changeset(params)` to validate input.
     - Do NOT use `conn`, `json/2`, `put_status/2`, or any Plug/Phoenix functions.
@@ -167,7 +171,8 @@ defmodule Blackboex.LLM.Templates do
     a webhook payload (decoded JSON as a map). Return an acknowledgment map.
 
     IMPORTANT RULES:
-    - Define `defmodule Request` and `defmodule Response` with `use Blackboex.Schema`.
+    - `Request` and `Response` use `Blackboex.Schema`. The example has them together with the
+      handler. When they have their own files, the handler only uses them.
     - Define `def handle_webhook(payload)` that receives a map and returns a map.
     - The handler MUST use `Request.changeset(payload)` to validate the payload.
     - Do NOT use `conn`, `json/2`, `put_status/2`, or any Plug/Phoenix functions.
@@ -230,21 +235,6 @@ defmodule Blackboex.LLM.Templates do
 
     **File: /src/handler.ex** (entry point)
     ```elixir
-    @moduledoc "Main handler for currency conversion API."
-
-    defmodule Response do
-      @moduledoc "Response schema for conversion results."
-      use Blackboex.Schema
-
-      embedded_schema do
-        field :from, :string
-        field :to, :string
-        field :amount, :float
-        field :result, :float
-        field :rate, :float
-      end
-    end
-
     @doc "Converts an amount between currencies."
     @spec handle(map()) :: map()
     def handle(params) do
@@ -262,7 +252,7 @@ defmodule Blackboex.LLM.Templates do
     end
     ```
 
-    **File: /src/request.ex** (input validation)
+    **File: /src/request_schema.ex** (input validation)
     ```elixir
     defmodule Request do
       @moduledoc "Input schema for currency conversion. Validates from/to currency codes and amount."
@@ -289,6 +279,22 @@ defmodule Blackboex.LLM.Templates do
     end
     ```
 
+    **File: /src/response_schema.ex** (what it answers)
+    ```elixir
+    defmodule Response do
+      @moduledoc "Response schema for conversion results."
+      use Blackboex.Schema
+
+      embedded_schema do
+        field :from, :string
+        field :to, :string
+        field :amount, :float
+        field :result, :float
+        field :rate, :float
+      end
+    end
+    ```
+
     **File: /src/rates.ex** (helper module)
     ```elixir
     defmodule Rates do
@@ -308,11 +314,10 @@ defmodule Blackboex.LLM.Templates do
     ```
 
     ### Guidelines for Multi-File
-    - `/src/handler.ex` is ALWAYS the entry point — it contains `handle/1` (or CRUD handlers)
+    - `/src/handler.ex` is ALWAYS the entry point, with the functions of the template
     - Helper modules are referenced by their module name directly (e.g., `Rates.get_rate/2`)
     - Each file should have a single responsibility
     - Keep files under 80 lines
-    - `Request` and `Response` schemas can live in handler.ex or in separate files
     """
   end
 end

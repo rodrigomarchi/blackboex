@@ -252,6 +252,15 @@ defmodule Blackboex.AgentConversations do
     :ok
   end
 
+  @doc "Adds what a call to the model used. A run that fails, or that somebody stops, also has a cost."
+  @spec add_usage(Ecto.UUID.t(), map()) :: :ok
+  def add_usage(run_id, usage) do
+    increments = usage |> Map.take([:input_tokens, :output_tokens, :cost_micros]) |> Keyword.new()
+    touch = [updated_at: DateTime.utc_now()]
+    run_id |> Q.touch_run() |> Repo.update_all(inc: increments, set: touch)
+    :ok
+  end
+
   @doc "The run that did not end yet, if the subject has one."
   @spec get_active_run(atom(), Ecto.UUID.t()) :: AgentRun.t() | nil
   def get_active_run(subject_type, subject_id),

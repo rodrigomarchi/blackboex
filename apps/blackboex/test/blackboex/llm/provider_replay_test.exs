@@ -216,6 +216,9 @@ defmodule Blackboex.LLM.ProviderReplayTest do
       )
 
     case expected do
+      {:ok, %{finish_reason: :length}} ->
+        assert answer == {:error, :answer_too_long}
+
       {:ok, response} ->
         assert {:ok, %{object: object}} = answer
         assert object == Response.object(response)
@@ -368,6 +371,10 @@ defmodule Blackboex.LLM.ProviderReplayTest do
   end
 
   # ── Assertions ─────────────────────────────────────────────────
+
+  # A text without its end is not an answer
+  defp assert_answer({:ok, %{finish_reason: :length}}, answer),
+    do: assert(answer == {:error, :answer_too_long})
 
   defp assert_answer({:ok, response}, answer) do
     assert {:ok, answer} = answer

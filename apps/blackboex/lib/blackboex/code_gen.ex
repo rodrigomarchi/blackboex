@@ -8,6 +8,7 @@ defmodule Blackboex.CodeGen do
 
   defdelegate compile(api, code), to: Blackboex.CodeGen.Compiler
   defdelegate compile_files(api, files), to: Blackboex.CodeGen.Compiler
+  defdelegate check_files(api, files), to: Blackboex.CodeGen.Compiler
   defdelegate lint(code), to: Blackboex.CodeGen.Linter, as: :run_all
   defdelegate auto_format(code), to: Blackboex.CodeGen.Linter
   defdelegate execute_plug(module, conn, opts), to: Blackboex.CodeGen.Sandbox

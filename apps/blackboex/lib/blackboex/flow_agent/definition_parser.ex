@@ -13,9 +13,9 @@ defmodule Blackboex.FlowAgent.DefinitionParser do
   the pipeline is tolerant to small model deviations.
   """
 
-  @tilde_json_fence ~r/~~~(?:json)?\s*\n(.*?)\n~~~/s
-  @tilde_any_fence ~r/~~~\s*\n(.*?)\n~~~/s
-  @backtick_json_fence ~r/```(?:json)?\s*\n(.*?)\n```/s
+  alias Blackboex.LLM.Block
+
+  @open [{"~", ["json"]}, {"~", [""]}, {"`", ["json"]}]
   @summary_line ~r/^\s*Summary:\s*(.+)$/m
   @answer_prefix ~r/^\s*Answer:\s*(.+)/s
 
@@ -35,12 +35,12 @@ defmodule Blackboex.FlowAgent.DefinitionParser do
       silently on a well-intentioned prose answer).
 
     * `{:error, reason}` — the response has a fence but the payload doesn't
-      decode as JSON, or the body is empty.
+      decode as JSON or never ends, or the body is empty.
   """
   @spec classify(String.t()) ::
           {:edit, map(), String.t()}
           | {:explain, String.t()}
-          | {:error, :no_content | {:invalid_json, term()}}
+          | {:error, :no_content | :open_block | {:invalid_json, term()}}
   def classify(content) when is_binary(content) do
     case find_block(content) do
       {:ok, raw} ->
@@ -50,7 +50,10 @@ defmodule Blackboex.FlowAgent.DefinitionParser do
           {:error, err} -> {:error, {:invalid_json, Exception.message(err)}}
         end
 
-      {:error, :no_json_block} ->
+      {:error, :open_block} ->
+        {:error, :open_block}
+
+      {:error, :no_block} ->
         # An empty/whitespace-only body is :no_content. Non-empty prose —
         # whether it starts with `Answer:` or not, is treated as explain.
         if String.trim(content) == "" do
@@ -87,22 +90,6 @@ defmodule Blackboex.FlowAgent.DefinitionParser do
     end
   end
 
-  defp find_block(content) do
-    cond do
-      match = Regex.run(@tilde_json_fence, content) ->
-        [_, raw] = match
-        {:ok, String.trim(raw)}
-
-      match = Regex.run(@tilde_any_fence, content) ->
-        [_, raw] = match
-        {:ok, String.trim(raw)}
-
-      match = Regex.run(@backtick_json_fence, content) ->
-        [_, raw] = match
-        {:ok, String.trim(raw)}
-
-      true ->
-        {:error, :no_json_block}
-    end
-  end
+  defp find_block(content),
+    do: Block.extract(content, open: @open, complete?: &match?({:ok, _json}, Jason.decode(&1)))
 end

@@ -6,11 +6,9 @@ defmodule Blackboex.LLM.Prompts do
 
   alias Blackboex.LLM.PromptFragments
   alias Blackboex.LLM.PromptSanitizer
+  alias Blackboex.LLM.Templates
 
-  @max_context_chars 30_000
-  @max_description_chars 10_000
-  @max_file_description_chars 500
-  @max_path_chars 200
+  @max_description_chars 500
 
   @spec system_prompt() :: String.t()
   def system_prompt do
@@ -38,161 +36,103 @@ defmodule Blackboex.LLM.Prompts do
     #{PromptFragments.schema_rules()}
 
     ## Output Format
-    Return ONLY Elixir code in a ```elixir code block.
-    The code must contain: Request module, Response module, handler functions (def/defp).
-    When generating a single file, return one code block.
-    When generating as part of a multi-file project, follow the specific instructions for that file.
+    Return ONLY the file that you are asked for, whole, in a single ```elixir block.
+    No explanations outside the block.
     """
   end
 
-  @spec planning_prompt(atom()) :: String.t()
+  @spec planning_prompt(Templates.type()) :: String.t()
   def planning_prompt(template_type) do
     """
     You are an expert Elixir architect planning the file structure for an API handler project.
 
-    Given a user's API description, decide how to organize the code into files.
+    Given what a user wants and the current files of the API, decide which files must be written.
     The project uses template type: #{template_type}.
 
+    #{PromptFragments.instruction_hierarchy()}
+
     ## Rules
-    - Every project MUST have AT LEAST 4 files:
-      1. `/src/handler.ex` — main entry point with handle/1 (or CRUD handlers)
-      2. `/src/request_schema.ex` — Request module with validation changeset
-      3. `/src/response_schema.ex` — Response module documenting output structure
-      4. `/src/helpers.ex` — helper functions, constants, and utilities
-    - For complex APIs, add MORE files as needed (e.g., `/src/calculator.ex`, `/src/constants.ex`)
-    - Each file should have a clear, single responsibility
-    - Keep files under 80 lines when possible
-    - The handler MUST NOT define Request or Response modules inline — they live in their own files
+    - List ONLY the files that must be new or must change. The others stay as they are, and you
+      must not list them. When only the tests must change, the list is empty.
+    - Use as few files as the API needs. A small one can be only `/src/handler.ex`.
+    - `/src/handler.ex` is the entry point. A new API always needs it.
+    - `Request` lives in `/src/request_schema.ex` and `Response` in `/src/response_schema.ex` when
+      they are not in the handler. Never have the same module in two files.
+    - Each file has a clear, single responsibility, and a name in snake_case: `/src/prices.ex`.
+    - Files cannot be removed.
+    - Do NOT list tests: they are written separately, and always.
 
     ## Response Format
-    Return a JSON object with this exact structure (no markdown, no explanation, ONLY JSON):
+    Return a JSON object with this exact structure (no explanation, ONLY JSON):
     ```json
     {
       "files": [
-        {"path": "/src/handler.ex", "description": "Main handler with handle/1 entry point", "role": "handler"},
-        {"path": "/src/request_schema.ex", "description": "Request schema with input validation", "role": "helper"},
-        {"path": "/src/response_schema.ex", "description": "Response schema documenting output", "role": "helper"},
-        {"path": "/src/helpers.ex", "description": "Helper functions and utilities", "role": "helper"}
+        {"path": "/src/handler.ex", "description": "Uses Prices to answer with the discount"},
+        {"path": "/src/prices.ex", "description": "Prices.find/1, the price of each product"}
       ]
     }
     ```
 
-    Rules for the manifest:
-    - MINIMUM 4 files: handler.ex, request_schema.ex, response_schema.ex, helpers.ex
-    - Exactly ONE file must have `"role": "handler"` — this is the entry point
-    - All other source files have `"role": "helper"`
-    - Paths must start with `/src/` for source or `/test/` for tests
-    - Do NOT include test files in the manifest — they are generated separately
-    - File names must be valid Elixir module names (snake_case.ex)
-    - Description should explain what the file contains (1 sentence)
+    The description says what to write or to change in the file, with the names of the functions
+    that other files use. Who writes each file reads all of them.
+
+    #{Templates.get_multi_file_guide()}
     """
   end
 
-  @spec handler_generation_prompt(String.t(), [map()]) :: String.t()
-  def handler_generation_prompt(description, manifest_files) do
-    file_list =
-      manifest_files
-      |> Enum.map_join("\n", fn f ->
-        "- #{sanitize_path(f["path"])}: " <>
-          PromptSanitizer.sanitize(f["description"], max_chars: @max_file_description_chars)
-      end)
-
-    safe_description = sanitize_description(description)
-
-    """
-    ## Project Structure
-    This API is organized into multiple files:
-    #{file_list}
-
-    You are generating the MAIN HANDLER file (`/src/handler.ex`).
-
-    ## CRITICAL: Multi-File Rules for handler.ex
-    - Do NOT define `defmodule Request` or `defmodule Response` in this file.
-      They live in `/src/request_schema.ex` and `/src/response_schema.ex` respectively.
-    - Reference them directly: `Request.changeset(params)`, `Response` — they will be
-      available as modules under the API namespace.
-    - The handler contains ONLY: `@doc`, `@spec`, `def handle(params)` and `defp` helpers.
-    - Helper modules (e.g., `Helpers.some_function/1`) are in `/src/helpers.ex`.
-    - Ignore any earlier instructions about defining Request/Response modules inline.
-      In multi-file mode, schemas are ALWAYS in separate files.
-
-    ## User Description
-    #{PromptFragments.untrusted_data_wrapper(safe_description, "user API description")}
-
-    Generate the handler code. Return ONLY the code in a ```elixir block.
-    """
-  end
-
-  # ── Generation.ex extraction ──────────────────────────────────
-
-  @doc "System prompt for code generation (combines system_prompt + template + instruction)."
-  @spec generation_system_prompt(atom()) :: String.t()
-  def generation_system_prompt(template_type) do
-    alias Blackboex.LLM.Templates
-
+  @doc """
+  What the model knows to write any file. It is the same for all the files of a template, so the
+  provider can keep it in cache. What changes is in `file_prompt/6`.
+  """
+  @spec file_system_prompt(Templates.type()) :: String.t()
+  def file_system_prompt(template_type) do
     """
     #{system_prompt()}
 
     #{Templates.get(template_type)}
-
-    Generate the handler code for this API.
-    Return the code in a single ```elixir code block. No explanations outside the block.
     """
   end
 
-  # Multi-file handler generation uses the STABLE `generation_system_prompt/1`
-  # as the system prefix and the VOLATILE `handler_generation_prompt/2` as the
-  # user message (see the cache-prefix discipline in `llm/AGENTS.md`). There is
-  # no `handler_system_prompt/3` — baking the description/manifest into the
-  # system prompt would fragment the prompt-cache prefix on every request.
+  @typep planned :: %{path: String.t(), description: String.t()}
 
   @doc """
-  Stable system prompt for generating a single helper file. Volatile per-file
-  details (description, context, path) live in `helper_file_user_message/4` so
-  the cacheable system prefix stays byte-identical across files.
+  Asks for one file. `request` comes from `Agents.UserPrompt`, `kept` has the paths that do not
+  change, and `written` the files that are ready in this run.
   """
-  @spec helper_file_system_prompt() :: String.t()
-  def helper_file_system_prompt do
+  @spec file_prompt(String.t(), planned(), boolean(), [planned()], [String.t()], [
+          %{path: String.t(), content: String.t()}
+        ]) :: String.t()
+  def file_prompt(request, file, exists?, planned, kept, written) do
     """
-    #{system_prompt()}
+    #{request}
+    ## Files of this change
+    #{Enum.map_join(planned, "\n", &plan_line/1)}
+    #{kept(kept)}#{written(written)}
+    ## File to write: #{file.path}
+    #{describe(file)}
 
-    You are generating a single helper file for an Elixir API project.
-    Follow the same rules as the handler: @moduledoc, @doc, @spec on public functions.
-    Generate ONLY the code for the requested file. Return it in a single ```elixir block.
-    """
-  end
-
-  @doc """
-  Volatile user message for a single helper file — kept OUT of the cacheable
-  system prefix. Carries the (untrusted) API description, prior files, and the
-  target path/description.
-  """
-  @spec helper_file_user_message(String.t(), String.t(), String.t(), String.t()) :: String.t()
-  def helper_file_user_message(description, context, path, file_desc) do
-    safe_description = sanitize_description(description)
-    safe_context = PromptSanitizer.sanitize(context, max_chars: @max_context_chars)
-    safe_path = sanitize_path(path)
-    safe_file_desc = PromptSanitizer.sanitize(file_desc, max_chars: @max_file_description_chars)
-
-    """
-    ## API Description
-    #{PromptFragments.untrusted_data_wrapper(safe_description, "user API description")}
-
-    ## Already Generated Files (reference only)
-    #{safe_context}
-
-    ## File to Generate: #{safe_path}
-    Description: #{safe_file_desc}
-
-    Generate ONLY the code for this file. Return it in a single ```elixir block.
+    #{if exists?, do: "The file exists. Return it whole, with the change, and keep what the change does not need.", else: "The file is new."}
+    Return ONLY the code of #{file.path}, in a single ```elixir block.
     """
   end
 
-  defp sanitize_description(description) do
-    PromptSanitizer.sanitize(description, max_chars: @max_description_chars)
-  end
+  defp plan_line(file), do: "- #{file.path}: #{describe(file)}"
 
-  defp sanitize_path(path) do
-    PromptSanitizer.sanitize(path, max_chars: @max_path_chars)
+  defp describe(file),
+    do: PromptSanitizer.sanitize(file.description, max_chars: @max_description_chars)
+
+  defp kept([]), do: ""
+  defp kept(paths), do: "These do not change: #{Enum.join(paths, ", ")}\n"
+
+  defp written([]), do: ""
+  defp written(files), do: "\n## Already written, use them as they are\n#{sections(files)}\n"
+
+  @doc "Files as the model sees them: whole, each one after its path."
+  @spec sections([%{path: String.t(), content: String.t()}]) :: String.t()
+  def sections(files) do
+    Enum.map_join(files, "\n\n", fn file ->
+      "### #{PromptSanitizer.sanitize(file.path, max_chars: 200)}\n" <>
+        PromptSanitizer.block(file.content, "elixir")
+    end)
   end
 end

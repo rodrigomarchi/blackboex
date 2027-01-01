@@ -106,13 +106,11 @@ defmodule Blackboex.FlowExecutor.Nodes do
   def fetch(%ParsedNode{type: :ai, data: data}) do
     {
       Ai,
-      # A provider that limits the calls takes some seconds to accept another one
       instructions: data["instructions"] || "",
       tools: data["tools"] || [],
       answer_fields: if(data["answer_format"] == "fields", do: data["answer_fields"]),
       max_turns: positive(data["max_turns"], 10),
-      state_key: text(data["state_key"], "ai"),
-      max_retries: 6
+      state_key: text(data["state_key"], "ai")
     }
   end
 

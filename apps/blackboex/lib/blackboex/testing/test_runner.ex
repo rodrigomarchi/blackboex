@@ -2,9 +2,9 @@ defmodule Blackboex.Testing.TestRunner do
   @moduledoc """
   Executes ExUnit test code in an isolated process with timeout and memory limits.
 
-  When `handler_code` is provided, it is compiled into a `Handler` module before
-  the tests run, so tests can call `Handler.handle(params)` directly without
-  duplicating the handler source code.
+  With `:source_files`, or `:handler_code` when there is only the handler, the code of the API
+  becomes a `Handler` module, so tests can call `Handler.handle(params)`. It is built in the same
+  way as the one that answers the calls (`CodeGen.SourceFiles`).
 
   Tests never see the project env vars. They set their own with `put_env/2`, and each
   test starts with none.
@@ -14,6 +14,7 @@ defmodule Blackboex.Testing.TestRunner do
   alias Blackboex.CodeGen.ASTValidator
   alias Blackboex.CodeGen.HandlerRuntime
   alias Blackboex.CodeGen.HandlerTables
+  alias Blackboex.CodeGen.SourceFiles
   alias Blackboex.CodeGen.UserCode
   alias Blackboex.LLM.SecurityConfig
 
@@ -50,10 +51,9 @@ defmodule Blackboex.Testing.TestRunner do
           | {:error, :memory_exceeded}
   def run_files(test_files, source_files, opts \\ [])
       when is_list(test_files) and is_list(source_files) do
-    handler_code = Enum.map_join(source_files, "\n\n", &(&1.content || &1[:content] || ""))
-    test_code = Enum.map_join(test_files, "\n\n", &(&1.content || &1[:content] || ""))
-
-    run(test_code, Keyword.put(opts, :handler_code, handler_code))
+    test_files
+    |> Enum.map_join("\n\n", & &1.content)
+    |> run(Keyword.put(opts, :source_files, source_files))
   end
 
   @spec run(String.t(), keyword()) ::
@@ -62,33 +62,58 @@ defmodule Blackboex.Testing.TestRunner do
           | {:error, :timeout}
           | {:error, :memory_exceeded}
   def run(test_code, opts \\ []) do
-    handler_code = Keyword.get(opts, :handler_code) || ""
-    modules = ASTValidator.defined_modules(handler_code)
+    # Tests can run at the same time, so each run has its own name for the handler
+    name = "Handler_#{System.unique_integer([:positive])}"
+    files = opts[:source_files] || handler_file(opts[:handler_code])
+    modules = Enum.flat_map(files, &ASTValidator.defined_modules(&1.content || ""))
     handler_modules = ["Handler" | modules ++ Enum.map(modules, &"Handler.#{&1}")]
 
-    with {:ok, _ast} <- ASTValidator.validate(handler_code, inside_module: true),
+    with {:ok, handler} <- build_handler(name, files),
          {:ok, _ast} <-
            ASTValidator.validate(test_code,
              modules: handler_modules,
              allowed_modules: SecurityConfig.allowed_modules() ++ @test_modules
            ) do
-      execute_tests(test_code, opts)
+      execute_tests(inside(test_code, name, modules), handler, opts)
     else
       {:error, reasons} -> {:error, :compile_error, Enum.join(reasons, "; ")}
     end
   end
 
-  defp execute_tests(test_code, opts) do
+  # The tests of all the APIs use the same names, so they stay inside the name of this run. They
+  # see the code of the API as `Handler`, and its modules with and without it. All in the first
+  # line, so the numbers of the lines in the errors are the ones of the tests
+  defp inside(test_code, name, modules) do
+    aliases =
+      Enum.map(modules, &"alias #{name}.#{&1}, warn: false; ") ++
+        ["alias #{name}, as: Handler, warn: false; "]
+
+    "defmodule #{name}.Suite do #{aliases} #{test_code}\nend"
+  end
+
+  defp handler_file(nil), do: []
+  defp handler_file(code), do: [%{path: "/src/handler.ex", content: code}]
+
+  # The same way as the compiler
+  defp build_handler(_name, []), do: {:ok, nil}
+
+  defp build_handler(name, files) do
+    with {:ok, %{before: before, body: body}} <- SourceFiles.build(name, files) do
+      module = "defmodule #{name} do\n#{body}\nend\n"
+      {:ok, HandlerRuntime.with_import(before <> "\n\n" <> module)}
+    end
+  end
+
+  defp execute_tests(test_code, handler, opts) do
     timeout = opts |> Keyword.get(:timeout, @default_timeout) |> min(@max_timeout)
     max_heap = opts |> Keyword.get(:max_heap_size, @max_heap_size) |> min(@max_heap_cap)
-    handler_code = Keyword.get(opts, :handler_code)
 
     task =
       Task.Supervisor.async_nolink(
         Blackboex.SandboxTaskSupervisor,
         fn ->
           Process.flag(:max_heap_size, %{size: max_heap, kill: true, error_logger: true})
-          run_in_process(test_code, handler_code)
+          run_in_process(test_code, handler)
         end
       )
 
@@ -108,23 +133,38 @@ defmodule Blackboex.Testing.TestRunner do
     end
   end
 
-  defp run_in_process(test_code, handler_code) do
-    # Compile handler code into a uniquely-named module to avoid conflicts
-    # when multiple tests run in parallel. Replace references in test_code.
-    unique_id = System.unique_integer([:positive])
-    handler_modules = compile_handler_module(handler_code, unique_id)
+  defp run_in_process(test_code, handler) do
+    with {:ok, handler_modules} <- compile_handler(handler) do
+      try do
+        run_tests(test_code)
+      after
+        purge_modules(handler_modules)
+      end
+    end
+  end
 
+  defp compile_handler(nil), do: {:ok, []}
+
+  defp compile_handler(code) do
+    {result, diagnostics} =
+      Code.with_diagnostics(fn ->
+        try do
+          {:ok, code |> compile() |> Enum.map(&elem(&1, 0))}
+        rescue
+          error -> {:error, Exception.message(error)}
+        end
+      end)
+
+    with {:error, message} <- result do
+      errors = for %{severity: :error, message: text} <- diagnostics, do: text
+      errors = if errors == [], do: [message], else: errors
+      {:error, :compile_error, "The code of the API: " <> Enum.join(errors, "\n")}
+    end
+  end
+
+  defp run_tests(test_code) do
     # Prevent auto-registration with ExUnit
-    safe_code =
-      test_code
-      |> String.replace("Handler.", "Handler_#{unique_id}.")
-      |> String.replace("defmodule HandlerTest", "defmodule HandlerTest_#{unique_id}")
-      |> deregister_exunit()
-
-    # User test code may define helper modules (Helpers, Response, Request)
-    # that collide with names from other compiled tests; suppress the noisy
-    # "redefining module" warnings while we recompile.
-    compiled_modules = compile(safe_code)
+    compiled_modules = test_code |> deregister_exunit() |> compile()
     module_names = Enum.map(compiled_modules, fn {mod, _binary} -> mod end)
 
     all_test_fns =
@@ -133,11 +173,11 @@ defmodule Blackboex.Testing.TestRunner do
       end)
 
     if all_test_fns == [] do
-      purge_modules(module_names ++ handler_modules)
+      purge_modules(module_names)
       {:error, :compile_error, "No test functions found in compiled code"}
     else
       results = Enum.map(all_test_fns, &run_single_test/1)
-      purge_modules(module_names ++ handler_modules)
+      purge_modules(module_names)
       {:ok, results}
     end
   rescue
@@ -149,46 +189,11 @@ defmodule Blackboex.Testing.TestRunner do
       {:error, :compile_error, truncate_message(Exception.message(e))}
   end
 
-  defp compile_handler_module(nil, _unique_id), do: []
-
-  defp compile_handler_module(handler_code, unique_id) do
-    alias_block = nested_helper_aliases(handler_code)
-
-    module_code = """
-    defmodule Handler_#{unique_id} do
-      #{alias_block}
-
-      #{handler_code}
-    end
-    """
-
-    code = HandlerRuntime.with_import(module_code)
-    compiled = compile(code)
-    Enum.map(compiled, fn {mod, _binary} -> mod end)
-  rescue
-    e ->
-      Logger.warning("Failed to compile Handler module: #{Exception.message(e)}")
-      []
-  end
-
   defp compile(code) do
     case UserCode.parse(code) do
       {:ok, ast} -> ast |> ASTHardener.harden() |> UserCode.compile()
       {:error, message} -> raise ArgumentError, message
     end
-  end
-
-  defp nested_helper_aliases(handler_code) do
-    handler_code
-    |> nested_module_names()
-    |> Enum.map_join("\n", &"alias __MODULE__.#{&1}")
-  end
-
-  defp nested_module_names(handler_code) do
-    ~r/\bdefmodule\s+([A-Z]\w*(?:\.[A-Z]\w*)*)\b/
-    |> Regex.scan(handler_code)
-    |> Enum.map(fn [_full, name] -> name end)
-    |> Enum.uniq()
   end
 
   defp purge_modules(module_names) do

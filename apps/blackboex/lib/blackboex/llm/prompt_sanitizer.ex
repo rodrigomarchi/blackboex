@@ -28,6 +28,47 @@ defmodule Blackboex.LLM.PromptSanitizer do
 
   def sanitize(_value, _opts), do: ""
 
+  @max_content 200_000
+
+  @doc """
+  Whether the model can read a whole content. What it must give back is never cut: the end would
+  be lost in the answer, and nobody would see it.
+  """
+  @spec check_size(String.t()) :: :ok | {:error, String.t()}
+  def check_size(content) do
+    size = String.length(content)
+
+    if size <= @max_content do
+      :ok
+    else
+      {:error,
+       "This is too long for the AI: it has #{size} characters, and the limit is #{@max_content}. " <>
+         "Divide it in smaller parts"}
+    end
+  end
+
+  @doc """
+  A content that the model changes, whole and exactly as it is. The fence is longer than any other
+  inside it, so the content cannot end the block. `char` is a backtick or a tilde.
+  """
+  @spec block(String.t() | nil, String.t(), String.t()) :: String.t()
+  def block(content, language, char \\ "`") do
+    content = content || ""
+
+    longest =
+      ~r/#{char}+/
+      |> Regex.scan(content)
+      |> Enum.map(fn [run] -> String.length(run) end)
+      |> Enum.max(fn -> 0 end)
+
+    fence = String.duplicate(char, max(longest + 1, 3))
+    "#{fence}#{language}\n#{content}\n#{fence}"
+  end
+
+  @doc "Takes out what `sanitize/2` puts before the fences, from an answer that repeats them."
+  @spec restore(String.t()) :: String.t()
+  def restore(text), do: String.replace(text, ~r/\x{200B}(?=`{3,}|~{3,})/u, "")
+
   defp max_chars(opts) do
     case Keyword.get(opts, :max_chars, @default_max_chars) do
       max when is_integer(max) and max >= 0 -> max

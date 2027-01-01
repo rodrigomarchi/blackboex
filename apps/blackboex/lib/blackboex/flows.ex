@@ -6,6 +6,7 @@ defmodule Blackboex.Flows do
   """
 
   alias Blackboex.Audit
+  alias Blackboex.FlowExecutor.Check
   alias Blackboex.Flows.Flow
   alias Blackboex.Flows.FlowQueries
   alias Blackboex.Flows.Package
@@ -197,32 +198,13 @@ defmodule Blackboex.Flows do
 
   @spec activate_flow(Flow.t()) :: {:ok, Flow.t()} | {:error, String.t() | Ecto.Changeset.t()}
   def activate_flow(%Flow{} = flow) do
-    alias Blackboex.FlowExecutor.{BlackboexFlow, CodeValidator, DefinitionParser}
-
-    definition = flow.definition || %{}
-
-    with :ok <- BlackboexFlow.validate(definition),
-         {:ok, parsed} <- DefinitionParser.parse(definition),
-         :ok <- CodeValidator.validate_flow(parsed) do
-      flow |> update_flow(%{status: "active"}) |> Audit.record("flow.activated")
-    else
-      {:error, reason} when is_binary(reason) -> {:error, reason}
-      {:error, errors} when is_list(errors) -> {:error, format_validation_errors(errors)}
-      {:error, reason} -> {:error, inspect(reason)}
-    end
+    with :ok <- Check.run(flow.definition || %{}),
+         do: flow |> update_flow(%{status: "active"}) |> Audit.record("flow.activated")
   end
 
   @spec deactivate_flow(Flow.t()) :: {:ok, Flow.t()} | {:error, Ecto.Changeset.t()}
   def deactivate_flow(%Flow{} = flow) do
     flow |> update_flow(%{status: "draft"}) |> Audit.record("flow.deactivated")
-  end
-
-  defp format_validation_errors(errors) when is_list(errors) do
-    errors
-    |> Enum.map_join("; ", fn
-      {node_id, field, reason} -> "#{node_id}.#{field}: #{reason}"
-      other -> inspect(other)
-    end)
   end
 
   # ── Templates ──────────────────────────────────────────────

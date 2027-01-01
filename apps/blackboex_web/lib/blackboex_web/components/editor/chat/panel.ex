@@ -200,7 +200,7 @@ defmodule BlackboexWeb.Components.Editor.Chat.Panel do
   @spec system_step(map()) :: Phoenix.LiveView.Rendered.t()
   def system_step(assigns) do
     ~H"""
-    <div class="relative pb-3 pt-1">
+    <div class="relative pb-3 pt-1" data-role="chat-notice">
       <div class="timeline-dot-sm top-3 border-warning" />
       <.alert_banner variant="warning" class="ml-2 px-3 py-2 text-xs">
         {@content}

@@ -33,6 +33,10 @@ The AI works again on the first day of the next month, or as soon as somebody ra
 > [!NOTE]
 > Nobody knows what a call costs before it ends. The one that passes the limit still ends, so a project can spend a little more than its limit.
 
+## Calls that fail
+
+A call that fails can also have a cost, for example when the connection ends in the middle of the answer. The provider does not say how much, so it counts as $0, and the page says how many there are. For a limit that never fails, set one in the account of the provider too.
+
 ## Models without a price
 
 The price comes from the catalog of models. When the catalog does not know the model, its calls count as $0 and no limit stops them. The page says when this happens. Write the prices in **Model limits and prices**, in the [integration]({{screen:/settings/integrations}}).

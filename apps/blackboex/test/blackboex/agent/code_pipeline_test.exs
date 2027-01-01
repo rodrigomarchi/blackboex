@@ -4,10 +4,9 @@ defmodule Blackboex.Agent.CodePipelineTest do
   import Mox
 
   alias Blackboex.Agent.CodePipeline
-  alias Blackboex.Agent.Pipeline.Budget
-  alias Blackboex.Agent.Pipeline.Generation
   alias Blackboex.Agents.Adapters.Api.PipelineBridge
   alias Blackboex.Agents.Topics
+  alias Blackboex.CodeGen.Compiler
   alias Blackboex.LLM.ClientMock
   alias Blackboex.LLM.Usage
   alias Blackboex.Projects
@@ -22,8 +21,10 @@ defmodule Blackboex.Agent.CodePipelineTest do
 
   @plan Jason.encode!(%{
           files: [
-            %{path: @handler, description: "Main", role: "handler"},
-            %{path: @helpers, description: "Double a number", role: "helper"}
+            %{path: @helpers, description: "Helpers.double/1"},
+            %{path: @handler, description: "Main"},
+            %{path: "/src/request_schema.ex", description: "x"},
+            %{path: "/src/response_schema.ex", description: "result"}
           ]
         })
 
@@ -70,8 +71,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
   # Answers each step with what the test says, or with code that works. An answer is a text,
   # `{:error, reason}`, or a list with one answer for each time that the step asks.
   defp stub_llm(answers \\ %{}) do
-    stub(ClientMock, :stream_text, fn _prompt, _opts -> raise "this test does not stream" end)
-    stub(ClientMock, :generate_text, fn prompt, opts -> answer(answers, prompt, opts) end)
+    stub(ClientMock, :stream_text, fn prompt, opts -> answer(answers, prompt, opts) end)
   end
 
   defp answer(answers, prompt, opts) do
@@ -101,8 +101,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
       system =~ "Tests failed against" -> :fix_tests
       system =~ "test engineer" -> :tests
       system =~ "technical writer" -> :docs
-      system =~ "a single helper file" -> Enum.find(@paths, &(prompt =~ "to Generate: #{&1}"))
-      true -> @handler
+      true -> Enum.find(@paths, &(prompt =~ "## File to write: #{&1}\n"))
     end
   end
 
@@ -192,12 +191,16 @@ defmodule Blackboex.Agent.CodePipelineTest do
       assert List.last(events) == {:step_completed, %{step: :submitting}}
     end
 
-    test "adds the use of all the calls", ctx do
+    test "tells what each call used", ctx do
       stub_llm()
-      assert {:ok, %{usage: usage}} = run_pipeline(ctx)
+      assert {:ok, _result} = run_pipeline(ctx, on_usage: &send(self(), {:usage, &1}))
 
       # plan + 4 files + tests + docs
-      assert usage == %{input_tokens: 70, output_tokens: 140, cost_micros: 70_000}
+      for _call <- 1..7 do
+        assert_received {:usage, %{input_tokens: 10, output_tokens: 20, cost_micros: 10_000}}
+      end
+
+      refute_received {:usage, _usage}
     end
 
     test "works without anybody listening", ctx do
@@ -236,26 +239,129 @@ defmodule Blackboex.Agent.CodePipelineTest do
         assert prompt =~ ~s(slug "#{table.slug}")
         refute Keyword.has_key?(opts, :project_tables)
       end
+
+      assert_received {:asked, :tests, prompt, _opts}
+      assert prompt =~ ~s(slug "#{table.slug}")
     end
 
-    test "a plan that is not JSON becomes the default plan", ctx do
-      stub_llm(%{plan: "Sure, here is the plan"})
+    test "the model corrects a plan that cannot be read", ctx do
+      stub_llm(%{plan: ["Sure, here is the plan", @plan]})
 
       assert {:ok, %{files: files}} = run_pipeline(ctx)
       assert Enum.sort(Enum.map(files, & &1.path)) == Enum.sort(@paths)
+      assert_received {:asked, :plan, _first, _opts}
+      assert_received {:asked, :plan, second, _opts}
+      assert second =~ "Your last answer could not be used"
+      assert second =~ "not valid JSON"
+    end
+
+    test "a plan that is never good stops the run, with no code written", ctx do
+      wrong = ~s({"files": [{"path": "/test/a_test.ex"}]})
+      stub_llm(%{plan: wrong})
+
+      assert {:error, reason} = run_pipeline(ctx)
+      assert reason =~ "could not correct it"
+      assert asked(:plan) == 3
+      assert asked(@handler) == 0
     end
 
     test "docs that fail do not stop the run", ctx do
       stub_llm(%{docs: {:error, "down"}})
 
       assert {:ok, result} = run_pipeline(ctx)
-      assert result.documentation_md == ""
+      assert result.documentation_md == nil
       refute Map.has_key?(result, :partial)
     end
 
     test "an API without a project has no integration", ctx do
       ctx = put_in(ctx.api.project_id, nil)
       assert {:error, :not_configured} = run_pipeline(ctx)
+    end
+  end
+
+  # ── Files that exist ───────────────────────────────────────────
+
+  describe "an API that has code" do
+    setup do
+      %{current: source_files_with_helpers()}
+    end
+
+    defp change_api(ctx, opts \\ [], tests \\ []),
+      do: CodePipeline.run(ctx.api, "Triple a number", ctx.current, tests, opts)
+
+    @plan_helpers ~s({"files": [{"path": "/src/helpers.ex", "description": "triple"}]})
+    @triple "defmodule Helpers do\n  def double(value), do: value * 3\nend\n"
+
+    test "the model writes only the files of the plan", ctx do
+      tests = fenced(String.replace(@tests, "result: 8", "result: 12"))
+      stub_llm(%{@helpers => fenced(@triple), plan: @plan_helpers, tests: tests})
+
+      assert {:ok, result} = change_api(ctx)
+      refute Map.has_key?(result, :partial)
+      assert content(result.files, @helpers) =~ "value * 3"
+      assert asked(@handler) == 0
+
+      # The others are exactly the ones of the person
+      for path <- [@handler, "/src/request_schema.ex"],
+          do: assert(content(result.files, path) == content(ctx.current, path))
+
+      assert_received {:asked, @helpers, prompt, _opts}
+      assert prompt =~ "The file exists."
+      assert prompt =~ "These do not change: /src/handler.ex, /src/request_schema.ex"
+    end
+
+    test "only the tests can change, and the other test files stay", ctx do
+      stub_llm(%{plan: ~s({"files": []})})
+
+      tests = [
+        %{path: @test_file, content: @tests <> "# old", file_type: "test"},
+        %{
+          path: "/test/other_test.ex",
+          content: String.replace(@tests, "HandlerTest", "OtherTest"),
+          file_type: "test"
+        }
+      ]
+
+      assert {:ok, result} = change_api(ctx, [], tests)
+      assert result.files == ctx.current
+      assert Enum.map(result.test_files, & &1.path) == [@test_file, "/test/other_test.ex"]
+      assert Enum.at(result.test_files, 1) == Enum.at(tests, 1)
+
+      assert_received {:asked, :tests, prompt, _opts}
+      assert prompt =~ "## Current Tests"
+      assert prompt =~ "# old"
+    end
+
+    test "a file is never cut, and an API that is too big is refused before any call", ctx do
+      long = "# " <> String.duplicate("a", 60_000) <> "the end"
+      helpers = Enum.at(ctx.current, 2)
+      current = List.replace_at(ctx.current, 2, %{helpers | content: helpers.content <> long})
+      stub_llm(%{plan: ~s({"files": []})})
+      assert {:ok, _result} = change_api(%{ctx | current: current})
+      assert_received {:asked, :plan, prompt, _opts}
+      assert prompt =~ "the end"
+
+      big = [%{helpers | content: String.duplicate("a", 200_001)}]
+      calls = asked(:plan)
+      assert {:error, "This is too long for the AI" <> _} = change_api(%{ctx | current: big})
+      assert asked(:plan) == calls
+    end
+
+    test "the model knows the conversation", ctx do
+      stub_llm(%{plan: ~s({"files": []})})
+      change_api(ctx, history: [%{role: "user", content: "Call it Zebra"}])
+      assert_received {:asked, :plan, prompt, _opts}
+      assert prompt =~ "Call it Zebra"
+    end
+
+    test "the code that answers the calls does not change while the agent works", ctx do
+      live = [%{path: @handler, content: "def handle(_), do: %{from: :live}"}]
+      {:ok, module} = Compiler.compile_files(ctx.api, live)
+      on_exit(fn -> Compiler.unload(module) end)
+      stub_llm()
+
+      assert {:ok, _result} = run_pipeline(ctx)
+      assert module.handle(%{}) == %{from: :live}
     end
   end
 
@@ -297,6 +403,44 @@ defmodule Blackboex.Agent.CodePipelineTest do
       assert reason =~ "does not compile after 3 fixes"
       assert asked(:fix_code) == 3
       assert asked(:tests) == 0
+    end
+
+    test "the model knows that its edit was not applied", ctx do
+      wrong = edit(@helpers, "this is not there", "value * 2")
+      right = edit(@helpers, "String.to_atom(value)", "value * 2")
+      stub_llm(%{@helpers => fenced(@broken), fix_code: [wrong, right]})
+
+      assert {:ok, _result} = run_pipeline(ctx)
+      assert_received {:asked, :fix_code, _first, _opts}
+      assert_received {:asked, :fix_code, second, _opts}
+      assert second =~ "was not applied"
+      assert second =~ "this is not there"
+
+      assert Enum.any?(
+               events(),
+               &match?({:step_completed, %{step: :fixing_compilation, success: false}}, &1)
+             )
+    end
+
+    test "a file without code is asked again", ctx do
+      stub_llm(%{@helpers => ["I cannot", fenced(good_code(@helpers))]})
+      assert {:ok, _result} = run_pipeline(ctx)
+      assert asked(@helpers) == 2
+      assert :stream_reset in events()
+    end
+
+    test "the code can have a block in its docs", ctx do
+      code =
+        String.replace(
+          good_code(@helpers),
+          "  def double",
+          ~s{  @doc """\n  Doubles:\n\n  ```\n  double(2)\n  ```\n  """\n  def double}
+        )
+
+      stub_llm(%{@helpers => fenced(code)})
+      assert {:ok, result} = run_pipeline(ctx)
+      assert content(result.files, @helpers) =~ "double(2)"
+      assert asked(:fix_code) == 0
     end
   end
 
@@ -363,7 +507,8 @@ defmodule Blackboex.Agent.CodePipelineTest do
       stub_llm(%{tests: fenced(@wrong_tests), fix_tests: "I do not know"})
 
       assert {:ok, result} = run_pipeline(ctx)
-      assert %{partial: true, tests_passed: false} = result
+      assert result.partial
+      assert result.summary =~ "tests still fail after 3 fixes"
       assert result.code =~ "Helpers.double"
       assert result.test_code =~ "result: 9"
       assert result.documentation_md == "# Doubles a number"
@@ -381,6 +526,49 @@ defmodule Blackboex.Agent.CodePipelineTest do
       assert {:ok, %{partial: true} = result} = run_pipeline(ctx)
       assert content(result.files, @helpers) =~ "value * 2"
     end
+
+    test "the result has the last code that compiled, not the first", ctx do
+      stub_llm(%{
+        tests: fenced(@wrong_tests),
+        fix_tests: [edit(@helpers, "value * 2", "value * 5"), "I do not know"]
+      })
+
+      assert {:ok, %{partial: true} = result} = run_pipeline(ctx)
+      assert content(result.files, @helpers) =~ "value * 5"
+    end
+
+    test "code that uses all the memory is also fixed by the model", ctx do
+      forever = "def double(value), do: double([value | value])"
+
+      stub_llm(%{
+        @helpers => fenced("defmodule Helpers do\n  #{forever}\nend\n"),
+        fix_tests: edit(@helpers, forever, "def double(value), do: value * 2")
+      })
+
+      assert {:ok, result} = run_pipeline(ctx)
+      refute Map.has_key?(result, :partial)
+      assert_received {:asked, :fix_tests, prompt, _opts}
+      assert prompt =~ "too much memory"
+    end
+  end
+
+  describe "a run that stops in the middle" do
+    test "what compiles is ready for whoever ends the run", ctx do
+      stub_llm(%{tests: {:error, :timeout}})
+      test = self()
+
+      assert {:error, reason} = run_pipeline(ctx, on_partial: &send(test, {:partial, &1}))
+      assert reason =~ "took too long to answer"
+      assert_received {:partial, %{files: files, test_files: [], code: code}}
+      assert content(files, @handler) == code
+    end
+
+    test "code that does not compile is not", ctx do
+      stub_llm(%{@helpers => fenced(@broken), fix_code: "I do not know"})
+      test = self()
+      assert {:error, _reason} = run_pipeline(ctx, on_partial: &send(test, {:partial, &1}))
+      refute_received {:partial, _result}
+    end
   end
 
   # ── Limits and failures ────────────────────────────────────────
@@ -395,48 +583,17 @@ defmodule Blackboex.Agent.CodePipelineTest do
 
       assert {:ok, %{partial: true}} = run_pipeline(ctx, max_llm_calls: 1)
 
-      # `TestGenerator` and the docs do not count
+      # The tests and the docs do not count
       assert Enum.sum_by([:plan, :fix_code, :fix_tests | @paths], &asked/1) <= 1 + 3 * 4
     end
 
-    test "the files that are ready come as a partial result" do
-      Budget.reset_counters()
-      files = source_files_with_helpers()
-      Budget.save_partial(files)
+    test "a step without calls left says so to the person", ctx do
+      stub_llm(%{plan: "I do not know"})
 
-      assert {:ok, %{partial: true, files: ^files, code: code}} = Budget.build_partial_result()
-      assert code == good_code(@handler)
-    end
+      assert {:error, "The run reached its limit of calls" <> _} =
+               run_pipeline(ctx, max_llm_calls: 1)
 
-    test "without files there is nothing to give" do
-      Budget.reset_counters()
-      assert {:error, reason} = Budget.build_partial_result()
-      assert reason =~ "limit of LLM calls"
-    end
-
-    test "a run starts without the files of the run before" do
-      Budget.save_partial(source_files_with_helpers())
-      Budget.reset_counters()
-      assert {:error, _reason} = Budget.build_partial_result()
-    end
-
-    test "a step without calls left says so to the pipeline, and to the person", ctx do
-      Budget.reset_counters()
-      Process.put(:pipeline_max_llm_calls, 0)
-      test = self()
-
-      assert {:error, :budget_exhausted} =
-               Generation.step_generate_handler(
-                 ctx.api,
-                 "Double a number",
-                 [],
-                 {ClientMock, []},
-                 &send(test, {:event, &1}),
-                 nil
-               )
-
-      assert {:step_failed, %{step: :generating_code, error: error}} = List.last(events())
-      assert error =~ "limit of LLM calls"
+      assert asked(:plan) == 1
     end
   end
 
@@ -444,23 +601,22 @@ defmodule Blackboex.Agent.CodePipelineTest do
     test "stops the run, without showing the error of the provider", ctx do
       stub_llm(%{@handler => {:error, %{provider: :anthropic, secret: "sk-test1234567890"}}})
 
-      assert {:error, "LLM request failed. Please try again."} = run_pipeline(ctx)
+      assert {:error, reason} = run_pipeline(ctx)
+      refute reason =~ "sk-test"
+      assert {:step_failed, %{step: :generating_code, error: ^reason}} = List.last(events())
+    end
 
-      assert {:step_failed, %{step: :generating_code, error: error}} = List.last(events())
-      assert error == "LLM request failed. Please try again."
+    test "in the plan stops the run at once", ctx do
+      stub_llm(%{plan: {:error, :invalid_api_key}})
+      assert {:error, "The AI provider refused the key" <> _} = run_pipeline(ctx)
+      assert asked(@handler) == 0
     end
 
     test "in a helper stops the run", ctx do
-      stub_llm(%{@helpers => {:error, "down"}})
+      stub_llm(%{@helpers => {:error, :no_credit}})
 
-      assert {:error, "LLM request failed. Please try again."} = run_pipeline(ctx)
+      assert {:error, "The account of the AI provider has no credit"} = run_pipeline(ctx)
       assert {:step_failed, %{step: :generating_helpers}} = List.last(events())
-    end
-
-    test "in the tests stops the run", ctx do
-      stub_llm(%{tests: {:error, "down"}})
-
-      assert {:error, "Test generation failed. Please try again."} = run_pipeline(ctx)
     end
   end
 
@@ -475,33 +631,32 @@ defmodule Blackboex.Agent.CodePipelineTest do
         fix_tests: edit(@test_file, "result: 9", "result: 8")
       }
 
-      stub(ClientMock, :generate_text, fn prompt, opts -> answer(answers, prompt, opts) end)
-
       stub(ClientMock, :stream_text, fn prompt, opts ->
         {:ok, %{content: text, usage: usage}} = answer(answers, prompt, opts)
-        send(test, {:streamed, step(opts[:system], prompt)})
         {:ok, stream_response_fixture(text, usage)}
       end)
 
       assert {:ok, result} = run_pipeline(ctx, token_callback: &send(test, {:token, &1}))
       refute Map.has_key?(result, :partial)
 
-      assert_received {:token, _text}
-      for step <- [@handler, :tests, :docs], do: assert_received({:streamed, ^step})
-      refute_received {:streamed, :fix_tests}
+      shown = shown()
+      for text <- ["Helpers.double", "doubles the number", "# Doubles"], do: assert(shown =~ text)
+      refute shown =~ "SEARCH"
       assert asked(:fix_tests) == 1
     end
 
-    test "a stream that breaks clears the screen and asks again", ctx do
-      stub_llm()
+    defp shown do
+      receive do
+        {:token, text} -> text <> shown()
+      after
+        0 -> ""
+      end
+    end
+
+    test "an answer that cannot be used clears the screen", ctx do
+      stub_llm(%{@handler => ["Sorry", fenced(good_code(@handler))]})
       run_id = ctx.run.id
       Topics.subscribe(:api, ctx.api.id)
-
-      stub(ClientMock, :stream_text, fn prompt, opts ->
-        if step(opts[:system], prompt) in [:tests, :docs],
-          do: {:error, "down"},
-          else: raise("the stream broke")
-      end)
 
       run_pipeline(ctx,
         token_callback: fn _token -> :ok end,
@@ -509,7 +664,7 @@ defmodule Blackboex.Agent.CodePipelineTest do
       )
 
       assert_received {:stream_reset, %{run_id: ^run_id}}
-      assert asked(@handler) == 1
+      assert asked(@handler) == 2
     end
   end
 
@@ -523,40 +678,5 @@ defmodule Blackboex.Agent.CodePipelineTest do
 
     users = Usage |> Repo.all() |> Enum.map(& &1.user_id) |> Enum.uniq()
     assert users == [other.user_id]
-  end
-
-  # ── The edits ──────────────────────────────────────────────────
-
-  describe "apply_path_annotated_edits/2" do
-    test "changes only the files that the answer names" do
-      files = source_files_with_helpers()
-      answer = edit(@helpers, "value * 2", "value + value")
-
-      edited = Generation.apply_path_annotated_edits(files, answer)
-
-      assert content(edited, @helpers) =~ "value + value"
-      assert content(edited, @handler) == content(files, @handler)
-    end
-
-    test "an answer without edits changes nothing" do
-      files = source_files_with_helpers()
-      assert Generation.apply_path_annotated_edits(files, "I do not know") == files
-    end
-
-    test "uses the replacement as the whole file when the search misses and it parses" do
-      files = [
-        %{
-          path: "/src/response_schema.ex",
-          content: ~s|defmodule Response do\n  @doc """unterminated\nend|,
-          file_type: "source"
-        }
-      ]
-
-      answer = edit("/src/response_schema.ex", "defmodule Missing do", @response)
-
-      assert [%{content: patched}] = Generation.apply_path_annotated_edits(files, answer)
-      assert patched =~ "field :result"
-      refute patched =~ "unterminated"
-    end
   end
 end

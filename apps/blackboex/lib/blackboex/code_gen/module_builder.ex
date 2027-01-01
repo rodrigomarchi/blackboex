@@ -7,52 +7,15 @@ defmodule Blackboex.CodeGen.ModuleBuilder do
   """
 
   alias Blackboex.CodeGen.HandlerRuntime
+  alias Blackboex.CodeGen.SourceFiles
 
-  @spec build_module(String.t(), String.t(), atom()) :: {:ok, String.t()}
-  def build_module(module_name, handler_code, template_type) do
-    code = build_template(module_name, handler_code, template_type)
-    {:ok, HandlerRuntime.with_import(code)}
-  end
-
-  @doc """
-  Builds a Plug module with namespaced helper modules and auto-generated aliases.
-
-  Helper modules are prepended before the main module. Aliases for each helper
-  are injected into the handler module so user code can reference them by short name.
-  """
-  @spec build_module_with_helpers(String.t(), String.t(), atom(), [String.t()], [String.t()]) ::
-          {:ok, String.t()}
-  def build_module_with_helpers(
-        module_name,
-        handler_code,
-        template_type,
-        namespaced_helpers,
-        helper_module_names
-      ) do
-    alias_block =
-      helper_module_names
-      |> Enum.map_join("\n", fn name -> "  alias #{module_name}.#{name}" end)
-
-    handler_with_aliases =
-      if alias_block == "" do
-        handler_code
-      else
-        alias_block <> "\n\n" <> handler_code
-      end
-
-    main_module = build_template(module_name, handler_with_aliases, template_type)
-
-    helpers_code = Enum.join(namespaced_helpers, "\n\n")
-
-    full_code =
-      if helpers_code == "" do
-        main_module
-      else
-        helpers_code <> "\n\n" <> main_module
-      end
-
-    {:ok, HandlerRuntime.with_import(full_code)}
-  end
+  @doc "The whole code of an API, from what `SourceFiles.build/2` returns."
+  @spec build_module(String.t(), SourceFiles.built(), atom()) :: String.t()
+  def build_module(module_name, %{before: before, body: body}, template_type),
+    do:
+      HandlerRuntime.with_import(
+        before <> "\n\n" <> build_template(module_name, body, template_type)
+      )
 
   defp build_template(module_name, handler_code, :computation) do
     """

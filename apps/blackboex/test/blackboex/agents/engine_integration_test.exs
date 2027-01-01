@@ -55,20 +55,21 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
       do: %{run_type: :generate, input: %{"code_before" => ""}}
 
     @impl true
-    def run_pipeline(run, token_sink, _opts) do
+    def run_pipeline(run, token_sink, opts) do
+      opts[:on_usage].(%{input_tokens: 1, output_tokens: 2, cost_micros: 3})
       token_sink.("hello ")
       token_sink.("world")
 
       send(test_pid(), {:pipeline_reached, run.id, self()})
+      send(test_pid(), {:pipeline_opts, opts})
 
       receive do
-        :release -> :ok
+        :release -> {:ok, %{code: "IO.puts(:ok)", summary: "done"}}
+        {:release, result} -> result
+        :crash -> raise "a bug with a secret"
       after
-        5_000 -> :ok
+        5_000 -> {:error, "nobody released the pipeline"}
       end
-
-      {:ok,
-       %{code: "IO.puts(:ok)", summary: "done", input_tokens: 1, output_tokens: 2, cost_micros: 3}}
     end
 
     @impl true
@@ -95,10 +96,7 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
          title: "Stub Plan",
          markdown: "# Stub Plan\n\n- [ ] step one\n",
          summary: "drafted",
-         steps: [%{title: "step one", acceptance_criteria: ["does the thing"]}],
-         input_tokens: 4,
-         output_tokens: 5,
-         cost_micros: 6
+         steps: [%{title: "step one", acceptance_criteria: ["does the thing"]}]
        }}
     end
 
@@ -231,6 +229,14 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
 
   test "approve_and_execute approves a leaf plan and enqueues the execute run carrying it",
        %{playground: pg, scope: scope, user: user} do
+    test = self()
+    Mox.set_mox_global()
+
+    Mox.stub(LLM.ClientMock, :stream_text, fn prompt, _opts ->
+      send(test, {:prompt, prompt})
+      {:error, :timeout}
+    end)
+
     plan = plan_fixture(%{subject: %{type: :playground, id: pg.id, project_id: pg.project_id}})
 
     assert {:ok, approved, _job} = Engine.approve_and_execute(plan, scope, user)
@@ -240,6 +246,11 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
     assert job.args["run_type"] in ["generate", "edit"]
     assert job.args["input"]["approved_plan_id"] == plan.id
     assert job.args["subject_id"] == pg.id
+
+    # The model reads the plan, and not only its title
+    assert %{success: 1} = Oban.drain_queue(queue: :agents)
+    assert_receive {:prompt, prompt}, 2_000
+    assert prompt =~ plan.markdown_body
   end
 
   test "approve_and_execute is atomic — a conflicting enqueue rolls back the approval",
@@ -286,7 +297,7 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
       %{id: dead_id} = dead = agent_run_fixture(%{subject_type: :playground, playground: pg})
       {:ok, _} = AgentConversations.mark_run_running(dead)
       live = agent_run_fixture(%{subject_type: :playground})
-      long_ago = DateTime.add(DateTime.utc_now(), -11, :minute)
+      long_ago = DateTime.add(DateTime.utc_now(), -31, :minute)
       Repo.update_all(where(AgentRun, id: ^dead_id), set: [updated_at: long_ago])
 
       assert :ok = perform_job(KickoffWorker, %{})
@@ -310,6 +321,45 @@ defmodule Blackboex.Agents.EngineIntegrationTest do
 
       {:ok, _} = Engine.cancel(run)
       assert {:ok, _job} = Engine.start(StubAdapter, pg, scope, "another thing")
+    end
+
+    test "code that was ready survives what stops the run", %{playground: pg, scope: scope} do
+      for stop <- [
+            &send(&1, {:release, {:error, "The provider is gone"}}),
+            &send(&1, :crash),
+            fn _task ->
+              [{session, _value}] = Registry.lookup(SessionRegistry, Process.get(:run_id))
+              send(session, :task_timeout)
+            end
+          ] do
+        {%{id: run_id}, task_pid} = start_blocked_run(pg, scope)
+        Process.put(:run_id, run_id)
+        assert_receive {:pipeline_opts, opts}
+        opts[:on_partial].(%{code: "IO.puts(:half)"})
+        stop.(task_pid)
+
+        assert_receive {:agent_run_completed, %{run_id: ^run_id, result: result}}, 2_000
+        assert %{code: "IO.puts(:half)", partial: true, summary: "Partial result" <> _} = result
+        refute result.summary =~ "secret"
+
+        run = AgentConversations.get_run!(run_id)
+        assert {run.status, run.cost_micros} == {:completed, 3}
+      end
+    end
+
+    test "a run that was cancelled gives nothing", %{playground: pg, scope: scope} do
+      {%{id: run_id} = run, _task_pid} = start_blocked_run(pg, scope)
+      assert_receive {:pipeline_opts, opts}
+      opts[:on_partial].(%{code: "IO.puts(:half)"})
+      {:ok, _} = Engine.cancel(run)
+      refute_receive {:agent_run_completed, %{run_id: ^run_id}}, 100
+    end
+
+    test "a run that failed also says what it cost", %{playground: pg, scope: scope} do
+      {%{id: run_id}, task_pid} = start_blocked_run(pg, scope)
+      send(task_pid, {:release, {:error, "No"}})
+      assert_receive {:agent_run_failed, %{run_id: ^run_id, reason: "No"}}, 2_000
+      assert %{cost_micros: 3, input_tokens: 1} = AgentConversations.get_run!(run_id)
     end
 
     test "a request that waits is the only one, for any time and in any clock",

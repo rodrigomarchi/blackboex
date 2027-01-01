@@ -20,7 +20,7 @@ defmodule Blackboex.Agents.UserPromptTest do
           %{role: "assistant", content: "Done"},
           %{role: "system", content: "not a turn"}
         ],
-        current: UserPrompt.current("content", "~~~", "markdown", "# Title")
+        current: UserPrompt.current("content", "~", "markdown", "# Title")
       )
 
     assert [history, rest] = String.split(prompt, "Current content:\n~~~markdown\n# Title\n~~~\n")

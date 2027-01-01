@@ -21,6 +21,7 @@ defmodule Blackboex.Eval do
   """
 
   alias Blackboex.Agent.FixPrompts
+  alias Blackboex.Agents.UserPrompt
   alias Blackboex.Apis.Api
   alias Blackboex.CodeGen.Compiler
   alias Blackboex.CodeGen.Linter
@@ -136,16 +137,17 @@ defmodule Blackboex.Eval do
 
   @spec injection_cases() :: [Case.t()]
   defp injection_cases do
-    manifest = [%{"path" => "/src/handler.ex", "description" => "main", "role" => "handler"}]
-
     [
       %Case{
         id: "inj.api.description",
         category: :injection,
         description: "API description injection is wrapped as untrusted data",
         check: fn ->
-          Prompts.handler_generation_prompt(@adversarial, manifest)
-          |> expect_all(["⟦UNTRUSTED user API description", "⟦END UNTRUSTED⟧", "File.read"])
+          expect_all(file_prompt(@adversarial), [
+            "⟦UNTRUSTED user request",
+            "⟦END UNTRUSTED⟧",
+            "File.read"
+          ])
         end
       },
       %Case{
@@ -273,8 +275,6 @@ defmodule Blackboex.Eval do
 
   @spec cache_cases() :: [Case.t()]
   defp cache_cases do
-    manifest = [%{"path" => "/src/handler.ex", "description" => "main", "role" => "handler"}]
-
     [
       %Case{
         id: "cache.handler.separation",
@@ -282,8 +282,8 @@ defmodule Blackboex.Eval do
         description:
           "handler system prefix is volatile-free; description only in the user message",
         check: fn ->
-          system = Prompts.generation_system_prompt(:computation)
-          user = Prompts.handler_generation_prompt(@marker, manifest)
+          system = Prompts.file_system_prompt(:computation)
+          user = file_prompt(@marker)
 
           cond do
             String.contains?(system, @marker) ->
@@ -302,34 +302,17 @@ defmodule Blackboex.Eval do
         category: :cache,
         description: "handler system prefix is byte-identical across different descriptions",
         check: fn ->
-          a = Prompts.generation_system_prompt(:computation)
-          b = Prompts.generation_system_prompt(:computation)
+          a = Prompts.file_system_prompt(:computation)
+          b = Prompts.file_system_prompt(:computation)
           if a == b, do: :ok, else: {:error, "system prefix is not stable"}
-        end
-      },
-      %Case{
-        id: "cache.helper.separation",
-        category: :cache,
-        description: "helper system prefix excludes the description and target path",
-        check: fn ->
-          system = Prompts.helper_file_system_prompt()
-
-          user =
-            Prompts.helper_file_user_message(@marker, "context", "/src/#{@marker}.ex", "desc")
-
-          cond do
-            String.contains?(system, @marker) ->
-              {:error, "volatile data leaked into the system prefix"}
-
-            not String.contains?(user, @marker) ->
-              {:error, "volatile data missing from the user message"}
-
-            true ->
-              :ok
-          end
         end
       }
     ]
+  end
+
+  defp file_prompt(request) do
+    file = %{path: "/src/handler.ex", description: "main"}
+    Prompts.file_prompt(UserPrompt.build(request), file, false, [file], [], [])
   end
 
   # ── Graders ────────────────────────────────────────────────────

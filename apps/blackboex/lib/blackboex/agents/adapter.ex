@@ -44,6 +44,13 @@ defmodule Blackboex.Agents.Adapter do
   @callback load_subject(run()) :: subject() | nil
   @callback build_run_args(subject(), message :: String.t(), opts :: keyword()) ::
               %{run_type: atom(), input: map()}
+  # `opts` has:
+  #   * `:request` - what the model must do. Use it, and not the `trigger_message` of the run: it
+  #     also has the plan that a person approved
+  #   * `:history` - the turns before this one, oldest first
+  #   * `:on_usage` - give it to every call to the model, or its cost is not in the run
+  #   * `:on_partial` - takes a result that is already good, for when the run stops before its end
+  # An error is a sentence for the person, or a failure of `Blackboex.LLM`.
   @callback run_pipeline(run(), token_sink(), opts :: keyword()) ::
               {:ok, result()} | {:error, term()}
   @callback apply_result(run(), result()) :: {:ok, term()} | {:error, term()}
@@ -70,8 +77,8 @@ defmodule Blackboex.Agents.Adapter do
   # `run_pipeline/3`, then persists the returned plan as a polymorphic
   # `Blackboex.Plans.Plan` (subject = this run's subject) — the adapter never
   # touches the artifact during planning. On approval the runtime enqueues a
-  # normal execute run carrying `input["approved_plan_id"]`; `run_pipeline/3`
-  # consumes it as guidance.
+  # normal execute run carrying `input["approved_plan_id"]`, and `opts[:request]`
+  # has the text of the plan.
   @callback supports_planning?() :: boolean()
   @callback plan_pipeline(run(), token_sink(), opts :: keyword()) ::
               {:ok, plan_result()} | {:error, term()}

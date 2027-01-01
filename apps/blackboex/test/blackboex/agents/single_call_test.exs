@@ -12,7 +12,7 @@ defmodule Blackboex.Agents.SingleCallTest do
 
   setup :create_user_and_org
 
-  defp run(ctx, opts \\ []) do
+  defp run(ctx, opts \\ [], check \\ &{:ok, %{text: &1}}) do
     owner = [
       project_id: ctx.project.id,
       organization_id: ctx.org.id,
@@ -21,16 +21,29 @@ defmodule Blackboex.Agents.SingleCallTest do
       model: "stub:model"
     ]
 
-    SingleCall.run("test", "system", "prompt", [client: ClientMock] ++ owner ++ opts)
+    SingleCall.run("test", "system", "prompt", [client: ClientMock] ++ owner ++ opts, check)
   end
 
-  test "without a token callback, waits for the whole answer", ctx do
-    expect(ClientMock, :generate_text, fn "prompt", opts ->
+  defp answers(answers) do
+    for answer <- answers do
+      expect(ClientMock, :stream_text, fn prompt, _opts ->
+        send(self(), {:prompt, prompt})
+        {:ok, %{@answer | content: answer}}
+      end)
+    end
+  end
+
+  defp wants_good("good"), do: {:ok, %{text: "good"}}
+  defp wants_good(_other), do: {:error, "it is not good"}
+
+  test "gives what the check reads, and tells what the call used", ctx do
+    expect(ClientMock, :stream_text, fn "prompt", opts ->
       assert opts[:system] == "system"
       {:ok, @answer}
     end)
 
-    assert {:ok, "answer", %{input_tokens: 3, output_tokens: 5}} = run(ctx)
+    assert {:ok, %{text: "answer"}} = run(ctx, on_usage: &send(self(), {:usage, &1}))
+    assert_received {:usage, %{input_tokens: 3, output_tokens: 5}}
   end
 
   test "sends each token to the callback", ctx do
@@ -45,20 +58,35 @@ defmodule Blackboex.Agents.SingleCallTest do
       :ok
     end
 
-    assert {:ok, "one two", _usage} = run(ctx, token_callback: callback)
+    assert {:ok, %{text: "one two"}} = run(ctx, token_callback: callback)
     assert_received {:token, _token}
   end
 
-  test "asks again without streaming when the stream raises", ctx do
-    expect(ClientMock, :stream_text, fn _prompt, _opts -> raise "connection lost" end)
-    expect(ClientMock, :generate_text, fn "prompt", _opts -> {:ok, @answer} end)
+  test "the model hears what is wrong, and corrects it", ctx do
+    answers(["bad", "good"])
+    assert {:ok, %{text: "good"}} = run(ctx, [], &wants_good/1)
+    assert_received {:prompt, "prompt"}
+    assert_received {:prompt, correction}
 
-    assert {:ok, "answer", _usage} = run(ctx, token_callback: fn _token -> :ok end)
+    assert [[%{text: "prompt"}], [%{text: "bad"}], [%{text: problem}]] =
+             Enum.map(correction, & &1.content)
+
+    assert problem =~ "it is not good"
   end
 
-  test "returns the error of the provider", ctx do
-    expect(ClientMock, :generate_text, fn _prompt, _opts -> {:error, :timeout} end)
+  test "after two corrections the person hears the problem", ctx do
+    answers(["bad", "bad", "bad"])
+    assert {:error, error} = run(ctx, [], &wants_good/1)
+    assert error =~ "could not correct it: it is not good"
+  end
 
-    assert {:error, _reason} = run(ctx)
+  test "an answer that is good to show is not lost when the model cannot correct it", ctx do
+    answers(["bad", "bad", "last"])
+    assert {:ok, %{text: "last"}} = run(ctx, [], &{:error, "almost", %{text: &1}})
+  end
+
+  test "a failure of the provider is a sentence, and is not a reason to correct", ctx do
+    expect(ClientMock, :stream_text, fn _prompt, _opts -> {:error, :timeout} end)
+    assert {:error, "The AI provider took too long to answer"} = run(ctx)
   end
 end

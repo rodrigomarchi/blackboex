@@ -1,144 +1,99 @@
 defmodule Blackboex.Testing.TestGenerator do
   @moduledoc """
-  Generates ExUnit test code for an API using the LLM.
-  Includes retry loop: if generated code doesn't compile, errors
-  are sent back to the LLM for correction (up to 3 retries).
+  Writes the ExUnit tests of an API with the model of the project.
+
+  The tests must compile and run together with the code. When they do not, the model hears why and
+  corrects them. Tests that run and fail are good here: whoever asked decides what to do.
   """
 
   require Logger
 
   alias Blackboex.Apis.Api
   alias Blackboex.CodeGen.UserCode
-  alias Blackboex.Docs.OpenApiGenerator
   alias Blackboex.LLM
-  alias Blackboex.LLM.SpendingLimitError
-  alias Blackboex.Testing.{TestPrompts, TestRunner}
+  alias Blackboex.LLM.Block
+  alias Blackboex.Testing.TestPrompts
+  alias Blackboex.Testing.TestRunner
 
-  @max_retries 3
+  @corrections 3
   @validation_timeout 5_000
+  @own_options [:source_files, :current_tests, :project_tables]
 
-  @doc "Generate tests for raw source code with a template type string."
-  @spec generate_tests_for_code(String.t(), String.t(), keyword()) ::
-          {:ok, %{code: String.t(), usage: map()}}
-          | {:error,
-             :generation_failed | :compile_error | :no_code_found | SpendingLimitError.t()}
-  def generate_tests_for_code(source_code, template_type, opts \\ [])
-      when is_binary(source_code) and is_binary(template_type) do
-    api = %Api{
-      id: Ecto.UUID.generate(),
-      project_id: Keyword.get(opts, :project_id),
-      name: "GeneratedAPI",
-      slug: "generated-api",
-      description: "Auto-generated API for test generation",
-      template_type: template_type,
-      method: "POST",
-      requires_auth: false,
-      organization_id: Keyword.get(opts, :organization_id),
-      user_id: Keyword.get(opts, :user_id)
-    }
+  @doc """
+  The code of the tests, or a sentence about why there is none.
 
-    generate_tests(api, Keyword.put(opts, :source_code, source_code))
+  Options: `:source_files` of the API, `:current_tests` as text, and `:project_tables` with the
+  tables that the code can use. The others go to `LLM.stream_text/2` as they are, such as the ones
+  of the integration.
+  """
+  @spec generate(Api.t(), keyword()) :: {:ok, String.t()} | {:error, String.t()}
+  def generate(%Api{} = api, opts \\ []) do
+    {own, llm_opts} = Keyword.split(opts, @own_options)
+    files = own[:source_files] || []
+    source_code = if files != [], do: Enum.map_join(files, "\n\n", & &1.content)
+    prompt = TestPrompts.build_generation_prompt(api, source_code, own[:current_tests])
+
+    llm_opts =
+      [project_id: api.project_id, organization_id: api.organization_id, user_id: api.user_id]
+      |> Keyword.merge(llm_opts)
+      |> Keyword.merge(system: TestPrompts.system_prompt(), operation: "test_generator")
+
+    first = (own[:project_tables] || "") <> prompt
+    ask(first, first, files, llm_opts, @corrections)
   end
 
-  @doc "Generate tests for an API struct using the LLM."
-  @spec generate_tests(Api.t(), keyword()) ::
-          {:ok, %{code: String.t(), usage: map()}}
-          | {:error,
-             :generation_failed
-             | :compile_error
-             | :no_code_found
-             | :not_configured
-             | SpendingLimitError.t()}
-  def generate_tests(%Api{} = api, opts \\ []) do
-    openapi_spec = OpenApiGenerator.generate(api, opts)
-    source_code = Keyword.get(opts, :source_code)
-    prompt = TestPrompts.build_generation_prompt(api, openapi_spec, source_code)
-    system = TestPrompts.system_prompt()
-    operation_opts = operation_opts(api, opts, system)
+  defp ask(prompt, first, files, llm_opts, corrections) do
+    with {:ok, %{content: answer}} <- LLM.stream_text(prompt, llm_opts) do
+      case read(answer, files) do
+        {:ok, code} ->
+          {:ok, code}
 
-    with {:ok, response, usage} <- call_llm_and_normalize(prompt, opts, operation_opts),
-         {:ok, code} <- TestPrompts.parse_response(response) do
-      validate_with_retry(code, source_code, system, opts, operation_opts, 0, usage)
+        {:error, code, problem} when corrections > 0 ->
+          Logger.info("The tests need a correction: #{problem}")
+          again = TestPrompts.build_retry_prompt(first, code, problem)
+          ask(again, first, files, llm_opts, corrections - 1)
+
+        {:error, _code, problem} ->
+          {:error, "The AI did not write tests that run: #{problem}"}
+      end
+    else
+      {:error, reason} -> {:error, LLM.error_message(reason)}
     end
   end
 
-  defp call_llm_and_normalize(prompt, opts, operation_opts) do
-    case call_llm(prompt, opts, operation_opts) do
-      {:ok, response, usage} -> {:ok, response, usage}
-      {:error, reason} -> {:error, failure(reason)}
+  defp read(answer, files) do
+    case Block.code(answer) do
+      {:ok, code} ->
+        with {:error, problem} <- validate(code, files), do: {:error, code, problem}
+
+      {:error, :no_block} ->
+        {:error, nil, "There is no ```elixir block with the tests."}
+
+      {:error, :open_block} ->
+        {:error, nil, "The ```elixir block does not end."}
     end
   end
 
-  defp validate_with_retry(_code, _source_code, _system, _opts, _operation_opts, attempt, _usage)
-       when attempt >= @max_retries do
-    Logger.debug("Test generation failed after #{@max_retries} retry attempts")
-    {:error, :compile_error}
+  defp validate(code, []), do: with({:ok, _ast} <- UserCode.parse(code), do: {:ok, code})
+
+  defp validate(code, files) do
+    source_code = Enum.map_join(files, "\n\n", & &1.content)
+
+    with {:ok, test_ast} <- UserCode.parse(code),
+         :ok <- validate_handler_call_boundaries(test_ast, source_code),
+         :ok <- validate_run(code, files),
+         do: {:ok, code}
   end
 
-  defp validate_with_retry(code, source_code, system, opts, operation_opts, attempt, usage) do
-    case validate_generated_test_code(code, source_code) do
-      :ok ->
-        {:ok, %{code: code, usage: usage}}
+  # Tests that take too long are a problem of the code or of the tests, and a fix can find which
+  defp validate_run(code, files) do
+    tests = [%{path: "/test/handler_test.ex", content: code}]
 
-      {:error, error_msg} ->
-        Logger.info(
-          "Test code compile error (attempt #{attempt + 1}/#{@max_retries}): #{error_msg}"
-        )
-
-        retry_prompt = TestPrompts.build_retry_prompt(code, error_msg)
-        retry_from_llm(retry_prompt, system, opts, operation_opts, attempt, usage)
+    case TestRunner.run_files(tests, files, timeout: @validation_timeout) do
+      {:error, :compile_error, message} -> {:error, message}
+      _they_run -> :ok
     end
   end
-
-  # A person can do something about a limit, so its message goes up
-  defp failure(%SpendingLimitError{} = error), do: error
-  defp failure(_reason), do: :generation_failed
-
-  defp retry_from_llm(retry_prompt, system, opts, operation_opts, attempt, prev_usage) do
-    case call_llm(retry_prompt, opts, operation_opts) do
-      {:ok, response, usage} ->
-        merged = merge_usage(prev_usage, usage)
-        handle_retry_response(response, system, opts, operation_opts, attempt, merged)
-
-      {:error, reason} ->
-        {:error, failure(reason)}
-    end
-  end
-
-  defp handle_retry_response(response, system, opts, operation_opts, attempt, usage) do
-    case TestPrompts.parse_response(response) do
-      {:ok, fixed_code} ->
-        source_code = Keyword.get(opts, :source_code)
-
-        validate_with_retry(
-          fixed_code,
-          source_code,
-          system,
-          opts,
-          operation_opts,
-          attempt + 1,
-          usage
-        )
-
-      {:error, :no_code_found} ->
-        {:error, :compile_error}
-    end
-  end
-
-  defp validate_generated_test_code(code, source_code) do
-    with {:ok, test_ast} <- validate_syntax(code),
-         :ok <- validate_handler_call_boundaries(test_ast, source_code) do
-      validate_runner_compilation(code, source_code)
-    end
-  end
-
-  defp validate_syntax(code) do
-    UserCode.parse(code)
-  end
-
-  defp validate_handler_call_boundaries(_test_ast, source_code)
-       when source_code in [nil, ""],
-       do: :ok
 
   defp validate_handler_call_boundaries(test_ast, source_code) do
     %{public: public_functions, private: private_functions} = handler_function_index(source_code)
@@ -212,81 +167,5 @@ defmodule Blackboex.Testing.TestGenerator do
       end)
 
     calls
-  end
-
-  defp validate_runner_compilation(_code, source_code)
-       when source_code in [nil, ""],
-       do: :ok
-
-  defp validate_runner_compilation(code, source_code) do
-    case TestRunner.run(code, handler_code: source_code, timeout: @validation_timeout) do
-      {:ok, _results} -> :ok
-      {:error, :compile_error, message} -> {:error, message}
-      {:error, :timeout} -> {:error, "Generated tests timed out during validation"}
-      {:error, :memory_exceeded} -> {:error, "Generated tests exceeded memory during validation"}
-    end
-  end
-
-  defp call_llm(prompt, opts, operation_opts) do
-    token_callback = Keyword.get(opts, :token_callback)
-
-    if token_callback do
-      call_llm_streaming(prompt, token_callback, operation_opts)
-    else
-      case LLM.generate_text(prompt, operation_opts) do
-        {:ok, %{content: content} = response} ->
-          {:ok, content, usage_from_operation(response)}
-
-        {:error, reason} ->
-          {:error, reason}
-      end
-    end
-  end
-
-  defp call_llm_streaming(prompt, token_callback, operation_opts) do
-    operation_opts = Keyword.put(operation_opts, :token_callback, token_callback)
-
-    case LLM.stream_text(prompt, operation_opts) do
-      {:ok, %{content: content} = response} ->
-        {:ok, content, usage_from_operation(response)}
-
-      {:error, reason} ->
-        {:error, reason}
-    end
-  end
-
-  defp merge_usage(prev, new) do
-    %{
-      input_tokens: Map.get(prev, :input_tokens, 0) + Map.get(new, :input_tokens, 0),
-      output_tokens: Map.get(prev, :output_tokens, 0) + Map.get(new, :output_tokens, 0),
-      cost_micros: Map.get(prev, :cost_micros, 0) + Map.get(new, :cost_micros, 0)
-    }
-  end
-
-  defp operation_opts(%Api{} = api, opts, system) do
-    opts
-    |> Keyword.take([
-      :api_key,
-      :base_url,
-      :client,
-      :model,
-      :organization_id,
-      :project_id,
-      :provider,
-      :provider_options,
-      :user_id
-    ])
-    |> Keyword.put_new(:project_id, api.project_id)
-    |> Keyword.put_new(:organization_id, api.organization_id)
-    |> Keyword.put_new(:user_id, api.user_id)
-    |> Keyword.merge(system: system, operation: "test_generator")
-  end
-
-  defp usage_from_operation(response) do
-    %{
-      input_tokens: response.input_tokens,
-      output_tokens: response.output_tokens,
-      cost_micros: response.cost_micros
-    }
   end
 end

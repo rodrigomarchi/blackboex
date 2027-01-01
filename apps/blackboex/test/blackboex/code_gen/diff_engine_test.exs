@@ -283,4 +283,30 @@ defmodule Blackboex.CodeGen.DiffEngineTest do
       end
     end
   end
+
+  describe "apply_search_replace/2 never changes the wrong place" do
+    test "a search without text is refused" do
+      assert {:error, :search_not_found, "  "} =
+               DiffEngine.apply_search_replace("a\n  b", [%{search: "  ", replace: "x"}])
+    end
+
+    test "the spaces at the end of the lines do not matter, but whole lines do" do
+      code = "def a do  \n  1\nend\ndef b, do: 2"
+
+      assert {:ok, "def a, do: 3\ndef b, do: 2"} =
+               DiffEngine.apply_search_replace(code, [
+                 %{search: "def a do\n  1\nend", replace: "def a, do: 3"}
+               ])
+
+      assert {:error, :search_not_found, _search} =
+               DiffEngine.apply_search_replace(code, [%{search: "ef a do\n  1", replace: ""}])
+    end
+
+    test "the replacement is text, and not a pattern" do
+      assert {:ok, ~S(x = "\\0 #{y}")} =
+               DiffEngine.apply_search_replace("x = 1", [
+                 %{search: "1", replace: ~S("\\0 #{y}")}
+               ])
+    end
+  end
 end

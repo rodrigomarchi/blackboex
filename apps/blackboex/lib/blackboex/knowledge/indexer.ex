@@ -15,7 +15,7 @@ defmodule Blackboex.Knowledge.Indexer do
   alias Blackboex.Knowledge.Reader
   alias Blackboex.Knowledge.Search
   alias Blackboex.Knowledge.Splitter
-  alias Blackboex.LLM.SpendingLimitError
+  alias Blackboex.LLM
   alias Blackboex.Repo
 
   # Pieces in one call to the provider
@@ -149,19 +149,12 @@ defmodule Blackboex.Knowledge.Indexer do
     end
   end
 
-  defp reason(%SpendingLimitError{message: message}), do: message
-  defp reason(:not_configured), do: "The integration of this collection no longer exists."
+  defp reason(:not_configured), do: "The integration of this collection no longer exists"
 
-  defp reason(reason) when reason in [:invalid_api_key, :missing_api_key],
-    do: "The AI provider refused the key of the integration."
+  defp reason({:provider_refused, status, _detail}),
+    do: "The AI provider refused the request: HTTP #{status}. Check the model of this collection"
 
-  defp reason(:rate_limited), do: "The AI provider received too many requests."
-
-  defp reason(%{status: status}) when is_integer(status) and status in 400..499,
-    do:
-      "The AI provider refused the request (HTTP #{status}). Check the model of this collection."
-
-  defp reason(_other), do: "The AI provider is not available."
+  defp reason(reason), do: LLM.error_message(reason)
 
   # ── Status ───────────────────────────────────────────────────
 

@@ -1,37 +1,40 @@
 defmodule Blackboex.Agents.SingleCall do
   @moduledoc """
-  The one LLM call of the flow, page and playground agents. It streams when there is a token
-  callback, and tries again without streaming when the stream breaks.
+  The call to the model of the flow, page and playground agents.
+
+  The answer goes to a check of the agent. When the check refuses it, the model hears why and
+  answers again, at most twice.
   """
 
   require Logger
 
   alias Blackboex.Agents.StreamManager
   alias Blackboex.LLM
-  alias Blackboex.LLM.SpendingLimitError
-  alias Blackboex.LogSanitizer
+  alias Blackboex.LLM.PromptFragments
+  alias Blackboex.LLM.PromptSanitizer
+  alias ReqLLM.Context
+
+  @corrections 2
+  @max_problem_chars 5_000
 
   @llm_opts [
     :api_key,
     :base_url,
     :client,
     :model,
+    :on_usage,
     :organization_id,
     :project_id,
     :provider,
     :provider_options,
+    :token_callback,
     :user_id
   ]
-
-  @type usage :: %{
-          input_tokens: non_neg_integer(),
-          output_tokens: non_neg_integer(),
-          cost_micros: non_neg_integer()
-        }
 
   @type opts :: [
           run_id: String.t() | nil,
           token_callback: (String.t() -> :ok) | nil,
+          on_usage: (map() -> term()) | nil,
           client: module() | nil,
           history: [%{role: String.t(), content: String.t()}] | nil,
           project_id: Ecto.UUID.t() | nil,
@@ -40,44 +43,67 @@ defmodule Blackboex.Agents.SingleCall do
           api_key: String.t() | nil
         ]
 
+  @typedoc """
+  Reads the answer. The problem is a sentence for the model and for the person. With a result, the
+  answer is still good to show when the model cannot correct it.
+  """
+  @type check ::
+          (String.t() -> {:ok, map()} | {:error, String.t()} | {:error, String.t(), map()})
+
   @doc "Calls the model. `operation` identifies the agent in the usage records."
-  @spec run(String.t(), String.t(), String.t(), opts()) ::
-          {:ok, String.t(), usage()} | {:error, term()}
-  def run(operation, system, prompt, opts) do
+  @spec run(String.t(), String.t(), String.t(), opts(), check()) ::
+          {:ok, map()} | {:error, String.t()}
+  def run(operation, system, prompt, opts, check) do
     llm_opts =
       opts |> Keyword.take(@llm_opts) |> Keyword.merge(system: system, operation: operation)
 
-    with {:ok, result} <- call(prompt, llm_opts, opts[:token_callback]) do
-      if run_id = opts[:run_id], do: StreamManager.flush_remaining(run_id)
+    ask(prompt, llm_opts, opts, check, @corrections)
+  end
 
-      usage =
-        Map.new([:input_tokens, :output_tokens, :cost_micros], &{&1, Map.get(result, &1) || 0})
+  defp ask(prompt, llm_opts, opts, check, corrections) do
+    case LLM.stream_text(prompt, llm_opts) do
+      {:ok, answer} ->
+        on_screen(opts[:run_id], &StreamManager.flush_remaining/1)
 
-      {:ok, result.content, usage}
+        with {:correct, problem} <- read(check.(answer.content), corrections) do
+          Logger.info("#{llm_opts[:operation]} asks for a correction: #{problem}")
+          on_screen(opts[:run_id], &StreamManager.reset/1)
+          ask(correction(prompt, answer, problem), llm_opts, opts, check, corrections - 1)
+        end
+
+      {:error, reason} ->
+        {:error, LLM.error_message(reason)}
     end
   end
 
-  @doc "What a person can read about a failure. The details go to the log."
-  @spec public_error(String.t(), term()) :: :not_configured | String.t()
-  def public_error(_operation, :not_configured), do: :not_configured
-  def public_error(_operation, %SpendingLimitError{message: message}), do: message
-  def public_error(_operation, reason) when is_binary(reason), do: reason
+  defp on_screen(nil, _change), do: :ok
+  defp on_screen(run_id, change), do: change.(run_id)
 
-  def public_error(operation, reason) do
-    Logger.warning("#{operation} LLM failure: #{LogSanitizer.sanitize(reason)}")
-    "LLM request failed. Please try again."
-  end
+  defp read({:ok, result}, _corrections), do: {:ok, result}
+  defp read({:error, _problem, result}, 0), do: {:ok, result}
 
-  defp call(prompt, llm_opts, nil), do: LLM.generate_text(prompt, llm_opts)
+  defp read({:error, problem}, 0),
+    do: {:error, "The AI did not give a good answer, and could not correct it: #{problem}"}
 
-  defp call(prompt, llm_opts, token_callback) when is_function(token_callback, 1) do
-    LLM.stream_text(prompt, Keyword.put(llm_opts, :token_callback, token_callback))
-  rescue
-    error ->
-      Logger.debug(
-        "#{llm_opts[:operation]} stream failed, falling back to sync: #{Exception.message(error)}"
-      )
+  defp read(error, _corrections), do: {:correct, elem(error, 1)}
 
-      call(prompt, llm_opts, nil)
+  defp correction(prompt, answer, problem) when is_binary(prompt),
+    do: correction([Context.user(prompt)], answer, problem)
+
+  defp correction(messages, answer, problem) do
+    problem =
+      problem
+      |> PromptSanitizer.sanitize(max_chars: @max_problem_chars)
+      |> PromptFragments.untrusted_data_wrapper("problem")
+
+    request = """
+    Your answer cannot be used:
+    #{problem}
+    Answer again, complete and in the format of the system message. Correct only this problem.
+    """
+
+    # A provider refuses a message without text
+    said = if String.trim(answer.content) == "", do: [], else: [answer.message]
+    messages ++ said ++ [Context.user(request)]
   end
 end

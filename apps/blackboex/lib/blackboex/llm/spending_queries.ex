@@ -11,6 +11,9 @@ defmodule Blackboex.LLM.SpendingQueries do
   # These steps of a flow ask a model
   @ai_steps ~w(ai knowledge)
 
+  # Failures that can come after the provider did the work, and did not say what it costs
+  @can_cost ~w(timeout answer_incomplete interrupted call_failed)
+
   @type month :: Date.t()
 
   @doc "The calls of a month. The month is any day of it, in UTC."
@@ -34,7 +37,12 @@ defmodule Blackboex.LLM.SpendingQueries do
       calls: count(u.id),
       tokens: type(coalesce(sum(u.input_tokens + u.output_tokens), 0), :integer),
       cost: type(coalesce(sum(u.cost_micros), 0), :integer),
-      unpriced: filter(count(u.id), u.cost_micros == 0 and u.input_tokens + u.output_tokens > 0)
+      unpriced:
+        filter(
+          count(u.id),
+          u.cost_micros == 0 and
+            (u.input_tokens + u.output_tokens > 0 or u.error in ^@can_cost)
+        )
     })
   end
 

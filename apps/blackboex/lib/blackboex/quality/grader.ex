@@ -8,12 +8,8 @@ defmodule Blackboex.Quality.Grader do
 
   alias Blackboex.LLM
   alias Blackboex.LLM.PromptFragments
-  alias Blackboex.LLM.SpendingLimitError
-  alias Blackboex.LogSanitizer
   alias Blackboex.Quality.Check
   alias ReqLLM.Context
-
-  require Logger
 
   @type answer :: %{input: term(), output: term(), ran: MapSet.t(String.t())}
 
@@ -166,18 +162,10 @@ defmodule Blackboex.Quality.Grader do
         {:error, "The AI did not check everything. Run it again."}
 
       {:error, reason} ->
-        {:error, failure(reason)}
+        {:error, LLM.error_message(reason)}
     end
   end
 
   defp criterion(%{field: field, value: value}) when field in [nil, ""], do: value
   defp criterion(%{field: field, value: value}), do: "In the field #{field}: #{value}"
-
-  defp failure(%SpendingLimitError{message: message}), do: message
-  defp failure(:not_configured), do: "This project has no AI integration to check the answer"
-
-  defp failure(reason) do
-    Logger.warning("Quality check failed: #{LogSanitizer.sanitize(reason)}")
-    "The AI that checks the answer is not available. Run it again."
-  end
 end

@@ -4,7 +4,7 @@ defmodule Blackboex.Docs.DocPrompts do
   """
 
   alias Blackboex.Apis.Api
-  alias Blackboex.LLM.PromptParsers
+  alias Blackboex.LLM.PromptSanitizer
 
   @spec system_prompt() :: String.t()
   def system_prompt do
@@ -38,9 +38,7 @@ defmodule Blackboex.Docs.DocPrompts do
     - Requires Authentication: #{api.requires_auth}
 
     ## Source Code
-    ```elixir
-    #{sanitize_code_fence(source_code || "# No source code available")}
-    ```
+    #{PromptSanitizer.block(source_code || "# No source code available", "elixir")}
 
     ## OpenAPI Specification
     ```json
@@ -51,7 +49,5 @@ defmodule Blackboex.Docs.DocPrompts do
     """
   end
 
-  defp sanitize_code_fence(text), do: PromptParsers.sanitize_code_fence(text)
-
-  defp sanitize_field(text), do: PromptParsers.sanitize_field(text)
+  defp sanitize_field(text), do: PromptSanitizer.sanitize(text, max_chars: 10_000)
 end

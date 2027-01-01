@@ -8,7 +8,13 @@ defmodule BlackboexWeb.Components.Editor.ChatPanel do
   use BlackboexWeb, :live_component
 
   import BlackboexWeb.Components.Editor.Chat.Panel,
-    only: [agent_chat_panel: 1, streaming_step: 1, thinking_step: 1, timeline_container: 1]
+    only: [
+      agent_chat_panel: 1,
+      streaming_step: 1,
+      system_step: 1,
+      thinking_step: 1,
+      timeline_container: 1
+    ]
 
   import BlackboexWeb.Components.Editor.Chat.ChatMessage, only: [render_message_step: 1]
 
@@ -70,6 +76,8 @@ defmodule BlackboexWeb.Components.Editor.ChatPanel do
             <.timeline_container>
               <%= for entry <- @grouped_events do %>
                 <%= case entry do %>
+                  <% {:message, %{role: "system"} = event} -> %>
+                    <.system_step content={event.content} />
                   <% {:message, event} -> %>
                     <.render_message_step event={event} />
                   <% {:tool_group, call, result} -> %>

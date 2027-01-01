@@ -18,32 +18,32 @@ Source code
 
 | Module | Purpose | File |
 |--------|---------|------|
-| `CodeGen` | Facade: `compile/2`, `compile_files/2`, `extract_schema_attrs/1`, sandbox/validation helpers | `code_gen.ex` |
-| `Compiler` | `compile/2`, `compile_files/2`, `unload/1` (API, module or `nil`), `loaded_module/1`, `module_name_for/1` (a string: names do not become atoms until the code is accepted) | `compiler.ex` |
+| `CodeGen` | Facade: `compile/2`, `compile_files/2`, `check_files/2`, `extract_schema_attrs/1`, sandbox/validation helpers | `code_gen.ex` |
+| `Compiler` | `compile/2`, `compile_files/2`, `check_files/2` (whether it compiles, without loading it: use it for code that nobody accepted), `unload/1` (API, module or `nil`), `loaded_module/1`, `module_name_for/1` (a string: names do not become atoms until the code is accepted) | `compiler.ex` |
+| `SourceFiles` | `build/2`: the files of an API become the text of one module. The compiler and the test runner both start here | `source_files.ex` |
 | `UserCode` | `parse/1`, `compile/1`, `eval/3`: the only place that turns user text into code | `user_code.ex` |
 | `AstValidator` | Security validation on parsed AST | `ast_validator.ex` |
 | `AstHardener` | Rewrites `data.field` so that it only reads maps | `ast_hardener.ex` |
 | `Linter` | Credo + auto-format | `linter.ex` |
-| `DiffEngine` | `compute_diff/2`, `apply_search_replace/2` | `diff_engine.ex` |
+| `DiffEngine` | `compute_diff/2`, `apply_search_replace/2`: exact, then line by line without the spaces at their end. Without a match it is an error, never a guess | `diff_engine.ex` |
 | `SchemaExtractor` | Extract param/response JSON schemas | `schema_extractor.ex` |
-| `ModuleBuilder` | Wraps handler code in proper module structure | `module_builder.ex` |
+| `ModuleBuilder` | `build_module/3`: the Plug module around the code, by type of API | `module_builder.ex` |
 | `Sandbox` | Runs modules in an isolated process with heap and time limits | `sandbox.ex` |
 | `HandlerRuntime` | `env/1` and `validation_errors/1` (what is wrong in a changeset, as sentences) for API code, and removal of env values from error messages | `handler_runtime.ex` |
 | `BufferedConnAdapter` | Holds the sandboxed response in memory; `Sandbox.execute_plug/3` sends it from the request process | `buffered_conn_adapter.ex` |
 
-## Deterministic semantic checks (`Compiler.check_handler_style` + `validate_embedded_changesets`)
+## Deterministic semantic checks (`SourceFiles.build/2`)
 
 Beyond security, the compiler deterministically rejects two recurring LLM mistakes
 *before* the LLM fix loop runs (they used to be prompt-text-only):
 
-- **`elsif`** — Elixir has no `elsif`; flagged via regex in `check_handler_style`.
+- **`elsif`** — Elixir has no `elsif`; flagged before the code is built.
 - **Embedded `changeset/1`** — a nested schema referenced by `embeds_one`/`embeds_many`
   that defines `changeset/1` instead of `changeset/2` would crash `cast_embed` at
-  runtime. Flagged for both single-file (`check_handler_style`) and multi-file
-  (`validate_embedded_changesets`, which scans all source files).
+  runtime. `SourceFiles.embedded_changeset_issues/1` scans all the source files together.
 
-Both return `{:error, {:validation, [msg]}}`, the same shape `FixPrompts.fix_compilation`
-consumes. Add new recurring-mistake checks here rather than re-explaining them in prompts.
+They come back as `{:error, {:validation, [msg]}}`, and the model that wrote the code reads them. Add
+new recurring-mistake checks here rather than re-explaining them in prompts.
 
 ## Security Rules
 

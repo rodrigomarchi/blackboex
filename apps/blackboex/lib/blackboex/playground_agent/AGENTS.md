@@ -11,9 +11,9 @@ a bespoke Playground runtime or conversation context.
 | Module | Role |
 |--------|------|
 | `Blackboex.PlaygroundAgent` | Thin facade — `start/3` delegates to `Blackboex.Agents.Engine.start(Blackboex.Agents.Adapters.Playground, …)`. |
-| `Blackboex.Agents.Adapters.Playground` | The family seam: `subject_type :playground`, 3-min timeout, org-ownership `authorize/3`, `load_subject/1` (`Playgrounds.get_playground/2`), `build_run_args/3` (generate/edit + `code_before` in `input`), `run_pipeline/3` (calls `CodePipeline`), `apply_result/2` (creates/links a pending `ArtifactProposal`), and the ```elixir fence parser (`parse_stream_chunk/2`). |
-| `PlaygroundAgent.CodePipeline` | Single guarded LLM call (`LLM.generate_text/2` / `stream_text/2`); streams via the `token_callback` (the `Agents.StreamManager` sink) and flushes via `Agents.StreamManager.flush_remaining/1`. Extracts code via `CodeParser`. Unchanged by the unification except the StreamManager alias. |
-| `PlaygroundAgent.CodeParser` | Extracts the first ```` ```elixir/```ex/``` ```` fence; picks up an optional `Summary:` line. |
+| `Blackboex.Agents.Adapters.Playground` | The family seam: `subject_type :playground`, 10-min timeout, org-ownership `authorize/3`, `load_subject/1` (`Playgrounds.get_playground/2`), `build_run_args/3` (generate/edit + `code_before` in `input`), `run_pipeline/3` (calls `CodePipeline`), `apply_result/2` (creates/links a pending `ArtifactProposal`), and the ```elixir fence parser (`parse_stream_chunk/2`). |
+| `PlaygroundAgent.CodePipeline` | The call, through `Agents.SingleCall`. The code is checked as the Executor does before it runs, and the model corrects what is refused, at most twice. Nothing runs here: a script can call the outside. |
+| `PlaygroundAgent.CodeParser` | Takes the code with `LLM.Block.code/1`, which ends where it parses, also with fences in a `@doc`; picks up an optional `Summary:` line. |
 | `PlaygroundAgent.Prompts` | Dedicated `:generate`/`:edit` system prompts (sandbox allowlist, helpers, forbidden constructs, fence/cap sanitization). |
 
 The generic runtime (Engine, KickoffWorker, Session, ChainRunner, StreamManager,
@@ -41,7 +41,7 @@ One topic, `Topics.subject_topic(:playground, playground_id)`, with the messages
 - Validation (`:invalid_message`/`:empty_message`/`:message_too_long`),
   org-ownership authorization, and `:agent_busy` (one run at a time) all
   live in the `Engine` + adapter now.
-- Session timeout 3 min (`adapter.timeout_ms()`); kills the async task before
+- Session timeout 10 min (`adapter.timeout_ms()`); kills the async task before
   failing the run. `LLM.available?(project_id)` gates execution.
 - `CodePipeline` persists `llm_usage` via `LLM.Operation`; `ChainRunner` copies
   token/cost metrics into the run + conversation totals (run `output` jsonb holds

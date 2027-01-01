@@ -71,6 +71,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Templates bring what they need: Webhook Idempotent creates its table, and Sub-flow Orchestrator and All Nodes Demo their flows
 - AI spending: what each flow, chat, agent and model cost in a month, and a monthly limit for a project
   and for each flow. The pages warn from 80% on, and at the limit no call to a model starts
+- The AI hears what is wrong with its answer and corrects it, in flows, pages, playgrounds and APIs: a flow
+  that cannot run, code that is refused, an answer without its end. When an API cannot be finished,
+  the code that works comes as a partial result, with the reason
+- **Test** of an integration tries a text, a text that arrives in pieces, a tool and an answer with fields, and
+  says which one does not work
 - LLM providers: each project chooses among more than 50, such as Anthropic, OpenAI, DeepSeek,
   Gemini, Mistral, OpenRouter, Azure, Bedrock and Vertex, or a local server (Ollama, LM Studio,
   vLLM or any OpenAI-compatible address), with any model. A project can keep several and switch
@@ -122,6 +127,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- The AI that builds does what the approved plan says. Before, it received only the first message
+- Long pages, flows and code reach the AI whole, or are refused with the reason. Before, they were cut, and the
+  end could be lost
+- An answer of the AI that is cut, by its limit or by the connection, is an error and not a result
+- The reason of a failure of the AI is a sentence, in the chats and in the steps of flows, also after the page is
+  opened again. A wrong key, no credit and a provider that is down are no longer the same
+- A call to the AI waits 3 minutes for an answer, and one that took too long is not repeated: it could be paid twice
+- A call to the AI that fails is in the spending. Tests and docs of an API use the prices and the options of the
+  integration. Before, they could cost $0 and pass the limit
+- A wrong request or key no longer stops an integration for half a minute
+- The AI of an API changes only the files that need it, remembers the chat, and cannot touch the API that is
+  published before a person accepts
+- The tests of an API run the same code as the API. Before, some code worked in one and failed in the other, and
+  two runs at the same time could mix
 - An API could run a code that was not the one on the screen, after a version was published or the API was
   unpublished
 - What was typed in a page or a playground just before leaving is saved

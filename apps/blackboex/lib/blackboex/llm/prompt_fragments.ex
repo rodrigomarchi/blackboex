@@ -102,10 +102,14 @@ defmodule Blackboex.LLM.PromptFragments do
   def handler_rules do
     """
     ## Critical Rules
-    1. Return ONLY function definitions (`def`/`defp`) and schema modules — NOT a full module.
+    1. `/src/handler.ex` is the BODY of a module that the platform creates: `def`, `defp` and, when
+       they have no file of their own, the modules `Request`, `Response` and their nested schemas.
+       NEVER wrap it in `defmodule Handler`. Every OTHER file in `/src` has ONLY modules, as in
+       `defmodule Prices do ... end`, and the code calls them by that name: `Prices.find(id)`.
+       A module lives in ONE file: never define it again in another one.
     2. Functions receive params as a plain map and return a plain map.
     3. Do NOT use `conn`, `json/2`, `put_status/2`, `send_resp/3`, or any Plug/Phoenix functions.
-    4. You MAY define `defmodule Request`, `defmodule Response`, and nested schema modules for embeds.
+    4. Logic that deserves its own module goes in its own file, never in `/src/handler.ex`.
     5. Return plain Elixir maps like `%{result: value}`. The framework handles JSON.
     6. For validation errors, return detailed changeset errors:
        ```elixir
@@ -334,7 +338,8 @@ defmodule Blackboex.LLM.PromptFragments do
   def schema_rules do
     """
     ## Request/Response Schemas (REQUIRED)
-    You MUST define BOTH `defmodule Request` AND `defmodule Response`.
+    Every API has ONE `Request` and ONE `Response`, in `/src/request_schema.ex` and
+    `/src/response_schema.ex`, or in the handler when the API is small.
     Use `use Blackboex.Schema` — it provides Ecto embedded_schema + Changeset.
     These modules define the API contract and are used to generate OpenAPI documentation.
 
@@ -423,13 +428,13 @@ defmodule Blackboex.LLM.PromptFragments do
     - Accurate OpenAPI schema generation with nested properties
 
     Rules for schemas:
-    - ALWAYS define BOTH `defmodule Request` AND `defmodule Response`
+    - The API always has both, and each one only once
     - Request MUST have `changeset/1` with all relevant validations
     - Response documents the success output (no changeset needed)
     - Use rich Ecto validations: `validate_required`, `validate_number`, `validate_length`,
       `validate_format`, `validate_inclusion`, etc.
     - The handler MUST use `Request.changeset(params)` to validate input
-    - ONLY module names allowed: Request, Response, Params, and nested schema modules used by embeds
+    - In the handler, the ONLY modules allowed are Request, Response, Params, and nested schemas
     - Nested schema modules (e.g., Vehicle, Driver, Item) MUST be defined BEFORE Request/Response
     - Nested schemas MUST define `changeset/2` (struct, params) — NOT `changeset/1` (params only).
       `cast_embed` calls `changeset/2` internally. Using `changeset/1` will crash at runtime.
@@ -482,7 +487,7 @@ defmodule Blackboex.LLM.PromptFragments do
       `put_env("NAME", "value")` at the start of each test.
     - Do NOT use Req, HTTPoison, File, System, Code, Process, or I/O modules.
     - Every public `def` in handler code MUST have @doc and @spec.
-    - NEVER add `defmodule Handler` in the handler code — only Request, Response, Params are allowed.
+    - NEVER add `defmodule Handler` in the handler code.
     - NEVER use `==` for computed float values. Use tolerance: `assert abs(expected - actual) < 0.1`
       (use 0.1, NOT 0.01 — floating point errors can be up to 0.05 for monetary calculations).
     - For `0` vs `0.0`: use `assert result >= 0` not `assert result > 0.0` when zero is a valid result.

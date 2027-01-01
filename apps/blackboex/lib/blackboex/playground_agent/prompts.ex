@@ -10,20 +10,20 @@ defmodule Blackboex.PlaygroundAgent.Prompts do
 
   alias Blackboex.Agents.UserPrompt
   alias Blackboex.LLM.PromptFragments
+  alias Blackboex.Playgrounds.Executor
 
   @type run_type :: :generate | :edit
   @environment_rules """
   EXECUTION ENVIRONMENT (strict sandbox):
-  - Elixir 1.15+ running with a 15s timeout and max 10MB heap
+  - Elixir #{System.version()} running with a 15s timeout and max 10MB heap
   - Output captured through IO.puts / IO.inspect (max 64KB)
   - The final expression value is inspected at the end
   - FORBIDDEN: defmodule, Function.capture, File, System, :erlang, :os, :code, :port
+  - The variable `env` has the env vars of the project, as text: env["API_TOKEN"]
   - HTTP: max 5 calls per execution, 3s timeout, SSRF blocked (no private IPs)
 
-  ALLOWED MODULES (Elixir stdlib):
-  Enum, Map, List, String, Integer, Float, Tuple, Keyword, MapSet, Date, Time,
-  DateTime, NaiveDateTime, Calendar, Regex, URI, Base, Jason, Access, Stream,
-  Range, Atom, IO, Inspect, Kernel, Bitwise
+  ALLOWED MODULES:
+  #{Enum.join(Executor.allowed_modules(), ", ")}
 
   CUSTOM HELPERS (explicit alias):
   - Blackboex.Playgrounds.Http — get/2, post/3, put/3, patch/3, delete/2.
@@ -93,7 +93,7 @@ defmodule Blackboex.PlaygroundAgent.Prompts do
           String.t()
   def user_message(run_type, message, code_before, opts \\ []) do
     current =
-      if run_type == :edit, do: UserPrompt.current("code", "```", "elixir", code_before)
+      if run_type == :edit, do: UserPrompt.current("code", "`", "elixir", code_before)
 
     UserPrompt.build(message, history: opts[:history], current: current)
   end

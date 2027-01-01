@@ -122,6 +122,31 @@ defmodule Blackboex.FlowAgent.AutoLayoutTest do
       assert is_integer(positions["n2"]["x"])
     end
 
+    test "a step that the model put on top of others places all of them again" do
+      definition = %{
+        "version" => "1.0",
+        "nodes" => [
+          node("n1", "start", pos: {50, 250}),
+          node("new", "table", pos: {150, 260}),
+          node("n2", "end", pos: {250, 250})
+        ],
+        "edges" => [edge("e1", "n1", "new"), edge("e2", "new", "n2")]
+      }
+
+      assert [50, 250, 450] =
+               for(n <- AutoLayout.apply(definition)["nodes"], do: n["position"]["x"])
+    end
+
+    test "keeps the place that a person gave, also with decimals" do
+      definition = %{
+        "version" => "1.0",
+        "nodes" => [node("n1", "start", pos: {50.5, 20.25}), node("n2", "end", pos: {50.5, 400})],
+        "edges" => [edge("e1", "n1", "n2")]
+      }
+
+      assert AutoLayout.apply(definition) == definition
+    end
+
     test "handles disconnected subgraphs by placing orphans below main flow" do
       definition = %{
         "version" => "1.0",

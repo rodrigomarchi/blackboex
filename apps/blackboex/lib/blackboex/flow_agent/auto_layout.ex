@@ -7,9 +7,9 @@ defmodule Blackboex.FlowAgent.AutoLayout do
   siblings vertically around a center line. Disconnected subgraphs are
   stacked vertically below the main component, each separated by a gap.
 
-  Nodes that already have an integer `position.x`/`position.y` are left
-  untouched; this keeps the layout idempotent and respects LLM-supplied
-  positions when they exist.
+  Nodes that already have a position are left untouched, so the order that the person gave
+  to them stays. But when a node is on top of another one, which is what happens when the model
+  puts a new step between two that were there, all of them are placed again.
   """
 
   alias Blackboex.FlowExecutor.Graph
@@ -20,22 +20,39 @@ defmodule Blackboex.FlowAgent.AutoLayout do
   @row_height 150
   @component_gap 200
 
+  # The size of a step in the editor. One with many ways out is higher
+  @node_width 180
+  @node_height 85
+
   @spec apply(map()) :: map()
   def apply(%{"nodes" => []} = definition), do: definition
 
   def apply(%{"nodes" => nodes, "edges" => edges} = definition)
       when is_list(nodes) and is_list(edges) do
     # What is not a node or an edge is for the validation to say
-    if Enum.all?(nodes, &has_position?/1) or not Enum.all?(nodes ++ edges, &is_map/1) do
-      definition
-    else
-      computed = compute_positions(nodes, edges)
-      new_nodes = Enum.map(nodes, &merge_position(&1, computed))
-      Map.put(definition, "nodes", new_nodes)
-    end
+    if Enum.all?(nodes ++ edges, &is_map/1),
+      do: Map.put(definition, "nodes", place(nodes, edges)),
+      else: definition
   end
 
   def apply(definition), do: definition
+
+  defp place(nodes, edges) do
+    computed = compute_positions(nodes, edges)
+    placed = Enum.map(nodes, &merge_position(&1, computed))
+
+    if overlap?(placed),
+      do: Enum.map(nodes, &merge_computed_position(&1, computed)),
+      else: placed
+  end
+
+  defp overlap?([%{"position" => %{"x" => x, "y" => y}} | rest]) do
+    Enum.any?(rest, fn %{"position" => other} ->
+      abs(other["x"] - x) < @node_width and abs(other["y"] - y) < @node_height
+    end) or overlap?(rest)
+  end
+
+  defp overlap?(_nodes), do: false
 
   defp merge_position(node, computed) do
     if has_position?(node) do
@@ -53,7 +70,7 @@ defmodule Blackboex.FlowAgent.AutoLayout do
   end
 
   defp has_position?(%{"position" => %{"x" => x, "y" => y}})
-       when is_integer(x) and is_integer(y),
+       when is_number(x) and is_number(y),
        do: true
 
   defp has_position?(_), do: false

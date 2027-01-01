@@ -214,7 +214,7 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
 
       <%!-- Nested fields for object type --%>
       <.nested_object_fields
-        :if={@field_type == "object" and @depth < @max_depth - 1}
+        :if={@field_type == "object" and @depth < max_depth() - 1}
         field={@field}
         schema_id={@schema_id}
         path={@field_path}
@@ -401,7 +401,7 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
 
       <%!-- Nested fields for array of objects --%>
       <.nested_array_object_fields
-        :if={@constraints["item_type"] == "object" and @depth < @max_depth - 1}
+        :if={@constraints["item_type"] == "object" and @depth < max_depth() - 1}
         field={@field}
         schema_id={@schema_id}
         path={@path}

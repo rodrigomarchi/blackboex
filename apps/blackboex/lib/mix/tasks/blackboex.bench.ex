@@ -5,13 +5,13 @@ defmodule Mix.Tasks.Blackboex.Bench do
   Runs `Blackboex.Eval.Bench` and prints a table. It calls the provider of the project, so it costs
   money. It never runs in the CI.
 
-      mix blackboex.bench --project SLUG --only flow_cart [--times 1] [--max-cost 0.10] [--out results.json]
+      mix blackboex.bench --project SLUG --only flow_cart [--max-cost 0.10] [--out results.json]
 
   `--only` takes names of jobs and kinds (`flow`, `api`, `playground`). `--out` keeps what was built and
   the problems of each one.
 
-  Spend little: try what changed, once, and repeat only what fails or is in doubt. After `--max-cost`
-  dollars (0.10 by default) no other job starts.
+  One job at a time, and it stops at the first one that is not right: look at it, correct it, and only then
+  run again. After `--max-cost` dollars (0.10 by default) no other job starts.
   """
 
   use Mix.Task
@@ -31,7 +31,7 @@ defmodule Mix.Tasks.Blackboex.Bench do
   def run(args) do
     {opts, [], []} =
       OptionParser.parse(args,
-        strict: [project: :string, only: :string, times: :integer, max_cost: :float, out: :string]
+        strict: [project: :string, only: :string, max_cost: :float, out: :string]
       )
 
     Logger.configure(level: :warning)
@@ -46,17 +46,16 @@ defmodule Mix.Tasks.Blackboex.Bench do
       )
 
     jobs = jobs(opts[:only])
-    times = opts[:times] || 1
     max_cost = round((opts[:max_cost] || 0.10) * 1_000_000)
-    results = Bench.run(jobs, project, user_id, times, max_cost)
+    results = Bench.run(jobs, project, user_id, max_cost)
     if opts[:out], do: File.write!(opts[:out], Jason.encode!(Enum.map(results, &plain/1)))
 
     for %{problems: [_ | _]} = result <- results,
         do: Mix.shell().info("#{result.job}: #{Enum.join(result.problems, "\n  ")}")
 
     Mix.shell().info("\n" <> Bench.report(results))
-    left = length(jobs) * times - length(results)
-    if left > 0, do: Mix.shell().info("#{left} did not run: the limit of cost, or no time")
+    left = length(jobs) - length(results)
+    if left > 0, do: Mix.shell().info("#{left} did not run")
   end
 
   defp jobs(nil), do: Jobs.all()

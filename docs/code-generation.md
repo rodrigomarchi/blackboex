@@ -114,7 +114,7 @@ The list of tools never changes during a run, and the conversation only grows. T
 ## How we know that it is better
 
 No change of prompt or harness is kept because one case worked. A set of requests, with checks that we write and the
-model never sees, runs on both harnesses with the same model. Once each, and again only what fails or is in doubt.
+model never sees, runs on both harnesses with the same model. One at a time, as in [Spend little](#spend-little).
 
 | We measure | Why |
 |---|---|
@@ -131,9 +131,11 @@ help goes out [5].
 
 ## Spend little
 
-- First a fake provider and recorded answers, which are free. Then one real request, once.
-- Repeat only what failed or is in doubt. The first measure ran everything three times and cost $0.44. Most of it
-  passed the first time and taught nothing.
+- First a fake provider and recorded answers, which are free.
+- Then **one** request to the real provider. Look at the result, correct what is wrong, and only then ask again. Many at
+  the same time repeat one mistake many times. `mix blackboex.bench` works like this: one at a time, and it stops at
+  the first that is not right.
+- Do not repeat what passed. The first measure ran everything three times, six at once, and cost $0.44.
 - The saved result (`--out`) is enough to look at a problem, or to correct a check, without a new call.
 - Say the expected cost before a run of more than a few cents.
 

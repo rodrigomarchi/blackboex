@@ -87,12 +87,14 @@ defmodule Blackboex.Eval.BenchTest do
     assert ["more: " <> _error] = Bench.Grader.problems(job, source, nil)
   end
 
-  test "no job starts after the limit of cost", ctx do
+  test "jobs run one at a time, until the limit of cost or the first that is not right", ctx do
+    jobs = [job("flow_change_limit"), job("flow_cart"), job("flow_tickets")]
     answers(flow_answer(lead_scoring("> 1000", ">= 1000")))
-    run = &Bench.run([job("flow_change_limit")], ctx.project, ctx.user.id, 2, &1)
 
-    assert run.(0) == []
-    assert length(run.(1_000_000)) == 2
+    assert Bench.run(jobs, ctx.project, ctx.user.id, 0) == []
+
+    assert [%{verdict: :right}, %{job: "flow_cart", verdict: :wrong}] =
+             Bench.run(jobs, ctx.project, ctx.user.id, 1_000_000)
   end
 
   test "the report has a line for each job and each kind" do

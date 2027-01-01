@@ -2,8 +2,7 @@ defmodule Blackboex.Eval.Bench do
   @moduledoc """
   Measures how well the AI builds, with a real provider: `mix blackboex.bench`.
 
-  Each job goes through the same code as a request of a person, a few times, because the answer of a
-  model changes. A change of a prompt or of the harness stays only when these numbers get better.
+  Each job goes through the same code as a request of a person. A change of a prompt or of the harness stays only when these numbers get better.
 
   - `right`: every hidden check passes
   - `wrong`: it says that it is done, and it is not. The worst for a person
@@ -20,9 +19,6 @@ defmodule Blackboex.Eval.Bench do
   alias Blackboex.PlaygroundAgent.CodePipeline, as: PlaygroundPipeline
   alias Blackboex.Projects.Project
 
-  @at_once 3
-  @timeout :timer.minutes(25)
-
   @type result :: %{
           job: String.t(),
           kind: Job.kind(),
@@ -37,32 +33,21 @@ defmodule Blackboex.Eval.Bench do
         }
 
   @doc """
-  Runs each job `times` times. No job starts after the ones that ended cost `max_cost_micros`, so the
-  list can be shorter. The calls are of the integration and of the limit of the project.
+  Runs the jobs one at a time, and stops at the first one that is not right: look at it, correct it,
+  and only then run again. Nothing starts after the cost gets to `max_cost_micros`.
   """
-  @spec run([Job.t()], Project.t(), integer(), pos_integer(), non_neg_integer()) :: [result()]
-  def run(jobs, %Project{} = project, user_id, times, max_cost_micros) do
-    spent = :counters.new(1, [])
-
-    # All the jobs once, before any of them again
-    1..times
-    |> Enum.flat_map(fn _time -> jobs end)
-    |> Task.async_stream(
-      fn job ->
-        if :counters.get(spent, 1) < max_cost_micros do
-          result = run_job(job, project, user_id)
-          :counters.add(spent, 1, result.cost_micros)
-          result
-        end
-      end,
-      max_concurrency: @at_once,
-      timeout: @timeout,
-      on_timeout: :kill_task
-    )
-    |> Enum.flat_map(fn
-      {:ok, %{} = result} -> [result]
-      _not_run -> []
+  @spec run([Job.t()], Project.t(), integer(), non_neg_integer()) :: [result()]
+  def run(jobs, %Project{} = project, user_id, max_cost_micros) do
+    jobs
+    |> Enum.reduce_while([], fn job, results ->
+      if sum(results, :cost_micros) < max_cost_micros do
+        result = run_job(job, project, user_id)
+        {if(result.verdict == :right, do: :cont, else: :halt), [result | results]}
+      else
+        {:halt, results}
+      end
     end)
+    |> Enum.reverse()
   end
 
   @spec run_job(Job.t(), Project.t(), integer()) :: result()

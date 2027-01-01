@@ -44,7 +44,8 @@ defmodule Blackboex.FlowAgent.Prompts do
 
   - start: execution_mode ("sync"|"async"), payload_schema [],
     state_schema []. Schemas are lists of {name, type, required, constraints,
-    initial_value}. Type ∈ {string, integer, float, boolean, array, object, file}. A file is only
+    initial_value}. Type ∈ {string, integer, float, boolean, array, object, file}. A value that is
+    yes or no is a boolean, not a string. A file is only
     in payload_schema, with constraints {"kinds": ["image", "pdf", "document"]} to accept only
     some. For many files, an array with item_type "file". The value is a reference:
     {"file_id", "name", "type", "size"}. {{input.photo.link}} is an address to download it.
@@ -125,6 +126,16 @@ defmodule Blackboex.FlowAgent.Prompts do
   - debug: expression (Elixir), log_level ("info"|"warn"|"error"), state_key.
   """
 
+  @code_rules """
+  CODE OF THE NODES (Elixir, in a sandbox):
+  - The code has the variables `input`, `state` and `env`: `env["NAME"]` is an env var of the project,
+    as text. The keys of `input` and `state` are strings.
+  - No `defmodule`, files, network or processes.
+  - To write a number with decimals: `:erlang` is not allowed, use `Float.round/2` and `to_string/1`.
+
+  #{PromptFragments.allowed_and_prohibited_modules()}
+  """
+
   @output_format """
   TWO OPERATION MODES (choose based on the request):
 
@@ -172,6 +183,8 @@ defmodule Blackboex.FlowAgent.Prompts do
 
   #{@node_catalog}
 
+  #{@code_rules}
+
   #{@output_format}
 
   REAL EXAMPLES (use as style and structure references):
@@ -195,6 +208,8 @@ defmodule Blackboex.FlowAgent.Prompts do
   #{@structural_contract}
 
   #{@node_catalog}
+
+  #{@code_rules}
 
   #{@output_format}
 

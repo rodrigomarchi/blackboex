@@ -3,7 +3,8 @@
 The script to try, in the browser, everything that calls a model. The provider is DeepSeek.
 What came before is in [`llm-fixes.md`](llm-fixes.md).
 
-**Status: waiting for the key. No test starts before the owner of the key releases it.**
+**Status: front 1 stopped in case 1.1. Before we go on, the way the AI builds code changes:
+see [`code-generation.md`](code-generation.md).**
 
 ## Rules
 
@@ -23,13 +24,9 @@ What came before is in [`llm-fixes.md`](llm-fixes.md).
 ## Where
 
 - Local server, `http://localhost:4010`, project **DeepSeek tests**, made only for this.
-- Models: `deepseek-v4-pro` to build (fronts 1 to 4), and `deepseek-flash` for the AI step, which is cheaper and
-  reads images. Front 0 tries both.
-
-| Model | Input, 1M tokens | Output, 1M tokens | Reads |
-|---|---|---|---|
-| `deepseek-v4-pro` | $0.66 | $1.98 | Text |
-| `deepseek-flash` | $0.15 | $0.60 | Text and images |
+- Model: `deepseek-v4-flash`, for everything. It costs $0.15 for 1M tokens of input and $0.60 of output, and the
+  catalog says that it reads images. When a case fails only because the model is weak, write it down: it can be
+  tried again with `deepseek-v4-pro`.
 
 DeepSeek charges more in its busy hours, and our record uses the normal price. Its panel is right about the bill.
 
@@ -44,9 +41,8 @@ DeepSeek charges more in its busy hours, and our record uses the normal price. I
 
 ## 0. The connection
 
-- [ ] 0.1 **Test** with `deepseek-v4-pro`: text, tool and fields
-- [ ] 0.2 **Test** with `deepseek-flash`
-- [ ] 0.3 The calls are in **AI spending**, and the cost agrees with the prices above
+- [x] 0.1 **Test**: text, tool and fields
+- [x] 0.2 The calls are in **AI spending**, and the cost agrees with the price above
 
 ## 1. Flow
 
@@ -54,7 +50,7 @@ DeepSeek charges more in its busy hours, and our record uses the normal price. I
       Accept it, run it with two inputs, and activate it
 - [ ] 1.2 Change it in the chat: one new step, and the others stay as they were
 - [ ] 1.3 Ask a question in the chat. It explains, and proposes no change
-- [ ] 1.4 Reject a proposal. The flow stays the same
+- [x] 1.4 Reject a proposal. The flow stays the same
 - [ ] 1.5 **Plan first**, with a flow that has a condition, a table and an approval. Edit the plan before
       **Approve**, and see that the flow follows the edited plan
 - [ ] 1.6 Stop in the middle, then reload in the middle of another one
@@ -87,8 +83,6 @@ DeepSeek charges more in its busy hours, and our record uses the normal price. I
 - [ ] 4.5 **Plan first**
 
 ## 5. The AI step
-
-Change the model to `deepseek-flash`.
 
 - [ ] 5.1 A text, with the answer in the next step
 - [ ] 5.2 Fields: text, number, yes or no, and a list. The next condition reads one
@@ -143,6 +137,13 @@ One line for each case. Tokens are input / output.
 
 | Case | Model | Result | Repairs | Tokens | Cost | Time | Problem |
 |---|---|---|---|---|---|---|---|
+| 1 | 1.1 | The summary speaks of a first answer that the person never saw | The request of a correction did not say it | This one |
+| 2 | 1.1 | One correction for a function that is not allowed | The prompt of flows did not list the allowed modules | This one |
+| 3 | 1.1 | The same request gives two different rules, and both pass | We check that a flow can run, not what it does | The new harness |
+| 0.1 | flash | Good | 0 | 639 / 123 | $0.0001 | 2.6 s | |
+| 1.1 | flash | It runs, but nobody knows if it is right | 1 | 22,023 / 6,933 | $0.0060 | 21 s | 1, 2, 3 |
+| 1.1 again | flash | The same, with another rule for VIP | 0 | 10,561 / 3,314 | $0.0035 | 9 s | 3 |
+| 1.4 | | Good. The flow stays empty | | | | | |
 
 ## Problems
 
@@ -151,4 +152,5 @@ One line for each case. Tokens are input / output.
 
 ## Learned
 
-Nothing yet.
+- **To check that code can run says nothing about what it does.** See problem 3.
+- DeepSeek keeps part of the prompt in its cache, and our cost counts it right.

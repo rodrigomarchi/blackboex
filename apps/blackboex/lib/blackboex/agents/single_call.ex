@@ -100,6 +100,8 @@ defmodule Blackboex.Agents.SingleCall do
     Your answer cannot be used:
     #{problem}
     Answer again, complete and in the format of the system message. Correct only this problem.
+    Nobody saw that answer: in the text for the person, say what the result does for their request,
+    and nothing about this problem or its correction.
     """
 
     # A provider refuses a message without text

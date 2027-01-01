@@ -72,6 +72,8 @@ defmodule Blackboex.Agents.SingleCallTest do
              Enum.map(correction, & &1.content)
 
     assert problem =~ "it is not good"
+    # The person reads the last answer, and never saw the first one
+    assert problem =~ "Nobody saw that answer"
   end
 
   test "after two corrections the person hears the problem", ctx do

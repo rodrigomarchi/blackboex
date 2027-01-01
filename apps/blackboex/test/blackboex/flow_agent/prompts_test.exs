@@ -6,6 +6,7 @@ defmodule Blackboex.FlowAgent.PromptsTest do
   alias Blackboex.FlowAgent.Prompts.Examples
   alias Blackboex.FlowExecutor.BlackboexFlow
   alias Blackboex.Knowledge.Collection
+  alias Blackboex.LLM.PromptFragments
   alias Blackboex.Tables.Column
   alias Blackboex.Tables.DataTable
 
@@ -35,6 +36,13 @@ defmodule Blackboex.FlowAgent.PromptsTest do
 
       for type <- @node_types do
         assert prompt =~ type, "system_prompt(:generate) is missing node type #{type}"
+      end
+    end
+
+    test "both modes say what the code can use" do
+      for mode <- [:generate, :edit] do
+        assert Prompts.system_prompt(mode) =~ PromptFragments.allowed_and_prohibited_modules()
+        assert Prompts.system_prompt(mode) =~ ~s(`env["NAME"]`)
       end
     end
 

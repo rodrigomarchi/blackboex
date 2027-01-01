@@ -129,6 +129,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- The files of an API can use each other. Before, only the handler knew the other files, and a file that used
+  another one failed when it ran
 - The tests of an API can put rows in the tables that they use
 - The AI that builds does what the approved plan says. Before, it received only the first message
 - Long pages, flows and code reach the AI whole, or are refused with the reason. Before, they were cut, and the

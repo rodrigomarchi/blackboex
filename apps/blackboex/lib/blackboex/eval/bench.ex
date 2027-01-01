@@ -117,7 +117,8 @@ defmodule Blackboex.Eval.Bench do
 
   defp build(%Job{kind: :api} = job, api, opts) do
     case CodePipeline.run(api, job.request, job.before || [], [], opts) do
-      {:ok, result} -> {not Map.has_key?(result, :partial), result.files}
+      {:ok, %{partial: true} = result} -> {false, %{stopped: result.summary, files: result.files}}
+      {:ok, result} -> {true, result.files}
       error -> {false, error}
     end
   end

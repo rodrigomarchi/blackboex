@@ -33,8 +33,19 @@ defmodule Blackboex.CodeGen.SourceFiles do
          :ok <- validate_embedded_changesets(files),
          :ok <- check_namespaces(base, helpers, namespaced) do
       aliases = Enum.map(extract_helper_module_names(helpers), &"alias #{base}.#{&1}\n")
-      {:ok, %{before: Enum.join(namespaced, "\n\n"), body: Enum.join(aliases) <> handler}}
+      before = short_names(base, helpers, modules) <> Enum.join(namespaced, "\n\n")
+      {:ok, %{before: before, body: Enum.join(aliases) <> handler}}
     end
+  end
+
+  # The files also use each other. All in the first line, so the lines in the errors do not change
+  defp short_names(_base, [], _modules), do: ""
+
+  defp short_names(base, _helpers, modules) do
+    modules
+    |> Enum.map(&(&1 |> String.split(".") |> hd()))
+    |> Enum.uniq()
+    |> Enum.map_join(&"alias #{base}.#{&1}, warn: false; ")
   end
 
   defp split_handler_and_helpers(source_files) do

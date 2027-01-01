@@ -211,6 +211,67 @@ defmodule Blackboex.Testing.TestRunnerTest do
     end
   end
 
+  test "the files of an API know each other" do
+    files = [
+      %{
+        path: "/src/handler.ex",
+        content:
+          "def handle(params), do: Request.changeset(params).changes.busy |> hd() |> Times.of()"
+      },
+      %{
+        path: "/src/request_schema.ex",
+        content: """
+        defmodule Busy do
+          use Blackboex.Schema
+
+          embedded_schema do
+            field :from, :string
+          end
+
+          def changeset(struct, params),
+            do: struct |> cast(params, [:from]) |> validate_change(:from, &Times.check/2)
+        end
+
+        defmodule Request do
+          use Blackboex.Schema
+
+          embedded_schema do
+            embeds_many :busy, Busy
+          end
+
+          def changeset(params), do: %__MODULE__{} |> cast(params, []) |> cast_embed(:busy)
+        end
+        """
+      },
+      %{
+        path: "/src/times.ex",
+        content: """
+        defmodule Times do
+          def check(_field, _time), do: []
+          def of(busy), do: Times.Zone.add(busy.changes.from)
+        end
+
+        defmodule Times.Zone do
+          def add(time), do: %{time: time}
+        end
+        """
+      }
+    ]
+
+    code = """
+    defmodule HandlerTest do
+      use ExUnit.Case
+
+      test "answers" do
+        assert Handler.handle(%{"busy" => [%{"from" => "09:00"}]}) == %{time: "09:00"}
+      end
+    end
+    """
+
+    assert {:ok, [%{status: "passed", error: nil}]} =
+             TestRunner.run_files([%{path: "/test/a.ex", content: code}], files)
+  end
+
   describe "tables" do
     test "are empty in each test, and behave like the ones of a project" do
       handler = """

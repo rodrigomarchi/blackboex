@@ -81,7 +81,7 @@ defmodule Blackboex.Samples.ApiTemplates.CreditScoring do
           approved = score >= 500 and not data.has_restriction
           %{score: score, band: band, suggested_limit: limit, approved: approved}
         else
-          errors = Ecto.Changeset.traverse_errors(changeset, fn {msg, _opts} -> msg end)
+          errors = validation_errors(changeset)
           %{error: "Validation failed", details: errors}
         end
       end

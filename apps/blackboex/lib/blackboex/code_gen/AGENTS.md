@@ -28,7 +28,7 @@ Source code
 | `SchemaExtractor` | Extract param/response JSON schemas | `schema_extractor.ex` |
 | `ModuleBuilder` | Wraps handler code in proper module structure | `module_builder.ex` |
 | `Sandbox` | Runs modules in an isolated process with heap and time limits | `sandbox.ex` |
-| `HandlerRuntime` | `env/1` for API code, and removal of env values from error messages | `handler_runtime.ex` |
+| `HandlerRuntime` | `env/1` and `validation_errors/1` (what is wrong in a changeset, as sentences) for API code, and removal of env values from error messages | `handler_runtime.ex` |
 | `BufferedConnAdapter` | Holds the sandboxed response in memory; `Sandbox.execute_plug/3` sends it from the request process | `buffered_conn_adapter.ex` |
 
 ## Deterministic semantic checks (`Compiler.check_handler_style` + `validate_embedded_changesets`)

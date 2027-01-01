@@ -76,7 +76,7 @@ defmodule Blackboex.Samples.ApiTemplates.PaymentGateway do
           data = Ecto.Changeset.apply_changes(changeset)
           Helpers.create_mock_charge(data)
         else
-          errors = Ecto.Changeset.traverse_errors(changeset, fn {msg, _opts} -> msg end)
+          errors = validation_errors(changeset)
           %{error: "Validation failed", details: errors}
         end
       end

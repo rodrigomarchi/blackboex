@@ -195,29 +195,27 @@ Hooks in this project are split by responsibility:
 
 ### `KeyboardShortcuts` (`hooks/global/keyboard_shortcuts_hook.js`)
 
-**Purpose:** Global keyboard shortcut handler for the API editor shell. Intercepts `keydown` on `window` and dispatches named LiveView events for common editor actions.
+**Purpose:** Mod+S and Mod+Enter in the API editor, also with the cursor outside the code. It sends the event that the open tab names, and nothing in a tab without one.
 
-**Used by:** `live/api_live/edit/editor_shell.ex` via `phx-hook="KeyboardShortcuts"`
+**Used by:** `live/api_live/edit/editor_shell.ex`
 
 **Logic libs:** `lib/global/keyboard_shortcuts.js`
 
 **Tests:** `test/hooks/global/keyboard_shortcuts_hook.test.js`, `test/lib/global/keyboard_shortcuts.test.js`
 
-**DOM attributes:** none
+**DOM attributes:** `data-save` (event of Mod+S, tab Code) and `data-send` (event of Mod+Enter, tab Run)
 
-**Pushes to LiveView:**
+---
 
-- `"toggle_command_palette"` — `Cmd+K` (always) or `Escape` when palette is open
-- `"save"` — `Cmd+S` or `Cmd+Shift+S`
-- `"toggle_chat"` — `Cmd+L`
-- `"toggle_bottom_panel"` — `Cmd+J`
-- `"toggle_config"` — `Cmd+I`
-- `"send_request"` — `Cmd+Enter`
-- `"close_panels"` — `Escape` when command palette is closed
+### `UnsavedGuard` (`hooks/global/unsaved_guard_hook.js`)
 
-**Handles from LiveView:** none
+**Purpose:** Asks before a person leaves a screen with changes that are not saved, by a link or by closing the tab. An editor that saves by itself does not use it: it sends what is missing with `beforeLeaving`.
 
-**Lifecycle:** `mounted` (attaches `keydown` listener to `window`), `destroyed` (removes listener)
+**Used by:** `live/api_live/edit/chat_live.ex`, on `#api-code`. The flow editor calls `guardUnsaved` itself.
+
+**Logic libs:** `lib/browser/leaving.js`
+
+**DOM attributes:** `data-unsaved`, `"true"` while there are changes. A `CodeEditor` inside also tells it about text that is on its way to the server
 
 ---
 
@@ -230,24 +228,6 @@ Hooks in this project are split by responsibility:
 **Tests:** `test/hooks/global/flash_timeout_hook.test.js`
 
 **Used by:** `components/ui/flash.ex`
-
----
-
-### `AutoFocus` (`hooks/global/auto_focus_hook.js`)
-
-**Purpose:** Focuses the element immediately on mount and on each update. Used for command palette inputs that need focus when they appear.
-
-**Used by:** command palette input elements
-
-**Tests:** `test/hooks/global/auto_focus_hook.test.js`
-
-**DOM attributes:** none
-
-**Pushes to LiveView:** none
-
-**Handles from LiveView:** none
-
-**Lifecycle:** `mounted` (calls `this.el.focus()`), `updated` (calls `this.el.focus()` and scrolls the selected command palette item into view)
 
 ---
 
@@ -316,28 +296,6 @@ Hooks in this project are split by responsibility:
 **Handles from LiveView:** none
 
 **Lifecycle:** `mounted` (attaches polling interval and scroll listener), `updated` (scrolls to bottom if user has not scrolled up), `destroyed` (clears polling interval)
-
----
-
-### `CommandPaletteNav` (`hooks/global/command_palette_nav_hook.js`)
-
-**Purpose:** Handles keyboard navigation (ArrowUp / ArrowDown) inside the command palette list and scrolls the currently selected item into view on each update.
-
-**Logic libs:** `lib/global/command_palette.js`
-
-**Tests:** `test/hooks/global/command_palette_nav_hook.test.js`, `test/lib/global/command_palette.test.js`
-
-**Used by:** `components/editor/command_palette.ex` via `phx-hook="CommandPaletteNav"`
-
-**DOM attributes:** none
-
-**Pushes to LiveView:**
-
-- `"command_palette_navigate"` — on `ArrowDown` or `ArrowUp`; payload `%{direction: "down" | "up"}`
-
-**Handles from LiveView:** none
-
-**Lifecycle:** `mounted` (focuses element, attaches `keydown` listener), `updated` (re-focuses element, scrolls selected item into view)
 
 ---
 

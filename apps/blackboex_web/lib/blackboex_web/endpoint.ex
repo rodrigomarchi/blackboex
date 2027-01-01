@@ -53,6 +53,8 @@ defmodule BlackboexWeb.Endpoint do
   plug BlackboexWeb.Plugs.TraceContext
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
 
+  plug BlackboexWeb.Plugs.RefuseNull
+
   plug Plug.Parsers,
     parsers: [:urlencoded, BlackboexWeb.Plugs.MultipartParser, :json],
     pass: ["*/*"],

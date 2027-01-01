@@ -10,7 +10,6 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLiveComponents do
   import BlackboexWeb.Components.Badge
   import BlackboexWeb.Components.Shared.InlineCode
   import BlackboexWeb.Components.TimeFormat, only: [since: 2]
-  import BlackboexWeb.Components.UI.FieldLabel
   import BlackboexWeb.Components.UI.SectionHeading
   import BlackboexWeb.Components.Shared.StatMini
 
@@ -27,6 +26,7 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLiveComponents do
 
   attr :api, :map, required: true
   attr :org, :map, required: true
+  attr :project, :map, required: true
   attr :published_version, :map, default: nil
 
   @spec status_header(map()) :: Phoenix.LiveView.Rendered.t()
@@ -40,7 +40,7 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLiveComponents do
         </div>
         <.button
           :if={@api.status == "compiled"}
-          variant="info"
+          variant="primary"
           size="compact"
           phx-click="publish"
           class="font-medium"
@@ -61,7 +61,7 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLiveComponents do
 
       <div class="flex items-center gap-2 text-xs">
         <span class="text-muted-foreground">URL</span>
-        <.inline_code>/api/{@org.slug}/{@api.slug}</.inline_code>
+        <.inline_code class="truncate">{api_path(@org, @project, @api)}</.inline_code>
         <.button
           variant="link"
           size="icon-xs"
@@ -85,7 +85,7 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLiveComponents do
             ({@published_version.version_label})
           </span>
           <span class="text-muted-foreground">
-            published {since(@published_version.inserted_at, DateTime.utc_now())}
+            since {since(@published_version.inserted_at, DateTime.utc_now())}
           </span>
         </div>
       <% end %>
@@ -106,7 +106,7 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLiveComponents do
       <.section_heading level="h3" variant="label">Versions</.section_heading>
       <%= if @versions == [] do %>
         <p class="text-muted-description">
-          No versions yet. Save to create the first version.
+          No versions yet. Each time you save the code, a version is created.
         </p>
       <% else %>
         <div class="space-y-2">
@@ -114,8 +114,7 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLiveComponents do
             <div class={[
               "rounded border p-3 text-xs space-y-1",
               if(published_version?(version, @published_version),
-                do: "border-success bg-success/5",
-                else: ""
+                do: "border-success bg-success/5"
               )
             ]}>
               <div class="flex items-center justify-between">
@@ -195,9 +194,14 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLiveComponents do
           icon="hero-signal-mini"
           icon_class="text-accent-sky"
         />
-        <.stat_mini value={@metrics.success_rate} label="Success Rate" />
         <.stat_mini
-          value={"#{@metrics.avg_latency}ms"}
+          value={if @metrics.count_24h > 0, do: "#{@metrics.success_rate}%", else: "—"}
+          label="Success Rate"
+          icon="hero-check-circle-mini"
+          icon_class="text-accent-emerald"
+        />
+        <.stat_mini
+          value={if @metrics.count_24h > 0, do: "#{@metrics.avg_latency}ms", else: "—"}
           label="Avg Latency"
           icon="hero-clock-mini"
           icon_class="text-accent-amber"
@@ -228,29 +232,21 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLiveComponents do
       <.panel class="space-y-3">
         <.form for={%{}} as={:publish_settings} phx-submit="save_publish_settings">
           <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-6">
               <.input
                 type="checkbox"
                 id="requires_auth"
                 name="requires_auth"
+                label="Require API key"
                 value={@api.requires_auth}
-                class="rounded border"
               />
-              <.field_label for="requires_auth" class="mb-0">
-                Require API key
-              </.field_label>
-            </div>
-            <div class="flex items-center gap-2">
               <.input
                 type="checkbox"
                 id="public_page"
                 name="public_page"
+                label="Public page"
                 value={@api.visibility == "public"}
-                class="rounded border"
               />
-              <.field_label for="public_page" class="mb-0">
-                Public page
-              </.field_label>
             </div>
             <.button
               type="submit"

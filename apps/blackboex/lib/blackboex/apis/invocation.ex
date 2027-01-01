@@ -9,6 +9,7 @@ defmodule Blackboex.Apis.Invocation do
   alias Blackboex.Apis
   alias Blackboex.Apis.Analytics
   alias Blackboex.Apis.Api
+  alias Blackboex.Apis.Code
   alias Blackboex.Apis.Registry
   alias Blackboex.CodeGen.BufferedConnAdapter
   alias Blackboex.CodeGen.Compiler
@@ -99,10 +100,7 @@ defmodule Blackboex.Apis.Invocation do
 
   # The request goes on without the registry: the next one compiles again
   defp register(api, module) do
-    Registry.register(api.id, module,
-      requires_auth: api.requires_auth,
-      visibility: api.visibility
-    )
+    Code.register(api, module)
   rescue
     error ->
       Logger.warning("Registry.register failed for API #{api.id}: #{Exception.message(error)}")

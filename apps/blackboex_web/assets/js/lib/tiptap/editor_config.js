@@ -167,8 +167,9 @@ export function buildTiptapEditorProps({
 
 /**
  * Creates the debounced markdown sync callback invoked by Tiptap after document changes.
+ * While a change waits, `hook._sendNow()` sends it at once.
  * @param {object} options - LiveView sync options.
- * @param {{_suppressNextOnUpdate?: boolean, _debounce?: number, _pushingUpdate?: boolean, pushEvent: Function}} options.hook - LiveView hook instance that owns debounce state.
+ * @param {{_suppressNextOnUpdate?: boolean, _debounce?: number, _sendNow?: Function | null, _pushingUpdate?: boolean, pushEvent: Function}} options.hook - LiveView hook instance that owns debounce state.
  * @param {string | undefined} options.eventName - LiveView event name for markdown changes.
  * @param {string | undefined} options.fieldName - Optional field name included in payloads.
  * @param {number} options.delay - Debounce delay in milliseconds.
@@ -188,9 +189,12 @@ export function buildTiptapOnUpdate({
     }
 
     clearTimeout(hook._debounce);
-    hook._debounce = setTimeout(() => {
+    hook._sendNow = () => {
+      clearTimeout(hook._debounce);
+      hook._sendNow = null;
       hook._pushingUpdate = true;
       hook.pushEvent(eventName, markdownPayload(editor, fieldName));
-    }, delay);
+    };
+    hook._debounce = setTimeout(hook._sendNow, delay);
   };
 }

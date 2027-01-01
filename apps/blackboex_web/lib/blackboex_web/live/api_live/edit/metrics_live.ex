@@ -17,9 +17,6 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLive do
 
   @metric_periods %{"24h" => 1, "7d" => 7, "30d" => 30}
 
-  @command_palette_events ~w(toggle_command_palette toggle_chat close_panels command_palette_search
-    command_palette_navigate command_palette_exec command_palette_exec_first)
-
   # ── Mount ─────────────────────────────────────────────────────────────
 
   @impl true
@@ -163,13 +160,6 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLive do
       </.editor_tab_panel>
     </.editor_shell>
     """
-  end
-
-  # ── handle_event: command palette ────────────────────────────────────
-
-  @impl true
-  def handle_event(event, params, socket) when event in @command_palette_events do
-    Shared.handle_command_palette(event, params, socket)
   end
 
   # ── handle_event: metrics tab ─────────────────────────────────────────

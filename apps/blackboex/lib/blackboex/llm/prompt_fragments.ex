@@ -109,12 +109,12 @@ defmodule Blackboex.LLM.PromptFragments do
     5. Return plain Elixir maps like `%{result: value}`. The framework handles JSON.
     6. For validation errors, return detailed changeset errors:
        ```elixir
-       errors = Ecto.Changeset.traverse_errors(changeset, fn {msg, _opts} -> msg end)
+       errors = validation_errors(changeset)
        %{error: "Validation failed", details: errors}
        ```
        IMPORTANT: Do NOT use `String.to_existing_atom`, `String.to_atom`, or `List.to_atom` anywhere.
        These functions are blocked by the security validator and will cause compilation failure.
-       The simple `fn {msg, _opts} -> msg end` form is correct and sufficient.
+       `validation_errors/1` is already imported: do not define it.
        For other errors, return `%{error: "human-readable message"}`.
     7. NEVER use modules from the prohibited list.
     8. NEVER access filesystem, network, or system commands.
@@ -288,7 +288,7 @@ defmodule Blackboex.LLM.PromptFragments do
       if changeset.valid? do
           {:ok, Ecto.Changeset.apply_changes(changeset)}
         else
-          errors = Ecto.Changeset.traverse_errors(changeset, fn {msg, _opts} -> msg end)
+          errors = validation_errors(changeset)
           {:error, errors}
         end
     end

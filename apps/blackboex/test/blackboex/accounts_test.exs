@@ -76,6 +76,12 @@ defmodule Blackboex.AccountsTest do
     end
   end
 
+  test "a long email still gets its organization" do
+    email = String.duplicate("a", 140) <> "@example.com"
+    attrs = valid_user_attributes(email: email)
+    assert {:ok, _} = Accounts.register_user(attrs, materialize: false)
+  end
+
   describe "sudo_mode?/2" do
     test "validates the authenticated_at time" do
       now = DateTime.utc_now()

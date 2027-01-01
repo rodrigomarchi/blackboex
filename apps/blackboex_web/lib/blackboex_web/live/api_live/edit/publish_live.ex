@@ -7,14 +7,13 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLive do
 
   import BlackboexWeb.ApiLive.Edit.EditorShell
   import BlackboexWeb.ApiLive.Edit.PublishLiveComponents
+  import BlackboexWeb.Components.Shared.PlainKeyBanner
 
   alias Blackboex.Apis
   alias Blackboex.Apis.Analytics
   alias Blackboex.Apis.Keys
+  alias BlackboexWeb.ApiLive.Edit.Helpers
   alias BlackboexWeb.ApiLive.Edit.Shared
-
-  @command_palette_events ~w(toggle_command_palette toggle_chat close_panels command_palette_search
-    command_palette_navigate command_palette_exec command_palette_exec_first)
 
   @impl true
   def mount(params, _session, socket) do
@@ -29,18 +28,27 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLive do
     ~H"""
     <.editor_shell {Shared.shell_assigns(assigns)} active_tab="publish">
       <.editor_tab_panel max_width="3xl" padding="sm">
-        <.status_header api={@api} org={@org} published_version={@published_version} />
+        <.plain_key_banner :if={@plain_key} plain_key={@plain_key} />
+        <.status_header
+          api={@api}
+          org={@org}
+          project={@project}
+          published_version={@published_version}
+        />
 
         <%= if @api.status == "draft" do %>
           <p class="text-muted-description">
-            Save the API to compile it. Once compiled, you can publish.
+            Save the code to compile it. Then you can publish.
           </p>
         <% end %>
 
         <%= if @api.status == "compiled" do %>
           <p class="text-muted-description">
-            Ready to publish. Until then, only members of the project can call it.
-            A default API key will be created automatically.
+            Ready to publish. Until then, only members of the project can call it. {if @api.requires_auth and
+                                                                                         @keys_summary.active_count ==
+                                                                                           0,
+                                                                                       do:
+                                                                                         "Its first API key is created together, and shown once."}
           </p>
         <% end %>
 
@@ -73,33 +81,15 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLive do
     """
   end
 
-  # ── Events: command palette ──────────────────────────────────────────
-
-  @impl true
-  def handle_event(event, params, socket) when event in @command_palette_events do
-    Shared.handle_command_palette(event, params, socket)
-  end
-
   # ── Events: publish actions ──────────────────────────────────────────
 
+  @impl true
   def handle_event("publish", _params, socket) do
     %{api: api, org: org} = socket.assigns
 
     case Apis.publish(api, org) do
-      {:ok, published_api} ->
-        {:noreply,
-         socket
-         |> assign(api: published_api)
-         |> assign(published_version: Apis.published_version(published_api.id))
-         |> assign(versions: Apis.list_versions(published_api.id))
-         |> load_metrics(published_api)
-         |> put_flash(:info, "API published successfully")}
-
-      {:error, :not_compiled} ->
-        {:noreply, put_flash(socket, :error, "API must be compiled before publishing")}
-
-      {:error, _changeset} ->
-        {:noreply, put_flash(socket, :error, "Failed to publish API")}
+      {:ok, api} -> {:noreply, published(socket, api, "API published")}
+      {:error, reason} -> {:noreply, not_published(socket, reason)}
     end
   end
 
@@ -119,49 +109,24 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLive do
     end
   end
 
-  def handle_event("publish_version", %{"number" => number_str}, socket) do
-    number = String.to_integer(number_str)
-    %{api: api, org: org} = socket.assigns
+  def handle_event("publish_version", %{"number" => number}, socket) do
+    %{api: api, org: org, current_scope: scope} = socket.assigns
 
-    latest = hd(socket.assigns.versions)
-
-    result =
-      if number == latest.version_number do
-        ensure_compiled_and_publish(api, org)
-      else
-        with {:ok, _rollback_v} <-
-               Apis.rollback_to_version(api, number, socket.assigns.current_scope.user.id) do
-          reloaded_api = Apis.get_api(org.id, api.id)
-          ensure_compiled_and_publish(reloaded_api, org)
-        end
-      end
-
-    case result do
-      {:ok, published_api} ->
-        {:noreply,
-         socket
-         |> assign(api: published_api)
-         |> assign(published_version: Apis.published_version(published_api.id))
-         |> assign(versions: Apis.list_versions(published_api.id))
-         |> load_metrics(published_api)
-         |> put_flash(:info, "Published v#{number}")}
-
-      {:error, :not_compiled} ->
-        {:noreply, put_flash(socket, :error, "Version must be compiled before publishing")}
-
-      {:error, _} ->
-        {:noreply, put_flash(socket, :error, "Failed to publish version")}
+    with {number, ""} <- Integer.parse(to_string(number)),
+         {:ok, api} <- Apis.publish_version(api, org, number, scope.user.id) do
+      {:noreply, published(socket, api, "Version #{number} answers the calls now")}
+    else
+      {:error, reason} -> {:noreply, not_published(socket, reason)}
+      _not_a_number -> {:noreply, not_published(socket, :version_not_found)}
     end
   end
 
   def handle_event("view_version", %{"number" => number_str}, socket) do
-    number = String.to_integer(number_str)
-    version = Apis.get_version(socket.assigns.api.id, number)
-
-    if version do
+    with {number, ""} <- Integer.parse(to_string(number_str)),
+         %{} = version <- Apis.get_version(socket.assigns.api.id, number) do
       {:noreply, assign(socket, selected_version: version)}
     else
-      {:noreply, put_flash(socket, :error, "Version not found")}
+      _other -> {:noreply, put_flash(socket, :error, "Version not found")}
     end
   end
 
@@ -180,12 +145,16 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLive do
         {:noreply,
          socket
          |> assign(api: api)
+         |> first_key()
          |> put_flash(:info, "Settings saved")}
 
       {:error, _changeset} ->
         {:noreply, put_flash(socket, :error, "Failed to save settings")}
     end
   end
+
+  def handle_event("dismiss_flash", _params, socket),
+    do: {:noreply, assign(socket, plain_key: nil)}
 
   def handle_event("copy_url", _params, socket), do: Shared.copy_url(socket)
 
@@ -198,7 +167,8 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLive do
     socket
     |> assign(
       metrics: nil,
-      published_version: Apis.published_version(api.id),
+      plain_key: nil,
+      published_version: Apis.published_version(api),
       keys_summary: Keys.keys_summary(api.id)
     )
     |> load_metrics(api)
@@ -220,8 +190,38 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLive do
 
   defp load_metrics(socket, _api), do: socket
 
-  @spec ensure_compiled_and_publish(Apis.Api.t(), map()) ::
-          {:ok, Apis.Api.t()} | {:error, term()}
-  defp ensure_compiled_and_publish(%{status: "compiled"} = api, org), do: Apis.publish(api, org)
-  defp ensure_compiled_and_publish(_, _), do: {:error, :not_compiled}
+  defp published(socket, api, message) do
+    socket
+    |> assign(
+      api: api,
+      published_version: Apis.published_version(api),
+      versions: Apis.list_versions(api.id),
+      selected_version: nil,
+      validation_report: Helpers.restore_validation_report(api.validation_report)
+    )
+    |> first_key()
+    |> load_metrics(api)
+    |> put_flash(:info, message)
+  end
+
+  # A published API that asks for a key needs one. It is only shown here
+  defp first_key(%{assigns: %{api: %{status: "published"} = api}} = socket) do
+    case Keys.create_first_key(api) do
+      {:ok, nil} -> socket
+      {:ok, key} -> assign(socket, plain_key: key, keys_summary: Keys.keys_summary(api.id))
+      {:error, _changeset} -> put_flash(socket, :error, "The API key could not be created.")
+    end
+  end
+
+  defp first_key(socket), do: socket
+
+  defp not_published(socket, reason), do: put_flash(socket, :error, problem(reason))
+
+  defp problem(:not_compiled), do: "Save the code first: only code that compiles is published."
+  defp problem(:version_not_found), do: "Version not found."
+
+  defp problem({:compilation, [error | _more]}),
+    do: "This version does not compile any more: #{error}"
+
+  defp problem(_reason), do: "The API could not be published."
 end

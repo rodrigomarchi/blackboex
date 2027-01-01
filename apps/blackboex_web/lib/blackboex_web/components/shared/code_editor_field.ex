@@ -21,6 +21,7 @@ defmodule BlackboexWeb.Components.Shared.CodeEditorField do
   attr :max_height, :string, default: "max-h-96"
   attr :event, :string, default: nil
   attr :field, :string, default: nil
+  attr :save_event, :string, default: nil, doc: "sent by Ctrl+S, after `event`"
   attr :class, :any, default: nil
 
   attr :height, :string,
@@ -42,6 +43,7 @@ defmodule BlackboexWeb.Components.Shared.CodeEditorField do
       data-value={@value}
       data-event={@event}
       data-field={@field}
+      data-save-event={@save_event}
       style={height_style(@height, @style)}
       class={classes(["rounded-md overflow-hidden border", "[&_.cm-editor]:#{@max_height}", @class])}
     />

@@ -8,9 +8,9 @@ open.
 
 - Real agent/chat features are covered only by explicit `@feature:agent-*`
   specs guarded by `E2E_RUN_REAL_AGENTS=1` and `E2E_ANTHROPIC_API_KEY`.
-- Generated API workflows are covered only through costly real-agent specs.
-- Do not cover API key lifecycle yet; the generated API request path is covered
-  by the API Agent spec, while key creation/rotation remains separate.
+- Generated API workflows are covered only through costly real-agent specs. An API written by hand is
+  covered by `@feature:apis`.
+- Of the API keys, only the first one, which publishing creates, is covered.
 - The E2E seed may only bootstrap setup/workspace state: setup-completed flag,
   user, organization, and default project. Pages, playgrounds, flows, env vars,
   integrations, invitations, and projects must be created through the browser UI.

@@ -66,6 +66,7 @@ Problems already hit in this codebase, organized by category.
 | 6 | **JSONB metadata size** — no validation on map size | `validate_change` with `map_size(value) > @max_keys` check |
 | 7 | **fetch_query_params** — must call explicitly before accessing `conn.query_params` | Call `Plug.Conn.fetch_query_params/1` first |
 | 8 | **"First" without an order** — `[first \| _]` or `limit: 1` on a query with no `order_by` returns any row | Order by a column and then by `id`, which breaks the ties |
+| 9 | **`:string` in a migration** — it is `varchar(255)`: a longer text that the changeset accepts ends in an error 500 | Use `:text`, and say the limit in the changeset. `Repo.TextColumnsTest` checks it |
 
 ## External webhooks
 

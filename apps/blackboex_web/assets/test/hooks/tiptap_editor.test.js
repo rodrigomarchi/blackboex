@@ -62,4 +62,37 @@ describe("TiptapEditor hook", () => {
     expect(hook.editor).toBeNull();
     expect(hook.el.__blackboexTiptapEditor).toBeUndefined();
   });
+
+  it("sends the last words when the person leaves before the delay", () => {
+    vi.useFakeTimers();
+    class FakeEditor {
+      constructor(options) {
+        this.options = options;
+        this.storage = { markdown: { getMarkdown: () => "last words" } };
+        this.on = vi.fn();
+        this.destroy = vi.fn();
+      }
+    }
+    const hook = mountHook(
+      createTiptapEditorHook({
+        EditorClass: FakeEditor,
+        buildExtensions: () => [],
+      }),
+      { attrs: { "data-event": "update_doc", "data-field": "body" } },
+    );
+    const payload = { field: "body", value: "last words" };
+
+    hook.editor.options.onUpdate({ editor: hook.editor });
+    hook.editor.options.onBlur();
+    expect(hook.pushEvent).toHaveBeenCalledWith("update_doc", payload);
+
+    hook.editor.options.onUpdate({ editor: hook.editor });
+    window.dispatchEvent(new Event("phx:page-loading-start"));
+    expect(hook.pushEvent).toHaveBeenCalledTimes(2);
+
+    vi.runAllTimers();
+    expect(hook.pushEvent).toHaveBeenCalledTimes(2);
+    hook.destroyed();
+    vi.useRealTimers();
+  });
 });

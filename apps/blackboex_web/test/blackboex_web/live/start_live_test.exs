@@ -49,6 +49,19 @@ defmodule BlackboexWeb.StartLiveTest do
              Interfaces.list(ctx.project.id, "form")
   end
 
+  test "says what is wrong with the name, as a sentence", ctx do
+    for path <- ["#{ctx.base}/flows/new/blank", "/orgs/#{ctx.org.slug}/projects/new"],
+        {name, error} <- [
+          {"   ", "The name can&#39;t be blank."},
+          {String.duplicate("a", 300), "The name should be at most"}
+        ] do
+      {:ok, view, _html} = live(ctx.conn, path)
+      html = view |> form("#start-form", name: name) |> render_submit()
+      assert html =~ error
+      refute html =~ "slug"
+    end
+  end
+
   defp create(ctx, path, fields) do
     {:ok, view, _html} = live(ctx.conn, ctx.base <> path)
 

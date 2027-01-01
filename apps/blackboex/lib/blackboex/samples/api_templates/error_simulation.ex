@@ -77,7 +77,7 @@ defmodule Blackboex.Samples.ApiTemplates.ErrorSimulation do
           # delay_ms is acknowledged but not applied in sandbox context
           Helpers.error_body(data.status_code)
         else
-          errors = Ecto.Changeset.traverse_errors(changeset, fn {msg, _opts} -> msg end)
+          errors = validation_errors(changeset)
           %{error: "Validation failed", details: errors}
         end
       end

@@ -32,7 +32,7 @@ defmodule Blackboex.FlowExecutions.FlowExecution do
     field :status, :string, default: "pending"
     field :input, Blackboex.FlowExecutions.Json, default: %{}
     field :output, Blackboex.FlowExecutions.Json
-    field :shared_state, :map, default: %{}
+    field :shared_state, Blackboex.FlowExecutions.Json, default: %{}
     field :error, :string
     field :definition, :map, load_in_query: false
     field :answers, :map, load_in_query: false, default: %{}

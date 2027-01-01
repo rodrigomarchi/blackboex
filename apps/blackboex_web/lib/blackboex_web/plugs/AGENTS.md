@@ -48,6 +48,14 @@ Readiness sub-checks:
 
 ---
 
+### `BlackboexWeb.Plugs.RefuseNull`
+
+**File:** `refuse_null.ex`
+
+**Purpose:** Answers 400 to an address with a null character (`%00`), which PostgreSQL cannot keep or compare. In the endpoint, before `Plug.Parsers`. The body of a webhook is checked by its controller, which answers 422.
+
+---
+
 ### `BlackboexWeb.Plugs.ScriptNonce`
 
 **File:** `script_nonce.ex`

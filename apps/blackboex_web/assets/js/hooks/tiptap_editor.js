@@ -13,6 +13,7 @@ import {
 } from "../lib/tiptap/editor_config";
 import { tiptapDatasetOptions } from "../lib/tiptap/editor_options";
 import { syncMarkdownContent } from "../lib/tiptap/markdown_sync";
+import { beforeLeaving } from "../lib/browser/leaving";
 
 /**
  * Builds a Tiptap LiveView hook with injectable constructors for tests.
@@ -56,10 +57,16 @@ export function createTiptapEditorHook({
           getEditor: () => this.editor,
           fieldName,
           pushEvent,
-          clearDebounce: () => clearTimeout(this._debounce),
+          clearDebounce: () => {
+            clearTimeout(this._debounce);
+            this._sendNow = null;
+          },
         }),
         onUpdate: buildOnUpdate({ hook: this, eventName, fieldName }),
+        onBlur: () => this._sendNow?.(),
       });
+      // The last words are not lost when the person leaves right after them
+      this.stopWaiting = beforeLeaving(() => this._sendNow?.());
       this.el.__blackboexTiptapEditor = this.editor;
 
       wireBubbleMenuButtons(bubbleMenuEl, this.editor);
@@ -85,6 +92,7 @@ export function createTiptapEditorHook({
 
     destroyed() {
       clearTimeout(this._debounce);
+      this.stopWaiting();
       if (this.editor) {
         this.editor.destroy();
         this.editor = null;

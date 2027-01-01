@@ -5,7 +5,6 @@ defmodule BlackboexWeb.ApiLive.PublishFlowTest do
 
   alias Blackboex.Apis
   alias Blackboex.Apis.Registry
-  alias Blackboex.CodeGen.Compiler
 
   setup :register_and_log_in_user
 
@@ -32,39 +31,76 @@ defmodule BlackboexWeb.ApiLive.PublishFlowTest do
     %{org: org, api: api}
   end
 
-  defp compile_directly(api) do
-    code = "def handle(_), do: %{published: true}"
-    {:ok, _module} = Compiler.compile(api, code)
-    {:ok, _api} = Apis.update_api(api, %{status: "compiled"})
+  defp save(api, body) do
+    code = [%{path: "/src/handler.ex", content: "def handle(_), do: #{body}"}]
+    {:ok, %{api: api}} = Apis.save_code(api, code)
+    on_exit(fn -> Apis.forget_code(api) end)
+    api
+  end
+
+  defp post_api(api, org, key \\ nil) do
+    project = Blackboex.Projects.get_project(org.id, api.project_id)
+    conn = put_req_header(build_conn(), "content-type", "application/json")
+    conn = if key, do: put_req_header(conn, "authorization", "Bearer #{key}"), else: conn
+    post(conn, "/api/#{org.slug}/#{project.slug}/#{api.slug}", "{}")
   end
 
   describe "full publish flow" do
-    test "compile -> publish -> key created -> URL shown", %{conn: conn, org: org, api: api} do
-      # Compile the API directly
-      compile_directly(api)
+    test "publishes, shows the address and the first key once, and answers", ctx do
+      api = save(ctx.api, "%{published: true}")
+      # As after a restart: nobody called it yet
+      Registry.unregister(api.id)
 
-      # Mount on publish tab
-      {:ok, lv, html} = live(conn, api_editor(api, "publish"))
+      {:ok, lv, html} = live(ctx.conn, api_editor(api, "publish"))
+      assert html =~ "Its first API key is created together"
 
-      assert html =~ "Publish API"
-
-      # Publish (after publish, the handler opens the config panel with keys loaded)
       html = lv |> element(~s(button[phx-click="publish"])) |> render_click()
 
-      # After publish, status updated
-      assert html =~ "published"
+      project = Blackboex.Projects.get_project(ctx.org.id, api.project_id)
+      assert html =~ "/api/puborg/#{project.slug}/pub-api"
+      assert [key] = Regex.run(~r/bb_live_[0-9a-f]{32}/, html)
+      assert html =~ "1 active"
+      assert Apis.get_api(ctx.org.id, api.id).status == "published"
 
-      # Verify API status in DB
-      updated_api = Apis.get_api(org.id, api.id)
-      assert updated_api.status == "published"
+      assert json_response(post_api(api, ctx.org, key), 200) == %{"published" => true}
+      assert json_response(post_api(api, ctx.org), 401)
 
-      # Re-render to see URL
-      html = render(lv)
-      assert html =~ "/api/puborg/pub-api"
+      refute lv |> element("button", "Dismiss") |> render_click() =~ key
+      {:ok, _lv, html} = live(ctx.conn, api_editor(api, "publish"))
+      refute html =~ key
+    end
 
-      on_exit(fn ->
-        Compiler.unload(api)
-      end)
+    test "asking for a key later also creates the first one", ctx do
+      {:ok, api} =
+        ctx.api |> save("%{v: 1}") |> Apis.update_api(%{requires_auth: false})
+
+      {:ok, lv, _html} = live(ctx.conn, api_editor(api, "publish"))
+      refute lv |> element(~s(button[phx-click="publish"])) |> render_click() =~ "bb_live_"
+
+      assert lv
+             |> form("form[phx-submit='save_publish_settings']", requires_auth: "true")
+             |> render_submit() =~ "bb_live_"
+    end
+
+    test "an old version of a published API answers at once", ctx do
+      api = ctx.api |> save("%{v: 1}") |> save("%{v: 2}")
+      {:ok, api} = Apis.update_api(api, %{requires_auth: false})
+      {:ok, _api} = Apis.publish(api, ctx.org)
+      assert json_response(post_api(api, ctx.org), 200) == %{"v" => 2}
+
+      {:ok, lv, _html} = live(ctx.conn, api_editor(api, "publish"))
+      html = render_click(lv, "publish_version", %{"number" => "1"})
+
+      assert html =~ "Version 1 answers the calls now"
+      refute html =~ "Pending"
+      assert json_response(post_api(api, ctx.org), 200) == %{"v" => 1}
+    end
+
+    test "a version that does not exist is refused", ctx do
+      api = save(ctx.api, "%{v: 1}")
+      {:ok, lv, _html} = live(ctx.conn, api_editor(api, "publish"))
+      assert render_click(lv, "publish_version", %{"number" => "99"}) =~ "Version not found"
+      assert render_click(lv, "view_version", %{"number" => "x"}) =~ "Version not found"
     end
   end
 
@@ -73,7 +109,7 @@ defmodule BlackboexWeb.ApiLive.PublishFlowTest do
       {:ok, _lv, html} = live(conn, api_editor(api, "publish"))
 
       # Draft API shows the 'Save first' message
-      assert html =~ "Save the API to compile it"
+      assert html =~ "Save the code to compile it"
     end
 
     test "does not show Publish button for draft API", %{conn: conn, api: api} do
@@ -86,7 +122,8 @@ defmodule BlackboexWeb.ApiLive.PublishFlowTest do
     test "shows API URL in publication card", %{conn: conn, org: org, api: api} do
       {:ok, _lv, html} = live(conn, api_editor(api, "publish"))
 
-      assert html =~ "/api/#{org.slug}/#{api.slug}"
+      project = Blackboex.Projects.get_project(org.id, api.project_id)
+      assert html =~ "/api/#{org.slug}/#{project.slug}/#{api.slug}"
     end
   end
 
@@ -126,8 +163,7 @@ defmodule BlackboexWeb.ApiLive.PublishFlowTest do
 
   describe "public page" do
     test "the setting opens the page, and the tab links to it", ctx do
-      compile_directly(ctx.api)
-      {:ok, _api} = ctx.org.id |> Apis.get_api(ctx.api.id) |> Apis.publish(ctx.org)
+      {:ok, _api} = ctx.api |> save("%{v: 1}") |> Apis.publish(ctx.org)
       project = Blackboex.Projects.get_project(ctx.org.id, ctx.api.project_id)
       page = ~p"/p/#{ctx.org.slug}/#{project.slug}/#{ctx.api.slug}"
 
@@ -155,27 +191,9 @@ defmodule BlackboexWeb.ApiLive.PublishFlowTest do
     end
   end
 
-  describe "command palette on publish tab" do
-    test "toggle_command_palette works on publish tab", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "publish"))
-
-      html = render_click(lv, "toggle_command_palette", %{})
-      assert is_binary(html)
-    end
-
-    test "close_panels works on publish tab", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "publish"))
-
-      render_click(lv, "toggle_command_palette", %{})
-      html = render_click(lv, "close_panels", %{})
-      assert is_binary(html)
-    end
-  end
-
   describe "unpublish flow" do
     test "unpublish -> API removed from registry", %{conn: conn, org: org, api: api} do
-      # Compile directly
-      compile_directly(api)
+      save(api, "%{v: 1}")
 
       # Mount on publish tab and publish
       {:ok, lv, _html} = live(conn, api_editor(api, "publish"))
@@ -200,10 +218,6 @@ defmodule BlackboexWeb.ApiLive.PublishFlowTest do
 
       # Verify removed from registry
       assert Registry.lookup(api.id) == {:error, :not_found}
-
-      on_exit(fn ->
-        Compiler.unload(api)
-      end)
     end
   end
 end

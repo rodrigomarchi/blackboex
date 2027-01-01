@@ -4,6 +4,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   use BlackboexWeb, :live_view
 
   on_mount BlackboexWeb.Hooks.PlanReview
+  on_mount BlackboexWeb.ApiLive.Edit.CodeEditing
   on_mount {BlackboexWeb.Hooks.ConfirmDialog, BlackboexWeb.ApiLive.Edit.ChatLiveHelpers}
 
   import BlackboexWeb.ApiLive.Edit.EditorShell
@@ -20,12 +21,10 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   alias Blackboex.CodeGen.DiffEngine
   alias Blackboex.LLM
   alias BlackboexWeb.ApiLive.Edit.ChatLiveHelpers, as: H
+  alias BlackboexWeb.ApiLive.Edit.CodeEditing
   alias BlackboexWeb.ApiLive.Edit.Helpers, as: EditHelpers
   alias BlackboexWeb.ApiLive.Edit.Shared
   alias BlackboexWeb.Helpers.AgentChat
-
-  @command_palette_events ~w(toggle_command_palette close_panels command_palette_search
-    command_palette_navigate command_palette_exec command_palette_exec_first)
 
   @impl true
   def mount(params, _session, socket) do
@@ -38,8 +37,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
 
         api = socket.assigns.api
         files = Apis.list_files_with_virtual(api)
-        source_content = files_content(files, "source")
-        test_content = files_content(files, "test")
         pending_proposal = load_pending_proposal(api, files)
 
         socket =
@@ -56,8 +53,8 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
             current_run: current_run,
             agent_events: agent_events,
             agent_conversation: agent_conversation,
-            code: source_content,
-            test_code: test_content,
+            code: CodeEditing.text_of(files, "source"),
+            test_code: CodeEditing.text_of(files, "test"),
             files: files,
             selected_file: Enum.find(files, &(&1.path == "/src/handler.ex")),
             editor_live_content: nil,
@@ -77,13 +74,19 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   def render(assigns) do
     ~H"""
     <.editor_shell {Shared.shell_assigns(assigns)} active_tab="chat">
-      <div class="flex h-full min-h-0">
+      <div
+        id="api-code"
+        class="flex h-full min-h-0"
+        phx-hook="UnsavedGuard"
+        data-unsaved={to_string(@drafts != %{})}
+      >
         <%!-- File Tree (left) --%>
         <div class="w-48 shrink-0">
           <.file_tree
             files={@files}
             selected_path={if(@selected_file, do: @selected_file.path)}
             generating={@chat_loading}
+            changed={Map.keys(@drafts)}
           />
         </div>
         <%!-- Code Editor (center) --%>
@@ -93,7 +96,13 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
             file={@selected_file}
             live_content={@editor_live_content}
             streaming={@chat_loading}
-            read_only={@selected_file && Map.get(@selected_file, :read_only, false)}
+            content={CodeEditing.content(@drafts, @selected_file)}
+            editable={CodeEditing.editable?(assigns)}
+            unsaved={@drafts != %{}}
+            saving={@saving_code}
+            errors={@code_errors}
+            preview={@preview}
+            note={@api.status == "published" && "Published: the address answers with what you save."}
           />
         </div>
         <%!-- Chat Panel (right) --%>
@@ -134,15 +143,9 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   @impl true
   def handle_params(_params, _uri, socket), do: {:noreply, socket}
 
-  # ── Command Palette Delegation ────────────────────────────────────────
-
-  @impl true
-  def handle_event(event, params, socket) when event in @command_palette_events do
-    Shared.handle_command_palette(event, params, socket)
-  end
-
   # ── File Tree Events ──────────────────────────────────────────────────
 
+  @impl true
   def handle_event("select_file", %{"path" => path}, socket) do
     file = Enum.find(socket.assigns.files, &(&1.path == path))
 
@@ -153,12 +156,12 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   end
 
   def handle_event("copy_file", _params, socket) do
-    content = socket.assigns.editor_live_content || get_selected_content(socket)
+    content = shown_content(socket.assigns)
     {:noreply, push_event(socket, "copy_to_clipboard", %{text: content})}
   end
 
   def handle_event("download_file", _params, socket) do
-    content = socket.assigns.editor_live_content || get_selected_content(socket)
+    content = shown_content(socket.assigns)
     filename = H.filename_from_path(socket.assigns.selected_file)
     {:noreply, push_event(socket, "download_file", %{content: content, filename: filename})}
   end
@@ -541,28 +544,20 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     case ArtifactProposals.accept_proposal(org_id, proposal_id, %{user_id: user_id}) do
       {:ok, _result} ->
         refreshed_api = Apis.get_api(org_id, socket.assigns.api.id) || socket.assigns.api
-        files = Apis.list_files_with_virtual(refreshed_api)
-        selected_file = select_after_reload(files, socket.assigns.selected_file)
 
         {:noreply,
          socket
          |> assign(
-           api: refreshed_api,
-           code: files_content(files, "source"),
-           test_code: files_content(files, "test"),
+           drafts: %{},
+           code_errors: [],
            pending_proposal: nil,
            chat_loading: false,
            pipeline_status: nil,
            current_run_id: nil,
            streaming_tokens: "",
-           editor_live_content: nil,
-           files: files,
-           selected_file: selected_file,
-           versions: Apis.list_versions(refreshed_api.id),
-           validation_report:
-             EditHelpers.restore_validation_report(refreshed_api.validation_report),
-           test_summary: EditHelpers.derive_test_summary(refreshed_api.validation_report)
+           editor_live_content: nil
          )
+         |> CodeEditing.reload(refreshed_api)
          |> put_flash(:info, "Proposal applied")}
 
       {:error, {:terminal_state, _status}} ->
@@ -570,6 +565,12 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
          socket
          |> assign(pending_proposal: nil)
          |> put_flash(:error, "This proposal was already resolved")}
+
+      {:error, {:compilation, errors}} ->
+        {:noreply,
+         socket
+         |> assign(code_errors: errors)
+         |> put_flash(:error, "The code of this proposal does not compile.")}
 
       {:error, _reason} ->
         {:noreply, put_flash(socket, :error, "Could not apply proposal")}
@@ -752,22 +753,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     }
   end
 
-  defp select_after_reload(files, nil), do: Enum.find(files, &(&1.path == "/src/handler.ex"))
-
-  defp select_after_reload(files, selected_file) do
-    selected_path = selected_file && selected_file.path
-
-    Enum.find(files, &(&1.path == selected_path)) ||
-      Enum.find(files, &(&1.path == "/src/handler.ex")) ||
-      List.first(files)
-  end
-
-  defp files_content(files, file_type) do
-    files
-    |> Enum.filter(&(&1.file_type == file_type))
-    |> files_content()
-  end
-
   defp files_content(files) do
     files
     |> Enum.map_join("\n\n", &file_content/1)
@@ -936,12 +921,8 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     end
   end
 
-  defp get_selected_content(socket) do
-    case socket.assigns.selected_file do
-      %{content: content} when is_binary(content) -> content
-      _ -> ""
-    end
-  end
+  defp shown_content(assigns),
+    do: assigns.editor_live_content || CodeEditing.content(assigns.drafts, assigns.selected_file)
 
   defp assign_cancelled_chat(socket, canceled_run) do
     assign(socket,

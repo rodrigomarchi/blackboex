@@ -53,7 +53,7 @@ defmodule Blackboex.Agent.FixPrompts do
     - "blocked function: String.to_existing_atom" or "String.to_atom" or "List.to_atom" →
       These functions are BLOCKED by the security validator. NEVER replace one with another.
       WRONG: `String.to_existing_atom(key)`, `String.to_atom(key)`, `List.to_atom(chars)`
-      RIGHT: `fn {msg, _opts} -> msg end` (for traverse_errors)
+      RIGHT: `validation_errors(changeset)` (for the errors of a changeset)
       RIGHT: Use a map like `%{"key" => :key}` for known string-to-atom mappings
 
     #{PromptFragments.search_replace_format()}

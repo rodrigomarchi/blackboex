@@ -11,6 +11,7 @@ defmodule BlackboexWeb.PageLive.Show do
 
   alias Blackboex.Pages
   alias Blackboex.Samples
+  alias BlackboexWeb.Areas
   alias BlackboexWeb.Components.Shared.Markdown
 
   @impl true
@@ -54,7 +55,7 @@ defmodule BlackboexWeb.PageLive.Show do
           :if={@screen}
           variant="primary"
           size="sm"
-          navigate={project_path(@current_scope, @screen)}
+          navigate={Areas.screen_path(@screen, @current_scope)}
           data-testid="guide-open"
         >
           Open the screen <.icon name="hero-arrow-right-mini" class="size-4" />
@@ -148,7 +149,11 @@ defmodule BlackboexWeb.PageLive.Show do
       below: below(guide, sample),
       previous: if(index > 0, do: Enum.at(guide, index - 1)),
       next: Enum.at(guide, index + 1),
-      screen: if(sample.parent_sample_uuid, do: List.first(sample.screens))
+      # A screen of one thing, as /flows/:id/quality, has no address here
+      screen:
+        if(sample.parent_sample_uuid,
+          do: Enum.find(sample.screens, &(not String.contains?(&1, ":")))
+        )
     )
   end
 

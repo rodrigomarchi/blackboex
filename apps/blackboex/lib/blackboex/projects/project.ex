@@ -52,6 +52,8 @@ defmodule Blackboex.Projects.Project do
       :organization_id
     ])
     |> validate_required([:name, :organization_id])
+    |> validate_length(:name, max: 100)
+    |> validate_length(:description, max: 1_000)
     |> validate_inclusion(:history_days, @history_choices)
     |> Slug.put(:name, unique: true)
     |> unique_constraint(:slug, name: :projects_organization_id_slug_index)
@@ -70,6 +72,8 @@ defmodule Blackboex.Projects.Project do
       :ai_limit_micros
     ])
     |> validate_required([:name])
+    |> validate_length(:name, max: 100)
+    |> validate_length(:description, max: 1_000)
     |> validate_inclusion(:history_days, @history_choices)
   end
 

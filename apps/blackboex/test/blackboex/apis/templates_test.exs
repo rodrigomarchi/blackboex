@@ -4,6 +4,7 @@ defmodule Blackboex.Apis.TemplatesTest do
   @moduletag :unit
 
   alias Blackboex.Apis.Templates
+  alias Blackboex.CodeGen.HandlerRuntime
 
   describe "list/0" do
     test "returns a non-empty list of templates" do
@@ -141,7 +142,7 @@ defmodule Blackboex.Apis.TemplatesTest do
 
     test "all handler code compiles without errors" do
       for t <- Templates.list() do
-        result = with_temp_module(t.files.handler, &silent_compile/1)
+        result = with_temp_module(HandlerRuntime.with_import(t.files.handler), &silent_compile/1)
         assert match?({:ok, _, _}, result), "handler does not compile for #{t.id}"
       end
     end

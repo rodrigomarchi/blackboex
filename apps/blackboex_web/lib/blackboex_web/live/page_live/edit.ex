@@ -98,12 +98,14 @@ defmodule BlackboexWeb.PageLive.Edit do
 
         <%!-- Inline title --%>
         <div class="px-8 pt-6 pb-2">
-          <.form for={@form} id="page-title-form" phx-change="validate_title" phx-submit="save_title">
+          <.form for={@form} id="page-title-form" phx-change="save_title" phx-submit="save_title">
             <input
               type="text"
               name={@form[:title].name}
               value={@form[:title].value}
               placeholder="Untitled"
+              phx-debounce="500"
+              maxlength="255"
               class="w-full text-lg font-bold bg-transparent border-none shadow-none p-0 focus:ring-0 focus:outline-none text-foreground placeholder:text-muted-foreground"
             />
           </.form>
@@ -164,26 +166,19 @@ defmodule BlackboexWeb.PageLive.Edit do
   end
 
   @impl true
-  def handle_event("validate_title", %{"page" => %{"title" => title}}, socket) do
-    changeset =
-      socket.assigns.page
-      |> Pages.Page.update_changeset(%{title: title})
-      |> Map.put(:action, :validate)
-
-    {:noreply, assign(socket, form: to_form(changeset))}
-  end
-
-  @impl true
   def handle_event("save_title", %{"page" => %{"title" => title}}, socket) do
     case Pages.update_page(socket.assigns.page, %{title: title}) do
       {:ok, page} ->
         {:noreply,
-         socket
-         |> assign(page: page, form: to_form(Pages.change_page(page)), page_title: page.title)
-         |> put_flash(:info, "Title saved")}
+         assign(socket,
+           page: page,
+           form: to_form(Pages.change_page(page)),
+           page_title: page.title,
+           save_status: :saved
+         )}
 
       {:error, changeset} ->
-        {:noreply, assign(socket, form: to_form(changeset))}
+        {:noreply, assign(socket, form: to_form(changeset), save_status: :unsaved)}
     end
   end
 

@@ -1,6 +1,6 @@
 defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
   @moduledoc """
-  Tests for Shared mount logic and command palette handling.
+  Tests for Shared mount logic.
 
   Pure helper logic (restore_validation_report, derive_test_summary) is tested
   via the validation LiveView mount, which calls load_api/2 → those privates.
@@ -64,8 +64,8 @@ defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
       {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
 
       html = render(lv)
-      # nil report renders the "No validation results yet" message
-      assert html =~ "No validation results yet"
+      # nil report renders the "Nothing was checked yet" message
+      assert html =~ "Nothing was checked yet"
     end
 
     test "validation_report is restored from DB JSON when api has a report", %{
@@ -160,178 +160,5 @@ defmodule BlackboexWeb.ApiLive.Edit.SharedTest do
 
   # ── handle_command_palette ────────────────────────────────────────────
 
-  describe "toggle_command_palette" do
-    test "opens command palette when closed", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
-
-      html = render_click(lv, "toggle_command_palette", %{})
-      # Command palette should now be visible
-      assert html =~ "command" or html =~ "palette" or html =~ "search" or
-               html =~ "command_palette"
-    end
-
-    test "closes command palette on second toggle", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
-
-      render_click(lv, "toggle_command_palette", %{})
-      html = render_click(lv, "toggle_command_palette", %{})
-
-      # After two toggles palette is closed again — no crash
-      assert is_binary(html)
-    end
-  end
-
-  describe "close_panels" do
-    test "closes command palette when it is open", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
-
-      render_click(lv, "toggle_command_palette", %{})
-      html = render_click(lv, "close_panels", %{})
-
-      # No crash — palette is closed
-      assert is_binary(html)
-    end
-
-    test "is a no-op when palette is already closed", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
-
-      html = render_click(lv, "close_panels", %{})
-      assert is_binary(html)
-    end
-  end
-
-  describe "command_palette_search" do
-    test "updates query without crash", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
-
-      html = render_click(lv, "command_palette_search", %{"command_query" => "test"})
-      assert is_binary(html)
-    end
-  end
-
-  describe "command_palette_navigate" do
-    test "navigates down without exceeding bounds", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
-
-      render_click(lv, "toggle_command_palette", %{})
-
-      for _ <- 1..10 do
-        render_click(lv, "command_palette_navigate", %{"direction" => "down"})
-      end
-
-      html = render(lv)
-      assert is_binary(html)
-    end
-
-    test "navigates up and stays at 0", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
-
-      render_click(lv, "toggle_command_palette", %{})
-
-      for _ <- 1..5 do
-        render_click(lv, "command_palette_navigate", %{"direction" => "up"})
-      end
-
-      html = render(lv)
-      assert is_binary(html)
-    end
-  end
-
-  describe "command_palette_exec" do
-    test "closes palette and navigates to given tab", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
-
-      render_click(lv, "toggle_command_palette", %{})
-
-      assert {:error, {:live_redirect, %{to: path}}} =
-               render_click(lv, "command_palette_exec", %{"event" => "switch_tab_chat"})
-
-      assert path =~ "/edit/chat"
-    end
-
-    test "routes toggle_chat to chat tab", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
-
-      render_click(lv, "toggle_command_palette", %{})
-
-      assert {:error, {:live_redirect, %{to: path}}} =
-               render_click(lv, "command_palette_exec", %{"event" => "toggle_chat"})
-
-      assert path =~ "/edit/chat"
-    end
-
-    test "routes unknown event to code tab", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
-
-      render_click(lv, "toggle_command_palette", %{})
-
-      assert {:error, {:live_redirect, %{to: path}}} =
-               render_click(lv, "command_palette_exec", %{"event" => "something_unknown"})
-
-      assert path =~ "/edit/chat"
-    end
-  end
-
-  describe "command_palette_exec_first" do
-    test "is a no-op when no commands match", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
-
-      render_click(lv, "toggle_command_palette", %{})
-      # Search for something that matches nothing
-      render_click(lv, "command_palette_search", %{"command_query" => "zzznomatch"})
-
-      # exec_first with empty results should not crash or navigate
-      html = render_click(lv, "command_palette_exec_first", %{})
-      assert is_binary(html)
-    end
-
-    test "navigates when a command is selected", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
-
-      render_click(lv, "toggle_command_palette", %{})
-      # Empty query returns all commands; first one should be selected (index 0)
-      render_click(lv, "command_palette_search", %{"command_query" => ""})
-
-      result = render_click(lv, "command_palette_exec_first", %{})
-      # Either navigated (live_redirect) or rendered without crash
-      assert is_binary(result) or match?({:error, {:live_redirect, _}}, result)
-    end
-  end
-
   # ── edit_tab_path ─────────────────────────────────────────────────────
-
-  describe "edit_tab_path - via command routing" do
-    test "switch_tab_run routes to run tab", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
-
-      render_click(lv, "toggle_command_palette", %{})
-
-      assert {:error, {:live_redirect, %{to: path}}} =
-               render_click(lv, "command_palette_exec", %{"event" => "switch_tab_run"})
-
-      assert path == api_editor(api, "run")
-    end
-
-    test "toggle_config routes to publish tab", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
-
-      render_click(lv, "toggle_command_palette", %{})
-
-      assert {:error, {:live_redirect, %{to: path}}} =
-               render_click(lv, "command_palette_exec", %{"event" => "toggle_config"})
-
-      assert path =~ "/edit/publish"
-    end
-
-    test "toggle_bottom_panel routes to run tab", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "validation"))
-
-      render_click(lv, "toggle_command_palette", %{})
-
-      assert {:error, {:live_redirect, %{to: path}}} =
-               render_click(lv, "command_palette_exec", %{"event" => "toggle_bottom_panel"})
-
-      assert path =~ "/edit/run"
-    end
-  end
 end

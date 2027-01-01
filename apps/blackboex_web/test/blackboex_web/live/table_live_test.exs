@@ -320,7 +320,7 @@ defmodule BlackboexWeb.TableLiveTest do
         view |> form("#import-form") |> render_submit()
       end
 
-      assert send_file.("name,age\nEva,x") =~ "Nothing was imported. Row 1: age must be a number."
+      assert send_file.("name,age\nEva,x") =~ "Nothing was imported: row 1: age must be a number."
       assert send_file.("name;age\nEva;19\nIan;20") =~ "2 rows imported."
       assert {:ok, 5} = Tables.count_rows(ctx.table)
     end

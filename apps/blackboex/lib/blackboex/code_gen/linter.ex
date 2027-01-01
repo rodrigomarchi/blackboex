@@ -29,7 +29,8 @@ defmodule Blackboex.CodeGen.Linter do
   def check_format(code) when is_binary(code) do
     formatted = Code.format_string!(code) |> IO.iodata_to_binary()
 
-    if formatted == code do
+    # A file ends with a new line, which the formatter does not write
+    if formatted == String.trim_trailing(code, "\n") do
       %{check: :format, status: :pass, issues: []}
     else
       %{check: :format, status: :warn, issues: ["Code is not formatted according to mix format"]}

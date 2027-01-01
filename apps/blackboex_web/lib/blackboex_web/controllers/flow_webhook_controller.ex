@@ -36,6 +36,9 @@ defmodule BlackboexWeb.FlowWebhookController do
       {:error, problem} when is_binary(problem) ->
         conn |> put_status(422) |> json(%{error: problem})
 
+      {:error, :not_json} ->
+        not_json(conn)
+
       {:error, :not_found} ->
         not_found(conn)
 
@@ -59,8 +62,14 @@ defmodule BlackboexWeb.FlowWebhookController do
            {:ok, input} <- Flows.webhook_form(flow, form),
            do: {:ok, input, conn}
     else
-      {:ok, conn.body_params, conn}
+      json_input(conn)
     end
+  end
+
+  defp json_input(%{body_params: %Plug.Conn.Unfetched{}}), do: {:error, :not_json}
+
+  defp json_input(conn) do
+    with {:ok, input} <- FlowExecutions.check_json(conn.body_params), do: {:ok, input, conn}
   end
 
   defp check_secret(conn, flow, headers) do
@@ -107,12 +116,21 @@ defmodule BlackboexWeb.FlowWebhookController do
   defp render_outcome(conn, _flow, {:error, %{error: _} = error}),
     do: conn |> put_status(422) |> json(error)
 
+  # The address has something that cannot be saved
+  defp render_outcome(conn, _flow, {:error, %Ecto.Changeset{} = changeset}) do
+    Logger.warning("Flow execution refused: #{inspect(changeset.errors)}")
+    conn |> put_status(422) |> json(%{error: "the request has a value that cannot be saved"})
+  end
+
   defp execute_async(conn, flow, input, origin) do
     case FlowExecutor.execute_async(flow, input, origin) do
       {:ok, %{execution_id: exec_id}} ->
         conn
         |> put_status(202)
         |> json(%{execution_id: exec_id, status_url: execution_status_url(flow, exec_id)})
+
+      {:error, %Ecto.Changeset{}} = refused ->
+        render_outcome(conn, flow, refused)
 
       {:error, reason} ->
         Logger.warning("Flow async execution failed: #{inspect(reason)}")
@@ -152,6 +170,9 @@ defmodule BlackboexWeb.FlowWebhookController do
       {:error, problem} when is_binary(problem) ->
         conn |> put_status(422) |> json(%{error: problem})
 
+      {:error, :not_json} ->
+        not_json(conn)
+
       _not_found ->
         not_found(conn)
     end
@@ -171,6 +192,12 @@ defmodule BlackboexWeb.FlowWebhookController do
     else
       _ -> {:error, :not_found}
     end
+  end
+
+  defp not_json(conn) do
+    conn
+    |> put_status(415)
+    |> json(%{error: "send the body as JSON, with the header content-type: application/json"})
   end
 
   defp not_found(conn) do

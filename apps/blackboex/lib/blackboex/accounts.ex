@@ -134,7 +134,7 @@ defmodule Blackboex.Accounts do
   end
 
   defp personal_org_name(email) do
-    prefix = email |> String.split("@") |> hd()
+    prefix = email |> String.split("@") |> hd() |> String.slice(0, 90)
     suffix = :crypto.strong_rand_bytes(3) |> Base.url_encode64(padding: false)
     "#{prefix}-#{suffix}"
   end

@@ -77,7 +77,7 @@ defmodule Blackboex.Samples.ApiTemplates.OauthCallback do
           data = Ecto.Changeset.apply_changes(changeset)
           Helpers.generate_mock_token(data.code)
         else
-          errors = Ecto.Changeset.traverse_errors(changeset, fn {msg, _opts} -> msg end)
+          errors = validation_errors(changeset)
           %{error: "Validation failed", details: errors}
         end
       end

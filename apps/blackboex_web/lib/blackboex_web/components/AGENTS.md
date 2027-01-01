@@ -156,7 +156,7 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 All from `BlackboexWeb.Components.*`.
 
 **Editor function components** (import `BlackboexWeb.Components.Editor.*`):
-`CommandPalette` → `<.command_palette>`, `ValidationDashboard` → `<.validation_dashboard>`, `StatusBar` → `<.status_bar>`, `CodeViewer` → `<.code_viewer>`, `CodeLabel` → `<.code_label>`, `SaveIndicator` → `<.save_indicator>`, `AgentChat` → `<.agent_chat variant={:flow \| :page \| :playground}>`
+`ValidationDashboard` → `<.validation_dashboard>`, `StatusBar` → `<.status_bar>`, `CodeViewer` → `<.code_viewer>`, `CodeLabel` → `<.code_label>`, `SaveIndicator` → `<.save_indicator>`, `AgentChat` → `<.agent_chat variant={:flow \| :page \| :playground}>`
 
 **Agent chat UI rule**:
 All user-facing AI chat surfaces (API, Page, Playground, Flow) MUST compose `BlackboexWeb.Components.Editor.Chat.Panel` (`<.agent_chat_panel>`, `<.basic_timeline>`, and common timeline steps). Agent-specific chat modules are adapters only: they may map domain events and preserve LiveView event contracts, but they must not duplicate shell, composer, empty state, message bubble, streaming, or thinking markup.
@@ -1652,19 +1652,6 @@ Used exclusively in the API editor LiveView.
 
 ---
 
-#### `<.command_palette>`
-
-Module: `BlackboexWeb.Components.Editor.CommandPalette`
-
-| Attr | Type | Default |
-|------|------|---------|
-| `open` | `:boolean` | `false` |
-| `query` | `:string` | `""` |
-| `api` | `:map` | required |
-| `selected_index` | `:integer` | `0` |
-
----
-
 #### `<.validation_dashboard>`
 
 Module: `BlackboexWeb.Components.Editor.ValidationDashboard`
@@ -1675,6 +1662,31 @@ Module: `BlackboexWeb.Components.Editor.ValidationDashboard`
 | `loading` | `:boolean` | `false` |
 
 The `report` map must have: `overall` (`:pass`/`:fail`), `compilation`, `format`, `credo`, `tests` (`:pass`/`:fail`/`:skipped`/`:warn`), plus `compilation_errors`, `format_issues`, `credo_issues`, `test_results` lists.
+
+---
+
+#### `<.file_editor>`
+
+Module: `BlackboexWeb.Components.Editor.FileEditor`
+
+One file of an API, to write or to read. Sends `edit_file`, `save_code`, `discard_code` and `toggle_preview`, which `ApiLive.Edit.CodeEditing` answers.
+
+| Attr | Type | Default | Description |
+|------|------|---------|-------------|
+| `file` | `:map` | `nil` | The open file |
+| `content` | `:string` | `nil` | Its text with the changes that are not saved yet |
+| `live_content`, `streaming` | | | What the AI is writing now |
+| `editable` | `:boolean` | `false` | If a person can write now |
+| `unsaved`, `saving` | `:boolean` | `false` | State of **Save** and **Discard** |
+| `errors` | `:list` | `[]` | Why the code does not compile |
+| `preview` | `:boolean` | `true` | Shows a Markdown file as a page |
+| `note` | `:string` | `nil` | A line beside the buttons |
+
+#### `<.file_tree>`
+
+Module: `BlackboexWeb.Components.Editor.FileTree`
+
+`files` (required), `selected_path`, `generating`, and `changed`: the paths with changes that are not saved, which have a dot.
 
 ---
 
@@ -1813,6 +1825,7 @@ Wrapper for the CodeMirror `phx-hook="CodeEditor"` pattern. **All CodeMirror edi
 | `max_height` | `:string` | `"max-h-96"` | Max height class for cm-editor. Pass `""` when using fixed `height` |
 | `event` | `:string` | `nil` | LiveView event name for changes |
 | `field` | `:string` | `nil` | Field identifier for event payload |
+| `save_event` | `:string` | `nil` | Sent by Mod+S, after `event` has the last text |
 | `class` | `:any` | `nil` | Additional CSS classes |
 | `height` | `:string` | `nil` | Fixed pixel/viewport height (e.g. `"240px"`, `"35vh"`) — preferred over `style` |
 | `style` | `:string` | `nil` | Inline style escape hatch (prefer `height` attr) |

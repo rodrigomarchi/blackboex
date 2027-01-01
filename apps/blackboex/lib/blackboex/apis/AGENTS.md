@@ -7,7 +7,9 @@ Facade: `Blackboex.Apis` (`apis.ex`). All web/worker code calls through this fac
 | Module | Purpose | File |
 |--------|---------|------|
 | `Apis.Files` | File CRUD, upsert, snapshots | `apis/files.ex` |
-| `Apis.Versions` | Version creation, rollback, listing | `apis/versions.ex` |
+| `Apis.Code` | The only path that changes the code: compiles it, saves files and version together, and puts it to run | `apis/code.ex` |
+| `Apis.CodeReport` | What the checks and the tests say about the code (format, style, tests) | `apis/code_report.ex` |
+| `Apis.Versions` | Version creation, listing, the published one | `apis/versions.ex` |
 | `Apis.Lifecycle` | publish, unpublish, deploy | `apis/lifecycle.ex` |
 | `Apis.Creation` | New APIs: empty, from a template, from a generation result | `apis/creation.ex` |
 | `Apis.Templates` | Template catalogue | `apis/templates.ex` |
@@ -21,14 +23,15 @@ Facade: `Blackboex.Apis` (`apis.ex`). All web/worker code calls through this fac
 |--------|-------|------|
 | `Apis.ApiQueries` | Api record lookups, list, search | `apis/api_queries.ex` |
 | `Apis.FileQueries` | File lookups by api/path/type | `apis/file_queries.ex` |
-| `Apis.VersionQueries` | Version lookups, latest, rollback | `apis/version_queries.ex` |
+| `Apis.VersionQueries` | Version lookups, latest | `apis/version_queries.ex` |
 
 **Rule:** All `Ecto.Query` composition lives in `*Queries` modules. Sub-contexts call queries, not inline `from` expressions.
 
 ## Sub-Context Dependencies
 
 ```
-Lifecycle  ──→ ApiQueries, Apis.Registry, CodeGen.Compiler, Audit
+Code       ──→ Files, Versions, CodeReport, Apis.Registry, CodeGen.Compiler
+Lifecycle  ──→ Code, ApiQueries, Apis.Registry, CodeGen.Compiler, Audit
 Versions   ──→ VersionQueries, FileQueries (snapshots)
 Files      ──→ FileQueries
 Keys       ──→ Audit
@@ -71,17 +74,23 @@ get_api(org_id, api_id) :: Api.t() | nil    # ALWAYS both args — bare id is ID
 get_for_org(org_id, api_id) :: Api.t() | nil  # org-scoped fetch by id; returns nil when not found or cross-org
 update_api(Api.t(), map()) :: {:ok, Api.t()} | {:error, Ecto.Changeset.t()}
 move_api(Api.t(), new_project_id) :: {:ok, Api.t()} | {:error, Ecto.Changeset.t() | :forbidden | :connected}  # `:connected` when a flow of its project uses it
+save_code(Api.t(), [%{path, content}], opts) :: {:ok, %{api, version, files}} | {:error, {:compilation, [String.t()]} | Ecto.Changeset.t()}  # files that are not in the list stay as they are
 forget_code(Api.t()) :: :ok  # after its files change outside the agent; the next call compiles them
 delete_api(Api.t()) :: {:ok, Api.t()} | {:error, Ecto.Changeset.t()}
 
 # Lifecycle (delegated to Apis.Lifecycle)
 publish(Api.t(), Organization.t()) :: {:ok, Api.t()} | {:error, :not_compiled | :org_mismatch | ...}
+publish_version(Api.t(), Organization.t(), number, user_id) :: {:ok, Api.t()} | {:error, ...}  # its code comes back as a new version
 unpublish(Api.t()) :: {:ok, Api.t()} | {:error, :not_published | ...}
 
 # Versions (delegated to Apis.Versions)
 create_version(Api.t(), map()) :: {:ok, ApiVersion.t()} | {:error, Ecto.Changeset.t()}
 list_versions(api_id) :: [ApiVersion.t()]
-rollback_to_version(Api.t(), version_number, created_by_id) :: {:ok, ApiVersion.t()} | {:error, ...}
+restore_version(Api.t(), number, user_id) :: {:ok, %{api, version, files}} | {:error, :version_not_found | {:compilation, [String.t()]} | ...}
+published_version(Api.t()) :: ApiVersion.t() | nil  # nil when the API is not published
+
+# Keys (delegated to Apis.Keys)
+create_first_key(Api.t()) :: a key when the API needs one and has none; its text is returned once
 
 # Files (delegated to Apis.Files)
 list_files(Api.t()) :: [ApiFile.t()]
@@ -125,7 +134,7 @@ GenServer. ETS-backed O(1) lookups. `lookup/1` bypasses GenServer (direct ETS re
 6. Plain API key returned once. Never log, store, or put in a changeset field.
 7. `InvocationLog` is append-only. Never `Repo.update` a log record.
 8. API agent output review lives in `Blackboex.ArtifactProposals`; do not add API-specific proposal state back into this context.
-9. Accepting an API artifact proposal for a compiled or published API must compile the proposed source overlay before writing live files, keep published APIs published, and register the accepted runtime.
+9. Code changes only through `save_code/3` or `restore_version/3`, for a person, the AI and a version alike. Code that does not compile changes nothing, and a published API stays published without stopping its calls.
 10. `api.organization_id` must equal its project's `organization_id`. Enforced at the app level by `ensure_project_in_org/2` (used by `create_api`/`move_api`) and at the DB level by a composite FK `(project_id, organization_id) → projects(id, organization_id)` (`apis_project_id_fkey`, `match: :full`). `changeset/2` declares `foreign_key_constraint(:project_id)`, so a tenant-incoherent insert returns `{:error, changeset}` instead of raising. Never drop the composite FK back to a plain `project_id` reference. Locked by `Blackboex.Tenancy.CompositeTenantFkTest`.
 11. `status`/`method`/`template_type`/`visibility` are guarded by DB CHECK constraints (`apis_status_check`, `apis_method_check`, `apis_template_type_check`, `apis_visibility_check`) mirroring the `@valid_*` lists, in addition to the changeset's `validate_inclusion/3`. A raw write (admin/eval) with an out-of-range value raises `Ecto.ConstraintError` (`type: :check`). Keep the CHECK values in sync with `@valid_*` when adding enum values. Locked by `Blackboex.Tenancy.EnumCheckConstraintsTest`.
 

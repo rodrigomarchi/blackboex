@@ -45,7 +45,7 @@ defmodule BlackboexWeb.Hooks.AuthorizeEvents do
     },
     BlackboexWeb.ApiLive.Edit.ChatLive =>
       Map.from_keys(
-        @chat_events ++ ~w(quick_action clear_conversation cancel_pipeline),
+        @chat_events ++ ~w(quick_action clear_conversation cancel_pipeline save_code),
         :api_update
       ),
     BlackboexWeb.ApiLive.Edit.InfoLive => %{

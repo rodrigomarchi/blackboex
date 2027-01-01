@@ -87,7 +87,7 @@ defmodule Blackboex.Samples.ApiTemplates.ShippingQuote do
           options = Helpers.calculate_options(origin_region, destination_region, weight)
           %{options: options}
         else
-          errors = Ecto.Changeset.traverse_errors(changeset, fn {msg, _opts} -> msg end)
+          errors = validation_errors(changeset)
           %{error: "Validation failed", details: errors}
         end
       end

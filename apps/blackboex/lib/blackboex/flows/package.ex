@@ -58,7 +58,7 @@ defmodule Blackboex.Flows.Package do
       field :param_schema, :map
       field :example_request, :map
       field :example_response, :map
-      field :requires_auth, :boolean, default: false
+      field :requires_auth, :boolean, default: true
 
       embeds_many :files, PackedFile, primary_key: false do
         field :path, :string

@@ -100,7 +100,7 @@ defmodule BlackboexWeb.Components.FormField do
           name={@name}
           class={[
             @class ||
-              "w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring",
+              "w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground",
             @errors != [] && (@error_class || "border-destructive focus:ring-destructive")
           ]}
           multiple={@multiple}
@@ -125,7 +125,7 @@ defmodule BlackboexWeb.Components.FormField do
           name={@name}
           class={[
             @class ||
-              "w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring resize-none",
+              "w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring resize-none disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground",
             @errors != [] && (@error_class || "border-destructive focus:ring-destructive")
           ]}
           {@rest}
@@ -148,7 +148,7 @@ defmodule BlackboexWeb.Components.FormField do
           value={Phoenix.HTML.Form.normalize_value(@type, @value)}
           class={[
             @class ||
-              "w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring",
+              "w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground",
             @errors != [] && (@error_class || "border-destructive focus:ring-destructive")
           ]}
           {@rest}

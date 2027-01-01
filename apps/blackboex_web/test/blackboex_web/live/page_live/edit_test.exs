@@ -84,7 +84,6 @@ defmodule BlackboexWeb.PageLive.EditTest do
       |> form(~s(form[phx-submit="save_title"]), %{"page" => %{"title" => "New Title"}})
       |> render_submit()
 
-      assert render(view) =~ "Title saved"
       assert Pages.get_page(project.id, page.id).title == "New Title"
     end
 

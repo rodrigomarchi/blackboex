@@ -22,10 +22,11 @@ defmodule Blackboex.Slug do
     )
   end
 
-  @doc ~S|"My API!" becomes "my-api".|
+  @doc ~S|"My API!" becomes "my-api". A letter with an accent becomes the letter without it.|
   @spec from_text(String.t()) :: String.t()
   def from_text(text) do
     text
+    |> String.normalize(:nfd)
     |> String.downcase()
     |> String.replace(~r/[^a-z0-9\s-]/, "")
     |> String.replace(~r/\s+/, "-")
@@ -44,7 +45,7 @@ defmodule Blackboex.Slug do
   defp build(name, unique?) do
     base = name |> from_text() |> String.slice(0, 90) |> String.trim_trailing("-")
 
-    if unique?,
+    if unique? or base == "",
       do: String.trim_leading("#{base}-#{Nanoid.generate(6, @alphabet)}", "-"),
       else: base
   end

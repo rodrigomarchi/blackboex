@@ -68,7 +68,7 @@ defmodule BlackboexWeb.ProjectLive.EnvVars do
       <% else %>
         <.table id="env-vars" rows={@env_vars}>
           <:col :let={ev} label="Name">
-            <span class="font-mono text-xs">{ev.name}</span>
+            <span class="block max-w-xs truncate font-mono text-xs lg:max-w-lg" title={ev.name}>{ev.name}</span>
           </:col>
           <:col :let={_ev} label="Value">
             <span class="font-mono text-xs text-muted-foreground" data-role="masked-value">

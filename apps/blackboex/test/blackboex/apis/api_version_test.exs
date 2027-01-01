@@ -211,47 +211,4 @@ defmodule Blackboex.Apis.ApiVersionTest do
       assert v.file_snapshots == []
     end
   end
-
-  describe "rollback_to_version/2" do
-    test "creates new version as rollback", %{api: api, user: user} do
-      Apis.upsert_files(api, [
-        %{path: "/src/handler.ex", content: "original", file_type: "source"}
-      ])
-
-      {:ok, _} = Apis.create_version(api, %{source: "generation", created_by_id: user.id})
-
-      api = Apis.get_api(api.organization_id, api.id)
-
-      Apis.upsert_files(api, [
-        %{path: "/src/handler.ex", content: "modified", file_type: "source"}
-      ])
-
-      {:ok, _} = Apis.create_version(api, %{source: "manual_edit", created_by_id: user.id})
-
-      api = Apis.get_api(api.organization_id, api.id)
-
-      {:ok, rollback_version} = Apis.rollback_to_version(api, 1, user.id)
-
-      assert rollback_version.version_number == 3
-      assert rollback_version.source == "rollback"
-    end
-
-    test "preserves history (does not delete versions)", %{api: api, user: user} do
-      Apis.upsert_files(api, [%{path: "/src/handler.ex", content: "v1", file_type: "source"}])
-      {:ok, _} = Apis.create_version(api, %{source: "generation", created_by_id: user.id})
-
-      api = Apis.get_api(api.organization_id, api.id)
-      Apis.upsert_files(api, [%{path: "/src/handler.ex", content: "v2", file_type: "source"}])
-      {:ok, _} = Apis.create_version(api, %{source: "manual_edit", created_by_id: user.id})
-
-      api = Apis.get_api(api.organization_id, api.id)
-      {:ok, _} = Apis.rollback_to_version(api, 1, user.id)
-
-      assert length(Apis.list_versions(api.id)) == 3
-    end
-
-    test "returns error for non-existent version", %{api: api} do
-      assert {:error, :version_not_found} = Apis.rollback_to_version(api, 999)
-    end
-  end
 end

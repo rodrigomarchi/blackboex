@@ -6,7 +6,7 @@ defmodule BlackboexWeb.Components.HelpersTest do
   import BlackboexWeb.ComponentHelpers, only: [height_style: 2]
   import BlackboexWeb.Components.Helpers, only: [format_changeset_errors: 1]
 
-  test "format_changeset_errors/1 has each field, with the numbers in the messages" do
+  test "format_changeset_errors/1 has sentences, without what comes from the name" do
     changeset =
       {%{}, %{name: :string, slug: :string}}
       |> Ecto.Changeset.change(name: "ab")
@@ -14,7 +14,7 @@ defmodule BlackboexWeb.Components.HelpersTest do
       |> Ecto.Changeset.add_error(:slug, "is taken")
 
     assert format_changeset_errors(changeset) ==
-             "name: should be at least 3 character(s); slug: is taken"
+             "The name should be at least 3 characters."
   end
 
   test "height_style/2 joins the height and the other styles" do

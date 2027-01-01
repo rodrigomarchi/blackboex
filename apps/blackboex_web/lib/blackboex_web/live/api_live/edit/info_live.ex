@@ -20,9 +20,6 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLive do
   alias Blackboex.Apis
   alias BlackboexWeb.ApiLive.Edit.Shared
 
-  @command_palette_events ~w(toggle_command_palette toggle_chat close_panels command_palette_search
-    command_palette_navigate command_palette_exec command_palette_exec_first)
-
   @impl true
   def mount(params, _session, socket) do
     case Shared.load_api(socket, params) do
@@ -242,10 +239,6 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLive do
   end
 
   @impl true
-  def handle_event(event, params, socket) when event in @command_palette_events do
-    Shared.handle_command_palette(event, params, socket)
-  end
-
   def handle_event("update_info", %{"name" => name, "description" => description}, socket) do
     case Apis.update_api(socket.assigns.api, %{
            name: String.trim(name),

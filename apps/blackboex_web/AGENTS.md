@@ -171,7 +171,6 @@ def handle_info({:agent_run_failed, %{run_id: run_id, reason: reason}}, socket),
 | `RequestBuilder` | Live form for API testing (params/headers/body/auth) |
 | `ResponseViewer` | API response display with syntax highlighting |
 | `Toolbar` | API editor header: name, status, version |
-| `CommandPalette` | Keyboard-driven command launcher |
 | `ValidationDashboard` | Validation errors dashboard in editor |
 | `StatusBar` | Editor status bar (compilation state, errors) |
 | `RightPanel` | Right sidebar panel |

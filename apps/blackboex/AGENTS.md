@@ -84,7 +84,8 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 ### Apis
 - `create_api/1`, `list_for_project/1`, `get_api/2`, `update_api/2`, `delete_api/1`
 - `publish/2`, `unpublish/1` — lifecycle transitions
-- `create_version/2`, `rollback_to_version/3`, `list_versions/1`
+- `save_code/3`, `restore_version/3` — the only ways to change the code: compile, test, save a version, run it
+- `publish_version/4`, `published_version/1`, `create_version/2`, `list_versions/1`, `create_first_key/1`
 - `list_files/1`, `create_file/2`, `update_file_content/3`, `upsert_files/3`
 
 ### ArtifactProposals

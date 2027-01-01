@@ -2,7 +2,7 @@ defmodule Blackboex.CodeGen.HandlerRuntime do
   @moduledoc """
   Functions available to the code of a published API while it runs.
 
-  `env/1` is imported into the handler and its helper modules. The project env vars
+  `env/1` and `validation_errors/1` are imported into the handler and its helper modules. The project env vars
   live in the process that runs the handler: `Sandbox` puts them there before the call.
   The functions of `CodeGen.HandlerTables` are also imported.
   """
@@ -15,11 +15,11 @@ defmodule Blackboex.CodeGen.HandlerRuntime do
 
   @type env :: %{optional(String.t()) => String.t()}
 
-  @doc "Prefixes code with the imports that make `env/1` and the tables available to every module in it."
+  @doc "Prefixes code with the imports that make `env/1`, `validation_errors/1` and the tables available to every module in it."
   @spec with_import(String.t()) :: String.t()
   def with_import(code) do
     # In one line, so the lines in the errors of the compiler do not change
-    "import #{inspect(__MODULE__)}, only: [env: 1], warn: false; " <>
+    "import #{inspect(__MODULE__)}, only: [env: 1, validation_errors: 1], warn: false; " <>
       "import #{inspect(HandlerTables)}, only: #{inspect(HandlerTables.functions())}, warn: false" <>
       "\n\n" <> code
   end
@@ -27,6 +27,22 @@ defmodule Blackboex.CodeGen.HandlerRuntime do
   @doc "Value of a project env var, or `nil` when the project does not define it."
   @spec env(String.t()) :: String.t() | nil
   def env(name) when is_binary(name), do: Map.get(all(), name)
+
+  @doc """
+  What is wrong in a changeset, for the answer of an API: each field and its sentences.
+
+      %{quantity: ["must be greater than 0"]}
+  """
+  @spec validation_errors(Ecto.Changeset.t()) :: map()
+  def validation_errors(changeset) do
+    Ecto.Changeset.traverse_errors(changeset, fn {message, opts} ->
+      values = Map.new(opts, fn {key, value} -> {to_string(key), value} end)
+      Regex.replace(~r/%{(\w+)}/, message, fn _whole, name -> value_text(values[name]) end)
+    end)
+  end
+
+  defp value_text(value) when is_binary(value), do: value
+  defp value_text(value), do: inspect(value)
 
   @doc "Replaces the env vars visible to the current process."
   @spec put_all(env()) :: :ok

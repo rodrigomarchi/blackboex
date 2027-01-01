@@ -35,6 +35,7 @@ defmodule Blackboex.Organizations.Organization do
     organization
     |> cast(attrs, [:name, :slug, :activity_days])
     |> validate_required([:name])
+    |> validate_length(:name, max: 100)
     |> validate_inclusion(:activity_days, @activity_choices)
     |> keep_slug()
     |> Slug.put(:name)

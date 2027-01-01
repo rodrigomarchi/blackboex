@@ -37,6 +37,23 @@ defmodule BlackboexWeb.PageLive.ShowTest do
     refute_has(view, ~s([data-testid="guide-open"]))
   end
 
+  test "opens screens of the project and of the organization, and only what exists", ctx do
+    for %{page: page} <- Samples.guide(ctx.project.id) do
+      {:ok, view, _html} = live(ctx.conn, "#{ctx.base}/pages/#{page.slug}")
+
+      if has_element?(view, ~s([data-testid="guide-open"])) do
+        {:error, {:live_redirect, %{to: to}}} =
+          view |> element(~s([data-testid="guide-open"])) |> render_click()
+
+        assert ctx.conn |> get(to) |> html_response(200)
+      end
+    end
+
+    people = guide_page(ctx.project, "people")
+    {:ok, view, _html} = live(ctx.conn, "#{ctx.base}/pages/#{people.slug}")
+    assert_has(view, ~s([data-testid="guide-open"][href="/orgs/#{ctx.org.slug}/members"]))
+  end
+
   test "every page of the guide opens", ctx do
     for %{page: page} <- Samples.guide(ctx.project.id) do
       {:ok, _view, html} = live(ctx.conn, "#{ctx.base}/pages/#{page.slug}")

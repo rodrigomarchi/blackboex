@@ -20,14 +20,6 @@ defmodule Blackboex.Apis.VersionQueries do
     |> where([v], v.api_id == ^api_id and v.version_number == ^version_number)
   end
 
-  @spec latest_published(Ecto.UUID.t()) :: Ecto.Query.t()
-  def latest_published(api_id) do
-    ApiVersion
-    |> where([v], v.api_id == ^api_id and v.source == "publish")
-    |> order_by([v], desc: v.version_number)
-    |> limit(1)
-  end
-
   @spec latest(Ecto.UUID.t()) :: Ecto.Query.t()
   def latest(api_id) do
     ApiVersion

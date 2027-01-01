@@ -33,7 +33,8 @@ defmodule Blackboex.Apis.TemplateE2ETest do
       name: template.name,
       organization_id: org.id,
       project_id: Blackboex.Projects.get_default_project(org.id).id,
-      user_id: user.id
+      user_id: user.id,
+      requires_auth: false
     }
 
     {:ok, api} = Apis.create_api_from_template(attrs, template_id)
@@ -79,7 +80,8 @@ defmodule Blackboex.Apis.TemplateE2ETest do
           name: t.name,
           organization_id: org.id,
           project_id: Blackboex.Projects.get_default_project(org.id).id,
-          user_id: user.id
+          user_id: user.id,
+          requires_auth: false
         }
 
         {:ok, api} = Apis.create_api_from_template(attrs, @template_id)
@@ -217,7 +219,8 @@ defmodule Blackboex.Apis.TemplateE2ETest do
         name: "File Check",
         organization_id: org.id,
         project_id: Blackboex.Projects.get_default_project(org.id).id,
-        user_id: user.id
+        user_id: user.id,
+        requires_auth: false
       }
 
       {:ok, api} = Apis.create_api_from_template(attrs, "shipping-quote")
@@ -239,7 +242,8 @@ defmodule Blackboex.Apis.TemplateE2ETest do
         name: "Unpublished",
         organization_id: org.id,
         project_id: Blackboex.Projects.get_default_project(org.id).id,
-        user_id: user.id
+        user_id: user.id,
+        requires_auth: false
       }
 
       {:ok, api} = Apis.create_api_from_template(attrs, "shipping-quote")
@@ -272,7 +276,8 @@ defmodule Blackboex.Apis.TemplateE2ETest do
           name: "#{t.name} Compile",
           organization_id: org.id,
           project_id: Blackboex.Projects.get_default_project(org.id).id,
-          user_id: user.id
+          user_id: user.id,
+          requires_auth: false
         }
 
         {:ok, api} = Apis.create_api_from_template(attrs, t.id)
@@ -306,7 +311,8 @@ defmodule Blackboex.Apis.TemplateE2ETest do
         name: "Virtual Files",
         organization_id: org.id,
         project_id: Blackboex.Projects.get_default_project(org.id).id,
-        user_id: user.id
+        user_id: user.id,
+        requires_auth: false
       }
 
       {:ok, api} = Apis.create_api_from_template(attrs, "shipping-quote")

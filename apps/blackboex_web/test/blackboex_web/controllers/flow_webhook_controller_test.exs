@@ -50,6 +50,28 @@ defmodule BlackboexWeb.FlowWebhookControllerTest do
       assert again.shared_state["request"]["headers"]["x-github-event"] == "push"
     end
 
+    test "what cannot be saved, or is not JSON, is refused with the reason", %{flow: flow} do
+      key = {"authorization", "Bearer #{flow.webhook_secret}"}
+      deep = ~s({"a":) <> String.duplicate("[", 9_000) <> String.duplicate("]", 9_000) <> "}"
+
+      assert %{"error" => error} = flow |> call(~s({"a":"x\\u0000"}), [key]) |> json_response(422)
+      assert error =~ "null character"
+      assert %{"error" => error} = flow |> call(deep, [key]) |> json_response(422)
+      assert error =~ "levels"
+
+      # The address is in what the flow reads too
+      path = "/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}"
+      conn = put_req_header(build_conn(), "authorization", "Bearer #{flow.webhook_secret}")
+      assert conn |> post(path <> "?a=%00") |> response(400)
+
+      conn = put_req_header(conn, "content-type", "text/plain")
+
+      assert %{"error" => "send the body as JSON" <> _} =
+               conn |> post(path, "hi") |> json_response(415)
+
+      assert Blackboex.FlowExecutions.list_executions_for_flow(flow.id) == []
+    end
+
     test "a flow has a limit of calls, and wrong keys do not use it", %{flow: flow} do
       call(flow, "{}", [{"authorization", "Bearer wrong"}])
       BlackboexWeb.RateLimiterBackend.set("flow:#{flow.id}", :timer.minutes(1), 299)

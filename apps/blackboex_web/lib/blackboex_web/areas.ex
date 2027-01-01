@@ -235,6 +235,17 @@ defmodule BlackboexWeb.Areas do
   def count(%{key: :knowledge}, count), do: "#{count} collections"
   def count(area, count), do: "#{count} #{many(area)}"
 
+  @doc """
+  The address of a screen that is known by the end of it, as `/tables` or `/members`: in the
+  project, unless only the organization has it.
+  """
+  @spec screen_path(String.t(), map()) :: String.t()
+  def screen_path(screen, scope) do
+    if current(@project, screen) == nil and current(@organization, screen) != nil,
+      do: Helpers.org_path(scope, screen),
+      else: Helpers.project_path(scope, screen)
+  end
+
   @doc "The address of an area in the project of the scope, or in its organization."
   @spec path(t(), map()) :: String.t()
   def path(%{key: key} = area, scope) when key in @of_organization,

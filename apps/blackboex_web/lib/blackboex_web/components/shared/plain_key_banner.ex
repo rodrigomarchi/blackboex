@@ -5,6 +5,7 @@ defmodule BlackboexWeb.Components.Shared.PlainKeyBanner do
 
   use BlackboexWeb, :html
 
+  import BlackboexWeb.Components.Shared.CopyLink, only: [copy_button: 1]
   import BlackboexWeb.Components.Shared.InlineCode
 
   attr :plain_key, :string, required: true
@@ -16,9 +17,12 @@ defmodule BlackboexWeb.Components.Shared.PlainKeyBanner do
       <p class="font-semibold text-foreground">
         Copy this key now — it won't be shown again:
       </p>
-      <.inline_code variant="block">
-        {@plain_key}
-      </.inline_code>
+      <div class="flex items-center gap-2">
+        <.inline_code variant="block" class="min-w-0 flex-1 break-all">
+          {@plain_key}
+        </.inline_code>
+        <.copy_button url={@plain_key} label="Copy the key" />
+      </div>
       <.button
         phx-click="dismiss_flash"
         variant="link"

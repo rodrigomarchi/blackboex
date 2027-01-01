@@ -145,7 +145,7 @@ defmodule Blackboex.Tables do
     with {:ok, rows} <- Csv.parse(content),
          {:error, {index, errors}} <- insert_rows(table, rows) do
       problems = Enum.map_join(errors, "; ", fn {name, message} -> "#{name} #{message}" end)
-      {:error, "Row #{index}: #{problems}"}
+      {:error, "row #{index}: #{problems}"}
     end
   end
 

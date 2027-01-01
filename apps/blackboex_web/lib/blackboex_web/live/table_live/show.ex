@@ -147,21 +147,24 @@ defmodule BlackboexWeb.TableLive.Show do
   def handle_event("import", _params, socket) do
     table = socket.assigns.table
 
-    result =
-      consume_uploaded_entries(socket, :csv, fn %{content: content}, _entry ->
-        {:ok, Tables.import_csv(table, content)}
-      end)
+    with {:ok, [%{content: content}]} <- FileUploads.read(socket, :csv),
+         {:ok, count} <- Tables.import_csv(table, content) do
+      message = "#{rows_text(count)} imported."
 
-    case result do
-      [{:ok, count}] ->
-        message = "#{rows_text(count)} imported."
-        {:noreply, socket |> put_flash(:info, message) |> go(open: nil, page: 1)}
-
-      [{:error, message}] ->
-        {:noreply, assign(socket, import_error: "Nothing was imported. #{message}.")}
-
-      [] ->
+      {:noreply,
+       socket
+       |> FileUploads.clear(:csv)
+       |> put_flash(:info, message)
+       |> go(open: nil, page: 1)}
+    else
+      {:ok, []} ->
         {:noreply, assign(socket, import_error: "Choose a file first.")}
+
+      {:error, message} ->
+        {:noreply,
+         socket
+         |> FileUploads.clear(:csv)
+         |> assign(import_error: "Nothing was imported: #{message}.")}
     end
   end
 

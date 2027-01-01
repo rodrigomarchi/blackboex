@@ -72,12 +72,6 @@ defmodule BlackboexWeb.Showcase.Sections.EditorOverview do
       module: "BlackboexWeb.Components.Editor.ResponseViewer",
       description: "HTTP response display with status, headers, and body rendering.",
       complex: true
-    },
-    %{
-      name: "CommandPalette",
-      module: "BlackboexWeb.Components.Editor.CommandPalette",
-      description: "Keyboard-driven command search overlay for editor actions.",
-      complex: true
     }
   ]
 

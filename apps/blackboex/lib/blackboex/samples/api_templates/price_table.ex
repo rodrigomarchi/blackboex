@@ -81,7 +81,7 @@ defmodule Blackboex.Samples.ApiTemplates.PriceTable do
               %{unit_price: unit_price, discount_pct: discount, total_price: total}
           end
         else
-          errors = Ecto.Changeset.traverse_errors(changeset, fn {msg, _opts} -> msg end)
+          errors = validation_errors(changeset)
           %{error: "Validation failed", details: errors}
         end
       end

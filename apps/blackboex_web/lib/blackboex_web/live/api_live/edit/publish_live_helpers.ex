@@ -25,7 +25,7 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLiveHelpers do
     %{
       title: "Publish this version?",
       description:
-        "This will make it the live version. The current published version will be replaced.",
+        "Its files take the place of the current ones, as a new version, and answer the calls at once.",
       variant: :info,
       confirm_label: "Publish",
       event: "publish_version",

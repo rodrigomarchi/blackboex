@@ -78,7 +78,7 @@ defmodule Blackboex.Samples.ApiTemplates.CrudResource do
           data = Ecto.Changeset.apply_changes(changeset)
           Helpers.execute(data.action, data.id, data.data)
         else
-          errors = Ecto.Changeset.traverse_errors(changeset, fn {msg, _opts} -> msg end)
+          errors = validation_errors(changeset)
           %{error: "Validation failed", details: errors}
         end
       end

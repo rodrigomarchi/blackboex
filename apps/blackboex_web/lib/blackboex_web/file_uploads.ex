@@ -170,6 +170,7 @@ defmodule BlackboexWeb.FileUploads do
     cancel_upload(socket, name, ref)
   end
 
+  # The browser never finishes sending a file with nothing inside
   defp wrong?(upload),
-    do: upload.errors != [] or Enum.any?(upload.entries, &(not &1.valid?))
+    do: upload.errors != [] or Enum.any?(upload.entries, &(not &1.valid? or &1.client_size == 0))
 end

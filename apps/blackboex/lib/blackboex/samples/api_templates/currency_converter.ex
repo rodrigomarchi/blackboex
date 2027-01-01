@@ -80,7 +80,7 @@ defmodule Blackboex.Samples.ApiTemplates.CurrencyConverter do
               %{error: "Validation failed", details: %{currency: [reason]}}
           end
         else
-          errors = Ecto.Changeset.traverse_errors(changeset, fn {msg, _opts} -> msg end)
+          errors = validation_errors(changeset)
           %{error: "Validation failed", details: errors}
         end
       end

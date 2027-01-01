@@ -83,7 +83,7 @@ defmodule Blackboex.Samples.ApiTemplates.BrazilianTaxCalculator do
           total = Float.round(taxes.icms + taxes.iss + taxes.pis + taxes.cofins, 2)
           %{taxes: taxes, total_taxes: total, final_amount: Float.round(data.amount + total, 2)}
         else
-          errors = Ecto.Changeset.traverse_errors(changeset, fn {msg, _opts} -> msg end)
+          errors = validation_errors(changeset)
           %{error: "Validation failed", details: errors}
         end
       end

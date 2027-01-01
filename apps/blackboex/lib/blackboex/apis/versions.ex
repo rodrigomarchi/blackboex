@@ -2,7 +2,7 @@ defmodule Blackboex.Apis.Versions do
   @moduledoc """
   Sub-context for API versioning.
 
-  Manages ApiVersion snapshots, diff summaries, and rollback operations.
+  Manages ApiVersion snapshots and diff summaries. `Blackboex.Apis.Code` brings a version back.
   """
 
   alias Blackboex.Apis.Api
@@ -42,28 +42,12 @@ defmodule Blackboex.Apis.Versions do
     api_id |> VersionQueries.by_number(version_number) |> Repo.one()
   end
 
-  @spec published_version(Ecto.UUID.t()) :: ApiVersion.t() | nil
-  def published_version(api_id) do
-    api_id |> VersionQueries.latest_published() |> Repo.one()
-  end
+  @doc "The version that answers the calls of a published API: always the last one."
+  @spec published_version(Api.t()) :: ApiVersion.t() | nil
+  def published_version(%Api{status: "published", id: id}),
+    do: id |> VersionQueries.latest() |> Repo.one()
 
-  @spec rollback_to_version(Api.t(), integer(), integer() | nil) ::
-          {:ok, ApiVersion.t()} | {:error, :version_not_found | Ecto.Changeset.t()}
-  def rollback_to_version(%Api{} = api, target_version_number, created_by_id \\ nil) do
-    case get_version(api.id, target_version_number) do
-      nil ->
-        {:error, :version_not_found}
-
-      target ->
-        restore_files_from_snapshots(api, target.file_snapshots, created_by_id)
-
-        create_version(api, %{
-          source: "rollback",
-          prompt: "Rollback to version #{target_version_number}",
-          created_by_id: created_by_id
-        })
-    end
-  end
+  def published_version(%Api{}), do: nil
 
   # ── Private ─────────────────────────────────────────────────
 
@@ -113,37 +97,5 @@ defmodule Blackboex.Apis.Versions do
       true ->
         []
     end
-  end
-
-  defp restore_files_from_snapshots(api, snapshots, created_by_id) do
-    Enum.each(snapshots, fn snapshot ->
-      path = snapshot["path"] || snapshot[:path]
-      content = snapshot["content"] || snapshot[:content]
-
-      case Files.get_file(api.id, path) do
-        nil ->
-          Files.create_file(api, %{
-            path: path,
-            content: content,
-            file_type: Files.infer_file_type(path),
-            source: "rollback",
-            created_by_id: created_by_id
-          })
-
-        existing ->
-          Files.update_file_content(existing, content, %{
-            source: "rollback",
-            message: "Restored from version snapshot",
-            created_by_id: created_by_id
-          })
-      end
-    end)
-
-    snapshot_paths = Enum.map(snapshots, &(&1["path"] || &1[:path]))
-    current_files = Files.list_files(api.id)
-
-    Enum.each(current_files, fn file ->
-      unless file.path in snapshot_paths, do: Files.delete_file(file)
-    end)
   end
 end

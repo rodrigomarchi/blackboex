@@ -337,12 +337,11 @@ These are **not** LiveComponents — they are stateless function components rend
 | Function | Module | Required attrs | Optional attrs |
 |----------|--------|----------------|----------------|
 | `<.thing_header>` | `Shared.ThingHeader` | `kind`, `thing`, `scope` | `:badge`, `:actions` |
-| `<.command_palette>` | `Editor.CommandPalette` | `api` | `open`, `query`, `selected_index` |
 | `<.validation_dashboard>` | `Editor.ValidationDashboard` | — | `report`, `loading` |
 | `<.status_bar>` | `Editor.StatusBar` | `api` | `versions`, `selected_version` |
 | `<.code_viewer>` | `Editor.CodeViewer` | `code` | `label`, `class` |
-| `<.file_tree>` | `Editor.FileTree` | `files` | `selected_path`, `generating` |
-| `<.file_editor>` | `Editor.FileEditor` | — | `file`, `live_content`, `streaming`, `read_only`, `class` |
+| `<.file_tree>` | `Editor.FileTree` | `files` | `selected_path`, `generating`, `changed` |
+| `<.file_editor>` | `Editor.FileEditor` | — | `file`, `content`, `live_content`, `streaming`, `editable`, `unsaved`, `saving`, `errors`, `preview`, `note`, `class` |
 | `<.save_indicator>` | `Editor.SaveIndicator` | — | `status` (`:saved` \| `:saving` \| `:unsaved`) |
 
 ### Playground sidebar components
@@ -393,7 +392,7 @@ def mount(params, _session, socket) do
   case Shared.load_api(socket, params) do
     {:ok, socket} ->
       # socket already has: api, org, page_title, versions, selected_version,
-      # generation_status, validation_report, test_summary, command_palette_*
+      # generation_status, validation_report, test_summary
       {:ok, assign(socket, tab_specific_data: ...)}
 
     {:error, socket} ->
@@ -405,19 +404,9 @@ end
 
 `Shared.load_api/2` verifies org membership, fetches the API, and sets all common assigns.
 
-### Command Palette Delegation
+### Keyboard
 
-Every edit tab delegates command palette events to `Shared.handle_command_palette/3`:
-
-```elixir
-@command_palette_events ~w(toggle_command_palette close_panels command_palette_search
-  command_palette_navigate command_palette_exec command_palette_exec_first)
-
-@impl true
-def handle_event(event, params, socket) when event in @command_palette_events do
-  Shared.handle_command_palette(event, params, socket)
-end
-```
+The shell hears Mod+S and Mod+Enter (`KeyboardShortcuts`) and sends the event of the open tab: `save_code` in Code, `send_request` in Run.
 
 ### Shell Render
 
@@ -437,8 +426,7 @@ defp shared_shell_assigns(assigns) do
   assigns
   |> Map.take([
     :api, :versions, :selected_version, :generation_status,
-    :validation_report, :test_summary,
-    :command_palette_open, :command_palette_query, :command_palette_selected
+    :validation_report, :test_summary
   ])
   |> Map.put(:tab_paths, BlackboexWeb.ApiLive.Edit.Helpers.edit_tab_paths(assigns))
 end
@@ -451,11 +439,11 @@ end
 | LiveView | Layout | Purpose | Key Events |
 |----------|--------|---------|------------|
 | `ApiLive.Index` | app | The APIs of a project: how to call each one, what it gives, and its calls in the last 14 days. A list of things (see below). | |
-| `ApiLive.Edit.ChatLive` | app | AI agent chat with 3-panel workspace layout (file tree left, file editor center, chat right): conversation history, streaming tokens, pipeline status, and pending artifact proposal review in the primary editor shell via `ArtifactReviewBar`. Mount reloads pending `ArtifactProposal` rows through `Blackboex.ArtifactProposals`; accept/reject delegate to `accept_proposal/3` and `reject_proposal/3`. Manifest and file streaming events add virtual in-memory file rows only, must include the active `run_id`, and must not create `ApiFile` rows before proposal acceptance. Cancel delegates to `Blackboex.Agents.Engine.cancel/1` when a durable `current_run_id` exists; late run-scoped manifest/file events after cancel are ignored. Runs on the unified `Blackboex.Agents` runtime — follows the topic of the API with `AgentChat.follow/3`: `:agent_run_started`, intermediate `:agent_streaming`/`:agent_action`/`:tool_result`/`:file_*`/`:manifest_ready`/`:stream_reset`, and the end, `:agent_run_completed` with a result map or `:agent_run_failed`. | `send_chat`, `accept_proposal`, `reject_proposal`, `quick_action`, `clear_conversation`, `cancel_pipeline` |
-| `ApiLive.Edit.ValidationLive` | app | `ValidationDashboard` component: compilation, format, credo, test pass/fail from `validation_report`. | command palette only |
+| `ApiLive.Edit.ChatLive` | app | The tab **Code**. A person writes the files and saves them: `ApiLive.Edit.CodeEditing` is the hook that keeps what is not saved and calls `Apis.save_code/3`. Also the AI agent chat with 3-panel workspace layout (file tree left, file editor center, chat right): conversation history, streaming tokens, pipeline status, and pending artifact proposal review in the primary editor shell via `ArtifactReviewBar`. Mount reloads pending `ArtifactProposal` rows through `Blackboex.ArtifactProposals`; accept/reject delegate to `accept_proposal/3` and `reject_proposal/3`. Manifest and file streaming events add virtual in-memory file rows only, must include the active `run_id`, and must not create `ApiFile` rows before proposal acceptance. Cancel delegates to `Blackboex.Agents.Engine.cancel/1` when a durable `current_run_id` exists; late run-scoped manifest/file events after cancel are ignored. Runs on the unified `Blackboex.Agents` runtime — follows the topic of the API with `AgentChat.follow/3`: `:agent_run_started`, intermediate `:agent_streaming`/`:agent_action`/`:tool_result`/`:file_*`/`:manifest_ready`/`:stream_reset`, and the end, `:agent_run_completed` with a result map or `:agent_run_failed`. | `edit_file`, `save_code`, `discard_code`, `toggle_preview`, `send_chat`, `accept_proposal`, `reject_proposal`, `quick_action`, `clear_conversation`, `cancel_pipeline` |
+| `ApiLive.Edit.ValidationLive` | app | `ValidationDashboard` component: compilation, format, credo, test pass/fail from `validation_report`. | |
 | `ApiLive.Edit.RunLive` | app | HTTP request builder + response viewer. Request history, code snippets. `Task.async` -> `RequestExecutor.execute/2`. | `send_request`, `quick_test`, `generate_sample`, `copy_snippet`, `update_test_*`, `add/remove_param`, `add/remove_header`, `switch_*_tab`, `load_history_item`, `clear_history` |
 | `ApiLive.Edit.MetricsLive` | app | Time-series charts (invocations, latency, errors) from rollup table with period switching. Shows recent error log. | `change_metrics_period` |
-| `ApiLive.Edit.PublishLive` | app | Unified deployment tab: publish/unpublish, version timeline with LIVE badge, publish-specific-version, keys summary with link to /settings/api-keys, 24h metrics, key and public page settings, links to the docs and the public page. | `publish`, `unpublish`, `publish_version`, `view_version`, `clear_version_view`, `save_publish_settings`, `copy_url` |
+| `ApiLive.Edit.PublishLive` | app | Unified deployment tab: publish/unpublish, version timeline with LIVE badge, publish-specific-version, the first key shown once, keys summary with link to /settings/api-keys, 24h metrics, key and public page settings, links to the docs and the public page. | `publish`, `unpublish`, `publish_version`, `view_version`, `clear_version_view`, `save_publish_settings`, `copy_url` |
 | `ApiLive.Edit.InfoLive` | app | Edit API name/description, code stats, param schema, examples, archive. | `update_info`, `archive_api`, `copy_url` |
 | `ProjectLive.ApiKeys` | app | Project-scoped API key list with 'API Keys' tab active. Create modal, plain-key banner shown once after creation. Cross-project API IDs are rejected. Replaces the removed org-wide `ApiKeyLive.Index`. Key assigns: `keys`, `apis`, `show_create_modal`, `plain_key_flash`, `org`, `project`. | `toggle_create_modal`, `create_key`, `dismiss_flash` |
 | `ProjectLive.ApiKeyShow` | app | Project-scoped API key detail view with usage metrics, period switching. Rotate and revoke actions. Ownership enforced (key must belong to the URL project + org). Back link returns to `ProjectLive.ApiKeys`. Key assigns: `key`, `metrics`, `period`, `plain_key_flash`, `confirm`, `org`, `project`. | `set_period`, `revoke`, `rotate`, `dismiss_flash`, `request_confirm`, `dismiss_confirm` |
@@ -532,7 +520,7 @@ live/
     index.ex             # list
     show.ex, new.ex   # redirects kept for old links
     edit/                # one LiveView per editor tab, plus:
-      shared.ex          #   shared mount + command palette logic
+      shared.ex          #   shared mount
       editor_shell.ex    #   shared shell component
       helpers.ex         #   shared template helpers
   flow_live/  page_live/  playground_live/   # index.ex + edit.ex

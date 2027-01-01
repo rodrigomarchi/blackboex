@@ -25,6 +25,14 @@ defmodule Blackboex.SlugTest do
     assert changeset.changes.slug =~ ~r/^[a-z0-9]{6}$/
   end
 
+  test "a name without usable letters also gives a slug that is not unique" do
+    assert put(%{name: "日本"}).valid?
+  end
+
+  test "keeps the letters that have an accent" do
+    assert put(%{name: "Cr\u00E8me Br\u00FBl\u00E9e"}).changes.slug == "creme-brulee"
+  end
+
   test "is valid for a very long name" do
     assert put(%{name: String.duplicate("long name ", 30)}, unique: true).valid?
   end

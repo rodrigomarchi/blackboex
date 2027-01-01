@@ -28,6 +28,12 @@ defmodule Blackboex.Projects.ProjectTest do
       assert "can't be blank" in errors_on(changeset).name
     end
 
+    test "a name has at most 100 characters" do
+      long = %{name: String.duplicate("a", 101), organization_id: Ecto.UUID.generate()}
+      assert errors_on(Project.changeset(%Project{}, long)).name
+      assert errors_on(Project.update_changeset(%Project{}, long)).name
+    end
+
     test "slug is immutable in the update changeset" do
       project = %Project{
         id: Ecto.UUID.generate(),

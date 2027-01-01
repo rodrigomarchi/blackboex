@@ -112,7 +112,9 @@ defmodule BlackboexWeb.SetupLive do
   defp format_errors([]), do: nil
 
   defp format_errors(errors) do
-    Enum.map_join(errors, ", ", fn {field, {message, _opts}} -> "#{field} #{message}" end)
+    Enum.map_join(errors, ", ", fn {field, error} ->
+      "#{field} #{translate_error(error)}"
+    end)
   end
 
   defp build_form(params), do: params |> form_changeset() |> to_form(as: :setup)

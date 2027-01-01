@@ -17,6 +17,10 @@ defmodule Blackboex.FlowExecutions do
 
   # ── FlowExecution ─────────────────────────────────────────
 
+  @doc "The value as a flow sees it, or why it cannot be saved."
+  @spec check_json(term()) :: {:ok, term()} | {:error, String.t()}
+  defdelegate check_json(value), to: Blackboex.FlowExecutions.Json, as: :normalize
+
   @doc """
   `origin` says which execution started it: `%{parent_execution_id: _, parent_node_id: _}` for a
   sub-flow, `%{failed_execution_id: _}` for an error flow, `%{schedule_id: _}` for a schedule,

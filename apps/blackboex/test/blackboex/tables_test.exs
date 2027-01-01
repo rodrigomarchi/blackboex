@@ -274,14 +274,14 @@ defmodule Blackboex.TablesTest do
 
     test "says in which row the problem is, and adds nothing", %{table: table} do
       assert Tables.import_csv(table, "name,age\nAna,30\nBia,x") ==
-               {:error, "Row 2: age must be a number"}
+               {:error, "row 2: age must be a number"}
 
       for content <- ["", "a,a\n1,2", "a,\n1,2", ~s(name\n"Ana), <<255, 254>>] do
         assert {:error, message} = Tables.import_csv(table, content)
         assert is_binary(message)
       end
 
-      assert {:error, "Row 1: " <> _} = Tables.import_csv(table, "other\n1")
+      assert {:error, "row 1: " <> _} = Tables.import_csv(table, "other\n1")
       assert Tables.count_rows(table) == {:ok, 0}
     end
   end

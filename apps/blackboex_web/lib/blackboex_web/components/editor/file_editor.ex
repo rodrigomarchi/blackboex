@@ -1,58 +1,78 @@
 defmodule BlackboexWeb.Components.Editor.FileEditor do
   @moduledoc """
-  Displays the content of a selected file with syntax highlighting.
+  A file of an API: to write (`editable`), or only to read, also while the AI writes it
+  (`live_content`).
 
-  Supports live content override for streaming during code generation.
+  Sends `edit_file` with `field` (the path) and `value`, `save_code`, `discard_code`,
+  `toggle_preview`, `copy_file` and `download_file`.
   """
 
-  use Phoenix.Component
+  use BlackboexWeb, :html
 
-  import BlackboexWeb.Components.Button
   import BlackboexWeb.Components.Editor.CodeViewer, only: [code_viewer: 1]
+  import BlackboexWeb.Components.Editor.SaveIndicator
+  import BlackboexWeb.Components.Shared.CodeEditorField
   import BlackboexWeb.Components.Shared.Markdown
 
   attr :file, :map, default: nil
+  attr :content, :string, default: nil, doc: "the text with the changes that are not saved yet"
   attr :live_content, :string, default: nil
   attr :streaming, :boolean, default: false
-  attr :read_only, :boolean, default: false
+  attr :editable, :boolean, default: false
+  attr :unsaved, :boolean, default: false, doc: "if any file has changes"
+  attr :saving, :boolean, default: false
+  attr :errors, :list, default: [], doc: "why the code does not compile"
+  attr :preview, :boolean, default: true, doc: "shows a Markdown file as a page"
+  attr :note, :string, default: nil
   attr :class, :string, default: nil
 
   @spec file_editor(map()) :: Phoenix.LiveView.Rendered.t()
   def file_editor(assigns) do
-    content = assigns.live_content || (assigns.file && assigns.file.content) || ""
-    is_markdown = assigns.file && String.ends_with?(assigns.file.path, ".md")
-
-    assigns =
-      assign(assigns,
-        display_content: content,
-        is_markdown: is_markdown
-      )
+    markdown? = assigns.file != nil and String.ends_with?(assigns.file.path, ".md")
+    text = assigns.live_content || assigns.content || (assigns.file && assigns.file.content) || ""
+    assigns = assign(assigns, text: text, markdown?: markdown?)
 
     ~H"""
     <div class={["flex flex-col h-full bg-editor-bg", @class]}>
       <%= if @file do %>
-        <div class="flex items-center h-8 px-3 border-b border-white/10 shrink-0">
+        <div class="flex items-center gap-2 h-10 px-3 border-b border-white/10 shrink-0">
           <span class="text-2xs text-white/60 font-mono truncate">{@file.path}</span>
-          <%= if @streaming do %>
-            <span class="ml-2 flex items-center gap-1 text-2xs text-accent-amber/80">
-              <span class="inline-block w-1.5 h-1.5 rounded-full bg-warning animate-pulse"></span>
-              generating
-            </span>
-          <% end %>
-          <%= if @read_only do %>
-            <span class="ml-2 flex items-center gap-1 text-2xs text-muted-foreground">
-              <span class="hero-lock-closed size-2.5"></span> generated
-            </span>
-          <% end %>
+          <span
+            :if={@streaming}
+            class="flex items-center gap-1 text-2xs text-accent-amber/80"
+          >
+            <span class="inline-block w-1.5 h-1.5 rounded-full bg-warning animate-pulse"></span>
+            generating
+          </span>
+          <span
+            :if={Map.get(@file, :read_only, false)}
+            class="flex items-center gap-1 text-2xs text-muted-foreground"
+          >
+            <.icon name="hero-lock-closed" class="size-2.5" /> generated
+          </span>
+          <.save_indicator :if={@unsaved or @saving} status={if @saving, do: :saving, else: :unsaved} />
           <div class="ml-auto flex items-center gap-1">
+            <.button
+              :if={@markdown? and @editable}
+              type="button"
+              variant="ghost"
+              size="compact"
+              phx-click="toggle_preview"
+            >
+              <.icon
+                name={if @preview, do: "hero-pencil-square-mini", else: "hero-eye-mini"}
+                class="mr-1 size-3.5"
+              />{if @preview, do: "Edit", else: "Preview"}
+            </.button>
             <.button
               type="button"
               variant="ghost"
               size="icon-sm"
               phx-click="copy_file"
               title="Copy to clipboard"
+              aria-label="Copy to clipboard"
             >
-              <span class="hero-clipboard-document size-3.5"></span>
+              <.icon name="hero-clipboard-document" class="size-3.5" />
             </.button>
             <.button
               type="button"
@@ -60,23 +80,83 @@ defmodule BlackboexWeb.Components.Editor.FileEditor do
               size="icon-sm"
               phx-click="download_file"
               title="Download file"
+              aria-label="Download file"
             >
-              <span class="hero-arrow-down-tray size-3.5"></span>
+              <.icon name="hero-arrow-down-tray" class="size-3.5" />
             </.button>
+            <%= if @editable do %>
+              <.button
+                :if={@unsaved}
+                type="button"
+                variant="ghost"
+                size="compact"
+                phx-click="discard_code"
+                disabled={@saving}
+              >
+                <.icon name="hero-arrow-uturn-left-mini" class="mr-1 size-3.5" />Discard
+              </.button>
+              <.button
+                type="button"
+                variant="primary"
+                size="compact"
+                phx-click="save_code"
+                disabled={@saving}
+                title="Compiles, tests and saves (Ctrl+S)"
+              >
+                <.icon
+                  name={if @saving, do: "hero-arrow-path-mini", else: "hero-check-mini"}
+                  class={"mr-1 size-3.5 #{if @saving, do: "animate-spin"}"}
+                />{if @saving, do: "Testing…", else: "Save"}
+              </.button>
+            <% end %>
           </div>
         </div>
         <div class="flex-1 min-h-0 relative" id="editor-scroll-region" phx-hook="EditorAutoScroll">
-          <%= if @is_markdown do %>
-            <div class="absolute inset-0 overflow-y-auto p-6">
-              <.markdown content={@display_content} class="prose prose-sm prose-invert max-w-none" />
-            </div>
-          <% else %>
-            <.code_viewer code={@display_content} class="absolute inset-0" />
+          <%= cond do %>
+            <% @markdown? and (@preview or not @editable) -> %>
+              <div class="absolute inset-0 overflow-y-auto p-6">
+                <.markdown content={@text} class="prose prose-sm prose-invert max-w-none" />
+              </div>
+            <% @editable -> %>
+              <.code_editor_field
+                id={"api-file-" <> String.replace(@file.path, ~r/[^\w]+/, "-")}
+                value={@text}
+                language={if @markdown?, do: "markdown", else: "elixir"}
+                readonly={false}
+                minimal={false}
+                event="edit_file"
+                field={@file.path}
+                save_event="save_code"
+                max_height="h-full"
+                class="absolute inset-0 rounded-none border-0"
+              />
+            <% true -> %>
+              <.code_viewer code={@text} class="absolute inset-0" />
           <% end %>
         </div>
+        <div
+          :if={@errors != []}
+          role="alert"
+          class="max-h-48 shrink-0 overflow-y-auto border-t border-destructive/40 bg-destructive/10 px-3 py-2 text-xs"
+        >
+          <p class="flex items-center gap-1.5 font-semibold text-destructive">
+            <.icon name="hero-exclamation-triangle-mini" class="size-4" />
+            Not saved: the code does not compile
+          </p>
+          <pre
+            :for={error <- @errors}
+            class="mt-1 whitespace-pre-wrap font-mono text-white/80"
+          >{error}</pre>
+        </div>
+        <p
+          :if={@note && @editable}
+          class="flex shrink-0 items-center gap-1.5 border-t border-white/10 px-3 py-1.5 text-2xs text-white/60"
+        >
+          <.icon name="hero-signal-mini" class="size-3.5 text-accent-emerald" /> {@note}
+        </p>
       <% else %>
         <div class="flex items-center justify-center h-full text-sm text-white/30">
-          Select a file to view
+          Select a file
         </div>
       <% end %>
     </div>

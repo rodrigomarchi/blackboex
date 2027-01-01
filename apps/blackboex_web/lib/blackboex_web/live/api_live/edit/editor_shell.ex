@@ -1,7 +1,7 @@
 defmodule BlackboexWeb.ApiLive.Edit.EditorShell do
   @moduledoc """
   Shared shell component for all Edit tab LiveViews.
-  Renders header + tab bar + content slot + status bar + command palette.
+  Renders header + tab bar + content slot + status bar.
   """
 
   use BlackboexWeb, :html
@@ -9,7 +9,6 @@ defmodule BlackboexWeb.ApiLive.Edit.EditorShell do
   import BlackboexWeb.Components.Apis.ApiStatus
   import BlackboexWeb.Components.Badge
   import BlackboexWeb.Components.Editor.StatusBar
-  import BlackboexWeb.Components.Editor.CommandPalette
   import BlackboexWeb.Components.Shared.ThingHeader
 
   alias BlackboexWeb.ApiLive.Edit.Helpers
@@ -21,13 +20,10 @@ defmodule BlackboexWeb.ApiLive.Edit.EditorShell do
   attr :generation_status, :string, default: nil
   attr :validation_report, :map, default: nil
   attr :current_scope, :map, required: true
-  attr :command_palette_open, :boolean, default: false
-  attr :command_palette_query, :string, default: ""
-  attr :command_palette_selected, :integer, default: 0
   slot :inner_block, required: true
 
   @tabs [
-    %{id: "chat", label: "Chat"},
+    %{id: "chat", label: "Code"},
     %{id: "validation", label: "Validation"},
     %{id: "run", label: "Run"},
     %{id: "metrics", label: "Metrics"},
@@ -40,7 +36,13 @@ defmodule BlackboexWeb.ApiLive.Edit.EditorShell do
     assigns = assign(assigns, :tabs, @tabs)
 
     ~H"""
-    <div class="flex flex-col h-full" id="editor-root" phx-hook="KeyboardShortcuts">
+    <div
+      class="flex flex-col h-full"
+      id="editor-root"
+      phx-hook="KeyboardShortcuts"
+      data-save={@active_tab == "chat" && "save_code"}
+      data-send={@active_tab == "run" && "send_request"}
+    >
       <.thing_header kind={:apis} thing={@api} scope={@current_scope}>
         <:badge>
           <.api_status api={@api} generation={@generation_status} />
@@ -48,14 +50,6 @@ defmodule BlackboexWeb.ApiLive.Edit.EditorShell do
             v{@selected_version.version_number}
           </.badge>
         </:badge>
-        <:actions>
-          <.header_action
-            icon="hero-command-line"
-            label="Commands"
-            color="text-accent-violet"
-            phx-click="toggle_command_palette"
-          />
-        </:actions>
       </.thing_header>
 
       <div class="flex flex-1 min-h-0">
@@ -100,18 +94,11 @@ defmodule BlackboexWeb.ApiLive.Edit.EditorShell do
       </div>
 
       <.status_bar versions={@versions} selected_version={@selected_version} />
-
-      <.command_palette
-        open={@command_palette_open}
-        query={@command_palette_query}
-        api={@api}
-        selected_index={@command_palette_selected}
-      />
     </div>
     """
   end
 
-  defp tab_icon("chat"), do: "hero-chat-bubble-left-right"
+  defp tab_icon("chat"), do: "hero-code-bracket"
   defp tab_icon("validation"), do: "hero-shield-check"
   defp tab_icon("run"), do: "hero-play"
   defp tab_icon("metrics"), do: "hero-chart-bar"

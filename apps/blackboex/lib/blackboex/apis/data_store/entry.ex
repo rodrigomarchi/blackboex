@@ -25,6 +25,7 @@ defmodule Blackboex.Apis.DataStore.Entry do
     entry
     |> cast(attrs, [:api_id, :key, :value])
     |> validate_required([:api_id, :key, :value])
+    |> validate_length(:key, max: 255)
     |> unique_constraint([:api_id, :key])
   end
 end

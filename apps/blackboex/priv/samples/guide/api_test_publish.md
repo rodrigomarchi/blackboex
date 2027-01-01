@@ -36,7 +36,7 @@ Above that, the answer is 429, and says when to try again.
 
 ## Versions
 
-Each change that you accept is a version. In **Versions** you can see any of them, and **Publish this version** brings an old one back. The change happens without stopping the calls.
+Each time you save, or accept what the AI wrote, there is a new version. In **Versions** you can see any of them, and **Publish this version** brings an old one back. The change happens without stopping the calls.
 
 ## Documentation
 

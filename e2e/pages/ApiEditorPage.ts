@@ -10,6 +10,7 @@ export class ApiEditorPage {
   readonly requestBuilder: Locator;
   readonly responseViewer: Locator;
   readonly requestBodyEditor: Locator;
+  readonly codeContent: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -18,6 +19,9 @@ export class ApiEditorPage {
     this.editorRegion = page.locator('#editor-scroll-region');
     this.requestBuilder = page.locator('#request-builder');
     this.responseViewer = page.locator('#response-viewer');
+    this.codeContent = page.locator(
+      '#editor-scroll-region .cm-content[contenteditable="true"]',
+    );
     this.requestBodyEditor = page.locator(
       '#request-body-editor .cm-content[contenteditable="true"]',
     );
@@ -48,6 +52,17 @@ export class ApiEditorPage {
 
   async waitForChatEditor() {
     await expect(this.chatPanel).toBeVisible();
+  }
+
+  async writeCode(code: string) {
+    await this.codeContent.click();
+    await this.page.keyboard.press('ControlOrMeta+A');
+    await this.page.keyboard.insertText(code);
+    await expect(this.page.getByText('Unsaved')).toBeVisible();
+  }
+
+  async clickSave() {
+    await this.page.getByRole('button', { name: 'Save', exact: true }).click();
   }
 
   async sendAgentMessage(message: string) {

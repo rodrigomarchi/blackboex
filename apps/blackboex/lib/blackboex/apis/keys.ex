@@ -34,6 +34,23 @@ defmodule Blackboex.Apis.Keys do
     end
   end
 
+  @doc """
+  The first key of an API that needs one. `nil` when it does not, or when it already has a key.
+  """
+  @spec create_first_key(Api.t()) ::
+          {:ok, String.t() | nil} | {:error, Ecto.Changeset.t()}
+  def create_first_key(%Api{requires_auth: false}), do: {:ok, nil}
+
+  def create_first_key(%Api{} = api) do
+    if keys_summary(api.id).active_count > 0 do
+      {:ok, nil}
+    else
+      with {:ok, plain_key, _key} <-
+             create_key(api, %{label: "Default", organization_id: api.organization_id}),
+           do: {:ok, plain_key}
+    end
+  end
+
   @spec verify_key(String.t()) :: {:ok, ApiKey.t()} | {:error, :invalid | :revoked | :expired}
   def verify_key(plain_key) do
     key_hash = hash_key(plain_key)

@@ -78,7 +78,7 @@ defmodule Blackboex.Samples.ApiTemplates.EligibilityChecker do
           plans = if eligible, do: Helpers.available_plans(data), else: []
           %{eligible: eligible, reason: reason, available_plans: plans}
         else
-          errors = Ecto.Changeset.traverse_errors(changeset, fn {msg, _opts} -> msg end)
+          errors = validation_errors(changeset)
           %{error: "Validation failed", details: errors}
         end
       end

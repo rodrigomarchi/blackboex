@@ -4,7 +4,7 @@
 /**
  * Parses `data-*` attributes from the CodeEditor hook root.
  * @param {HTMLElement} el - Hook root carrying editor configuration in dataset fields.
- * @returns {{language: string, readOnly: boolean, minimal: boolean, eventName: string | undefined, fieldName: string | undefined, initialValue: string}} CodeMirror hook options.
+ * @returns {{language: string, readOnly: boolean, minimal: boolean, eventName: string | undefined, fieldName: string | undefined, saveEvent: string | undefined, initialValue: string}} CodeMirror hook options.
  */
 export function buildCodeEditorOptions(el) {
   return {
@@ -13,26 +13,92 @@ export function buildCodeEditorOptions(el) {
     minimal: el.dataset.minimal === "true",
     eventName: el.dataset.event,
     fieldName: el.dataset.field,
+    saveEvent: el.dataset.saveEvent,
     initialValue: el.dataset.value || "",
   };
 }
 
 /**
- * Builds the CodeMirror blur handler that pushes document content to LiveView.
- *
- * Read-only editors and editors without `data-event` do not push on blur.
- *
+ * Builds the Mod+S shortcut: sends the text, and then `data-save-event`.
  * @param {{pushEvent: (event: string, payload: object) => void}} hook - LiveView hook instance.
- * @param {{readOnly: boolean, eventName?: string, fieldName?: string}} options - Blur push options.
- * @returns {Function | null} CodeMirror DOM blur handler or null when disabled.
+ * @param {((view: object) => void) | undefined} send - Sends the text.
+ * @param {string | undefined} saveEvent - LiveView event that saves.
+ * @returns {Array<object>} CodeMirror key bindings.
  */
-export function buildBlurHandler(hook, { readOnly, eventName, fieldName }) {
-  if (readOnly || !eventName) return null;
+export function buildSaveKeys(hook, send, saveEvent) {
+  if (!send || !saveEvent) return [];
 
-  return (_event, view) => {
+  const run = (view) => {
+    send(view);
+    hook.pushEvent(saveEvent, {});
+    return true;
+  };
+  return [{ key: "Mod-s", run }];
+}
+
+const PENDING = "blackboex:pending-text";
+const TYPING_PAUSE = 300;
+
+/**
+ * Hears when an editor inside `el` has text that the server does not have yet.
+ * @param {HTMLElement} el - An element around the editors.
+ * @returns {() => boolean} Tells if there is such a text now.
+ */
+export function watchPendingText(el) {
+  let pending = false;
+  el.addEventListener(PENDING, (event) => {
+    pending = event.detail;
+  });
+  return () => pending;
+}
+
+/**
+ * Sends the text of an editor to LiveView, and tells what comes back from it apart from a text that
+ * the server changed: what comes back late must not replace what the person typed after it.
+ * @param {object} hook - LiveView hook instance.
+ * @param {{eventName: string, fieldName?: string, initialValue: string}} options - What to send.
+ * @returns {{typed: (view: object) => void, send: (view: object) => void, incoming: (value: string) => string | undefined, stop: () => void}}
+ *   `typed` sends after a pause, `send` sends now, and `incoming` gives the text to show, if any.
+ */
+export function buildTextSync(hook, { eventName, fieldName, initialValue }) {
+  const sent = new Set();
+  let seen = initialValue;
+  let last = null;
+  let timer = null;
+
+  const pending = (detail) =>
+    hook.el.dispatchEvent(new CustomEvent(PENDING, { bubbles: true, detail }));
+
+  const send = (view) => {
+    clearTimeout(timer);
+    timer = null;
     const value = view.state.doc.toString();
+    last = value;
+    sent.add(value);
     const payload = fieldName ? { field: fieldName, value } : { value };
-    hook.pushEvent(eventName, payload);
+    hook.pushEvent(eventName, payload, () => {
+      if (!timer && last === value) pending(false);
+    });
+  };
+
+  return {
+    send,
+    typed(view) {
+      pending(true);
+      clearTimeout(timer);
+      timer = setTimeout(() => send(view), TYPING_PAUSE);
+    },
+    incoming(value) {
+      if (value === undefined || value === seen) return undefined;
+      seen = value;
+      const mine = sent.has(value);
+      if (!mine || value === last) sent.clear();
+      return mine ? undefined : value;
+    },
+    stop() {
+      clearTimeout(timer);
+      pending(false);
+    },
   };
 }
 

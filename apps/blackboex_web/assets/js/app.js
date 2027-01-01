@@ -11,14 +11,13 @@ import { LiveSocket } from "phoenix_live_view";
 import { hooks as colocatedHooks } from "phoenix-colocated/blackboex_web";
 import topbar from "../vendor/topbar";
 
-import AutoFocus from "./hooks/global/auto_focus_hook";
 import ChatAutoScroll from "./hooks/global/chat_auto_scroll_hook";
 import ChatComposer from "./hooks/global/chat_composer_hook";
-import CommandPaletteNav from "./hooks/global/command_palette_nav_hook";
 import EditorAutoScroll from "./hooks/global/editor_auto_scroll_hook";
 import FlashTimeout from "./hooks/global/flash_timeout_hook";
 import FrameHeight from "./hooks/global/frame_height_hook";
 import KeyboardShortcuts from "./hooks/global/keyboard_shortcuts_hook";
+import UnsavedGuard from "./hooks/global/unsaved_guard_hook";
 import ResizablePanels from "./hooks/resizable_panels";
 import TreeDnD from "./hooks/tree_dnd";
 import { installClipboardHandler } from "./lib/browser/clipboard";
@@ -32,13 +31,12 @@ const hooks = {
   CodeEditor: lazyHook(() => import("./hooks/code_editor")),
   DrawflowEditor: lazyHook(() => import("./hooks/drawflow_editor")),
   KeyboardShortcuts,
-  AutoFocus,
   ChatAutoScroll,
   ChatComposer,
   EditorAutoScroll,
   FlashTimeout,
   FrameHeight,
-  CommandPaletteNav,
+  UnsavedGuard,
   MarkdownDiagrams: lazyHook(() => import("./hooks/markdown_diagrams")),
   PlaygroundEditor: lazyHook(() => import("./hooks/playground_editor")),
   ResizablePanels,

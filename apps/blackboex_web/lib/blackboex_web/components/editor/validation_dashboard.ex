@@ -20,7 +20,7 @@ defmodule BlackboexWeb.Components.Editor.ValidationDashboard do
     </div>
 
     <div :if={!@loading && @report == nil} class="p-4 text-muted-description">
-      No validation results yet. Save to run validations.
+      Nothing was checked yet. Save the code, and the checks and the tests run.
     </div>
 
     <div :if={!@loading && @report != nil} class="space-y-3 p-3">

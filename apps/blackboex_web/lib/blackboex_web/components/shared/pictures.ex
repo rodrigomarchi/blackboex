@@ -254,7 +254,22 @@ defmodule BlackboexWeb.Components.Shared.Pictures do
     |> String.replace(~r/\[([^\]]*)\]\([^)]*\)/, "\\1")
     |> String.replace(~r/[*`]+/, "")
     |> String.replace(~r/[>|]+/, " ")
+    |> plain_characters()
     |> String.replace(~r/\s+/, " ")
     |> String.trim()
+  end
+
+  # The editor writes them like this in Markdown
+  defp plain_characters(text) do
+    for {code, character} <- [
+          {"&lt;", "<"},
+          {"&gt;", ">"},
+          {"&quot;", "\""},
+          {"&#39;", "'"},
+          {"&nbsp;", " "},
+          {"&amp;", "&"}
+        ],
+        reduce: text,
+        do: (text -> String.replace(text, code, character))
   end
 end

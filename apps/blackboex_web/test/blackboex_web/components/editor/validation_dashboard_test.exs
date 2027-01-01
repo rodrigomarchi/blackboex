@@ -25,11 +25,10 @@ defmodule BlackboexWeb.Components.Editor.ValidationDashboardTest do
   end
 
   describe "validation_dashboard/1 - nil report" do
-    test "shows 'no validation results' message when report is nil and not loading" do
+    test "shows that nothing was checked when report is nil and not loading" do
       html = render_component(&validation_dashboard/1, report: nil, loading: false)
 
-      assert html =~ "No validation results yet"
-      assert html =~ "Save to run validations"
+      assert html =~ "Nothing was checked yet"
     end
 
     test "does not show spinner when not loading" do

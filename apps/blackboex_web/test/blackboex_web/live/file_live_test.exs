@@ -48,6 +48,15 @@ defmodule BlackboexWeb.FileLiveTest do
     assert Files.list(ctx.project.id) == []
   end
 
+  test "says when a file is empty", ctx do
+    {:ok, view, _html} = live(ctx.conn, ctx.path)
+    file_input(view, "#add-files", :files, [%{name: "a.txt", content: ""}]) |> preflight_upload()
+    view |> form("#add-files") |> render_change()
+    assert render(view) =~ "It is empty."
+    view |> element("[data-role=chosen-file] button") |> render_click()
+    refute_has(view, "[data-role=chosen-file]")
+  end
+
   test "filters by kind and by name", ctx do
     add(ctx, "photo.png", png())
     add(ctx, "invoice.pdf", pdf())

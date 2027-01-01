@@ -27,4 +27,18 @@ defmodule Blackboex.CodeGen.HandlerRuntimeTest do
     error = %RuntimeError{message: "in Blackboex.DynamicApi.Api_ab12.Helper"}
     assert HandlerRuntime.error_detail(error) == "in Helper"
   end
+
+  test "the errors of a changeset are complete sentences" do
+    errors =
+      {%{}, %{age: :integer, name: :string}}
+      |> Ecto.Changeset.cast(%{age: 1, name: "a"}, [:age, :name])
+      |> Ecto.Changeset.validate_number(:age, greater_than: 17)
+      |> Ecto.Changeset.validate_length(:name, min: 2)
+      |> HandlerRuntime.validation_errors()
+
+    assert errors == %{
+             age: ["must be greater than 17"],
+             name: ["should be at least 2 character(s)"]
+           }
+  end
 end

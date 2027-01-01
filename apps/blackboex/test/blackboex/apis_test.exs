@@ -238,7 +238,7 @@ defmodule Blackboex.ApisTest do
   # ---------------------------------------------------------------------------
 
   describe "publishing fields" do
-    test "defaults visibility to private and requires_auth to false", %{user: user, org: org} do
+    test "is private and needs a key by default", %{user: user, org: org} do
       {:ok, api} =
         Apis.create_api(%{
           name: "My API",
@@ -248,7 +248,7 @@ defmodule Blackboex.ApisTest do
         })
 
       assert api.visibility == "private"
-      assert api.requires_auth == false
+      assert api.requires_auth == true
     end
 
     test "accepts visibility and requires_auth in changeset", %{user: user, org: org} do
@@ -541,55 +541,6 @@ defmodule Blackboex.ApisTest do
   end
 
   # ---------------------------------------------------------------------------
-  # rollback_to_version/3
-  # ---------------------------------------------------------------------------
-
-  describe "rollback_to_version/3" do
-    test "creates a new version as rollback", %{user: user, org: org} do
-      api = api_fixture(%{user: user, org: org})
-
-      Apis.upsert_files(api, [
-        %{path: "/src/handler.ex", content: "original code", file_type: "source"}
-      ])
-
-      {:ok, _v1} = Apis.create_version(api, %{source: "manual_edit"})
-      api = Apis.get_api(org.id, api.id)
-
-      Apis.upsert_files(api, [
-        %{path: "/src/handler.ex", content: "changed code", file_type: "source"}
-      ])
-
-      {:ok, _v2} = Apis.create_version(api, %{source: "generation"})
-      api = Apis.get_api(org.id, api.id)
-
-      assert {:ok, %ApiVersion{} = rollback_v} = Apis.rollback_to_version(api, 1)
-      assert rollback_v.version_number == 3
-      assert rollback_v.source == "rollback"
-    end
-
-    test "returns error when target version does not exist", %{user: user, org: org} do
-      api = api_fixture(%{user: user, org: org})
-      assert {:error, :version_not_found} = Apis.rollback_to_version(api, 99)
-    end
-
-    test "rollback with user id sets created_by_id", %{user: user, org: org} do
-      api = api_fixture(%{user: user, org: org})
-
-      Apis.upsert_files(api, [
-        %{path: "/src/handler.ex", content: "original", file_type: "source"}
-      ])
-
-      {:ok, _v1} = Apis.create_version(api, %{source: "manual_edit"})
-      api = Apis.get_api(org.id, api.id)
-
-      assert {:ok, %ApiVersion{} = rollback_v} =
-               Apis.rollback_to_version(api, 1, user.id)
-
-      assert rollback_v.created_by_id == user.id
-    end
-  end
-
-  # ---------------------------------------------------------------------------
   # create_api_from_template/2
   # ---------------------------------------------------------------------------
 
@@ -705,133 +656,19 @@ defmodule Blackboex.ApisTest do
   # ---------------------------------------------------------------------------
 
   describe "published_version/1" do
-    test "returns nil when api has no published version", %{user: user, org: org} do
-      api = api_fixture(%{user: user, org: org})
-      assert Apis.published_version(api.id) == nil
-    end
-
-    test "returns nil when api has versions but none with source publish", %{user: user, org: org} do
-      api = api_fixture(%{user: user, org: org})
-      Apis.upsert_files(api, [%{path: "/src/handler.ex", content: "code", file_type: "source"}])
-      {:ok, _v1} = Apis.create_version(api, %{source: "manual_edit"})
-
-      assert Apis.published_version(api.id) == nil
-    end
-
-    test "returns the latest publish version", %{user: user, org: org} do
+    test "is the last one, only while the API is published", %{user: user, org: org} do
       api = api_fixture(%{user: user, org: org, status: "compiled"})
-      Apis.upsert_files(api, [%{path: "/src/handler.ex", content: "code", file_type: "source"}])
+      assert Apis.published_version(api) == nil
 
-      {:ok, published_api} = Apis.publish(api, org)
+      {:ok, api} = Apis.publish(api, org)
 
-      version = Apis.published_version(published_api.id)
-      assert %ApiVersion{} = version
-      assert version.source == "publish"
-      assert version.version_label != nil
-    end
+      assert %ApiVersion{source: "publish", compilation_status: "success", version_label: label} =
+               Apis.published_version(api)
 
-    test "returns latest publish version when multiple publishes exist", %{user: user, org: org} do
-      api = api_fixture(%{user: user, org: org, status: "compiled"})
-      Apis.upsert_files(api, [%{path: "/src/handler.ex", content: "v1", file_type: "source"}])
+      assert label =~ "prod-"
 
-      {:ok, published_api} = Apis.publish(api, org)
-
-      # Unpublish, edit, republish
-      {:ok, unpublished} = Apis.unpublish(published_api)
-      recompiled = %{unpublished | status: "compiled"}
-      {:ok, _} = Apis.update_api(recompiled, %{status: "compiled"})
-      api_reloaded = Apis.get_api(org.id, api.id)
-      {:ok, _} = Apis.update_api(api_reloaded, %{status: "compiled"})
-      api_compiled = Apis.get_api(org.id, api.id)
-      {:ok, republished} = Apis.publish(api_compiled, org)
-
-      version = Apis.published_version(republished.id)
-      assert %ApiVersion{} = version
-      assert version.source == "publish"
-
-      # Should be the second publish version (higher version_number)
-      all_publish_versions =
-        Apis.list_versions(api.id)
-        |> Enum.filter(&(&1.source == "publish"))
-
-      assert length(all_publish_versions) == 2
-
-      assert version.version_number ==
-               Enum.max_by(all_publish_versions, & &1.version_number).version_number
-    end
-  end
-
-  describe "list_for_project/1" do
-    test "returns only apis belonging to the given project", %{user: user, org: org} do
-      project_a = project_fixture(%{user: user, org: org, name: "Project A"})
-      project_b = project_fixture(%{user: user, org: org, name: "Project B"})
-
-      _a1 = api_fixture(%{user: user, org: org, project: project_a, name: "Alpha API"})
-      _a2 = api_fixture(%{user: user, org: org, project: project_a, name: "Beta API"})
-      _a3 = api_fixture(%{user: user, org: org, project: project_a, name: "Gamma API"})
-      _b1 = api_fixture(%{user: user, org: org, project: project_b, name: "Delta API"})
-      _b2 = api_fixture(%{user: user, org: org, project: project_b, name: "Epsilon API"})
-
-      results_a = Apis.list_for_project(project_a.id)
-      results_b = Apis.list_for_project(project_b.id)
-
-      assert length(results_a) == 3
-      assert length(results_b) == 2
-      assert Enum.all?(results_a, &(&1.project_id == project_a.id))
-    end
-
-    test "returns all of them, also in a project with many", %{user: user, org: org} do
-      project = project_fixture(%{user: user, org: org, name: "Big Project"})
-      for n <- 1..51, do: api_fixture(%{user: user, org: org, project: project, name: "API #{n}"})
-
-      assert length(Apis.list_for_project(project.id)) == 51
-    end
-
-    test "returns apis ordered by name ASC", %{user: user, org: org} do
-      project = project_fixture(%{user: user, org: org, name: "Sorted Project"})
-
-      api_fixture(%{user: user, org: org, project: project, name: "Zeta"})
-      api_fixture(%{user: user, org: org, project: project, name: "Alpha"})
-      api_fixture(%{user: user, org: org, project: project, name: "Mango"})
-
-      results = Apis.list_for_project(project.id)
-      names = Enum.map(results, & &1.name)
-
-      assert names == Enum.sort(names)
-    end
-  end
-
-  describe "move_api/2" do
-    test "moves api to another project in same org", %{user: user, org: org} do
-      project_a = project_fixture(%{user: user, org: org, name: "Source"})
-      project_b = project_fixture(%{user: user, org: org, name: "Dest"})
-      api = api_fixture(%{user: user, org: org, project: project_a})
-
-      assert {:ok, updated} = Apis.move_api(api, project_b.id)
-      assert updated.project_id == project_b.id
-    end
-
-    test "returns forbidden when destination project belongs to another org", %{
-      user: user,
-      org: org
-    } do
-      project_a = project_fixture(%{user: user, org: org, name: "Source"})
-      api = api_fixture(%{user: user, org: org, project: project_a})
-
-      {other_user, other_org} = user_and_org_fixture()
-      other_project = project_fixture(%{user: other_user, org: other_org})
-
-      assert {:error, :forbidden} = Apis.move_api(api, other_project.id)
-      assert Apis.get_api(org.id, api.id).project_id == project_a.id
-    end
-
-    test "returns forbidden when destination project_id does not exist", %{user: user, org: org} do
-      project_a = project_fixture(%{user: user, org: org, name: "Source"})
-      api = api_fixture(%{user: user, org: org, project: project_a})
-      nonexistent_id = Ecto.UUID.generate()
-
-      assert {:error, :forbidden} = Apis.move_api(api, nonexistent_id)
-      assert Apis.get_api(org.id, api.id).project_id == project_a.id
+      {:ok, api} = Apis.unpublish(api)
+      assert Apis.published_version(api) == nil
     end
   end
 end

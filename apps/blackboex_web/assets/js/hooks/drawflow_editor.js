@@ -32,6 +32,7 @@ import {
   setSidebarDragData,
 } from "../lib/flow/drawflow_interactions";
 import { wireDrawflowToolbar } from "../lib/flow/drawflow_toolbar";
+import { guardUnsaved } from "../lib/browser/leaving";
 
 // `n3` in a definition is `3` on the canvas
 const drawflowId = (id) => String(id).replace(/^n/, "");
@@ -93,6 +94,7 @@ const DrawflowEditor = {
     // the server confirms a save or when we just imported a fresh definition
     // (e.g. on initial mount or after an AI agent run the user accepted).
     this._dataChanged = false;
+    this.addCleanup(guardUnsaved(() => this._dataChanged));
     const markDirty = () => {
       this._dataChanged = true;
     };

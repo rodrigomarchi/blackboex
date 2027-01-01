@@ -12,7 +12,7 @@ defmodule BlackboexWeb.PublicApiController do
       %Api{organization: org, project: project} = api ->
         url = BlackboexWeb.Endpoint.url() <> api_path(org, project, api)
 
-        render(conn, :show, api: api, org: org, api_url: url)
+        render(conn, :show, api: api, org: org, project: project, api_url: url)
 
       nil ->
         conn

@@ -104,6 +104,7 @@ defmodule Blackboex.Onboarding do
       |> Ecto.Changeset.update_change(:email, &maybe_trim/1)
       |> Ecto.Changeset.validate_required(Map.keys(types))
       |> Ecto.Changeset.validate_length(:password, min: 12, max: 72)
+      |> Ecto.Changeset.validate_length(:org_name, max: 100)
       |> Ecto.Changeset.validate_format(:email, ~r/^[^@,;\s]+@[^@,;\s]+$/,
         message: "must have the @ sign and no spaces"
       )

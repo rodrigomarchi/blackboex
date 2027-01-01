@@ -1,36 +1,43 @@
 /**
  * @file Verifies the KeyboardShortcuts window listener lifecycle.
  *
- * Covers translating a global Cmd/Ctrl+K keydown into `toggle_command_palette`,
- * preventing the browser default, and removing the listener on hook teardown.
+ * Covers the events of `data-save` and `data-send`, and removing the listener on teardown.
  */
 import { mountHook, cleanupDOM } from "../../helpers/hook_helper";
 import KeyboardShortcuts from "../../../js/hooks/global/keyboard_shortcuts_hook";
 
+const press = (key) => {
+  const event = new KeyboardEvent("keydown", {
+    key,
+    metaKey: true,
+    bubbles: true,
+    cancelable: true,
+  });
+  window.dispatchEvent(event);
+  return event;
+};
+
 describe("KeyboardShortcuts hook", () => {
   afterEach(() => cleanupDOM());
 
-  it("pushes shortcut events and prevents default", () => {
-    const hook = mountHook(KeyboardShortcuts);
-    const event = new KeyboardEvent("keydown", {
-      key: "k",
-      metaKey: true,
-      bubbles: true,
-      cancelable: true,
+  it("sends only the events that the tab has", () => {
+    const hook = mountHook(KeyboardShortcuts, {
+      attrs: { "data-save": "save_code" },
     });
 
-    window.dispatchEvent(event);
-
-    expect(event.defaultPrevented).toBe(true);
-    expect(hook.pushEvent).toHaveBeenCalledWith("toggle_command_palette", {});
+    expect(press("s").defaultPrevented).toBe(true);
+    expect(press("Enter").defaultPrevented).toBe(false);
+    expect(hook.pushEvent).toHaveBeenCalledOnce();
+    expect(hook.pushEvent).toHaveBeenCalledWith("save_code", {});
+    hook.destroyed();
   });
 
   it("removes the window listener on destroy", () => {
-    const hook = mountHook(KeyboardShortcuts);
+    const hook = mountHook(KeyboardShortcuts, {
+      attrs: { "data-save": "save_code" },
+    });
     hook.destroyed();
-    window.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "s", metaKey: true, bubbles: true }),
-    );
+    press("s");
     expect(hook.pushEvent).not.toHaveBeenCalled();
   });
 });

@@ -13,6 +13,7 @@ import {
   resolveCompletionItems,
 } from "../lib/editor/playground_editor";
 import { syncCodeMirrorDocument } from "../lib/editor/code_editor";
+import { beforeLeaving } from "../lib/browser/leaving";
 
 /**
  * Wires the Playground editor to LiveView run/save/format events, debounced
@@ -32,6 +33,7 @@ const PlaygroundEditor = {
     // Debounced code sync on every change. Leaving the editor (to click Run or
     // Save) and the shortcuts sync at once, so the server never uses old code.
     const codeSync = makeDebouncedCodeSync(this);
+    this.stopWaiting = beforeLeaving(codeSync.flush);
     const syncExtensions = [
       EditorView.updateListener.of(codeSync.onUpdate),
       EditorView.domEventHandlers({ blur: () => codeSync.flush() }),
@@ -105,6 +107,7 @@ const PlaygroundEditor = {
   },
 
   destroyed() {
+    this.stopWaiting();
     if (this.view) {
       this.view.destroy();
       this.view = null;

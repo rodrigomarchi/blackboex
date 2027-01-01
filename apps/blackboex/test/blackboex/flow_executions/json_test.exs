@@ -15,6 +15,13 @@ defmodule Blackboex.FlowExecutions.JsonTest do
         do: assert({:error, _message} = Json.normalize(value))
   end
 
+  test "refuses more levels than the database can read" do
+    nested = fn levels -> Enum.reduce(1..levels, 1, fn _level, value -> [value] end) end
+    assert {:ok, _value} = Json.normalize(nested.(400))
+    assert {:error, "the value has more than 500 levels"} = Json.normalize(nested.(600))
+    assert {:error, _message} = Json.normalize(%{"a" => %{"b" => nested.(600)}})
+  end
+
   test "keeps text that only looks like a null character" do
     assert Json.normalize(~S(\u0000)) == {:ok, ~S(\u0000)}
   end

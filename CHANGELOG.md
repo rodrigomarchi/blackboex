@@ -36,6 +36,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and `make ci` for dependencies with known vulnerabilities
 
 ### Added
+- The code of an API can be written by hand, in the tab Code. Save compiles it, runs the tests and makes a
+  version, and code that does not compile changes nothing
+- The first time an API is published, its key is created and shown once
+- `validation_errors(changeset)` in the code of an API: what is wrong in a request, as sentences
+- Leaving a flow or the code of an API with changes that are not saved asks first
 - A menu with the areas of the project in groups, or of the organization, in place of the tree. The name of the
   project goes to another one and stays in the same area
 - Overview of a project: what waits for a decision, what failed, what runs next, and what AI cost in the month
@@ -92,6 +97,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - OpenTelemetry tracing, Prometheus metrics, and structured JSON logging
 
 ### Changed
+- A new API needs a key. Turn off "Require API key" to let anyone call it
+- The tab Chat of an API is now Code. "Publish this version" brings its code back as a new version
+- An accent in a name becomes the plain letter in the address, and a name without letters gets an address too
 - Tables, forms, chats and knowledge have the same kind of list: cards that show what is inside, a search, an order
   and a menu with what you can do. A form or a chat asks for its name before it is made
 - A sub-flow and the flow that runs after a failure have to be in the same project
@@ -109,6 +117,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- An API could run a code that was not the one on the screen, after a version was published or the API was
+  unpublished
+- What was typed in a page or a playground just before leaving is saved
+- Long names and texts, and a null character in an address or in a webhook, no longer end in an error page.
+  A webhook that is not JSON, or too deep, is refused with the reason
+- Errors of a form are sentences, with the numbers in them, also in the first setup and in the sample APIs
+- A person with a very long email can register
+- The address and the links in the tab Publish and in the public page of an API have the project
+- An empty file is refused with the reason, in Files and in the import of a table
+- "Open the screen" in the guide works for the screens of the organization
 - What a person types before a page connects is no longer deleted, as in the login on a slow connection
 - When the AI fixes the tests of an API, its changes to the code are no longer lost. A run that ends its
   budget keeps what it did
@@ -139,6 +157,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Modals are exposed to assistive technology as dialogs
 
 ### Removed
+- The command palette of the API editor. Its commands are in the tabs, and Ctrl+S and Ctrl+Enter still work
 - The addresses that repeated others: `/apis`, `/flows` and `/api/:org/:api` without the project, and
   `/settings/...` for the numbers, which are in `/usage`. `{{secrets.NAME}}` in flows is now only `{{env.NAME}}`
 - Admin panel at `/admin` and the Backpex dependency, with its JS/CSS bundles and `admin_changeset/3` functions

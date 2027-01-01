@@ -51,11 +51,11 @@ defmodule BlackboexWeb.SetupLiveTest do
     refute Settings.setup_completed?()
   end
 
-  test "reports an organization name that cannot become a slug", %{conn: conn} do
+  test "reports an organization name that is too long", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/setup")
-    html = submit(view, %{@valid_attrs | "org_name" => "!!!"})
+    html = submit(view, %{@valid_attrs | "org_name" => String.duplicate("a", 101)})
 
-    assert html =~ "slug"
+    assert html =~ "100 characters"
     refute Settings.setup_completed?()
   end
 

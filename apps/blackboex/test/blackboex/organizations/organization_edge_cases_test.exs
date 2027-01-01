@@ -6,10 +6,10 @@ defmodule Blackboex.Organizations.OrganizationEdgeCasesTest do
   @moduletag :unit
 
   describe "slug generation edge cases" do
-    test "special characters only produces empty slug — fails required" do
+    test "special characters only still gives a slug" do
       changeset = Organization.changeset(%Organization{}, %{name: "!!!"})
-      refute changeset.valid?
-      assert "can't be blank" in errors_on(changeset).slug
+      assert changeset.valid?
+      assert Ecto.Changeset.get_change(changeset, :slug) =~ ~r/^[a-z0-9]+$/
     end
 
     test "spaces only produces invalid slug" do
@@ -23,11 +23,12 @@ defmodule Blackboex.Organizations.OrganizationEdgeCasesTest do
       assert Ecto.Changeset.get_change(changeset, :slug) == "cafe"
     end
 
-    test "very long name produces valid slug" do
-      name = String.duplicate("a", 200)
-      changeset = Organization.changeset(%Organization{}, %{name: name})
+    test "a name has at most 100 characters" do
+      changeset = Organization.changeset(%Organization{}, %{name: String.duplicate("a", 100)})
       assert changeset.valid?
       assert String.length(Ecto.Changeset.get_change(changeset, :slug)) <= 100
+
+      refute Organization.changeset(%Organization{}, %{name: String.duplicate("a", 101)}).valid?
     end
 
     test "name with leading/trailing special chars" do

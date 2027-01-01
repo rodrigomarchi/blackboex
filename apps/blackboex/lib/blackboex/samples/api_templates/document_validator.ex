@@ -78,7 +78,7 @@ defmodule Blackboex.Samples.ApiTemplates.DocumentValidator do
           {valid, formatted, details} = Helpers.validate_document(data.document, data.type)
           %{valid: valid, formatted: formatted, details: details}
         else
-          errors = Ecto.Changeset.traverse_errors(changeset, fn {msg, _opts} -> msg end)
+          errors = validation_errors(changeset)
           %{error: "Validation failed", details: errors}
         end
       end

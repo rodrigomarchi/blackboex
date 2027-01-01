@@ -7,7 +7,8 @@ defmodule Blackboex.Apis do
 
   This facade delegates to focused sub-contexts:
   - `Apis.Files` — file CRUD and revision tracking
-  - `Apis.Versions` — version snapshots, diffs, rollbacks
+  - `Apis.Code` — saves code: compiles it, checks it and creates a version
+  - `Apis.Versions` — version snapshots and diffs
   - `Apis.Lifecycle` — publishing and unpublishing
   - `Apis.Creation` — new APIs: empty, from templates, from generation results
   - `Apis.Keys` — API key management
@@ -18,9 +19,8 @@ defmodule Blackboex.Apis do
 
   alias Blackboex.Apis.Api
   alias Blackboex.Apis.ApiQueries
-  alias Blackboex.Apis.Registry
+  alias Blackboex.Apis.Code
   alias Blackboex.Audit
-  alias Blackboex.CodeGen.Compiler
   alias Blackboex.Flows
   alias Blackboex.Projects
   alias Blackboex.Repo
@@ -104,17 +104,14 @@ defmodule Blackboex.Apis do
 
   @spec delete_api(Api.t()) :: {:ok, Api.t()} | {:error, Ecto.Changeset.t()}
   def delete_api(%Api{} = api) do
-    if api.status == "published" do
-      Registry.unregister(api.id)
-      Compiler.unload(api)
-    end
-
+    Code.forget(api)
     api |> Repo.delete() |> Audit.record("api.deleted")
   end
 
   @doc "Forgets the compiled code. The next call compiles the files as they are."
-  @spec forget_code(Api.t()) :: :ok
-  def forget_code(%Api{} = api), do: Registry.unregister(api.id)
+  defdelegate forget_code(api), to: Blackboex.Apis.Code, as: :forget
+
+  defdelegate save_code(api, files, opts \\ []), to: Blackboex.Apis.Code, as: :save
 
   # ── Files ───────────────────────────────────────────────────
 
@@ -137,14 +134,17 @@ defmodule Blackboex.Apis do
   defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
   defdelegate list_versions(api_id), to: Blackboex.Apis.Versions
   defdelegate get_version(api_id, version_number), to: Blackboex.Apis.Versions
-  defdelegate published_version(api_id), to: Blackboex.Apis.Versions
+  defdelegate published_version(api), to: Blackboex.Apis.Versions
 
-  defdelegate rollback_to_version(api, target_version_number, created_by_id \\ nil),
-    to: Blackboex.Apis.Versions
+  defdelegate restore_version(api, number, user_id \\ nil), to: Blackboex.Apis.Code
 
   # ── Lifecycle ───────────────────────────────────────────────
 
   defdelegate publish(api, org), to: Blackboex.Apis.Lifecycle
+
+  defdelegate publish_version(api, org, number, user_id \\ nil),
+    to: Blackboex.Apis.Lifecycle
+
   defdelegate call(api, method, path, params), to: Blackboex.Apis.Invocation
   defdelegate unpublish(api), to: Blackboex.Apis.Lifecycle
 

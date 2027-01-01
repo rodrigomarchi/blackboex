@@ -98,7 +98,8 @@ export class PageEditorPage {
   async renameTitle(title: string) {
     await this.titleInput.fill(title);
     await this.titleInput.press('Enter');
-    await expect(this.page.getByText('Title saved')).toBeVisible();
+    // The tab of the browser shows the title that the server saved
+    await expect.poll(() => this.page.title()).toContain(title);
   }
 
   async replaceContent(content: string) {

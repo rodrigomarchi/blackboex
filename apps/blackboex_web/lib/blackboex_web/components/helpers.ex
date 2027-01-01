@@ -38,18 +38,23 @@ defmodule BlackboexWeb.Components.Helpers do
   @spec translate_error({String.t(), keyword()}) :: String.t()
   def translate_error({msg, opts}) do
     if count = opts[:count] do
-      Gettext.dngettext(BlackboexWeb.Gettext, "errors", msg, msg, count, opts)
+      BlackboexWeb.Gettext
+      |> Gettext.dngettext("errors", msg, msg, count, opts)
+      |> String.replace("(s)", if(count == 1, do: "", else: "s"))
     else
       Gettext.dgettext(BlackboexWeb.Gettext, "errors", msg, opts)
     end
   end
 
-  @doc "All the errors of a changeset in one line."
+  @doc "All the errors of a changeset, as sentences. The slug comes from the name, which has its own error."
   @spec format_changeset_errors(Ecto.Changeset.t()) :: String.t()
   def format_changeset_errors(changeset) do
-    changeset
-    |> Ecto.Changeset.traverse_errors(&translate_error/1)
-    |> Enum.map_join("; ", fn {field, messages} -> "#{field}: #{Enum.join(messages, ", ")}" end)
+    errors = Ecto.Changeset.traverse_errors(changeset, &translate_error/1)
+    errors = if Map.has_key?(errors, :name), do: Map.delete(errors, :slug), else: errors
+
+    Enum.map_join(errors, " ", fn {field, messages} ->
+      "The #{field |> to_string() |> String.replace("_", " ")} #{Enum.join(messages, ", ")}."
+    end)
   end
 
   # Scoped path helpers for org/project-aware navigation

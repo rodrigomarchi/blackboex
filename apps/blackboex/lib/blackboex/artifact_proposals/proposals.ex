@@ -6,18 +6,13 @@ defmodule Blackboex.ArtifactProposals.Proposals do
   composition lives in `ArtifactProposalQueries`.
   """
 
-  require Logger
-
   alias Blackboex.AgentConversations
   alias Blackboex.AgentConversations.AgentRun
   alias Blackboex.Agents.Subject
   alias Blackboex.Apis
   alias Blackboex.Apis.Api
-  alias Blackboex.Apis.Registry
   alias Blackboex.ArtifactProposals.ArtifactProposal
   alias Blackboex.ArtifactProposals.ArtifactProposalQueries
-  alias Blackboex.CodeGen
-  alias Blackboex.CodeGen.Compiler
   alias Blackboex.Flows
   alias Blackboex.Flows.Flow
   alias Blackboex.Pages
@@ -42,8 +37,7 @@ defmodule Blackboex.ArtifactProposals.Proposals do
           | :forbidden
           | :run_not_found
           | :run_scope_mismatch
-          | :compilation_failed
-          | :runtime_registration_failed
+          | {:compilation, [String.t()]}
           | {:terminal_state, String.t()}
           | Ecto.Changeset.t()
           | term()
@@ -190,12 +184,15 @@ defmodule Blackboex.ArtifactProposals.Proposals do
 
   defp apply_pending_proposal(%ArtifactProposal{subject_type: :api} = proposal, opts) do
     with %Api{} = api <- Apis.get_api(proposal.organization_id, proposal.api_id),
-         {:ok, runtime} <- maybe_prepare_runtime_promotion(api, proposal),
-         {:ok, api} <- maybe_update_api(api, accepted_api_attrs(proposal, runtime)),
-         {:ok, files} <- upsert_proposed_files(api, proposal, opts),
-         {:ok, version} <- create_chat_edit_version(api, proposal, opts),
-         :ok <- maybe_register_runtime(api, runtime) do
-      {:ok, %{api: api, files: files, version: version}}
+         {:ok, saved} <-
+           Apis.save_code(api, payload_value(proposal, "files") || [],
+             source: "chat_edit",
+             message: proposal.summary,
+             user_id: resolved_by_id(proposal, opts),
+             attrs: api_attrs(proposal),
+             report: proposal.validation_metadata
+           ) do
+      {:ok, saved}
     else
       nil -> {:error, :not_found}
       {:error, reason} -> {:error, reason}
@@ -254,165 +251,6 @@ defmodule Blackboex.ArtifactProposals.Proposals do
             {:error, reason}
         end
     end
-  end
-
-  # ── API apply helpers ─────────────────────────────────────
-
-  defp maybe_update_api(api, attrs) when attrs in [%{}, nil], do: {:ok, api}
-
-  defp maybe_update_api(api, attrs) do
-    update_attrs = accepted_update_attrs(attrs)
-
-    if update_attrs == %{} do
-      {:ok, api}
-    else
-      Apis.update_api(api, update_attrs)
-    end
-  end
-
-  defp accepted_api_attrs(proposal, nil), do: api_attrs(proposal)
-
-  defp accepted_api_attrs(proposal, %{schema_attrs: schema_attrs, status: status}) do
-    proposal
-    |> api_attrs()
-    |> safe_api_attrs()
-    |> Map.merge(schema_attrs)
-    |> Map.put(:status, status)
-  end
-
-  defp accepted_update_attrs(attrs) when is_map(attrs) do
-    attrs
-    |> safe_api_attrs()
-    |> maybe_put_runtime_status(attrs)
-  end
-
-  defp accepted_update_attrs(_attrs), do: %{}
-
-  defp maybe_put_runtime_status(safe_attrs, attrs) do
-    case fetch_attr(attrs, :status) do
-      {:ok, status} when status in ["compiled", "published"] ->
-        Map.put(safe_attrs, :status, status)
-
-      _other ->
-        safe_attrs
-    end
-  end
-
-  defp maybe_prepare_runtime_promotion(%Api{status: status} = api, proposal)
-       when status in ["draft", "compiled", "published"] do
-    source_files = source_files_for_accept(api, proposal)
-
-    case source_files do
-      [] -> {:error, :compilation_failed}
-      [_ | _] -> compile_runtime_module(api, source_files)
-    end
-  end
-
-  defp maybe_prepare_runtime_promotion(%Api{}, _proposal), do: {:ok, nil}
-
-  defp compile_runtime_module(%Api{} = api, source_files) do
-    runtime_api = %Api{api | id: Ecto.UUID.generate()}
-
-    case CodeGen.compile_files(runtime_api, source_files) do
-      {:ok, module} ->
-        {:ok,
-         %{
-           module: module,
-           schema_attrs: CodeGen.extract_schema_attrs(module),
-           status: accepted_runtime_status(api),
-           previous_module: current_registered_module(api.id)
-         }}
-
-      {:error, reason} ->
-        Logger.warning(
-          "Artifact proposal compilation failed for API #{api.id}: #{inspect(reason)}"
-        )
-
-        {:error, :compilation_failed}
-    end
-  end
-
-  defp accepted_runtime_status(%Api{status: "published"}), do: "published"
-  defp accepted_runtime_status(%Api{}), do: "compiled"
-
-  defp source_files_for_accept(api, proposal) do
-    current =
-      api.id
-      |> Apis.get_source_for_compilation()
-      |> Map.new(fn file -> {file.path, %{path: file.path, content: file.content || ""}} end)
-
-    proposed =
-      proposal
-      |> api_files()
-      |> Enum.filter(&(&1.file_type == "source"))
-      |> Map.new(fn file -> {file.path, %{path: file.path, content: file.content || ""}} end)
-
-    current
-    |> Map.merge(proposed)
-    |> Map.values()
-    |> Enum.sort_by(&source_file_sort_key/1)
-  end
-
-  defp source_file_sort_key(%{path: "/src/handler.ex"}), do: {0, "/src/handler.ex"}
-  defp source_file_sort_key(%{path: path}), do: {1, path}
-
-  defp current_registered_module(api_id) do
-    case Registry.lookup(api_id) do
-      {:ok, module, _metadata} -> module
-      {:error, _reason} -> nil
-    end
-  end
-
-  defp maybe_register_runtime(_api, nil), do: :ok
-
-  defp maybe_register_runtime(api, %{module: module, previous_module: previous_module}) do
-    case register_runtime(api, module) do
-      :ok ->
-        unload_previous_module(previous_module, module)
-        :ok
-
-      {:error, reason} ->
-        {:error, reason}
-    end
-  end
-
-  defp register_runtime(api, module) do
-    Registry.register(api.id, module,
-      requires_auth: api.requires_auth,
-      visibility: api.visibility
-    )
-  rescue
-    error ->
-      Logger.warning("Artifact proposal runtime registration failed: #{inspect(error)}")
-      {:error, :runtime_registration_failed}
-  catch
-    :exit, reason ->
-      Logger.warning("Artifact proposal runtime registration exited: #{inspect(reason)}")
-      {:error, :runtime_registration_failed}
-  end
-
-  defp unload_previous_module(nil, _module), do: :ok
-  defp unload_previous_module(module, module), do: :ok
-
-  defp unload_previous_module(previous_module, _module) when is_atom(previous_module) do
-    Compiler.unload(previous_module)
-  end
-
-  defp upsert_proposed_files(api, proposal, opts) do
-    Apis.upsert_files(api, api_files(proposal), %{
-      source: "chat_edit",
-      message: proposal.summary,
-      created_by_id: resolved_by_id(proposal, opts)
-    })
-  end
-
-  defp create_chat_edit_version(api, proposal, opts) do
-    Apis.create_version(api, %{
-      source: "chat_edit",
-      prompt: proposal.summary,
-      compilation_status: compilation_status(proposal.validation_metadata),
-      created_by_id: resolved_by_id(proposal, opts)
-    })
   end
 
   # ── state + event helpers ──────────────────────────────────
@@ -503,8 +341,6 @@ defmodule Blackboex.ArtifactProposals.Proposals do
   defp stringify_value(value) when is_list(value), do: Enum.map(value, &stringify_value/1)
   defp stringify_value(value), do: value
 
-  defp api_files(proposal), do: normalize_files(payload_value(proposal, "files") || [])
-
   defp api_attrs(proposal), do: safe_api_attrs(payload_value(proposal, "api_attrs") || %{})
 
   defp normalize_payload_files(files) when is_list(files) do
@@ -521,20 +357,6 @@ defmodule Blackboex.ArtifactProposals.Proposals do
 
   defp normalize_payload_files(_files), do: []
 
-  defp normalize_files(files) when is_list(files) do
-    Enum.map(files, fn file ->
-      path = file[:path] || file["path"]
-
-      %{
-        path: path,
-        content: file[:content] || file["content"] || "",
-        file_type: file[:file_type] || file["file_type"] || Apis.infer_file_type(path || "")
-      }
-    end)
-  end
-
-  defp normalize_files(_files), do: []
-
   defp safe_api_attrs(attrs) when is_map(attrs) do
     Enum.reduce(@safe_api_attrs, %{}, fn key, acc ->
       case fetch_attr(attrs, key) do
@@ -548,12 +370,6 @@ defmodule Blackboex.ArtifactProposals.Proposals do
 
   defp payload_value(%ArtifactProposal{payload: payload}, key),
     do: ArtifactProposal.payload_value(payload, key)
-
-  defp compilation_status(%{"compilation" => "pass"}), do: "success"
-  defp compilation_status(%{compilation: "pass"}), do: "success"
-  defp compilation_status(%{"compilation" => "fail"}), do: "error"
-  defp compilation_status(%{compilation: "fail"}), do: "error"
-  defp compilation_status(_validation_metadata), do: "pending"
 
   defp get_attr(attrs, key) do
     case fetch_attr(attrs, key) do

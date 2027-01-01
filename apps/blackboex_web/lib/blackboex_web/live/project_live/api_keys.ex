@@ -70,14 +70,17 @@ defmodule BlackboexWeb.ProjectLive.ApiKeys do
           <:col :let={key} label="Key">
             <span class="font-mono text-xs">{key.key_prefix}...</span>
           </:col>
-          <:col :let={key} label="Label">{key.label || "—"}</:col>
+          <:col :let={key} label="Label">
+            <span class="block max-w-[14rem] truncate" title={key.label}>{key.label || "—"}</span>
+          </:col>
           <:col :let={key} label="API">
             <%= if key.api do %>
               <.link
                 navigate={
                   ~p"/orgs/#{@org.slug}/projects/#{@project.slug}/apis/#{key.api.slug}/edit/chat"
                 }
-                class="link-entity"
+                class="link-entity block max-w-[14rem] truncate"
+                title={key.api.name}
               >
                 {key.api.name}
               </.link>

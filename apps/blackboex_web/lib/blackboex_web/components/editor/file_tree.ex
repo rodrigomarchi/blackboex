@@ -14,6 +14,7 @@ defmodule BlackboexWeb.Components.Editor.FileTree do
   attr :files, :list, required: true
   attr :selected_path, :string, default: nil
   attr :generating, :boolean, default: false
+  attr :changed, :list, default: [], doc: "paths with changes that are not saved"
 
   @spec file_tree(map()) :: Phoenix.LiveView.Rendered.t()
   def file_tree(assigns) do
@@ -32,6 +33,7 @@ defmodule BlackboexWeb.Components.Editor.FileTree do
           selected_path={@selected_path}
           depth={0}
           generating={@generating}
+          changed={@changed}
         />
       </nav>
     </div>
@@ -42,6 +44,7 @@ defmodule BlackboexWeb.Components.Editor.FileTree do
   attr :selected_path, :string, default: nil
   attr :depth, :integer, default: 0
   attr :generating, :boolean, default: false
+  attr :changed, :list, default: []
 
   defp tree_node(%{node: %{type: :directory}} = assigns) do
     ~H"""
@@ -60,6 +63,7 @@ defmodule BlackboexWeb.Components.Editor.FileTree do
           selected_path={@selected_path}
           depth={@depth + 1}
           generating={@generating}
+          changed={@changed}
         />
       </div>
     </div>
@@ -92,6 +96,11 @@ defmodule BlackboexWeb.Components.Editor.FileTree do
       <%= if @node.read_only do %>
         <span class="hero-lock-closed size-2.5 shrink-0 text-muted-foreground/50"></span>
       <% end %>
+      <span
+        :if={@node.path in @changed}
+        class="ml-auto size-1.5 shrink-0 rounded-full bg-accent-amber"
+        title="Not saved"
+      ></span>
     </div>
     """
   end

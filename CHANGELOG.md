@@ -162,7 +162,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `/orgs/:org_slug` opens the projects of the organization instead of returning 404
 - A user-provided regex with catastrophic backtracking no longer crashes flow payload validation
 - Markdown that fails to render in the API editor is now escaped instead of shown as raw HTML
-- Modals are exposed to assistive technology as dialogs
+- Modals and confirmations are exposed to assistive technology as dialogs, and a confirmation takes the focus
+- The JSON of a flow closes with Escape, and not with a click in its text
 
 ### Removed
 - The command palette of the API editor. Its commands are in the tabs, and Ctrl+S and Ctrl+Enter still work

@@ -52,7 +52,15 @@ defmodule BlackboexWeb.Components.ConfirmDialog do
       />
 
       <%!-- Dialog --%>
-      <div class="relative z-10 w-full max-w-md mx-4 rounded-xl border bg-card text-card-foreground shadow-2xl animate-in zoom-in-95 fade-in duration-200">
+      <div
+        id="confirm-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={@title}
+        aria-describedby="confirm-dialog-description"
+        phx-mounted={JS.focus_first()}
+        class="relative z-10 w-full max-w-md mx-4 rounded-xl border bg-card text-card-foreground shadow-2xl animate-in zoom-in-95 fade-in duration-200"
+      >
         <div class="p-6">
           <%!-- Icon + Title --%>
           <div class="flex items-start gap-4">
@@ -64,7 +72,12 @@ defmodule BlackboexWeb.Components.ConfirmDialog do
             </div>
             <div class="flex-1 min-w-0">
               <h3 class="text-lg font-semibold text-foreground">{@title}</h3>
-              <p class="mt-1.5 text-sm text-muted-foreground leading-relaxed">{@description}</p>
+              <p
+                id="confirm-dialog-description"
+                class="mt-1.5 text-sm text-muted-foreground leading-relaxed"
+              >
+                {@description}
+              </p>
             </div>
           </div>
         </div>

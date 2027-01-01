@@ -25,7 +25,9 @@ export class FlowEditorPage {
     this.palette = page.getByTestId('flow-node-palette');
     this.runDrawer = page.getByTestId('flow-run-drawer');
     this.executionsDrawer = page.getByTestId('flow-executions-drawer');
-    this.jsonModal = page.getByTestId('flow-json-modal');
+    this.jsonModal = page.getByRole('dialog', {
+      name: 'Flow Definition (JSON)',
+    });
     this.propertiesDrawer = page.getByTestId('flow-properties-drawer');
   }
 
@@ -316,7 +318,10 @@ export class FlowEditorPage {
   }
 
   async closeJsonPreview() {
-    await this.page.getByTestId('flow-json-close').click();
+    // A click in the text is to select it, and Escape is to leave
+    await this.jsonModal.locator('.cm-content').click();
+    await expect(this.jsonModal).toBeVisible();
+    await this.page.keyboard.press('Escape');
     await expect(this.jsonModal).toBeHidden();
   }
 

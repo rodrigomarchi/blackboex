@@ -580,7 +580,7 @@ Slot: `:inner_block` (required). Handles: fixed backdrop, Escape key, backdrop c
 
 **File:** `ui/confirm_dialog.ex`
 
-Replaces `window.confirm`. Use it with `BlackboexWeb.Hooks.ConfirmDialog` (see `live/AGENTS.md`).
+Replaces `window.confirm`. It is an `alertdialog` that takes the focus. Use it with `BlackboexWeb.Hooks.ConfirmDialog` (see `live/AGENTS.md`).
 
 | Attr | Type | Default |
 |------|------|---------|

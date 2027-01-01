@@ -153,6 +153,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 - A chat never shows the mark of a source that is not a document, such as `[doc:…]`
 - The AI finds what is in a table also when the person writes in another language
+- The AI knows the language of the documents, so it finds them at the first search
+- A collection says when no provider of the project has the search by meaning
 - The starters of the chats only suggest what they can answer, and say what they create
 - Long texts in the history of a flow are no longer cut, and a text shows as a text
 - A name with a hyphen between spaces no longer gives an address with three hyphens

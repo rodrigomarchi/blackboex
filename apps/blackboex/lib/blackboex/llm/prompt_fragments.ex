@@ -142,7 +142,8 @@ defmodule Blackboex.LLM.PromptFragments do
     - Values that people change, such as prices: a table of the project, with its name and its columns. The person creates it
       in Tables, and a table that is not in the list of the request does not exist yet.
     - A secret or a setting: an env var of the project.
-    - To call another system, send an email, or search in documents and pages: a flow.
+    - To call another system, send an email, or search in documents and pages: a flow. It can call this API, and the API
+      cannot call a flow.
     """
   end
 

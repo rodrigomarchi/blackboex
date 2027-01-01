@@ -12,6 +12,7 @@ defmodule BlackboexWeb.Components.Shared.ChoiceTiles do
   attr :event, :string, required: true
   attr :field, :string, required: true
   attr :label, :string, required: true, doc: "read by screen readers"
+  attr :disabled, :list, default: [], doc: "values that cannot be chosen now. Say why in a hint"
   attr :cols, :string, values: ~w(2 3 4 5 6), default: "6"
 
   @spec choice_tiles(map()) :: Phoenix.LiveView.Rendered.t()
@@ -26,8 +27,9 @@ defmodule BlackboexWeb.Components.Shared.ChoiceTiles do
         phx-click={@event}
         phx-value-field={@field}
         value={value}
+        disabled={value in @disabled}
         class={[
-          "flex flex-col items-center gap-1.5 rounded-lg border px-2 py-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "flex flex-col items-center gap-1.5 rounded-lg border px-2 py-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
           if(value == @selected,
             do: "border-primary bg-primary/10 text-foreground",
             else: "text-muted-foreground hover:border-muted-foreground/50 hover:text-foreground"

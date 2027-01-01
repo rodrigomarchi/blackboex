@@ -21,7 +21,8 @@ defmodule BlackboexWeb.KnowledgeLive.Edit do
       assign(socket,
         base: project_path(scope, "/knowledge"),
         integrations_path: project_path(scope, "/settings/integrations"),
-        integrations: integrations(scope.project.id)
+        integrations: integrations(scope.project.id),
+        connected?: LLM.list_integrations(scope.project.id) != []
       )
 
     case socket.assigns.live_action do
@@ -147,6 +148,7 @@ defmodule BlackboexWeb.KnowledgeLive.Edit do
                   {"meaning", "By words and meaning", "hero-light-bulb"}
                 ]}
                 selected={if @meaning?, do: "meaning", else: "words"}
+                disabled={if @integrations == [], do: ["meaning"], else: []}
                 event="choose"
                 field="search"
                 label="How to search"
@@ -157,7 +159,8 @@ defmodule BlackboexWeb.KnowledgeLive.Edit do
                 "refund".
               </.hint>
               <.hint :if={@integrations == []}>
-                Works right away. The search by meaning needs an AI provider that has it: <.link
+                Works right away. The search by meaning needs an AI provider that has it{if @connected?,
+                  do: ", and the ones of this project do not have it"}: <.link
                   navigate={@integrations_path}
                   class="link-primary"
                 >connect one</.link>.

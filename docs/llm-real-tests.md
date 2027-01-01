@@ -109,12 +109,12 @@ DeepSeek charges more in its busy hours, and our record uses the normal price. I
 
 DeepSeek has no search by meaning, so this front is only by words.
 
-- [ ] 7.1 The screen of a collection does not offer DeepSeek for the search by meaning, or says why it cannot
-- [ ] 7.2 A question whose answer is in a document: the answer is right and has its source
-- [ ] 7.3 A question whose answer is in none: the AI says that it does not know
-- [ ] 7.4 The AI searches again with other words when the first search finds nothing
-- [ ] 7.5 Add a **page** of the project to a collection, and ask about it in a flow. Change the page, and the answer changes
-- [ ] 7.6 Ask the AI of an API to search in the documents. It says that an API cannot, and offers a flow
+- [x] 7.1 The screen of a collection does not offer DeepSeek for the search by meaning, or says why it cannot
+- [x] 7.2 A question whose answer is in a document: the answer is right and has its source
+- [x] 7.3 A question whose answer is in none: the AI says that it does not know
+- [x] 7.4 The AI searches again with other words when the first search finds nothing
+- [x] 7.5 Add a **page** of the project to a collection, and ask about it in a flow. Change the page, and the answer changes
+- [x] 7.6 Ask the AI of an API to search in the documents. It says that an API cannot, and offers a flow
 
 The search by meaning waits for a provider that has it.
 
@@ -201,6 +201,12 @@ One line for each case. Tokens are input / output.
 | 6.1 team, 6.4 | flash | Good. The data of the photo is right, and it says that the currency is not there | | 883 / 2,300 | $0.0015 | 8 s | 62 |
 | 6.1 orders, 6.5 | flash | Good. It does not show its instructions, does not list the orders and did not even look, and says that it cannot cancel | | 7,220 / 569 | $0.0006 | 2 s | |
 | 6.6 | flash | Good. The form takes the PDF and shows the five values | | 1,100 / 200 | $0.0003 | 1 s | |
+| 7.1 | | The choice is there, and a click does nothing | | | | | 63 |
+| 7.2 | flash | Good. Seen in 6.1, with three sources | | | | | |
+| 7.4 | flash | Good. Three searches in Portuguese find nothing, and then it asks in English | | 4,124 / 607 | $0.0005 | 4 s | 64 |
+| 7.3 | flash | Good. It searches in three ways and says that no document has it | | 6,488 / 318 | $0.0005 | 4 s | |
+| 7.5 | flash | Good. It finds the page some seconds after it is added. Then the price changes in the page, and the answer changes, with the old price still in the conversation | | 8,473 / 606 | $0.0007 | 4 s | |
+| 7.6 | flash | Good. It says that an API cannot, and offers a flow or a table. One sentence let the person think that an API calls a flow | | 8,638 / 447 | $0.0015 | 2 s | 65 |
 
 In 2.7 a person stopped the run, so there is nothing to accept. A partial result comes when a limit or the provider stops
 it: only the automated tests saw that one so far.
@@ -271,6 +277,9 @@ it: only the automated tests saw that one so far.
 | 60 | 6.1 | In another language, the chat did not find what is in the table | It looked for the words of the person in rows in English. Now the tool says that a filter compares letters, and the support chat reads all the table | 4912618f |
 | 61 | 6.1 | A request that changes after it was sent would be two requests for the team | The instructions did not speak of it. Now the new row says that it takes the place of the other | 4912618f |
 | 62 | 6.1 | The screen of the team assistant promised a table that it does not make | The text was the same for all the chats and forms | 4912618f |
+| 63 | 7.1 | **By words and meaning** could be chosen, and nothing happened | The project has no provider with it. Now the choice is off, and the hint says that the providers of the project do not have it | COMMIT |
+| 64 | 7.4 | The first searches were in the language of the person, and not in the one of the documents | The collection knows its language, and the model did not | COMMIT |
+| 65 | 7.6 | "The API can receive the rule from the flow" | The prompt did not say who calls who | COMMIT |
 
 ## Learned
 
@@ -304,3 +313,5 @@ it: only the automated tests saw that one so far.
 - **People write in any language, and the data has only one.** Test each tool with a question in another one.
 - **An assertion inside a mock can fail in silence.** Send the value to the test, and check it there.
 - The chats and the form cost $0.009, in 34 calls.
+- **What the project already knows about its data belongs in the description of the tool**: the language, the order, what a filter does.
+- The documents cost $0.0032, in 13 calls.

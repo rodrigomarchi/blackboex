@@ -975,7 +975,7 @@ Attrs (`*` required, `:` slot): `title*`, `icon`, `icon_class`, `icon_style`, `o
 Module: `BlackboexWeb.Components.Shared.ChoiceTiles`
 
 Tiles with an icon, to choose one of a few options that deserve a picture.
-Attrs (`*` required, `:` slot): `options*`, `selected*`, `event*`, `field*`, `label*`, `cols` (`"2"` to `"6"`).
+Attrs (`*` required, `:` slot): `options*`, `selected*`, `event*`, `field*`, `label*`, `cols` (`"2"` to `"6"`), `disabled` (the values that cannot be chosen now).
 
 ```heex
 <.choice_tiles

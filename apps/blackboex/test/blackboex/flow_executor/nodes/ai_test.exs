@@ -407,6 +407,7 @@ defmodule Blackboex.FlowExecutor.Nodes.AiTest do
         fn _messages, options ->
           assert [%{name: ^name, description: description}] = options[:tools]
           assert description =~ collection.name
+          assert description =~ "The documents are in English"
           {:ok, tool_calls_fixture([{name, %{"query" => "refund"}}, {name, %{"query" => 1}}])}
         end,
         fn [_task, _assistant, found, refused], _options ->

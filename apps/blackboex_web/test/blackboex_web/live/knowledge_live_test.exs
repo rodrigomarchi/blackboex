@@ -68,8 +68,13 @@ defmodule BlackboexWeb.KnowledgeLiveTest do
       path = "#{ctx.path}/#{collection.id}/settings"
       {:ok, view, html} = live(ctx.conn, path)
       assert html =~ "connect one"
-      assert view |> element("button[value=meaning]") |> render_click() =~ "connect one"
-      refute_has(view, "[data-role=meaning]")
+      assert_has(view, "button[value=meaning][disabled]")
+      refute html =~ "do not have it"
+
+      llm_integration_fixture(%{project: ctx.project, provider: "deepseek", name: "Mine"})
+      {:ok, view, html} = live(ctx.conn, path)
+      assert html =~ "the ones of this project do not have it"
+      assert_has(view, "button[value=meaning][disabled]")
 
       integration = llm_integration_fixture(%{project: ctx.project, provider: "openai"})
       {:ok, view, _html} = live(ctx.conn, path)

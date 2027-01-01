@@ -206,9 +206,16 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
     join([
       "Searches the documents of #{collection.name}, and gives the pieces that answer a question.",
       collection.description,
+      language(collection),
       "Search again with other words when the pieces do not answer it."
     ])
   end
+
+  # By words, a question in another language finds nothing
+  defp language(%{language: "simple"}), do: nil
+
+  defp language(%{language: language}),
+    do: "The documents are in #{String.capitalize(language)}: ask in this language."
 
   defp join(texts) do
     texts |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join("\n") |> String.slice(0, 4_000)

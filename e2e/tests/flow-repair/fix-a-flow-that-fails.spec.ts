@@ -83,7 +83,7 @@ test.describe('@feature:flow-repair Flow repair', () => {
       await page.getByTestId('flow-fix-with-ai').click();
       const review = page.getByTestId('flow-review-drawer');
       await expect(review.locator('[data-verdict="works"]')).toBeVisible({ timeout: 30_000 });
-      await expect(review.locator('[data-role="fix-explanation"]')).toContainText('refused');
+      await expect(review.locator('[data-role="proposal-explanation"]')).toContainText('refused');
       await expect(review.locator('[data-role="changed-step"]')).toHaveCount(1);
       await expect(page.locator('#node-5')).toHaveAttribute('data-change', 'changed');
       await page.waitForTimeout(400);

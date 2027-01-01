@@ -8,6 +8,7 @@ defmodule BlackboexWeb.FlowLive.DebugTest do
   @moduletag :liveview
   @moduletag :capture_log
 
+  alias Blackboex.AgentConversations
   alias Blackboex.Agents.Topics
   alias Blackboex.FlowAgent
   alias Blackboex.FlowExecutions
@@ -314,10 +315,18 @@ defmodule BlackboexWeb.FlowLive.DebugTest do
     test "a change of the proposal asks for a new test", ctx do
       failed = ran(ctx.flow, steps(~s|raise "no"|))
       {:ok, _test} = FlowAgent.test_fix(failed, steps("1"))
-      fix_proposal_fixture(%{failed: failed, definition: steps("1"), user: ctx.user})
+      proposal = fix_proposal_fixture(%{failed: failed, definition: steps("1"), user: ctx.user})
+
+      proposal.run_id
+      |> AgentConversations.get_run!()
+      |> Ecto.Changeset.change(run_summary: "Done.\n\n- No taxes")
+      |> Blackboex.Repo.update!()
+
       view = open(ctx)
       click(view, "[data-testid=flow-open-review]")
       assert_has(view, "[data-verdict=works]")
+      # What the AI said and decided is there, as Markdown
+      assert_has(view, "[data-role=proposal-explanation] li")
 
       render_hook(view, "save_definition", %{"definition" => steps("2")})
       assert_has(view, "[data-verdict=not_tested]")

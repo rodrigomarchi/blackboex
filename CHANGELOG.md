@@ -131,6 +131,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- **See changes**, in a flow, also says what the AI did and decided. Before, only the chat did, and the panel closes it
 - The files of an API can use each other. Before, only the handler knew the other files, and a file that used
   another one failed when it ran
 - The tests of an API can put rows in the tables that they use

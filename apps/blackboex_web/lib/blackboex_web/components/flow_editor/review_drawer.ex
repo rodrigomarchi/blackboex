@@ -1,7 +1,7 @@
 defmodule BlackboexWeb.Components.FlowEditor.ReviewDrawer do
   @moduledoc """
-  What a person needs to decide about a change that the AI proposes: what changes and, when it
-  fixes an execution that failed, how the test with that same input went.
+  What a person needs to decide about a change that the AI proposes: what the AI did and decided, what
+  changes and, when it fixes an execution that failed, how the test with that same input went.
   """
   use BlackboexWeb, :html
 
@@ -9,6 +9,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ReviewDrawer do
   import BlackboexWeb.Components.FlowEditor.StepList
   import BlackboexWeb.Components.Shared.DataView
   import BlackboexWeb.Components.Shared.Drawer
+  import BlackboexWeb.Components.Shared.Markdown
   import BlackboexWeb.Components.Shared.Outcome
   import BlackboexWeb.Components.UI.Disclosure
   import BlackboexWeb.Components.UI.SectionHeading
@@ -32,13 +33,9 @@ defmodule BlackboexWeb.Components.FlowEditor.ReviewDrawer do
       body_class="space-y-6 p-4"
       data-testid="flow-review-drawer"
     >
-      <p
-        :if={@review.fix && @review.fix.explanation}
-        class="text-sm leading-relaxed"
-        data-role="fix-explanation"
-      >
-        {@review.fix.explanation}
-      </p>
+      <div :if={@review.explanation} data-role="proposal-explanation">
+        <.markdown content={@review.explanation} class="chat-markdown text-sm leading-relaxed" />
+      </div>
 
       <section :if={@review.fix} class="space-y-3">
         <.section_heading icon="hero-beaker" icon_class="size-4 text-accent-teal">

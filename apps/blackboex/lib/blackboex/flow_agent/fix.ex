@@ -26,8 +26,7 @@ defmodule Blackboex.FlowAgent.Fix do
   @type review :: %{
           failed: FlowExecution.t(),
           test: FlowExecution.t() | nil,
-          verdict: verdict(),
-          explanation: String.t() | nil
+          verdict: verdict()
         }
 
   @doc "Asks the agent to fix the flow of an execution that failed."
@@ -110,8 +109,7 @@ defmodule Blackboex.FlowAgent.Fix do
       %{
         failed: failed,
         test: test,
-        verdict: verdict(test, failed),
-        explanation: run.run_summary
+        verdict: verdict(test, failed)
       }
     end
   end

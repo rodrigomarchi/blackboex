@@ -12,6 +12,7 @@ defmodule BlackboexWeb.FlowLive.Debug do
   import Phoenix.Component, only: [assign: 2]
   import Phoenix.LiveView, only: [attach_hook: 4, push_event: 3, push_patch: 2, put_flash: 3]
 
+  alias Blackboex.AgentConversations
   alias Blackboex.ArtifactProposals
   alias Blackboex.FlowAgent
   alias Blackboex.FlowExecutions
@@ -59,8 +60,11 @@ defmodule BlackboexWeb.FlowLive.Debug do
     definition = proposal.payload["definition"]
     fix = FlowAgent.review_fix(proposal)
 
+    run = proposal.run_id && AgentConversations.get_run(proposal.run_id)
+
     review = %{
       fix: fix,
+      explanation: run && run.run_summary,
       changes: Flows.changes(saved.definition || %{}, definition),
       names: names(definition),
       steps: if(fix && fix.test, do: tested_steps(fix.test, definition), else: [])

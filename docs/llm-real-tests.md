@@ -250,14 +250,14 @@ it: only the automated tests saw that one so far.
 | 47 | 4.5 | **Approve & build** was out of the screen of a playground, with no way to get to it | The plan had a height of the window, and the panel is small | cdb0bf45 |
 | 48 | 4.5 | The conversation forgot that a plan was discarded, and the AI read the request as one that waits | Nobody saved it. The same as 9 | cdb0bf45 |
 | 49 | 5.1 | The AI of a step did not know the date, its language or the order of the rows of a table | Found in the code, before the first call: what the editors taught us | c0488c2f |
-| 50 | 5.1 | Long texts were cut in the history, where the answers of AI are read | The editor of JSON did not wrap its lines. And a text showed as JSON, with `\n` | COMMIT |
-| 51 | 5.3 | The answer had Markdown, which an email or a table shows as marks | Nobody told the model where its text goes | COMMIT |
-| 52 | 5.4 | Who approves a change in a table read JSON, such as `"operator": "eq"`, and two requests had the same title | The screen showed the arguments of the tool. Now it says which rows, the value now and the new one | COMMIT |
-| 53 | 5.6 | A PDF stopped the step in a model that does not read them | It went as it is to every model. Now the others get its text, with the reader of Knowledge | COMMIT |
-| 54 | 5.6 | A Word file was ignored, and nobody knew | A file that the model cannot read went away in silence. Now Word files go as text, and the model knows about the others | COMMIT |
-| 55 | 5.7 | In the last turn the tools ran, and nobody read what they gave | The limit was checked only before the next question. A tool can change something | COMMIT |
-| 56 | 5.9 | A kind reply said that a case was open, with photos that nobody sent | The prompt did not say that only what is known can be written | COMMIT |
-| 57 | | A file that a person took out of a form stayed on the screen for a moment | LiveView keeps it until its process ends. A test that failed one time in many showed it | COMMIT |
+| 50 | 5.1 | Long texts were cut in the history, where the answers of AI are read | The editor of JSON did not wrap its lines. And a text showed as JSON, with `\n` | 13d2090c |
+| 51 | 5.3 | The answer had Markdown, which an email or a table shows as marks | Nobody told the model where its text goes | 13d2090c |
+| 52 | 5.4 | Who approves a change in a table read JSON, such as `"operator": "eq"`, and two requests had the same title | The screen showed the arguments of the tool. Now it says which rows, the value now and the new one | 13d2090c |
+| 53 | 5.6 | A PDF stopped the step in a model that does not read them | It went as it is to every model. Now the others get its text, with the reader of Knowledge | 13d2090c |
+| 54 | 5.6 | A Word file was ignored, and nobody knew | A file that the model cannot read went away in silence. Now Word files go as text, and the model knows about the others | 13d2090c |
+| 55 | 5.7 | In the last turn the tools ran, and nobody read what they gave | The limit was checked only before the next question. A tool can change something | 13d2090c |
+| 56 | 5.9 | A kind reply said that a case was open, with photos that nobody sent | The prompt did not say that only what is known can be written | 13d2090c |
+| 57 | | A file that a person took out of a form stayed on the screen for a moment | LiveView keeps it until its process ends. A test that failed one time in many showed it | 13d2090c |
 
 ## Learned
 

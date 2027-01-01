@@ -49,8 +49,7 @@ Deterministic, no LLM. Returns plain `map()` (JSON-serializable).
 
 ## Integration Points
 
-- `Agent.Pipeline.Generation.write_docs/2` → `DocGenerator.generate/2`
-- `Testing.TestGenerator` → `OpenApiGenerator.generate/2` (for test prompt context)
+- `Agent.CodePipeline` → `DocGenerator.generate/2`, when all the examples pass
 
 ## Gotchas
 

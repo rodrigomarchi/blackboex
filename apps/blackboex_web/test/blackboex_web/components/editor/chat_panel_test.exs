@@ -322,14 +322,14 @@ defmodule BlackboexWeb.Components.Editor.ChatPanelTest do
       assert html =~ "custom_tool"
     end
 
-    test "renders generate_tests tool" do
+    test "renders write_examples tool" do
       events = [
-        tool_call_event("generate_tests"),
-        tool_result_event("generate_tests", true)
+        tool_call_event("write_examples"),
+        tool_result_event("write_examples", true)
       ]
 
       html = render_panel(%{events: events})
-      assert html =~ "Generate Tests"
+      assert html =~ "Write examples"
     end
 
     test "renders submit_code tool" do

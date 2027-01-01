@@ -138,19 +138,22 @@ defmodule BlackboexWeb.AgentsRehearsalTest do
   end
 
   test "the code of an API that compiles is not lost when the provider stops", ctx do
-    plan = ~s({"files": [{"path": "/src/handler.ex", "description": "Answers 2"}]})
-    code = "```elixir\ndef handle(_params), do: %{answer: 2}\n```"
-    fake_provider(ctx.project, [{:text, plan}, {:text, code}, {:status, 401}])
+    examples = ~s({"examples": [{"name": "three", "input": {}, "expected": {"answer": 3}}]})
+    code = "<<<< /src/handler.ex\n```elixir\ndef handle(_params), do: %{answer: 2}\n```"
+    fake_provider(ctx.project, [{:text, examples}, {:text, code}, {:status, 401}])
 
     {view, run} = ask(:api, ctx, subject(:api, ctx))
     assert run.status == :partial
     assert run.cost_micros == 4000
 
-    html = wait_for_text(view, "Partial result")
+    html = wait_for_text(view, "needs your review")
     assert html =~ "refused the key of the integration"
 
     proposal = ArtifactProposals.get_proposal_by_run(ctx.org.id, run.id)
-    assert [%{"path" => "/src/handler.ex", "content" => content}] = proposal.payload["files"]
+
+    assert [%{"path" => "/src/handler.ex", "content" => content}, %{"path" => "/test/" <> _}] =
+             proposal.payload["files"]
+
     assert content =~ "answer: 2"
   end
 

@@ -85,7 +85,8 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveHelpers do
   def agent_tool_to_status("generate_code"), do: :generating
   def agent_tool_to_status("compile_code"), do: :compiling
   def agent_tool_to_status("lint_code"), do: :linting
-  def agent_tool_to_status("generate_tests"), do: :generating_tests
+  def agent_tool_to_status("write_examples"), do: :writing_examples
+  def agent_tool_to_status("review_examples"), do: :reviewing_examples
   def agent_tool_to_status("run_tests"), do: :running_tests
   def agent_tool_to_status("generate_docs"), do: :generating_docs
   def agent_tool_to_status("submit_code"), do: :submitting
@@ -124,9 +125,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveHelpers do
   defp streaming_target_for(status, :source)
        when status in [:generating, :compiling, :linting],
        do: :streaming_source
-
-  defp streaming_target_for(status, :test) when status in [:generating_tests, :running_tests],
-    do: :streaming_test
 
   defp streaming_target_for(:generating_docs, :doc), do: :streaming_doc
   defp streaming_target_for(_status, file_type), do: file_type

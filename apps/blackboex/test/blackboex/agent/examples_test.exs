@@ -1,0 +1,162 @@
+defmodule Blackboex.Agent.ExamplesTest do
+  use ExUnit.Case, async: true
+
+  alias Blackboex.Agent.Examples
+  alias Blackboex.Testing.TestRunner
+
+  @moduletag :unit
+
+  @example %{
+    "name" => "normal",
+    "call" => "handle",
+    "input" => %{"weight" => 5},
+    "expected" => %{"price" => 25}
+  }
+
+  defp read(examples, type \\ "computation"),
+    do: Examples.read(Jason.encode!(%{assumptions: ["a"], examples: examples}), type)
+
+  defp run(examples, code, type \\ "computation") do
+    {:ok, %{examples: examples}} = read(examples, type)
+    tests = Examples.test_file("/test/handler_test.ex", examples)
+    {:ok, results} = TestRunner.run_files([tests], [%{path: "/src/handler.ex", content: code}])
+    results
+  end
+
+  describe "read/2" do
+    test "reads the block of an answer" do
+      answer = "Here:\n```json\n#{Jason.encode!(%{assumptions: [], examples: [@example]})}\n```"
+
+      assert {:ok, %{assumptions: [], examples: [%{name: "normal"}]}} =
+               Examples.read(answer, "computation")
+    end
+
+    test "says to the model what is wrong" do
+      for {examples, problem} <- [
+            {[], "at least one"},
+            {[Map.delete(@example, "input")], "input"},
+            {[%{@example | "expected" => 1}], "expected"},
+            {[%{@example | "call" => "handle_list"}], "handle"},
+            {[@example, @example], "same name"}
+          ] do
+        assert {:error, said} = read(examples)
+        assert said =~ problem
+      end
+
+      assert {:error, "This is not valid JSON" <> _} = Examples.read("{", "computation")
+    end
+
+    test "a CRUD says who it is about" do
+      get = %{"name" => "one", "call" => "handle_get", "input" => %{}, "expected" => %{}}
+      assert {:error, problem} = read([get], "crud")
+      assert problem =~ "id"
+      assert {:ok, _} = read([Map.put(get, "id", "7")], "crud")
+      assert {:error, _} = read([Map.put(get, "id", %{"row" => 0})], "crud")
+    end
+  end
+
+  describe "test_file/2" do
+    test "compares the fields that the example has, and numbers with some tolerance" do
+      code = "def handle(%{\"weight\" => w}), do: %{price: w * 5 + 0.0001, other: 1}"
+      assert [%{status: "passed"}] = run([@example], code)
+    end
+
+    test "a failure shows the whole answer" do
+      assert [%{status: "failed", error: error}] =
+               run([@example], "def handle(_), do: %{price: 1, more: [2]}")
+
+      assert error =~ ~s("price" => 25)
+      assert error =~ ~s("more" => [2])
+    end
+
+    test "null is a field that is not there, and * is any value" do
+      example = %{@example | "expected" => %{"price" => nil, "error" => "*"}}
+      assert [%{status: "passed"}] = run([example], ~s|def handle(_), do: %{error: "no"}|)
+      assert [%{status: "failed"}] = run([example], "def handle(_), do: %{}")
+    end
+
+    test "lists compare each item, and an empty list is not a missing one" do
+      example = %{@example | "expected" => %{"rows" => [%{"a" => 1}, %{"a" => 2}]}}
+
+      assert [%{status: "passed"}] =
+               run([example], "def handle(_), do: %{rows: [%{a: 1, b: 3}, %{a: 2}]}")
+
+      assert [%{status: "failed"}] = run([example], "def handle(_), do: %{rows: [%{a: 1}]}")
+    end
+
+    test "has env vars and rows of tables" do
+      row = %{"table" => "people", "values" => %{"name" => "Ana"}}
+
+      example = %{
+        "name" => "one",
+        "call" => "handle_get",
+        "id" => %{"row" => 0},
+        "env" => %{"CITY" => "Rio"},
+        "rows" => [row],
+        "input" => %{},
+        "expected" => %{"name" => "Ana", "city" => "Rio"}
+      }
+
+      code = """
+      def handle_get(id, _params), do: %{name: table_get("people", id)["name"], city: env("CITY")}
+      """
+
+      assert [%{status: "passed"}] = run([example], code, "crud")
+    end
+
+    test "text of the model is never code" do
+      example = %{
+        @example
+        | "name" => ~S|a" do raise "#{1}|,
+          "input" => %{"weight" => "\#{File.cwd!()}"}
+      }
+
+      assert [%{name: ~S|a" do raise "#{1}|, status: "failed"}] =
+               run([example], "def handle(p), do: p")
+    end
+  end
+
+  test "path/1 never uses the file of somebody" do
+    assert Examples.path([]) == "/test/handler_test.ex"
+    one = [%{path: "/test/handler_test.ex"}]
+    assert Examples.path(one) == "/test/examples_test.ex"
+    assert Examples.path([%{path: "/test/examples_test.ex"} | one]) == "/test/examples_2_test.ex"
+  end
+
+  describe "decide/2" do
+    setup do
+      {:ok, %{examples: examples}} = read([@example, %{@example | "name" => "other"}])
+      %{examples: examples}
+    end
+
+    defp verdict(examples, verdicts),
+      do: Examples.decide(Jason.encode!(%{verdicts: verdicts}), examples)
+
+    test "an example that is right stays", %{examples: examples} do
+      assert {:ok, ^examples, [note]} =
+               verdict(examples, [%{name: "normal", right: true, why: "the request says so"}])
+
+      assert note =~ "normal"
+      assert note =~ "the request says so"
+    end
+
+    test "a wrong one gets the right answer, or goes out", %{examples: examples} do
+      assert {:ok, [%{expected: %{"price" => 9}}, _other], _} =
+               verdict(examples, [
+                 %{name: "normal", right: false, expected: %{price: 9}, why: "x"}
+               ])
+
+      assert {:ok, [%{name: "other"}], _} =
+               verdict(examples, [%{name: "normal", right: false, expected: nil, why: "x"}])
+    end
+
+    test "one always stays", %{examples: [one | _]} do
+      assert {:ok, [^one], _} = verdict([one], [%{name: "normal", right: false, why: "x"}])
+    end
+
+    test "an answer that cannot be read is a problem", %{examples: examples} do
+      assert {:error, _} = Examples.decide("what", examples)
+      assert {:error, _} = verdict(examples, [%{name: "nobody"}])
+    end
+  end
+end

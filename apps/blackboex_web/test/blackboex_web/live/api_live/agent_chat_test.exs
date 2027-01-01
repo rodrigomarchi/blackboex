@@ -518,7 +518,7 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
 
       run_id = start_agent_run(lv)
 
-      send(lv.pid, {:agent_action, %{tool: "generate_tests", run_id: run_id}})
+      send(lv.pid, {:agent_action, %{tool: "write_examples", run_id: run_id}})
 
       # LiveView should still render correctly
       assert render(lv) =~ "Calculator"
@@ -598,25 +598,6 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
           tool: "lint_code",
           success: true,
           content: "def handle(p), do: :formatted",
-          run_id: run_id
-        }
-      })
-
-      assert render(lv) =~ "Calculator"
-    end
-
-    test "generate_tests success result updates test_code assign",
-         %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
-      open_chat_and_send(lv, "Generate tests")
-      run_id = start_agent_run(lv)
-
-      send(lv.pid, {
-        :tool_result,
-        %{
-          tool: "generate_tests",
-          success: true,
-          content: "defmodule MyTest do\nend",
           run_id: run_id
         }
       })

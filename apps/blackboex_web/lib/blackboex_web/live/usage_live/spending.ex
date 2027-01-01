@@ -24,7 +24,6 @@ defmodule BlackboexWeb.UsageLive.Spending do
   @operations %{
     "api_agent" => {"AI of the APIs", "hero-cube", "accent-blue"},
     "doc_generator" => {"Documentation of the APIs", "hero-document-text", "accent-blue"},
-    "test_generator" => {"Tests of the APIs", "hero-beaker", "accent-blue"},
     "flow_agent" => {"AI that builds flows", "hero-arrow-path", "accent-violet"},
     "page_agent" => {"AI of the pages", "hero-document", "accent-sky"},
     "playground_agent" => {"AI of the playgrounds", "hero-code-bracket", "accent-emerald"},

@@ -88,8 +88,8 @@ User sends a message in an editor LiveView
   │    └─ Agents.ChainRunner in a supervised Task, killed on timeout
   │         ├─ plan mode:   adapter.plan_pipeline/3 → draft Plan, artifact untouched
   │         └─ direct mode: adapter.run_pipeline/3  → adapter.apply_result/2
-  │              └─ API: Agent.CodePipeline (generate, format, compile, lint, test,
-  │                 with fix loops and token/cost/time guardrails)
+  │              └─ API: Agent.CodePipeline (examples from the request, code, compile,
+  │                 run the examples, and back to the model until they pass)
   │
   ├─ On success → pending ArtifactProposal (none when the flow agent only explains)
   └─ LiveView

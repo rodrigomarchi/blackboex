@@ -2,7 +2,7 @@
 
 AI code generation/editing for APIs. Entry point: `Blackboex.Agent` facade.
 The API family runs on the `Blackboex.Agents` runtime. This directory has what only APIs need:
-the facade, the multi-file `CodePipeline` (+ `Pipeline.*`) and `FixPrompts`.
+the facade and the cycle that builds (`CodePipeline`).
 
 ## Architecture
 
@@ -14,7 +14,7 @@ Agent.start_edit/3                                 ← public facade (returns {:
               ├─→ AgentConversations.create_run + initial :user_message event
               ├─→ broadcasts {:agent_run_started, …} on the subject topic
               └─→ Agents.Session → Agents.ChainRunner → Adapters.Api
-                    ├─ run_pipeline/3  → CodePipeline (plan→generate→format→compile→test→docs)
+                    ├─ run_pipeline/3  → CodePipeline (examples→code→compile→run examples→docs)
                     │                     wired through Adapters.Api.PipelineBridge (rich events)
                     └─ apply_result/2  → ArtifactProposal draft for user review
 ```
@@ -30,9 +30,7 @@ Agent.start_plan(Api.t(), scope, message) :: {:ok, api_id} | {:error, term()}
 ```
 
 Thin delegation to `Agents.Engine.start/5`.
-The adapter reads the current files (including scaffold placeholders), plans the
-target multi-file artifact, writes the files that must change, validates it, and creates a
-reviewable `ArtifactProposal`. On a successful agent enqueue the facade flips
+The adapter reads the current files, runs the cycle, and creates a reviewable `ArtifactProposal`. On a successful agent enqueue the facade flips
 `Api.generation_status` to `"generating"` so the editor reflects in-flight work
 immediately. Message validation (`:invalid_message`,
 `:empty_message`, `:message_too_long`), authorization, and `:agent_busy` dedup live
@@ -50,10 +48,9 @@ shared `<.plan_review_card>` + `<.plan_first_toggle>` (see
 The API-specific behaviour for the generic runtime (see `lib/blackboex/agents/`):
 
 - `subject_type/0` → `:api`; `authorize/3` (org match); `load_subject/1`; `build_run_args/3` (always `:edit`).
-- `run_pipeline/3` — runs the reused planned `CodePipeline` change flow,
+- `run_pipeline/3` — runs `CodePipeline`,
   wiring `PipelineBridge.build_broadcast_fn/1` + `build_token_callback/1`.
-  It loads current source/test files and passes them as context; blank APIs and
-  APIs with scaffold files use the same path.
+  It loads the current source and test files. The ones of a new API (`Apis.scaffold?/2`) count as none.
   `ChainRunner` adds the tokens and the cost of each call to the run.
 - `apply_result/2` — creates a pending `ArtifactProposal` for API agent
   output. Files, versions, schema registration, and published runtime changes happen only
@@ -68,28 +65,35 @@ Translates the pipeline's step/file event stream into (a) persisted `AgentEvent`
 (`:tool_call`/`:tool_result`, using the tool_* columns) and (b) the rich PubSub tuples
 the editor LiveView consumes, on the topic of the API. `report/0` has the report of
 validation of what was generated, for the proposal. It emits `:agent_action`/`:tool_result`
-(not `:step_*`), plus `:file_started`/`:file_completed`/`:manifest_ready`/`:agent_streaming`.
+(not `:step_*`), plus `:file_started`/`:file_completed`/`:agent_streaming`.
 
-## Pipeline Sub-Modules (`Agent.Pipeline.*`)
+## The cycle (`Agent.CodePipeline`)
 
-`Agent.CodePipeline` is the thin orchestrator. Logic is split by phase:
+The design and the reasons are in `docs/code-generation.md`.
 
-| Module | Responsibility |
-|--------|---------------|
-| `Pipeline.Budget` | The calls of a run: how many (15, and 3 more for each file, at most 40), `ask/4` (2 corrections when the answer cannot be read, with `:stream_reset`), the log for the fixes, and `quietly/1` for what the person does not see. Every call is a stream. Puts the text about the tables of the project (`:project_tables`) before each prompt |
-| `Pipeline.Generation` | What the model writes: the plan, each file, the tests, the docs |
-| `Pipeline.Validation` | `compile/2` and `run_tests/3`, with at most 3 fixes each. A fix of the tests can also change the source. Keeps the last code that compiled |
-| `Pipeline.Edits` | `apply/2`: the SEARCH/REPLACE edits of a fix. An edit that does not find its text is a problem that the model reads in the next try |
-| `FixPrompts` | `fix_compilation/3` and `fix_tests/3`, with one format of edit (SEARCH/REPLACE by file); all untrusted input goes through `LLM.PromptSanitizer`. |
+| Step | Module | What happens |
+|------|--------|--------------|
+| Understand | `Examples`, `Prompts.examples_system/1` | One call writes examples and assumptions from the request and the current files. It never sees new code |
+| Build | `Answer` | The model writes files as text: whole, or with SEARCH/REPLACE edits. One conversation until the end |
+| Prove | `Checks` | Compiles and lints all files, and runs the examples (as a file of tests) and the tests that the API had. What came goes back to the model |
+| Disputes | `Examples.decide/2`, `Prompts.judge_system/0` | The writer cannot change an example. It can say that one is wrong, once, and a call that does not see the code decides |
+| Docs | `Docs.DocGenerator` | Only when all pass |
 
-**Rule:** New pipeline logic goes into the appropriate `Pipeline.*` module, not `CodePipeline`.
+`Model` makes the calls: always streams, and only text goes back in a conversation (no reasoning).
+
+**Limits:** 6 answers of code, or the same problem 3 times. Then the best code that compiled is a `:partial`.
+
+**Rule:** the number of calls is 3 when all goes well (examples, code, docs). Measure before you add one:
+`mix blackboex.bench --only api_freight`, one at a time.
 
 ## What a run gives
 
-- **Only the files that change.** The plan lists them, and the others stay as they are. All of them are
-  compiled, linted and tested together. An empty plan means that only the tests change.
-- **Code that compiles is never lost.** It goes to `:on_partial` at once. When the tests, the time, a
-  limit or the provider stop the run later, the person gets a `:partial` proposal with the reason.
+- **Only the files that change.** The others stay as they are, also in their format.
+- **The examples are the tests.** They go to `/test/handler_test.ex` in a new API, and to a file of their own
+  (`/test/examples_test.ex`) when the API has tests: those belong to the person, and also run.
+- **What the request left open** is in the summary, for the person to see.
+- **Code that compiles is never lost.** The best one goes to `:on_partial` at once. When the time, a limit or the
+  provider stops the run later, the person gets a `:partial` proposal with the reason.
 - **The code of a proposal never loads.** `CodeGen.check_files/2` compiles it with a name of its own, so
   it cannot answer the calls of the API that is published.
 - **The live API does not change before a person accepts**, and its `validation_report` neither: the
@@ -108,26 +112,19 @@ registration happen inside `ArtifactProposals.accept_proposal/3`.
 ## PubSub Topics (`Blackboex.Agents.Topics`)
 
 One topic, `Topics.subject_topic(:api, api_id)`: `:agent_run_started`, the rich intermediate
-  tuples (`:agent_streaming`/`:agent_action`/`:tool_result`/`:file_*`/`:manifest_ready`/
-  `:stream_reset`) and the end, `{:agent_run_completed, %{run_id, result}}` or
+  tuples (`:agent_streaming`/`:agent_action`/`:tool_result`/`:file_*`) and the end, `{:agent_run_completed, %{run_id, result}}` or
   `{:agent_run_failed, %{run_id, reason}}`. Each one has the `run_id`. `result.status` is an
   **atom** (`:completed`/`:partial`).
 
 ## Guardrails
 
-- A limit of calls (`Budget`) and 20 minutes (`Adapters.Api.timeout_ms/0`). There is no limit of cost in
+- The limits of the cycle and 20 minutes (`Adapters.Api.timeout_ms/0`). There is no limit of cost in
   a run: the limits of spending of the project have it.
 - Liveness: long steps call `AgentConversations.touch_run/1`; `Agents.Engine.end_interrupted_runs/0`
   ends the runs that stopped.
-- **Every pipeline exit is a structured observation:** each terminal path in
-  `Pipeline.Validation` (compile/test fix exhaustion, test timeout, memory
-  cap, guarded-LLM error) returns `{:ok, _}` or an error with its reason — never a
-  silent drop — which `CodePipeline`/`ChainRunner` map to `:completed`/`:partial`/
-  `:failed` with the failure surfaced (raw detail stays in sanitized logs).
-- **No silent test deletion:** `PromptFragments.test_rules/0` requires the model
-  to fix real defects and forbids deleting a failing test merely to go green;
-  any removal of a genuinely-invalid test must be explicit, capped (1-2), and
-  justified. Unfixable failures surface to the user, not hidden.
+- **Every exit says why:** `CodePipeline` returns `{:ok, _}`, with `partial: true` and the reason in the summary, or
+  `{:error, sentence}`. The raw detail stays in the logs.
+- **No silent change of a test:** see Disputes. What still fails has its name in the summary.
 
 ## Tests
 
@@ -136,8 +133,8 @@ One topic, `Topics.subject_topic(:api, api_id)`: `:agent_run_started`, the rich 
   `generation_status` flip, `:agent_busy`) + the failure path through `Agents.ChainRunner`
   (no usable result → failed run + `:agent_run_failed` + `on_failure` flips status) +
   cancellation safety (late edit success creates no proposal after cancel).
-- `Blackboex.Agent.CodePipelineTest` — the reused pipeline (with `:stream_reset`).
-- `Blackboex.Agent.FixPromptsTest` — correction-prompt builders + sanitization.
+- `Blackboex.Agent.CodePipelineTest` — the cycle, with a provider that answers each step.
+- `Blackboex.Agent.AnswerTest` and `ExamplesTest` — what is read from the model.
 - Adapter/bridge/runtime behaviour is covered under `test/blackboex/agents/`.
 - Editor LiveView: `BlackboexWeb.ApiLive.Edit.ChatLiveTest`,
   `BlackboexWeb.ApiLive.AgentChatTest` (unified topics + result-map terminals).
@@ -153,12 +150,10 @@ One topic, `Topics.subject_topic(:api, api_id)`: `:agent_run_started`, the rich 
 ## Gotchas
 
 1. **One API change flow** — blank APIs, scaffolded APIs, and existing APIs all run
-   as `:edit`. The current files are context; the pipeline plans and writes the
-   files that change, whole.
+   as `:edit`. The current files are context.
 2. **Artifact proposal invariant** — API agent completion creates a durable
    **pending** `ArtifactProposal`; files, versions, schema registration, and published
-   behaviour change only on acceptance. Streaming events (`manifest_ready`/
-   `file_started`/`file_completed`) are UI-only, carry `run_id`, and must not write
+   behaviour change only on acceptance. Streaming events (`file_started`/`file_completed`) are UI-only, carry `run_id`, and must not write
    `ApiFile` rows.
 3. **Cancellation safety** — the generic `ChainRunner` skips `apply_result` for terminal
    (`:cancelled`) runs, so a late edit success cannot create a proposal post-cancel.

@@ -282,15 +282,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     end
   end
 
-  # The stream broke: the agent writes this file again
-  def handle_info({:stream_reset, %{run_id: run_id}}, socket) do
-    if AgentChat.current_run?(socket, run_id) do
-      {:noreply, assign(socket, streaming_tokens: "", editor_live_content: nil)}
-    else
-      {:noreply, socket}
-    end
-  end
-
   def handle_info({:agent_action, %{tool: tool_name, args: args} = payload}, socket) do
     if AgentChat.current_run?(socket, payload.run_id) do
       handle_agent_action(socket, tool_name, args)
@@ -330,7 +321,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
       socket =
         socket
         |> assign(agent_events: socket.assigns.agent_events ++ [event])
-        |> apply_result_to_editor(tool_name, success, content)
 
       {:noreply, socket}
     else
@@ -341,21 +331,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   def handle_info({:agent_run_completed, %{run_id: run_id, result: result}}, socket) do
     if AgentChat.current_run?(socket, run_id) do
       handle_agent_completed(socket, run_id, result)
-    else
-      {:noreply, socket}
-    end
-  end
-
-  def handle_info({:manifest_ready, %{manifest: manifest_files} = payload}, socket)
-      when is_list(manifest_files) do
-    if AgentChat.current_run?(socket, payload.run_id) do
-      files = merge_virtual_manifest_files(socket.assigns.files, manifest_files)
-
-      {:noreply,
-       assign(socket,
-         files: files,
-         pipeline_status: "Planning complete: #{length(manifest_files)} files"
-       )}
     else
       {:noreply, socket}
     end
@@ -768,18 +743,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   defp file_content(%{content: content}) when is_binary(content), do: content
   defp file_content(_file), do: ""
 
-  defp merge_virtual_manifest_files(files, manifest_files) do
-    Enum.reduce(manifest_files, files, fn manifest_file, acc ->
-      case manifest_path(manifest_file) do
-        path when is_binary(path) -> ensure_virtual_file(acc, path)
-        _ -> acc
-      end
-    end)
-  end
-
-  defp manifest_path(file) when is_map(file), do: file[:path] || file["path"]
-  defp manifest_path(_file), do: nil
-
   defp ensure_virtual_file(files, path) when is_binary(path) do
     if Enum.any?(files, &(&1.path == path)) do
       files
@@ -814,12 +777,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
 
   defp apply_action_to_editor(socket, _tool, _args), do: socket
 
-  defp apply_result_to_editor(socket, "generate_tests", true, content) when is_binary(content) do
-    assign(socket, test_code: content)
-  end
-
-  defp apply_result_to_editor(socket, _tool, _success, _content), do: socket
-
   defp recompute_editor_content(socket) do
     a = socket.assigns
     content = resolve_editor_content(a)
@@ -843,7 +800,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   end
 
   defp resolve_for_target(target, assigns)
-       when target in [:streaming_source, :streaming_test, :streaming_doc] do
+       when target in [:streaming_source, :streaming_doc] do
     if assigns.streaming_tokens != "" do
       H.strip_code_fences(assigns.streaming_tokens)
     else
@@ -857,7 +814,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   defp resolve_for_target(_, _assigns), do: nil
 
   defp static_content_for(:streaming_source, assigns), do: assigns.code
-  defp static_content_for(:streaming_test, assigns), do: assigns.test_code
   defp static_content_for(:streaming_doc, assigns), do: selected_file_content(assigns)
 
   defp selected_file_content(assigns),
@@ -882,7 +838,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   end
 
   defp auto_select_file_for_step(socket, status)
-       when status in [:generating_tests, :running_tests] do
+       when status == :running_tests do
     file = Enum.find(socket.assigns.files, &(&1.path == "/test/handler_test.ex"))
     if file, do: assign(socket, selected_file: file), else: socket
   end

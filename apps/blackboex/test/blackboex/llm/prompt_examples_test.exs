@@ -30,18 +30,6 @@ defmodule Blackboex.LLM.PromptExamplesTest do
     end
   end
 
-  test "the API with many files", %{api: api} do
-    guide = Templates.get_multi_file_guide()
-
-    paths =
-      ~r/\*\*File: (\S+)\*\*/ |> Regex.scan(guide, capture: :all_but_first) |> List.flatten()
-
-    files = Enum.zip_with(paths, blocks(guide, "```", "elixir"), &%{path: &1, content: &2})
-
-    assert length(files) == 4
-    assert CodeGen.check_files(api, files) == :ok
-  end
-
   test "the schemas inside other schemas", %{api: api} do
     nested = PromptFragments.schema_rules() |> blocks("```", "elixir") |> List.last()
 

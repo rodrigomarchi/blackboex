@@ -62,6 +62,14 @@ defmodule Blackboex.Apis.Creation do
     end
   end
 
+  @doc "Whether the files are only what `create_api_with_files/1` puts in a new API."
+  @spec scaffold?(Api.t(), [%{content: String.t()}]) :: boolean()
+  def scaffold?(api, files) do
+    type = to_string(api.template_type || "computation")
+    scaffold = [default_handler_content(type), default_test_content(type)]
+    files != [] and Enum.all?(files, &(&1.content in scaffold))
+  end
+
   @doc """
   Creates an API from a pre-built template, populating all artefacts
   (6 source files + 4 Api schema fields) without going through the LLM pipeline.

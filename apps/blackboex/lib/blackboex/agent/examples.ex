@@ -1,0 +1,262 @@
+defmodule Blackboex.Agent.Examples do
+  @moduledoc """
+  Examples of what an API must answer, written from the request before there is any code.
+
+  The model writes them as JSON (`read/2`), and here they become tests (`test_file/2`), so nobody has to
+  believe in tests that read the code. `decide/2` reads what another call said about the ones that the
+  writer of the code does not agree with.
+
+  In an answer, `null` is a field that is not there and `"*"` is any value.
+  """
+
+  alias Blackboex.LLM.Block
+
+  @anything "*"
+  @calls %{
+    "crud" => ~w(handle_list handle_get handle_create handle_update handle_delete),
+    "webhook" => ~w(handle_webhook)
+  }
+  @with_id ~w(handle_get handle_update handle_delete)
+  @test_file "/test/handler_test.ex"
+
+  @type t :: %{
+          name: String.t(),
+          call: String.t(),
+          id: String.t() | {:row, non_neg_integer()} | nil,
+          input: map(),
+          expected: map(),
+          env: %{String.t() => String.t()},
+          rows: [%{table: String.t(), values: map()}]
+        }
+
+  @type understood :: %{assumptions: [String.t()], examples: [t()]}
+
+  @doc "The functions that the handler of a template has."
+  @spec calls(String.t() | nil) :: [String.t()]
+  def calls(template_type), do: Map.get(@calls, template_type, ["handle"])
+
+  # ── What the model wrote ───────────────────────────────────────
+
+  @doc "The examples and the assumptions of an answer. The problem is a sentence for the model."
+  @spec read(String.t(), String.t() | nil) :: {:ok, understood()} | {:error, String.t()}
+  def read(answer, template_type) do
+    with {:ok, %{"examples" => [_ | _] = list} = data} <- json(answer),
+         {:ok, examples} <- all(list, &example(&1, calls(template_type))),
+         :ok <- own_names(examples) do
+      {:ok, %{assumptions: texts(data["assumptions"]), examples: examples}}
+    else
+      {:ok, _other} -> {:error, ~s(The answer needs "examples", a list with at least one.)}
+      {:error, problem} -> {:error, problem}
+    end
+  end
+
+  defp json(answer) do
+    json =
+      case Block.extract(answer, open: [{"`", ["json", ""]}]) do
+        {:ok, json} -> json
+        {:error, _no_block} -> answer
+      end
+
+    with {:error, error} <- Jason.decode(json),
+         do: {:error, "This is not valid JSON: #{Exception.message(error)}"}
+  end
+
+  defp all(list, read) do
+    Enum.reduce_while(list, {:ok, []}, fn item, {:ok, done} ->
+      case read.(item) do
+        {:ok, value} -> {:cont, {:ok, done ++ [value]}}
+        {:error, problem} -> {:halt, {:error, problem}}
+      end
+    end)
+  end
+
+  defp own_names(examples) do
+    names = Enum.map(examples, & &1.name)
+    if names == Enum.uniq(names), do: :ok, else: {:error, "Two examples have the same name."}
+  end
+
+  defp texts(list) when is_list(list), do: Enum.filter(list, &(is_binary(&1) and &1 != ""))
+  defp texts(_none), do: []
+
+  defp example(%{"name" => name} = data, calls) when is_binary(name) and name != "" do
+    call = data["call"] || hd(calls)
+    env = data["env"] || %{}
+
+    with {:ok, rows} <- rows(data["rows"] || []),
+         :ok <- check(call in calls, "call must be one of #{Enum.join(calls, ", ")}"),
+         :ok <- check(is_map(data["input"]), "input must be an object"),
+         :ok <- check(is_map(data["expected"]), "expected must be an object"),
+         :ok <- check(env?(env), "env must be an object with texts"),
+         {:ok, id} <- id(call, data["id"], length(rows)) do
+      {:ok,
+       %{
+         name: name,
+         call: call,
+         id: id,
+         input: data["input"],
+         expected: data["expected"],
+         env: env,
+         rows: rows
+       }}
+    else
+      {:error, problem} -> {:error, "In the example #{name}, #{problem}."}
+    end
+  end
+
+  defp example(_other, _calls), do: {:error, "Each example needs a name."}
+
+  defp check(true, _problem), do: :ok
+  defp check(false, problem), do: {:error, problem}
+
+  defp env?(env), do: is_map(env) and Enum.all?(env, fn {_name, value} -> is_binary(value) end)
+
+  defp rows(rows) when is_list(rows) do
+    all(rows, fn
+      %{"table" => table, "values" => values} when is_binary(table) and is_map(values) ->
+        {:ok, %{table: table, values: values}}
+
+      _other ->
+        {:error, ~s(each one of rows must be {"table": "slug", "values": {}})}
+    end)
+  end
+
+  defp rows(_other), do: {:error, "rows must be a list"}
+
+  defp id(call, _id, _rows) when call not in @with_id, do: {:ok, nil}
+  defp id(_call, id, _rows) when is_binary(id), do: {:ok, id}
+
+  defp id(_call, %{"row" => index}, rows)
+       when is_integer(index) and index >= 0 and index < rows,
+       do: {:ok, {:row, index}}
+
+  defp id(call, _id, _rows),
+    do: {:error, ~s(#{call} needs id: a text, or {"row": 0} for the first one of rows)}
+
+  # ── As tests ───────────────────────────────────────────────────
+
+  @doc "Where the examples of a run go. The tests that the API has are not theirs to change."
+  @spec path([%{path: String.t()}]) :: String.t()
+  def path(tests) do
+    used = Enum.map(tests, & &1.path)
+
+    [@test_file, "/test/examples_test.ex"]
+    |> Stream.concat(Stream.map(Stream.iterate(2, &(&1 + 1)), &"/test/examples_#{&1}_test.ex"))
+    |> Enum.find(&(&1 not in used))
+  end
+
+  @doc "The examples as a file of tests."
+  @spec test_file(String.t(), [t()]) :: %{
+          path: String.t(),
+          content: String.t(),
+          file_type: String.t()
+        }
+  def test_file(path, examples) do
+    code = """
+    defmodule #{path |> Path.basename(".ex") |> Macro.camelize()} do
+      use ExUnit.Case
+
+      #{Enum.map_join(examples, "\n\n", &test/1)}
+
+      # The answer can have more fields than the example. nil is a field that is not there, and "*" any value
+      defp assert_answer(answer, expected) do
+        answer = answer |> Jason.encode!() |> Jason.decode!()
+        assert same?(answer, expected), "expected \#{inspect(expected)}, and the answer was \#{inspect(answer)}"
+      end
+
+      defp same?(answer, "#{@anything}"), do: answer != nil
+
+      defp same?(answer, %{} = expected) when is_map(answer),
+        do: Enum.all?(expected, fn {key, value} -> same?(answer[key], value) end)
+
+      defp same?(answer, expected) when is_list(answer) and is_list(expected) do
+        length(answer) == length(expected) and
+          answer |> Enum.zip(expected) |> Enum.all?(fn {one, other} -> same?(one, other) end)
+      end
+
+      defp same?(answer, expected) when is_number(answer) and is_number(expected),
+        do: abs(answer - expected) < 0.005
+
+      defp same?(answer, expected), do: answer == expected
+    end
+    """
+
+    content = code |> Code.format_string!() |> IO.iodata_to_binary()
+    %{path: path, content: content <> "\n", file_type: "test"}
+  end
+
+  defp test(example) do
+    env = Enum.map(example.env, fn {name, value} -> "put_env(#{lit(name)}, #{lit(value)})" end)
+
+    rows =
+      example.rows
+      |> Enum.with_index()
+      |> Enum.map(fn {row, index} ->
+        name = if example.id == {:row, index}, do: "row", else: "_row"
+        "{:ok, #{name}} = table_insert(#{lit(row.table)}, #{lit(row.values)})"
+      end)
+
+    call =
+      "assert_answer(Handler.#{example.call}(#{arguments(example)}), #{lit(example.expected)})"
+
+    "test #{lit(example.name)} do\n#{Enum.join(env ++ rows ++ [call], "\n")}\nend"
+  end
+
+  defp arguments(%{call: "handle_delete"} = example), do: id_code(example.id)
+  defp arguments(%{id: nil} = example), do: lit(example.input)
+  defp arguments(example), do: "#{id_code(example.id)}, #{lit(example.input)}"
+
+  defp id_code({:row, _index}), do: ~s(row["id"])
+  defp id_code(id), do: lit(id)
+
+  # Data, and never code: `inspect` also escapes what interpolates
+  defp lit(value), do: inspect(value, limit: :infinity, printable_limit: :infinity)
+
+  # ── Examples that are wrong ────────────────────────────────────
+
+  @doc """
+  The examples after what the other call decided about some of them, and a note for the writer of the
+  code about each one. At least one example always stays.
+  """
+  @spec decide(String.t(), [t()]) :: {:ok, [t()], [String.t()]} | {:error, String.t()}
+  def decide(answer, examples) do
+    with {:ok, %{"verdicts" => [_ | _] = verdicts}} <- json(answer),
+         {:ok, verdicts} <- all(verdicts, &verdict(&1, examples)) do
+      {examples, notes} = Enum.reduce(verdicts, {examples, []}, &apply_verdict/2)
+      {:ok, examples, Enum.reverse(notes)}
+    else
+      {:ok, _other} -> {:error, ~s(The answer needs "verdicts", one for each example.)}
+      {:error, problem} -> {:error, problem}
+    end
+  end
+
+  defp verdict(%{"name" => name, "right" => right?} = data, examples) when is_boolean(right?) do
+    if Enum.any?(examples, &(&1.name == name)),
+      do: {:ok, %{name: name, right?: right?, expected: data["expected"], why: data["why"]}},
+      else: {:error, "There is no example with the name #{inspect(name)}."}
+  end
+
+  defp verdict(_other, _examples),
+    do: {:error, "Each verdict needs name, and right as a boolean."}
+
+  defp apply_verdict(%{right?: true} = verdict, {examples, notes}),
+    do: {examples, ["#{verdict.name} is right and stays: #{why(verdict)}" | notes]}
+
+  defp apply_verdict(%{expected: %{} = expected} = verdict, {examples, notes}) do
+    examples =
+      Enum.map(examples, &if(&1.name == verdict.name, do: %{&1 | expected: expected}, else: &1))
+
+    note = "#{verdict.name} was wrong, and now expects #{Jason.encode!(expected)}"
+    {examples, [note | notes]}
+  end
+
+  defp apply_verdict(verdict, {[_only] = examples, notes}),
+    do: {examples, ["#{verdict.name} stays: it is the only one" | notes]}
+
+  defp apply_verdict(verdict, {examples, notes}) do
+    {Enum.reject(examples, &(&1.name == verdict.name)),
+     ["#{verdict.name} was wrong, and is gone" | notes]}
+  end
+
+  defp why(%{why: why}) when is_binary(why), do: why
+  defp why(_verdict), do: "the request asks for it"
+end

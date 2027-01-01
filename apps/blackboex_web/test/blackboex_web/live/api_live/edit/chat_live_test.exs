@@ -146,28 +146,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
   end
 
   describe "streaming placeholders" do
-    test "manifest_ready shows virtual planned files without creating ApiFiles", %{
-      conn: conn,
-      api: api,
-      user: user
-    } do
-      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
-      run = start_agent_run(lv, api, user)
-
-      manifest = [
-        %{"path" => "/src/planned_helper.ex", "purpose" => "helper"},
-        %{"path" => "/test/planned_helper_test.ex", "purpose" => "tests"}
-      ]
-
-      send(lv.pid, {:manifest_ready, %{run_id: run.id, manifest: manifest}})
-
-      html = render(lv)
-      assert html =~ "/src/planned_helper.ex"
-      assert html =~ "/test/planned_helper_test.ex"
-      assert Apis.get_file(api.id, "/src/planned_helper.ex") == nil
-      assert Apis.get_file(api.id, "/test/planned_helper_test.ex") == nil
-    end
-
     test "file_started selects a virtual streaming file without creating an ApiFile", %{
       conn: conn,
       api: api,
@@ -182,7 +160,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
       assert Apis.get_file(api.id, "/src/streamed_helper.ex") == nil
     end
 
-    test "late manifest and file events after cancel are ignored", %{
+    test "late file events after cancel are ignored", %{
       conn: conn,
       api: api,
       user: user
@@ -193,20 +171,10 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
       render_click(lv, "cancel_pipeline")
       assert AgentConversations.get_run!(run.id).status == :cancelled
 
-      send(
-        lv.pid,
-        {:manifest_ready,
-         %{
-           run_id: run.id,
-           manifest: [%{"path" => "/src/stale_manifest.ex", "purpose" => "late"}]
-         }}
-      )
-
       send(lv.pid, {:file_started, %{run_id: run.id, path: "/src/stale_stream.ex"}})
       send(lv.pid, {:file_completed, %{run_id: run.id, path: "/src/stale_done.ex"}})
 
       html = render(lv)
-      refute html =~ "/src/stale_manifest.ex"
       refute html =~ "/src/stale_stream.ex"
       refute html =~ "/src/stale_done.ex"
     end

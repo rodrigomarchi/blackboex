@@ -1,8 +1,7 @@
 defmodule Blackboex.Agents.Adapters.Api do
   @moduledoc """
   API family adapter for the unified `Blackboex.Agents` runtime — the most
-  complex family. Reuses the existing multi-file `Agent.CodePipeline`
-  (plan→generate→format→compile→lint→test→docs loop).
+  complex family. `Agent.CodePipeline` does the work: examples, code, checks, docs.
 
   Two things make the API agent richer than the other families, both handled
   without changing the generic runtime contract:
@@ -12,7 +11,7 @@ defmodule Blackboex.Agents.Adapters.Api do
       `Adapters.Api.PipelineBridge`, which persists unified `AgentEvent`s
       (`tool_call`/`tool_result`, using the tool_* columns the schema already
       has) and broadcasts the rich tuples (`:agent_action`/`:tool_result`/
-      `:file_*`/`:manifest_ready`/`:agent_streaming`) on the topic of the API.
+      `:file_*`/`:agent_streaming`) on the topic of the API.
     * **Multi-entity artifact.** `apply_result/2` creates a durable
       `ArtifactProposal` for API agent output. Files, versions, schema
       extraction, and runtime promotion happen only when the user accepts that

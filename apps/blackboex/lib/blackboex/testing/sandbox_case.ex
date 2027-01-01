@@ -8,6 +8,8 @@ defmodule Blackboex.Testing.SandboxCase do
   compilation: `use ExUnit.Case` is replaced with `use Blackboex.Testing.SandboxCase`.
   """
 
+  alias Blackboex.CodeGen.HandlerTables
+
   # Functions need atoms for names, and the VM never frees an atom. The tests use these ones,
   # so the names that users write stay strings.
   @max_tests 500
@@ -22,6 +24,10 @@ defmodule Blackboex.Testing.SandboxCase do
       import ExUnit.Assertions
       import Blackboex.Testing.SandboxCase, only: [test: 2, describe: 2]
       import Blackboex.CodeGen.HandlerRuntime, only: [put_env: 2], warn: false
+
+      import Blackboex.CodeGen.HandlerTables,
+        only: unquote(HandlerTables.functions()),
+        warn: false
 
       @before_compile Blackboex.Testing.SandboxCase
     end

@@ -154,5 +154,6 @@ defmodule Blackboex.Apis do
   # ── Templates ───────────────────────────────────────────────
 
   defdelegate create_api_with_files(attrs), to: Blackboex.Apis.Creation
+  defdelegate scaffold?(api, files), to: Blackboex.Apis.Creation
   defdelegate create_api_from_template(attrs, template_id), to: Blackboex.Apis.Creation
 end

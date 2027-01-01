@@ -39,7 +39,7 @@ Every agent run should be answerable from `agent_events` + `llm_usage` +
 ### Invariants the audit relies on
 
 - **Every pipeline exit is a structured observation** (no silent drops) —
-  `Pipeline.Validation` returns `{:ok,_}`/`{:error,message}` for every path;
+  `Agent.CodePipeline` returns `{:ok,_}`/`{:error,message}` for every path;
   `ChainRunner` maps to `:completed`/`:partial`/`:failed`.
 - **Draft/commit separation** — agent output is a pending `ArtifactProposal`;
   files/versions/runtime change only on user acceptance.

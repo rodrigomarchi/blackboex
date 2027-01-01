@@ -122,7 +122,7 @@ SecurityConfig.allowed_erlang_functions() :: %{module() => :all | [atom()]}
 SecurityConfig.blocked_functions() :: %{String.t() => [atom()]}   # inside allowed modules
 ```
 
-**Rule:** Never duplicate these lists. `AstValidator` reads from `SecurityConfig`. `Prompts` reads from `SecurityConfig`. Do NOT define `allowed_modules/0` or `prohibited_modules/0` in `Prompts` or anywhere else.
+**Rule:** Never duplicate these lists. `AstValidator` and `PromptFragments` read from `SecurityConfig`.
 
 ## Key Modules
 
@@ -136,9 +136,7 @@ SecurityConfig.blocked_functions() :: %{String.t() => [atom()]}   # inside allow
 | `Block` | `extract/2` and `code/1`: the fenced block of an answer, also when it has fences inside. Code ends where it parses |
 | `Integrations.Trial` | The button **Test**: a text, a tool and an answer with fields |
 | `PromptFragments.instruction_hierarchy/0` + `untrusted_data_wrapper/2` | Prompt-injection boundary. `instruction_hierarchy/0` is a stable system-prompt stanza (system policy > task > tool obs > embedded data); `untrusted_data_wrapper/2` wraps an already-sanitized span in `⟦UNTRUSTED …⟧ … ⟦END UNTRUSTED⟧` markers and strips forged markers. Layer ON TOP of `PromptSanitizer`, not instead of it. |
-| `PromptFragments` | Canonical source for shared prompt text fragments (handler rules, code quality, etc.) |
-| `Prompts` | Prompts of the API agent: `planning_prompt/1`, `file_system_prompt/1`, `file_prompt/6`, `sections/1` (composes from PromptFragments) |
-| `EditPrompts` | SEARCH/REPLACE diff format for conversational editing |
+| `PromptFragments` | Canonical source for shared prompt text fragments (handler rules, modules, syntax, schemas) |
 | `Spending` + `SpendingQueries` | The monthly limits of a project and of a flow (`check/1`, before each call), and the report of a month |
 | `SpendingLimitError` | Why a call did not start. Its `message` is for people: show it, do not write another one |
 | `Cost` | Money, always in millionths of a dollar (`cost_micros`). It is also the Ecto type of a limit: it reads the dollars that a person writes |
@@ -155,8 +153,8 @@ reintroduce the reference without the module). The discipline is structural:
    the `:system` opt, and put VOLATILE content (user description, manifest,
    current files, history, error logs) in the user `prompt`. Builders that
    would bake volatile data into the system prefix are a regression — e.g. each
-   file of an API uses `Prompts.file_system_prompt/1` (system) +
-   `Prompts.file_prompt/6` (user).
+   file of an API uses `Agent.Prompts.build_system/1` (system) +
+   `Agent.Prompts.build/2` (user).
    Locked by the `:cache` cases in `Blackboex.Eval`.
 2. **Observability.** Cache hit-rate is measured via the `cache_read_tokens` /
    `cache_write_tokens` measurements on `[:blackboex, :llm, :call]` (see Model
@@ -179,7 +177,7 @@ connection that ends, HTTP 5xx and 429.
 ## Limits
 
 Blackboex does not cap generations: each project uses its own provider key, and the
-provider enforces its limits. `Agent.Pipeline.Budget` bounds the number of calls of a run of the
+provider enforces its limits. `Agent.CodePipeline` has at most 6 answers of code in a run of the
 API agent, and the timeout of each adapter bounds the time.
 
 ## Model Routing

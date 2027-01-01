@@ -333,7 +333,7 @@ AGENTS.md                                          — Root: stack, structure, c
 ├── apps/blackboex/AGENTS.md                       — Domain: context map, public APIs, invariants
 │   ├── lib/blackboex/accounts/AGENTS.md           — Auth, Scope, UserToken, multi-tenancy
 │   ├── lib/blackboex/apis/AGENTS.md               — Core entity, lifecycle, Registry, deployment
-│   ├── lib/blackboex/agent/AGENTS.md              — API agent facade + Adapters.Api + PipelineBridge + reused CodePipeline (on the unified Agents runtime)
+│   ├── lib/blackboex/agent/AGENTS.md              — API agent: examples from the request, code, checks (CodePipeline), on the unified Agents runtime
 │   ├── lib/blackboex/agents/AGENTS.md             — Unified agent runtime: Engine/Session/ChainRunner/KickoffWorker/Topics + per-family Adapters
 │   ├── lib/blackboex/code_gen/AGENTS.md           — Compiler, sandbox, validation
 │   ├── lib/blackboex/agent_conversations/AGENTS.md — Unified conversation model: agent_conversations/runs/events

@@ -237,6 +237,11 @@ defmodule Blackboex.Testing.TestRunnerTest do
           assert Handler.handle(%{"name" => "Ana"}) == %{names: ["Ana", "Bia"]}
         end
 
+        test "the test adds its own rows" do
+          {:ok, _row} = table_insert("people", %{"name" => "Caio"})
+          assert Handler.handle(%{}) == %{gone: true}
+        end
+
         test "b starts empty" do
           assert Handler.handle(%{"name" => "Ana"}) == %{names: ["Ana"]}
           assert Handler.handle(%{}) == %{gone: true}
@@ -245,7 +250,7 @@ defmodule Blackboex.Testing.TestRunnerTest do
       """
 
       assert {:ok, results} = TestRunner.run(code, handler_code: handler)
-      assert Enum.map(results, &{&1.status, &1.error}) == [{"passed", nil}, {"passed", nil}]
+      assert Enum.map(results, &{&1.status, &1.error}) == List.duplicate({"passed", nil}, 3)
     end
   end
 

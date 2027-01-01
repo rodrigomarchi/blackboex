@@ -11,10 +11,10 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
       process dictionary (so multi-file generation keeps coherent stream state).
     * `build_broadcast_fn/1` — translates each pipeline event
       (`:step_started`/`:step_completed`/`:step_failed`/`:file_started`/
-      `:file_completed`/`:stream_reset`) into (a) a persisted unified `AgentEvent`
+      `:file_completed`) into (a) a persisted unified `AgentEvent`
       (`tool_call`/`tool_result` with the tool_* columns the schema already has)
       and (b) the same rich PubSub tuple (`:agent_action`/`:tool_result`/
-      `:file_*`/`:manifest_ready`/`:stream_reset`) the LiveView consumes — on the topic of the API.
+      `:file_*`) the LiveView consumes — on the topic of the API.
 
   It also keeps what the checks said (`report/0`), for the proposal. The API only gets that report
   when a person accepts the code that it talks about.
@@ -127,7 +127,6 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
     )
 
     note_validation(step, success, payload)
-    maybe_broadcast_manifest_ready(step, payload, run)
   end
 
   defp translate({:step_failed, %{step: step, error: error}}, %AgentRun{} = run) do
@@ -168,13 +167,6 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
     Process.put(@stream_file_key, nil)
     Process.put(@stream_content_key, "")
     Topics.broadcast(run, {:file_completed, Map.put(payload, :run_id, run.id)})
-  end
-
-  # The stream broke and the pipeline asks again: the text that came is worth nothing
-  defp translate(:stream_reset, %AgentRun{} = run) do
-    Process.put(@stream_buffer_key, "")
-    Process.put(@stream_content_key, "")
-    Topics.broadcast(run, {:stream_reset, %{run_id: run.id}})
   end
 
   defp translate(_event, _run), do: :ok
@@ -247,42 +239,15 @@ defmodule Blackboex.Agents.Adapters.Api.PipelineBridge do
     |> Enum.reverse()
   end
 
-  defp maybe_broadcast_manifest_ready(:planning_files, payload, run) do
-    case Map.get(payload, :manifest) do
-      files when is_list(files) ->
-        Topics.broadcast(run, {:manifest_ready, %{manifest: files, run_id: run.id}})
-
-      _ ->
-        :ok
-    end
-  end
-
-  defp maybe_broadcast_manifest_ready(_step, _payload, _run), do: :ok
-
-  defp extract_step_content(%{manifest: files}) when is_list(files) and files != [] do
-    Enum.map_join(files, ", ", &(&1["path"] || ""))
-  end
-
-  defp extract_step_content(payload) do
-    Enum.find_value([:content, :code, :test_code], "", fn key ->
-      case Map.get(payload, key) do
-        c when is_binary(c) and c != "" -> c
-        _ -> nil
-      end
-    end)
-  end
+  defp extract_step_content(payload), do: payload[:content] || ""
 
   @spec step_to_tool_name(atom()) :: String.t()
+  def step_to_tool_name(:understanding), do: "write_examples"
   def step_to_tool_name(:generating_code), do: "generate_code"
+  def step_to_tool_name(:reviewing_examples), do: "review_examples"
   def step_to_tool_name(:compiling), do: "compile_code"
   def step_to_tool_name(:linting), do: "lint_code"
-  def step_to_tool_name(:fixing_compilation), do: "compile_code"
-  def step_to_tool_name(:generating_tests), do: "generate_tests"
-  def step_to_tool_name(:generating_docs), do: "generate_docs"
   def step_to_tool_name(:running_tests), do: "run_tests"
-  def step_to_tool_name(:fixing_tests), do: "run_tests"
+  def step_to_tool_name(:generating_docs), do: "generate_docs"
   def step_to_tool_name(:submitting), do: "submit_code"
-  def step_to_tool_name(:planning_files), do: "plan_files"
-  def step_to_tool_name(:generating_helpers), do: "generate_helpers"
-  def step_to_tool_name(_), do: "unknown"
 end

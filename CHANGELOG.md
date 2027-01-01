@@ -107,6 +107,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - OpenTelemetry tracing, Prometheus metrics, and structured JSON logging
 
 ### Changed
+- The AI that builds an API first writes examples from the request, and the code must pass them. Before, it wrote the
+  tests after the code, and they agreed with its mistakes. The chat also says what the request left open
 - A new API needs a key. Turn off "Require API key" to let anyone call it
 - The tab Chat of an API is now Code. "Publish this version" brings its code back as a new version
 - An accent in a name becomes the plain letter in the address, and a name without letters gets an address too
@@ -127,6 +129,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- The tests of an API can put rows in the tables that they use
 - The AI that builds does what the approved plan says. Before, it received only the first message
 - Long pages, flows and code reach the AI whole, or are refused with the reason. Before, they were cut, and the
   end could be lost

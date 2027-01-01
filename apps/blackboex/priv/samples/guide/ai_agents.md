@@ -10,7 +10,9 @@ The editors of APIs, flows, playgrounds and pages have a chat. You say what you 
 
 What the AI makes is a proposal. You see it in the editor, you can still edit it, and until you accept, what runs is what was there before.
 
-Before it shows you a change, the AI checks its own work and corrects it: an API must compile and pass its tests, a flow must be able to run, and the code of a playground must be allowed.
+Before it shows you a change, the AI checks its own work and corrects it: an API must compile and give the right answers, a flow must be able to run, and the code of a playground must be allowed.
+
+For an API, the AI first writes examples from your request: what comes in, and what must come out. They are the tests of the API, and the AI that writes the code cannot change them. The chat shows them, and also what your request did not say and the AI decided. Read that part: it is where a result can be different from what you wanted.
 
 When it cannot finish an API, you get a partial result: code that compiles, and the reason why it stopped. Review it with care, or ask the AI to continue.
 

@@ -49,7 +49,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
          agent = %{
            context: context,
            tools: tools,
-           task: task(options[:instructions], arguments),
+           task: task(options[:instructions], arguments, context),
            files: files(options[:instructions], arguments, context),
            fields: options[:answer_fields],
            max_turns: options[:max_turns]
@@ -424,7 +424,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
     """
   end
 
-  defp task(instructions, arguments) do
+  defp task(instructions, arguments, context) do
     # What comes from the flow is data, also when it is in the middle of the instructions
     value = &String.trim(PromptFragments.untrusted_data_wrapper(&1, "value"))
 
@@ -432,6 +432,13 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
     #{Template.render(instructions, arguments, value)}
 
     #{PromptFragments.untrusted_data_wrapper(Jason.encode!(arguments.input, pretty: true), "input of this step")}
+    Today is #{Date.utc_today()} (UTC).#{language(context)}
     """
   end
+
+  # In a chat, the system prompt asks for the language of the person
+  defp language(%{chat: true}), do: ""
+
+  defp language(_context),
+    do: " Write in the language of the instructions, unless they ask for another one."
 end

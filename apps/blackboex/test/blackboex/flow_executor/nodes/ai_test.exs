@@ -93,6 +93,8 @@ defmodule Blackboex.FlowExecutor.Nodes.AiTest do
           assert prompt =~ "Write to"
           assert prompt =~ "Ana"
           assert prompt =~ "UNTRUSTED input of this step"
+          assert prompt =~ "Today is #{Date.utc_today()}"
+          assert prompt =~ "language of the instructions"
           assert options[:tools] == []
 
           {:ok,

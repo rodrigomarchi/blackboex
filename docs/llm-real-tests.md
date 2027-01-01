@@ -208,11 +208,11 @@ it: only the automated tests saw that one so far.
 | 28 | 3, 4 | A question about a page or a playground became a change | The answer could only be a whole text. Found in the code, before any call | 66c88f19 |
 | 29 | 3, 4 | A small change wrote everything again, and the review did not say what changed | The same. Now there are edits, and the review shows the lines | 66c88f19 |
 | 30 | 3, 4 | The chat forgot if a change was accepted or rejected | Only the one of the APIs read it | 66c88f19 |
-| 31 | 3.1 | After **Describe it** the chat did not show the request | The screen opens before the run exists | next one |
-| 32 | 3.1 | The page repeated its title | The AI did not know it | next one |
-| 33 | 4 | The code of a playground needed the ids of the organization and the project to call a flow, and stopped after 3 s | Found in the code. Now the slug is enough, and it waits 12 s | next one |
-| 34 | 4 | Code with a name that does not exist was "ready", and the run only said that errors were logged | Nobody compiled it before the run | next one |
-| 35 | 4 | The AI of a playground did not know the flows, the APIs, the env vars or how the last run ended | It had only the code | next one |
+| 31 | 3.1 | After **Describe it** the chat did not show the request | The screen opens before the run exists | 3346e033 |
+| 32 | 3.1 | The page repeated its title | The AI did not know it | 3346e033 |
+| 33 | 4 | The code of a playground needed the ids of the organization and the project to call a flow, and stopped after 3 s | Found in the code. Now the slug is enough, and it waits 12 s | 3346e033 |
+| 34 | 4 | Code with a name that does not exist was "ready", and the run only said that errors were logged | Nobody compiled it before the run | 3346e033 |
+| 35 | 4 | The AI of a playground did not know the flows, the APIs, the env vars or how the last run ended | It had only the code | 3346e033 |
 
 ## Learned
 

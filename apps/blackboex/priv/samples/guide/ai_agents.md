@@ -18,7 +18,9 @@ When it cannot finish an API, you get a partial result: code that compiles, and 
 
 ## Ask for a plan
 
-For something large, turn on **Plan first**. The AI writes the steps of what it will do, and starts only after you choose **Approve**. The AI follows the plan that you approved.
+For something large, turn on **Plan first**. The AI writes what the result will do, and what your request did not say. Nothing is made yet.
+
+Read it, and use **Change it** to correct the text: a limit, a name, a step that is missing. Then choose **Approve**. The AI follows the plan as you left it. The plan waits for you if you close the page.
 
 ## Ask well
 

@@ -37,6 +37,8 @@ defmodule Blackboex.Agents.Adapters.Flow do
   alias Blackboex.FlowAgent.Fix
   alias Blackboex.Flows
   alias Blackboex.Flows.Flow
+  alias Blackboex.Knowledge
+  alias Blackboex.Tables
 
   @max_definition_bytes 100_000
 
@@ -138,7 +140,10 @@ defmodule Blackboex.Agents.Adapters.Flow do
       end
 
     PlanGenerator.generate(run, %{
-      subject_label: "automation flow (JSON node/edge definition)",
+      subject_label: "an automation, made of steps",
+      data:
+        Tables.describe(Tables.list(run.project_id)) <>
+          Knowledge.describe(Knowledge.list(run.project_id)),
       current_content: content,
       user_request: run.trigger_message,
       history: opts[:history],

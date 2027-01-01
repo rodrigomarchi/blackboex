@@ -35,6 +35,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   alias BlackboexWeb.FlowLive.ExecutionGraphMerger
   alias BlackboexWeb.FlowLive.RunFiles
   alias BlackboexWeb.Helpers.AgentChat
+  alias BlackboexWeb.Hooks.PlanReview
 
   import BlackboexWeb.Components.Editor.ArtifactReviewBar
   import BlackboexWeb.Components.FlowEditor.AutomationDrawer
@@ -127,7 +128,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
            chat_doing: nil,
            pending_proposal: pending_proposal,
            plan_first: false,
-           pending_plan: nil,
+           pending_plan: PlanReview.pending(:flow, flow.id),
            llm_configured?: llm_configured?,
            spending_warnings: LLM.spending_warnings(scope.project, flow),
            configure_url: project_path(scope, "/settings/integrations")
@@ -1176,7 +1177,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   @impl true
   def handle_info(
-        {:agent_run_completed, %{run_id: run_id, result: %{kind: :plan} = result}},
+        {:agent_run_completed, %{run_id: run_id, result: %{kind: :plan}}},
         socket
       ) do
     if AgentChat.current_run?(socket, run_id) do
@@ -1185,12 +1186,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
          chat_loading: false,
          current_stream: nil,
          current_run_id: nil,
-         pending_plan: %{
-           id: result.plan_id,
-           title: result.title,
-           status: "draft",
-           steps: result.steps
-         }
+         pending_plan: PlanReview.pending(:flow, socket.assigns.flow.id)
        )}
     else
       {:noreply, socket}

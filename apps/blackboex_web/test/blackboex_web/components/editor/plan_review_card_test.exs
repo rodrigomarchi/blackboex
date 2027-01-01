@@ -9,45 +9,40 @@ defmodule BlackboexWeb.Components.Editor.PlanReviewCardTest do
   alias BlackboexWeb.Components.Editor.PlanReviewCard
 
   describe "plan_review_card/1" do
-    test "renders title, numbered steps, criteria, and approve/discard for a draft" do
-      html =
-        rendered_to_string(
-          PlanReviewCard.plan_review_card(%{
-            title: "Add input validation",
-            status: "draft",
-            steps: [
-              %{title: "Validate body", acceptance_criteria: ["rejects blanks", "trims"]},
-              %{title: "Return 422"}
-            ],
-            approve_event: "approve_plan",
-            discard_event: "discard_plan",
-            disabled: false
-          })
-        )
+    @plan %{
+      id: "1",
+      title: "Add input validation",
+      markdown: "1. **Validate body**\n   - rejects blanks",
+      editing: false
+    }
 
-      assert html =~ ~s(data-role="plan-review-card")
+    test "shows the plan as text, in an area that scrolls, and the buttons outside of it" do
+      html = card(@plan)
+
       assert html =~ "Add input validation"
-      assert html =~ "Validate body"
+      assert html =~ "<strong>Validate body</strong>"
       assert html =~ "rejects blanks"
-      assert html =~ "Return 422"
+      refute html =~ "<textarea"
+
+      area = html |> LazyHTML.from_fragment() |> LazyHTML.query(~s([data-role="plan-text"]))
+      assert area |> LazyHTML.attribute("class") |> hd() =~ "overflow-y-auto"
+      assert area |> LazyHTML.query("button") |> Enum.empty?()
+
+      for event <- ~w(edit_plan approve_plan discard_plan),
+          do: assert(html =~ ~s(phx-click="#{event}"))
+    end
+
+    test "shows a field with the text while the person changes it" do
+      html = card(%{@plan | editing: true})
+
+      assert html =~ ~s(phx-change="change_plan")
+      assert html =~ "1. **Validate body**"
+      assert html =~ "See it"
       assert html =~ ~s(phx-click="approve_plan")
-      assert html =~ ~s(phx-click="discard_plan")
-      assert html =~ "Approve"
     end
 
-    test "hides the action buttons when the plan is not a draft" do
-      html =
-        rendered_to_string(
-          PlanReviewCard.plan_review_card(%{
-            title: "Already approved",
-            status: "approved",
-            steps: [%{title: "step"}]
-          })
-        )
-
-      refute html =~ ~s(phx-click="approve_plan")
-      assert html =~ "APPROVED"
-    end
+    defp card(plan),
+      do: rendered_to_string(PlanReviewCard.plan_review_card(%{plan: plan, disabled: false}))
   end
 
   describe "plan_first_toggle/1" do
@@ -74,7 +69,7 @@ defmodule BlackboexWeb.Components.Editor.PlanReviewCardTest do
     end
 
     test "shows the review card (and hides the toggle) when a plan is pending" do
-      plan = %{title: "Draft plan", status: "draft", steps: [%{title: "step one"}]}
+      plan = %{id: "1", title: "Draft plan", markdown: "1. step one", editing: false}
       html = rendered_to_string(AgentChat.agent_chat(assigns(%{variant: :page, plan: plan})))
 
       assert html =~ ~s(data-role="plan-review-card")

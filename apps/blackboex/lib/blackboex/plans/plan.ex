@@ -113,8 +113,16 @@ defmodule Blackboex.Plans.Plan do
   @spec status_changeset(t(), map()) :: Ecto.Changeset.t()
   def status_changeset(plan, attrs) do
     plan
-    |> cast(attrs, [:status, :failure_reason, :approved_by_user_id, :approved_at, :run_id])
-    |> validate_required([:status])
+    |> cast(attrs, [
+      :status,
+      :failure_reason,
+      :approved_by_user_id,
+      :approved_at,
+      :run_id,
+      :markdown_body
+    ])
+    |> validate_required([:status, :markdown_body])
+    |> validate_length(:markdown_body, max: @max_markdown_body_bytes)
     |> validate_inclusion(:status, @valid_statuses)
     |> validate_length(:failure_reason, max: @max_failure_reason_bytes)
     |> unique_constraint(:subject_id, name: :plans_one_active_per_subject_idx)

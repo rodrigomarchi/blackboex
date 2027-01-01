@@ -27,6 +27,31 @@ defmodule Blackboex.PlansTest do
       assert Enum.map(plan.tasks, & &1.order) == [0, 1]
       assert Enum.map(plan.tasks, & &1.title) == ["Add input validation", "Add error response"]
     end
+
+    test "a new draft takes the place of the one that nobody approved", ctx do
+      %{user: user, api: api, project: project} = ctx
+      approved = plan_fixture(%{project: project, api: api, status: "done"})
+      old = plan_fixture(%{project: project, api: api})
+      assert Plans.get_draft_plan(:api, api.id).id == old.id
+
+      {:ok, new} =
+        Plans.create_draft_plan(api_subject(api), user, %{
+          title: "Again",
+          user_message: "again",
+          markdown_body: "1. Again",
+          tasks: []
+        })
+
+      assert Plans.get_draft_plan(:api, api.id).id == new.id
+      assert_raise Ecto.NoResultsError, fn -> Plans.get_plan!(old.id) end
+      assert Plans.get_plan!(approved.id)
+    end
+
+    test "there is no draft of another subject", %{project: project, api: api} do
+      plan_fixture(%{project: project, api: api})
+      assert Plans.get_draft_plan(:api, Ecto.UUID.generate()) == nil
+      assert Plans.get_draft_plan(:flow, api.id) == nil
+    end
   end
 
   describe "approve_plan/3" do
@@ -40,6 +65,12 @@ defmodule Blackboex.PlansTest do
       assert approved.markdown_body == "Reviewed markdown"
       assert approved.approved_by_user_id == user.id
       assert approved.approved_at != nil
+    end
+
+    test "a plan with no text cannot be approved", %{user: user, project: project, api: api} do
+      plan = plan_fixture(%{project: project, api: api})
+      assert {:error, _reason} = Plans.approve_plan(plan, user, %{markdown_body: "  "})
+      assert Plans.get_plan!(plan.id).status == "draft"
     end
 
     test "rejects approval on terminal plan", %{user: user, project: project, api: api} do

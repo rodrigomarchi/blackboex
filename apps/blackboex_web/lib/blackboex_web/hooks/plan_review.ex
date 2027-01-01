@@ -5,7 +5,7 @@ defmodule BlackboexWeb.Hooks.PlanReview do
       on_mount BlackboexWeb.Hooks.PlanReview
 
   The hooks of the router run first, so `AuthorizeEvents` already checked who sends the event.
-  The LiveView has the assigns `:pending_plan`, `:plan_first` and `:chat_loading`.
+  The LiveView has the assigns `:pending_plan` (from `pending/2`), `:plan_first` and `:chat_loading`.
   """
 
   import Phoenix.Component, only: [assign: 2]
@@ -21,8 +21,36 @@ defmodule BlackboexWeb.Hooks.PlanReview do
   def on_mount(:default, _params, _session, socket),
     do: {:cont, attach_hook(socket, :plan_review, :handle_event, &handle_event/3)}
 
+  @type plan :: %{
+          id: Ecto.UUID.t(),
+          subject: {atom(), Ecto.UUID.t()},
+          title: String.t(),
+          markdown: String.t(),
+          editing: boolean()
+        }
+
+  @doc "The plan that waits for the person, for `:pending_plan`, or `nil`."
+  @spec pending(atom(), Ecto.UUID.t()) :: plan() | nil
+  def pending(subject_type, subject_id) do
+    if plan = Plans.get_draft_plan(subject_type, subject_id) do
+      %{
+        id: plan.id,
+        subject: {subject_type, subject_id},
+        title: plan.title,
+        markdown: plan.markdown_body,
+        editing: false
+      }
+    end
+  end
+
   defp handle_event("toggle_plan_first", _params, socket),
     do: {:halt, assign(socket, plan_first: not socket.assigns.plan_first)}
+
+  defp handle_event("edit_plan", _params, socket),
+    do: {:halt, change(socket, &%{&1 | editing: not &1.editing})}
+
+  defp handle_event("change_plan", %{"plan" => text}, socket) when is_binary(text),
+    do: {:halt, change(socket, &%{&1 | markdown: text})}
 
   defp handle_event("approve_plan", _params, socket), do: {:halt, approve(socket)}
 
@@ -33,10 +61,31 @@ defmodule BlackboexWeb.Hooks.PlanReview do
 
   defp handle_event(_event, _params, socket), do: {:cont, socket}
 
-  defp approve(%{assigns: %{pending_plan: %{id: plan_id}}} = socket) do
+  defp change(%{assigns: %{pending_plan: nil}} = socket, _change), do: socket
+
+  defp change(%{assigns: %{pending_plan: plan}} = socket, change),
+    do: assign(socket, pending_plan: change.(plan))
+
+  defp approve(
+         %{assigns: %{pending_plan: %{id: id, subject: {type, subject_id}} = shown}} = socket
+       ) do
+    case Plans.get_draft_plan(type, subject_id) do
+      %{id: ^id} = plan ->
+        build(socket, plan, shown.markdown)
+
+      _other ->
+        socket
+        |> assign(pending_plan: pending(type, subject_id))
+        |> put_flash(:error, "This plan is not the last one any more.")
+    end
+  end
+
+  defp approve(socket), do: socket
+
+  defp build(socket, plan, markdown) do
     scope = scope(socket.assigns)
 
-    case Engine.approve_and_execute(Plans.get_plan!(plan_id), scope, scope.user) do
+    case Engine.approve_and_execute(plan, scope, scope.user, markdown_body: markdown) do
       {:ok, _approved, _job} ->
         assign(socket, pending_plan: nil, plan_first: false, chat_loading: true)
 
@@ -45,8 +94,6 @@ defmodule BlackboexWeb.Hooks.PlanReview do
         put_flash(socket, :error, "Could not start the build. Try again.")
     end
   end
-
-  defp approve(socket), do: socket
 
   # The API editor finds the organization by itself on the routes without a project
   defp scope(%{org: %{} = org, current_scope: scope}), do: %{scope | organization: org}

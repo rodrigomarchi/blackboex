@@ -26,9 +26,10 @@ defmodule Blackboex.Agents.PlanGeneratorTest do
          %{
            title: "Add input validation",
            steps: [
-             %{title: " Validate body ", acceptance_criteria: ["rejects blanks", "trims"]},
-             %{"title" => "Return 422", "acceptance_criteria" => ["error body shape"]}
-           ]
+             %{title: " Validate body ", details: ["rejects blanks", "trims"]},
+             %{"title" => "Return 422", "details" => ["error body shape"]}
+           ],
+           assumptions: ["Spaces do not count"]
          }}
       )
 
@@ -43,10 +44,19 @@ defmodule Blackboex.Agents.PlanGeneratorTest do
       assert result.title == "Add input validation"
       assert [%{title: "Validate body"}, %{title: "Return 422"}] = result.steps
       assert result.summary == "Planned 2 steps"
-      assert result.markdown =~ "# Add input validation"
-      assert result.markdown =~ "1. Validate body"
-      assert result.markdown =~ "   - rejects blanks"
-      assert result.markdown =~ "2. Return 422"
+
+      assert result.markdown == """
+             1. **Validate body**
+                - rejects blanks
+                - trims
+
+             2. **Return 422**
+                - error body shape
+
+             Your request did not say this:
+
+             - Spaces do not count
+             """
     end
 
     test "drops steps with blank titles" do
@@ -80,28 +90,52 @@ defmodule Blackboex.Agents.PlanGeneratorTest do
     end
   end
 
-  describe "render_markdown/2" do
-    test "numbers steps and indents criteria" do
-      md =
-        PlanGenerator.render_markdown("My Plan", [
-          %{title: "First", acceptance_criteria: ["a", "b"]},
-          %{title: "Second", acceptance_criteria: []}
-        ])
+  describe "what the planner knows" do
+    setup [:create_user_and_org, :create_project]
 
-      assert md =~ "# My Plan"
-      assert md =~ "1. First"
-      assert md =~ "   - a"
-      assert md =~ "2. Second"
+    test "the tables of the project, for a flow and for an API", ctx do
+      table_fixture(%{project: ctx.project, name: "Orders"})
+      test_pid = self()
+
+      Application.put_env(:blackboex, :agent_plan_client, fn _run, messages ->
+        send(
+          test_pid,
+          {:messages, text_of(messages)}
+        )
+
+        {:ok, %{title: "T", steps: [%{title: "S"}]}}
+      end)
+
+      base = %{user: ctx.user, org: ctx.org, project: ctx.project}
+
+      for {adapter, subject} <- [
+            {Adapters.Api, api_fixture(base)},
+            {Adapters.Flow, flow_fixture(base)}
+          ] do
+        run = %AgentRun{
+          organization_id: subject.organization_id,
+          project_id: subject.project_id,
+          subject_id: subject.id,
+          subject_type: adapter.subject_type(),
+          trigger_message: "save the order",
+          input: %{"code_before" => ""}
+        }
+
+        assert {:ok, _plan} = adapter.plan_pipeline(run, fn _token -> :ok end, [])
+        assert_received {:messages, text}
+        assert text =~ "Orders"
+      end
     end
+
+    defp text_of(context),
+      do: for(message <- context.messages, part <- message.content, into: "", do: part.text)
   end
 
   describe "every leaf adapter's plan_pipeline/3 delegates to the generator" do
     setup [:create_user_and_org, :create_project]
 
     test "produces a plan_result for api/flow/page/playground", ctx do
-      stub_plan(
-        {:ok, %{title: "Adapter plan", steps: [%{title: "do it", acceptance_criteria: ["ok"]}]}}
-      )
+      stub_plan({:ok, %{title: "Adapter plan", steps: [%{title: "do it", details: ["ok"]}]}})
 
       base = %{user: ctx.user, org: ctx.org, project: ctx.project}
 
@@ -127,7 +161,7 @@ defmodule Blackboex.Agents.PlanGeneratorTest do
         assert {:ok, %{title: "Adapter plan", markdown: md, steps: [%{title: "do it"}]}} =
                  adapter.plan_pipeline(run, fn _token -> :ok end, [])
 
-        assert md =~ "# Adapter plan"
+        assert md =~ "**do it**"
       end
     end
   end

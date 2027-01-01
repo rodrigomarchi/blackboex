@@ -35,6 +35,17 @@ defmodule Blackboex.Plans.Plans do
   @spec get_plan!(Ecto.UUID.t()) :: Plan.t()
   def get_plan!(id), do: Repo.get!(Plan, id)
 
+  @doc "The plan of a subject that waits for the person, or `nil`."
+  @spec get_draft_plan(atom(), Ecto.UUID.t()) :: Plan.t() | nil
+  def get_draft_plan(type, subject_id) do
+    Repo.one(from p in drafts(type, subject_id), order_by: [desc: p.inserted_at], limit: 1)
+  end
+
+  defp drafts(type, subject_id) do
+    from p in Plan,
+      where: p.subject_type == ^type and p.subject_id == ^subject_id and p.status == "draft"
+  end
+
   # ── Plan creation ─────────────────────────────────────────────
 
   @spec create_draft_plan(
@@ -66,6 +77,9 @@ defmodule Blackboex.Plans.Plans do
       |> Subject.put_foreign_key(type, id)
 
     Repo.transaction(fn ->
+      # A new plan takes the place of the one that nobody approved
+      Repo.delete_all(drafts(type, id))
+
       with {:ok, plan} <- insert_plan(plan_attrs),
            {:ok, _} <- insert_tasks(plan, tasks) do
         Repo.preload(plan, :tasks)
@@ -148,9 +162,9 @@ defmodule Blackboex.Plans.Plans do
       |> Plan.status_changeset(%{
         status: "approved",
         approved_by_user_id: user_id(user),
-        approved_at: DateTime.utc_now()
+        approved_at: DateTime.utc_now(),
+        markdown_body: markdown
       })
-      |> Ecto.Changeset.put_change(:markdown_body, markdown)
 
     case Repo.update(cs) do
       {:ok, approved} -> approved

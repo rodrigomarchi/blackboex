@@ -48,7 +48,8 @@ defmodule Blackboex.Agents.ChainRunner do
     """
     #{run.trigger_message}
 
-    The user approved this plan. Do all of it, and nothing else:
+    The user read this plan, could change it, and approved it. Do all of it, and nothing else. Where it does not
+    agree with the message above, the plan is right, because it came later:
 
     #{Plans.get_plan!(id).markdown_body}
     """

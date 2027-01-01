@@ -110,13 +110,7 @@ defmodule BlackboexWeb.Components.Editor.ChatPanel do
         </:timeline>
 
         <:composer_before>
-          <.plan_review_card
-            :if={@plan}
-            title={@plan.title}
-            status={@plan.status}
-            steps={@plan.steps}
-            disabled={@loading}
-          />
+          <.plan_review_card :if={@plan} plan={@plan} disabled={@loading} />
           <.plan_first_toggle :if={is_nil(@plan)} active={@plan_first} disabled={@loading} />
           <div class="flex flex-wrap gap-1">
             <%= for action <- quick_actions(@template_type) do %>

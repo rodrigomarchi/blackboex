@@ -18,6 +18,7 @@ defmodule Blackboex.Plans do
   # ── Plan lookups & lists ───────────────────────────────────────
 
   defdelegate get_plan!(id), to: Plans
+  defdelegate get_draft_plan(subject_type, subject_id), to: Plans
 
   # ── Plan transitions ──────────────────────────────────────────
 

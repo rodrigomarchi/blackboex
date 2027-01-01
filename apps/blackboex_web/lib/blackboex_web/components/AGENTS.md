@@ -130,7 +130,7 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | Auto-save state indicator | `<.save_indicator>` | `editor/save_indicator.ex` |
 | Unified AI chat (Flow/Page/Playground) | `<.agent_chat variant={...}>` | `editor/agent_chat.ex` |
 | Unified agent chat shell + timeline | `<.agent_chat_panel>` / `<.basic_timeline>` | `editor/chat/panel.ex` |
-| Leaf plan review card + "Plan first" toggle | `<.plan_review_card>` / `<.plan_first_toggle>` | `editor/plan_review_card.ex` |
+| Leaf plan review card (`plan` from `PlanReview.pending/2`: text, or a field to change it) + "Plan first" toggle | `<.plan_review_card>` / `<.plan_first_toggle>` | `editor/plan_review_card.ex` |
 | Menu of the app | `<.sidebar>` | `app_sidebar.ex` |
 
 ### CSS Utilities (defined in `assets/css/app.css`)

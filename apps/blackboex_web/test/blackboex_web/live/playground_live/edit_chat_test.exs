@@ -194,7 +194,8 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
       plan =
         plan_fixture(%{
           subject: %{type: :playground, id: playground.id, project_id: playground.project_id},
-          title: "Refactor with pipes"
+          title: "Refactor with pipes",
+          markdown_body: "1. **Pipe the chain**"
         })
 
       {:ok, view, _} = live(conn, edit_path(org, project, playground))
@@ -208,13 +209,7 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
         {:agent_run_completed,
          %{
            run_id: run_id,
-           result: %{
-             kind: :plan,
-             plan_id: plan.id,
-             title: "Refactor with pipes",
-             markdown: "# Refactor with pipes",
-             steps: [%{title: "Pipe the chain", acceptance_criteria: ["uses |>"]}]
-           }
+           result: %{kind: :plan, plan_id: plan.id}
          }}
       )
 
@@ -240,18 +235,6 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
 
       {:ok, view, _} = live(conn, edit_path(org, project, playground))
       open_chat(view)
-
-      run_id = Ecto.UUID.generate()
-      send(view.pid, {:agent_run_started, %{run_id: run_id, run_type: :plan}})
-
-      send(
-        view.pid,
-        {:agent_run_completed,
-         %{
-           run_id: run_id,
-           result: %{kind: :plan, plan_id: plan.id, title: "Throwaway", steps: []}
-         }}
-      )
 
       assert render(view) =~ ~s(data-role="plan-review-card")
 

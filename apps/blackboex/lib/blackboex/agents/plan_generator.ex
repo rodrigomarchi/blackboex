@@ -4,8 +4,11 @@ defmodule Blackboex.Agents.PlanGenerator do
   `plan_pipeline/3`. Given the artifact's current content and the user request,
   it drives typed object emission through `Blackboex.LLM.generate_object/3` and
   returns a `Blackboex.Agents.Adapter.plan_result()` (`title` + `markdown` +
-  ordered `steps`). It NEVER writes the artifact — the generic `ChainRunner`
-  persists the result as a polymorphic draft `Plan`.
+  ordered `steps`). `:data` of the spec says what the project has, such as its tables. It NEVER
+  writes the artifact — the generic `ChainRunner` persists the result as a polymorphic draft `Plan`.
+
+  The plan is for the person: what the result does, and what the request did not say. They can
+  change its text before they approve it, and the text is what the next run follows.
 
   ## Test seam
 
@@ -23,20 +26,25 @@ defmodule Blackboex.Agents.PlanGenerator do
           required(:subject_label) => String.t(),
           required(:user_request) => String.t(),
           optional(:current_content) => String.t(),
+          optional(:data) => String.t(),
           optional(:history) => [UserPrompt.turn()],
           optional(:on_usage) => (map() -> term())
         }
 
   @system_prompt """
-  You are an engineering planner. Given the current state of a single artifact and
-  a user request, produce the SMALLEST ordered list of concrete implementation
-  steps required to satisfy the request.
+  You write the plan of a change before anybody makes it. The person who asked for it reads the plan, corrects it and
+  approves it, and then somebody else builds exactly that. This person may not program. Write in the language of the
+  request.
 
-  Hard rules:
-    * Do NOT write code, JSON definitions, or page content — only the plan.
-    * Each step has a short imperative title and 1–4 acceptance_criteria
-      describing the observable result (inputs, outputs, validation, edge cases).
-    * Keep steps minimal; merge trivially-related work into one step.
+  - Each step is one thing that the result does or has, in the order that the person will see it: a short title,
+    and up to 3 details that the person could want to change, such as a limit, a name, or what happens when
+    somebody refuses.
+  - Write the fewest steps that say everything, and never more than 6. For a change, say only what changes.
+  - Say what it does, and never how it is built: nothing about nodes, connections, functions, files or tests.
+  - Use what the project already has, with its name.
+  - Assumptions are what the request does not say, can be done in more than one way, and changes the result. Choose the
+    most simple way and write one short sentence for each. Do not repeat the steps. None is good too.
+  - No code, no JSON, and not the content itself.
 
   #{PromptFragments.instruction_hierarchy()}
   """
@@ -45,21 +53,22 @@ defmodule Blackboex.Agents.PlanGenerator do
     title: [
       type: :string,
       required: true,
-      doc: "Short, human-readable plan title (≤ 80 chars)"
+      doc: "What the person gets, in a few words (≤ 80 chars)"
     ],
     steps: [
       type:
         {:list,
          {:map,
           [
-            title: [type: :string, required: true, doc: "Imperative step title"],
-            acceptance_criteria: [
-              type: {:list, :string},
-              doc: "1–4 observable acceptance criteria"
-            ]
+            title: [type: :string, required: true, doc: "One thing that the result does"],
+            details: [type: {:list, :string}, doc: "Up to 3, one short sentence each"]
           ]}},
       required: true,
-      doc: "Ordered list of implementation steps; at least one"
+      doc: "From 1 to 6"
+    ],
+    assumptions: [
+      type: {:list, :string},
+      doc: "What the request does not say, and how it will be"
     ]
   ]
 
@@ -68,14 +77,18 @@ defmodule Blackboex.Agents.PlanGenerator do
   def generate(%AgentRun{} = run, spec) do
     with :ok <- PromptSanitizer.check_size(spec[:current_content] || ""),
          {:ok, object} <- call_backend(run, spec) do
-      plan(object["title"] || object[:title], object["steps"] || object[:steps])
+      plan(
+        object["title"] || object[:title],
+        object["steps"] || object[:steps],
+        list_of_strings(object["assumptions"] || object[:assumptions])
+      )
     end
   end
 
-  defp plan(title, [_ | _] = steps) when is_binary(title) and title != "",
-    do: build_result(title, Enum.filter(steps, &is_map/1))
+  defp plan(title, [_ | _] = steps, assumptions) when is_binary(title) and title != "",
+    do: build_result(title, Enum.filter(steps, &is_map/1), assumptions)
 
-  defp plan(_title, _steps), do: {:error, "The AI did not write a plan. Try again"}
+  defp plan(_title, _steps, _assumptions), do: {:error, "The AI did not write a plan. Try again"}
 
   # ── backend ────────────────────────────────────────────────────
 
@@ -111,10 +124,10 @@ defmodule Blackboex.Agents.PlanGenerator do
     current = if content != "", do: UserPrompt.current("content", "`", "", content)
 
     user_text =
-      "Artifact: #{label}\n\n" <>
+      "What it is: #{label}\n\n#{spec[:data]}" <>
         UserPrompt.build(Map.fetch!(spec, :user_request),
           history: spec[:history],
-          current: current || "The artifact is new and empty.\n\n"
+          current: current || "It is new and empty.\n\n"
         )
 
     ReqLLM.Context.new([
@@ -125,27 +138,27 @@ defmodule Blackboex.Agents.PlanGenerator do
 
   # ── result assembly ────────────────────────────────────────────
 
-  defp build_result(title, steps) do
+  defp build_result(title, steps, assumptions) do
     case steps |> Enum.map(&normalize_step/1) |> Enum.reject(&(&1.title == "")) do
       [] ->
-        plan(title, nil)
+        plan(title, nil, [])
 
       steps ->
         {:ok,
          %{
            title: title,
-           markdown: render_markdown(title, steps),
+           markdown: render_markdown(steps, assumptions),
            steps: steps,
            summary: summary_for(steps)
          }}
     end
   end
 
+  # A step is also a `PlanTask`, whose details are its criteria
   defp normalize_step(step) when is_map(step) do
     %{
       title: trimmed(step[:title] || step["title"]),
-      acceptance_criteria:
-        list_of_strings(step[:acceptance_criteria] || step["acceptance_criteria"])
+      acceptance_criteria: list_of_strings(step[:details] || step["details"])
     }
   end
 
@@ -158,15 +171,21 @@ defmodule Blackboex.Agents.PlanGenerator do
   defp summary_for([_]), do: "Planned 1 step"
   defp summary_for(steps), do: "Planned #{length(steps)} steps"
 
-  @spec render_markdown(String.t(), [map()]) :: String.t()
-  def render_markdown(title, steps) do
+  @doc "The plan as the text that the person reads and can change."
+  @spec render_markdown([map()], [String.t()]) :: String.t()
+  def render_markdown(steps, assumptions) do
     body =
       steps
       |> Enum.with_index(1)
       |> Enum.map_join("\n\n", fn {step, idx} -> render_step(step, idx) end)
 
-    "# #{title}\n\n#{body}\n"
+    body <> render_assumptions(assumptions) <> "\n"
   end
+
+  defp render_assumptions([]), do: ""
+
+  defp render_assumptions(list),
+    do: "\n\nYour request did not say this:\n\n" <> Enum.map_join(list, "\n", &"- #{&1}")
 
   defp render_step(step, idx) do
     criteria =
@@ -175,6 +194,6 @@ defmodule Blackboex.Agents.PlanGenerator do
         list -> "\n" <> Enum.map_join(list, "\n", &"   - #{&1}")
       end
 
-    "#{idx}. #{step.title}#{criteria}"
+    "#{idx}. **#{step.title}**#{criteria}"
   end
 end

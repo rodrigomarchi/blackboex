@@ -34,6 +34,7 @@ defmodule Blackboex.Agents.Adapters.Api do
   alias Blackboex.Apis
   alias Blackboex.Apis.Api
   alias Blackboex.ArtifactProposals
+  alias Blackboex.Tables
 
   @impl true
   def subject_type, do: :api
@@ -172,7 +173,8 @@ defmodule Blackboex.Agents.Adapters.Api do
       end
 
     PlanGenerator.generate(run, %{
-      subject_label: "HTTP API handler (Elixir, multi-file)",
+      subject_label: "an HTTP API",
+      data: run.project_id |> Tables.list() |> Tables.describe(),
       current_content: content,
       user_request: run.trigger_message,
       history: opts[:history],

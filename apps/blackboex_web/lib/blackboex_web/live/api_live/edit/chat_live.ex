@@ -29,6 +29,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   alias BlackboexWeb.ApiLive.Edit.Helpers, as: EditHelpers
   alias BlackboexWeb.ApiLive.Edit.Shared
   alias BlackboexWeb.Helpers.AgentChat
+  alias BlackboexWeb.Hooks.PlanReview
 
   @impl true
   def mount(params, _session, socket) do
@@ -49,7 +50,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
             chat_loading: active_run_id != nil,
             pending_proposal: pending_proposal,
             plan_first: false,
-            pending_plan: nil,
+            pending_plan: PlanReview.pending(:api, api.id),
             streaming_tokens: "",
             pipeline_status: nil,
             pre_edit_code: nil,
@@ -423,21 +424,14 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     {:noreply, socket}
   end
 
-  defp handle_agent_completed(socket, _run_id, %{kind: :plan} = result) do
-    pending_plan = %{
-      id: result.plan_id,
-      title: result.title,
-      status: "draft",
-      steps: result.steps
-    }
-
+  defp handle_agent_completed(socket, _run_id, %{kind: :plan}) do
     {:noreply,
      assign(socket,
        chat_loading: false,
        current_run_id: nil,
        streaming_tokens: "",
        pipeline_status: nil,
-       pending_plan: pending_plan
+       pending_plan: PlanReview.pending(:api, socket.assigns.api.id)
      )}
   end
 

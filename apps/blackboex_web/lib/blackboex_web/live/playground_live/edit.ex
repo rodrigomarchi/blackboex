@@ -29,6 +29,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   alias Blackboex.Playgrounds.Completer
   alias Blackboex.Policy
   alias BlackboexWeb.Helpers.AgentChat
+  alias BlackboexWeb.Hooks.PlanReview
 
   @impl true
   def mount(%{"playground_slug" => slug}, _session, socket) do
@@ -69,7 +70,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
            current_stream: nil,
            pending_proposal: pending_proposal,
            plan_first: false,
-           pending_plan: nil,
+           pending_plan: PlanReview.pending(:playground, playground.id),
            llm_configured?: llm_configured?(project.id),
            configure_url: ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/integrations"
          )}
@@ -526,18 +527,11 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
 
   @impl true
   def handle_info(
-        {:agent_run_completed, %{run_id: run_id, result: %{kind: :plan} = result}},
+        {:agent_run_completed, %{run_id: run_id, result: %{kind: :plan}}},
         socket
       ) do
     if AgentChat.current_run?(socket, run_id) do
       AgentChat.cancel_slow_timer(socket)
-
-      pending_plan = %{
-        id: result.plan_id,
-        title: result.title,
-        status: "draft",
-        steps: result.steps
-      }
 
       {:noreply,
        assign(socket,
@@ -545,7 +539,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
          chat_slow_timer: nil,
          current_run_id: nil,
          current_stream: nil,
-         pending_plan: pending_plan
+         pending_plan: PlanReview.pending(:playground, socket.assigns.playground.id)
        )}
     else
       {:noreply, socket}

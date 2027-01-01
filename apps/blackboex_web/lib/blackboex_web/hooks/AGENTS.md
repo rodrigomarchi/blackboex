@@ -56,9 +56,9 @@ limit of the flow. It asks nothing to the database when the project has no limit
 
 ### `PlanReview` (`hooks/plan_review.ex`)
 
-**Purpose:** Handles `toggle_plan_first`, `approve_plan` and `discard_plan` in the API, flow, page and playground editors. The hooks of the router run first, so `AuthorizeEvents` checks the policy before it.
+**Purpose:** Handles `toggle_plan_first`, `edit_plan`, `change_plan`, `approve_plan` and `discard_plan` in the API, flow, page and playground editors. The hooks of the router run first, so `AuthorizeEvents` checks the policy before it.
 
-**Use when:** A LiveView renders `<.plan_review_card>`. Register it in the LiveView itself: `on_mount BlackboexWeb.Hooks.PlanReview`. Assigns: `:pending_plan`, `:plan_first`, `:chat_loading`.
+**Use when:** A LiveView renders `<.plan_review_card>`. Register it in the LiveView itself: `on_mount BlackboexWeb.Hooks.PlanReview`. Assigns: `:pending_plan` (always from `PlanReview.pending/2`, which reads the saved draft, in `mount` and when a plan run ends), `:plan_first`, `:chat_loading`.
 
 ---
 

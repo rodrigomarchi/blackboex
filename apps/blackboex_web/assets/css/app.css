@@ -1354,8 +1354,8 @@
   padding-left: 1rem;
 }
 .chat-markdown li { margin: 0.125rem 0; }
-.chat-markdown ul li { list-style: disc; }
-.chat-markdown ol li { list-style: decimal; }
+.chat-markdown ul > li { list-style: disc; }
+.chat-markdown ol > li { list-style: decimal; }
 .chat-markdown code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.75em;

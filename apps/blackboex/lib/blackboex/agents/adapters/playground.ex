@@ -71,7 +71,7 @@ defmodule Blackboex.Agents.Adapters.Playground do
   @impl true
   def plan_pipeline(run, _token_sink, opts) do
     PlanGenerator.generate(run, %{
-      subject_label: "code playground (single-file snippet)",
+      subject_label: "a short script that runs by hand",
       current_content: run.input["code_before"] || "",
       user_request: run.trigger_message,
       history: opts[:history],

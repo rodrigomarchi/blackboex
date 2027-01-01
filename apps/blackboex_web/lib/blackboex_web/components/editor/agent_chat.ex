@@ -100,7 +100,7 @@ defmodule BlackboexWeb.Components.Editor.AgentChat do
   attr :plan, :any,
     default: nil,
     doc:
-      "Pending leaf plan to review (`%{title, status, steps}`), or nil. Renders the approve card."
+      "Pending leaf plan to review (`BlackboexWeb.Hooks.PlanReview.pending/2`), or nil. Renders the approve card."
 
   attr :plan_first, :boolean,
     default: false,
@@ -140,13 +140,7 @@ defmodule BlackboexWeb.Components.Editor.AgentChat do
       cancel_event="cancel_chat"
     >
       <:composer_before>
-        <.plan_review_card
-          :if={@plan}
-          title={@plan.title}
-          status={@plan.status}
-          steps={@plan.steps}
-          disabled={@loading}
-        />
+        <.plan_review_card :if={@plan} plan={@plan} disabled={@loading} />
         <.plan_first_toggle :if={is_nil(@plan)} active={@plan_first} disabled={@loading} />
       </:composer_before>
 

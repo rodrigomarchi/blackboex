@@ -91,7 +91,8 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
       plan =
         plan_fixture(%{
           subject: %{type: :flow, id: flow.id, project_id: flow.project_id},
-          title: "Add HTTP step"
+          title: "Add HTTP step",
+          markdown_body: "1. **Insert http_request node**"
         })
 
       view = open_flow_chat(conn, flow)
@@ -103,13 +104,7 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
         {:agent_run_completed,
          %{
            run_id: run_id,
-           result: %{
-             kind: :plan,
-             plan_id: plan.id,
-             title: "Add HTTP step",
-             markdown: "# Add HTTP step",
-             steps: [%{title: "Insert http_request node", acceptance_criteria: ["calls the URL"]}]
-           }
+           result: %{kind: :plan, plan_id: plan.id}
          }}
       )
 
@@ -123,6 +118,41 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
       assert_enqueued(worker: KickoffWorker, args: %{"subject_id" => flow.id})
     end
 
+    test "the person changes the plan, and the build follows their text", %{
+      conn: conn,
+      user: user
+    } do
+      %{flow: flow} = do_setup_flow(user)
+      subject = %{type: :flow, id: flow.id, project_id: flow.project_id}
+      plan = plan_fixture(%{subject: subject, markdown_body: "1. **Up to 1000**"})
+      view = open_flow_chat(conn, flow)
+
+      view |> element(~s(button[phx-click="edit_plan"])) |> render_click()
+      view |> form("#plan-form", %{plan: "1. **Up to 500**"}) |> render_change()
+      html = view |> element(~s(button[phx-click="edit_plan"])) |> render_click()
+      assert html =~ "<strong>Up to 500</strong>"
+
+      view |> element(~s(button[phx-click="approve_plan"])) |> render_click()
+
+      assert %{status: "approved", markdown_body: "1. **Up to 500**"} =
+               Blackboex.Plans.get_plan!(plan.id)
+    end
+
+    test "a plan that another tab replaced is not built", %{conn: conn, user: user} do
+      %{flow: flow} = do_setup_flow(user)
+      subject = %{type: :flow, id: flow.id, project_id: flow.project_id}
+      plan = plan_fixture(%{subject: subject, title: "The old one"})
+      view = open_flow_chat(conn, flow)
+
+      Blackboex.Plans.discard_plan(plan.id)
+      plan_fixture(%{subject: subject, title: "The new one"})
+
+      html = view |> element(~s(button[phx-click="approve_plan"])) |> render_click()
+      assert html =~ "not the last one"
+      assert html =~ "The new one"
+      refute_enqueued(worker: KickoffWorker)
+    end
+
     test "discard deletes the draft and clears the card", %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)
 
@@ -133,17 +163,6 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
         })
 
       view = open_flow_chat(conn, flow)
-      run_id = Ecto.UUID.generate()
-      send(view.pid, {:agent_run_started, %{run_id: run_id, run_type: :plan}})
-
-      send(
-        view.pid,
-        {:agent_run_completed,
-         %{
-           run_id: run_id,
-           result: %{kind: :plan, plan_id: plan.id, title: "Throwaway", steps: []}
-         }}
-      )
 
       assert render(view) =~ ~s(data-role="plan-review-card")
       refute render_click(view, "discard_plan") =~ ~s(data-role="plan-review-card")

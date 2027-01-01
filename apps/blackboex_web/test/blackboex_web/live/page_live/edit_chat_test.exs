@@ -86,7 +86,8 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
       plan =
         plan_fixture(%{
           subject: %{type: :page, id: ctx.page.id, project_id: ctx.page.project_id},
-          title: "Rewrite intro"
+          title: "Rewrite intro",
+          markdown_body: "1. **Tighten the intro**"
         })
 
       {:ok, view, _} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
@@ -98,13 +99,7 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
         {:agent_run_completed,
          %{
            run_id: run_id,
-           result: %{
-             kind: :plan,
-             plan_id: plan.id,
-             title: "Rewrite intro",
-             markdown: "# Rewrite intro",
-             steps: [%{title: "Tighten the intro", acceptance_criteria: ["≤ 3 sentences"]}]
-           }
+           result: %{kind: :plan, plan_id: plan.id}
          }}
       )
 
@@ -126,17 +121,6 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
         })
 
       {:ok, view, _} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
-      run_id = Ecto.UUID.generate()
-      send(view.pid, {:agent_run_started, %{run_id: run_id, run_type: :plan}})
-
-      send(
-        view.pid,
-        {:agent_run_completed,
-         %{
-           run_id: run_id,
-           result: %{kind: :plan, plan_id: plan.id, title: "Throwaway", steps: []}
-         }}
-      )
 
       assert render(view) =~ ~s(data-role="plan-review-card")
       refute render_click(view, "discard_plan") =~ ~s(data-role="plan-review-card")

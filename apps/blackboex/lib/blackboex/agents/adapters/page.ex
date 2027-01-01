@@ -85,7 +85,7 @@ defmodule Blackboex.Agents.Adapters.Page do
       end
 
     PlanGenerator.generate(run, %{
-      subject_label: "markdown documentation page",
+      subject_label: "a page of text",
       current_content: content,
       user_request: run.trigger_message,
       history: opts[:history],

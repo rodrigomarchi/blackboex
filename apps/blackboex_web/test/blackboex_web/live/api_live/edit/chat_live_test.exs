@@ -208,7 +208,8 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
       plan =
         plan_fixture(%{
           subject: %{type: :api, id: api.id, project_id: api.project_id},
-          title: "Add validation"
+          title: "Add validation",
+          markdown_body: "1. **Validate body**"
         })
 
       {:ok, lv, _} = live(conn, chat_path(api))
@@ -220,13 +221,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
         {:agent_run_completed,
          %{
            run_id: run.id,
-           result: %{
-             kind: :plan,
-             plan_id: plan.id,
-             title: "Add validation",
-             markdown: "# Add validation",
-             steps: [%{title: "Validate body", acceptance_criteria: ["rejects blanks"]}]
-           }
+           result: %{kind: :plan, plan_id: plan.id}
          }}
       )
 
@@ -243,7 +238,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
     end
 
     test "discarding a drafted plan clears the card and deletes the draft row",
-         %{conn: conn, api: api, user: user} do
+         %{conn: conn, api: api} do
       plan =
         plan_fixture(%{
           subject: %{type: :api, id: api.id, project_id: api.project_id},
@@ -251,16 +246,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
         })
 
       {:ok, lv, _} = live(conn, chat_path(api))
-      run = start_agent_run(lv, api, user)
-
-      send(
-        lv.pid,
-        {:agent_run_completed,
-         %{
-           run_id: run.id,
-           result: %{kind: :plan, plan_id: plan.id, title: "Throwaway", steps: []}
-         }}
-      )
 
       assert render(lv) =~ ~s(data-role="plan-review-card")
 

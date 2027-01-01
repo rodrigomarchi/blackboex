@@ -73,14 +73,20 @@ defmodule Blackboex.AgentConversations.AgentConversationQueries do
     )
   end
 
-  @spec events_for_conversation(Ecto.UUID.t(), pos_integer()) :: Ecto.Query.t()
-  def events_for_conversation(conversation_id, limit) do
+  @doc "The last events of a conversation, from the newest to the oldest. `types` is `:all` or a list."
+  @spec last_events_for_conversation(Ecto.UUID.t(), pos_integer(), :all | [atom()]) ::
+          Ecto.Query.t()
+  def last_events_for_conversation(conversation_id, limit, types) do
     from(e in AgentEvent,
       where: e.conversation_id == ^conversation_id,
-      order_by: [asc: e.inserted_at, asc: e.sequence],
+      order_by: [desc: e.inserted_at, desc: e.sequence],
       limit: ^limit
     )
+    |> of_types(types)
   end
+
+  defp of_types(query, :all), do: query
+  defp of_types(query, types), do: from(e in query, where: e.event_type in ^types)
 
   @spec event_count(Ecto.UUID.t()) :: Ecto.Query.t()
   def event_count(run_id) do

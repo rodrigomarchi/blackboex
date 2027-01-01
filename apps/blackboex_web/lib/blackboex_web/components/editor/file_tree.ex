@@ -148,7 +148,7 @@ defmodule BlackboexWeb.Components.Editor.FileTree do
         <span
           :if={@node.path in @changed}
           class="size-1.5 rounded-full bg-accent-amber"
-          title="Not saved"
+          title="Changed"
         ></span>
       </span>
     </div>

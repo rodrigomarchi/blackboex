@@ -19,7 +19,7 @@ Receives a birth date and a country. Returns the age and if the person is an
 adult in that country. A date in the future is an error.
 ```
 
-The AI writes examples of what the API must answer, then the code, and runs one against the other until they agree. Then you review it, and **Accept** or **Reject**. To change something later, ask in the same chat. See [Build with AI]({{page:ai_agents}}).
+The AI writes examples of what the API must answer, then the code, and runs one against the other until they agree. Then you see what changes in each file, and **Accept** or **Reject**. To change something later, ask in the same chat. See [Build with AI]({{page:ai_agents}}).
 
 ## Write it yourself
 

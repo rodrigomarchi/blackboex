@@ -4,7 +4,7 @@ defmodule BlackboexWeb.Components.Editor.FileEditor do
   (`live_content`).
 
   Sends `edit_file` with `field` (the path) and `value`, `save_code`, `discard_code`,
-  `toggle_preview`, `copy_file` and `download_file`.
+  `toggle_preview`, `toggle_changes`, `copy_file` and `download_file`.
   """
 
   use BlackboexWeb, :html
@@ -13,6 +13,7 @@ defmodule BlackboexWeb.Components.Editor.FileEditor do
   import BlackboexWeb.Components.Editor.SaveIndicator
   import BlackboexWeb.Components.Shared.CodeEditorField
   import BlackboexWeb.Components.Shared.Markdown
+  import BlackboexWeb.Components.Shared.TextDiff
 
   attr :file, :map, default: nil
   attr :content, :string, default: nil, doc: "the text with the changes that are not saved yet"
@@ -23,6 +24,12 @@ defmodule BlackboexWeb.Components.Editor.FileEditor do
   attr :saving, :boolean, default: false
   attr :errors, :list, default: [], doc: "why the code does not compile"
   attr :preview, :boolean, default: true, doc: "shows a Markdown file as a page"
+
+  attr :changes, :list,
+    default: nil,
+    doc: "lines for `<.text_diff>`, when someone has to decide about a new text of this file"
+
+  attr :show_changes, :boolean, default: true, doc: "shows `changes`, and not the whole new file"
   attr :note, :string, default: nil
   attr :class, :string, default: nil
 
@@ -52,6 +59,20 @@ defmodule BlackboexWeb.Components.Editor.FileEditor do
           </span>
           <.save_indicator :if={@unsaved or @saving} status={if @saving, do: :saving, else: :unsaved} />
           <div class="ml-auto flex items-center gap-1">
+            <.button
+              :if={@changes}
+              type="button"
+              variant="ghost"
+              size="compact"
+              phx-click="toggle_changes"
+            >
+              <.icon
+                name={
+                  if @show_changes, do: "hero-document-text-mini", else: "hero-arrows-right-left-mini"
+                }
+                class="mr-1 size-3.5"
+              />{if @show_changes, do: "Whole file", else: "Changes"}
+            </.button>
             <.button
               :if={@markdown? and @editable}
               type="button"
@@ -113,6 +134,11 @@ defmodule BlackboexWeb.Components.Editor.FileEditor do
         </div>
         <div class="flex-1 min-h-0 relative" id="editor-scroll-region" phx-hook="EditorAutoScroll">
           <%= cond do %>
+            <% @changes && @show_changes -> %>
+              <.text_diff
+                lines={@changes}
+                class="absolute inset-0 overflow-y-auto rounded-none border-0"
+              />
             <% @markdown? and (@preview or not @editable) -> %>
               <div class="absolute inset-0 overflow-y-auto p-6">
                 <.markdown content={@text} class="prose prose-sm prose-invert max-w-none" />

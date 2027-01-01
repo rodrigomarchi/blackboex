@@ -13,6 +13,8 @@ defmodule BlackboexWeb.Components.Editor.ArtifactReviewBar do
 
   import BlackboexWeb.Components.Badge
 
+  alias BlackboexWeb.Helpers.AgentChat
+
   attr :proposal, :map, default: nil
   attr :label, :string, default: "Generated proposal"
   attr :accept_event, :string, default: "accept_proposal"
@@ -73,7 +75,6 @@ defmodule BlackboexWeb.Components.Editor.ArtifactReviewBar do
   end
 
   defp proposal_summary(proposal) do
-    Map.get(proposal, :summary) || Map.get(proposal, "summary") ||
-      "Review the draft before applying it."
+    AgentChat.headline(proposal[:summary]) || "Review the draft before applying it."
   end
 end

@@ -23,7 +23,8 @@ Everything is addressed by a `subject` —
   also stops the work.
 - Events: `append_event/2` (assigns `sequence` under a run-row `FOR UPDATE` lock),
   `list_events/2`,
-  `list_active_conversation_events/2`, `thread_history/2`.
+  `list_active_conversation_events/2` (the last ones, oldest first; `:limit`, `:types`), `thread_history/2` (what the
+  model reads: the last messages, and if a request was stopped, failed or had its change rejected).
 
 Query builders live in `AgentConversationQueries` (pure, no `Repo`).
 

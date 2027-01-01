@@ -43,6 +43,34 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
     end
   end
 
+  describe "the conversation" do
+    setup %{api: api, user: user} do
+      for text <- ["First request", "Second request"] do
+        run = running_agent_run(api, user)
+        event = %{event_type: :user_message, content: text}
+        {:ok, _event} = AgentConversations.append_event(run, event)
+        {:ok, _run} = AgentConversations.complete_run(run, %{run_summary: "ok"})
+      end
+
+      :ok
+    end
+
+    test "has all its requests after a reload", %{conn: conn, api: api} do
+      {:ok, _lv, html} = live(conn, api_editor(api, "chat"))
+      assert html =~ "First request"
+      assert html =~ "Second request"
+    end
+
+    test "a new one starts empty, also for the AI", %{conn: conn, api: api} do
+      {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
+      refute render_click(lv, "clear_conversation") =~ "Second request"
+
+      {:ok, _lv, html} = live(conn, api_editor(api, "chat"))
+      refute html =~ "Second request"
+      assert AgentConversations.thread_history(%{type: :api, id: api.id}) == []
+    end
+  end
+
   describe "durable artifact proposals" do
     test "reloads a pending proposal after an unaccepted completed run", %{
       conn: conn,
@@ -71,6 +99,41 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
 
       assert Apis.get_file(api.id, "/src/handler.ex").content ==
                "def handle(_), do: %{version: 1}"
+    end
+
+    test "shows what changes in each file, and the files that are new", ctx do
+      proposal =
+        api_artifact_proposal_fixture(ctx.api, %{
+          user_id: ctx.user.id,
+          summary: "Two changes\n- and a detail",
+          files: [
+            %{path: "/src/handler.ex", content: "def handle(_), do: %{version: 2}"},
+            %{path: "/src/prices.ex", content: "defmodule Prices do\nend"}
+          ]
+        })
+
+      {:ok, _run} =
+        proposal.run_id
+        |> AgentConversations.get_run!()
+        |> AgentConversations.complete_run(%{run_summary: "ok"})
+
+      {:ok, lv, _html} = live(ctx.conn, api_editor(ctx.api, "chat"))
+
+      assert has_element?(lv, "[data-change=del]", "version: 1")
+      assert has_element?(lv, "[data-change=ins]", "version: 2")
+      refute lv |> element("[data-role=artifact-review-bar]") |> render() =~ "detail"
+
+      lv |> element("button[phx-click=toggle_changes]") |> render_click()
+      refute has_element?(lv, "[data-change]")
+
+      lv |> element("[role=treeitem][phx-value-path='/src/prices.ex']") |> render_click()
+      refute has_element?(lv, "button[phx-click=toggle_changes]")
+      assert render(lv) =~ "Prices"
+
+      html = render_click(lv, "reject_proposal")
+      assert html =~ "The change was rejected."
+      refute has_element?(lv, "[phx-value-path='/src/prices.ex']")
+      assert has_element?(lv, "button[phx-click=save_code]")
     end
 
     test "reject marks the durable proposal rejected without changing files or versions", %{

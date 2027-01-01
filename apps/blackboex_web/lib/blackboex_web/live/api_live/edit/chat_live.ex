@@ -38,7 +38,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
         api_id = socket.assigns.api.id
         active_run_id = AgentChat.follow(socket, :api, api_id)
         agent_conversation = AgentConversations.get_active_conversation(%{type: :api, id: api_id})
-        {agent_events, current_run} = load_conversation_events(agent_conversation)
+        {agent_events, current_run} = load_conversation(api_id, agent_conversation)
 
         api = socket.assigns.api
         files = Apis.list_files_with_virtual(api)
@@ -49,6 +49,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
             chat_input: "",
             chat_loading: active_run_id != nil,
             pending_proposal: pending_proposal,
+            show_changes: true,
             plan_first: false,
             pending_plan: PlanReview.pending(:api, api.id),
             streaming_tokens: "",
@@ -57,11 +58,10 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
             current_run_id: active_run_id,
             current_run: current_run,
             agent_events: agent_events,
-            agent_conversation: agent_conversation,
             code: CodeEditing.text_of(files, "source"),
             test_code: CodeEditing.text_of(files, "test"),
             files: files,
-            selected_file: Enum.find(files, &(&1.path == "/src/handler.ex")),
+            selected_file: first_file(files, pending_proposal),
             editor_live_content: nil,
             llm_configured?: LLM.configured?(api.project_id),
             configure_url: project_path(socket.assigns.current_scope, "/settings/integrations")
@@ -88,10 +88,10 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
         <%!-- File Tree (left) --%>
         <div class="w-48 shrink-0 max-lg:h-44 max-lg:w-full max-lg:border-b">
           <.file_tree
-            files={CodeEditing.files(@files, @drafts)}
+            files={shown_files(assigns)}
             selected_path={if(@selected_file, do: @selected_file.path)}
             generating={@chat_loading}
-            changed={Map.keys(@drafts)}
+            changed={changed_paths(@pending_proposal, @drafts)}
             movable={CodeEditing.writable?(assigns) && (&CodeFiles.movable?/1)}
           />
         </div>
@@ -108,6 +108,8 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
             saving={@saving_code}
             errors={@code_errors}
             preview={@preview}
+            changes={proposed_changes(@pending_proposal, @selected_file)}
+            show_changes={@show_changes}
             note={@api.status == "published" && "Published: the address answers with what you save."}
           />
         </div>
@@ -155,8 +157,17 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
 
   @impl true
   def handle_event("select_file", %{"path" => path}, socket) do
-    {:noreply, socket |> CodeEditing.open(path) |> recompute_editor_content()}
+    socket =
+      case proposed_file(socket.assigns.pending_proposal, path) do
+        %{new?: true} = file -> assign(socket, selected_file: file)
+        _in_the_api -> CodeEditing.open(socket, path)
+      end
+
+    {:noreply, recompute_editor_content(socket)}
   end
+
+  def handle_event("toggle_changes", _params, socket),
+    do: {:noreply, assign(socket, show_changes: not socket.assigns.show_changes)}
 
   def handle_event("copy_file", _params, socket) do
     content = shown_content(socket.assigns)
@@ -223,12 +234,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     if socket.assigns.chat_loading do
       {:noreply, put_flash(socket, :error, "Cannot clear while agent is running")}
     else
-      {:noreply,
-       assign(socket,
-         pending_proposal: nil,
-         agent_events: [],
-         streaming_tokens: ""
-       )}
+      start_new_conversation(socket)
     end
   end
 
@@ -402,6 +408,26 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
 
   # ── Private Helpers (socket-dependent) ───────────────────────────────
 
+  # A change that waits for an answer stays: it does not depend on the chat
+  defp start_new_conversation(socket) do
+    api = socket.assigns.api
+    subject = Map.put(Map.take(api, [:id, :organization_id, :project_id]), :type, :api)
+
+    case AgentConversations.start_new_conversation(subject) do
+      {:ok, _conversation} ->
+        {:noreply,
+         assign(socket,
+           agent_events: [],
+           current_run: nil,
+           streaming_tokens: ""
+         )}
+
+      {:error, reason} ->
+        Logger.warning("start_new_conversation failed: #{inspect(reason)}")
+        {:noreply, put_flash(socket, :error, "Could not start a new conversation.")}
+    end
+  end
+
   defp handle_agent_action(socket, tool_name, args) do
     now = DateTime.utc_now()
     seq = length(socket.assigns.agent_events)
@@ -484,25 +510,21 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
         refreshed_api
       )
     else
-      {:noreply, put_flash(socket, :info, summary || "Agent completed")}
+      {:noreply, put_flash(socket, :info, AgentChat.headline(summary) || "Agent completed")}
     end
   end
 
-  defp load_conversation_events(nil), do: {[], nil}
+  defp load_conversation(_api_id, nil), do: {[], nil}
 
-  defp load_conversation_events(agent_conversation) do
-    case AgentConversations.list_runs(agent_conversation.id, limit: 1) do
-      [latest_run | _] ->
-        events =
-          AgentConversations.list_events(latest_run.id)
-          |> Enum.map(&H.event_to_display/1)
-          |> Enum.reject(&is_nil/1)
+  defp load_conversation(api_id, conversation) do
+    events =
+      %{type: :api, id: api_id}
+      |> AgentConversations.list_active_conversation_events()
+      |> Enum.map(&H.event_to_display/1)
+      |> Enum.reject(&is_nil/1)
+      |> Enum.with_index(&Map.put(&1, :id, &2))
 
-        {events, latest_run}
-
-      [] ->
-        {[], nil}
-    end
+    {events, conversation.id |> AgentConversations.list_runs(limit: 1) |> List.first()}
   end
 
   defp terminal_generation_status(api, terminal_status) do
@@ -526,6 +548,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
            drafts: %{},
            code_errors: [],
            pending_proposal: nil,
+           agent_events: with_decision(socket, :accepted),
            chat_loading: false,
            pipeline_status: nil,
            current_run_id: nil,
@@ -560,8 +583,12 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
       {:ok, _proposal} ->
         {:noreply,
          socket
-         |> assign(pending_proposal: nil)
-         |> assign(editor_live_content: nil)
+         |> assign(
+           pending_proposal: nil,
+           agent_events: with_decision(socket, :rejected),
+           editor_live_content: nil
+         )
+         |> CodeEditing.open(socket.assigns.selected_file && socket.assigns.selected_file.path)
          |> put_flash(:info, "Proposal rejected")}
 
       {:error, {:terminal_state, _status}} ->
@@ -574,6 +601,9 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
         {:noreply, put_flash(socket, :error, "Could not reject proposal")}
     end
   end
+
+  defp with_decision(%{assigns: %{agent_events: events}}, decision),
+    do: events ++ [H.decided(decision, DateTime.utc_now(), length(events))]
 
   defp do_agent_chat(socket, message) do
     api = socket.assigns.api
@@ -625,11 +655,17 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
 
     cond do
       proposal ->
+        review = proposal_to_review(proposal, socket.assigns.files)
+
         {:noreply,
          socket
-         |> assign(pending_proposal: proposal_to_review(proposal, socket.assigns.files))
+         |> assign(
+           pending_proposal: review,
+           show_changes: true,
+           selected_file: first_file(socket.assigns.files, review)
+         )
          |> recompute_editor_content()
-         |> put_flash(:info, summary || "Code ready for review")}
+         |> put_flash(:info, AgentChat.headline(summary) || "Code ready for review")}
 
       socket.assigns.code != "" ->
         {:noreply, put_flash(socket, :error, "Agent completed but no saved proposal was found")}
@@ -640,7 +676,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
         {:noreply,
          socket
          |> assign(code: code, test_code: test_code)
-         |> put_flash(:info, summary || "Code generated successfully")}
+         |> put_flash(:info, AgentChat.headline(summary) || "Code generated successfully")}
     end
   end
 
@@ -677,63 +713,63 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   end
 
   defp proposal_to_review(proposal, current_files) do
-    proposed_files = Enum.map(proposal.payload["files"] || [], &normalize_proposed_file/1)
-    source_code = proposed_files |> Enum.filter(&(&1.file_type == "source")) |> files_content()
-    test_code = proposed_files |> Enum.filter(&(&1.file_type == "test")) |> files_content()
-    primary_source = Enum.find(proposed_files, &(&1.path == "/src/handler.ex"))
-    current_source = Enum.find(current_files, &(&1.path == "/src/handler.ex"))
+    current = Map.new(current_files, &{&1.path, file_content(&1)})
+    files = proposal.payload["files"] || []
 
     %{
       proposal_id: proposal.id,
-      code: source_code,
-      test_code: test_code,
-      diff:
-        DiffEngine.compute_diff(
-          file_content(current_source),
-          file_content(primary_source)
-        ),
-      test_diff: [],
-      files_changed: files_changed_from_proposal(current_files, proposed_files),
       summary: proposal.summary || "Agent completed",
-      explanation: proposal.summary || "Agent completed",
-      instruction: proposal.summary,
-      validation: EditHelpers.restore_validation_report(proposal.validation_metadata)
+      files_changed:
+        for(
+          file <- files,
+          current[file["path"]] != file["content"],
+          do: changed_file(file, current[file["path"]])
+        )
     }
   end
 
-  defp files_changed_from_proposal(current_files, proposed_files) do
-    proposed_files
-    |> Enum.map(fn proposed_file ->
-      current_file = Enum.find(current_files, &(&1.path == proposed_file.path))
-      old_content = file_content(current_file)
-      new_content = file_content(proposed_file)
-
-      %{
-        path: proposed_file.path,
-        content: new_content,
-        diff: DiffEngine.compute_diff(old_content, new_content),
-        changed: old_content != new_content
-      }
-    end)
-    |> Enum.filter(& &1.changed)
-  end
-
-  defp normalize_proposed_file(file) do
-    path = file[:path] || file["path"]
-
+  defp changed_file(%{"path" => path, "content" => content} = file, current) do
     %{
       path: path,
-      content: file[:content] || file["content"] || "",
-      file_type: file[:file_type] || file["file_type"] || Apis.infer_file_type(path)
+      content: content,
+      file_type: file["file_type"] || Apis.infer_file_type(path),
+      read_only: false,
+      new?: current == nil,
+      diff: DiffEngine.compute_diff(current || "", content)
     }
   end
 
-  defp files_content(files) do
-    files
-    |> Enum.map_join("\n\n", &file_content/1)
+  defp proposed_file(nil, _path), do: nil
+
+  defp proposed_file(proposal, path) when is_binary(path),
+    do: Enum.find(proposal.files_changed, &(&1.path == path))
+
+  # Nothing to compare in a new file
+  defp proposed_changes(_proposal, nil), do: nil
+
+  defp proposed_changes(proposal, file) do
+    case proposed_file(proposal, file.path) do
+      %{new?: false, diff: diff} -> diff
+      _no_change -> nil
+    end
   end
 
-  defp file_content(nil), do: ""
+  defp changed_paths(nil, drafts), do: Map.keys(drafts)
+  defp changed_paths(proposal, _drafts), do: Enum.map(proposal.files_changed, & &1.path)
+
+  defp shown_files(%{pending_proposal: nil} = assigns),
+    do: CodeEditing.files(assigns.files, assigns.drafts)
+
+  defp shown_files(assigns),
+    do: assigns.files ++ Enum.filter(assigns.pending_proposal.files_changed, & &1.new?)
+
+  # The first file with code that changed, or the handler
+  defp first_file(files, proposal) do
+    changed = if proposal, do: Enum.sort_by(proposal.files_changed, &(&1.file_type != "source"))
+    path = if changed in [nil, []], do: "/src/handler.ex", else: hd(changed).path
+    Enum.find(files ++ (changed || []), &(&1.path == path))
+  end
+
   defp file_content(%{content: content}) when is_binary(content), do: content
   defp file_content(_file), do: ""
 
@@ -779,10 +815,8 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
 
   defp resolve_editor_content(%{chat_loading: false, pending_proposal: proposal} = assigns)
        when not is_nil(proposal) do
-    case proposed_file_content(proposal, assigns.selected_file) do
-      nil -> nil
-      content -> content
-    end
+    file = assigns.selected_file && proposed_file(proposal, assigns.selected_file.path)
+    file && file.content
   end
 
   defp resolve_editor_content(%{chat_loading: false}), do: nil
@@ -812,18 +846,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
 
   defp selected_file_content(assigns),
     do: (assigns.selected_file && assigns.selected_file.content) || ""
-
-  defp proposed_file_content(_proposal, nil), do: nil
-
-  defp proposed_file_content(proposal, selected_file) do
-    proposal
-    |> Map.get(:files_changed, [])
-    |> Enum.find(&(&1.path == selected_file.path))
-    |> case do
-      nil -> nil
-      file -> file.content
-    end
-  end
 
   defp auto_select_file_for_step(socket, status)
        when status in [:generating, :compiling, :linting] do

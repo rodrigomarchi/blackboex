@@ -341,7 +341,7 @@ These are **not** LiveComponents — they are stateless function components rend
 | `<.status_bar>` | `Editor.StatusBar` | `api` | `versions`, `selected_version` |
 | `<.code_viewer>` | `Editor.CodeViewer` | `code` | `label`, `class` |
 | `<.file_tree>` | `Editor.FileTree` | `files` | `selected_path`, `generating`, `changed`, `movable` |
-| `<.file_editor>` | `Editor.FileEditor` | — | `file`, `content`, `live_content`, `streaming`, `editable`, `unsaved`, `saving`, `errors`, `preview`, `note`, `class` |
+| `<.file_editor>` | `Editor.FileEditor` | — | `file`, `content`, `live_content`, `streaming`, `editable`, `unsaved`, `saving`, `errors`, `preview`, `changes`, `show_changes`, `note`, `class` |
 | `<.save_indicator>` | `Editor.SaveIndicator` | — | `status` (`:saved` \| `:saving` \| `:unsaved`) |
 
 ### Playground sidebar components

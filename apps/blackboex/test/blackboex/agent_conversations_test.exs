@@ -299,6 +299,44 @@ defmodule Blackboex.AgentConversationsTest do
              ] = AgentConversations.thread_history(subject)
     end
 
+    test "thread_history has the last messages, and not the first ones", ctx do
+      %{subject: subject, run: run} = ctx
+
+      for number <- 1..6 do
+        for {type, text} <- [
+              user_message: "ask #{number}",
+              tool_call: "x",
+              completed: "#{number}"
+            ],
+            do: AgentConversations.append_event(run, %{event_type: type, content: text})
+      end
+
+      assert [%{content: "ask 6"}, %{content: "6"}] =
+               AgentConversations.thread_history(subject, limit: 2)
+
+      assert ["5", "ask 6", "6"] =
+               subject
+               |> AgentConversations.list_active_conversation_events(
+                 limit: 3,
+                 types: [:user_message, :completed]
+               )
+               |> Enum.map(& &1.content)
+    end
+
+    test "thread_history says that the change was rejected", %{subject: subject, run: run} do
+      for {type, text} <- [
+            user_message: "one",
+            completed: "done",
+            status_change: "proposal_rejected",
+            user_message: "two",
+            status_change: "proposal_accepted"
+          ],
+          do: AgentConversations.append_event(run, %{event_type: type, content: text})
+
+      assert ["one", "done", "(The user rejected" <> _, "two"] =
+               subject |> AgentConversations.thread_history() |> Enum.map(& &1.content)
+    end
+
     test "thread_history is empty when there is no active conversation", %{user: user, org: org} do
       other = api_fixture(%{user: user, org: org})
       assert AgentConversations.thread_history(subject_for(other)) == []

@@ -1684,13 +1684,14 @@ One file of an API, to write or to read. Sends `edit_file`, `save_code`, `discar
 | `unsaved`, `saving` | `:boolean` | `false` | State of **Save** and **Discard** |
 | `errors` | `:list` | `[]` | Why the code does not compile |
 | `preview` | `:boolean` | `true` | Shows a Markdown file as a page |
+| `changes`, `show_changes` | `:list`, `:boolean` | `nil`, `true` | The lines that change, for `<.text_diff>`, while someone reviews a proposal. The button **Whole file** sends `toggle_changes` |
 | `note` | `:string` | `nil` | A line beside the buttons |
 
 #### `<.file_tree>`
 
 Module: `BlackboexWeb.Components.Editor.FileTree`
 
-`files` (required), `selected_path`, `generating`, and `changed`: the paths with changes that are not saved, which have a dot. `movable` is for who can change the files: a function that says which ones can have another name or go away. With it there is the button **New file**. Sends `new_file`, `rename_file` and `request_confirm` (`delete_file`), with `path`.
+`files` (required), `selected_path`, `generating`, and `changed`: the paths with changes that are not saved or that a proposal changes, which have a dot. `movable` is for who can change the files: a function that says which ones can have another name or go away. With it there is the button **New file**. Sends `new_file`, `rename_file` and `request_confirm` (`delete_file`), with `path`.
 
 #### `<.file_dialog>`
 

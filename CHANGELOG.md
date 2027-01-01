@@ -135,6 +135,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- The AI reads the last messages of a conversation. In a long one it read only the first ones
+- The AI knows when you rejected a change
+- **New conversation** in the editor of an API also starts a new one for the AI, and the chat has all its requests
+  after a reload
+- The review of a change in an API shows the lines that change in each file, and the files that are new
 - A click below the last line of a code editor puts the cursor there
 - The example request of an API that the AI builds comes from an example that passed, and not from a guess by the name
   of the field. It stays when you change the code and the fields are the same.

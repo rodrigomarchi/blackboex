@@ -96,8 +96,12 @@ defmodule BlackboexWeb.Helpers.AgentChat do
     end
   end
 
-  defp list_events(type, id, limit),
-    do: AgentConversations.list_active_conversation_events(%{type: type, id: id}, limit: limit)
+  defp list_events(type, id, limit) do
+    AgentConversations.list_active_conversation_events(%{type: type, id: id},
+      limit: limit,
+      types: [:user_message, :completed, :failed, :canceled]
+    )
+  end
 
   defp said(%{event_type: :user_message, content: text}), do: [{"user", text}]
   defp said(%{event_type: :completed, content: text}), do: [{"assistant", text || ""}]
@@ -108,6 +112,11 @@ defmodule BlackboexWeb.Helpers.AgentChat do
   @doc "What the chat says when the person stopped the agent."
   @spec canceled() :: String.t()
   def canceled, do: "Agent run canceled."
+
+  @doc "The first line of what the agent said, where there is only space for one."
+  @spec headline(String.t() | nil) :: String.t() | nil
+  def headline(nil), do: nil
+  def headline(text), do: text |> String.split("\n", parts: 2) |> hd()
 
   @doc "The chat of a page or playground after the run ended."
   @spec finish(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()

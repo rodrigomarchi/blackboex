@@ -330,22 +330,36 @@ defmodule Blackboex.AgentConversations do
     run_id |> Q.events_for_run(limit) |> Repo.all()
   end
 
+  @doc """
+  The last events of the conversation that is open, oldest first. Options: `:limit` and `:types`, which are
+  all when it is not given.
+  """
   @spec list_active_conversation_events(subject_ref(), keyword()) :: [AgentEvent.t()]
   def list_active_conversation_events(subject, opts \\ []) do
     limit = Keyword.get(opts, :limit, 200)
+    types = Keyword.get(opts, :types, :all)
 
     case get_active_conversation(subject) do
-      nil -> []
-      conversation -> conversation.id |> Q.events_for_conversation(limit) |> Repo.all()
+      nil ->
+        []
+
+      conversation ->
+        conversation.id
+        |> Q.last_events_for_conversation(limit, types)
+        |> Repo.all()
+        |> Enum.reverse()
     end
   end
 
+  @said [:user_message, :completed, :assistant_message, :canceled, :failed, :status_change]
+
+  @doc "What the model reads about the conversation: the last messages, and what became of each request."
   @spec thread_history(subject_ref(), keyword()) :: [%{role: String.t(), content: String.t()}]
   def thread_history(subject, opts \\ []) do
     limit = Keyword.get(opts, :limit, 20)
 
     subject
-    |> list_active_conversation_events(limit: limit * 2)
+    |> list_active_conversation_events(limit: limit * 2, types: @said)
     |> Enum.flat_map(&event_to_history_message/1)
     |> Enum.take(-limit)
   end
@@ -368,6 +382,10 @@ defmodule Blackboex.AgentConversations do
 
   defp event_to_history_message(%{event_type: :failed}),
     do: [%{role: "assistant", content: "(This request failed. Nothing changed.)"}]
+
+  # The content that the agent gets is the one without the change
+  defp event_to_history_message(%{event_type: :status_change, content: "proposal_rejected"}),
+    do: [%{role: "assistant", content: "(The user rejected this change. Nothing changed.)"}]
 
   defp event_to_history_message(_), do: []
 end

@@ -1,6 +1,6 @@
 defmodule Blackboex.PlaygroundAgent.Project do
   @moduledoc """
-  What the code of a playground can use of its project, as the model reads it: flows, APIs and the
+  What the code of a playground can use of its project, as the model reads it: tables, flows, APIs and the
   names of the env vars, never their values. And how the last run of the code ended.
   """
 
@@ -10,10 +10,11 @@ defmodule Blackboex.PlaygroundAgent.Project do
   alias Blackboex.LLM.PromptSanitizer
   alias Blackboex.Playgrounds
   alias Blackboex.ProjectEnvVars
+  alias Blackboex.Tables
 
   @max_output 4_000
 
-  @doc "The flows that are active, the APIs that are published and the names of the env vars."
+  @doc "The tables, the flows that are active, the APIs that are published and the names of the env vars."
   @spec describe(Ecto.UUID.t()) :: String.t()
   def describe(project_id) do
     flows = for %{status: "active"} = flow <- Flows.list_for_project(project_id), do: flow(flow)
@@ -22,6 +23,7 @@ defmodule Blackboex.PlaygroundAgent.Project do
 
     """
     What the project has, and nothing else exists:
+    #{tables(Tables.list(project_id))}
     Active flows, for Api.call_flow:
     #{list(flows)}
     Published APIs, for Api.call_api:
@@ -49,6 +51,9 @@ defmodule Blackboex.PlaygroundAgent.Project do
         ""
     end
   end
+
+  defp tables([]), do: "Tables of the project:\n- none"
+  defp tables(tables), do: tables |> Tables.describe() |> String.trim()
 
   defp list([]), do: "- none"
   defp list(lines), do: Enum.join(lines, "\n")

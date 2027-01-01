@@ -28,6 +28,11 @@ Interactive single-cell Elixir REPL within projects for code experimentation.
 - **Rate limiting**: 10 executions/min/user via ExRated
 - **Output truncation**: Max 64KB
 
+## Tables
+
+The code has `table_find` and the other functions of `CodeGen.HandlerTables`, as an API. `Executor` puts the
+project in the process, and without one the tables are empty and live only in the run.
+
 ## Http Module (SSRF Protection)
 
 - Only allows `GET`, `POST`, `PUT`, `PATCH`, `DELETE` methods

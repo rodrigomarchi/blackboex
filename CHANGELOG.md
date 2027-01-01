@@ -39,7 +39,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Tests of an API can have `setup`, to put rows in the tables before each test
 - Ask something about an API, a page or a playground in its chat, such as why it gives a value. The AI answers, and
   changes nothing
-- The AI of a playground knows the flows, the APIs and the names of the env vars of the project, and how the last run
+- A playground reads and changes the tables of the project, with `table_find` and the others, as an API does
+- The AI of a playground knows the tables, the flows, the APIs and the names of the env vars of the project, and how the last run
   ended, so it can repair the code
 - A playground calls a flow or an API of its project only by the slug: `Api.call_flow("new-order", input)`
 - Code of a playground that cannot compile says what is wrong, and in which line

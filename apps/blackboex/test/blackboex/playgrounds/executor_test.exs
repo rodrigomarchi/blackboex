@@ -35,6 +35,22 @@ defmodule Blackboex.Playgrounds.ExecutorTest do
     end
   end
 
+  describe "tables" do
+    setup [:create_user_and_org, :create_project, :create_table]
+
+    test "the code reads and writes the tables of its project only", ctx do
+      row_fixture(ctx.table, %{"name" => "Ana"})
+      code = ~s{table_find("#{ctx.table.slug}") |> Enum.map(& &1["name"])}
+
+      assert {:ok, output} = Executor.execute(code, ctx.user.id, ctx.project.id)
+      assert output =~ "Ana"
+
+      other = project_fixture(%{user: ctx.user, org: ctx.org})
+      assert {:error, reason} = Executor.execute(code, ctx.user.id, other.id)
+      assert reason =~ "no table"
+    end
+  end
+
   describe "what the compiler says" do
     test "a run that cannot compile says what and where" do
       assert {:error, message} = Executor.execute("x = 1\nx + total")

@@ -55,7 +55,7 @@ people.
 ## Who uses it
 
 - Flows: the `table` node (`FlowExecutor.Nodes.Table`), and tables as tools of the `ai` node.
-- APIs: `table_find/3`, `table_get/2`, `table_insert/2`, `table_update/3` and `table_delete/2`, by
+- APIs and playgrounds: `table_find/3`, `table_get/2`, `table_insert/2`, `table_update/3` and `table_delete/2`, by
   slug (`CodeGen.HandlerTables`). In the tests of an API every table starts empty.
 - People: `TableLive`.
 

@@ -18,6 +18,7 @@ defmodule Blackboex.Samples.Playground do
     [
       enum_basics(),
       call_echo_flow(echo_flow_uuid),
+      read_table(),
       pipe_operator(),
       pattern_matching(),
       with_clauses(),
@@ -81,6 +82,28 @@ defmodule Blackboex.Samples.Playground do
         {:ok, response} -> IO.inspect(response, label: "Response")
         {:error, reason} -> IO.puts("Error: \#{reason}")
       end
+      """
+    }
+  end
+
+  defp read_table do
+    %{
+      kind: :playground,
+      id: "read_table",
+      sample_uuid: Id.uuid(:playground, "read_table"),
+      name: "Tables - Adding the Expenses",
+      description: "Reads a table of the project and adds its values.",
+      category: "Blackboex",
+      code: """
+      # The name is the one in the address of the table. Each row is a map with text keys.
+      expenses = table_find("expenses", %{}, sort: "description", limit: 1000)
+
+      for expense <- expenses do
+        IO.puts("\#{expense["description"]}: \#{expense["amount"]}")
+      end
+
+      total = expenses |> Enum.map(&(&1["amount"] || 0)) |> Enum.sum()
+      IO.puts("\#{length(expenses)} expenses, \#{total} in total")
       """
     }
   end

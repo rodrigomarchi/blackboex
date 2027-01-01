@@ -36,9 +36,9 @@ The [Table step]({{page:flow_steps}}) finds, adds, changes and deletes rows. In 
 
 A table can be a tool of [the AI step]({{page:flow_ai}}). You choose what it can do there.
 
-### APIs
+### APIs and playgrounds
 
-The code of an API uses the table by its name in the address, such as `customers`:
+The code of an API, or of a [playground]({{page:playgrounds}}), uses the table by its name in the address, such as `customers`:
 
 ```elixir
 table_find("customers", %{"plan" => "paid"}, sort: "name", limit: 20)
@@ -48,4 +48,4 @@ table_update("customers", id, %{"plan" => "paid"})
 table_delete("customers", id)
 ```
 
-In the tests of an API every table starts empty, so a test never touches your data.
+In the tests of an API every table starts empty, so a test never touches your data. A playground works with the real rows.

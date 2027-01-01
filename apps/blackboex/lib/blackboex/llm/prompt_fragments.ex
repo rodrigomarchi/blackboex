@@ -106,16 +106,25 @@ defmodule Blackboex.LLM.PromptFragments do
         `nil` when the variable is not set: handle that case with a clear error. NEVER hardcode a
         secret, and never return one or put it in an error message. Do not define your own `env/1`.
     11. Data that must stay between requests goes in the tables of the project. Never keep it in the
-        code. A table is named by its slug, and a row is a map with text keys, `"id"` included:
+        code. #{table_functions()}
+        In tests every table starts empty: insert the rows that the test needs, in a `setup do`
+        when all the tests of the file need them. Use only tables that
+        exist, or say in the summary which one to create, with its columns.
+    """
+  end
+
+  @doc "How the code of an API or of a playground uses the tables of the project."
+  @spec table_functions() :: String.t()
+  def table_functions do
+    String.trim("""
+    A table is named by its slug, and a row is a map with text keys, `"id"` included:
         `table_find("customers", %{"plan" => "paid"}, sort: "name", desc: true, limit: 20)` returns
         a list; `table_get("customers", id)` returns a row or `nil`;
         `table_insert("customers", %{"name" => "Ana"})` and `table_update("customers", id, changes)`
         return `{:ok, row}` or `{:error, errors}`, where errors is a map of column to message (or
         `:not_found`); `table_delete("customers", id)` returns `{:ok, row}` or `{:error, :not_found}`.
-        In tests every table starts empty: insert the rows that the test needs, in a `setup do`
-        when all the tests of the file need them. Use only tables that
-        exist, or say in the summary which one to create, with its columns.
-    """
+        `table_find` gives 100 rows, or up to 1000 with `limit:`, and the next ones with `offset:`.
+    """)
   end
 
   @doc "What the code of an API reaches, for who decides if a request can be done."
@@ -138,12 +147,13 @@ defmodule Blackboex.LLM.PromptFragments do
   @spec playground_reach() :: String.t()
   def playground_reach do
     """
-    The code of a playground reaches only the flows, the APIs and the env vars of the project, and public addresses. It
-    never reaches the tables, files, pages and documents of the project, the server, or email, and it runs only when a
-    person chooses Run.
+    The code of a playground reaches only the tables, the flows, the APIs and the env vars of the project, and public
+    addresses. It never reaches the files, pages and documents of the project, the server, or email, and it runs only
+    when a person chooses Run.
 
     When the person asks for something else, say that it cannot be done here, and offer the nearest way:
-    - Data of a table, or a search in documents: a flow or an API does it, and the playground calls it.
+    - A search in documents and pages: a flow does it, and the playground calls it.
+    - A table that is not in the list of the project: the person creates it in Tables. Give the name and the columns.
     - An email, or something that runs by itself: a flow, with a schedule when it repeats.
     Never use invented data as if it was the real one. Data of example is only for when the person asks for it, or
     for a new script that needs some and has none: say it in the summary.

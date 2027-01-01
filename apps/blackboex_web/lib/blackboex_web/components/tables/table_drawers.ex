@@ -177,7 +177,7 @@ defmodule BlackboexWeb.Components.Tables.TableDrawers do
       </section>
 
       <section class="space-y-3">
-        <.how_to icon="hero-cube" color="accent-blue" title="In the code of an API">
+        <.how_to icon="hero-cube" color="accent-blue" title="In the code of an API or a playground">
           The code knows the table as <code class="font-mono text-foreground">{@table.slug}</code>.
         </.how_to>
         <pre

@@ -12,6 +12,7 @@ defmodule Blackboex.Playgrounds.Executor do
   """
 
   alias Blackboex.CodeGen.ASTValidator
+  alias Blackboex.CodeGen.HandlerTables
   alias Blackboex.CodeGen.UserCode
   alias Blackboex.Playgrounds.CompileCheck
 
@@ -86,11 +87,19 @@ defmodule Blackboex.Playgrounds.Executor do
     options = [allowed_modules: @allowed_modules, defmodule: false]
 
     with {:ok, ast} <- ASTValidator.validate(source_code, options),
-         [] <- CompileCheck.problems(ast, source_code, problems) do
-      {:ok, ast}
+         [] <- ast |> with_tables() |> CompileCheck.problems(source_code, problems) do
+      {:ok, with_tables(ast)}
     else
       {:error, reasons} -> {:error, Enum.join(reasons, "; ")}
       [_ | _] = problems -> {:error, Enum.join(problems, "\n")}
+    end
+  end
+
+  # `table_find` and the others, as in the code of an API
+  defp with_tables(ast) do
+    quote do
+      import HandlerTables, only: unquote(HandlerTables.functions()), warn: false
+      unquote(ast)
     end
   end
 
@@ -101,6 +110,7 @@ defmodule Blackboex.Playgrounds.Executor do
         fn ->
           Process.flag(:max_heap_size, %{size: @max_heap_size, kill: true, error_logger: false})
           Process.put(:playground_project_id, project_id)
+          HandlerTables.put_project(project_id)
 
           try do
             {:ok, string_io} = StringIO.open("")

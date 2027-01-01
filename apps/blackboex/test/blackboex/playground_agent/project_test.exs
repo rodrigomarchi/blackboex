@@ -18,7 +18,10 @@ defmodule Blackboex.PlaygroundAgent.ProjectTest do
       value: "very-secret"
     })
 
+    table = table_fixture(%{project: ctx.project})
+
     text = Project.describe(ctx.project.id)
+    assert text =~ table.slug
     assert text =~ flow.slug
     refute text =~ draft.slug
     assert text =~ "FREIGHT_KEY"

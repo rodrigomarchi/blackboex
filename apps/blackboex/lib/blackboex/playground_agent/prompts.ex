@@ -26,6 +26,10 @@ defmodule Blackboex.PlaygroundAgent.Prompts do
   ALLOWED MODULES:
   #{Enum.join(Executor.allowed_modules(), ", ")}
 
+  TABLES OF THE PROJECT:
+  #{PromptFragments.table_functions()}
+  They are the real data: change or delete rows only when the request asks for it.
+
   CUSTOM HELPERS (explicit alias):
   - Blackboex.Playgrounds.Http — get/2, post/3, put/3, patch/3, delete/2.
     Returns {:ok, %{status, headers, body}} | {:error, reason}.

@@ -16,6 +16,7 @@ The [examples]({{page:examples}}) teach the language of the steps and of the API
 ## What you can use
 
 - The modules for lists, maps, texts, numbers and dates, and `Jason` for JSON.
+- The [tables]({{page:tables}}) of the project, with `table_find` and the others, as in an API. See [Adding the Expenses]({{playground:read_table}}).
 - `env`, with the [env vars]({{page:env_vars}}) of the project. See [Project Env Vars]({{playground:read_env_vars}}).
 - `Blackboex.Playgrounds.Http`, to call an address on the internet. See [HTTP GET]({{playground:http_get}}).
 - `Blackboex.Playgrounds.Api`, to call the flows and the APIs of the project, by the name in their address.
@@ -41,4 +42,4 @@ A run takes at most 15 seconds and makes at most 5 calls to other addresses. It 
 
 ## Ask the AI
 
-The chat of the editor writes the code, and answers questions about it without a change. It knows the flows, the APIs and the names of the env vars of the project, and how your last run ended: when it fails, write *repair it*. You see the lines that change before you accept them. Then the old one goes to the history, so you can go back.
+The chat of the editor writes the code, and answers questions about it without a change. It knows the tables, the flows, the APIs and the names of the env vars of the project, and how your last run ended: when it fails, write *repair it*. You see the lines that change before you accept them. Then the old one goes to the history, so you can go back.

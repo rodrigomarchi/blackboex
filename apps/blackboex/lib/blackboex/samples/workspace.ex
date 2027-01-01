@@ -427,24 +427,8 @@ defmodule Blackboex.Samples.Workspace do
   defp render_playground_code(code, flows) do
     flow_by_uuid = Map.new(flows, fn {_key, flow} -> {flow.sample_uuid, flow} end)
 
-    Regex.replace(
-      ~r/\{\{flow:([0-9a-f-]+):(org_id|project_id|flow_slug)\}\}/,
-      code,
-      fn _match, sample_uuid, field ->
-        flow_by_uuid
-        |> Map.get(sample_uuid)
-        |> render_flow_field(field)
-      end
-    )
+    Regex.replace(~r/\{\{flow:([0-9a-f-]+):flow_slug\}\}/, code, fn _match, sample_uuid ->
+      Map.fetch!(flow_by_uuid, sample_uuid).slug
+    end)
   end
-
-  defp render_flow_field(%{organization_id: organization_id}, "org_id")
-       when is_binary(organization_id),
-       do: organization_id
-
-  defp render_flow_field(%{project_id: project_id}, "project_id") when is_binary(project_id),
-    do: project_id
-
-  defp render_flow_field(%{slug: slug}, "flow_slug") when is_binary(slug), do: slug
-  defp render_flow_field(_flow, field), do: "FLOW_#{String.upcase(field)}_NOT_FOUND"
 end

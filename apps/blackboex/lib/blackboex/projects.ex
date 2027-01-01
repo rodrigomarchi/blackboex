@@ -7,6 +7,7 @@ defmodule Blackboex.Projects do
 
   alias Blackboex.Accounts.Scope
   alias Blackboex.Accounts.User
+  alias Blackboex.Apis
   alias Blackboex.Audit
   alias Blackboex.Organizations
   alias Blackboex.Organizations.Membership
@@ -51,6 +52,34 @@ defmodule Blackboex.Projects do
     |> ProjectQueries.for_user(user_id)
     |> ProjectQueries.with_counts()
     |> Repo.all()
+  end
+
+  @doc """
+  What each project has: how many things of each area, the approvals that wait, and the runs that
+  failed in the last day. An area without anything is not in the map.
+  """
+  @spec contents([Project.t()]) :: %{Ecto.UUID.t() => %{atom() => pos_integer()}}
+  def contents(projects) do
+    projects
+    |> Enum.map(& &1.id)
+    |> ProjectQueries.content(DateTime.add(DateTime.utc_now(), -1, :day))
+    |> Repo.all()
+    |> Enum.group_by(&elem(&1, 0), fn {_id, area, count} ->
+      {String.to_existing_atom(area), count}
+    end)
+    |> Map.new(fn {id, counts} -> {id, Map.new(counts)} end)
+  end
+
+  @doc "The scope of a person inside each project, when they can enter: `enter/2` for a list."
+  @spec enter_all(Scope.t(), [Project.t()]) :: %{Ecto.UUID.t() => Scope.t()}
+  def enter_all(%Scope{} = scope, projects) do
+    memberships =
+      scope.user.id
+      |> ProjectQueries.memberships(Enum.map(projects, & &1.id))
+      |> Repo.all()
+      |> Map.new(&{&1.project_id, &1})
+
+    Map.new(projects, &{&1.id, Scope.with_project(scope, &1, memberships[&1.id])})
   end
 
   @doc "Whether a person can enter a project, also by the rule of login of its organization."
@@ -178,6 +207,7 @@ defmodule Blackboex.Projects do
 
   @spec delete_project(Project.t()) :: {:ok, Project.t()} | {:error, Ecto.Changeset.t()}
   def delete_project(%Project{} = project) do
+    for api <- Apis.list_for_project(project.id), do: Apis.forget_code(api)
     project |> Repo.delete() |> Audit.record("project.deleted")
   end
 

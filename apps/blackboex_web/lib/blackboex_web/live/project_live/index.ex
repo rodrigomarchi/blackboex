@@ -1,72 +1,135 @@
 defmodule BlackboexWeb.ProjectLive.Index do
-  @moduledoc """
-  Lists projects for the current organization.
-  """
-
+  @moduledoc "The projects of an organization: what is inside each one, what waits and what failed."
   use BlackboexWeb, :live_view
 
-  import BlackboexWeb.Components.Badge
+  on_mount {BlackboexWeb.Hooks.ThingList, :projects}
+  @behaviour BlackboexWeb.Hooks.ThingList
+
+  import BlackboexWeb.Components.DropdownMenu, only: [menu_item: 1]
+  import BlackboexWeb.Components.Shared.ThingCard
+  import BlackboexWeb.Components.Shared.ThingList
 
   alias Blackboex.Projects
+  alias BlackboexWeb.Areas
+  alias BlackboexWeb.Things
 
-  @impl true
-  def mount(_params, _session, socket) do
-    %{organization: org, user: user} = socket.assigns.current_scope
-    projects = if org, do: Projects.list_user_projects(org.id, user.id), else: []
+  @shown 8
 
-    {:ok,
-     socket
-     |> assign(:projects, projects)
-     |> assign(:page_title, "Projects")
-     |> assign(:org, org)}
+  @impl BlackboexWeb.Hooks.ThingList
+  def list(:projects, scope),
+    do: Projects.list_user_projects(scope.organization.id, scope.user.id)
+
+  @impl BlackboexWeb.Hooks.ThingList
+  def details(projects, scope) do
+    scopes = Projects.enter_all(scope, projects)
+
+    %{
+      inside: Projects.contents(projects),
+      allowed: Map.new(scopes, fn {id, scope} -> {id, Things.allowed(:projects, scope)} end)
+    }
   end
 
-  @impl true
+  @impl Phoenix.LiveView
   def render(assigns) do
     ~H"""
-    <.page_header icon="hero-folder" icon_class="text-accent-blue" title="Projects">
-      <:actions>
-        <.button variant="primary" navigate={~p"/orgs/#{@org.slug}/projects/new"}>
-          <.icon name="hero-plus" class="mr-2 size-4 text-accent-emerald" /> New Project
-        </.button>
-      </:actions>
-    </.page_header>
-    <.page>
-      <%= if @projects == [] do %>
-        <.empty_state
-          icon="hero-folder"
-          title="No projects yet"
-          description="Create a project to organize your APIs and flows."
+    <.thing_list list={@list}>
+      <:card :let={project}>
+        <.thing_card
+          list={@list}
+          thing={project}
+          allowed={@list.details.allowed[project.id]}
         >
-          <:actions>
-            <.button variant="primary" navigate={~p"/orgs/#{@org.slug}/projects/new"}>
-              Create Project
-            </.button>
-          </:actions>
-        </.empty_state>
-      <% else %>
-        <.table
-          id="projects"
-          rows={@projects}
-          row_click={fn project -> JS.navigate(~p"/orgs/#{@org.slug}/projects/#{project.slug}") end}
-        >
-          <:col :let={project} label="Name">
-            <span class="font-medium">{project.name}</span>
-          </:col>
-          <:col :let={project} label="Slug">
-            <.badge variant="outline">{project.slug}</.badge>
-          </:col>
-          <:action :let={project}>
-            <.link
-              navigate={~p"/orgs/#{@org.slug}/projects/#{project.slug}"}
-              class="link-primary"
+          <:preview><.project_picture inside={inside(@list, project)} /></:preview>
+          <:subtitle>{project.description || summary(inside(@list, project))}</:subtitle>
+          <:menu>
+            <.menu_item
+              :if={@list.details.allowed[project.id].update}
+              icon="hero-cog-6-tooth-mini"
+              navigate={"#{@list.base}/#{project.slug}/settings/general"}
             >
-              <.icon name="hero-arrow-right-mini" class="size-4" />
-            </.link>
-          </:action>
-        </.table>
-      <% end %>
-    </.page>
+              Settings
+            </.menu_item>
+          </:menu>
+          <:footer>
+            <.attention
+              :if={inside(@list, project)[:approvals]}
+              navigate={"#{@list.base}/#{project.slug}/approvals"}
+              icon="hero-hand-raised-mini"
+              color="text-accent-amber"
+              role="waiting"
+            >
+              {inside(@list, project).approvals} waiting for a decision
+            </.attention>
+            <.attention
+              :if={inside(@list, project)[:failed]}
+              navigate={"#{@list.base}/#{project.slug}/flows"}
+              icon="hero-exclamation-triangle-mini"
+              color="text-destructive"
+              role="failed"
+            >
+              {inside(@list, project).failed} failed today
+            </.attention>
+            <span
+              :if={!inside(@list, project)[:approvals] && !inside(@list, project)[:failed]}
+              class="inline-flex items-center gap-1"
+            >
+              <.icon name="hero-check-circle-mini" class="size-3.5 text-accent-emerald" />
+              Nothing needs you
+            </span>
+          </:footer>
+        </.thing_card>
+      </:card>
+    </.thing_list>
     """
+  end
+
+  attr :inside, :map, required: true
+
+  defp project_picture(assigns) do
+    areas = for area <- Areas.project(), area.key != :approvals, do: area
+    assigns = assign(assigns, :areas, Enum.take(areas, @shown))
+
+    ~H"""
+    <div class="grid w-full max-w-72 translate-y-2 grid-cols-4 gap-1.5 self-end rounded-t-lg border border-b-0 bg-card p-2.5 shadow-lg">
+      <span
+        :for={area <- @areas}
+        title={Areas.count(area, @inside[area.key] || 0)}
+        class={[
+          "flex items-center justify-center gap-1 rounded-md bg-muted/40 py-1.5 text-xs tabular-nums",
+          !@inside[area.key] && "opacity-40"
+        ]}
+      >
+        <.icon name={area.icon} class={"size-3.5 text-#{area.color}"} />
+        {@inside[area.key] || 0}
+      </span>
+    </div>
+    """
+  end
+
+  attr :navigate, :string, required: true
+  attr :icon, :string, required: true
+  attr :color, :string, required: true
+  attr :role, :string, required: true
+  slot :inner_block, required: true
+
+  defp attention(assigns) do
+    ~H"""
+    <.link
+      navigate={@navigate}
+      class="relative z-10 inline-flex items-center gap-1 text-foreground hover:underline"
+      data-role={@role}
+    >
+      <.icon name={@icon} class={"size-3.5 #{@color}"} /> {render_slot(@inner_block)}
+    </.link>
+    """
+  end
+
+  defp inside(list, project), do: list.details.inside[project.id] || %{}
+
+  defp summary(inside) do
+    case for area <- Areas.project(), count = inside[area.key], do: Areas.count(area, count) do
+      [] -> "Empty"
+      counts -> counts |> Enum.take(3) |> Enum.join(", ")
+    end
   end
 end

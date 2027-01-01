@@ -46,7 +46,7 @@ defmodule Blackboex.Samples.Playground do
       kind: :playground,
       id: "enum_basics",
       sample_uuid: Id.uuid(:playground, "enum_basics"),
-      name: "[Demo] Enum - Basic Transformations",
+      name: "Enum - Basic Transformations",
       description: "Map, filter and reduce examples with Enum.",
       category: "Elixir",
       code: """
@@ -69,7 +69,7 @@ defmodule Blackboex.Samples.Playground do
       id: "call_echo_flow",
       sample_uuid: Id.uuid(:playground, "call_echo_flow"),
       flow_sample_uuid: echo_flow_uuid,
-      name: "[Demo] API - Calling a Project Flow",
+      name: "API - Calling a Project Flow",
       description: "Calls the managed Echo Transform flow from playground code.",
       category: "Blackboex",
       code: """
@@ -92,7 +92,7 @@ defmodule Blackboex.Samples.Playground do
       kind: :playground,
       id: "pipe_operator",
       sample_uuid: Id.uuid(:playground, "pipe_operator"),
-      name: "[Demo] Pipe Operator |>",
+      name: "Pipe Operator |>",
       description: "Chaining transformations with the pipe operator.",
       category: "Elixir",
       code: """
@@ -119,7 +119,7 @@ defmodule Blackboex.Samples.Playground do
       kind: :playground,
       id: "pattern_matching",
       sample_uuid: Id.uuid(:playground, "pattern_matching"),
-      name: "[Demo] Pattern Matching with case",
+      name: "Pattern Matching with case",
       description: "Pattern matching in tuples, maps and lists.",
       category: "Elixir",
       code: """
@@ -156,7 +156,7 @@ defmodule Blackboex.Samples.Playground do
       kind: :playground,
       id: "with_clauses",
       sample_uuid: Id.uuid(:playground, "with_clauses"),
-      name: "[Demo] with - Chaining ok/error",
+      name: "with - Chaining ok/error",
       description: "Composing operations that return {:ok, _} | {:error, _}.",
       category: "Elixir",
       code: """
@@ -196,7 +196,7 @@ defmodule Blackboex.Samples.Playground do
       kind: :playground,
       id: "comprehensions",
       sample_uuid: Id.uuid(:playground, "comprehensions"),
-      name: "[Demo] Comprehensions with for",
+      name: "Comprehensions with for",
       description: "Generators, filters and Cartesian products with for.",
       category: "Elixir",
       code: """
@@ -226,7 +226,7 @@ defmodule Blackboex.Samples.Playground do
       kind: :playground,
       id: "map_keyword",
       sample_uuid: Id.uuid(:playground, "map_keyword"),
-      name: "[Demo] Map vs Keyword List",
+      name: "Map vs Keyword List",
       description: "When to use maps and when to use keyword lists.",
       category: "Elixir",
       code: """
@@ -254,7 +254,7 @@ defmodule Blackboex.Samples.Playground do
       kind: :playground,
       id: "streams_lazy",
       sample_uuid: Id.uuid(:playground, "streams_lazy"),
-      name: "[Demo] Stream - Lazy Evaluation",
+      name: "Stream - Lazy Evaluation",
       description: "Lazy pipelines with Stream only finish when consumed.",
       category: "Elixir",
       code: """
@@ -284,7 +284,7 @@ defmodule Blackboex.Samples.Playground do
       kind: :playground,
       id: "string_manipulation",
       sample_uuid: Id.uuid(:playground, "string_manipulation"),
-      name: "[Demo] String - Split, Replace, Capitalize",
+      name: "String - Split, Replace, Capitalize",
       description: "Common UTF-8 string manipulation operations.",
       category: "Elixir",
       code: """
@@ -319,7 +319,7 @@ defmodule Blackboex.Samples.Playground do
       kind: :playground,
       id: "date_time_math",
       sample_uuid: Id.uuid(:playground, "date_time_math"),
-      name: "[Demo] DateTime - Differences and Comparisons",
+      name: "DateTime - Differences and Comparisons",
       description: "Date arithmetic and ISO 8601 formatting.",
       category: "Elixir",
       code: """
@@ -348,7 +348,7 @@ defmodule Blackboex.Samples.Playground do
       kind: :playground,
       id: "regex_validation",
       sample_uuid: Id.uuid(:playground, "regex_validation"),
-      name: "[Demo] Regex - Validate and Extract",
+      name: "Regex - Validate and Extract",
       description: "Match, named captures and replace with Regex.",
       category: "Elixir",
       code: """
@@ -384,7 +384,7 @@ defmodule Blackboex.Samples.Playground do
       kind: :playground,
       id: "range_basics",
       sample_uuid: Id.uuid(:playground, "range_basics"),
-      name: "[Demo] Range - Efficient Sequences",
+      name: "Range - Efficient Sequences",
       description: "Range is a cheap Enumerable; no need to list everything.",
       category: "Elixir",
       code: """
@@ -417,7 +417,7 @@ defmodule Blackboex.Samples.Playground do
       kind: :playground,
       id: "tuple_basics",
       sample_uuid: Id.uuid(:playground, "tuple_basics"),
-      name: "[Demo] Tuples - When to Use",
+      name: "Tuples - When to Use",
       description: "Tuples for fixed returns; maps for named data.",
       category: "Elixir",
       code: """
@@ -450,7 +450,7 @@ defmodule Blackboex.Samples.Playground do
       kind: :playground,
       id: "read_env_vars",
       sample_uuid: Id.uuid(:playground, "read_env_vars"),
-      name: "[Demo] Project Env Vars",
+      name: "Project Env Vars",
       description: "Reading variables configured in Project Settings.",
       category: "Blackboex",
       code: """
@@ -484,7 +484,7 @@ defmodule Blackboex.Samples.Playground do
       kind: :playground,
       id: "http_get",
       sample_uuid: Id.uuid(:playground, "http_get"),
-      name: "[Demo] HTTP GET with Playgrounds.Http",
+      name: "HTTP GET with Playgrounds.Http",
       description: "External GET with SSRF protection and a 3s timeout.",
       category: "Blackboex",
       code: """
@@ -514,7 +514,7 @@ defmodule Blackboex.Samples.Playground do
       kind: :playground,
       id: "http_post_json",
       sample_uuid: Id.uuid(:playground, "http_post_json"),
-      name: "[Demo] HTTP POST JSON",
+      name: "HTTP POST JSON",
       description: "POST with JSON body and response parsing.",
       category: "Blackboex",
       code: """
@@ -551,7 +551,7 @@ defmodule Blackboex.Samples.Playground do
       kind: :playground,
       id: "jason_parsing",
       sample_uuid: Id.uuid(:playground, "jason_parsing"),
-      name: "[Demo] Jason - Encode and Decode",
+      name: "Jason - Encode and Decode",
       description: "Serialize and deserialize JSON with Jason.",
       category: "Data",
       code: """
@@ -588,7 +588,7 @@ defmodule Blackboex.Samples.Playground do
       kind: :playground,
       id: "error_handling",
       sample_uuid: Id.uuid(:playground, "error_handling"),
-      name: "[Demo] Error Handling",
+      name: "Error Handling",
       description: "try/rescue, {:error, _} patterns and raise.",
       category: "Elixir",
       code: """
@@ -630,7 +630,7 @@ defmodule Blackboex.Samples.Playground do
       kind: :playground,
       id: "base64_encoding",
       sample_uuid: Id.uuid(:playground, "base64_encoding"),
-      name: "[Demo] Base64 and URI Encoding",
+      name: "Base64 and URI Encoding",
       description: "Common encodings for tokens, query strings and more.",
       category: "Data",
       code: """
@@ -663,7 +663,7 @@ defmodule Blackboex.Samples.Playground do
       kind: :playground,
       id: "atom_safety",
       sample_uuid: Id.uuid(:playground, "atom_safety"),
-      name: "[Demo] Atoms - Safety and Best Practices",
+      name: "Atoms - Safety and Best Practices",
       description: "Why you should NEVER use String.to_atom with external input.",
       category: "Elixir",
       code: """

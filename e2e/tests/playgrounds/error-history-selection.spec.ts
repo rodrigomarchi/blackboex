@@ -14,7 +14,7 @@ test.describe('@feature:playgrounds Playgrounds', () => {
     );
 
     const editor = new PlaygroundEditorPage(page);
-    await editor.openProjectPlaygrounds(workspace);
+    await editor.createBlankPlayground(workspace);
 
     await editor.replaceCode('IO.puts("stable result")\n2 + 2');
     await editor.runCode();

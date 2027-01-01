@@ -36,6 +36,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and `make ci` for dependencies with known vulnerabilities
 
 ### Added
+- Lists of flows, APIs, playgrounds, pages and projects, with a picture of what is inside each one, its last
+  runs or calls, search, filters and a menu. Pages change place by dragging or from the menu
+- "Describe it" in the screens to create: AI makes the first version of a flow, an API, a playground or a page
+- A flow, an API or a playground goes to another project from its menu, and a project can be deleted
 - Approvals for people without an account: a page with its own address, that a flow sends. It takes one
   decision, and stops working when the time ends
 - Activity: who did what in the organization and when, for owners and admins, with filters and a CSV file.

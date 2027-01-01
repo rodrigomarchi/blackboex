@@ -1,4 +1,5 @@
 import { expect, Locator, Page } from '@playwright/test';
+import { startNew } from '../helpers/start';
 import { SeededProject, SeededWorkspace } from '../helpers/workspace';
 
 type TiptapTextNode = {
@@ -62,11 +63,16 @@ export class PageEditorPage {
     return `${this.projectPagesPath(workspace, project)}/${slug}/edit`;
   }
 
-  async openProjectPages(
+  async createBlankPage(
     workspace: SeededWorkspace,
     project: SeededProject = workspace.project,
   ) {
-    await this.page.goto(this.projectPagesPath(workspace, project));
+    await startNew(
+      this.page,
+      this.projectPagesPath(workspace, project),
+      'blank',
+      'Untitled',
+    );
     await expect(this.page).toHaveURL(/\/pages\/[^/]+\/edit$/);
     await this.waitForEditor();
   }

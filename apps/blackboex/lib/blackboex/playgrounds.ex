@@ -136,6 +136,16 @@ defmodule Blackboex.Playgrounds do
     playground_id |> ExecutionQueries.list_for_playground() |> Repo.all()
   end
 
+  @doc "The last run of each playground that has one."
+  @spec last_runs([Playground.t()]) :: %{Ecto.UUID.t() => PlaygroundExecution.t()}
+  def last_runs(playgrounds) do
+    playgrounds
+    |> Enum.map(& &1.id)
+    |> ExecutionQueries.last_runs()
+    |> Repo.all()
+    |> Map.new(&{&1.playground_id, &1})
+  end
+
   @spec get_execution(Ecto.UUID.t()) :: PlaygroundExecution.t() | nil
   def get_execution(execution_id) do
     Repo.get(PlaygroundExecution, execution_id)

@@ -14,7 +14,7 @@ defmodule Blackboex.Samples.ApiTemplates.PaymentGateway do
       description: "Simulates charge creation and status lookup for payment tests",
       category: "Mocks",
       template_type: "computation",
-      icon: "dollar-sign",
+      icon: "hero-currency-dollar",
       method: "POST",
       files: %{
         handler: handler_code(),

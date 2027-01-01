@@ -14,7 +14,7 @@ test.describe('@feature:pages Pages Tiptap editor', () => {
     );
 
     const editor = new PageEditorPage(page);
-    await editor.openProjectPages(workspace);
+    await editor.createBlankPage(workspace);
     await editor.pasteMarkdownContent(
       [
         'Bold target',

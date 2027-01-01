@@ -179,7 +179,7 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
       id={@id}
       aria-label="Workspace navigation"
       class="py-1"
-      phx-hook="SidebarTreeDnD"
+      phx-hook="TreeDnD"
       phx-target={@myself}
     >
       <%= if @projects == [] do %>
@@ -386,10 +386,7 @@ defmodule BlackboexWeb.Components.SidebarTreeComponent do
        |> refresh_children(rules.node_type, updated)}
     else
       {:error, reason} ->
-        {:noreply,
-         socket
-         |> assign(:move_error, humanize_move_error(reason))
-         |> push_event("sidebar_tree:rollback", %{reason: humanize_move_error(reason)})}
+        {:reply, %{moved: false}, assign(socket, :move_error, humanize_move_error(reason))}
     end
   end
 

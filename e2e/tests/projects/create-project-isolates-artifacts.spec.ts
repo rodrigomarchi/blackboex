@@ -22,15 +22,19 @@ test.describe('@feature:projects Projects', () => {
     await expect(
       page.getByRole('heading', { name: 'Projects', exact: true }),
     ).toBeVisible();
-    await expect(page.locator('#projects')).toContainText(workspace.project.name);
+    await expect(
+      page
+        .locator('[data-role="thing-card"]')
+        .filter({ hasText: workspace.project.name }),
+    ).toHaveCount(1);
 
     const pageEditor = new PageEditorPage(page);
-    await pageEditor.openProjectPages(workspace);
+    await pageEditor.createBlankPage(workspace);
     await pageEditor.renameTitle('Alpha Project Page');
     await pageEditor.replaceContent('alpha project page content should not leak');
 
     const playgroundEditor = new PlaygroundEditorPage(page);
-    await playgroundEditor.openProjectPlaygrounds(workspace);
+    await playgroundEditor.createBlankPlayground(workspace);
     await playgroundEditor.replaceCode(
       'IO.puts("alpha playground code should not leak")',
     );
@@ -45,13 +49,13 @@ test.describe('@feature:projects Projects', () => {
     );
     await expect(page.locator('#app-sidebar-desktop-tree')).toContainText(beta.name);
 
-    await pageEditor.openProjectPages(workspace, beta);
+    await pageEditor.createBlankPage(workspace, beta);
     await expect(pageEditor.titleInput).not.toHaveValue('Alpha Project Page');
     await expect(pageEditor.editor).not.toContainText(
       'alpha project page content should not leak',
     );
 
-    await playgroundEditor.openProjectPlaygrounds(workspace, beta);
+    await playgroundEditor.createBlankPlayground(workspace, beta);
     await expect(playgroundEditor.codeContent).not.toContainText(
       'alpha playground code should not leak',
     );

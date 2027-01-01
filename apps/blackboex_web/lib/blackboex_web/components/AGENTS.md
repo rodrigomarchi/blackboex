@@ -56,8 +56,6 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | Who did what, one day after another | `<.activity_feed>` | `shared/activity_feed.ex` |
 | Picture that a phone reads | `<.qr_code>` | `shared/qr_code.ex` |
 | Compact metric box | `<.stat_mini>` | `shared/stat_mini.ex` |
-| Template category pills | `<.category_pills>` | `shared/category_pills.ex` |
-| Selectable template grid | `<.template_grid>` | `shared/template_grid.ex` |
 | Icon marker (colored chip) | `<.icon_badge>` | `shared/icon_badge.ex` |
 | Execution history sidebar | `<.execution_history>` | `editor/execution_history.ex` |
 | Terminal-style output pane | `<.terminal_output>` | `editor/terminal_output.ex` |
@@ -78,6 +76,11 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | The screen of a list of things | `<.thing_list>` | `shared/thing_list.ex` |
 | A thing in its list | `<.thing_card>`, `<.preview_sheet>` | `shared/thing_card.ex` |
 | The ways to start a new thing | `<.start_points>` | `shared/start_points.ex` |
+| Small pictures of what is inside a flow, an API, a playground or a page | `<.flow_picture>`, `<.api_picture>`, `<.code_picture>`, `<.page_picture>`, `<.paper_picture>` | `shared/pictures.ex` |
+| The colored place of a picture | `<.preview_area>` | `shared/thing_card.ex` |
+| The menu of a thing | `<.thing_menu>` | `shared/thing_card.ex` |
+| A small round link for a filter or a category | `<.pill_link>` | `shared/pill_link.ex` |
+| The pages of a project, one inside the other | `<.page_tree>`, `<.found_pages>` | `pages/page_tree.ex` |
 | Filters of a list, with how many each one has | `<.filter_tabs>` | `shared/filter_tabs.ex` |
 | An address to share | `<.copy_link>` | `shared/copy_link.ex` |
 | A small chart for a card | `<.mini_bars>` | `shared/mini_bars.ex` |
@@ -108,7 +111,6 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | A document of a collection: its row, picture and state, and what a search found | `<.document_row>`, `<.document_picture>`, `<.document_status>`, `<.hit_card>` | `knowledge/documents.ex` |
 | Panels beside the documents: add, one document, how to use them | `<.add_drawer>`, `<.document_drawer>`, `<.use_drawer>` | `knowledge/knowledge_drawers.ex` |
 | One way to use something, with its picture | `<.how_to>` | `shared/how_to.ex` |
-| Segmented mode toggle | `<.mode_toggle>` | `shared/mode_toggle.ex` |
 | Page content wrapper | `<.page>` / `<.page_section>` | `shared/page.ex` |
 | Flat internal panel | `<.panel>` | `shared/panel.ex` |
 | Elixir playground editor | `<.playground_editor_field>` | `shared/playground_editor_field.ex` |
@@ -1087,25 +1089,43 @@ Module: `BlackboexWeb.Components.Shared.ThingList`
 
 The screen of a list, from `@list` of `BlackboexWeb.Hooks.ThingList`: header, search, filters, order, cards,
 pages and dialogs. An empty list shows `<.start_points>`. See "A list of things" in `live/AGENTS.md`.
-Attrs (`*` required, `:` slot): `list*`, `:actions` (more buttons of the header), `:card*` (gets the thing).
+Attrs (`*` required, `:` slot): `list*`, `:card` (gets the thing), `:body` (in place of the cards, for a list with
+another shape, such as the tree of pages).
 
 #### `<.thing_card>`
 
 Module: `BlackboexWeb.Components.Shared.ThingCard`
 
-A thing in its list. The whole card opens it, and the menu has what the person can do with it.
-Attrs (`*` required, `:` slot): `list*`, `thing*`, `path*`, `color` (when it is not the one of the area), `class`,
-`:preview*` (a picture of what is inside), `:subtitle`, `:status`, `:inner_block`, `:footer`, `:menu` (more
-`<.menu_item>`). A link inside the card needs `relative z-10`, or the link of the card covers it.
-`<.preview_sheet>` is a sheet of paper for the preview. `<.table_picture>` (`TableFormat`) and
-`<.documents_picture>` (`Documents`) are the pictures of a table and of a collection.
+A thing in its list. The whole card opens it (`Things.path/3`), and the menu has what the person can do with it.
+Attrs (`*` required, `:` slot): `list*`, `thing*`, `allowed` (when it is not the same for the whole list),
+`color` (when it is not the one of the area), `class`, `:preview*` (a picture of what is inside), `:subtitle`,
+`:status`, `:inner_block`, `:footer`, `:menu` (more `<.menu_item>`). A link inside the card needs `relative z-10`,
+or the link of the card covers it. `<.thing_menu>` is only the menu, `<.preview_area>` the colored place of a
+picture and `<.preview_sheet>` a sheet of paper in it.
+
+#### Pictures
+
+Module: `BlackboexWeb.Components.Shared.Pictures`
+
+What is inside a thing, drawn small: `<.flow_picture>` (the steps and their lines), `<.api_picture>` (how to call it
+and what it gives), `<.code_picture>`, `<.page_picture>` and `<.paper_picture>` (the page alone). `excerpt/1` is the
+first text of a page. `<.table_picture>` (`TableFormat`) and `<.documents_picture>` (`Documents`) are the ones of a
+table and of a collection. The cards of the lists and the ways to start use the same pictures.
 
 #### `<.start_points>`
 
 Module: `BlackboexWeb.Components.Shared.StartPoints`
 
-The ways to start a thing of a kind, from `BlackboexWeb.Starters`.
-Attrs (`*` required, `:` slot): `kind*`, `path*` (of `/new`), `:inner_block` (other ways to start).
+The ways to start a thing of a kind, from `BlackboexWeb.Starters`, with their categories.
+Attrs (`*` required, `:` slot): `kind*`, `base*` (address of the list), `category`, `params` (to keep in the links),
+`all` (every one, and not only the first ones), `:inner_block` (other ways to start).
+
+#### `<.page_tree>` and `<.found_pages>`
+
+Module: `BlackboexWeb.Components.Pages.PageTree`
+
+The pages of a project, one inside the other, to open, to drag and to change from a menu; and the ones that a search
+found, each one with where it is. Used by `PageLive.Index`.
 
 #### `<.link_tabs>`
 
@@ -1411,29 +1431,6 @@ Attrs (`*` required, `:` slot): `items*`, `class`.
   <.upcoming_list items={[{"Today, 18:00", "in 2 h"}, {"Tomorrow, 09:00", "in 17 h"}]} />
 </div>
 ```
-
-#### `<.mode_toggle>`
-
-Module: `BlackboexWeb.Components.Shared.ModeToggle`
-
-Segmented toggle bar for switching between 2+ modes (e.g. template/blank). Options are `{value, label, icon}` tuples.
-
-| Attr | Type | Default | Description |
-|------|------|---------|-------------|
-| `options` | `:list` | required | List of `{value, label, icon}` tuples |
-| `active` | `:any` | required | Currently active value |
-| `click_event` | `:string` | `nil` | Shared event name; when `nil`, each option's `value` is the event name |
-| `class` | `:string` | `nil` | Additional classes |
-
-```heex
-<.mode_toggle
-  options={[{"template", "Template", "hero-squares-2x2"}, {"blank", "Blank", "hero-document"}]}
-  active={@mode}
-  click_event="set_mode"
-/>
-```
-
----
 
 #### `<.page>` and `<.page_section>`
 
@@ -1856,7 +1853,7 @@ One-time API key display banner with copy-friendly code block and dismiss button
   - **Internal state (US-401 additions):**
     - `:move_error` — `string | nil` — human-readable error message set when a DnD move is rejected; cleared on the next successful move
   - **DnD markup (US-401):**
-    - The `<nav>` root carries `phx-hook="SidebarTreeDnD"` and `phx-target={@myself}` so that the `SidebarTreeDnD` JS hook delivers `move_node` events directly to this LiveComponent
+    - The `<nav>` root carries `phx-hook="TreeDnD"` and `phx-target={@myself}` so that the `TreeDnD` JS hook delivers `move_node` events directly to this LiveComponent
     - Each group `<ul>` (when expanded) carries `data-tree-list data-parent-type={group_type} data-parent-id={project.id}` — used by Sortable.js to identify the drop zone and its type/parent
     - Each leaf `<li>` carries `data-tree-item data-node-id={item.id} data-node-type={singular_type}` — used by Sortable.js as the draggable unit
   - **Events handled:**
@@ -1874,7 +1871,7 @@ One-time API key display banner with copy-friendly code block and dismiss button
     - `"update_delete_confirm"` — `%{"confirm" => text}` — updates `:delete_modal.confirm_text` for live matching
     - `"close_delete_modal"` — clears `:delete_modal`
     - `"confirm_delete"` — authorises via `@delete_actions` whitelist, calls `fetch_owned_item` (IDOR check), calls `do_delete`, then `refresh_children`; if current path contains deleted item's id/slug, `push_navigate` to org overview
-    - `"move_node"` — `%{"node_id" => id, "node_type" => type, "new_parent_type" => pt, "new_parent_id" => pid, "new_index" => idx}` — pushed by `SidebarTreeDnD` JS hook on drag-end; validated against `@valid_move_combos` compile-time whitelist, then authorised (IDOR + policy), then applies domain move; on success refreshes source + destination groups; on failure sets `:move_error` and pushes `"sidebar_tree:rollback"` client event
+    - `"move_node"` — `%{"node_id" => id, "node_type" => type, "new_parent_type" => pt, "new_parent_id" => pid, "new_index" => idx}` — pushed by `TreeDnD` JS hook on drag-end; validated against `@valid_move_combos` compile-time whitelist, then authorised (IDOR + policy), then applies domain move; on success refreshes source + destination groups; on failure sets `:move_error` and answers `%{moved: false}`, and the item goes back
   - **Movement rules (US-401):**
     | From | To | Allowed? |
     |---|---|---|

@@ -36,8 +36,8 @@ A part is done when:
 | 12 | Audit screen | Done |
 | 13 | Approval pages for people without an account | Done |
 | 14 | One way to move around: shared lists | Done |
-| 15 | One way to move around: a list for each kind of thing | To do |
-| 16 | One way to move around: one way to create | To do |
+| 15 | One way to move around: a list for each kind of thing | Done |
+| 16 | One way to move around: one way to create | Done |
 | 17 | One way to move around: one header for the editors | To do |
 | 18 | One way to move around: the menu and the first screens | To do |
 | 19 | One way to move around: without the tree | To do |
@@ -472,18 +472,39 @@ screen lists the things, and a thing opens in its editor**.
 
 ## 15. A list for each kind of thing
 
-- [ ] Flows: a small drawing of the flow, its status and its last runs
-- [ ] APIs: method and address, whether it is published, and its last calls
-- [ ] Playgrounds: the first lines of the code and the last run
-- [ ] Pages: the hierarchy, to drag and order, with a preview
-- [ ] Projects: what is inside, what waits and what failed
-- [ ] Move a thing to another project, from its menu
-- [ ] To open Pages or Playgrounds creates nothing
+- [x] Flows: a small drawing of the flow, its status and its last runs
+- [x] APIs: method and address, whether it is published, and its last calls
+- [x] Playgrounds: the first lines of the code and the last run
+- [x] Pages: the hierarchy, to drag and order, with a preview
+- [x] Projects: what is inside, what waits and what failed
+- [x] Move a thing to another project, from its menu
+- [x] To open Pages or Playgrounds creates nothing
+
+**Decisions**
+
+- A flow that works with other things of its project does not move: the person copies it, and all of it goes.
+- The pages have the order that people give them, so their list has no other order. A search shows where each
+  page is.
+- A project shows only what people can act on: decisions that wait and runs that failed today.
+- What a person can do with a project depends on their role in that project, and not in the one that is open.
+
+**Learned**
+
+- To move a page to the first place left two pages with the same position, so the order was wrong after a
+  drag. Now a move gives the others their new positions.
+- A new name without letters in a flow, a playground or a page was an error of the database.
 
 ## 16. One way to create
 
-- [ ] Each kind of thing has `/new`, with starting points
-- [ ] Without the modals to create
+- [x] Each kind of thing has `/new`, with starting points
+- [x] Without the modals to create
+- [x] "Describe it": AI makes the first version of a flow, an API, a playground or a page
+- [x] A page can start from a model: meeting notes, project plan, how to, decision, questions and answers
+
+**Decisions**
+
+- To bring a flow from a file is a way to start, and not another button.
+- The modals of the tree go away with it, in part 19.
 
 ## 17. One header for the editors
 

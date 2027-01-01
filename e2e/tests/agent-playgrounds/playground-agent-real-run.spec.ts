@@ -32,7 +32,7 @@ test.describe('@feature:agent-playgrounds Real Playground Agent', () => {
     await integrations.saveKey(anthropicKey!);
 
     const editor = new PlaygroundEditorPage(page);
-    await editor.openProjectPlaygrounds(workspace);
+    await editor.createBlankPlayground(workspace);
     await editor.replaceCode('IO.puts("baseline playground code")');
     await editor.saveCode();
 

@@ -102,6 +102,7 @@ user-run executions — the status badge distinguishes them.
 | `execute_code_raw/2` | `(Playground.t(), String.t()) :: {:ok, String.t()} \| {:error, String.t()}` | Raw output string or error string | Executes code without persisting; caller handles persistence |
 | `create_execution/2` | `(Playground.t(), String.t()) :: {:ok, PlaygroundExecution.t()} \| {:error, Ecto.Changeset.t()}` | New execution record | Creates a `"running"` execution with sequential run_number |
 | `complete_execution/4` | `(PlaygroundExecution.t(), String.t(), String.t(), non_neg_integer()) :: {:ok, PlaygroundExecution.t()} \| {:error, Ecto.Changeset.t()}` | Updated execution | Sets output, status, and duration_ms |
+| `last_runs/1` | `([Playground.t()]) :: %{id => PlaygroundExecution.t()}` | The last run of each one | Without what AI kept before a change |
 | `list_executions/1` | `(Ecto.UUID.t()) :: [PlaygroundExecution.t()]` | List of executions | Returns last 50 executions for a playground, desc order |
 | `get_execution/1` | `(Ecto.UUID.t()) :: PlaygroundExecution.t() \| nil` | Execution or nil | Fetches a single execution by id |
 | `cleanup_old_executions/1` | `(Ecto.UUID.t()) :: {non_neg_integer(), nil \| [term()]}` | Delete count | Deletes executions beyond the 50-record retention window |

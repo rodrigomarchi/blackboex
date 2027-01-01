@@ -83,10 +83,11 @@ test.describe('@feature:flow-copies Copies of a flow', () => {
     await test.step('a file brings it to a project', async () => {
       await page.goto(`${here}/flows`);
       await shot(page, 'flows-list');
-      await page
-        .getByRole('row', { name: /Payments 2/ })
-        .getByRole('link', { name: 'Copy' })
-        .click();
+      const card = page
+        .locator('[data-role="thing-card"]')
+        .filter({ hasText: 'Payments 2' });
+      await card.getByRole('button', { name: /^What to do/ }).click();
+      await card.getByRole('link', { name: 'Copy', exact: true }).click();
       await page.getByRole('radio', { name: 'To a file' }).click();
       await shot(page, 'copy-file');
       const download = page.waitForEvent('download');

@@ -451,7 +451,7 @@ end
 
 | LiveView | Layout | Purpose | Key Events |
 |----------|--------|---------|------------|
-| `ApiLive.Index` | app | Lists all org APIs with 24h stats. Inline create modal triggers agent generation on submit. | `search`, `delete`, `open_create_modal`, `close_create_modal`, `create_api` |
+| `ApiLive.Index` | app | The APIs of a project: how to call each one, what it gives, and its calls in the last 14 days. A list of things (see below). | |
 | `ApiLive.Edit.ChatLive` | editor | AI agent chat with 3-panel workspace layout (file tree left, file editor center, chat right): conversation history, streaming tokens, pipeline status, and pending artifact proposal review in the primary editor shell via `ArtifactReviewBar`. Mount reloads pending `ArtifactProposal` rows through `Blackboex.ArtifactProposals`; accept/reject delegate to `accept_proposal/3` and `reject_proposal/3`. Manifest and file streaming events add virtual in-memory file rows only, must include the active `run_id`, and must not create `ApiFile` rows before proposal acceptance. Cancel delegates to `Blackboex.Agents.Engine.cancel/1` when a durable `current_run_id` exists; late run-scoped manifest/file events after cancel are ignored. Runs on the unified `Blackboex.Agents` runtime — follows the topic of the API with `AgentChat.follow/3`: `:agent_run_started`, intermediate `:agent_streaming`/`:agent_action`/`:tool_result`/`:file_*`/`:manifest_ready`/`:stream_reset`, and the end, `:agent_run_completed` with a result map or `:agent_run_failed`. | `send_chat`, `accept_proposal`, `reject_proposal`, `quick_action`, `clear_conversation`, `cancel_pipeline` |
 | `ApiLive.Edit.ValidationLive` | editor | `ValidationDashboard` component: compilation, format, credo, test pass/fail from `validation_report`. | command palette only |
 | `ApiLive.Edit.RunLive` | editor | HTTP request builder + response viewer. Request history, code snippets. `Task.async` -> `RequestExecutor.execute/2`. | `send_request`, `quick_test`, `generate_sample`, `copy_snippet`, `update_test_*`, `add/remove_param`, `add/remove_header`, `switch_*_tab`, `load_history_item`, `clear_history` |
@@ -466,7 +466,7 @@ end
 | `ApprovalLive.Index` | app | What flows ask people to decide, live, with their data and what was decided. | `note`, `decide` |
 | `ScheduleLive.Index` | app | Flows of a project that run by themselves: the next 24 hours, last runs, next run. Refreshes each 15 s. | `toggle`, `run_now`, `delete` |
 | `ScheduleLive.Edit` | app | Creates or changes a schedule by clicking, with a preview. | `cadence`, `cadence_cron`, `timezone`, `pick_flow`, `input`, `save` |
-| `StartLive` | app | `/new` of every kind of thing, which is the live action: the ways to start of `BlackboexWeb.Starters`, and then its name (`/new/:from`). It checks the policy of the kind itself. | `create`, `search_flows`, `pick_flow` |
+| `StartLive` | app | `/new` of every kind of thing, which is the live action: the ways to start of `BlackboexWeb.Starters` (`?category=`), and then its name (`/new/:from`), with a text for AI in a starter with `:ask`. `?parent=` puts a page inside another one. It checks the policy of the kind itself. | `create`, `search_flows`, `pick_flow` |
 | `InterfaceLive.Index` | app | The forms (`/forms`) or the chats (`/chats`) of a project, with a picture and their use in the last 14 days. A list of things (see below). `InterfaceLive.Helpers` has the words and icons of each kind. | |
 | `InterfaceLive.Edit` | app | How a form or a chat looks, what it asks or says, its data and who opens it, with a preview. `params` has what is not saved. | `validate`, `choose`, `save`, `publish`, `unpublish` |
 | `InterfaceLive.Answers` | app | The answers of a form as rows, and one in a drawer (`?answer=`). Refreshes each 10 s. | `close` |
@@ -481,16 +481,16 @@ end
 | `KnowledgeLive.Edit` | app | Creates a collection, or changes its language and how it searches: by words, or also by meaning with an integration and a model. | `validate`, `choose`, `save` |
 | `KnowledgeLive.Show` | app | A search to try (`?q=`), the documents with their state, and a drawer to add files, pages or a text, to see one, or to use the collection (`?open=`). It changes by itself while the documents are read. | `ask`, `add_item`, `change_text`, `save_text`, `read_again`, `delete_document` |
 | `FileLive.Index` | app | The files of a project: kinds, search, space, and one in a drawer with who can open it and what uses it (`?kind=`, `?q=`, `?file=`). A file dropped here is saved at once, and the policy is checked in `arrived/3`, because an upload is not an event. | `share`, `stop_sharing`, `keep`, `delete_file` |
-| `FlowLive.Index` | app | Lists flows. Create modal with templates or blank. | `search`, `delete`, `create_flow`, `select_template` |
+| `FlowLive.Index` | app | The flows of a project: a drawing of the steps, if it is active and its last 14 runs. A list of things. | |
 | `FlowLive.Edit` | editor | Drawflow canvas: node drawer, agent chat with draft review, test runs, execution history (`?history=<filter>&page=<n>`, and `?execution=<id>` for one), automation (schedules and error flow), activate/deactivate. `FlowLive.RunFiles` puts the files of a run by hand in its input. `FlowLive.Debug` handles running again, the test of a step, versions and the review of a proposal. | `save_definition`, `send_chat`, `accept_proposal`, `reject_proposal`, `execute_test_run`, `activate_flow`, `deactivate_flow`, `set_error_flow`, `fix_with_ai`; in `Debug`: `run_again`, `run_step_test`, `restore_version`, `test_fix`, `allow_call` |
 | `FlowLive.Quality` | app | `/flows/:id/quality?run=<id>&case=<id>`: the score of a run, what changed since the one before, and each case. `FlowLive.QualityHelpers` has what it shares with the next one. | `version`, `run` |
 | `FlowLive.QualityCase` | app | `/flows/:id/quality/new?execution=<id>` and `/flows/:id/quality/:case_id`: what the flow receives, what a good answer has, and what the outside answers. | `change`, `add_check`, `remove_check`, `json`, `write_answer`, `remove_answer`, `decision`, `save`, `ask_delete`, `delete` |
 | `FlowLive.Copy` | app | `/flows/:id/copy?to=here\|project\|file&project=<id>`: a draft in this project, the plan of what goes to another one, or a file. `FlowLive.Transfers` has what it shares with the import, and checks the policy of the project that receives. | `choose`, `search`, `pick`, `change`, `duplicate`, `send`, `download` |
 | `FlowLive.Import` | app | `/flows/import`: reads the file in memory, shows the plan, and does it. | `choose_file`, `cancel_file`, `another`, `import` |
-| `PageLive.Index` | app | Redirects to the first page, creating one when there is none. | — |
+| `PageLive.Index` | app | The pages of a project, one inside the other, in the order that people give them (`by_hand?/0`). It checks the policy of a move itself. | `toggle`, `move_node`, `step` |
 | `PageLive.Show` | app | A page of the guide: text, titles, the pages below, previous and next. | `copy` |
 | `PageLive.Edit` | editor | Tiptap page editor with agent chat and draft review. A page of the guide goes to `PageLive.Show`. | `update_content`, `save_title`, `toggle_status`, `send_chat`, `accept_proposal`, `reject_proposal` |
-| `PlaygroundLive.Index` | app | Redirects to the first playground, creating one when there is none. | — |
+| `PlaygroundLive.Index` | app | The playgrounds of a project: the first lines of the code and the last run. A list of things. | |
 | `PlaygroundLive.Edit` | editor | Single-cell code editor with execution history, agent chat and draft review. | `run`, `save`, `format_code`, `select_execution`, `send_chat`, `accept_proposal`, `reject_proposal` |
 | `SetupLive` | auth | First-run setup form (owner account + first organization). Reachable only when `Blackboex.Settings.setup_completed?/0` is `false` — afterwards `RequireSetup` returns 404. On submit, calls `Blackboex.Onboarding.complete_first_run/1` and hops through `/setup/finish` to log the new admin in. | `validate`, `next`, `back`, `complete` |
 | `InvitationLive.Accept` | auth | Replaces the removed public registration. Accepts `/invitations/:token`: new users set a password, existing users join the inviting org. Calls `Blackboex.Organizations.accept_invitation/2`. | `accept` |
@@ -501,8 +501,7 @@ end
 | `UserLive.Settings` | app | Change email and password (needs a recent login). | `update_email`, `update_password` |
 | `ActivityLive` | app | Who did what in the organization, for owners and admins (`organization_audit`). The filters are in the address (`ActivityFilters`). | `filter` |
 | `OrgMemberLive.Index` | app | Organization member list. Owners can change roles (`owner`/`admin`/`member`) via inline select and remove members. Guards against removing the last owner. Sends invitations. Key assigns: `members`, `is_owner`, `org`. | `update_role`, `remove_member`, `send_invite`, `require_two_steps`, `turn_off_two_steps` |
-| `ProjectLive.Index` | app | Lists all projects for the current organization. Row-click navigates to the project dashboard. Links to `ProjectLive.New`. Key assigns: `projects`, `org`. | — |
-| `ProjectLive.New` | app | Create a new project (name → auto-slug). On success navigates to the project dashboard. Key assigns: `form`. | `create` |
+| `ProjectLive.Index` | app | The projects that the person can enter: what is inside, what waits and what failed today. A list of things, and what each person can do depends on their role in each project. | |
 | `ProjectMemberLive.Index` | app | Project member management. Shows two sections: explicit (direct) members with inline role editor, and implicit members (org owners/admins with automatic access). Project admins can add eligible org members, change roles (`admin`/`editor`/`viewer`), and remove direct members. Key assigns: `explicit_members`, `implicit_members`, `eligible_members`, `is_admin`, `project`, `org`. | `add_member`, `update_role`, `remove_member` |
 | `ProjectSettingsLive` | app | Project home and settings. Dashboard sub-tabs render `DashboardLive.Content`; General has the name, the description and for how long the project keeps its history (slug is read-only). | `validate`, `choose`, `save` |
 ---
@@ -556,7 +555,8 @@ These patterns appear in multiple LiveViews. Copy them verbatim — do not inven
 Every screen that lists things of one kind works in the same way. To make one:
 
 1. Add the area to `BlackboexWeb.Areas`: name, icon, color and address.
-2. Add the kind to `BlackboexWeb.Things` (get, rename, delete, its policy) and to `BlackboexWeb.Starters`.
+2. Add the kind to `BlackboexWeb.Things` (get, path, rename, delete, move to another project, its policy) and to
+   `BlackboexWeb.Starters`, and its `/new` and `/new/:from` to the router, for `StartLive`.
 3. Write a LiveView that only says what there is and how a card looks:
 
 ```elixir
@@ -570,7 +570,7 @@ def render(assigns) do
   ~H"""
   <.thing_list list={@list}>
     <:card :let={table}>
-      <.thing_card list={@list} thing={table} path={"#{@list.base}/#{table.id}"}>
+      <.thing_card list={@list} thing={table}>
         <:preview>...</:preview>
       </.thing_card>
     </:card>
@@ -580,18 +580,19 @@ end
 ```
 
 The search, the filters, the order, the pages and the dialogs come from the hook and from `<.thing_list>`.
+A list where people choose the order (`PageLive.Index`) has `by_hand?/0` and the slot `:body`.
 
 ### Pattern: Confirm Dialog
 
 **When to use:** Any destructive action (delete, archive, revoke) that requires a user
 confirmation step before executing — replaces inline `window.confirm`.
 
-**Files using this:** `ApiLive.Index`, `FlowLive.Index`, `ApiLive.Edit.{Chat,Info,Publish,Run}Live`,
+**Files using this:** `ScheduleLive.Index`, `ApiLive.Edit.{Chat,Info,Publish,Run}Live`,
 `PlaygroundLive.Edit`, `ProjectLive.ApiKeyShow`
 
 ```elixir
 # In the LiveView (the module has the dialogs; it can be the LiveView itself):
-on_mount {BlackboexWeb.Hooks.ConfirmDialog, BlackboexWeb.FlowLive.IndexHelpers}
+on_mount {BlackboexWeb.Hooks.ConfirmDialog, BlackboexWeb.ScheduleLive.IndexHelpers}
 
 # In that module:
 @behaviour BlackboexWeb.Hooks.ConfirmDialog
@@ -627,182 +628,6 @@ event (e.g. `"delete"`) with `meta` as params, so `AuthorizeEvents` checks it li
 event, and the LiveView handles it in its normal `handle_event/3`.
 
 ---
-
-### Pattern: Create Modal with Template Selection
-
-**When to use:** Index pages where items can be created either from a curated template
-library or from a blank/description form — a two-mode creation flow inside a modal.
-
-**Files using this:** `ApiLive.Index`, `FlowLive.Index`, `ApiLive.Edit.{Chat,Info,Publish,Run}Live`,
-`PlaygroundLive.Edit`, `ProjectLive.ApiKeyShow`
-
-```elixir
-# In mount assigns:
-show_create_modal: false,
-creation_mode: :template,       # :template | :description  (ApiLive uses :description; FlowLive uses :blank)
-selected_template: nil,
-template_categories: [],        # loaded lazily on open_create_modal
-active_category: nil,
-create_form: to_form(%{"name" => "", "description" => ""}),
-create_error: nil
-
-# Open — loads categories lazily, resets all modal state:
-@impl true
-def handle_event("open_create_modal", _params, socket) do
-  categories = Templates.list_by_category()
-
-  first_category =
-    case categories do
-      [{cat, _} | _] -> cat
-      [] -> nil
-    end
-
-  {:noreply,
-   assign(socket,
-     show_create_modal: true,
-     create_form: to_form(%{"name" => "", "description" => ""}),
-     create_error: nil,
-     selected_template: nil,
-     template_categories: categories,
-     active_category: first_category,
-     creation_mode: :template
-   )}
-end
-
-@impl true
-def handle_event("close_create_modal", _params, socket) do
-  {:noreply, assign(socket, show_create_modal: false)}
-end
-
-# Switch creation mode:
-@impl true
-def handle_event("switch_to_template", _params, socket) do
-  {:noreply, assign(socket, creation_mode: :template, selected_template: nil)}
-end
-
-@impl true
-def handle_event("switch_to_description", _params, socket) do
-  {:noreply, assign(socket, creation_mode: :description, selected_template: nil)}
-end
-
-# Filter by category (clears selection when switching):
-@impl true
-def handle_event("set_active_category", %{"category" => cat}, socket) do
-  {:noreply, assign(socket, active_category: cat, selected_template: nil)}
-end
-
-# Select a template (pre-fills name if blank):
-@impl true
-def handle_event("select_template", %{"id" => id}, socket) do
-  template = Templates.get(id)
-
-  socket =
-    if template do
-      name_value = socket.assigns.create_form[:name].value
-      updated_name = if name_value == "", do: template.name, else: name_value
-
-      assign(socket,
-        selected_template: template,
-        create_form: to_form(%{"name" => updated_name, "description" => ""})
-      )
-    else
-      socket
-    end
-
-  {:noreply, socket}
-end
-
-# Creation handler — validates, then delegates to a private helper:
-@impl true
-def handle_event("create_api", %{"name" => name, "description" => description}, socket) do
-  name = String.trim(name)
-  description = String.trim(description)
-
-  case validate_create_inputs(name, description, socket.assigns.selected_template) do
-    {:error, msg} ->
-      {:noreply, assign(socket, create_error: msg)}
-
-    :ok ->
-      do_create_api(socket, name, description)
-  end
-end
-```
-
-The modal component itself is a separate function component (e.g. `<.create_modal>` or
-`<.create_flow_modal>`) imported from a sibling `components/` file. Pass all modal-related
-assigns to it; keep event logic in the LiveView.
-
----
-
-### Pattern: Search with Scope Filtering
-
-**When to use:** Index pages that support a live search box where results must be
-re-fetched from the database (not filtered client-side), with results scoped differently
-depending on whether the current scope has a project or only an org.
-
-**Files using this:** `ApiLive.Index`, `FlowLive.Index`, `ApiLive.Edit.{Chat,Info,Publish,Run}Live`,
-`PlaygroundLive.Edit`, `ProjectLive.ApiKeyShow`
-
-```elixir
-# In mount assigns:
-search: ""
-
-# Simple case (org-only scope, as in FlowLive.Index):
-@impl true
-def handle_event("search", %{"search" => query}, socket) do
-  query = String.slice(query, 0, 200)
-  org = socket.assigns.current_scope.organization
-
-  flows =
-    if org do
-      Flows.list_flows(org.id, search: query)
-    else
-      []
-    end
-
-  {:noreply, assign(socket, flows: flows, search: query)}
-end
-
-# Multi-scope case (project vs org, as in ApiLive.Index):
-@impl true
-def handle_event("search", %{"search" => query}, socket) do
-  query = String.slice(query, 0, 200)
-  scope = socket.assigns.current_scope
-  org = scope.organization
-
-  api_rows =
-    cond do
-      scope.project ->
-        DashboardQueries.list_apis_with_stats_for_project(scope.project.id, search: query)
-
-      org ->
-        DashboardQueries.list_apis_with_stats(org.id, search: query)
-
-      true ->
-        []
-    end
-
-  {:noreply, assign(socket, api_rows: api_rows, search: query)}
-end
-
-# In render — always use phx-debounce to throttle DB calls:
-<.form :let={_f} for={%{}} as={:search} phx-change="search" class="w-full">
-  <.input
-    type="text"
-    name="search"
-    value={@search}
-    placeholder="Search by name or description..."
-    phx-debounce="300"
-  />
-</.form>
-```
-
-Key rules:
-- Truncate query to 200 chars with `String.slice(query, 0, 200)` before passing to the DB.
-- Use `phx-debounce="300"` on the search input — never call the DB on every keystroke.
-- Use `cond` (not nested `if`) when the scope check has more than two branches.
-- Pass `search: query` as a keyword option to the context list function — keep filtering
-  in the `*Queries` module, not in the LiveView.
 
 ### Pattern: Project LLM Integration Ping
 

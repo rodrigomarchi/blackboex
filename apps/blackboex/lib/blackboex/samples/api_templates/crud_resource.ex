@@ -14,7 +14,7 @@ defmodule Blackboex.Samples.ApiTemplates.CrudResource do
       description: "Generic full CRUD for any in-memory resource",
       category: "Prototypes",
       template_type: "crud",
-      icon: "table-cells",
+      icon: "hero-table-cells",
       method: "POST",
       files: %{
         handler: handler_code(),

@@ -13,7 +13,7 @@ defmodule Blackboex.Samples.ApiTemplates.ProductCatalog do
       description: "Product catalog with search, category filters and pagination",
       category: "Prototypes",
       template_type: "computation",
-      icon: "shopping-bag",
+      icon: "hero-shopping-bag",
       method: "POST",
       files: %{
         handler: handler_code(),

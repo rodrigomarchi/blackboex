@@ -12,35 +12,53 @@ defmodule Blackboex.Apis.DashboardQueries do
   alias Blackboex.FlowExecutions.FlowExecutionQueries
   alias Blackboex.Flows.Flow
   alias Blackboex.Repo
-  alias Blackboex.SearchPattern
 
-  @type api_stats :: %{
-          api: Api.t(),
-          calls_24h: non_neg_integer(),
-          errors_24h: non_neg_integer(),
-          avg_latency: float() | nil
+  @type api_use :: %{
+          days: [non_neg_integer()],
+          total: non_neg_integer(),
+          errors: non_neg_integer(),
+          latency: float() | nil
         }
 
-  @spec list_apis_with_stats(Ecto.UUID.t(), keyword()) :: [api_stats()]
-  def list_apis_with_stats(project_id, opts \\ []) do
-    since = DateTime.add(DateTime.utc_now(), -86_400)
-    limit = Keyword.get(opts, :limit, 50)
+  @doc "The calls of each API in the last days: how many in each day, the errors and the latency."
+  @spec api_use([Api.t()], pos_integer()) :: %{Ecto.UUID.t() => api_use()}
+  def api_use(apis, days) do
+    ids = Enum.map(apis, & &1.id)
+    today = Date.utc_today()
+    first = Date.add(today, 1 - days)
 
-    [project_id]
-    |> scoped_query(Api)
-    |> maybe_search(opts[:search])
-    |> join(:left, [a], l in InvocationLog, on: l.api_id == a.id and l.inserted_at >= ^since)
-    |> group_by([a, l], a.id)
-    |> select([a, l], %{
-      api: a,
-      calls_24h: count(l.id),
-      errors_24h: filter(count(l.id), l.status_code >= 400),
-      avg_latency: avg(l.duration_ms)
-    })
-    |> order_by([a], desc: a.inserted_at)
-    |> limit(^limit)
-    |> Repo.all()
-    |> Enum.map(fn row -> %{row | avg_latency: normalize_latency(row.avg_latency)} end)
+    by_api =
+      ids
+      |> daily_calls(DateTime.new!(first, ~T[00:00:00]))
+      |> Repo.all()
+      |> Enum.group_by(& &1.id)
+
+    Map.new(ids, &{&1, summary(by_api[&1] || [], Date.range(first, today))})
+  end
+
+  defp daily_calls(ids, since) do
+    from l in InvocationLog,
+      where: l.api_id in ^ids and l.inserted_at >= ^since,
+      group_by: [l.api_id, fragment("?::date", l.inserted_at)],
+      select: %{
+        id: l.api_id,
+        day: fragment("?::date", l.inserted_at),
+        calls: count(),
+        errors: filter(count(), l.status_code >= 400),
+        ms: coalesce(sum(l.duration_ms), 0)
+      }
+  end
+
+  defp summary(rows, days) do
+    calls = Map.new(rows, &{&1.day, &1.calls})
+    total = Enum.sum_by(rows, & &1.calls)
+
+    %{
+      days: Enum.map(days, &Map.get(calls, &1, 0)),
+      total: total,
+      errors: Enum.sum_by(rows, & &1.errors),
+      latency: if(total > 0, do: Enum.sum_by(rows, & &1.ms) / total)
+    }
   end
 
   @type project_ids :: [Ecto.UUID.t()]
@@ -326,14 +344,6 @@ defmodule Blackboex.Apis.DashboardQueries do
   defp period_to_days("7d"), do: 7
   defp period_to_days("30d"), do: 30
   defp period_to_days(_), do: 30
-
-  defp maybe_search(queryable, nil), do: queryable
-  defp maybe_search(queryable, ""), do: queryable
-
-  defp maybe_search(queryable, search) when is_binary(search) do
-    pattern = SearchPattern.contains(search)
-    where(queryable, [a], ilike(a.name, ^pattern) or ilike(a.description, ^pattern))
-  end
 
   defp normalize_latency(nil), do: nil
   defp normalize_latency(%Decimal{} = d), do: Decimal.to_float(d) |> Float.round(1)

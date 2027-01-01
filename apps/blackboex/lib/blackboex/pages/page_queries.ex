@@ -32,12 +32,16 @@ defmodule Blackboex.Pages.PageQueries do
     |> order_by([p], asc: p.position, asc: p.inserted_at)
   end
 
-  @spec children_of(Ecto.UUID.t()) :: Ecto.Query.t()
-  def children_of(parent_id) do
-    Page
-    |> where([p], p.parent_id == ^parent_id)
-    |> order_by([p], asc: p.position)
-  end
+  @doc "The pages inside another one, in their order. With `nil`, the ones of the top."
+  @spec children_of(Ecto.UUID.t(), Ecto.UUID.t() | nil) :: Ecto.Query.t()
+  def children_of(project_id, nil),
+    do: project_id |> tree_for_project() |> where([p], is_nil(p.parent_id))
+
+  def children_of(project_id, parent_id),
+    do: project_id |> tree_for_project() |> where([p], p.parent_id == ^parent_id)
+
+  @spec by_id(Ecto.UUID.t()) :: Ecto.Query.t()
+  def by_id(page_id), do: where(Page, [p], p.id == ^page_id)
 
   @spec max_position(Ecto.UUID.t(), Ecto.UUID.t() | nil) :: Ecto.Query.t()
   def max_position(project_id, nil) do

@@ -5,6 +5,10 @@ A playground runs a few lines of Elixir and shows the result. Use it to try an i
 1. Open [Calling a Project Flow]({{playground:call_echo_flow}}) and choose **Run**. The code calls a flow of this project.
 2. Change the message and run it again. The history on the side has every run.
 
+## Create one
+
+Open [Playgrounds]({{screen:/playgrounds}}) and choose **New playground**. With **Describe it**, AI writes the code. The list shows the first lines of each one, and how the last run went.
+
 ## Learn Elixir
 
 The [examples]({{page:examples}}) teach the language of the steps and of the APIs in small parts. Start with [Enum]({{playground:enum_basics}}), [the pipe]({{playground:pipe_operator}}) and [pattern matching]({{playground:pattern_matching}}).

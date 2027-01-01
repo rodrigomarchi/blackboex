@@ -14,7 +14,7 @@ test.describe('@feature:playgrounds Playgrounds', () => {
     );
 
     const editor = new PlaygroundEditorPage(page);
-    await editor.openProjectPlaygrounds(workspace);
+    await editor.createBlankPlayground(workspace);
 
     await editor.replaceCode(
       'IO.puts("hello from playground e2e")\nEnum.sum([1, 2, 3])',

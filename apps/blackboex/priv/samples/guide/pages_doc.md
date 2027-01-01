@@ -2,7 +2,9 @@ Pages keep what people need to know about a project, next to the project: how a 
 
 ## Create one
 
-In the menu on the left, choose the **+** next to Pages in your project. Drag a page onto another one to put it inside, up to five levels.
+Open [Pages]({{screen:/pages}}) and choose **New page**. Start from **Empty page**, from a model such as **Meeting notes** or **Project plan**, or from **Describe it**, where AI writes the first version.
+
+Pages go one inside the other, up to five levels. In the list, drag a page by its dots to change its place, or use **Move up** and **Move down** in its menu. **New page inside** starts one there.
 
 ## Write
 

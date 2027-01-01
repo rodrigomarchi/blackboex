@@ -15,7 +15,7 @@ defmodule Blackboex.Samples.ApiTemplates.GithubWebhook do
         "Receives GitHub push and pull request events with X-Hub-Signature verification",
       category: "Webhooks",
       template_type: "webhook",
-      icon: "git-branch",
+      icon: "hero-code-bracket-square",
       method: "POST",
       files: %{
         handler: handler_code(),

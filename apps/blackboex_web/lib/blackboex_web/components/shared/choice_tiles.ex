@@ -1,7 +1,7 @@
 defmodule BlackboexWeb.Components.Shared.ChoiceTiles do
   @moduledoc """
   Tiles with an icon, to choose one of a few options that deserve a picture. For two or three
-  modes of the same screen use `mode_toggle`. Sends `event` with `field` and `value`.
+  parts of the same list use `pill_link`. Sends `event` with `field` and `value`.
   """
   use BlackboexWeb.Component
 

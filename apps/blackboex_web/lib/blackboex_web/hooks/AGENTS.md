@@ -86,11 +86,11 @@ limit of the flow. It asks nothing to the database when the project has no limit
 
 ### `ThingList` (`hooks/thing_list.ex`)
 
-**Purpose:** All that a list of things does: the search, the filter, the order and the page, which are in the address, and to rename and delete a thing. It reads the list again each 10 s.
+**Purpose:** All that a list of things does: the search, the filter, the order and the page, which are in the address, and to rename, move and delete a thing. It reads the list again each 10 s.
 
 **Sets assigns:** `list` — what `<.thing_list>` and `<.thing_card>` show. `list.details` is what `details/2` of the LiveView gave.
 
-**Use when:** A LiveView lists things of one kind: `on_mount {BlackboexWeb.Hooks.ThingList, :tables}`, and its callbacks `list/2`, `details/2` and, if it has filters, `filters/0`.
+**Use when:** A LiveView lists things of one kind: `on_mount {BlackboexWeb.Hooks.ThingList, :tables}`, and its callbacks `list/2`, `details/2` and, if it has filters, `filters/0`. `by_hand?/0` is for a list whose order people choose.
 
 **Notes:** It checks the policy of the kind itself (`BlackboexWeb.Things.can?/3`), with the roles that the person has now.
 

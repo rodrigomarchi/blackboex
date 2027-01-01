@@ -32,17 +32,14 @@ export class ProjectPage {
 
   async createProject(workspace: SeededWorkspace, name: string) {
     await this.page.goto(`${this.projectsPath(workspace)}/new`);
-    await expect(
-      this.page.getByRole('heading', { name: 'New Project' }),
-    ).toBeVisible();
-    await this.page.getByLabel('Name').fill(name);
-    await this.page.getByRole('button', { name: 'Create' }).click();
+    await this.page.locator('#start-form input[name="name"]').fill(name);
+    await this.page.locator('#start-form button[type="submit"]').click();
     await expect(this.page).toHaveURL(
-      /\/orgs\/[^/]+\/projects\/[^/]+\/settings\/general$/,
+      /\/orgs\/[^/]+\/projects\/(?!new)[^/]+$/,
     );
 
     const slug = this.currentProjectSlug();
-    await expect(this.page.getByLabel('Project Name')).toHaveValue(name);
+    await expect(this.page.getByText(name).first()).toBeVisible();
 
     return {
       key: null,

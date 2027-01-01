@@ -20,7 +20,7 @@ defmodule BlackboexWeb.GuideTest do
   # What the names in bold are searched in
   @sources Path.wildcard(Path.expand("../../lib/**/*.{ex,heex}", __DIR__)) ++
              Path.wildcard(
-               Path.expand("../../../blackboex/lib/blackboex/interfaces/*.ex", __DIR__)
+               Path.expand("../../../blackboex/lib/blackboex/{interfaces,pages}/*.ex", __DIR__)
              )
 
   defp pages, do: Manifest.list_by_kind(:page)

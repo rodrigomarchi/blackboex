@@ -1,5 +1,5 @@
 /**
- * @file Verifies the SidebarTreeDnD LiveView hook lifecycle.
+ * @file Verifies the TreeDnD LiveView hook lifecycle.
  *
  * Covers creating Sortable instances for rendered `data-tree-list` containers
  * and destroying those instances when the hook is torn down.
@@ -13,10 +13,9 @@ vi.mock("../../vendor/sortable.js", () => ({
   },
 }));
 
-const { default: SidebarTreeDnD } =
-  await import("../../js/hooks/sidebar_tree_dnd");
+const { default: TreeDnD } = await import("../../js/hooks/tree_dnd");
 
-describe("SidebarTreeDnD hook", () => {
+describe("TreeDnD hook", () => {
   afterEach(() => cleanupDOM());
 
   it("creates Sortable instances and destroys them on teardown", () => {
@@ -27,7 +26,7 @@ describe("SidebarTreeDnD hook", () => {
       </ul>
     `;
 
-    const hook = mountHook(SidebarTreeDnD, root);
+    const hook = mountHook(TreeDnD, root);
     const sortable = hook.sortables[0];
 
     expect(hook.sortables).toHaveLength(1);

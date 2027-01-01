@@ -4,7 +4,7 @@ import { LoginPage } from '../../pages/LoginPage';
 import { PlaygroundEditorPage } from '../../pages/PlaygroundEditorPage';
 
 test.describe('@feature:playgrounds Playgrounds', () => {
-  test('opening /playgrounds creates the first playground and loads editor, output, and history', async ({
+  test('a new playground opens in its editor', async ({
     page,
   }) => {
     const workspace = seedWorkspace();
@@ -14,7 +14,7 @@ test.describe('@feature:playgrounds Playgrounds', () => {
     );
 
     const editor = new PlaygroundEditorPage(page);
-    await editor.openProjectPlaygrounds(workspace);
+    await editor.createBlankPlayground(workspace);
 
     await expect(page).toHaveURL(/\/playgrounds\/untitled-[a-z0-9]{6}\/edit$/);
     await expect(editor.pageTitle('Untitled')).toBeVisible();

@@ -399,6 +399,23 @@ defmodule Blackboex.PagesTest do
       assert is_nil(moved.parent_id)
     end
 
+    test "puts the page in its place and keeps the order of the others", ctx do
+      [a, b, c] =
+        for title <- ~w(A B C),
+            do: page_fixture(%{user: ctx.user, org: ctx.org, project: ctx.project, title: title})
+
+      titles = fn -> Enum.map(Pages.list_page_tree(ctx.project.id), & &1.page.title) end
+
+      assert {:ok, _} = Pages.move_page(c, nil, 0)
+      assert titles.() == ~w(C A B)
+      assert {:ok, _} = Pages.move_page(Repo.reload!(c), nil, 1)
+      assert titles.() == ~w(A C B)
+      assert {:ok, %{position: 2}} = Pages.move_page(Repo.reload!(a), nil, 99)
+      assert titles.() == ~w(C B A)
+      assert {:ok, _} = Pages.move_page(Repo.reload!(a), b.id, 0)
+      assert titles.() == ~w(C B)
+    end
+
     test "rejects self-parenting", %{user: user, org: org, project: project} do
       page = page_fixture(%{user: user, org: org, project: project, title: "Self"})
 

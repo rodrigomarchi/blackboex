@@ -1,4 +1,5 @@
 import { expect, Locator, Page } from '@playwright/test';
+import { startNew } from '../helpers/start';
 import { SeededProject, SeededWorkspace } from '../helpers/workspace';
 
 export class ApiEditorPage {
@@ -40,10 +41,7 @@ export class ApiEditorPage {
   }
 
   async createBlankApi(name: string) {
-    await this.page.getByRole('button', { name: 'Create API' }).first().click();
-    await expect(this.page.getByRole('heading', { name: 'Create API' })).toBeVisible();
-    await this.page.locator('input[name="name"]').fill(name);
-    await this.page.getByRole('button', { name: 'Create & Edit' }).click();
+    await startNew(this.page, new URL(this.page.url()).pathname, 'blank', name);
     await expect(this.page).toHaveURL(/\/apis\/[^/]+\/edit\/chat(?:\?.*)?$/);
     await this.waitForChatEditor();
   }

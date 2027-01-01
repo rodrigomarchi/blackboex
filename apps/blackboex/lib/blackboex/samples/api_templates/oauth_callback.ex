@@ -14,7 +14,7 @@ defmodule Blackboex.Samples.ApiTemplates.OauthCallback do
       description: "Receives an OAuth2 authorization code callback and returns a mock token",
       category: "Webhooks",
       template_type: "webhook",
-      icon: "key",
+      icon: "hero-key",
       method: "POST",
       files: %{
         handler: handler_code(),

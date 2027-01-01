@@ -14,7 +14,7 @@ test.describe('@feature:pages Pages', () => {
     );
 
     const editor = new PageEditorPage(page);
-    await editor.openProjectPages(workspace);
+    await editor.createBlankPage(workspace);
 
     await editor.renameTitle('Updated Release Notes');
     await editor.replaceContent('Browser saved content');

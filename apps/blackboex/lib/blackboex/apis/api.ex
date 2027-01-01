@@ -136,5 +136,6 @@ defmodule Blackboex.Apis.Api do
     api
     |> cast(attrs, [:project_id])
     |> validate_required([:project_id])
+    |> unique_constraint([:project_id, :slug])
   end
 end

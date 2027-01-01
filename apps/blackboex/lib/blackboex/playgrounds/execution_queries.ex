@@ -15,6 +15,15 @@ defmodule Blackboex.Playgrounds.ExecutionQueries do
     |> limit(50)
   end
 
+  @doc "The last run of each playground. What AI kept before a change is not a run."
+  @spec last_runs([Ecto.UUID.t()]) :: Ecto.Query.t()
+  def last_runs(playground_ids) do
+    from e in PlaygroundExecution,
+      where: e.playground_id in ^playground_ids and e.status != "ai_snapshot",
+      distinct: e.playground_id,
+      order_by: [e.playground_id, desc: e.inserted_at]
+  end
+
   @spec latest_run_number(Ecto.UUID.t()) :: Ecto.Query.t()
   def latest_run_number(playground_id) do
     PlaygroundExecution

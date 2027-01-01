@@ -14,7 +14,7 @@ defmodule Blackboex.Samples.ApiTemplates.CreditScoring do
       description: "Returns a simulated credit score from income, age and employment history",
       category: "AI Agent Tools",
       template_type: "computation",
-      icon: "chart-bar",
+      icon: "hero-chart-bar",
       method: "POST",
       files: %{
         handler: handler_code(),

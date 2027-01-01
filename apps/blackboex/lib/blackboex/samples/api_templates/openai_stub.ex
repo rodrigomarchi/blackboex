@@ -14,7 +14,7 @@ defmodule Blackboex.Samples.ApiTemplates.OpenaiStub do
       description: "OpenAI SDK-compatible /v1/chat/completions endpoint for tests",
       category: "Mocks",
       template_type: "computation",
-      icon: "cpu",
+      icon: "hero-cpu-chip",
       method: "POST",
       files: %{
         handler: handler_code(),

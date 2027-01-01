@@ -10,8 +10,11 @@ defmodule BlackboexWeb.Components.Shared.ThingList do
   import BlackboexWeb.Components.Icon
   import BlackboexWeb.Components.Modal
   import BlackboexWeb.Components.Shared.EmptyState
+  import BlackboexWeb.Components.Shared.Hint
+  import BlackboexWeb.Components.Shared.ItemPicker
   import BlackboexWeb.Components.Shared.Page
   import BlackboexWeb.Components.Shared.Pager
+  import BlackboexWeb.Components.Shared.PillLink
   import BlackboexWeb.Components.Shared.StartPoints
   import BlackboexWeb.Components.UI.FieldLabel
   import BlackboexWeb.Components.UI.InlineInput
@@ -21,8 +24,8 @@ defmodule BlackboexWeb.Components.Shared.ThingList do
   alias BlackboexWeb.Hooks.ThingList
 
   attr :list, :map, required: true
-  slot :actions, doc: "more buttons of the header"
-  slot :card, required: true, doc: "a `<.thing_card>`, with the thing as `:let`"
+  slot :card, doc: "a `<.thing_card>`, with the thing as `:let`"
+  slot :body, doc: "in place of the cards"
 
   @spec thing_list(map()) :: Phoenix.LiveView.Rendered.t()
   def thing_list(assigns) do
@@ -33,7 +36,6 @@ defmodule BlackboexWeb.Components.Shared.ThingList do
       title={@list.area.title}
     >
       <:actions>
-        {render_slot(@actions)}
         <.button
           :if={@list.allowed.create and !@list.empty?}
           variant="primary"
@@ -50,7 +52,7 @@ defmodule BlackboexWeb.Components.Shared.ThingList do
       <.start_points
         :if={@list.empty? and @list.allowed.create}
         kind={@list.kind}
-        path={"#{@list.base}/new"}
+        base={@list.base}
       />
       <.empty_state
         :if={@list.empty? and !@list.allowed.create}
@@ -73,7 +75,11 @@ defmodule BlackboexWeb.Components.Shared.ThingList do
         </:actions>
       </.empty_state>
 
-      <div :if={@list.things != []} class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+      {if @list.things != [], do: render_slot(@body)}
+      <div
+        :if={@card != [] and @list.things != []}
+        class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3"
+      >
         <%= for thing <- @list.things do %>
           {render_slot(@card, thing)}
         <% end %>
@@ -98,7 +104,7 @@ defmodule BlackboexWeb.Components.Shared.ThingList do
         id="list-view"
         phx-change="list:view"
         phx-submit="list:view"
-        class="flex min-w-0 flex-1 items-center gap-2"
+        class="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1"
       >
         <div class="relative min-w-40 max-w-sm flex-1">
           <.icon
@@ -117,48 +123,25 @@ defmodule BlackboexWeb.Components.Shared.ThingList do
           />
         </div>
         <.inline_select
+          :if={@list.sorts != []}
           name="sort"
           value={@list.view.sort}
-          options={ThingList.sorts()}
+          options={@list.sorts}
           aria-label="Order"
           class="h-9 w-auto py-0"
         />
       </form>
       <nav :if={@list.filters != []} class="flex flex-wrap gap-1" aria-label="Filters">
-        <.filter_pill list={@list} key={nil} label="All" />
-        <.filter_pill
-          :for={filter <- @list.filters}
-          list={@list}
-          key={filter.key}
+        <.pill_link
+          :for={filter <- [%{key: nil, label: "All", count: nil} | @list.filters]}
+          patch={ThingList.path(@list, show: filter.key)}
           label={filter.label}
           count={filter.count}
+          current={@list.view.show == filter.key}
+          data-filter={filter.key || "all"}
         />
       </nav>
     </div>
-    """
-  end
-
-  attr :list, :map, required: true
-  attr :key, :any, required: true, doc: "`nil` for all of them"
-  attr :label, :string, required: true
-  attr :count, :integer, default: nil
-
-  defp filter_pill(assigns) do
-    ~H"""
-    <.link
-      patch={ThingList.path(@list, show: @key)}
-      aria-current={if @list.view.show == @key, do: "true"}
-      data-filter={@key || "all"}
-      class={[
-        "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        if(@list.view.show == @key,
-          do: "border-primary bg-primary/10 text-foreground",
-          else: "border-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-        )
-      ]}
-    >
-      {@label} <span :if={@count} class="tabular-nums opacity-70">{@count}</span>
-    </.link>
     """
   end
 
@@ -200,6 +183,30 @@ defmodule BlackboexWeb.Components.Shared.ThingList do
           <.button type="submit" variant="primary">Rename</.button>
         </div>
       </form>
+    </.modal>
+    """
+  end
+
+  defp list_dialog(%{dialog: %{verb: :move}} = assigns) do
+    ~H"""
+    <.modal show on_close="list:close" title={"Move #{@dialog.name}"}>
+      <p class="mb-4 text-muted-description">
+        To which project? Its history goes with it, and who has a link to it needs the new one.
+      </p>
+      <.hint :if={@dialog.error} tone="error" class="mb-4" role="alert">{@dialog.error}</.hint>
+      <p :if={@dialog.projects == []} class="text-sm" data-role="no-project">
+        There is no other project that you can change.
+      </p>
+      <.item_picker
+        :if={@dialog.projects != []}
+        id="list-move"
+        items={@dialog.projects}
+        search={@dialog.search}
+        placeholder="Search projects"
+        icon="hero-folder"
+        on_search="list:search"
+        on_pick="list:move"
+      />
     </.modal>
     """
   end

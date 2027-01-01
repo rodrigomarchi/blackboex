@@ -45,7 +45,6 @@ defmodule BlackboexWeb.InterfaceLive.Index do
         <.thing_card
           list={@list}
           thing={interface}
-          path={"#{@base}/#{interface.id}"}
           color="primary"
           class={scope_class(interface.color)}
         >

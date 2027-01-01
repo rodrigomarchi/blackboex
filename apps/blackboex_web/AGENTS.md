@@ -39,20 +39,19 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 - `/`, `/settings` → `OrgSettingsLive` dashboard; `/settings/{apis,flows,spending,general}` → its other tabs
 - `/members` → `OrgMemberLive.Index`
 - `/activity` → `ActivityLive`, `GET /activity/export` → `ActivityController`: who did what, for owners and admins
-- `/projects`, `/projects/new` → `ProjectLive.Index`, `ProjectLive.New`
+- `/projects` → `ProjectLive.Index`; `/projects/new` → `StartLive`
 - `GET /guide?screen=/tables` → `GuideController`: the page of the guide that explains a screen
 
 ### Project (`live_session :project_scoped`, prefix `/orgs/:org_slug/projects/:project_slug`)
 - `/`, `/settings` → `ProjectSettingsLive` dashboard; `/settings/{apis,flows,spending,general}` → its other tabs
-- `/apis`, `/flows` → `ApiLive.Index`, `FlowLive.Index`
+- `/apis`, `/flows`, `/pages`, `/playgrounds` → `ApiLive.Index`, `FlowLive.Index`, `PageLive.Index`, `PlaygroundLive.Index`
 - `/approvals` → `ApprovalLive.Index`: what flows ask people to decide
 - `/schedules` → `ScheduleLive.Index`; `/schedules/new?flow=&cron=`, `/schedules/:id/edit` → `ScheduleLive.Edit`
 - `/forms`, `/chats` → `InterfaceLive.Index`; `/forms/:id`, `/chats/:id` → `InterfaceLive.Edit`; `/forms/:id/answers` → `InterfaceLive.Answers`; `/chats/:id/conversations` → `InterfaceLive.Conversations`
 - `/tables` → `TableLive.Index`; `/tables/new/:from`, `/tables/:id/columns` → `TableLive.Edit`; `/tables/:id` → `TableLive.Show`; `GET /tables/:id/export` → `TableController`
 - `/knowledge` → `KnowledgeLive.Index`; `/knowledge/new/:from`, `/knowledge/:id/settings` → `KnowledgeLive.Edit`; `/knowledge/:id` → `KnowledgeLive.Show`
-- `/{forms,chats,tables,knowledge}/new` → `StartLive`: the ways to start a thing. `/new/:from` makes it from one of them, and the forms and the chats only need a name there
+- `/{flows,apis,playgrounds,pages,forms,chats,tables,knowledge}/new` → `StartLive`: the ways to start a thing. `/new/:from` makes it from one of them with a name. The tables and the collections have their own screen there
 - `/files` → `FileLive.Index`. Outside of the project: `GET /files/:id` and `GET /d/:token` → `FileController`
-- `/pages`, `/playgrounds` → `PageLive.Index`, `PlaygroundLive.Index` (redirect to an editor)
 - `/pages/:page_slug` → `PageLive.Show`: a page of the guide, to read. Other pages go to the editor
 - `/api-keys`, `/api-keys/:id` → `ProjectLive.ApiKeys`, `ProjectLive.ApiKeyShow`
 - `/env-vars`, `/integrations`, `/members` → `ProjectLive.EnvVars`, `ProjectLive.LlmIntegrations`, `ProjectMemberLive.Index`

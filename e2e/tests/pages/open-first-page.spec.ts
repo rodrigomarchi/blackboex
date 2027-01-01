@@ -4,7 +4,7 @@ import { LoginPage } from '../../pages/LoginPage';
 import { PageEditorPage } from '../../pages/PageEditorPage';
 
 test.describe('@feature:pages Pages', () => {
-  test('opening /pages creates the first page and loads the real editor', async ({
+  test('a new page opens in its editor', async ({
     page,
   }) => {
     const workspace = seedWorkspace();
@@ -14,7 +14,7 @@ test.describe('@feature:pages Pages', () => {
     );
 
     const editor = new PageEditorPage(page);
-    await editor.openProjectPages(workspace);
+    await editor.createBlankPage(workspace);
 
     await expect(editor.titleInput).toHaveValue('Untitled');
     await expect(editor.editor).toBeVisible();

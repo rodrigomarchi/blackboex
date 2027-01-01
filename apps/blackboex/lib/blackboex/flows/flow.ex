@@ -82,6 +82,7 @@ defmodule Blackboex.Flows.Flow do
       :sample_uuid,
       :sample_manifest_version
     ])
+    |> validate_required([:name])
     |> validate_length(:name, min: 1, max: 200)
     |> validate_length(:description, max: 10_000)
     |> validate_inclusion(:status, @valid_statuses)
@@ -96,6 +97,7 @@ defmodule Blackboex.Flows.Flow do
     flow
     |> cast(attrs, [:project_id])
     |> validate_required([:project_id])
+    |> unique_constraint([:project_id, :slug])
   end
 
   @spec definition_changeset(t(), map()) :: Ecto.Changeset.t()

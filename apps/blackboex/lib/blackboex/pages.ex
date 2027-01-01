@@ -10,6 +10,7 @@ defmodule Blackboex.Pages do
   alias Blackboex.Knowledge
   alias Blackboex.Pages.Page
   alias Blackboex.Pages.PageQueries
+  alias Blackboex.Pages.Starters
   alias Blackboex.Projects
   alias Blackboex.Repo
 
@@ -18,12 +19,14 @@ defmodule Blackboex.Pages do
   # ── Page CRUD ──────────────────────────────────────────────
 
   @spec create_page(map()) ::
-          {:ok, Page.t()} | {:error, Ecto.Changeset.t()} | {:error, :forbidden}
+          {:ok, Page.t()}
+          | {:error, Ecto.Changeset.t() | :forbidden | :max_depth_exceeded}
   def create_page(attrs) do
     org_id = attrs[:organization_id] || attrs["organization_id"]
     project_id = attrs[:project_id] || attrs["project_id"]
 
-    with :ok <- Projects.ensure_in_org(project_id, org_id) do
+    with :ok <- Projects.ensure_in_org(project_id, org_id),
+         :ok <- fits(attrs[:parent_id] || attrs["parent_id"]) do
       attrs = auto_assign_position(attrs)
 
       %Page{}
@@ -31,6 +34,10 @@ defmodule Blackboex.Pages do
       |> Repo.insert()
     end
   end
+
+  @doc "The pages that a person can start from."
+  @spec starters() :: [Starters.t()]
+  defdelegate starters, to: Starters, as: :all
 
   @spec get_page(Ecto.UUID.t(), Ecto.UUID.t()) :: Page.t() | nil
   def get_page(project_id, page_id) do
@@ -89,19 +96,33 @@ defmodule Blackboex.Pages do
 
   # ── Tree ───────────────────────────────────────────────────
 
+  @doc "How many levels the pages can have."
+  @spec max_depth() :: pos_integer()
+  def max_depth, do: @max_depth
+
+  @doc "The pages of a project, in their order."
+  @spec list_for_project(Ecto.UUID.t()) :: [Page.t()]
+  def list_for_project(project_id), do: project_id |> PageQueries.tree_for_project() |> Repo.all()
+
+  @doc "The pages in the same place as this one, in their order, and this one too."
+  @spec siblings(Page.t()) :: [Page.t()]
+  def siblings(%Page{} = page),
+    do: page.project_id |> PageQueries.children_of(page.parent_id) |> Repo.all()
+
   @doc """
   Returns a nested tree of pages for a project.
 
   Each node is `%{page: %Page{}, children: [%{page: ..., children: ...}]}`.
   """
   @spec list_page_tree(Ecto.UUID.t()) :: [map()]
-  def list_page_tree(project_id) do
-    pages = project_id |> PageQueries.tree_for_project() |> Repo.all()
-    build_tree(pages)
-  end
+  def list_page_tree(project_id), do: project_id |> list_for_project() |> tree()
+
+  @doc "`list_for_project/1` as `list_page_tree/1` gives it."
+  @spec tree([Page.t()]) :: [map()]
+  def tree(pages), do: pages |> Enum.group_by(& &1.parent_id) |> build_children(nil)
 
   @doc """
-  Moves a page to a new parent at the given position.
+  Moves a page to a new parent at the given position, before the page that is there now.
 
   Validates depth limit (max #{@max_depth}), self-parenting, and circular references.
   """
@@ -119,13 +140,42 @@ defmodule Blackboex.Pages do
         {:error, :max_depth_exceeded}
 
       true ->
-        page
-        |> Page.update_changeset(%{parent_id: new_parent_id, position: position})
-        |> Repo.update()
+        Repo.transact(fn -> place(page, new_parent_id, position) end)
     end
   end
 
   # ── Private ────────────────────────────────────────────────
+
+  defp fits(nil), do: :ok
+
+  defp fits(parent_id) do
+    if length(walk_ancestors(parent_id)) + 2 > @max_depth,
+      do: {:error, :max_depth_exceeded},
+      else: :ok
+  end
+
+  # The others keep their order, and get the positions around it
+  defp place(page, parent_id, position) do
+    siblings =
+      page.project_id
+      |> PageQueries.children_of(parent_id)
+      |> Repo.all()
+      |> Enum.reject(&(&1.id == page.id))
+
+    position = min(position, length(siblings))
+
+    siblings
+    |> List.insert_at(position, page)
+    |> Enum.with_index()
+    |> Enum.reject(fn {sibling, index} -> sibling.id == page.id or sibling.position == index end)
+    |> Enum.each(fn {sibling, index} ->
+      sibling.id |> PageQueries.by_id() |> Repo.update_all(set: [position: index])
+    end)
+
+    page
+    |> Page.update_changeset(%{parent_id: parent_id, position: position})
+    |> Repo.update()
+  end
 
   defp auto_assign_position(attrs) do
     cond do
@@ -148,12 +198,6 @@ defmodule Blackboex.Pages do
 
     key = if Map.has_key?(attrs, :project_id), do: :position, else: "position"
     Map.put(attrs, key, next_pos)
-  end
-
-  defp build_tree(pages) do
-    by_parent = Enum.group_by(pages, & &1.parent_id)
-
-    build_children(by_parent, nil)
   end
 
   defp build_children(by_parent, parent_id) do
@@ -189,10 +233,7 @@ defmodule Blackboex.Pages do
   end
 
   defp max_subtree_depth(%Page{} = page) do
-    children =
-      page.id
-      |> PageQueries.children_of()
-      |> Repo.all()
+    children = page.project_id |> PageQueries.children_of(page.id) |> Repo.all()
 
     case children do
       [] -> 0

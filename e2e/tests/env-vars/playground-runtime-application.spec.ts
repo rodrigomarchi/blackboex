@@ -20,7 +20,7 @@ test.describe('@feature:env-vars Project Env Vars', () => {
     await envVars.create('E2E_GREETING', 'hello-from-env');
 
     const editor = new PlaygroundEditorPage(page);
-    await editor.openProjectPlaygrounds(workspace);
+    await editor.createBlankPlayground(workspace);
     await editor.replaceCode('IO.puts(env["E2E_GREETING"] || "missing-env")');
     const playgroundSlug = editor.currentPlaygroundSlug();
     await editor.runCode();

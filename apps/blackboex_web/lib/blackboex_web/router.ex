@@ -173,7 +173,7 @@ defmodule BlackboexWeb.Router do
       live "/members", OrgMemberLive.Index, :index
       live "/activity", ActivityLive, :index
       live "/projects", ProjectLive.Index, :index
-      live "/projects/new", ProjectLive.New, :new
+      live "/projects/new", StartLive, :projects
     end
 
     get "/guide", GuideController, :show
@@ -208,7 +208,11 @@ defmodule BlackboexWeb.Router do
       live "/settings/spending", ProjectSettingsLive, :spending
       live "/settings/general", ProjectSettingsLive, :general
       live "/apis", ApiLive.Index, :index
+      live "/apis/new", StartLive, :apis
+      live "/apis/new/:from", StartLive, :apis
       live "/flows", FlowLive.Index, :index
+      live "/flows/new", StartLive, :flows
+      live "/flows/new/:from", StartLive, :flows
       live "/flows/import", FlowLive.Import, :import
       live "/flows/:id/copy", FlowLive.Copy, :copy
       live "/flows/:id/quality", FlowLive.Quality, :index
@@ -240,8 +244,12 @@ defmodule BlackboexWeb.Router do
       live "/knowledge/:id/settings", KnowledgeLive.Edit, :edit
       live "/files", FileLive.Index, :index
       live "/pages", PageLive.Index, :index
+      live "/pages/new", StartLive, :pages
+      live "/pages/new/:from", StartLive, :pages
       live "/pages/:page_slug", PageLive.Show, :show
       live "/playgrounds", PlaygroundLive.Index, :index
+      live "/playgrounds/new", StartLive, :playgrounds
+      live "/playgrounds/new/:from", StartLive, :playgrounds
       live "/api-keys", ProjectLive.ApiKeys, :index
       live "/api-keys/:id", ProjectLive.ApiKeyShow, :show
       live "/env-vars", ProjectLive.EnvVars, :index

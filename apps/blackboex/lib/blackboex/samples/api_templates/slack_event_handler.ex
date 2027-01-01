@@ -14,7 +14,7 @@ defmodule Blackboex.Samples.ApiTemplates.SlackEventHandler do
       description: "Receives Slack slash commands and events with URL verification support",
       category: "Webhooks",
       template_type: "webhook",
-      icon: "message-square",
+      icon: "hero-chat-bubble-left",
       method: "POST",
       files: %{
         handler: handler_code(),

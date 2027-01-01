@@ -121,7 +121,19 @@ defmodule BlackboexWeb.Areas do
     }
   ]
 
-  @by_key Map.new(@project, &{&1.key, &1})
+  @organization [
+    %{
+      key: :projects,
+      group: nil,
+      title: "Projects",
+      one: "project",
+      icon: "hero-folder",
+      color: "primary",
+      path: "/projects"
+    }
+  ]
+
+  @by_key Map.new(@project ++ @organization, &{&1.key, &1})
 
   @doc "The areas of a project, in the order of the menu."
   @spec project() :: [t()]
@@ -135,7 +147,17 @@ defmodule BlackboexWeb.Areas do
   def many(%{title: "APIs"}), do: "APIs"
   def many(%{title: title}), do: String.downcase(title)
 
-  @doc "The address of an area in the project of the scope."
+  @doc ~S|Some of them: "1 flow", "3 APIs". An area without a name for one has its title.|
+  @spec count(t(), non_neg_integer()) :: String.t()
+  def count(%{one: one}, 1) when is_binary(one), do: "1 #{one}"
+  def count(%{key: :files}, 1), do: "1 file"
+  def count(%{key: :schedules}, 1), do: "1 schedule"
+  def count(%{key: :approvals}, 1), do: "1 approval"
+  def count(%{key: :knowledge}, count), do: "#{count} collections"
+  def count(area, count), do: "#{count} #{many(area)}"
+
+  @doc "The address of an area in the project of the scope, or in its organization."
   @spec path(t(), map()) :: String.t()
+  def path(%{key: :projects} = area, scope), do: Helpers.org_path(scope, area.path)
   def path(area, scope), do: Helpers.project_path(scope, area.path)
 end

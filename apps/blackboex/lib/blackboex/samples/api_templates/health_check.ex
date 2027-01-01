@@ -13,7 +13,7 @@ defmodule Blackboex.Samples.ApiTemplates.HealthCheck do
       description: "Status endpoint with version, uptime and dependency checks",
       category: "Prototypes",
       template_type: "computation",
-      icon: "heart",
+      icon: "hero-heart",
       method: "POST",
       files: %{
         handler: handler_code(),

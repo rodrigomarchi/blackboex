@@ -1,4 +1,5 @@
 import { expect, Locator, Page } from '@playwright/test';
+import { startNew } from '../helpers/start';
 import { SeededProject, SeededWorkspace } from '../helpers/workspace';
 
 export class PlaygroundEditorPage {
@@ -40,11 +41,16 @@ export class PlaygroundEditorPage {
     return this.page.getByRole('heading', { name: title });
   }
 
-  async openProjectPlaygrounds(
+  async createBlankPlayground(
     workspace: SeededWorkspace,
     project: SeededProject = workspace.project,
   ) {
-    await this.page.goto(this.projectPlaygroundsPath(workspace, project));
+    await startNew(
+      this.page,
+      this.projectPlaygroundsPath(workspace, project),
+      'blank',
+      'Untitled',
+    );
     await expect(this.page).toHaveURL(/\/playgrounds\/[^/]+\/edit$/);
     await this.waitForEditor();
   }

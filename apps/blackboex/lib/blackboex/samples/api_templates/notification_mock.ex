@@ -14,7 +14,7 @@ defmodule Blackboex.Samples.ApiTemplates.NotificationMock do
       description: "Simulates multi-channel notification delivery for tests",
       category: "Mocks",
       template_type: "computation",
-      icon: "bell",
+      icon: "hero-bell",
       method: "POST",
       files: %{
         handler: handler_code(),

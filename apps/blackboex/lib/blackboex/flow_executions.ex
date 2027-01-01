@@ -96,6 +96,16 @@ defmodule Blackboex.FlowExecutions do
     |> Repo.all()
   end
 
+  @doc "The last runs of each flow, the oldest first: `%{id, flow_id, status, inserted_at}`."
+  @spec last_runs([Blackboex.Flows.Flow.t()], pos_integer()) :: %{Ecto.UUID.t() => [map()]}
+  def last_runs(flows, count) do
+    flows
+    |> Enum.map(& &1.id)
+    |> FlowExecutionQueries.last_runs(count)
+    |> Repo.all()
+    |> Enum.group_by(& &1.flow_id)
+  end
+
   @spec history_filters() :: [String.t()]
   def history_filters, do: ["all" | Map.keys(FlowExecutionQueries.filters())]
 

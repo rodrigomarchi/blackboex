@@ -10,7 +10,7 @@ defmodule BlackboexWeb.Showcase.Sections.ThingList do
   alias BlackboexWeb.Areas
 
   @code_0 ~S"""
-  <.thing_card list={@list} thing={table} path={"#{@list.base}/#{table.id}"}>
+  <.thing_card list={@list} thing={table}>
     <:preview><.preview_sheet>A picture of what is inside</.preview_sheet></:preview>
     <:subtitle>{table.description}</:subtitle>
     <:menu><.menu_item icon="hero-view-columns-mini" navigate="#">Edit columns</.menu_item></:menu>
@@ -18,7 +18,7 @@ defmodule BlackboexWeb.Showcase.Sections.ThingList do
   </.thing_card>
   """
 
-  @code_1 ~S|<.start_points kind={:tables} path="#" />|
+  @code_1 ~S|<.start_points kind={:tables} base="#" />|
 
   @things [
     %{id: "1", name: "Customers", color: "accent-teal"},
@@ -28,7 +28,13 @@ defmodule BlackboexWeb.Showcase.Sections.ThingList do
 
   @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
-    list = %{area: Areas.get(:tables), allowed: %{update: true, delete: true}}
+    list = %{
+      kind: :tables,
+      base: "#",
+      area: Areas.get(:tables),
+      allowed: %{update: true, delete: true}
+    }
+
     assigns = assign(assigns, code_0: @code_0, code_1: @code_1, list: list, things: @things)
 
     ~H"""
@@ -45,7 +51,6 @@ defmodule BlackboexWeb.Showcase.Sections.ThingList do
             list={@list}
             thing={thing}
             color={thing.color}
-            path="#"
           >
             <:preview>
               <.preview_sheet class="text-2xs">A picture of what is inside</.preview_sheet>
@@ -59,7 +64,7 @@ defmodule BlackboexWeb.Showcase.Sections.ThingList do
         </div>
       </.showcase_block>
       <.showcase_block title="Where to start" code={@code_1}>
-        <.start_points kind={:tables} path="#" />
+        <.start_points kind={:tables} base="#" />
       </.showcase_block>
     </div>
     """

@@ -31,7 +31,7 @@ defmodule BlackboexWeb.TableLive.Index do
     ~H"""
     <.thing_list list={@list}>
       <:card :let={table}>
-        <.thing_card list={@list} thing={table} path={"#{@list.base}/#{table.id}"}>
+        <.thing_card list={@list} thing={table}>
           <:preview>
             <.table_picture columns={table.columns} rows={@list.details.rows[table.id] || []} />
           </:preview>

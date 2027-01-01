@@ -68,6 +68,7 @@ defmodule Blackboex.Playgrounds.Playground do
       :sample_uuid,
       :sample_manifest_version
     ])
+    |> validate_required([:name])
     |> validate_length(:name, min: 1, max: 255)
     |> validate_length(:description, max: 500)
     |> validate_length(:code, max: @max_code_length)
@@ -82,5 +83,6 @@ defmodule Blackboex.Playgrounds.Playground do
     playground
     |> cast(attrs, [:project_id])
     |> validate_required([:project_id])
+    |> unique_constraint([:project_id, :slug], error_key: :slug)
   end
 end

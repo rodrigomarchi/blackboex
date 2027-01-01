@@ -1,305 +1,136 @@
 defmodule BlackboexWeb.ApiLive.Index do
-  @moduledoc """
-  LiveView listing the APIs of a project with 24h stats.
-  Includes inline modal for creating new APIs, with template library support.
-  """
-
+  @moduledoc "The APIs of a project: how to call each one, what it gives, and its last calls."
   use BlackboexWeb, :live_view
 
-  on_mount {BlackboexWeb.Hooks.ConfirmDialog, BlackboexWeb.ApiLive.IndexHelpers}
+  on_mount {BlackboexWeb.Hooks.ThingList, :apis}
+  @behaviour BlackboexWeb.Hooks.ThingList
 
   import BlackboexWeb.ApiLive.Edit.Helpers, only: [edit_tab_path: 3]
-  import BlackboexWeb.ApiLive.IndexComponents
+  import BlackboexWeb.Components.DropdownMenu, only: [menu_item: 1]
+  import BlackboexWeb.Components.Shared.CopyLink
+  import BlackboexWeb.Components.Shared.DashboardHelpers, only: [format_latency: 1]
+  import BlackboexWeb.Components.Shared.MiniBars
+  import BlackboexWeb.Components.Shared.Pictures
+  import BlackboexWeb.Components.Shared.ThingCard
+  import BlackboexWeb.Components.Shared.ThingList
+  import BlackboexWeb.Components.UI.StatusDot
 
   alias Blackboex.Apis
   alias Blackboex.Apis.DashboardQueries
-  alias Blackboex.Apis.Templates
-  alias Blackboex.Policy
-  alias BlackboexWeb.Components.SidebarTreeComponent
 
-  @max_description_length 10_000
+  @days 14
+  @working ~w(pending generating validating)
 
-  @impl true
-  def mount(_params, _session, socket) do
-    {:ok,
-     assign(socket,
-       api_rows: api_rows(socket, ""),
-       search: "",
-       page_title: "APIs",
-       show_create_modal: false,
-       create_form: to_form(%{"name" => "", "description" => ""}),
-       create_error: nil,
-       selected_template: nil,
-       template_categories: [],
-       active_category: nil,
-       creation_mode: :template
-     )}
+  @impl BlackboexWeb.Hooks.ThingList
+  def list(:apis, scope), do: Apis.list_for_project(scope.project.id)
+
+  @impl BlackboexWeb.Hooks.ThingList
+  def details(apis, _scope), do: DashboardQueries.api_use(apis, @days)
+
+  @impl BlackboexWeb.Hooks.ThingList
+  def filters do
+    [
+      %{key: "published", label: "Published", match: &(&1.status == "published")},
+      %{key: "not-published", label: "Not published", match: &(&1.status != "published")}
+    ]
   end
 
-  # ── Search ───────────────────────────────────────────────────────────────
-
-  @impl true
-  def handle_event("search", %{"search" => query}, socket) do
-    query = String.slice(query, 0, 200)
-    {:noreply, assign(socket, api_rows: api_rows(socket, query), search: query)}
-  end
-
-  # ── Delete ───────────────────────────────────────────────────────────────
-
-  @impl true
-  def handle_event("delete", %{"id" => id}, socket) do
-    scope = socket.assigns.current_scope
-    org = scope.organization
-
-    with :ok <- Policy.authorize_and_track(:api_delete, scope, org),
-         api when not is_nil(api) <- Apis.get_project_api(scope.project.id, id) do
-      case Apis.delete_api(api) do
-        {:ok, _api} ->
-          api_rows = api_rows(socket, socket.assigns.search)
-
-          {:noreply,
-           socket
-           |> assign(api_rows: api_rows)
-           |> SidebarTreeComponent.refresh()
-           |> put_flash(:info, "API deleted.")}
-
-        {:error, _changeset} ->
-          {:noreply, put_flash(socket, :error, "Could not delete API.")}
-      end
-    else
-      {:error, _reason} -> {:noreply, put_flash(socket, :error, "Not authorized.")}
-      nil -> {:noreply, put_flash(socket, :error, "API not found.")}
-    end
-  end
-
-  # ── Create Modal ─────────────────────────────────────────────────────────
-
-  @impl true
-  def handle_event("open_create_modal", _params, socket) do
-    categories = Templates.list_by_category()
-
-    first_category =
-      case categories do
-        [{cat, _} | _] -> cat
-        [] -> nil
-      end
-
-    {:noreply,
-     assign(socket,
-       show_create_modal: true,
-       create_form: to_form(%{"name" => "", "description" => ""}),
-       create_error: nil,
-       selected_template: nil,
-       template_categories: categories,
-       active_category: first_category,
-       creation_mode: :template
-     )}
-  end
-
-  @impl true
-  def handle_event("close_create_modal", _params, socket) do
-    {:noreply, assign(socket, show_create_modal: false)}
-  end
-
-  @impl true
-  def handle_event("switch_to_template", _params, socket) do
-    {:noreply, assign(socket, creation_mode: :template, selected_template: nil)}
-  end
-
-  @impl true
-  def handle_event("switch_to_description", _params, socket) do
-    {:noreply, assign(socket, creation_mode: :description, selected_template: nil)}
-  end
-
-  @impl true
-  def handle_event("set_active_category", %{"category" => cat}, socket) do
-    {:noreply, assign(socket, active_category: cat, selected_template: nil)}
-  end
-
-  @impl true
-  def handle_event("select_template", %{"id" => id}, socket) do
-    template = Templates.get(id)
-
-    socket =
-      if template do
-        name_value = socket.assigns.create_form[:name].value
-        updated_name = if name_value == "", do: template.name, else: name_value
-
-        assign(socket,
-          selected_template: template,
-          create_form: to_form(%{"name" => updated_name, "description" => ""})
-        )
-      else
-        socket
-      end
-
-    {:noreply, socket}
-  end
-
-  @impl true
-  def handle_event("clear_template", _params, socket) do
-    {:noreply, assign(socket, selected_template: nil)}
-  end
-
-  @impl true
-  def handle_event("create_api", %{"name" => name, "description" => description}, socket) do
-    name = String.trim(name)
-    description = String.trim(description)
-
-    case validate_create_inputs(name, description, socket.assigns.selected_template) do
-      {:error, msg} ->
-        {:noreply, assign(socket, create_error: msg)}
-
-      :ok ->
-        do_create_api(socket, name, description)
-    end
-  end
-
-  defp validate_create_inputs("", _description, _template), do: {:error, "Name is required"}
-
-  defp validate_create_inputs(_name, _description, template) when not is_nil(template), do: :ok
-
-  defp validate_create_inputs(_name, description, _template) do
-    if String.length(description) > @max_description_length do
-      {:error, "Description too long (max #{@max_description_length} characters)"}
-    else
-      :ok
-    end
-  end
-
-  defp do_create_api(socket, name, description) do
-    scope = socket.assigns.current_scope
-    org = scope.organization
-    user = scope.user
-
-    with :ok <- Policy.authorize_and_track(:api_create, scope, org) do
-      case socket.assigns.selected_template do
-        nil ->
-          do_create_from_description(socket, name, description, org, user)
-
-        template ->
-          do_create_from_template(socket, name, template, org, user)
-      end
-    else
-      {:error, _reason} -> {:noreply, put_flash(socket, :error, "Not authorized.")}
-    end
-  end
-
-  defp do_create_from_description(socket, name, description, org, user) do
-    has_description = description != ""
-    scope = socket.assigns.current_scope
-
-    attrs = %{
-      name: name,
-      description: if(has_description, do: description, else: nil),
-      generation_status: if(has_description, do: "pending", else: nil),
-      organization_id: org.id,
-      project_id: scope.project.id,
-      user_id: user.id
-    }
-
-    case Apis.create_api_with_files(attrs) do
-      {:ok, api} ->
-        maybe_enqueue_generation(api, description, scope)
-
-        {:noreply, push_navigate(socket, to: edit_tab_path(scope, api, "chat"))}
-
-      {:error, changeset} ->
-        {:noreply, assign(socket, create_error: format_changeset_errors(changeset))}
-    end
-  end
-
-  defp do_create_from_template(socket, name, template, org, user) do
-    scope = socket.assigns.current_scope
-
-    attrs = %{
-      name: name,
-      organization_id: org.id,
-      project_id: scope.project.id,
-      user_id: user.id
-    }
-
-    case Apis.create_api_from_template(attrs, template.id) do
-      {:ok, api} ->
-        {:noreply, push_navigate(socket, to: edit_tab_path(scope, api, "chat"))}
-
-      {:error, :template_not_found} ->
-        {:noreply, assign(socket, create_error: "Template not found.")}
-
-      {:error, changeset} ->
-        {:noreply, assign(socket, create_error: format_changeset_errors(changeset))}
-    end
-  end
-
-  defp maybe_enqueue_generation(_api, "", _scope), do: :ok
-
-  defp maybe_enqueue_generation(api, description, scope) do
-    Blackboex.Agent.start_edit(api, scope, description)
-  end
-
-  defp api_rows(%{assigns: %{current_scope: %{project: project}}}, search),
-    do: DashboardQueries.list_apis_with_stats(project.id, search: search)
-
-  # ── Render ───────────────────────────────────────────────────────────────
-
-  @impl true
+  @impl Phoenix.LiveView
   def render(assigns) do
     ~H"""
-    <.page_header icon="hero-cube" icon_class="text-accent-blue" title="APIs">
-      <:actions>
-        <.button variant="primary" phx-click="open_create_modal">
-          <.icon name="hero-plus" class="mr-2 size-4 text-accent-emerald" /> Create API
-        </.button>
-      </:actions>
-    </.page_header>
-    <.page>
-      <.form :let={_f} for={%{}} as={:search} id="api-search-form" phx-change="search" class="w-full">
-        <.input
-          type="text"
-          name="search"
-          value={@search}
-          placeholder="Search APIs by name or description..."
-          phx-debounce="300"
-        />
-      </.form>
-
-      <%= if @api_rows == [] do %>
-        <.empty_state
-          icon="hero-square-3-stack-3d"
-          title="No APIs found"
-          description={
-            if @search != "",
-              do: "No APIs match your search. Try a different query.",
-              else: "Get started by creating your first API endpoint."
-          }
-        >
-          <:actions :if={@search == ""}>
-            <.button variant="primary" phx-click="open_create_modal">Create API</.button>
-          </:actions>
-        </.empty_state>
-      <% else %>
-        <.api_table api_rows={@api_rows} current_scope={@current_scope} />
-      <% end %>
-
-      <.create_modal
-        show_create_modal={@show_create_modal}
-        create_error={@create_error}
-        creation_mode={@creation_mode}
-        create_form={@create_form}
-        template_categories={@template_categories}
-        active_category={@active_category}
-        selected_template={@selected_template}
-      />
-
-      <.confirm_dialog
-        :if={@confirm}
-        title={@confirm.title}
-        description={@confirm.description}
-        variant={@confirm[:variant] || :warning}
-        confirm_label={@confirm[:confirm_label] || "Confirm"}
-        on_confirm={JS.push(@confirm.event, value: @confirm.meta)}
-      />
-    </.page>
+    <.thing_list list={@list}>
+      <:card :let={api}>
+        <.thing_card list={@list} thing={api}>
+          <:preview>
+            <.api_picture
+              method={api.method}
+              path={address(@current_scope, api)}
+              response={api.example_response}
+            />
+          </:preview>
+          <:subtitle>{api.description}</:subtitle>
+          <:status><.api_status api={api} /></:status>
+          <:menu>
+            <.menu_item icon="hero-play-mini" navigate={edit_tab_path(@current_scope, api, "run")}>
+              Try it
+            </.menu_item>
+            <.menu_item
+              icon="hero-chart-bar-mini"
+              navigate={edit_tab_path(@current_scope, api, "metrics")}
+            >
+              Metrics
+            </.menu_item>
+          </:menu>
+          <.link
+            navigate={edit_tab_path(@current_scope, api, "metrics")}
+            class="relative z-10 -m-1 mt-auto flex items-end justify-between gap-3 rounded-lg p-1 hover:bg-muted/40"
+          >
+            <span>
+              <span class="text-lg font-semibold leading-none tabular-nums" data-role="total">
+                {@list.details[api.id].total}
+              </span>
+              <span class="text-xs text-muted-foreground">
+                {if @list.details[api.id].total == 1, do: "call", else: "calls"} in 14 days
+              </span>
+              <span :if={@list.details[api.id].total > 0} class="mt-1 flex gap-3 text-xs">
+                <span class="text-muted-foreground">
+                  {format_latency(@list.details[api.id].latency)}
+                </span>
+                <span
+                  :if={@list.details[api.id].errors > 0}
+                  class="text-destructive"
+                  data-role="errors"
+                >
+                  {errors(@list.details[api.id].errors)}
+                </span>
+              </span>
+            </span>
+            <.mini_bars
+              values={@list.details[api.id].days}
+              label="Calls in each of the last 14 days"
+              class="text-accent-blue"
+            />
+          </.link>
+          <:footer>
+            <span class="inline-flex items-center gap-1">
+              <.icon
+                name={if api.requires_auth, do: "hero-key-mini", else: "hero-globe-alt-mini"}
+                class="size-3.5"
+              />
+              {if api.requires_auth, do: "Needs a key", else: "Anyone with the address"}
+            </span>
+            <span class="relative z-10 ml-auto -my-1.5">
+              <.copy_button
+                :if={api.status == "published"}
+                url={BlackboexWeb.Endpoint.url() <> address(@current_scope, api)}
+              />
+            </span>
+          </:footer>
+        </.thing_card>
+      </:card>
+    </.thing_list>
     """
   end
+
+  attr :api, :map, required: true
+
+  defp api_status(assigns) do
+    {status, label} =
+      case assigns.api do
+        %{generation_status: working} when working in @working -> {"running", "AI is working"}
+        %{status: "published"} -> {"active", "Published"}
+        _not_yet -> {"draft", "Not published"}
+      end
+
+    assigns = assign(assigns, status: status, label: label)
+
+    ~H"""
+    <.status_dot status={@status} label={@label} pulse={@status == "running"} />
+    """
+  end
+
+  defp address(scope, api), do: api_path(scope.organization, scope.project, api)
+
+  defp errors(1), do: "1 error"
+  defp errors(count), do: "#{count} errors"
 end

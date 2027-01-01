@@ -61,6 +61,8 @@ Query builders only — no `Repo` calls, no side effects.
 | `enter/2` | `(scope, project \| project_id)` | `{:ok, Scope.t()} \| {:error, :forbidden}` | **The rule of who enters a project.** The scope that returns has the project and the role of the user in it |
 | `can_enter?/2` | `(user, project)` | `boolean()` | The same rule, without a scope. False also when the organization needs the login in two steps and the person does not have it |
 | `list_user_projects/2` | `(organization_id, user_id)` | `[Project.t()]` | The projects that the user can enter |
+| `contents/1` | `([Project.t()])` | `%{id => %{area => count}}` | What each project has, the approvals that wait and the runs that failed in the last day. The areas are the keys of `BlackboexWeb.Areas` |
+| `enter_all/2` | `(scope, [Project.t()])` | `%{id => scope}` | The scope of the person in each project, for a list |
 | `list_user_projects_with_counts/2` | `(organization_id, user_id)` | `[%{project: Project.t(), pages_count: integer(), ...}]` | The same, with the counts of what each one has |
 | `get_project/2` | `(organization_id, project_id)` | `Project.t() \| nil` | Org-scoped fetch by ID |
 | `ensure_in_org/2` | `(project_id, organization_id)` | `:ok \| {:error, :forbidden}` | Checks that a project belongs to an org. `nil` ids pass: the changeset requires them |

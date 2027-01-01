@@ -1,43 +1,61 @@
 defmodule BlackboexWeb.PlaygroundLive.Index do
-  @moduledoc """
-  Redirects to the playground editor. If no playgrounds exist, creates one first.
-  The listing is now handled by the sidebar in the Edit view.
-  """
+  @moduledoc "The playgrounds of a project: the first lines of the code, and how the last run went."
   use BlackboexWeb, :live_view
+
+  on_mount {BlackboexWeb.Hooks.ThingList, :playgrounds}
+  @behaviour BlackboexWeb.Hooks.ThingList
+
+  import BlackboexWeb.Components.Shared.Pictures
+  import BlackboexWeb.Components.Shared.ThingCard
+  import BlackboexWeb.Components.Shared.ThingList
+  import BlackboexWeb.Components.StatusHelpers, only: [execution_status_dot: 1]
+  import BlackboexWeb.Components.TimeFormat
 
   alias Blackboex.Playgrounds
 
-  @impl true
-  def mount(_params, _session, socket) do
-    scope = socket.assigns.current_scope
-    project = scope.project
+  @impl BlackboexWeb.Hooks.ThingList
+  def list(:playgrounds, scope), do: Playgrounds.list_for_project(scope.project.id)
 
-    case Playgrounds.list_for_project(project.id) do
-      [first | _] ->
-        {:ok, push_navigate(socket, to: playground_edit_path(scope, first))}
+  @impl BlackboexWeb.Hooks.ThingList
+  def details(playgrounds, _scope),
+    do: %{runs: Playgrounds.last_runs(playgrounds), now: DateTime.utc_now()}
 
-      [] ->
-        attrs = %{
-          name: "Untitled",
-          organization_id: project.organization_id,
-          project_id: project.id,
-          user_id: scope.user.id
-        }
-
-        case Playgrounds.create_playground(attrs) do
-          {:ok, pg} ->
-            {:ok, push_navigate(socket, to: playground_edit_path(scope, pg))}
-
-          {:error, _changeset} ->
-            {:ok,
-             socket
-             |> put_flash(:error, "Failed to create playground")
-             |> push_navigate(to: project_path(scope, "/"))}
-        end
-    end
+  @impl Phoenix.LiveView
+  def render(assigns) do
+    ~H"""
+    <.thing_list list={@list}>
+      <:card :let={playground}>
+        <.thing_card list={@list} thing={playground}>
+          <:preview><.code_picture code={playground.code} /></:preview>
+          <:subtitle>{playground.description}</:subtitle>
+          <:footer>
+            <.last_run run={@list.details.runs[playground.id]} now={@list.details.now} />
+            <span class="ml-auto tabular-nums">{lines(playground.code)}</span>
+          </:footer>
+        </.thing_card>
+      </:card>
+    </.thing_list>
+    """
   end
 
-  defp playground_edit_path(scope, playground) do
-    project_path(scope, "/playgrounds/#{playground.slug}/edit")
+  attr :run, :map, required: true
+  attr :now, :any, required: true
+
+  defp last_run(%{run: nil} = assigns), do: ~H|<span data-role="last-run">Never ran</span>|
+
+  defp last_run(assigns) do
+    ~H"""
+    <span class="inline-flex items-center gap-1.5" data-role="last-run">
+      <span class={["size-1.5 rounded-full", execution_status_dot(@run.status)]} />
+      {if @run.status == "error", do: "Failed", else: "Ran"} {since(@run.inserted_at, @now)}
+    </span>
+    """
+  end
+
+  defp lines(code) do
+    case length(String.split(String.trim(code || ""), "\n", trim: true)) do
+      1 -> "1 line"
+      count -> "#{count} lines"
+    end
   end
 end

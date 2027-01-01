@@ -14,10 +14,9 @@ test.describe('@feature:flows Flows', () => {
     const editor = new FlowEditorPage(page);
     await editor.openFlowsIndex(workspace);
 
-    await page.getByTestId('flow-index-create').click();
-    await page.getByText('Hello World').click();
-    await page.locator('input[name="name"]').fill('Template Smoke Flow');
-    await page.getByTestId('flow-create-submit').click();
+    await page.locator('[data-starter="hello_world"]').click();
+    await page.locator('#start-form input[name="name"]').fill('Template Smoke Flow');
+    await page.locator('#start-form button[type="submit"]').click();
 
     await expect(page).toHaveURL(/\/flows\/[^/]+\/edit$/);
     await editor.waitForEditor();

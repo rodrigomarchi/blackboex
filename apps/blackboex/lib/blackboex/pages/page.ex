@@ -75,6 +75,7 @@ defmodule Blackboex.Pages.Page do
       :sample_uuid,
       :sample_manifest_version
     ])
+    |> validate_required([:title])
     |> validate_length(:title, min: 1, max: 255)
     |> validate_length(:content, max: @max_content_length)
     |> validate_inclusion(:status, @valid_statuses)

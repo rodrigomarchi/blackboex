@@ -20,7 +20,7 @@ import FlashTimeout from "./hooks/global/flash_timeout_hook";
 import FrameHeight from "./hooks/global/frame_height_hook";
 import KeyboardShortcuts from "./hooks/global/keyboard_shortcuts_hook";
 import ResizablePanels from "./hooks/resizable_panels";
-import SidebarTreeDnD from "./hooks/sidebar_tree_dnd";
+import TreeDnD from "./hooks/tree_dnd";
 import { installClipboardHandler } from "./lib/browser/clipboard";
 import { installDownloadFileHandler } from "./lib/browser/download_file";
 import { lazyHook } from "./lib/bootstrap/lazy_hook";
@@ -42,7 +42,7 @@ const hooks = {
   MarkdownDiagrams: lazyHook(() => import("./hooks/markdown_diagrams")),
   PlaygroundEditor: lazyHook(() => import("./hooks/playground_editor")),
   ResizablePanels,
-  SidebarTreeDnD,
+  TreeDnD,
   TiptapEditor: lazyHook(() => import("./hooks/tiptap_editor")),
 };
 

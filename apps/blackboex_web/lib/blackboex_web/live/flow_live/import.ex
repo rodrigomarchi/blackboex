@@ -76,7 +76,11 @@ defmodule BlackboexWeb.FlowLive.Import do
   @impl true
   def render(assigns) do
     ~H"""
-    <.page_header title="Import a flow" back_path={"#{@base}/flows"} back_label="All flows" />
+    <.page_header
+      title="Import a flow"
+      back_path={"#{@base}/flows/new"}
+      back_label="Other ways to start"
+    />
     <.page>
       <div class="mx-auto max-w-3xl space-y-6">
         <%= if @plan do %>

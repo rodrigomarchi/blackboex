@@ -15,7 +15,7 @@ defmodule Blackboex.Samples.ApiTemplates.ShippingQuote do
         "Calculates Brazilian shipping quotes from postal codes, weight and dimensions",
       category: "AI Agent Tools",
       template_type: "computation",
-      icon: "truck",
+      icon: "hero-truck",
       method: "POST",
       files: %{
         handler: handler_code(),

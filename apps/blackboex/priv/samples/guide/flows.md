@@ -14,7 +14,14 @@ A flow is a list of steps that you can see. Each step does one thing and gives i
 
 ## Create one
 
-Open [Flows]({{screen:/flows}}) and choose **Create Flow**. Start empty, or from one of the templates, which are the [examples]({{page:examples}}) of this project.
+Open [Flows]({{screen:/flows}}) and choose **New flow**. There are four ways to start:
+
+- **Describe it**: say what you need, and AI draws the first version.
+- **Empty flow**: a blank canvas.
+- **From a file**: a flow that [somebody copied]({{page:flow_copies}}).
+- One that already works: they are the [examples]({{page:examples}}) of this project, by subject.
+
+The list shows a drawing of each flow and its last runs. Each bar is a run: choose it to see what happened. In the menu of a card, **Rename**, **Copy**, **Move to a project** and **Delete**.
 
 In the editor:
 

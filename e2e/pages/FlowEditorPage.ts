@@ -1,5 +1,6 @@
 import { expect, Locator, Page } from '@playwright/test';
 import { shot } from '../helpers/shots';
+import { startNew } from '../helpers/start';
 import {
   SeededFlow,
   SeededProject,
@@ -64,11 +65,12 @@ export class FlowEditorPage {
     name: string,
     project: SeededProject = workspace.project,
   ) {
-    await this.openFlowsIndex(workspace, project);
-    await this.page.getByTestId('flow-index-create').click();
-    await this.page.locator('button[phx-value-mode="blank"]').first().click();
-    await this.page.locator('input[name="name"]').fill(name);
-    await this.page.getByTestId('flow-create-submit').click();
+    await startNew(
+      this.page,
+      this.projectFlowsPath(workspace, project),
+      'blank',
+      name,
+    );
     await expect(this.page).toHaveURL(/\/flows\/[^/]+\/edit$/);
     await this.waitForEditor();
     await expect(this.page.getByRole('heading', { name })).toBeVisible();
@@ -90,14 +92,13 @@ export class FlowEditorPage {
     project: SeededProject = workspace.project,
     categoryName?: string,
   ) {
-    await this.openFlowsIndex(workspace, project);
-    await this.page.getByTestId('flow-index-create').click();
+    await this.page.goto(`${this.projectFlowsPath(workspace, project)}/new`);
     if (categoryName) {
-      await this.page.getByRole('button', { name: categoryName }).click();
+      await this.page.getByRole('link', { name: categoryName, exact: true }).click();
     }
     await this.page.getByText(templateName, { exact: true }).click();
-    await this.page.locator('input[name="name"]').fill(name);
-    await this.page.getByTestId('flow-create-submit').click();
+    await this.page.locator('#start-form input[name="name"]').fill(name);
+    await this.page.locator('#start-form button[type="submit"]').click();
     await expect(this.page).toHaveURL(/\/flows\/[^/]+\/edit$/);
     await this.waitForEditor();
     await expect(this.page.getByRole('heading', { name })).toBeVisible();

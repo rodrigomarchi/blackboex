@@ -13,7 +13,7 @@ defmodule Blackboex.Samples.ApiTemplates.CompoundInterest do
       description: "Calculates compound interest, installments and amortization tables",
       category: "AI Agent Tools",
       template_type: "computation",
-      icon: "chart-line",
+      icon: "hero-presentation-chart-line",
       method: "POST",
       files: %{
         handler: handler_code(),

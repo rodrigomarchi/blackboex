@@ -2,7 +2,9 @@ An organization has projects, and a project has everything that you build. Peopl
 
 ## Projects
 
-Use one project for each subject or client: each one has its own flows, tables, keys, env vars and AI provider. Create it in [Projects]({{org:/projects}}).
+Use one project for each subject or client: each one has its own flows, tables, keys, env vars and AI provider. Create it in [Projects]({{org:/projects}}), with **New project**. That list shows what each one has inside, how many decisions wait and how many runs failed today.
+
+To take a flow, an API or a playground to another project, choose **Move to a project** in the menu of its card.
 
 ## Invite someone
 

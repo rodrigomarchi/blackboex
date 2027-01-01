@@ -18,7 +18,7 @@ test.describe('@feature:integrations LLM Integrations', () => {
     );
 
     const pageEditor = new PageEditorPage(page);
-    await pageEditor.openProjectPages(workspace);
+    await pageEditor.createBlankPage(workspace);
     const pageSlug = pageEditor.currentPageSlug();
     await expect(page.locator('[data-role="llm-not-configured-banner"]')).toBeVisible();
 

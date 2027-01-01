@@ -14,7 +14,7 @@ defmodule Blackboex.Samples.ApiTemplates.BrazilianTaxCalculator do
       description: "Calculates ICMS, ISS and PIS/COFINS for Brazilian sales scenarios",
       category: "AI Agent Tools",
       template_type: "computation",
-      icon: "calculator",
+      icon: "hero-calculator",
       method: "POST",
       files: %{
         handler: handler_code(),

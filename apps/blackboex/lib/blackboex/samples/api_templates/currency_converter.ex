@@ -13,7 +13,7 @@ defmodule Blackboex.Samples.ApiTemplates.CurrencyConverter do
       description: "Converts between currencies with hardcoded reference rates",
       category: "AI Agent Tools",
       template_type: "computation",
-      icon: "currency-dollar",
+      icon: "hero-currency-dollar",
       method: "POST",
       files: %{
         handler: handler_code(),

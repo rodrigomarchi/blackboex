@@ -31,7 +31,7 @@ defmodule BlackboexWeb.KnowledgeLive.Index do
     ~H"""
     <.thing_list list={@list}>
       <:card :let={collection}>
-        <.thing_card list={@list} thing={collection} path={"#{@list.base}/#{collection.id}"}>
+        <.thing_card list={@list} thing={collection}>
           <:preview>
             <.documents_picture documents={@list.details.documents[collection.id] || []} />
           </:preview>

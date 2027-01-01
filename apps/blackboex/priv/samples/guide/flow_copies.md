@@ -19,7 +19,7 @@ Open a flow and choose **Copy**.
 | To another project | Build and test in one project, and then send it to the one that people use |
 | To a file | Keep it in your repository, or give it to another installation of Blackboex |
 
-To bring a file, open [Flows]({{screen:/flows}}) and choose **Import**.
+To bring a file, open [Flows]({{screen:/flows}}) choose **New flow** and then **From a file**.
 
 ## Send it again
 

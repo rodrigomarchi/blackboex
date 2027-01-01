@@ -14,7 +14,7 @@ defmodule Blackboex.Samples.ApiTemplates.EligibilityChecker do
       description: "Checks service plan eligibility from configured business rules",
       category: "AI Agent Tools",
       template_type: "computation",
-      icon: "check-circle",
+      icon: "hero-check-circle",
       method: "POST",
       files: %{
         handler: handler_code(),

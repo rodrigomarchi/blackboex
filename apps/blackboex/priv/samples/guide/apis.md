@@ -8,7 +8,9 @@ You describe an endpoint in your own words. The AI writes the code, the tests an
 
 ## Create one
 
-Open [APIs]({{screen:/apis}}) and choose **Create API**. Give it a name and a description, or start from a template.
+Open [APIs]({{screen:/apis}}) and choose **New API**. With **Describe it**, AI writes the first version. You can also start from one that already works, or from **Empty API**.
+
+The list shows the address of each API, an example of its answer, and how many calls it had in the last 14 days.
 
 A good description says what comes in, what goes out, and what is an error:
 

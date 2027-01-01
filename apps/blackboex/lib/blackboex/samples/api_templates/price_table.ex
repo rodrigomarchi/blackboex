@@ -13,7 +13,7 @@ defmodule Blackboex.Samples.ApiTemplates.PriceTable do
       description: "Looks up prices with quantity-based discount rules",
       category: "AI Agent Tools",
       template_type: "computation",
-      icon: "tag",
+      icon: "hero-tag",
       method: "POST",
       files: %{
         handler: handler_code(),

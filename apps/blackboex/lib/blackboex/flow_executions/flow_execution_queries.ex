@@ -8,6 +8,7 @@ defmodule Blackboex.FlowExecutions.FlowExecutionQueries do
   alias Blackboex.FlowExecutions.FlowExecution
   alias Blackboex.FlowExecutions.NodeExecution
   alias Blackboex.FlowExecutions.NodeStep
+  alias Blackboex.Flows.Flow
 
   @doc "Executions that did the work of a flow, without the tests."
   @spec runs() :: Ecto.Query.t()
@@ -18,6 +19,25 @@ defmodule Blackboex.FlowExecutions.FlowExecutionQueries do
     runs()
     |> where([e], e.flow_id == ^flow_id)
     |> order_by([e], desc: e.inserted_at)
+  end
+
+  @doc "The last runs of each flow, with only what a list shows."
+  @spec last_runs([Ecto.UUID.t()], pos_integer()) :: Ecto.Query.t()
+  def last_runs(flow_ids, count) do
+    runs =
+      from e in runs(),
+        where: e.flow_id == parent_as(:flow).id,
+        order_by: [desc: e.inserted_at],
+        limit: ^count,
+        select: %{id: e.id, flow_id: e.flow_id, status: e.status, inserted_at: e.inserted_at}
+
+    from f in Flow,
+      as: :flow,
+      where: f.id in ^flow_ids,
+      inner_lateral_join: e in subquery(runs),
+      on: true,
+      order_by: e.inserted_at,
+      select: e
   end
 
   @filters %{

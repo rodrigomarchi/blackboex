@@ -17,7 +17,7 @@ test.describe('@feature:members Members and invitations', () => {
     );
 
     const pageEditor = new PageEditorPage(page);
-    await pageEditor.openProjectPages(workspace);
+    await pageEditor.createBlankPage(workspace);
     await pageEditor.renameTitle('Member Access Page');
     await pageEditor.replaceContent('member access content');
     const pageSlug = pageEditor.currentPageSlug();

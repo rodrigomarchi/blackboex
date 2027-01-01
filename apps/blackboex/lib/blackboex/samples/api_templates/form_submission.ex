@@ -14,7 +14,7 @@ defmodule Blackboex.Samples.ApiTemplates.FormSubmission do
       description: "Receives contact form and lead data with complete validation",
       category: "Webhooks",
       template_type: "computation",
-      icon: "file-text",
+      icon: "hero-document-text",
       method: "POST",
       files: %{
         handler: handler_code(),

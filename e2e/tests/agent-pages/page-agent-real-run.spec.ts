@@ -34,7 +34,7 @@ test.describe('@feature:agent-pages Real Page Agent', () => {
     await integrations.saveKey(anthropicKey!);
 
     const editor = new PageEditorPage(page);
-    await editor.openProjectPages(workspace);
+    await editor.createBlankPage(workspace);
     await editor.renameTitle('Real Page Agent E2E');
     await editor.pasteMarkdownContent(
       '# Baseline\n\nKeep this sentence until the proposal is accepted.',

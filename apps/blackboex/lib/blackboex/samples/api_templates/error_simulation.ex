@@ -14,7 +14,7 @@ defmodule Blackboex.Samples.ApiTemplates.ErrorSimulation do
       description: "Returns configurable errors (400, 401, 403, 404, 429, 500) for tests",
       category: "Mocks",
       template_type: "computation",
-      icon: "exclamation-triangle",
+      icon: "hero-exclamation-triangle",
       method: "POST",
       files: %{
         handler: handler_code(),

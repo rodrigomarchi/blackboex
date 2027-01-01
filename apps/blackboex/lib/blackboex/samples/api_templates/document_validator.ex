@@ -14,7 +14,7 @@ defmodule Blackboex.Samples.ApiTemplates.DocumentValidator do
       description: "Validates CPF, CNPJ, email and Brazilian phone numbers with formatting",
       category: "AI Agent Tools",
       template_type: "computation",
-      icon: "shield-check",
+      icon: "hero-shield-check",
       method: "POST",
       files: %{
         handler: handler_code(),

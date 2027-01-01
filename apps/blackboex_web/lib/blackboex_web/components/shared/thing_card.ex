@@ -12,6 +12,7 @@ defmodule BlackboexWeb.Components.Shared.ThingCard do
 
   # The background of the preview, and the border under the mouse
   @looks %{
+    "accent-rose" => {"from-accent-rose/25 to-accent-rose/5", "hover:border-accent-rose"},
     "primary" => {"from-primary/30 to-primary/5", "hover:border-primary"},
     "accent-blue" => {"from-accent-blue/25 to-accent-blue/5", "hover:border-accent-blue"},
     "accent-violet" => {"from-accent-violet/25 to-accent-violet/5", "hover:border-accent-violet"},
@@ -24,7 +25,7 @@ defmodule BlackboexWeb.Components.Shared.ThingCard do
 
   attr :list, :map, required: true, doc: "`@list` of `BlackboexWeb.Hooks.ThingList`"
   attr :thing, :map, required: true
-  attr :path, :string, required: true, doc: "where it opens"
+  attr :allowed, :map, default: nil, doc: "when it is not the same for all: `Things.allowed/2`"
   attr :color, :string, default: nil, doc: "when it is not the one of the area"
   attr :class, :any, default: nil
   slot :preview, required: true, doc: "a picture of what is inside"
@@ -36,12 +37,15 @@ defmodule BlackboexWeb.Components.Shared.ThingCard do
 
   @spec thing_card(map()) :: Phoenix.LiveView.Rendered.t()
   def thing_card(assigns) do
-    {background, border} = @looks[assigns.color || assigns.list.area.color]
+    color = assigns.color || assigns.list.area.color
+    {_background, border} = @looks[color]
 
     assigns =
       assign(assigns,
         name: Things.name(assigns.thing),
-        background: background,
+        path: Things.path(assigns.list.kind, assigns.list.base, assigns.thing),
+        allowed: assigns.allowed || assigns.list.allowed,
+        color: color,
         border: border
       )
 
@@ -55,15 +59,7 @@ defmodule BlackboexWeb.Components.Shared.ThingCard do
       data-role="thing-card"
       data-id={@thing.id}
     >
-      <div
-        class={[
-          @background,
-          "flex h-28 items-end justify-center overflow-hidden rounded-t-[11px] bg-linear-to-br px-6"
-        ]}
-        aria-hidden="true"
-      >
-        {render_slot(@preview)}
-      </div>
+      <.preview_area color={@color} class="rounded-t-[11px]">{render_slot(@preview)}</.preview_area>
       <div class="flex flex-1 flex-col gap-3 p-4">
         <div class="flex items-start gap-2">
           <div class="min-w-0 flex-1">
@@ -78,14 +74,9 @@ defmodule BlackboexWeb.Components.Shared.ThingCard do
             </div>
           </div>
           {render_slot(@status)}
-          <.card_menu
-            :if={@menu != [] or @list.allowed.update or @list.allowed.delete}
-            list={@list}
-            thing={@thing}
-            name={@name}
-            path={@path}
-            more={@menu}
-          />
+          <.thing_menu list={@list} thing={@thing} allowed={@allowed}>
+            {render_slot(@menu)}
+          </.thing_menu>
         </div>
         {render_slot(@inner_block)}
         <div
@@ -101,11 +92,19 @@ defmodule BlackboexWeb.Components.Shared.ThingCard do
 
   attr :list, :map, required: true
   attr :thing, :map, required: true
-  attr :name, :string, required: true
-  attr :path, :string, required: true
-  attr :more, :any, required: true
+  attr :allowed, :map, default: nil
+  slot :inner_block, doc: "more items: `<.menu_item>`"
 
-  defp card_menu(assigns) do
+  @doc "What people can do with a thing, without opening it."
+  @spec thing_menu(map()) :: Phoenix.LiveView.Rendered.t()
+  def thing_menu(assigns) do
+    assigns =
+      assign(assigns,
+        name: Things.name(assigns.thing),
+        path: Things.path(assigns.list.kind, assigns.list.base, assigns.thing),
+        allowed: assigns.allowed || assigns.list.allowed
+      )
+
     ~H"""
     <.dropdown_menu class="z-10 -mr-1.5 -mt-1 shrink-0">
       <.dropdown_menu_trigger
@@ -119,9 +118,9 @@ defmodule BlackboexWeb.Components.Shared.ThingCard do
       </.dropdown_menu_trigger>
       <.dropdown_menu_content align="end" class="w-44 rounded-lg border bg-popover p-1 shadow-lg">
         <.menu_item icon="hero-arrow-right-mini" navigate={@path}>Open</.menu_item>
-        {render_slot(@more)}
+        {render_slot(@inner_block)}
         <.menu_item
-          :if={@list.allowed.update}
+          :if={@allowed.update}
           icon="hero-pencil-mini"
           phx-click="list:ask"
           phx-value-verb="rename"
@@ -130,7 +129,16 @@ defmodule BlackboexWeb.Components.Shared.ThingCard do
           Rename
         </.menu_item>
         <.menu_item
-          :if={@list.allowed.delete}
+          :if={@allowed.update and Things.movable?(@list.kind)}
+          icon="hero-folder-arrow-down-mini"
+          phx-click="list:ask"
+          phx-value-verb="move"
+          phx-value-id={@thing.id}
+        >
+          Move to a project
+        </.menu_item>
+        <.menu_item
+          :if={@allowed.delete}
           icon="hero-trash-mini"
           danger
           phx-click="list:ask"
@@ -141,6 +149,30 @@ defmodule BlackboexWeb.Components.Shared.ThingCard do
         </.menu_item>
       </.dropdown_menu_content>
     </.dropdown_menu>
+    """
+  end
+
+  attr :color, :string, required: true
+  attr :class, :any, default: nil
+  slot :inner_block, required: true
+
+  @doc "The colored place of a picture."
+  @spec preview_area(map()) :: Phoenix.LiveView.Rendered.t()
+  def preview_area(assigns) do
+    {background, _border} = @looks[assigns.color]
+    assigns = assign(assigns, :background, background)
+
+    ~H"""
+    <div
+      class={[
+        @background,
+        "flex h-28 items-end justify-center overflow-hidden bg-linear-to-br px-6",
+        @class
+      ]}
+      aria-hidden="true"
+    >
+      {render_slot(@inner_block)}
+    </div>
     """
   end
 

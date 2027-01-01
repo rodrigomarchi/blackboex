@@ -234,8 +234,8 @@ it: only the automated tests saw that one so far.
 | 44 | 4.3 | The answer of a flow came inside of `"output"`, which nobody said | `Api.call_flow` gave what the address answers, and not what the flow answers | 9193f6a1 |
 | 45 | 4.5 | The plan could not put the oldest orders first | Nobody told the AI that the rows come with the newest first | 4230dd5b |
 | 46 | 4.5 | An assumption of the plan changed something that was already there | The prompt of plans did not say that the rest stays | 4230dd5b |
-| 47 | 4.5 | **Approve & build** was out of the screen of a playground, with no way to get to it | The plan had a height of the window, and the panel is small | COMMIT |
-| 48 | 4.5 | The conversation forgot that a plan was discarded, and the AI read the request as one that waits | Nobody saved it. The same as 9 | COMMIT |
+| 47 | 4.5 | **Approve & build** was out of the screen of a playground, with no way to get to it | The plan had a height of the window, and the panel is small | cdb0bf45 |
+| 48 | 4.5 | The conversation forgot that a plan was discarded, and the AI read the request as one that waits | Nobody saved it. The same as 9 | cdb0bf45 |
 
 ## Learned
 

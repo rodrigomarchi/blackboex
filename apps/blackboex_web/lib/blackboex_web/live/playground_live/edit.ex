@@ -379,7 +379,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
        put_flash(socket, :error, "A request is already in progress. Wait a few seconds.")}
 
   defp apply_send_chat_error(socket, :unauthorized),
-    do: {:noreply, put_flash(socket, :error, "Not authorized.")}
+    do: {:noreply, put_flash(socket, :error, not_authorized())}
 
   defp apply_send_chat_error(socket, reason) do
     Logger.warning("PlaygroundAgent.start failed: #{inspect(reason)}")

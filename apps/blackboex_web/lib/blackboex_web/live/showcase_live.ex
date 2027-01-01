@@ -125,6 +125,8 @@ defmodule BlackboexWeb.ShowcaseLive do
       {"toggle-grid", "Toggle Grid", :shared, Sections.ToggleGrid},
       {"form-section", "Form Section", :shared, Sections.FormSection},
       {"hint", "Hint", :shared, Sections.Hint},
+      {"view-only", "View only", :shared, Sections.ViewOnly},
+      {"local-time", "Local time", :shared, Sections.LocalTime},
       {"how-to", "How To", :shared, Sections.HowTo},
       {"value-field", "Value Field", :shared, Sections.ValueField},
       {"file-chip", "File Chip", :shared, Sections.FileChip},

@@ -66,6 +66,9 @@ defmodule BlackboexWeb.Hooks.ThingListTest do
     assert ask(view, "rename", table) =~ "Rename this table"
     assert view |> form("#list-rename", name: " ") |> render_submit() =~ "can&#39;t be blank"
 
+    long = String.duplicate("a", 81)
+    assert view |> form("#list-rename", name: long) |> render_submit() =~ "at most 80 characters"
+
     assert view |> form("#list-rename", name: "Clients") |> render_submit() =~
              "People is now Clients."
 

@@ -32,6 +32,8 @@ scope without a membership. The `allow` lines of an action are alternatives.
 4. Only owners manage the members of an organization: an admin who could change roles could become
    an owner.
 
+`view_only?/1` says if a person can see a project and change nothing in it: the screens say so.
+
 `authorize_and_track/3` is `authorize/3` plus the `[:blackboex, :policy, :denied]` event. Use
 `authorize/3` only in tests.
 

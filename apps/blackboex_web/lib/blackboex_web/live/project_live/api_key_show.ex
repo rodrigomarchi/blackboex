@@ -79,7 +79,7 @@ defmodule BlackboexWeb.ProjectLive.ApiKeyShow do
             variant="destructive"
             size="sm"
           >
-            <.icon name="hero-x-circle" class="mr-1.5 size-4 text-accent-red" /> Revoke
+            <.icon name="hero-x-circle" class="mr-1.5 size-4" /> Revoke
           </.button>
         </div>
       </:actions>
@@ -119,7 +119,10 @@ defmodule BlackboexWeb.ProjectLive.ApiKeyShow do
             color={if @metrics.errors > 0, do: "destructive"}
           />
           <.stat_card label="Avg Latency" value={format_latency(@metrics.avg_latency)} />
-          <.stat_card label="Success Rate" value={"#{@metrics.success_rate}%"} />
+          <.stat_card
+            label="Success Rate"
+            value={if @metrics.total_requests > 0, do: "#{@metrics.success_rate}%", else: "—"}
+          />
         </.stat_grid>
       </.page_section>
 
@@ -139,20 +142,28 @@ defmodule BlackboexWeb.ProjectLive.ApiKeyShow do
             </:item>
             <:item label="Label">{@key.label || "—"}</:item>
             <:item label="Created">
-              {Calendar.strftime(@key.inserted_at, "%B %d, %Y at %H:%M UTC")}
+              <.local_time id="key-created" at={@key.inserted_at} />
             </:item>
-            <:item label="Last Used">{format_last_used(@key.last_used_at)}</:item>
+            <:item label="Last Used">
+              <%= if @key.last_used_at do %>
+                <.local_time id="key-used" at={@key.last_used_at} />
+              <% else %>
+                Never
+              <% end %>
+            </:item>
             <:item label="Expires">
-              {if @key.expires_at,
-                do: Calendar.strftime(@key.expires_at, "%B %d, %Y"),
-                else: "Never"}
+              <%= if @key.expires_at do %>
+                <.local_time id="key-expires" at={@key.expires_at} />
+              <% else %>
+                Never
+              <% end %>
             </:item>
             <:item label="Rate Limit">
               {if @key.rate_limit, do: "#{@key.rate_limit} req/min", else: "Default"}
             </:item>
             <:item :if={@key.revoked_at} label="Revoked At">
               <span class="text-destructive">
-                {Calendar.strftime(@key.revoked_at, "%B %d, %Y at %H:%M UTC")}
+                <.local_time id="key-revoked" at={@key.revoked_at} />
               </span>
             </:item>
           </.description_list>
@@ -201,7 +212,7 @@ defmodule BlackboexWeb.ProjectLive.ApiKeyShow do
           {:noreply, put_flash(socket, :error, "Failed to revoke key")}
       end
     else
-      {:error, _reason} -> {:noreply, put_flash(socket, :error, "Not authorized.")}
+      {:error, _reason} -> {:noreply, put_flash(socket, :error, not_authorized())}
     end
   end
 
@@ -220,7 +231,7 @@ defmodule BlackboexWeb.ProjectLive.ApiKeyShow do
           {:noreply, put_flash(socket, :error, "Failed to rotate key")}
       end
     else
-      {:error, _reason} -> {:noreply, put_flash(socket, :error, "Not authorized.")}
+      {:error, _reason} -> {:noreply, put_flash(socket, :error, not_authorized())}
     end
   end
 
@@ -256,17 +267,4 @@ defmodule BlackboexWeb.ProjectLive.ApiKeyShow do
   end
 
   defp status_label(_), do: "Active"
-
-  defp format_last_used(nil), do: "Never"
-
-  defp format_last_used(dt) do
-    diff = DateTime.diff(DateTime.utc_now(), dt, :second)
-
-    cond do
-      diff < 60 -> "Just now"
-      diff < 3600 -> "#{div(diff, 60)} minutes ago"
-      diff < 86_400 -> "#{div(diff, 3600)} hours ago"
-      true -> Calendar.strftime(dt, "%B %d, %Y")
-    end
-  end
 end

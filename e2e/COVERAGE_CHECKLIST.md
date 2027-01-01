@@ -213,6 +213,10 @@ Weak assertions to avoid:
   - [x] Missing flow records show safe not-found behavior and return to the
         scoped flows index.
 
+- [x] `@feature:phone`
+  - [x] The code and the Run tab of an API, the panel of a table and the panel of
+        a step fit the screen, and nothing is over them.
+
 ## Out Of Scope Until Explicitly Re-enabled
 
 - [ ] API publishing, API analytics, and full API edit iteration after initial generation.

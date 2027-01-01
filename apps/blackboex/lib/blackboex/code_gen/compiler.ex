@@ -16,6 +16,8 @@ defmodule Blackboex.CodeGen.Compiler do
   require Logger
   require OpenTelemetry.Tracer, as: Tracer
 
+  @handler "/src/handler.ex"
+
   @valid_template_types %{
     "computation" => :computation,
     "crud" => :crud,
@@ -36,7 +38,7 @@ defmodule Blackboex.CodeGen.Compiler do
              {:ok, full_code} <-
                ModuleBuilder.build_module(module_name, source_code, template_type),
              {:ok, full_ast} <- validate_full(full_code) do
-          do_compile(module_name, full_ast)
+          do_compile(module_name, full_ast, full_code, [%{path: @handler, content: source_code}])
         end
 
       duration_ms = System.monotonic_time(:millisecond) - start_time
@@ -118,7 +120,7 @@ defmodule Blackboex.CodeGen.Compiler do
                  helper_modules
                ),
              {:ok, full_ast} <- validate_full(full_code) do
-          do_compile(module_name, full_ast)
+          do_compile(module_name, full_ast, full_code, source_files)
         end
 
       duration_ms = System.monotonic_time(:millisecond) - start_time
@@ -143,7 +145,7 @@ defmodule Blackboex.CodeGen.Compiler do
   defp split_handler_and_helpers(source_files) do
     handler =
       Enum.find(source_files, List.first(source_files), fn f ->
-        f.path == "/src/handler.ex" || f[:path] == "/src/handler.ex"
+        f.path == @handler
       end)
 
     helpers =
@@ -410,7 +412,7 @@ defmodule Blackboex.CodeGen.Compiler do
     end
   end
 
-  defp do_compile(module_name, ast) do
+  defp do_compile(module_name, ast, full_code, files) do
     # Purge old version if it exists (hot reload)
     module_name |> existing_module() |> unload()
 
@@ -422,7 +424,7 @@ defmodule Blackboex.CodeGen.Compiler do
         verify_module_compiled(compiled_modules, module_name)
 
       {:error, error} ->
-        errors = format_compile_errors(diagnostics, error)
+        errors = format_compile_errors(diagnostics, error, full_code, files)
         Logger.debug("Compilation failed: #{errors}")
         {:error, {:compilation, errors}}
     end
@@ -445,15 +447,32 @@ defmodule Blackboex.CodeGen.Compiler do
     end)
   end
 
-  defp format_compile_errors(diagnostics, error) do
-    diag_messages =
-      diagnostics
-      |> Enum.filter(&(&1.severity in [:error, :warning]))
-      |> Enum.map(& &1.message)
+  defp format_compile_errors(diagnostics, error, full_code, files) do
+    lines = String.split(full_code, "\n")
 
-    case diag_messages do
+    case Enum.filter(diagnostics, &(&1.severity == :error)) do
       [] -> Exception.message(error)
-      msgs -> Enum.join(msgs, "; ")
+      errors -> Enum.map_join(errors, "\n", &"#{place(&1.position, lines, files)}#{&1.message}")
     end
   end
+
+  # What is compiled has more lines than the files, so the text of the line finds the file
+  defp place({line, _column}, lines, files), do: place(line, lines, files)
+
+  defp place(line, lines, files) when is_integer(line) and line > 0 do
+    text = lines |> Enum.at(line - 1, "") |> String.trim()
+
+    places =
+      for file <- files,
+          {own, number} <- file.content |> to_string() |> String.split("\n") |> Enum.with_index(1),
+          text != "" and String.trim(own) == text,
+          do: "#{file.path}:#{number}: "
+
+    case places do
+      [place] -> place
+      _none_or_many -> if(text == "", do: "", else: "in `#{text}`: ")
+    end
+  end
+
+  defp place(_no_line, _lines, _files), do: ""
 end

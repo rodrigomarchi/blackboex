@@ -77,7 +77,7 @@ defmodule BlackboexWeb.ProjectLive.EnvVars do
           </:col>
           <:col :let={ev} label="Created">
             <span class="text-xs text-muted-foreground">
-              {Calendar.strftime(ev.inserted_at, "%b %d, %Y")}
+              <.local_time id={"env-var-#{ev.id}-created"} at={ev.inserted_at} show="day" />
             </span>
           </:col>
           <:action :let={ev}>

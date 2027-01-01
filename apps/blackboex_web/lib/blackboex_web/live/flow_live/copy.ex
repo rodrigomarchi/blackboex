@@ -94,7 +94,7 @@ defmodule BlackboexWeb.FlowLive.Copy do
 
     case Transfers.destination(scope, there.id) do
       {:ok, _project} -> {:noreply, Transfers.run(socket, scope.project.name)}
-      {:error, _reason} -> {:noreply, put_flash(socket, :error, "Not authorized.")}
+      {:error, _reason} -> {:noreply, put_flash(socket, :error, not_authorized())}
     end
   end
 

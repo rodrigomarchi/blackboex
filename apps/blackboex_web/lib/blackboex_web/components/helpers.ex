@@ -34,6 +34,10 @@ defmodule BlackboexWeb.Components.Helpers do
     )
   end
 
+  @doc "What to say when the policy refuses something."
+  @spec not_authorized() :: String.t()
+  def not_authorized, do: "Not authorized. Your role does not allow it: ask an admin."
+
   @doc "Translates an error message using gettext."
   @spec translate_error({String.t(), keyword()}) :: String.t()
   def translate_error({msg, opts}) do

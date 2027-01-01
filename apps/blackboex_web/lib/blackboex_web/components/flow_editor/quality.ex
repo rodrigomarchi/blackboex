@@ -88,7 +88,7 @@ defmodule BlackboexWeb.Components.FlowEditor.Quality do
           </span>
           <span class="inline-flex items-center gap-1">
             <.icon name="hero-clock-micro" class="size-3.5 text-accent-sky" />
-            {Calendar.strftime(@run.inserted_at, "%b %d, %H:%M")} UTC
+            <.local_time id={"quality-run-#{@run.id}-at"} at={@run.inserted_at} />
           </span>
           <span
             :if={@run.cost_micros > 0}

@@ -22,7 +22,6 @@ defmodule BlackboexWeb.Components.Editor.Chat.PipelineStatus do
       compact_summary: 2,
       summary_color: 2,
       compute_step_duration: 2,
-      format_timestamp: 1,
       format_tokens: 1,
       short_model: 1,
       run_type_icon: 1,
@@ -53,10 +52,10 @@ defmodule BlackboexWeb.Components.Editor.Chat.PipelineStatus do
         <%!-- Timing --%>
         <div class="flex items-center gap-1 text-2xs text-muted-foreground">
           <.icon name="hero-clock" class="size-3 text-accent-amber" />
-          <span>{format_timestamp(@run.started_at)}</span>
+          <.local_time id="run-summary-from" at={@run.started_at} show="clock" />
           <%= if @run.completed_at do %>
             <span>&rarr;</span>
-            <span>{format_timestamp(@run.completed_at)}</span>
+            <.local_time id="run-summary-until" at={@run.completed_at} show="clock" />
             <span class="text-foreground font-medium ml-1">
               {format_duration(@run.duration_ms)}
             </span>
@@ -178,10 +177,10 @@ defmodule BlackboexWeb.Components.Editor.Chat.PipelineStatus do
         <%!-- Timestamps --%>
         <div class="flex items-center gap-1 text-2xs text-muted-foreground">
           <.icon name="hero-clock" class="size-3 text-accent-amber" />
-          <span>{format_timestamp(@call[:timestamp])}</span>
+          <.local_time id={"#{@step_id}-from"} at={@call[:timestamp]} show="clock" />
           <%= if @result && @result[:timestamp] do %>
             <span>&rarr;</span>
-            <span>{format_timestamp(@result[:timestamp])}</span>
+            <.local_time id={"#{@step_id}-until"} at={@result.timestamp} show="clock" />
           <% end %>
         </div>
 

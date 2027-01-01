@@ -13,6 +13,7 @@ defmodule BlackboexWeb.ApiLive.Edit.CodeEditing do
     only: [attach_hook: 4, put_flash: 3, start_async: 3]
 
   alias Blackboex.Apis
+  alias Blackboex.Policy
   alias BlackboexWeb.ApiLive.Edit.Helpers
   alias Phoenix.LiveView.Socket
 
@@ -34,13 +35,13 @@ defmodule BlackboexWeb.ApiLive.Edit.CodeEditing do
   def content(_drafts, nil), do: ""
   def content(drafts, file), do: Map.get(drafts, file.path, file.content || "")
 
-  @doc "If a person can write now: not while the AI writes, or when its proposal waits for an answer."
+  @doc "If this person can write now: not while the AI writes, or when its proposal waits for an answer."
   @spec editable?(map()) :: boolean()
   def editable?(%{selected_file: nil}), do: false
 
   def editable?(assigns) do
     not assigns.selected_file.read_only and not assigns.chat_loading and
-      assigns.pending_proposal == nil
+      assigns.pending_proposal == nil and not Policy.view_only?(assigns.current_scope)
   end
 
   @doc "Shows the code, the versions and the checks as they are saved."

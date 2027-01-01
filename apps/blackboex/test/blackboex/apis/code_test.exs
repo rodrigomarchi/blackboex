@@ -63,7 +63,8 @@ defmodule Blackboex.Apis.CodeTest do
     {:ok, %{api: api}} = Apis.save_code(api, handler("%{v: 1}"))
 
     assert {:error, {:compilation, [problem | _]}} = Apis.save_code(api, handler("missing()"))
-    assert problem =~ "missing"
+    assert problem =~ "undefined function missing/0"
+    assert problem =~ ~r"^/src/handler.ex:\d+: "
     refute problem =~ "DynamicApi"
 
     assert answer(api) == %{"v" => 1}

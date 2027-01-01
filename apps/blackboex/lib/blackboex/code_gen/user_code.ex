@@ -62,7 +62,10 @@ defmodule Blackboex.CodeGen.UserCode do
   end
 
   # The parser returns some messages as `{before, after}` instead of a string
-  defp message({_meta, message, token}), do: "#{text(message)}#{text(token)}"
+  defp message({meta, message, token}), do: "#{text(message)}#{text(token)}#{line(meta[:line])}"
+
+  defp line(nil), do: ""
+  defp line(number), do: " (line #{number})"
 
   defp text({before, rest}), do: "#{text(before)}#{text(rest)}"
   defp text(message), do: message

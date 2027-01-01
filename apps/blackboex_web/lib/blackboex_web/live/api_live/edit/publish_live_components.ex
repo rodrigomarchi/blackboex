@@ -138,7 +138,7 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLiveComponents do
                   </.badge>
                 </div>
                 <span class="text-muted-foreground">
-                  {Calendar.strftime(version.inserted_at, "%H:%M")}
+                  <.local_time id={"version-#{version.id}-at"} at={version.inserted_at} />
                 </span>
               </div>
 
@@ -262,7 +262,7 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLiveComponents do
         <div class="border-t pt-3 space-y-2">
           <div class="flex items-center justify-between text-xs">
             <span class="text-muted-foreground">
-              {@keys_summary.active_count} active
+              {ngettext("1 active key", "%{count} active keys", @keys_summary.active_count)}
               <%= if @keys_summary.revoked_count > 0 do %>
                 , {@keys_summary.revoked_count} revoked
               <% end %>

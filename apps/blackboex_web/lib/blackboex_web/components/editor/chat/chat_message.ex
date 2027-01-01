@@ -5,7 +5,6 @@ defmodule BlackboexWeb.Components.Editor.Chat.ChatMessage do
 
   use BlackboexWeb, :html
 
-  import BlackboexWeb.Components.Editor.ChatPanelHelpers, only: [format_timestamp: 1]
   import BlackboexWeb.Components.Shared.Markdown
 
   import BlackboexWeb.Components.Editor.CodeLabel
@@ -45,7 +44,12 @@ defmodule BlackboexWeb.Components.Editor.Chat.ChatMessage do
           </.code_label>
           <span class="flex-1" />
           <span class="text-2xs text-muted-foreground">
-            {format_timestamp(@event[:timestamp])}
+            <.local_time
+              :if={@event[:timestamp]}
+              id={"message-#{:erlang.phash2(@event)}-at"}
+              at={@event.timestamp}
+              show="clock"
+            />
           </span>
         </div>
         <%= if @event.role == "assistant" do %>

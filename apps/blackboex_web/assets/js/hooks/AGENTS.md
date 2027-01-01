@@ -87,7 +87,7 @@ Hooks in this project are split by responsibility:
 
 ### `DrawflowEditor` (`hooks/drawflow_editor.js`)
 
-**Purpose:** Manages the visual flow canvas (Drawflow library) for the API flow editor. Handles node drag-drop from the sidebar, auto-layout via dagre, zoom/pan toolbar actions, and execution-view overlays with per-node status pills and embedded CodeMirror JSON viewers.
+**Purpose:** Manages the visual flow canvas (Drawflow library) for the API flow editor. Handles the steps of the sidebar (dragged, or chosen with a click, a tap or the keyboard), auto-layout via dagre, zoom/pan toolbar actions, and execution-view overlays with per-node status pills and embedded CodeMirror JSON viewers.
 
 **Registered in:** `assets/js/app.js`
 
@@ -204,6 +204,28 @@ Hooks in this project are split by responsibility:
 **Tests:** `test/hooks/global/keyboard_shortcuts_hook.test.js`, `test/lib/global/keyboard_shortcuts.test.js`
 
 **DOM attributes:** `data-save` (event of Mod+S, tab Code) and `data-send` (event of Mod+Enter, tab Run)
+
+---
+
+### `LocalTime` (`hooks/global/local_time_hook.js`)
+
+**Purpose:** Writes the moment of a `<time datetime>` in the time zone of the browser. `data-show` is `moment`, `day` or `clock`.
+
+**Used by:** `components/shared/local_time.ex`
+
+**Logic libs:** `lib/browser/local_time.js`
+
+**Tests:** `test/hooks/global/local_time_hook.test.js`
+
+---
+
+### `EmptyFiles` (`hooks/global/empty_files_hook.js`)
+
+**Purpose:** LiveView drops a chosen file with nothing inside and tells nobody. This shows its element, with the names in `[data-names]`.
+
+**Used by:** `components/shared/file_drop.ex`, for the input `data-upload`
+
+**Tests:** `test/hooks/global/empty_files_hook.test.js`
 
 ---
 

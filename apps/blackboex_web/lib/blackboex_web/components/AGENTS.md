@@ -50,6 +50,8 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | Form-free select | `<.inline_select>` | `ui/inline_select.ex` |
 | Form-free textarea | `<.inline_textarea>` | `ui/inline_textarea.ex` |
 | Status dot | `<.status_dot>` | `ui/status_dot.ex` |
+| What the role of a viewer means | `<.view_only>` | `shared/view_only.ex` |
+| A moment, in the time zone of who reads | `<.local_time>` | `shared/local_time.ex` |
 | Code editor (CodeMirror) | `<.code_editor_field>` | `shared/code_editor_field.ex` |
 | API key flash banner | `<.plain_key_banner>` | `shared/plain_key_banner.ex` |
 | Inline code snippet | `<.inline_code>` | `shared/inline_code.ex` |
@@ -166,7 +168,7 @@ Durable cancel controls also belong in this shared shell: adapters pass `show_ca
 `Editor.ChatPanel`, `Editor.RequestBuilder`, `Editor.ResponseViewer`
 
 **Editor pure-Elixir helpers** (import, no HEEx):
-`Editor.ChatPanelHelpers` — `tool_icon/1`, `format_tool_display_name/1`, `group_events/1`, `has_active_tool_call?/1`, `format_timestamp/1`, `format_tokens/1`, `format_cost/1`, `short_model/1`, `run_type_icon/1`, `run_type_label/1`, `format_diff_summary/1`, `test_summary/1`, `quick_actions/1`, `looks_like_code?/1`
+`Editor.ChatPanelHelpers` — `tool_icon/1`, `format_tool_display_name/1`, `group_events/1`, `has_active_tool_call?/1`, `format_tokens/1`, `format_cost/1`, `short_model/1`, `run_type_icon/1`, `run_type_label/1`, `format_diff_summary/1`, `test_summary/1`, `quick_actions/1`, `looks_like_code?/1`
 
 **Shared pure-Elixir helpers** (import, no HEEx):
 `Shared.DashboardHelpers` — `format_number/1`, `format_cost/1`, `format_tokens/1`, `format_duration/1`, `format_latency/1`
@@ -955,6 +957,7 @@ Attrs (`*` required, `:` slot): `checked*`, `label*`, `class`, `rest`.
 Module: `BlackboexWeb.Components.Shared.Drawer`
 
 Panel that opens beside the canvas of an editor, with a header and a body that scrolls.
+On a phone it covers the screen.
 Attrs (`*` required, `:` slot): `title*`, `icon`, `icon_class`, `icon_style`, `on_close*`, `on_back`, `on_expand`, `expanded`, `body_class`, `rest`, `:note`, `:inner_block*`.
 
 ```heex
@@ -1809,6 +1812,22 @@ Events consumed from parent: `"send_chat"` (form submit, `"message"` field), `"c
 
 ---
 
+#### `<.view_only>`
+
+Module: `BlackboexWeb.Components.Shared.ViewOnly`
+
+Says that this person can only see the project, when `Policy.view_only?/1` is true. Attrs: `scope` (required) and `class`. The sidebar and `<.thing_header>` already have it.
+
+---
+
+#### `<.local_time>`
+
+Module: `BlackboexWeb.Components.Shared.LocalTime`, imported everywhere. **Every moment that a person reads uses it**, or `TimeFormat` for a time in words. Never `Calendar.strftime` of a UTC time in a page.
+
+`id` and `at` (a `DateTime`, or nil for "—") are required. `show` is `"moment"` (the day and the time), `"day"` or `"clock"` (with seconds).
+
+---
+
 #### `<.code_editor_field>`
 
 Module: `BlackboexWeb.Components.Shared.CodeEditorField`
@@ -1865,7 +1884,7 @@ One-time API key display banner with copy-friendly code block and dismiss button
 
 ### New Helpers
 
-- **`FlowLive.ExecutionHelpers`** — shared `status_icon/1`, `short_id/1`, `format_duration/1`, `format_time/1` for flow execution views.
+- **`FlowLive.ExecutionHelpers`** — shared `status_icon/1`, `short_id/1`, `format_duration/1` for flow execution views.
 
 ### CSS Tokens
 

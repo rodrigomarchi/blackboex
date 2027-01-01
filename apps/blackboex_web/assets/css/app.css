@@ -440,6 +440,12 @@
   color: hsl(var(--card-foreground));
 }
 
+/* The background already tells inline code apart */
+.prose :where(code)::before,
+.prose :where(code)::after {
+  content: none;
+}
+
 /* MDEx/Lumis syntax highlighting: prevent prose from overriding inline colors */
 .prose pre.lumis {
   border-radius: 0.5rem;

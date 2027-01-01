@@ -14,10 +14,12 @@ import topbar from "../vendor/topbar";
 import ChatAutoScroll from "./hooks/global/chat_auto_scroll_hook";
 import ChatComposer from "./hooks/global/chat_composer_hook";
 import EditorAutoScroll from "./hooks/global/editor_auto_scroll_hook";
+import EmptyFiles from "./hooks/global/empty_files_hook";
 import FlashTimeout from "./hooks/global/flash_timeout_hook";
 import FrameHeight from "./hooks/global/frame_height_hook";
 import KeyboardShortcuts from "./hooks/global/keyboard_shortcuts_hook";
 import UnsavedGuard from "./hooks/global/unsaved_guard_hook";
+import LocalTime from "./hooks/global/local_time_hook";
 import ResizablePanels from "./hooks/resizable_panels";
 import TreeDnD from "./hooks/tree_dnd";
 import { installClipboardHandler } from "./lib/browser/clipboard";
@@ -34,8 +36,10 @@ const hooks = {
   ChatAutoScroll,
   ChatComposer,
   EditorAutoScroll,
+  EmptyFiles,
   FlashTimeout,
   FrameHeight,
+  LocalTime,
   UnsavedGuard,
   MarkdownDiagrams: lazyHook(() => import("./hooks/markdown_diagrams")),
   PlaygroundEditor: lazyHook(() => import("./hooks/playground_editor")),

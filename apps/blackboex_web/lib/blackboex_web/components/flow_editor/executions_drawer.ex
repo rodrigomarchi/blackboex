@@ -161,7 +161,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
           </.badge>
         </div>
         <div class="text-2xs text-muted-foreground mt-0.5">
-          {format_time(@exec.inserted_at)}
+          <.local_time id={"execution-#{@exec.id}-at"} at={@exec.inserted_at} />
           <span :if={@exec.schedule_id} class="inline-flex items-center gap-1">
             · <.icon name="hero-calendar-days-micro" class="size-3 text-accent-cyan" /> Schedule
           </span>
@@ -268,7 +268,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
           {format_duration(@execution.duration_ms)}
         </span>
         <span class="text-2xs text-muted-foreground/70">
-          {format_time(@execution.inserted_at)}
+          <.local_time id="open-execution-at" at={@execution.inserted_at} />
         </span>
         <span
           :if={@version}
@@ -421,8 +421,10 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
                 <.file_chips files={Files.references(ne.output["output"])} size="sm" />
               </div>
               <div class="flex gap-3 text-2xs text-muted-foreground/70">
-                <span :if={ne.started_at}>Started: {format_time(ne.started_at)}</span>
-                <span :if={ne.finished_at}>Finished: {format_time(ne.finished_at)}</span>
+                <span :if={ne.started_at}>Started:
+                <.local_time id={"step-#{ne.id}-from"} at={ne.started_at} show="clock" /></span>
+                <span :if={ne.finished_at}>Finished:
+                <.local_time id={"step-#{ne.id}-until"} at={ne.finished_at} show="clock" /></span>
               </div>
               <div
                 :if={

@@ -12,6 +12,7 @@ defmodule BlackboexWeb.Hooks.ThingList do
   The screen reads everything again from time to time, so it follows what flows and people do.
   """
 
+  import BlackboexWeb.Components.Helpers, only: [not_authorized: 0]
   import Phoenix.Component, only: [assign: 2]
   import Phoenix.LiveView
 
@@ -115,7 +116,7 @@ defmodule BlackboexWeb.Hooks.ThingList do
          params,
          %{assigns: %{list: %{dialog: %{verb: :rename}}}} = socket
        ),
-       do: {:halt, allowed(socket, :update, &rename(&1, &2, text(params["name"])))}
+       do: {:halt, allowed(socket, :update, &rename(&1, &2, name(params["name"])))}
 
   defp handle_event(
          "list:delete",
@@ -232,7 +233,7 @@ defmodule BlackboexWeb.Hooks.ThingList do
   end
 
   defp refuse(socket),
-    do: socket |> put(dialog: nil) |> put_flash(:error, "Not authorized.")
+    do: socket |> put(dialog: nil) |> put_flash(:error, not_authorized())
 
   defp with_thing(%{assigns: %{list: list, current_scope: scope}} = socket, id, fun) do
     case Things.get(list.kind, scope, id) do
@@ -286,6 +287,10 @@ defmodule BlackboexWeb.Hooks.ThingList do
   defp sort(things, "name"), do: Enum.sort_by(things, &String.downcase(Things.name(&1)))
   defp sort(things, "new"), do: Enum.sort_by(things, & &1.inserted_at, {:desc, DateTime})
   defp sort(things, "changed"), do: Enum.sort_by(things, & &1.updated_at, {:desc, DateTime})
+
+  # What is too long gets the error of its changeset
+  defp name(name) when is_binary(name), do: String.trim(name)
+  defp name(_missing_or_wrong), do: ""
 
   defp text(text) when is_binary(text), do: text |> String.trim() |> String.slice(0, 100)
   defp text(_missing_or_wrong), do: ""

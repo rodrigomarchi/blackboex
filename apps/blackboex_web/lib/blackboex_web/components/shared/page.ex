@@ -75,7 +75,10 @@ defmodule BlackboexWeb.Components.Shared.Page do
 
       {render_slot(@badge)}
 
-      <div :if={@actions != []} class="ml-auto flex items-center gap-1 sm:shrink-0 sm:gap-2">
+      <div
+        :if={@actions != []}
+        class="ml-auto flex flex-wrap items-center justify-end gap-1 sm:shrink-0 sm:flex-nowrap sm:gap-2"
+      >
         {render_slot(@actions)}
       </div>
     </header>

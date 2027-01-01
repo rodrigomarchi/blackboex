@@ -77,15 +77,6 @@ defmodule BlackboexWeb.Components.Editor.ChatPanelHelpers do
   def format_duration_ms(ms) when ms < 60_000, do: "#{Float.round(ms / 1000, 1)}s"
   def format_duration_ms(ms), do: "#{div(ms, 60_000)}m #{rem(div(ms, 1000), 60)}s"
 
-  @spec format_timestamp(DateTime.t() | nil | term()) :: String.t()
-  def format_timestamp(nil), do: ""
-
-  def format_timestamp(%DateTime{} = dt) do
-    Calendar.strftime(dt, "%H:%M:%S")
-  end
-
-  def format_timestamp(_), do: ""
-
   @spec format_tokens(integer() | nil) :: String.t()
   def format_tokens(nil), do: "0"
   def format_tokens(0), do: "0"

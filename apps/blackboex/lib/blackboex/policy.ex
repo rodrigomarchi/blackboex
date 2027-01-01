@@ -26,6 +26,13 @@ defmodule Blackboex.Policy do
     end
   end
 
+  @doc "If a person can see the project, and change nothing in it."
+  @spec view_only?(term()) :: boolean()
+  def view_only?(%{project: %{}, organization: organization} = scope),
+    do: not authorize?(:flow_update, scope, organization)
+
+  def view_only?(_scope), do: false
+
   object :organization do
     action :create do
       allow org_role: :owner

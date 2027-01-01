@@ -93,11 +93,11 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLive do
               </div>
               <div>
                 <span class="text-muted-caption">Created</span>
-                <p>{Calendar.strftime(@api.inserted_at, "%Y-%m-%d %H:%M")}</p>
+                <p><.local_time id="api-created" at={@api.inserted_at} /></p>
               </div>
               <div>
                 <span class="text-muted-caption">Last modified</span>
-                <p>{Calendar.strftime(@api.updated_at, "%Y-%m-%d %H:%M")}</p>
+                <p><.local_time id="api-changed" at={@api.updated_at} /></p>
               </div>
             </div>
             <.button type="submit" variant="primary" size="sm">

@@ -81,7 +81,11 @@ defmodule BlackboexWeb.PageLive.Edit do
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="flex h-full w-full overflow-hidden" id="page-edit-root" phx-hook="ResizablePanels">
+    <div
+      class="flex h-full w-full overflow-hidden max-md:flex-col"
+      id="page-edit-root"
+      phx-hook="ResizablePanels"
+    >
       <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
         <.thing_header kind={:pages} thing={@page} scope={@current_scope}>
           <:badge><.save_indicator status={@save_status} /></:badge>
@@ -130,11 +134,11 @@ defmodule BlackboexWeb.PageLive.Edit do
           data-resize-direction="horizontal"
           data-resize-target="page-chat-sidebar"
           data-resize-css-var="--page-chat-width"
-          class="w-1 cursor-col-resize bg-border hover:bg-primary/50 transition-colors shrink-0"
+          class="w-1 cursor-col-resize bg-border hover:bg-primary/50 transition-colors shrink-0 max-md:hidden"
         />
         <aside
           id="page-chat-sidebar"
-          class="border-l shrink-0 overflow-hidden w-[var(--page-chat-width,380px)] min-w-[280px] max-w-[600px]"
+          class="shrink-0 overflow-hidden max-md:h-1/2 max-md:border-t md:w-[var(--page-chat-width,380px)] md:min-w-[280px] md:max-w-[600px] md:border-l"
         >
           <.agent_chat
             variant={:page}

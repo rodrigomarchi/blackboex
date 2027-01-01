@@ -8,7 +8,7 @@ All use `use BlackboexWeb, :html`. Events bubble to the parent `FlowLive.Edit` L
 | File | Component | Description | Lines |
 |------|-----------|-------------|-------|
 | `flow_header.ex` | `flow_header/1` | The `<.thing_header>` of the editor: if the flow is active, what opens each panel, Save, Run and Activate. The menu More has Copy, JSON, Pause and the guide | ~130 |
-| `node_palette.ex` | `node_palette/1` | Icon-only draggable sidebar for adding nodes to canvas | ~30 |
+| `node_palette.ex` | `node_palette/1` | Icon-only sidebar for adding nodes to canvas: drag, click, tap or keyboard | ~30 |
 | `properties_drawer.ex` | `properties_drawer/1` | Side panel shell for node configuration (imports NodeProperties) | ~75 |
 | `step_entries.ex` | `step_entries/1` | What a step receives when more than one step comes to it (`entries`) | ~55 |
 | `node_properties.ex` | `node_properties/1` | 16 pattern-matched clauses rendering type-specific property forms. Also defines `prop_field/1`, `prop_select/1`, `properties_tabs/1` | ~1350 |

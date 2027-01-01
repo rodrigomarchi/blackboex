@@ -46,7 +46,7 @@ defmodule BlackboexWeb.StartLive do
       )
 
     cond do
-      not Things.allowed(kind, scope).create -> {:ok, back(socket, "Not authorized.")}
+      not Things.allowed(kind, scope).create -> {:ok, back(socket, not_authorized())}
       params["from"] && !socket.assigns.starter -> {:ok, back(socket, "It is not here any more.")}
       true -> {:ok, socket}
     end
@@ -274,7 +274,7 @@ defmodule BlackboexWeb.StartLive do
 
     if Things.can?(socket.assigns.kind, verb, scope),
       do: fun.(scope),
-      else: {:noreply, put_flash(socket, :error, "Not authorized.")}
+      else: {:noreply, put_flash(socket, :error, not_authorized())}
   end
 
   defp created(%{assigns: %{kind: kind, base: base}} = socket, {:ok, thing}),

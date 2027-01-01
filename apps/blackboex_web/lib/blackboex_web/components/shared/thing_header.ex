@@ -11,6 +11,7 @@ defmodule BlackboexWeb.Components.Shared.ThingHeader do
   use BlackboexWeb.Component
 
   import BlackboexWeb.Components.Shared.Page
+  import BlackboexWeb.Components.Shared.ViewOnly
 
   alias BlackboexWeb.Areas
   alias BlackboexWeb.Components.Shared.ThingSwitcher
@@ -39,7 +40,7 @@ defmodule BlackboexWeb.Components.Shared.ThingHeader do
           base={@base}
         />
       </:heading>
-      <:badge>{render_slot(@badge)}</:badge>
+      <:badge>{render_slot(@badge)}<.view_only scope={@scope} /></:badge>
       <:actions :if={@actions != []}>{render_slot(@actions)}</:actions>
     </.page_header>
     """

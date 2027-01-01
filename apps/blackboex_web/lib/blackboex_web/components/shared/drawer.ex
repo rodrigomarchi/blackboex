@@ -28,7 +28,8 @@ defmodule BlackboexWeb.Components.Shared.Drawer do
     <aside
       class={[
         "flex shrink-0 flex-col border-l bg-card transition-[width] ease-in-out animate-in slide-in-from-right duration-200",
-        if(@expanded, do: "w-[70vw]", else: "w-96")
+        "max-md:fixed max-md:inset-0 max-md:z-50 max-md:w-full max-md:border-l-0",
+        if(@expanded, do: "md:w-[70vw]", else: "md:w-96")
       ]}
       {@rest}
     >

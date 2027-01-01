@@ -9,6 +9,7 @@ defmodule BlackboexWeb.Hooks.AuthorizeEvents do
   change of role applies to pages that are already open.
   """
 
+  import BlackboexWeb.Components.Helpers, only: [not_authorized: 0]
   import Phoenix.LiveView, only: [attach_hook: 4, put_flash: 3]
 
   alias Blackboex.Policy
@@ -126,7 +127,7 @@ defmodule BlackboexWeb.Hooks.AuthorizeEvents do
 
     case Policy.authorize_and_track(action, scope, scope.organization) do
       :ok -> {:cont, socket}
-      {:error, _reason} -> {:halt, put_flash(socket, :error, "Not authorized.")}
+      {:error, _reason} -> {:halt, put_flash(socket, :error, not_authorized())}
     end
   end
 end

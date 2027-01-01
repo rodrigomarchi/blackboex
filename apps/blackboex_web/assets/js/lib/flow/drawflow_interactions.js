@@ -36,29 +36,33 @@ export function loadDrawflowDefinition(
   return false;
 }
 
+// Half the size of a step, to put its middle where it is wanted
+const HALF_NODE = { x: 90, y: 40 };
+// How far a new step goes from one that is in the same place
+const STEP_ASIDE = 40;
+
 /**
- * Converts browser drop coordinates into Drawflow canvas coordinates.
+ * Converts a point of the window into Drawflow canvas coordinates.
  *
- * The calculation compensates for the root element position, the translated
- * precanvas position, current pan offsets, and current zoom.
+ * The precanvas is what moves and shrinks, so its corner already has the pan.
  *
- * @param {Element} root - Drawflow root element.
- * @param {{precanvas: Element, canvas_x: number, canvas_y: number, zoom: number}} editor - Drawflow editor viewport state.
- * @param {DragEvent} event - Drop event.
+ * @param {{precanvas: Element, zoom: number}} editor - Drawflow editor viewport state.
+ * @param {{x: number, y: number}} point - Point of the window.
  * @returns {{x: number, y: number}} Coordinates in Drawflow canvas space.
  */
-export function drawflowDropPosition(root, editor, event) {
-  const rootRect = root.getBoundingClientRect();
-  const canvasRect = editor.precanvas.getBoundingClientRect();
+export function canvasPosition(editor, point) {
+  const corner = editor.precanvas.getBoundingClientRect();
 
   return {
-    x:
-      (event.clientX - rootRect.left - canvasRect.left + editor.canvas_x) /
-      editor.zoom,
-    y:
-      (event.clientY - rootRect.top - canvasRect.top + editor.canvas_y) /
-      editor.zoom,
+    x: (point.x - corner.left) / editor.zoom,
+    y: (point.y - corner.top) / editor.zoom,
   };
+}
+
+function addNode(editor, { type, inputs, outputs }, { x, y }, htmlBuilder) {
+  const ports = [inputs, outputs].map((count) => parseInt(count || "1", 10));
+  const html = htmlBuilder(type, ports[1], {});
+  editor.addNode(type, ...ports, x, y, type, {}, html);
 }
 
 /**
@@ -67,35 +71,61 @@ export function drawflowDropPosition(root, editor, event) {
  * Sidebar items provide node type and port counts through `dataTransfer`.
  * Missing node type means the drop was unrelated and no editor mutation occurs.
  *
- * @param {Element} root - Drawflow root element.
- * @param {{addNode: Function, precanvas: Element, canvas_x: number, canvas_y: number, zoom: number}} editor - Drawflow editor instance.
+ * @param {{addNode: Function, precanvas: Element, zoom: number}} editor - Drawflow editor instance.
  * @param {DragEvent} event - Drop event carrying node metadata.
  * @param {(type: string, outputs: number, data: object) => string} htmlBuilder - Node HTML renderer.
  * @returns {boolean} True when a node was added to the editor.
  */
-export function createNodeFromDrop(root, editor, event, htmlBuilder) {
+export function createNodeFromDrop(editor, event, htmlBuilder) {
   event.preventDefault();
   const type = event.dataTransfer.getData("node-type");
-  const inputs = parseInt(event.dataTransfer.getData("node-inputs") || "1", 10);
-  const outputs = parseInt(
-    event.dataTransfer.getData("node-outputs") || "1",
-    10,
-  );
-
   if (!type) return false;
 
-  const { x, y } = drawflowDropPosition(root, editor, event);
-  editor.addNode(
-    type,
-    inputs,
-    outputs,
-    x,
-    y,
-    type,
-    {},
-    htmlBuilder(type, outputs, {}),
+  const inputs = event.dataTransfer.getData("node-inputs");
+  const outputs = event.dataTransfer.getData("node-outputs");
+  const point = { x: event.clientX, y: event.clientY };
+  addNode(
+    editor,
+    { type, inputs, outputs },
+    canvasPosition(editor, point),
+    htmlBuilder,
   );
   return true;
+}
+
+/**
+ * Creates a node in the middle of what the canvas shows, for who does not drag: on a
+ * phone, or with the keyboard.
+ *
+ * @param {{addNode: Function, export: Function, container: Element, precanvas: Element, zoom: number}} editor - Drawflow editor instance.
+ * @param {HTMLElement} element - Sidebar palette item with node dataset fields.
+ * @param {(type: string, outputs: number, data: object) => string} htmlBuilder - Node HTML renderer.
+ * @returns {void}
+ */
+export function createNodeInTheMiddle(editor, element, htmlBuilder) {
+  const view = editor.container.getBoundingClientRect();
+  const middle = canvasPosition(editor, {
+    x: view.left + view.width / 2,
+    y: view.top + view.height / 2,
+  });
+  const place = { x: middle.x - HALF_NODE.x, y: middle.y - HALF_NODE.y };
+
+  const others = Object.values(editor.export().drawflow.Home.data);
+  const taken = (node) =>
+    Math.abs(node.pos_x - place.x) < STEP_ASIDE &&
+    Math.abs(node.pos_y - place.y) < STEP_ASIDE;
+  while (others.some(taken)) {
+    place.x += STEP_ASIDE;
+    place.y += STEP_ASIDE;
+  }
+
+  const { nodeType, nodeInputs, nodeOutputs } = element.dataset;
+  addNode(
+    editor,
+    { type: nodeType, inputs: nodeInputs, outputs: nodeOutputs },
+    place,
+    htmlBuilder,
+  );
 }
 
 /**

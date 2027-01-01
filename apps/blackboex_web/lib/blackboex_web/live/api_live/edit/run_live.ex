@@ -48,9 +48,9 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLive do
   def render(assigns) do
     ~H"""
     <.editor_shell {Shared.shell_assigns(assigns)} active_tab="run">
-      <div class="flex gap-4 h-full p-4 overflow-hidden">
+      <div class="flex gap-4 h-full p-4 max-lg:flex-col max-lg:overflow-y-auto lg:overflow-hidden">
         <%!-- Request Builder --%>
-        <div class="flex-1 min-w-0 overflow-auto">
+        <div class="min-w-0 max-lg:shrink-0 lg:flex-1 lg:overflow-auto">
           <.live_component
             module={BlackboexWeb.Components.Editor.RequestBuilder}
             id="request-builder"
@@ -67,7 +67,7 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLive do
         </div>
 
         <%!-- Response Viewer --%>
-        <div class="flex-1 min-w-0 overflow-auto">
+        <div class="min-w-0 max-lg:shrink-0 lg:flex-1 lg:overflow-auto">
           <.live_component
             module={BlackboexWeb.Components.Editor.ResponseViewer}
             id="response-viewer"

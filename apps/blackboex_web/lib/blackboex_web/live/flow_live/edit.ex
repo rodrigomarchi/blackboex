@@ -802,7 +802,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
           {:noreply, put_flash(socket, :error, "Could not activate flow.")}
       end
     else
-      {:error, _} -> {:noreply, put_flash(socket, :error, "Not authorized.")}
+      {:error, _} -> {:noreply, put_flash(socket, :error, not_authorized())}
     end
   end
 
@@ -824,7 +824,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
           {:noreply, put_flash(socket, :error, "Could not deactivate flow.")}
       end
     else
-      {:error, _} -> {:noreply, put_flash(socket, :error, "Not authorized.")}
+      {:error, _} -> {:noreply, put_flash(socket, :error, not_authorized())}
     end
   end
 
@@ -950,7 +950,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
          |> put_flash(:error, "Invalid flow: #{reason}")}
 
       {:error, _} ->
-        {:noreply, put_flash(socket, :error, "Not authorized.")}
+        {:noreply, put_flash(socket, :error, not_authorized())}
     end
   end
 
@@ -1383,7 +1383,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
          put_flash(socket, :error, "A request is already in progress. Wait a few seconds.")}
 
       {:error, :unauthorized} ->
-        {:noreply, put_flash(socket, :error, "Not authorized.")}
+        {:noreply, put_flash(socket, :error, not_authorized())}
 
       {:error, reason} ->
         require Logger

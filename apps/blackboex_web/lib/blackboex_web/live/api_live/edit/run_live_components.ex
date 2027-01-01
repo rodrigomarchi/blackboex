@@ -15,7 +15,7 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveComponents do
   @spec history_sidebar(map()) :: Phoenix.LiveView.Rendered.t()
   def history_sidebar(assigns) do
     ~H"""
-    <div class="w-52 shrink-0 border-l pl-3 overflow-y-auto">
+    <div class="shrink-0 max-lg:border-t max-lg:pt-3 lg:w-52 lg:overflow-y-auto lg:border-l lg:pl-3">
       <div class="flex items-center justify-between mb-2">
         <.section_heading
           level="h3"

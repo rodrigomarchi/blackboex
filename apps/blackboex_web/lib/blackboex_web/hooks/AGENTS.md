@@ -98,7 +98,7 @@ limit of the flow. It asks nothing to the database when the project has no limit
 
 ### `AuthorizeEvents` (`hooks/authorize_events.ex`)
 
-**Purpose:** Checks `Blackboex.Policy` before an event that changes data. Its `@actions` map links each LiveView event to a policy action. A denied event shows "Not authorized." and never reaches the LiveView. The roles in the organization and in the project are read again on each check (`Projects.refresh/1`).
+**Purpose:** Checks `Blackboex.Policy` before an event that changes data. Its `@actions` map links each LiveView event to a policy action. A denied event shows not_authorized() and never reaches the LiveView. The roles in the organization and in the project are read again on each check (`Projects.refresh/1`).
 
 **Requires:** The organization and project hooks must run first.
 

@@ -40,6 +40,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   version, and code that does not compile changes nothing
 - The first time an API is published, its key is created and shown once
 - `validation_errors(changeset)` in the code of an API: what is wrong in a request, as sentences
+- A person who can only see a project has "View only" beside its name
+- Errors of the code of an API and of flows say the file and the line
+- A step goes to a flow also with a click, a tap or the keyboard, and not only by dragging
 - Leaving a flow or the code of an API with changes that are not saved asks first
 - A menu with the areas of the project in groups, or of the organization, in place of the tree. The name of the
   project goes to another one and stays in the same area
@@ -125,7 +128,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Errors of a form are sentences, with the numbers in them, also in the first setup and in the sample APIs
 - A person with a very long email can register
 - The address and the links in the tab Publish and in the public page of an API have the project
+- Every time is in the time zone of who reads it. Many were in UTC, and some did not say so
+- A name that is too long is refused when renaming, and not cut
 - An empty file is refused with the reason, in Files and in the import of a table
+- A step that is dropped in a flow stays where it was dropped, and not to the left and above
+- The code and the Run tab of an API, the assistant of a page, the conversations of a chat and the panels of
+  flows, tables and documents fit the screen of a phone
 - "Open the screen" in the guide works for the screens of the organization
 - What a person types before a page connects is no longer deleted, as in the login on a slow connection
 - When the AI fixes the tests of an API, its changes to the code are no longer lost. A run that ends its

@@ -108,9 +108,11 @@ defmodule Blackboex.Apis.Code do
   defp readable(problems) do
     problems
     |> List.wrap()
+    |> Enum.flat_map(&String.split(&1, "\n", trim: true))
     |> Enum.map(fn problem ->
-      text = if is_binary(problem), do: problem, else: inspect(problem)
-      String.replace(text, ~r/Blackboex\.DynamicApi\.Api_[0-9a-f_]+\.?/, "")
+      problem
+      |> String.replace(~r/ \(expected Blackboex\.DynamicApi\.Api_[0-9a-f_]+ to define .*?\)/, "")
+      |> String.replace(~r/Blackboex\.DynamicApi\.Api_[0-9a-f_]+\.?/, "")
     end)
   end
 

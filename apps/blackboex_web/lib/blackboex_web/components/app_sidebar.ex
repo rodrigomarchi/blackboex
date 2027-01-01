@@ -6,6 +6,8 @@ defmodule BlackboexWeb.Components.AppSidebar do
 
   use BlackboexWeb, :html
 
+  import BlackboexWeb.Components.Shared.ViewOnly
+
   alias Blackboex.Policy
   alias BlackboexWeb.Areas
   alias BlackboexWeb.Components.Shared.ThingSwitcher
@@ -51,6 +53,7 @@ defmodule BlackboexWeb.Components.AppSidebar do
           base={org_path(@scope, "/projects")}
           path={@current_path}
         />
+        <.view_only scope={@scope} class="mt-2" />
       </div>
 
       <nav class="flex-1 space-y-3 px-3 pb-4 md:overflow-y-auto" aria-label="Main">

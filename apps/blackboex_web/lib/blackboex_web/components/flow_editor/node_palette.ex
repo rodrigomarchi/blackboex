@@ -1,6 +1,7 @@
 defmodule BlackboexWeb.Components.FlowEditor.NodePalette do
   @moduledoc """
-  Icon-only sidebar with draggable node types for the flow editor canvas.
+  Icon-only sidebar with the types of steps. Each one is dragged to the canvas, or chosen with a
+  click, a tap or the keyboard, which puts it in the middle.
   """
 
   use BlackboexWeb, :html
@@ -17,6 +18,10 @@ defmodule BlackboexWeb.Components.FlowEditor.NodePalette do
       <div
         :for={node <- @node_types}
         draggable="true"
+        role="button"
+        tabindex="0"
+        aria-label={"Add #{node.label}"}
+        data-palette-node
         data-testid={"flow-palette-node-#{node.type}"}
         data-node-type={node.type}
         data-node-label={node.label}

@@ -103,6 +103,15 @@ defmodule BlackboexWeb.Hooks.AuthorizeEventsTest do
       assert Blackboex.Repo.reload!(page).content == "new"
     end
 
+    test "the screen says that a viewer only sees", ctx do
+      {:ok, lv, _html} = live(ctx.member_conn, ctx.project_path <> "/tables")
+      assert_has(lv, "[data-role=view-only]")
+
+      {:ok, _} = Projects.update_project_member_role(ctx.project_membership, :editor)
+      {:ok, lv, _html} = live(ctx.member_conn, ctx.project_path <> "/tables")
+      refute_has(lv, "[data-role=view-only]")
+    end
+
     test "a viewer sees the tables but changes nothing", ctx do
       table = table_fixture(%{project: ctx.project})
       row = row_fixture(table, %{"name" => "Ana"})

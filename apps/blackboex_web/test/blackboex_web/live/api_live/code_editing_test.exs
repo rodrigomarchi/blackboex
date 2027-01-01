@@ -112,6 +112,7 @@ defmodule BlackboexWeb.ApiLive.CodeEditingTest do
     project_membership_fixture(%{project: project, user: reader, role: :viewer})
 
     {:ok, lv, _html} = build_conn() |> log_in_user(reader) |> live(api_editor(ctx.api, "chat"))
+    refute_has(lv, "button[phx-click=save_code]")
     edit(lv, "# theirs")
     assert render_hook(lv, "save_code", %{}) =~ "Not authorized"
     assert Apis.get_api(ctx.org.id, ctx.api.id).status == "draft"

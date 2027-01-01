@@ -6,6 +6,7 @@ defmodule BlackboexWeb.FileUploads do
   there. After all is well, `clear/2` does.
   """
 
+  import BlackboexWeb.Components.Helpers, only: [not_authorized: 0]
   import Phoenix.LiveView
 
   alias Blackboex.Files
@@ -123,7 +124,7 @@ defmodule BlackboexWeb.FileUploads do
     case result do
       {:ok, _saved} -> :ok
       {:error, problem} when is_binary(problem) -> {:error, "#{entry.client_name} #{problem}."}
-      {:error, _forbidden} -> {:error, "Not authorized."}
+      {:error, _forbidden} -> {:error, not_authorized()}
     end
   end
 
@@ -170,7 +171,5 @@ defmodule BlackboexWeb.FileUploads do
     cancel_upload(socket, name, ref)
   end
 
-  # The browser never finishes sending a file with nothing inside
-  defp wrong?(upload),
-    do: upload.errors != [] or Enum.any?(upload.entries, &(not &1.valid? or &1.client_size == 0))
+  defp wrong?(upload), do: upload.errors != [] or Enum.any?(upload.entries, &(not &1.valid?))
 end

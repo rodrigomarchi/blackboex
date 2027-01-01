@@ -94,7 +94,11 @@ defmodule BlackboexWeb.ProjectLive.ApiKeys do
             </.badge>
           </:col>
           <:col :let={key} label="Created">
-            <span class="text-muted-foreground text-xs">{format_date(key.inserted_at)}</span>
+            <span class="text-muted-foreground text-xs"><.local_time
+              id={"key-#{key.id}-created"}
+              at={key.inserted_at}
+              show="day"
+            /></span>
           </:col>
           <:col :let={key} label="Last Used">
             <span class="text-muted-foreground text-xs">{format_last_used(key.last_used_at)}</span>
@@ -174,7 +178,7 @@ defmodule BlackboexWeb.ProjectLive.ApiKeys do
           {:noreply, put_flash(socket, :error, "Failed to create key")}
       end
     else
-      {:error, _reason} -> {:noreply, put_flash(socket, :error, "Not authorized.")}
+      {:error, _reason} -> {:noreply, put_flash(socket, :error, not_authorized())}
       nil -> {:noreply, put_flash(socket, :error, "API not found")}
     end
   end
@@ -193,12 +197,6 @@ defmodule BlackboexWeb.ProjectLive.ApiKeys do
   end
 
   defp key_status(_), do: "Active"
-
-  defp format_date(nil), do: "—"
-
-  defp format_date(dt) do
-    Calendar.strftime(dt, "%b %d, %Y")
-  end
 
   defp format_last_used(nil), do: "Never"
 

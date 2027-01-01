@@ -65,7 +65,7 @@ defmodule BlackboexWeb.Components.Shared.FileDrop do
         :for={entry <- @upload.entries}
         class={[
           "rounded-lg border bg-card p-1.5",
-          problems(@upload, entry) != [] && "border-destructive"
+          upload_errors(@upload, entry) != [] && "border-destructive"
         ]}
         data-role="chosen-file"
       >
@@ -106,24 +106,31 @@ defmodule BlackboexWeb.Components.Shared.FileDrop do
           class="mt-1.5 h-1 w-full accent-primary"
           aria-label={"Sending #{entry.client_name}"}
         />
-        <.hint :for={error <- problems(@upload, entry)} tone="error" class="mt-1 px-1">
+        <.hint :for={error <- upload_errors(@upload, entry)} tone="error" class="mt-1 px-1">
           {error_text(error, @upload)}
         </.hint>
       </li>
     </ul>
     <.hint :for={error <- upload_errors(@upload)} tone="error">{error_text(error, @upload)}</.hint>
+    <%!-- LiveView drops a file with nothing inside before it tells the server --%>
+    <.hint
+      id={"#{@upload.ref}-empty"}
+      tone="error"
+      class="[&[hidden]]:hidden"
+      phx-hook="EmptyFiles"
+      phx-update="ignore"
+      data-upload={@upload.ref}
+      hidden
+    >
+      There is nothing inside <b data-names></b>.
+    </.hint>
     """
   end
-
-  defp problems(_upload, %{client_size: 0}), do: [:empty]
-  defp problems(upload, entry), do: upload_errors(upload, entry)
 
   @doc "What is wrong with a file, for people."
   @spec error_text(term(), Phoenix.LiveView.UploadConfig.t()) :: String.t()
   def error_text(:too_large, upload),
     do: "It is larger than #{Files.size_text(upload.max_file_size)}."
-
-  def error_text(:empty, _upload), do: "It is empty."
 
   def error_text(:not_accepted, %{accept: accept}) when is_binary(accept),
     do: "It has to be one of: #{accept |> String.replace(",", ", ")}."

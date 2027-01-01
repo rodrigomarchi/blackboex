@@ -28,6 +28,7 @@ import {
 } from "../lib/flow/drawflow_layout";
 import {
   createNodeFromDrop,
+  createNodeInTheMiddle,
   loadDrawflowDefinition,
   setSidebarDragData,
 } from "../lib/flow/drawflow_interactions";
@@ -203,17 +204,27 @@ const DrawflowEditor = {
     // ── Drag-drop from sidebar ──
     this.addDomListener(this.el, "drop", (e) => {
       if (execOriginalData) return;
-      createNodeFromDrop(this.el, this.editor, e, buildNodeHTML);
+      createNodeFromDrop(this.editor, e, buildNodeHTML);
     });
 
     this.addDomListener(this.el, "dragover", (e) => {
       e.preventDefault();
     });
 
-    // Set up drag data on sidebar items
-    document.querySelectorAll("[data-node-type]").forEach((el) => {
+    // The steps of the sidebar are dragged, or chosen with a click, a tap or the keyboard
+    document.querySelectorAll("[data-palette-node]").forEach((el) => {
+      const add = () => {
+        if (execOriginalData) return;
+        createNodeInTheMiddle(this.editor, el, buildNodeHTML);
+      };
       this.addDomListener(el, "dragstart", (e) => {
         setSidebarDragData(el, e);
+      });
+      this.addDomListener(el, "click", add);
+      this.addDomListener(el, "keydown", (e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        add();
       });
     });
 

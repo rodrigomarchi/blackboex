@@ -121,7 +121,7 @@ def handle_event("delete_thing", %{"id" => id}, socket) do
     things = MyContext.list_things(org.id)
     {:noreply, socket |> assign(things: things) |> put_flash(:info, "Deleted.")}
   else
-    {:error, _reason} -> {:noreply, put_flash(socket, :error, "Not authorized.")}
+    {:error, _reason} -> {:noreply, put_flash(socket, :error, not_authorized())}
     nil                -> {:noreply, put_flash(socket, :error, "Not found.")}
     {:error, _cs}      -> {:noreply, put_flash(socket, :error, "Could not delete.")}
   end

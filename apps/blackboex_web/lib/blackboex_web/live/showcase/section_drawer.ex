@@ -34,7 +34,7 @@ defmodule BlackboexWeb.Showcase.Sections.Drawer do
     />
     <div class="space-y-10">
       <.showcase_block title="With an icon" code={@code_0}>
-        <div class="flex h-72 justify-end">
+        <div class="flex h-72 justify-end contain-layout">
           <.drawer title="History" icon="hero-clock" on_close="close" on_expand="expand">
             <p class="text-sm">Anything goes here.</p>
           </.drawer>
@@ -42,7 +42,7 @@ defmodule BlackboexWeb.Showcase.Sections.Drawer do
       </.showcase_block>
 
       <.showcase_block title="With a way back" code={@code_1}>
-        <div class="flex h-48 justify-end">
+        <div class="flex h-48 justify-end contain-layout">
           <.drawer title="Execution" on_close="close" on_back="back">
             <:note><span class="font-mono text-xs text-muted-foreground">a1b2c3</span></:note>
             <p class="text-sm">Details of one item.</p>

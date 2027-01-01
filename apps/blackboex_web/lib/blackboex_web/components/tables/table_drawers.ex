@@ -2,6 +2,7 @@ defmodule BlackboexWeb.Components.Tables.TableDrawers do
   @moduledoc "The panels at the side of the rows of a table: one row, a CSV file, and how to use it."
   use BlackboexWeb.Component
 
+  import BlackboexWeb.Components.Shared.LocalTime
   import BlackboexWeb.Components.Button
   import BlackboexWeb.Components.Icon
   import BlackboexWeb.Components.Shared.Drawer
@@ -60,8 +61,8 @@ defmodule BlackboexWeb.Components.Tables.TableDrawers do
             <:icon><.type_icon type={column.type} /></:icon>
           </.value_field>
           <dl :if={@row} class="space-y-1 border-t pt-4 text-2xs text-muted-foreground">
-            <.fact label="Added">{time(@row.inserted_at)}</.fact>
-            <.fact label="Changed">{time(@row.updated_at)}</.fact>
+            <.fact label="Added"><.local_time id="row-added" at={@row.inserted_at} /></.fact>
+            <.fact label="Changed"><.local_time id="row-changed" at={@row.updated_at} /></.fact>
             <.fact label="Id"><code class="select-all font-mono">{@row.id}</code></.fact>
           </dl>
         </div>
@@ -216,6 +217,4 @@ defmodule BlackboexWeb.Components.Tables.TableDrawers do
   defp rule(%{type: "file"}), do: "a CSV cannot have files"
   defp rule(%{required: true}), do: "required"
   defp rule(_column), do: nil
-
-  defp time(time), do: Calendar.strftime(time, "%b %-d, %Y, %H:%M UTC")
 end

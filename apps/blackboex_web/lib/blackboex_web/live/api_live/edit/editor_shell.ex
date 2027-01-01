@@ -55,12 +55,12 @@ defmodule BlackboexWeb.ApiLive.Edit.EditorShell do
       <div class="flex flex-1 min-h-0">
         <div class="flex flex-col flex-1 min-w-0">
           <%!-- Tab Bar --%>
-          <div class="flex items-center border-b px-2 shrink-0 bg-card">
+          <div class="flex items-center overflow-x-auto border-b px-2 shrink-0 bg-card">
             <.link
               :for={tab <- @tabs}
               navigate={Helpers.edit_tab_path(@current_scope, @api, tab.id)}
               class={[
-                "flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border-b-2 transition-colors",
+                "flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-xs font-medium border-b-2 transition-colors",
                 if(tab.id == @active_tab,
                   do: "border-primary text-primary",
                   else: "border-transparent text-muted-foreground hover:text-foreground"

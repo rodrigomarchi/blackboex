@@ -106,7 +106,7 @@ defmodule BlackboexWeb.Components.Shared.ThingCard do
       )
 
     ~H"""
-    <.dropdown_menu class="z-10 -mr-1.5 -mt-1 shrink-0">
+    <.dropdown_menu class="z-20 -mr-1.5 -mt-1 shrink-0">
       <.dropdown_menu_trigger
         as_tag="button"
         type="button"

@@ -76,12 +76,12 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     <.editor_shell {Shared.shell_assigns(assigns)} active_tab="chat">
       <div
         id="api-code"
-        class="flex h-full min-h-0"
+        class="flex h-full min-h-0 max-lg:flex-col max-lg:overflow-y-auto"
         phx-hook="UnsavedGuard"
         data-unsaved={to_string(@drafts != %{})}
       >
         <%!-- File Tree (left) --%>
-        <div class="w-48 shrink-0">
+        <div class="w-48 shrink-0 max-lg:h-44 max-lg:w-full max-lg:border-b">
           <.file_tree
             files={@files}
             selected_path={if(@selected_file, do: @selected_file.path)}
@@ -90,7 +90,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
           />
         </div>
         <%!-- Code Editor (center) --%>
-        <div class="flex-1 min-w-0 flex flex-col">
+        <div class="flex-1 min-w-0 flex flex-col max-lg:h-[65vh] max-lg:flex-none">
           <.artifact_review_bar proposal={@pending_proposal} label="API proposal ready" />
           <.file_editor
             file={@selected_file}
@@ -106,7 +106,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
           />
         </div>
         <%!-- Chat Panel (right) --%>
-        <div class="w-[420px] shrink-0 border-l flex flex-col min-h-0">
+        <div class="w-[420px] shrink-0 border-l flex flex-col min-h-0 max-lg:h-[65vh] max-lg:w-full max-lg:border-l-0 max-lg:border-t">
           <div :if={!@llm_configured?} class="px-3 pt-3">
             <.llm_not_configured_banner project_url={@configure_url} />
           </div>

@@ -171,7 +171,6 @@ defmodule BlackboexWeb.Components.Shared.ThingList do
             name="name"
             value={@dialog.name}
             autocomplete="off"
-            maxlength="200"
             phx-mounted={JS.focus()}
           />
           <p :if={@dialog.error} class="mt-1.5 text-xs text-destructive" role="alert">

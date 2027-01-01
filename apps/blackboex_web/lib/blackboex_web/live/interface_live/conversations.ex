@@ -71,8 +71,11 @@ defmodule BlackboexWeb.InterfaceLive.Conversations do
       />
       <.use_stats :if={@total > 0} count={@count} unit="Messages" />
 
-      <div :if={@total > 0} class="flex min-h-0 flex-1">
-        <nav class="flex w-80 shrink-0 flex-col border-r" aria-label="Conversations">
+      <div :if={@total > 0} class="flex min-h-0 flex-1 max-md:flex-col">
+        <nav
+          class="flex shrink-0 flex-col max-md:max-h-52 max-md:border-b md:w-80 md:border-r"
+          aria-label="Conversations"
+        >
           <ul class="min-h-0 flex-1 divide-y overflow-y-auto">
             <li :for={conversation <- @conversations}>
               <.link

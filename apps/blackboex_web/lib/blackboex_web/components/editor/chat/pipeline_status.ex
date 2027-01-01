@@ -94,6 +94,10 @@ defmodule BlackboexWeb.Components.Editor.Chat.PipelineStatus do
 
   attr :streaming_tokens, :string, default: ""
 
+  attr :active, :boolean,
+    default: true,
+    doc: "false when the run ended, so a call without a result was stopped"
+
   @spec render_tool_step(map()) :: Phoenix.LiveView.Rendered.t()
   def render_tool_step(assigns) do
     step_id =
@@ -107,11 +111,16 @@ defmodule BlackboexWeb.Components.Editor.Chat.PipelineStatus do
       |> assign(:step_id, step_id)
       |> assign(:duration, duration)
       |> assign(:summary, summary)
+      |> assign(:running?, is_nil(assigns.result) and assigns.active)
+      |> assign(:stopped?, is_nil(assigns.result) and not assigns.active)
 
     ~H"""
     <div class="relative pb-1 pt-0.5">
       <%!-- Timeline node --%>
-      <div class={["timeline-dot top-[5px]", step_node_class(@result)]}>
+      <div class={[
+        "timeline-dot top-[5px]",
+        if(@stopped?, do: "border-muted-foreground/50", else: step_node_class(@result))
+      ]}>
         <.icon name={tool_icon(@call.tool)} class="size-[7px]" />
       </div>
 
@@ -127,18 +136,16 @@ defmodule BlackboexWeb.Components.Editor.Chat.PipelineStatus do
         }
       >
         <div class="flex flex-1 items-center gap-1.5 py-0.5 pr-2">
-          <span id={"#{@step_id}-chev-r"} class={if(is_nil(@result), do: "hidden", else: "")}>
+          <span id={"#{@step_id}-chev-r"} class={if(@running?, do: "hidden", else: "")}>
             <.icon name="hero-chevron-right-mini" class="size-3 text-muted-foreground" />
           </span>
-          <span id={"#{@step_id}-chev-d"} class={if(is_nil(@result), do: "", else: "hidden")}>
+          <span id={"#{@step_id}-chev-d"} class={if(@running?, do: "", else: "hidden")}>
             <.icon name="hero-chevron-down-mini" class="size-3 text-muted-foreground" />
           </span>
           <span class="text-xs font-medium">{format_tool_display_name(@call.tool)}</span>
-          <%= if @result do %>
-            <.step_status_icon success={@result.success} />
-          <% else %>
-            <span class="size-3 rounded-full bg-info animate-pulse inline-block" />
-          <% end %>
+          <.step_status_icon :if={@result} success={@result.success} />
+          <span :if={@running?} class="size-3 rounded-full bg-info animate-pulse inline-block" />
+          <span :if={@stopped?} class="text-2xs text-muted-foreground">stopped</span>
           <%= if @summary do %>
             <span class={[
               "text-2xs",
@@ -149,7 +156,7 @@ defmodule BlackboexWeb.Components.Editor.Chat.PipelineStatus do
           <% end %>
           <span class="flex-1 border-b border-dotted border-muted-foreground/20 mx-1" />
           <span class="text-2xs text-muted-foreground font-mono">
-            {if @result, do: @duration, else: "..."}
+            {if @running?, do: "...", else: @duration}
           </span>
         </div>
       </.button>
@@ -159,16 +166,16 @@ defmodule BlackboexWeb.Components.Editor.Chat.PipelineStatus do
         id={"#{@step_id}-detail"}
         class={[
           "mt-1.5 mb-2 ml-7 space-y-2",
-          if(@result, do: "hidden", else: "")
+          if(@running?, do: "", else: "hidden")
         ]}
       >
         <%!-- Streaming tokens (inside active step) --%>
-        <%= if is_nil(@result) and @streaming_tokens != "" do %>
+        <%= if @running? and @streaming_tokens != "" do %>
           <.render_streaming_code code={@streaming_tokens} />
         <% end %>
 
         <%!-- Thinking inside active step (no tokens yet) --%>
-        <%= if is_nil(@result) and @streaming_tokens == "" do %>
+        <%= if @running? and @streaming_tokens == "" do %>
           <div class="py-1">
             <span class="text-muted-caption animate-pulse">Thinking...</span>
           </div>

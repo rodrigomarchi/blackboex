@@ -40,7 +40,7 @@ When the API is published, what you save answers the calls at once.
 The code can be in parts. The button **New file**, above the files, asks the kind and the name:
 
 - **Code**: a module that the others call. `Price Rules` makes the file `price_rules.ex`, and the handler calls `PriceRules.total(2, 10)`. [Product Catalog]({{api:product-catalog}}) has its helpers in one.
-- **Tests**: they run each time that you save.
+- **Tests**: they run each time that you save. Tables start empty in each one: put the rows that they need in `setup`.
 - **Document**: a text about the API.
 
 Open a file to see the buttons that rename and delete it. Nothing is final until **Save**, which takes all the files together: a new file goes with the code that uses it, and a file that is still in use cannot go away. The handler always stays, because it answers the calls.

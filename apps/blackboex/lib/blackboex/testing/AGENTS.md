@@ -19,7 +19,7 @@ API test framework. Facade: `Blackboex.Testing` (`testing.ex`).
 | `TestingQueries` | Query builders of the requests |
 | `TestRunner` | Executes tests in isolated sandbox (30s timeout, 20MB heap) |
 | `TestRequest` | Schema: `test_requests`. One per manual HTTP request from UI. |
-| `SandboxCase` | Replaces `use ExUnit.Case` in the tests (prevents ExUnit registration). Gives them `put_env/2` and the functions of the tables |
+| `SandboxCase` | Replaces `use ExUnit.Case` in the tests (prevents ExUnit registration), with `test`, `describe` and `setup`. Gives them `put_env/2` and the functions of the tables |
 | `ResponseValidator` | Checks manual test responses: 2xx status and JSON body |
 | `ContractValidator` | Full OpenAPI contract validation via ExJsonSchema |
 | `RequestExecutor` | HTTP execution with SSRF protection (relative paths only) |
@@ -47,7 +47,7 @@ clear_history(api_id) :: {:ok, non_neg_integer()}
 ## Gotchas
 
 1. **The same code as the API** — `TestRunner` and `Compiler` build the module with `CodeGen.SourceFiles`, so code cannot compile in one and fail in the other. Each run has names of its own (`Handler_N`), and the tests run in `Handler_N.Suite`, where `Handler` and the modules of the helper files are aliases. Runs at the same time never meet.
-2. **Empty test module** — `TestRunner` errors if no module has tests. LLM may generate arity-2 tests that SandboxCase doesn't define.
-3. **An error to compile the code is an answer, not a log** — it goes to the model, or to the Validation tab, with its reason.
+2. **Empty test module** — `TestRunner` errors if no module has tests. There is no `setup_all`, `on_exit` or `setup :name`.
+3. **An error to compile the code is an answer, not a log** — it goes to the model, or to the Validation tab, with its reason: the diagnostics of the compiler and the line, and never only "errors have been logged". The name of the run is not in it, so `CodePipeline` sees when the same problem comes again.
 4. **`ContractValidator` requires decoded body** — body must be a map, not binary. Use `ResponseValidator` for binary bodies.
 5. **`RequestExecutor` SSRF guard** — only allows relative paths `^/api/[^/]+/[^/]+`. Any URL with scheme or host is rejected.

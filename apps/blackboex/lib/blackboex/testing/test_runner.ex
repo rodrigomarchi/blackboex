@@ -74,11 +74,23 @@ defmodule Blackboex.Testing.TestRunner do
              modules: handler_modules,
              allowed_modules: SecurityConfig.allowed_modules() ++ @test_modules
            ) do
-      execute_tests(inside(test_code, name, modules), handler, opts)
+      test_code |> inside(name, modules) |> execute_tests(handler, opts) |> without_name(name)
     else
       {:error, reasons} -> {:error, :compile_error, Enum.join(reasons, "; ")}
     end
   end
+
+  # It changes in each run, and who reads the error knows only `Handler`
+  defp without_name({:ok, results}, name),
+    do: {:ok, Enum.map(results, &%{&1 | error: &1.error && without(&1.error, name)})}
+
+  defp without_name({:error, :compile_error, message}, name),
+    do: {:error, :compile_error, without(message, name)}
+
+  defp without_name(stopped, _name), do: stopped
+
+  defp without(text, name),
+    do: text |> String.replace("#{name}.Suite.", "") |> String.replace(name, "Handler")
 
   # The tests of all the APIs use the same names, so they stay inside the name of this run. They
   # see the code of the API as `Handler`, and its modules with and without it. All in the first
@@ -146,31 +158,21 @@ defmodule Blackboex.Testing.TestRunner do
   defp compile_handler(nil), do: {:ok, []}
 
   defp compile_handler(code) do
-    {result, diagnostics} =
-      Code.with_diagnostics(fn ->
-        try do
-          {:ok, code |> compile() |> Enum.map(&elem(&1, 0))}
-        rescue
-          error -> {:error, Exception.message(error)}
-        end
-      end)
-
-    with {:error, message} <- result do
-      errors = for %{severity: :error, message: text} <- diagnostics, do: text
-      errors = if errors == [], do: [message], else: errors
-      {:error, :compile_error, "The code of the API: " <> Enum.join(errors, "\n")}
-    end
+    with {:error, message} <- compile(code),
+         do: {:error, :compile_error, "The code of the API: " <> message}
   end
 
   defp run_tests(test_code) do
     # Prevent auto-registration with ExUnit
-    compiled_modules = test_code |> deregister_exunit() |> compile()
-    module_names = Enum.map(compiled_modules, fn {mod, _binary} -> mod end)
+    case test_code |> deregister_exunit() |> compile() do
+      {:ok, modules} -> run_modules(modules)
+      {:error, message} -> {:error, :compile_error, truncate_message(message)}
+    end
+  end
 
+  defp run_modules(module_names) do
     all_test_fns =
-      Enum.flat_map(module_names, fn mod ->
-        for {name, fun_name} <- sandbox_tests(mod), do: {mod, name, fun_name}
-      end)
+      Enum.flat_map(module_names, fn mod -> Enum.map(sandbox_tests(mod), &{mod, &1}) end)
 
     if all_test_fns == [] do
       purge_modules(module_names)
@@ -180,21 +182,36 @@ defmodule Blackboex.Testing.TestRunner do
       purge_modules(module_names)
       {:ok, results}
     end
-  rescue
-    e in CompileError ->
-      {:error, :compile_error, Exception.message(e)}
-
-    e ->
-      Logger.warning("Test runner error: #{Exception.message(e)}")
-      {:error, :compile_error, truncate_message(Exception.message(e))}
   end
 
+  # The exception only says that there are errors. What they are is in the diagnostics
   defp compile(code) do
-    case UserCode.parse(code) do
-      {:ok, ast} -> ast |> ASTHardener.harden() |> UserCode.compile()
-      {:error, message} -> raise ArgumentError, message
+    with {:ok, ast} <- UserCode.parse(code),
+         {{:error, message}, diagnostics} <- Code.with_diagnostics(fn -> compile_ast(ast) end) do
+      lines = String.split(code, "\n")
+
+      errors =
+        for %{severity: :error} = found <- diagnostics, do: found.message <> at(found, lines)
+
+      {:error, if(errors == [], do: message, else: errors |> Enum.uniq() |> Enum.join("\n"))}
+    else
+      {{:ok, modules}, _warnings} -> {:ok, modules}
+      {:error, message} -> {:error, message}
     end
   end
+
+  defp compile_ast(ast) do
+    {:ok, ast |> ASTHardener.harden() |> UserCode.compile() |> Enum.map(&elem(&1, 0))}
+  rescue
+    error -> {:error, Exception.message(error)}
+  end
+
+  defp at(%{position: {line, _column}}, lines), do: at(%{position: line}, lines)
+
+  defp at(%{position: line}, lines) when is_integer(line) and line > 0,
+    do: ", in: #{lines |> Enum.at(line - 1, "") |> String.trim()}"
+
+  defp at(_diagnostic, _lines), do: ""
 
   defp purge_modules(module_names) do
     for mod <- module_names do
@@ -216,14 +233,14 @@ defmodule Blackboex.Testing.TestRunner do
     if function_exported?(mod, :__sandbox_tests__, 0), do: mod.__sandbox_tests__(), else: []
   end
 
-  defp run_single_test({mod, name, fun_name}) do
+  defp run_single_test({mod, {name, fun_name, setups}}) do
     start_time = System.monotonic_time(:microsecond)
     HandlerRuntime.put_all(%{})
     HandlerTables.put_project(nil)
 
     {status, error} =
       try do
-        apply(mod, fun_name, [%{}])
+        apply(mod, fun_name, [Enum.reduce(setups, %{}, &set_up(mod, &1, &2))])
         {"passed", nil}
       rescue
         e in ExUnit.AssertionError ->
@@ -242,6 +259,16 @@ defmodule Blackboex.Testing.TestRunner do
       duration_ms: div(elapsed, 1000),
       error: error
     }
+  end
+
+  # What is not data for the test, such as the answer of the last insert, is not a problem
+  defp set_up(mod, fun_name, context) do
+    case apply(mod, fun_name, [context]) do
+      {:ok, %{} = more} -> Map.merge(context, more)
+      %{} = more -> Map.merge(context, more)
+      [{key, _value} | _] = more when is_atom(key) -> Enum.into(more, context)
+      _nothing -> context
+    end
   end
 
   defp format_assertion_error(%ExUnit.AssertionError{} = err) do

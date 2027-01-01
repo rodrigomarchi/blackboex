@@ -36,6 +36,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and `make ci` for dependencies with known vulnerabilities
 
 ### Added
+- Tests of an API can have `setup`, to put rows in the tables before each test
 - Ask something about an API in its chat, such as why it gives a value. The AI answers, and changes nothing
 - The code of an API can be written by hand, in the tab Code. Save compiles it, runs the tests and makes a
   version, and code that does not compile changes nothing
@@ -136,6 +137,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- When the tests of an API do not compile, the AI and the tab **Validation** get the cause and the line. Before, the AI
+  tried to correct them without knowing what was wrong
+- After you cancel the AI of an API, no file that it was writing stays in the list, and no step seems to work
 - The AI says when an API cannot do what you ask, such as reading a file of the server, and what to use in its place.
   Before, it could say that the API was ready with its code as it was
 - An edit of the AI that could not be applied is corrected, also when the tests pass

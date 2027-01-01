@@ -83,7 +83,12 @@ defmodule BlackboexWeb.Components.Editor.ChatPanel do
                   <% {:tool_group, call, result} -> %>
                     <.render_tool_step call={call} result={result} streaming_tokens="" />
                   <% {:tool_call, call} -> %>
-                    <.render_tool_step call={call} result={nil} streaming_tokens={@streaming_tokens} />
+                    <.render_tool_step
+                      call={call}
+                      result={nil}
+                      streaming_tokens={@streaming_tokens}
+                      active={@loading}
+                    />
                   <% {:tool_result, result} -> %>
                     <.render_standalone_result result={result} />
                   <% {:status, event} -> %>

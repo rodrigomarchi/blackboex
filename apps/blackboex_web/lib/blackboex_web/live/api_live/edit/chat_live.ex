@@ -400,6 +400,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
          streaming_tokens: "",
          generation_status: terminal_generation_status(refreshed_api, "failed")
        )
+       |> forget_unwritten_files()
        |> put_flash(:error, "Agent failed: #{reason}")}
     else
       {:noreply, socket}
@@ -882,10 +883,23 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   defp shown_content(assigns),
     do: assigns.editor_live_content || CodeEditing.content(assigns.drafts, assigns.selected_file)
 
+  # The files that a run was writing when it stopped do not exist
+  defp forget_unwritten_files(socket) do
+    files = Apis.list_files_with_virtual(socket.assigns.api)
+    path = socket.assigns.selected_file && socket.assigns.selected_file.path
+
+    selected =
+      Enum.find(files, &(&1.path == path)) || Enum.find(files, &(&1.path == "/src/handler.ex"))
+
+    assign(socket, files: files, selected_file: selected, editor_live_content: nil)
+  end
+
   defp assign_cancelled_chat(socket, canceled_run) do
     events = socket.assigns.agent_events
 
-    assign(socket,
+    socket
+    |> forget_unwritten_files()
+    |> assign(
       agent_events: events ++ [H.canceled(DateTime.utc_now(), length(events))],
       pipeline_status: nil,
       chat_loading: false,

@@ -70,6 +70,23 @@ defmodule Blackboex.Testing.TestRunnerTest do
       assert is_binary(message)
     end
 
+    test "the error of the compiler says the cause and the line, and is the same in each run" do
+      code = """
+      defmodule HandlerTest do
+        use ExUnit.Case
+
+        test "one" do
+          assert nothing_like_it(1)
+        end
+      end
+      """
+
+      assert {:error, :compile_error, message} = TestRunner.run(code)
+      assert message =~ "undefined function nothing_like_it/1"
+      assert message =~ "assert nothing_like_it(1)"
+      assert {:error, :compile_error, ^message} = TestRunner.run(code)
+    end
+
     test "timeout returns error" do
       timeout_code = """
       defmodule BlackboexRunnerTest.Timeout do
@@ -270,6 +287,64 @@ defmodule Blackboex.Testing.TestRunnerTest do
 
     assert {:ok, [%{status: "passed", error: nil}]} =
              TestRunner.run_files([%{path: "/test/a.ex", content: code}], files)
+  end
+
+  describe "setup" do
+    test "runs before each test, and gives it what it returns" do
+      code = """
+      defmodule HandlerTest do
+        use ExUnit.Case
+
+        setup do
+          {:ok, row} = table_insert("people", %{"name" => "Ana"})
+          %{row: row}
+        end
+
+        setup %{row: row} do
+          [id: row["id"]]
+        end
+
+        test "one", %{row: row, id: id} do
+          assert table_get("people", id) == row
+        end
+
+        describe "with more" do
+          setup do
+            table_insert("people", %{"name" => "Bia"})
+            :ok
+          end
+
+          test "two" do
+            assert length(table_find("people", %{})) == 2
+          end
+        end
+
+        test "three" do
+          assert length(table_find("people", %{})) == 1
+        end
+      end
+      """
+
+      assert {:ok, results} = TestRunner.run(code)
+
+      assert Enum.map(results, &{&1.name, &1.error}) == [
+               {"one", nil},
+               {"two", nil},
+               {"three", nil}
+             ]
+    end
+
+    test "that fails is the failure of the test" do
+      code = """
+      defmodule HandlerTest do
+        use ExUnit.Case
+        setup do: raise("no data")
+        test "one", do: assert(true)
+      end
+      """
+
+      assert {:ok, [%{status: "failed", error: "no data"}]} = TestRunner.run(code)
+    end
   end
 
   describe "tables" do

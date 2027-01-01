@@ -112,7 +112,8 @@ defmodule Blackboex.LLM.PromptFragments do
         `table_insert("customers", %{"name" => "Ana"})` and `table_update("customers", id, changes)`
         return `{:ok, row}` or `{:error, errors}`, where errors is a map of column to message (or
         `:not_found`); `table_delete("customers", id)` returns `{:ok, row}` or `{:error, :not_found}`.
-        In tests every table starts empty: insert the rows that the test needs. Use only tables that
+        In tests every table starts empty: insert the rows that the test needs, in a `setup do`
+        when all the tests of the file need them. Use only tables that
         exist, or say in the summary which one to create, with its columns.
     """
   end

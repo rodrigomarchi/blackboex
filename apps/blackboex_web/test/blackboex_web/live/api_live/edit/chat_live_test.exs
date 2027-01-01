@@ -223,6 +223,32 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
       assert Apis.get_file(api.id, "/src/streamed_helper.ex") == nil
     end
 
+    test "a run that stops leaves no file and no step that seems to work", %{
+      conn: conn,
+      api: api,
+      user: user
+    } do
+      for stop <- [
+            fn lv, _run -> render_click(lv, "cancel_pipeline") end,
+            fn lv, run -> send(lv.pid, {:agent_run_failed, %{run_id: run.id, reason: "No"}}) end
+          ] do
+        {:ok, lv, _html} = live(conn, api_editor(api, "chat"))
+        run = start_agent_run(lv, api, user)
+        send(lv.pid, {:agent_action, %{run_id: run.id, tool: "generate_code", args: %{}}})
+        send(lv.pid, {:file_started, %{run_id: run.id, path: "/src/unwritten.ex"}})
+        html = render(lv)
+        assert html =~ "unwritten.ex"
+        assert html =~ "Thinking..."
+
+        stop.(lv, run)
+        html = render(lv)
+        refute html =~ "unwritten.ex"
+        refute html =~ "Thinking..."
+        assert html =~ "stopped"
+        AgentConversations.fail_run(run, "No")
+      end
+    end
+
     test "late file events after cancel are ignored", %{
       conn: conn,
       api: api,

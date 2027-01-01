@@ -71,6 +71,15 @@ defmodule Blackboex.LLM do
     end
   end
 
+  @doc "Whether the catalog says that the model of a project reads PDF files."
+  @spec reads_pdf?(Ecto.UUID.t()) :: boolean()
+  def reads_pdf?(project_id) do
+    case Config.client_for_project(project_id) do
+      {:ok, _client, opts} -> Providers.reads_pdf?(opts[:model_spec] || opts[:model])
+      {:error, _reason} -> false
+    end
+  end
+
   defdelegate allow?(provider), to: Blackboex.LLM.CircuitBreaker
   defdelegate record_success(provider), to: Blackboex.LLM.CircuitBreaker
   defdelegate record_failure(provider), to: Blackboex.LLM.CircuitBreaker

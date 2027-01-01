@@ -82,7 +82,7 @@ defmodule Blackboex.FlowAgent.Prompts do
     documents of a collection. The answer is the output (a string, or an object with the fields) and
     state[state_key]. Never invent the id of a tool: without one, leave tools empty and say in
     the summary that the user chooses them in the Tools tab.
-    The model also reads the files of the input: images, PDF files and texts.
+    The model also reads the files of the input: images, PDF and Word files, and texts.
     To read, classify, extract, write or decide with language, use this node, not http_request.
 
   - approval: a person of the team decides on the Approvals page. title and message (strings,

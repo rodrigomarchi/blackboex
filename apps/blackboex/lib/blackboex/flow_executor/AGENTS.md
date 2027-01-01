@@ -125,8 +125,11 @@ type can have a `skip_condition`, and `CodeValidator` checks it.
 at most 50) and `tools`: `[{type: "api" | "flow" | "table" | "knowledge", id, approval, actions}]`, at most 30, of the same
 project.
 
-- It reads the files of its input and the ones that the instructions name: images and PDF files as
-  they are, texts as untrusted data. At most 10, and in a chat the newest ones first.
+- It reads the files of its input and the ones that the instructions name: images as they are, and
+  documents as text (`Knowledge.read/2`). A PDF goes as it is when `LLM.reads_pdf?/1`. The model
+  hears about a file that it cannot read. At most 10, and in a chat the newest ones first
+- In the last turn no tool runs: nobody would read what it gives, and it could change something
+- The title of an approval is `Ai.Tools.question/2`
 - Without tools it is one question. With tools, the model calls them until it has the answer.
 - With `fields`, a last call turns the answer into an object that `SchemaValidator` checks.
 - Each step is a `FlowExecutions.NodeStep`, saved when it happens. The node always continues after

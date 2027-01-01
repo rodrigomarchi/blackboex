@@ -30,6 +30,7 @@ Documents that flows, and the AI inside them, search for an answer. Facade: `Bla
 | `change(collection, attrs)`, `create(project, attrs)`, `update(collection, attrs)`, `delete(collection)` | changeset, `{:ok, _} \| {:error, changeset}` | |
 | `languages()`, `by_meaning?(collection)`, `describe(collections)` | `[text]`, `boolean`, text | |
 | `list_documents(collection_id)`, `get_document(collection, id)`, `list_pieces(document, limit)`, `kind(document)` | | With their file and page |
+| `read(type, data)` | `{:ok, [{page, text}]} \| {:error, text}` | The text of a file, without saving anything |
 | `reads?(type)` | `boolean` | Whether there is a text in a file of this type |
 | `add_file(collection, file)`, `add_page(collection, page)` | `{:ok, document} \| {:error, text}` | The same one again is read again |
 | `add_text(collection, name, text)`, `update_text(document, name, text)` | `{:ok, document} \| {:error, %{field => text}}` | |

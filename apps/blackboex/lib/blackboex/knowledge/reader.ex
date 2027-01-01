@@ -17,6 +17,8 @@ defmodule Blackboex.Knowledge.Reader do
   @max_memory 500_000_000
   @timeout_ms 120_000
 
+  @type part :: Splitter.part()
+
   @doc "Whether there is something to read in a file of this type."
   @spec reads?(String.t()) :: boolean()
   def reads?(type), do: type in ["application/pdf", @docx] or ContentType.text?(type)

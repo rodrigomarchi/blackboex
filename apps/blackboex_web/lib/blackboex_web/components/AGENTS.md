@@ -113,6 +113,7 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | What comes next, in order | `<.upcoming_list>` | `shared/upcoming_list.ex` |
 | Rows of a table of the project, with the look of each type | `<.data_grid>` | `tables/data_grid.ex` |
 | Type of a column: icon, name, operators; a value as people read it | `<.type_icon>`, `<.column_chips>`, `<.cell>` | `tables/table_format.ex` |
+| A change that the AI wants in a table, in words: which rows, the value now and the new one (`table*`, `change*`) | `<.table_change>` | `tables/table_change.ex` |
 | Conditions on columns, one in each line | `<.filter_rows>` | `tables/filter_rows.ex` |
 | Columns of a table inside its form | `<.column_editor>` | `tables/column_editor.ex` |
 | Panels beside the rows: a row, a CSV file, how to use the table | `<.row_drawer>`, `<.import_drawer>`, `<.use_drawer>` | `tables/table_drawers.ex` |
@@ -1842,6 +1843,7 @@ Module: `BlackboexWeb.Components.Shared.LocalTime`, imported everywhere. **Every
 Module: `BlackboexWeb.Components.Shared.CodeEditorField`
 
 Wrapper for the CodeMirror `phx-hook="CodeEditor"` pattern. **All CodeMirror editors MUST use this component.**
+Long lines wrap in every language but `"elixir"`.
 
 | Attr | Type | Default | Description |
 |------|------|---------|-------------|

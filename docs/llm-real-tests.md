@@ -86,15 +86,15 @@ DeepSeek charges more in its busy hours, and our record uses the normal price. I
 
 ## 5. The AI step
 
-- [ ] 5.1 A text, with the answer in the next step
-- [ ] 5.2 Fields: text, number, yes or no, and a list. The next condition reads one
-- [ ] 5.3 Tools: the API of front 2, a flow, and a table to find rows. See each turn in **History**
-- [ ] 5.4 A tool with **Ask a person first**: approve one, and refuse another with a note
-- [ ] 5.5 Tools and fields in the same step
-- [ ] 5.6 An image. Then a PDF, which DeepSeek does not read: the error must be clear
-- [ ] 5.7 **Maximum Turns** at 1, with a task that needs more
-- [ ] 5.8 Restart the server in the middle of a step with tools. It continues from the last turn that ended
-- [ ] 5.9 The templates **Support Assistant** and **Invoice Reader**
+- [x] 5.1 A text, with the answer in the next step
+- [x] 5.2 Fields: text, number, yes or no, and a list. The next condition reads one
+- [x] 5.3 Tools: the API of front 2, a flow, and a table to find rows. See each turn in **History**
+- [x] 5.4 A tool with **Ask a person first**: approve one, and refuse another with a note
+- [x] 5.5 Tools and fields in the same step
+- [x] 5.6 An image. Then a PDF, which DeepSeek does not read: it gets the text
+- [x] 5.7 **Maximum Turns** at 1, with a task that needs more
+- [x] 5.8 Restart the server in the middle of a step with tools. It continues from the last turn that ended
+- [x] 5.9 The templates **Support Assistant** and **Invoice Reader**
 
 ## 6. Chats and forms
 
@@ -180,6 +180,19 @@ One line for each case. Tokens are input / output.
 | 4.5 plan | flash | It says that the orders have no date, but wants to change totals that nobody spoke of | | 2,261 / 1,227 | $0.0010 | 5 s | 45, 46 |
 | 4.5 plan again | flash | Good. The oldest first, the rest stays, and it says which column the days need | | 2,359 / 2,166 | $0.0017 | 8 s | 47, 48 |
 | 4.5 build | flash | Good. Exactly the plan, and right values | 0 | 3,258 / 972 | $0.0008 | 4 s | |
+| 5.1 | flash | Good. One sentence, and the next step has it | | 512 / 72 | $0.0001 | 1 s | 49, 50 |
+| 5.2 | flash | Good. The four fields are right, and the condition reads one | 0 | 760 / 156 | $0.0002 | 1 s | |
+| 5.3 | flash | Good. It calls the flow, the API and the table in one turn, and the sum is right | | 3,330 / 605 | $0.0006 | 3 s | 51 |
+| 5.4 | flash | Good. It looks before it changes, waits for two decisions, reads the note of the refusal and asks again for what the note says | | 6,504 / 776 | $0.0007 | 5 s | 52 |
+| 5.5 | flash | Good. Two tools, and then four right fields | 0 | 3,413 / 803 | $0.0007 | 5 s | |
+| 5.6 image | flash | Good. It reads the receipt | | 675 / 91 | $0.0001 | 1 s | |
+| 5.6 PDF | flash | Refused (HTTP 400), and the message sent to a test that passes | | 0 | $0 | 1 s | 53, 54 |
+| 5.6 PDF again | flash | Good. It gets the text of the PDF, and every value is right | | 665 / 90 | $0.0001 | 2 s | |
+| 5.7 | flash | Good. It fails, says what to change, and the tool of the last turn does not run | | 1,357 / 81 | $0.0002 | 1 s | 55 |
+| 5.8 | flash | Good. The server died in the second turn. 85 s later the step continued, and the first tool did not run again | | 6,679 / 298 | $0.0003 | 5 s | |
+| 5.9 support | flash | The right language and tone, but it says that we have photos and opened a case | 0 | 858 / 360 | $0.0003 | 2 s | 56 |
+| 5.9 support again | flash | Good. Nothing invented | 0 | 901 / 383 | $0.0004 | 2 s | |
+| 5.9 invoice | flash | Good. The five values of the PDF are right | 0 | 1,098 / 192 | $0.0002 | 1 s | |
 
 In 2.7 a person stopped the run, so there is nothing to accept. A partial result comes when a limit or the provider stops
 it: only the automated tests saw that one so far.
@@ -236,6 +249,15 @@ it: only the automated tests saw that one so far.
 | 46 | 4.5 | An assumption of the plan changed something that was already there | The prompt of plans did not say that the rest stays | 4230dd5b |
 | 47 | 4.5 | **Approve & build** was out of the screen of a playground, with no way to get to it | The plan had a height of the window, and the panel is small | cdb0bf45 |
 | 48 | 4.5 | The conversation forgot that a plan was discarded, and the AI read the request as one that waits | Nobody saved it. The same as 9 | cdb0bf45 |
+| 49 | 5.1 | The AI of a step did not know the date, its language or the order of the rows of a table | Found in the code, before the first call: what the editors taught us | c0488c2f |
+| 50 | 5.1 | Long texts were cut in the history, where the answers of AI are read | The editor of JSON did not wrap its lines. And a text showed as JSON, with `\n` | COMMIT |
+| 51 | 5.3 | The answer had Markdown, which an email or a table shows as marks | Nobody told the model where its text goes | COMMIT |
+| 52 | 5.4 | Who approves a change in a table read JSON, such as `"operator": "eq"`, and two requests had the same title | The screen showed the arguments of the tool. Now it says which rows, the value now and the new one | COMMIT |
+| 53 | 5.6 | A PDF stopped the step in a model that does not read them | It went as it is to every model. Now the others get its text, with the reader of Knowledge | COMMIT |
+| 54 | 5.6 | A Word file was ignored, and nobody knew | A file that the model cannot read went away in silence. Now Word files go as text, and the model knows about the others | COMMIT |
+| 55 | 5.7 | In the last turn the tools ran, and nobody read what they gave | The limit was checked only before the next question. A tool can change something | COMMIT |
+| 56 | 5.9 | A kind reply said that a case was open, with photos that nobody sent | The prompt did not say that only what is known can be written | COMMIT |
+| 57 | | A file that a person took out of a form stayed on the screen for a moment | LiveView keeps it until its process ends. A test that failed one time in many showed it | COMMIT |
 
 ## Learned
 
@@ -260,3 +282,8 @@ it: only the automated tests saw that one so far.
 - **A default hides an error.** `|| 0` in the place of a field that does not exist gives a wrong number with no error.
 - **Ask for short code, and say what cannot happen.** The same report went from 130 lines to 35, and cost a third.
 - The playground cost $0.012, in 11 calls.
+- **What works in the other editors is missing in the next one.** Date, language and order were fixed before the first call.
+- **A polite text is where the model invents.** Say that it can only write what it knows, and keep a person before it goes out.
+- **A refusal with a note teaches the model.** The approval is a conversation, so the note must say what to do.
+- **What a provider does not do, we may already do.** The reader of Knowledge made PDF files work in every model.
+- The AI step cost $0.004, in 23 calls.

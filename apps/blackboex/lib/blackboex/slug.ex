@@ -29,7 +29,7 @@ defmodule Blackboex.Slug do
     |> String.normalize(:nfd)
     |> String.downcase()
     |> String.replace(~r/[^a-z0-9\s-]/, "")
-    |> String.replace(~r/\s+/, "-")
+    |> String.replace(~r/[\s-]+/, "-")
     |> String.trim("-")
   end
 

@@ -49,6 +49,21 @@ defmodule BlackboexWeb.FlowLive.HistoryTest do
     assert view |> element("[data-filter=waiting]") |> render_click() =~ "Nothing waits"
   end
 
+  test "shows a text as it is, and data as JSON", ctx do
+    show = fn output ->
+      [execution] = runs(ctx.flow, "completed", 1)
+      execution |> Ecto.Changeset.change(output: output) |> Repo.update!()
+      {:ok, view, _html} = live(ctx.conn, "#{ctx.path}?execution=#{execution.id}")
+      {view, "#exec-drawer-output-#{execution.id}"}
+    end
+
+    {view, editor} = show.("Only a text")
+    assert_has(view, "#{editor}[data-language=text][data-value='Only a text']")
+
+    {view, editor} = show.(%{"total" => 1})
+    assert_has(view, "#{editor}[data-language=json]")
+  end
+
   test "loads by page, and goes back from a run to the same place", ctx do
     runs(ctx.flow, "completed", 30)
     {:ok, view, _html} = live(ctx.conn, "#{ctx.path}?history=completed")

@@ -63,6 +63,66 @@ defmodule BlackboexWeb.ApprovalLiveTest do
     refute card =~ "Inserted at"
   end
 
+  describe "a change that the AI wants in a table" do
+    setup ctx do
+      table = table_fixture(%{project: ctx.project, name: "Customers"})
+      for name <- ~w(Ana Bia), do: row_fixture(table, %{"name" => name, "plan" => "free"})
+      %{table: table}
+    end
+
+    defp ask_change(ctx, payload) do
+      approval = ask(ctx)
+
+      [step] =
+        FlowExecutions.add_steps(approval.node_execution_id, [
+          %{
+            kind: "tool",
+            status: "pending",
+            name: "table_customers",
+            target_type: "table",
+            target_id: ctx.table.id,
+            arguments: payload
+          }
+        ])
+
+      approval |> Ecto.Changeset.change(node_step_id: step.id, payload: payload) |> Repo.update!()
+      {:ok, view, _html} = live(ctx.conn, ctx.path)
+      view |> element("[data-role=table-change]") |> render()
+    end
+
+    defp words(html),
+      do: html |> String.replace(~r/<[^>]+>/, " ") |> String.split() |> Enum.join(" ")
+
+    test "says which row, and what it has now", ctx do
+      filters = [%{"column" => "name", "operator" => "eq", "value" => "Ana"}]
+      change = %{"action" => "update", "filters" => filters, "values" => %{"plan" => "paid"}}
+      text = ctx |> ask_change(change) |> words()
+
+      assert text =~ "Change 1 row where Name is Ana"
+      assert text =~ "Plan free paid"
+      refute text =~ "{"
+    end
+
+    test "says how many rows it deletes", ctx do
+      filters = [%{"column" => "plan", "operator" => "neq", "value" => "paid"}]
+      text = ctx |> ask_change(%{"action" => "delete", "filters" => filters}) |> words()
+      assert text =~ "Delete 2 rows where Plan is not paid"
+    end
+
+    test "shows a new row, also with values that the table refuses", ctx do
+      values = %{"name" => "Caio", "age" => ["x"], "other" => 1}
+      text = ctx |> ask_change(%{"action" => "insert", "values" => values}) |> words()
+      assert text =~ "Add 1 row"
+      assert text =~ "Name Caio"
+      assert text =~ "Age [&quot;x&quot;]"
+    end
+
+    test "a change with a wrong shape still shows", ctx do
+      text = ctx |> ask_change(%{"action" => "update", "filters" => "all"}) |> words()
+      assert text =~ "Change rows"
+    end
+  end
+
   test "approves with a note, and the flow continues", ctx do
     approval = ask(ctx)
     {:ok, view, _html} = live(ctx.conn, ctx.path)

@@ -49,6 +49,9 @@ export function buildExtensions({ language, readOnly, onBlur, minimal }) {
     extensions.push(highlightActiveLine());
   }
 
+  // Code keeps its lines. Data and text have long ones that a person must read whole.
+  if (language !== "elixir") extensions.push(EditorView.lineWrapping);
+
   if (language === "elixir") {
     extensions.push(elixir());
   } else if (language === "json") {

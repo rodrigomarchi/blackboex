@@ -118,6 +118,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - OpenTelemetry tracing, Prometheus metrics, and structured JSON logging
 
 ### Changed
+- The AI step reads PDF files with every model: one that cannot read them gets their text. It also reads Word files
+- When the AI asks to change a table, the approval says how many rows, what they have now and what they will have
+- The AI step writes plain text unless you ask for a format, and does not say that something was done when nobody did it
+- In the last turn of an AI step no tool runs, because nobody would read what it gives
 - In a playground, `Api.call_flow` gives the answer of the flow, and no longer a map with it inside `"output"`
 - The docs that the AI writes for an API are short and say only what its code does, with examples of the tests that
   passed. Before, they could invent an address, limits and status codes
@@ -147,6 +151,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- Long texts in the history of a flow are no longer cut, and a text shows as a text
+- A name with a hyphen between spaces no longer gives an address with three hyphens
 - The buttons of a plan are always on the screen, also in the small panel of a playground, and the chat says when a plan was discarded
 - An error in a playground says its line and keeps what the code printed before it, and **Run** always shows the output
 - The description of an API that AI made says what it is for, and not the words of the first request, which the public page

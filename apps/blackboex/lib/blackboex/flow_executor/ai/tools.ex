@@ -138,6 +138,19 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
   def needs_approval?(%{target: %Collection{}}, _arguments), do: false
   def needs_approval?(tool, _arguments), do: tool.needs_approval
 
+  @doc "What a person reads before this call happens."
+  @spec question(tool(), map()) :: String.t()
+  def question(%{target: %DataTable{name: name}}, arguments) do
+    case arguments["action"] do
+      "insert" -> "Add a row to #{name}"
+      "update" -> "Change rows of #{name}"
+      "delete" -> "Delete rows of #{name}"
+    end
+  end
+
+  def question(%{target: %Flow{name: name}}, _arguments), do: "Run #{name}"
+  def question(%{target: %{name: name}}, _arguments), do: "Call #{name}"
+
   # ── Private ──────────────────────────────────────────────────
 
   defp find(%{"type" => "api", "id" => id}, project_id),

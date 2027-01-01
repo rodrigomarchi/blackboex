@@ -145,6 +145,10 @@ defmodule Blackboex.Knowledge do
   @spec reads?(String.t()) :: boolean()
   defdelegate reads?(type), to: Reader
 
+  @doc "The text of a file of this type, by page. The error is for people."
+  @spec read(String.t(), binary()) :: {:ok, [Reader.part()]} | {:error, String.t()}
+  defdelegate read(type, data), to: Reader
+
   @doc "Adds a file of the project. The same file again is read again."
   @spec add_file(Collection.t(), StoredFile.t()) :: {:ok, Document.t()} | {:error, String.t()}
   defdelegate add_file(collection, file), to: Documents

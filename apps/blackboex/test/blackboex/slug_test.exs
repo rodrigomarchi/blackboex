@@ -15,6 +15,10 @@ defmodule Blackboex.SlugTest do
     assert put(%{name: "  My first API! "}).changes.slug == "my-first-api"
   end
 
+  test "never has two hyphens together" do
+    assert put(%{name: "Orders - 2026 -- new"}).changes.slug == "orders-2026-new"
+  end
+
   test "has a random end when it must be unique" do
     assert put(%{name: "My API"}, unique: true).changes.slug =~ ~r/^my-api-[a-z0-9]{6}$/
   end

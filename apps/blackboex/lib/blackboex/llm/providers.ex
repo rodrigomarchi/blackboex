@@ -307,6 +307,15 @@ defmodule Blackboex.LLM.Providers do
     end
   end
 
+  @doc "Whether the catalog says that a model reads PDF files."
+  @spec reads_pdf?(String.t() | LLMDB.Model.t()) :: boolean()
+  def reads_pdf?(model) do
+    case ReqLLM.model(model) do
+      {:ok, %{modalities: %{input: input}}} when is_list(input) -> :pdf in input
+      _unknown -> false
+    end
+  end
+
   @doc """
   Extra provider options for calls that return an object.
 

@@ -18,7 +18,7 @@ After it, `state["approval"]` has the decision, the note and who decided, so the
 
 ### A tool of the AI
 
-In the AI step, mark **Ask a person first** in a tool. The AI decides what to do, and a person sees the exact values before it happens. A refusal goes back to the AI with the note.
+In the AI step, mark **Ask a person first** in a tool. The AI decides what to do, and a person sees the exact values before it happens. For a table, that is how many rows change, what they have now and what they will have. A refusal goes back to the AI with the note.
 
 ## A person without an account
 

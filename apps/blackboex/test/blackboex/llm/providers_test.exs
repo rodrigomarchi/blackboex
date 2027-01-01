@@ -279,6 +279,12 @@ defmodule Blackboex.LLM.ProvidersTest do
     assert opts[:provider_options] == [service_account_json: %{"client_email" => "a"}]
   end
 
+  test "reads_pdf?/1 is what the catalog says" do
+    assert Providers.reads_pdf?("anthropic:claude-haiku-4-5")
+    refute Providers.reads_pdf?("deepseek:deepseek-v4-flash")
+    refute Providers.reads_pdf?("openai:not-in-the-catalog")
+  end
+
   test "max_tokens/2 respects the model and leaves unknown limits to the provider" do
     assert Providers.max_tokens("openai:gpt-4o", 64_000) == 16_384
     assert Providers.max_tokens("openai:gpt-4o", 100) == 100

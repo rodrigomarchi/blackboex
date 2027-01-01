@@ -43,7 +43,7 @@ several, with other models or options.
 
 | Module | Role |
 |--------|------|
-| `Providers` | Catalog from ReqLLM: `list/0`, `get/1`, `models/1`, `model_choices/1` (with context and prices), `request_options/1`, `parse_headers/1`, `max_tokens/2`, `object_options/2` |
+| `Providers` | Catalog from ReqLLM: `list/0`, `get/1`, `models/1`, `model_choices/1` (with context and prices), `request_options/1`, `parse_headers/1`, `max_tokens/2`, `reads_pdf?/1`, `object_options/2` |
 | `ProviderOptions` | Every option that ReqLLM accepts for a provider: `list/1` describes the inputs, `cast/2` turns the typed text into values, `excluded/0` has the ones left out |
 | `Integrations` | `list/1` (no secrets), `get/2`, `get_active/1`, `configured?/1`, `create/2`, `update/2`, `activate/1`, `delete/1` |
 | `Integrations.Integration` | Schema `llm_integrations`. `credentials` is an encrypted map, `options` keeps the typed text |
@@ -88,6 +88,7 @@ LLM.create_integration(project, attrs) / update_integration(i, attrs)
 LLM.activate_integration(i) / delete_integration(i)
 LLM.test_integration(integration, user_id) # [text:, tools:, fields:], each :ok | {:error, reason}
 LLM.error_message(reason)                  # what a person reads
+LLM.reads_pdf?(project_id)                 # the catalog says that its model reads PDF files
 LLM.available?(project_id)                 # the circuit of the project provider is not open
 LLM.allow?({project_id, integration_id}) / record_success/1 / record_failure/1
 LLM.allowed_modules()                     # delegates to SecurityConfig

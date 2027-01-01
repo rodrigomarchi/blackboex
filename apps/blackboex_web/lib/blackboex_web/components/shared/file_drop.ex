@@ -59,10 +59,13 @@ defmodule BlackboexWeb.Components.Shared.FileDrop do
   @doc "Only the files that the person chose, with what is wrong about each one."
   @spec chosen_files(map()) :: Phoenix.LiveView.Rendered.t()
   def chosen_files(assigns) do
+    # LiveView keeps a file that the person took out until its process ends
+    assigns = assign(assigns, :chosen, Enum.reject(assigns.upload.entries, & &1.cancelled?))
+
     ~H"""
-    <ul :if={@upload.entries != []} class={classes(["space-y-2", @class])}>
+    <ul :if={@chosen != []} class={classes(["space-y-2", @class])}>
       <li
-        :for={entry <- @upload.entries}
+        :for={entry <- @chosen}
         class={[
           "rounded-lg border bg-card p-1.5",
           upload_errors(@upload, entry) != [] && "border-destructive"

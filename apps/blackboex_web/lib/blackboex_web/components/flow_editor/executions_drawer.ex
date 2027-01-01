@@ -348,7 +348,8 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
         </div>
         <.code_editor_field
           id={"exec-drawer-output-#{@execution.id}"}
-          value={format_json(@execution.output)}
+          value={shown(@execution.output)}
+          language={if is_binary(@execution.output), do: "text", else: "json"}
           max_height="max-h-[120px]"
           class="w-full rounded-lg"
         />
@@ -461,6 +462,10 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
     </div>
     """
   end
+
+  # A text, such as an answer of AI, is read as it is, and not as JSON with marks
+  defp shown(text) when is_binary(text), do: text
+  defp shown(data), do: format_json(data)
 
   defp asks(execution),
     do:

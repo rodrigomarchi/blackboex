@@ -9,8 +9,8 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
   Each step is saved when it happens (`FlowExecutions.NodeStep`). The node always continues
   after its last step: after a retry, a deploy, or the approval of a person.
 
-  The model also reads the files of the input, and the ones that the instructions name: images and
-  PDF files as they are, and texts as text.
+  The model also reads the files of the input, and the ones that the instructions name: images as
+  they are, and documents as text. A PDF goes as it is to a model that reads it.
 
   When the flow answers a chat, the model knows that a person reads its answer, and the person
   sees it while the model writes (`FlowExecutor.Ai.Writing`).
@@ -29,6 +29,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
   alias Blackboex.FlowExecutor.SchemaValidator
   alias Blackboex.FlowExecutor.Template
   alias Blackboex.JsonSchema
+  alias Blackboex.Knowledge
   alias Blackboex.LLM
   alias Blackboex.LLM.PromptFragments
   alias ReqLLM.Context
@@ -85,7 +86,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
     turns = Enum.count(steps, &(&1.kind == "model"))
 
     if turns >= agent.max_turns do
-      {:error, "the AI did not finish in #{agent.max_turns} turns"}
+      {:error, no_more_turns(agent)}
     else
       messages = [
         Context.user([ContentPart.text(agent.task) | agent.files]) | Enum.map(steps, &message/1)
@@ -97,10 +98,27 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
         calls = result.message.tool_calls || []
         say(agent, written(calls, result.content))
         model = %{kind: "model", text: result.content, message: result.message}
-        save(agent, [usage(model, result) | Enum.map(calls, &tool_step(agent, &1))])
+        save(agent, [usage(model, result) | tool_steps(agent, calls, turns + 1)])
         continue(agent)
       end
     end
+  end
+
+  defp tool_steps(%{max_turns: max} = agent, calls, turn) when turn < max,
+    do: Enum.map(calls, &tool_step(agent, &1))
+
+  # After the last turn nobody reads what a tool gives, and it could change something
+  defp tool_steps(agent, calls, _last_turn) do
+    for call <- calls do
+      agent
+      |> tool_step(call)
+      |> Map.merge(%{status: "failed", error: "Not used: it was the last turn."})
+    end
+  end
+
+  defp no_more_turns(%{max_turns: turns}) do
+    "The AI used its #{turns} #{if turns == 1, do: "turn", else: "turns"} and did not finish. " <>
+      "Ask for less, or raise Maximum Turns in the Advanced tab of the step"
   end
 
   defp question(agent, messages, options, corrections) do
@@ -228,7 +246,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
     approval =
       Approvals.request(agent.context, %{
         node_step_id: step.id,
-        title: tool.target.name,
+        title: Tools.question(tool, step.arguments),
         payload: step.arguments
       })
 
@@ -336,13 +354,18 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
       |> fun.()
 
     with {:error, reason} <- result,
-         do: {:error, LLM.error_message(reason) <> about_files(reason, agent.files)}
+         do: {:error, error_message(reason, Enum.reject(agent.files, &(&1.type == :text)))}
   end
 
-  defp about_files({:provider_refused, _status, _detail}, [_ | _]),
-    do: ". Check that the model of the integration can read images and PDF files"
+  # The test of the integration sends no file, so it would say nothing
+  defp error_message({:provider_refused, status, _detail}, [_ | _] = files) do
+    names = Enum.map_join(files, ", ", &(&1.filename || &1.metadata[:name]))
 
-  defp about_files(_reason, _files), do: ""
+    "The AI provider refused the request: HTTP #{status}. It is possible that the model did not " <>
+      "accept #{names}. Choose in the AI integration a model that reads images and PDF files"
+  end
+
+  defp error_message(reason, _files), do: LLM.error_message(reason)
 
   defp save(agent, steps) do
     steps = Enum.map(steps, &Map.put_new(&1, :status, "completed"))
@@ -367,7 +390,8 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
     [named, message_first(arguments.input)]
     |> Files.references()
     |> Enum.take(@max_files)
-    |> Enum.flat_map(&content(Files.get(context.project_id, &1["file_id"])))
+    |> Enum.map(&Files.get(context.project_id, &1["file_id"]))
+    |> Enum.flat_map(&content(&1, context))
   end
 
   defp message_first(%{"files" => files, "history" => history}) when is_list(history),
@@ -375,23 +399,55 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
 
   defp message_first(input), do: input
 
-  defp content(nil), do: []
+  defp content(nil, _context), do: []
 
-  defp content(file) do
-    kind = ContentType.kind(file.content_type)
-
-    case {kind, ContentType.text?(file.content_type), Files.read(file)} do
-      {_kind, _text?, {:error, _gone}} -> []
-      {"image", _text?, {:ok, data}} -> [ContentPart.image(data, file.content_type)]
-      {"pdf", _text?, {:ok, data}} -> [ContentPart.file(data, file.name, file.content_type)]
-      {_kind, true, {:ok, data}} -> [ContentPart.text(text_file(file, data))]
-      _the_model_cannot_read_it -> []
+  defp content(file, context) do
+    case Files.read(file) do
+      {:ok, data} -> [part(ContentType.kind(file.content_type), file, data, context)]
+      {:error, _gone} -> []
     end
   end
 
-  defp text_file(file, data) do
-    text = data |> String.replace_invalid() |> String.slice(0, @max_text)
-    PromptFragments.untrusted_data_wrapper(text, "file #{file.name}")
+  defp part("image", file, data, _context),
+    do: ContentPart.image(data, file.content_type, %{name: file.name})
+
+  defp part("pdf", file, data, context) do
+    as_it_is = ContentPart.file(data, file.name, file.content_type)
+
+    # A page that was scanned has no text, and only the model can see it
+    with false <- LLM.reads_pdf?(context.project_id),
+         {:ok, text} <- text_of(file, data) do
+      text_file(file, text)
+    else
+      _the_model_reads_it -> as_it_is
+    end
+  end
+
+  defp part(_kind, file, data, _context) do
+    case text_of(file, data) do
+      {:ok, text} ->
+        text_file(file, text)
+
+      {:error, _reason} ->
+        ContentPart.text("#{file.name} (#{file.content_type}) is not a file that you can read.")
+    end
+  end
+
+  # A text goes with all its spaces, which can mean something
+  defp text_of(file, data) do
+    if ContentType.text?(file.content_type) do
+      {:ok, String.replace_invalid(data)}
+    else
+      with {:ok, pages} <- Knowledge.read(file.content_type, data),
+           do: {:ok, Enum.map_join(pages, "\n\n", &elem(&1, 1))}
+    end
+  end
+
+  defp text_file(file, text) do
+    text
+    |> String.slice(0, @max_text)
+    |> PromptFragments.untrusted_data_wrapper("file #{file.name}")
+    |> ContentPart.text()
   end
 
   # ── Prompt ───────────────────────────────────────────────────
@@ -408,6 +464,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
     invent one: the person sees the name of the document in its place.
     Do not talk about tools, ids or how the automation works. When a tool does not work, try
     another way, or say what you could not do.
+    #{only_what_is_known()}
 
     #{PromptFragments.instruction_hierarchy()}
     """
@@ -417,11 +474,22 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
     """
     You are one step of an automation. No person reads your answer or can reply: the next step
     of the automation uses it. Do the task and answer only with the result, with no
-    introduction and no questions. When a tool does not work, try another way. If the task
+    introduction and no questions. Write plain text, with no Markdown, unless the task asks for
+    another format: an email or a table shows the marks as they are. When a tool does not work, try another way. If the task
     cannot be done, say what is missing.
+    #{only_what_is_known()}
 
     #{PromptFragments.instruction_hierarchy()}
     """
+  end
+
+  # A polite reply is where a model invents the most: a case that was opened, a team that looks at it
+  defp only_what_is_known do
+    """
+    Say only what comes from the task, the input, the files and the tools. Never write that
+    something was done, checked, received or sent, or that it will be, when nothing here says it.
+    """
+    |> String.trim()
   end
 
   defp task(instructions, arguments, context) do

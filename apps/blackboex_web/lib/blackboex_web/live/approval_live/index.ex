@@ -12,6 +12,7 @@ defmodule BlackboexWeb.ApprovalLive.Index do
   import BlackboexWeb.Components.Shared.IconBadge
   import BlackboexWeb.Components.Shared.Markdown
   import BlackboexWeb.Components.Shared.Panel
+  import BlackboexWeb.Components.Tables.TableChange
   import BlackboexWeb.Components.TimeFormat
   import BlackboexWeb.Components.UI.InlineTextarea
   import BlackboexWeb.Components.UI.SectionHeading
@@ -93,6 +94,7 @@ defmodule BlackboexWeb.ApprovalLive.Index do
         <.pending_approval
           :for={approval <- @pending}
           approval={approval}
+          table={@tables[approval.id]}
           base={@base}
           now={@now}
           note={@notes[approval.id]}
@@ -117,6 +119,7 @@ defmodule BlackboexWeb.ApprovalLive.Index do
   end
 
   attr :approval, :map, required: true
+  attr :table, :map, default: nil, doc: "the one that the AI wants to change"
   attr :base, :string, required: true
   attr :now, :any, required: true
   attr :note, :string, default: nil
@@ -161,7 +164,8 @@ defmodule BlackboexWeb.ApprovalLive.Index do
           class="chat-markdown text-sm leading-relaxed"
           breaks
         />
-        <.data_view data={Tables.written(@approval.payload)} />
+        <.table_change :if={@table} table={@table} change={@approval.payload} />
+        <.data_view :if={!@table} data={Tables.written(@approval.payload)} />
         <div :if={@approval.token} class="space-y-1.5 pt-1" data-role="approval-link">
           <.copy_link url={Approvals.page_url(@approval)} />
           <.hint icon="hero-user-mini">
@@ -239,18 +243,25 @@ defmodule BlackboexWeb.ApprovalLive.Index do
   defp load(socket) do
     %{current_scope: %{project: project}, timezone: timezone} = socket.assigns
     closed = Approvals.list_closed(project.id)
+    pending = Approvals.list_pending(project.id)
     now = DateTime.utc_now()
 
     [local_now | locals] =
       FlowSchedules.to_local([now | Enum.map(closed, & &1.decided_at)], timezone)
 
     assign(socket,
-      pending: Approvals.list_pending(project.id),
+      pending: pending,
+      tables: Map.new(pending, &{&1.id, table(&1, project)}),
       closed: Enum.zip(closed, locals),
       now: now,
       today: NaiveDateTime.to_date(local_now)
     )
   end
+
+  defp table(%{node_step: %{target_type: "table", target_id: id}}, project),
+    do: Tables.get(project.id, id)
+
+  defp table(_approval, _project), do: nil
 
   defp execution_path(base, %{flow_execution: execution}),
     do: "#{base}/flows/#{execution.flow_id}/edit?execution=#{execution.id}"
@@ -268,6 +279,14 @@ defmodule BlackboexWeb.ApprovalLive.Index do
       icon: "hero-arrow-path-rounded-square",
       color: "accent-violet",
       about: "The AI of this flow wants to run this flow with:"
+    }
+  end
+
+  defp look(%{node_step: %{target_type: "table"}}) do
+    %{
+      icon: "hero-table-cells",
+      color: "accent-teal",
+      about: "The AI of this flow wants to change this table:"
     }
   end
 

@@ -26,17 +26,17 @@ For each tool that can change something you can mark **Ask a person first**. The
 
 ## Choose the answer
 
-**Format of the answer** can be a text, or fields with names and types. With fields, the next steps read them like any other data: a priority for a condition, an amount for a table.
+**Format of the answer** can be a text, or fields with names and types. The text has no formatting marks, so it fits in an email or in a table: ask for Markdown in the instructions when a form shows it. With fields, the next steps read them like any other data: a priority for a condition, an amount for a table.
 
 ## Let it read files
 
-The step reads the [files]({{page:files}}) of its input, and the ones that the instructions name, such as `{{state.contract}}`: images, PDF files and texts, at most 10. In a chat it also reads the ones of the messages before.
+The step reads the [files]({{page:files}}) of its input, and the ones that the instructions name, such as `{{state.contract}}`: images, PDF and Word files, and texts, at most 10. In a chat it also reads the ones of the messages before.
 
-Open [Invoice Reader]({{flow:invoice_reader}}) to try it with the invoice that is in [Files]({{screen:/files}}). The model has to be able to read images and PDF files, and most of the new ones can.
+Open [Invoice Reader]({{flow:invoice_reader}}) to try it with the invoice that is in [Files]({{screen:/files}}). A model that does not read PDF files gets the text of them, without the pictures. For an image, or a page that was scanned, choose a model that reads images.
 
 ## Limits and cost
 
-**Maximum Turns** is how many times the AI can think and call tools before it stops. Each turn is a call to your provider, with your key. A flow can also have a [limit of dollars for each month]({{page:ai_spending}}).
+**Maximum Turns** is how many times the AI can think and call tools before it stops. Each turn is a call to your provider, with your key. A task with one tool needs two: one to use it, and one to answer. A flow can also have a [limit of dollars for each month]({{page:ai_spending}}).
 
 In **History**, open the step to see each turn: what it asked, which tool it used, and what came back. When the server restarts, the step continues after the last turn that ended.
 

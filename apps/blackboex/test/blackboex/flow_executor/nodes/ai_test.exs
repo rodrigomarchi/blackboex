@@ -95,6 +95,8 @@ defmodule Blackboex.FlowExecutor.Nodes.AiTest do
           assert prompt =~ "UNTRUSTED input of this step"
           assert prompt =~ "Today is #{Date.utc_today()}"
           assert prompt =~ "language of the instructions"
+          assert options[:system] =~ "no Markdown"
+          assert options[:system] =~ "Never write that"
           assert options[:tools] == []
 
           {:ok,
@@ -269,7 +271,15 @@ defmodule Blackboex.FlowExecutor.Nodes.AiTest do
       again = call([{name(ctx.api), %{"sku" => "a"}}])
       model([again, again])
       data = %{"tools" => [tool(ctx.api)], "max_turns" => 2}
-      assert {:error, %{error: "the AI did not finish in 2 turns"}} = run(ctx, data)
+      assert {:error, %{error: error, execution_id: id}} = run(ctx, data)
+      assert error =~ "used its 2 turns"
+      assert error =~ "Maximum Turns"
+
+      # Nobody would read the answer of the last call, so it does not run
+      assert [_model, %{status: "completed"}, _last, %{status: "failed", error: "Not used" <> _}] =
+               steps(id)
+
+      assert Apis.Analytics.invocations_count(ctx.api.id) == 1
     end
 
     test "with fields, the work comes first and the fields later", ctx do
@@ -375,7 +385,11 @@ defmodule Blackboex.FlowExecutor.Nodes.AiTest do
 
       tool = Map.put(allow(table, ~w(find insert)), "approval", true)
       assert {:ok, %{halted: true, execution_id: id}} = run(ctx, %{"tools" => [tool]})
-      assert [%{payload: %{"action" => "insert"}}] = Approvals.list_pending(table.project_id)
+
+      assert [%{payload: %{"action" => "insert"}} = ask] =
+               Approvals.list_pending(table.project_id)
+
+      assert ask.title == "Add a row to #{table.name}"
       assert Enum.map(steps(id), & &1.status) == ~w(completed completed pending)
       assert Tables.count_rows(table) == {:ok, 1}
     end
@@ -426,7 +440,7 @@ defmodule Blackboex.FlowExecutor.Nodes.AiTest do
 
       assert {:ok, %{halted: true, execution_id: id}} = run(ctx, %{"tools" => [ctx.guarded]})
       assert [first, second] = Approvals.list_pending(ctx.api.project_id)
-      assert first.title == "Price of product"
+      assert first.title == "Call Price of product"
       assert first.payload == %{"sku" => "a"}
       assert first.node_step.name == name
       assert Apis.Analytics.invocations_count(ctx.api.id) == 0
@@ -517,7 +531,8 @@ defmodule Blackboex.FlowExecutor.Nodes.AiTest do
 
       model([
         fn [message], _options ->
-          assert [%{type: :text}, image, document, text] = message.content
+          assert [%{type: :text}, image, document, text, archive] = message.content
+          assert archive.text =~ "d.zip (application/zip) is not a file that you can read"
           assert %{type: :image, media_type: "image/png"} = image
           assert image.data == png()
           assert %{type: :file, filename: "b.pdf", media_type: "application/pdf"} = document
@@ -544,13 +559,41 @@ defmodule Blackboex.FlowExecutor.Nodes.AiTest do
       assert {:ok, _result} = run(ctx, %{}, %{"file" => file})
     end
 
+    test "a PDF goes as it is only to a model that reads it. The others get its text", ctx do
+      project = Repo.get!(Project, ctx.api.project_id)
+      content = File.read!(Application.app_dir(:blackboex, "priv/samples/files/invoice.pdf"))
+      upload = %{project: project, name: "invoice.pdf", content: content}
+      input = %{"file" => Files.reference(file_fixture(upload))}
+
+      model([
+        fn [message], _options ->
+          assert [%{type: :text}, %{type: :text, text: text}] = message.content
+          assert text =~ "UNTRUSTED file invoice.pdf"
+          assert text =~ "GBP 594.60"
+          {:ok, %{content: "ok", usage: %{}}}
+        end,
+        fn [message], _options ->
+          assert [%{type: :text}, %{type: :file, data: ^content}] = message.content
+          {:ok, %{content: "ok", usage: %{}}}
+        end
+      ])
+
+      llm_integration_fixture(%{project: project, provider: "deepseek", model: "deepseek-chat"})
+      assert {:ok, _result} = run(ctx, %{}, input)
+
+      claude = llm_integration_fixture(%{project: project, model: "claude-haiku-4-5"})
+      {:ok, _active} = Blackboex.LLM.activate_integration(claude)
+      assert {:ok, _result} = run(ctx, %{}, input)
+    end
+
     test "says what to check when the model refuses them", ctx do
       project = Repo.get!(Project, ctx.api.project_id)
       file = Files.reference(file_fixture(%{project: project, name: "a.png", content: png()}))
       model([fn _messages, _options -> {:error, %{status: 400}} end])
 
       assert {:error, %{error: error}} = run(ctx, %{}, %{"file" => file})
-      assert inspect(error) =~ "can read images and PDF files"
+      assert inspect(error) =~ "did not accept a.png"
+      assert inspect(error) =~ "reads images"
     end
   end
 end

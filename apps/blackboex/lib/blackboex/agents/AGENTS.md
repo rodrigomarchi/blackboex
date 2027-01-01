@@ -90,7 +90,7 @@ agent:subject:#{subject_type}:#{subject_id}  # the only topic: everything about 
 
 {:agent_run_started,   %{run_id, subject_type, subject_id, run_type}}
 {:agent_delta,         %{run_id, kind, delta}}
-{:agent_stream_reset,  %{run_id}}              # the answer starts again: clear the text
+{:agent_stream_reset,  %{run_id, doing}}       # another step starts: clear the text. `doing` names it, or is nil
 {:agent_run_completed, %{run_id, result}}
 {:agent_run_failed,    %{run_id, reason}}      # run_id is nil when no run was created
 ```

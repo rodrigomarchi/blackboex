@@ -7,7 +7,8 @@ defmodule Blackboex.FlowExecutor.Rehearsal do
 
   - `fix`: the answers are the ones of the execution that failed. Without one, because the step did
     not run or because the fix changed it, the test stops there. A person can allow that call, and
-    the test continues.
+    the test continues. The proof of a flow that the AI wrote (`Blackboex.FlowAgent.Proof`) is one
+    too, with the answers of an example.
   - `case`: a test of quality. The AI really works, because it is what the test is about, but its
     tools give the answers of the case, under `step:tool`. Without an answer the test fails.
 
@@ -44,10 +45,7 @@ defmodule Blackboex.FlowExecutor.Rehearsal do
       node.type == :delay ->
         {:ok, %{output: arguments.input, state: arguments.state}}
 
-      not Nodes.external?(node) or node.id in rehearsal.allowed ->
-        :run
-
-      node.type == :ai and kind == :case ->
+      runs?(node, rehearsal) ->
         :run
 
       is_map_key(rehearsal.answers, node.id) ->
@@ -62,6 +60,14 @@ defmodule Blackboex.FlowExecutor.Rehearsal do
   end
 
   def answer(_node, _arguments, _context), do: :run
+
+  # What is read from the project is real, unless the test says what is there
+  defp runs?(%{type: type, id: id}, rehearsal)
+       when type in [:table, :knowledge] and is_map_key(rehearsal.answers, id),
+       do: false
+
+  defp runs?(%{type: :ai}, %{kind: :case}), do: true
+  defp runs?(node, rehearsal), do: not Nodes.external?(node) or node.id in rehearsal.allowed
 
   @doc "The answer for the call of a tool. `:run` when it must really run."
   @spec tool_answer(Tools.tool(), map(), Node.context()) ::

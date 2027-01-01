@@ -107,6 +107,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - OpenTelemetry tracing, Prometheus metrics, and structured JSON logging
 
 ### Changed
+- The AI that builds a flow runs it with examples of the request before you see it, and corrects what is wrong.
+  It says what it decided when the request did not. Nothing outside is called
 - The AI that builds an API first writes examples from the request, and the code must pass them. Before, it wrote the
   tests after the code, and they agreed with its mistakes. The chat also says what the request left open
 - A new API needs a key. Turn off "Require API key" to let anyone call it

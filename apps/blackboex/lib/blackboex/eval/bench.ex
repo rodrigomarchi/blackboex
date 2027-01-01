@@ -106,12 +106,18 @@ defmodule Blackboex.Eval.Bench do
 
   # ── What a person does in the editor ─────────────────────────
 
-  defp build(%Job{kind: :flow} = job, _flow, opts) do
+  defp build(%Job{kind: :flow} = job, flow, opts) do
     type = if job.before, do: :edit, else: :generate
 
-    case DefinitionPipeline.run(type, job.request, job.before, opts) do
-      {:ok, %{kind: :edit, definition: definition}} -> {Check.run(definition) == :ok, definition}
-      other -> {false, other}
+    case DefinitionPipeline.run(type, job.request, job.before, [flow: flow] ++ opts) do
+      {:ok, %{partial: true} = result} ->
+        {false, %{stopped: result.summary, flow: result.definition}}
+
+      {:ok, %{kind: :edit, definition: definition}} ->
+        {Check.run(definition) == :ok, definition}
+
+      other ->
+        {false, other}
     end
   end
 

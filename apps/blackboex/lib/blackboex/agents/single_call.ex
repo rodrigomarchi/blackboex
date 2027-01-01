@@ -50,8 +50,11 @@ defmodule Blackboex.Agents.SingleCall do
   @type check ::
           (String.t() -> {:ok, map()} | {:error, String.t()} | {:error, String.t(), map()})
 
-  @doc "Calls the model. `operation` identifies the agent in the usage records."
-  @spec run(String.t(), String.t(), String.t(), opts(), check()) ::
+  @doc """
+  Calls the model with a text, or with a conversation to continue. `operation` identifies the agent in
+  the usage records.
+  """
+  @spec run(String.t(), String.t(), String.t() | [ReqLLM.Message.t()], opts(), check()) ::
           {:ok, map()} | {:error, String.t()}
   def run(operation, system, prompt, opts, check) do
     llm_opts =

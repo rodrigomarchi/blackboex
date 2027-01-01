@@ -291,6 +291,27 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
       assert html =~ "<strong>validates</strong>"
     end
 
+    test "the chat says what the agent does while it checks the flow", %{conn: conn, user: user} do
+      %{flow: flow} = do_setup_flow(user)
+      {:ok, view, _html} = live(conn, flow_editor(flow))
+      run_id = Ecto.UUID.generate()
+      send(view.pid, {:agent_run_started, %{run_id: run_id, run_type: :generate}})
+      send(view.pid, {:agent_delta, %{kind: :definition, delta: "the flow", run_id: run_id}})
+
+      send(
+        view.pid,
+        {:agent_stream_reset, %{run_id: run_id, doing: "Running the flow with the examples..."}}
+      )
+
+      html = render(view)
+      assert html =~ "Running the flow with the examples..."
+      refute html =~ "the flow</"
+
+      # The next run starts from the beginning
+      send(view.pid, {:agent_run_started, %{run_id: Ecto.UUID.generate(), run_type: :edit}})
+      assert render(view) =~ "Agent thinking..."
+    end
+
     test "{:agent_delta, kind: :definition} appends to the stream view",
          %{conn: conn, user: user} do
       %{flow: flow} = do_setup_flow(user)

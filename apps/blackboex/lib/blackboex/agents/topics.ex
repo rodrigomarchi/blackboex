@@ -9,7 +9,7 @@ defmodule Blackboex.Agents.Topics do
 
       {:agent_run_started,   %{run_id, subject_type, subject_id, run_type}}
       {:agent_delta,         %{run_id, kind, delta}}    # kind: :content | :code | :definition | :explain
-      {:agent_stream_reset,  %{run_id}}                 # the answer starts again
+      {:agent_stream_reset,  %{run_id, doing}}          # another step starts; `doing` names it, or is nil
       {:agent_run_completed, %{run_id, result}}
       {:agent_run_failed,    %{run_id, reason}}         # run_id is nil when no run was created
 

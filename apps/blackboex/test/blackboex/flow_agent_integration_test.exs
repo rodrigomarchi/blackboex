@@ -147,8 +147,12 @@ defmodule Blackboex.FlowAgentIntegrationTest do
       test_pid = self()
       canned = "~~~json\n#{Jason.encode!(linear_definition())}\n~~~\n\nSummary: initial draft"
 
-      stub(Blackboex.LLM.ClientMock, :stream_text, fn _prompt, _opts ->
-        send(test_pid, {:llm_reached, self()})
+      stub(Blackboex.LLM.ClientMock, :stream_text, fn _prompt, opts ->
+        answer = flow_or_examples(opts, canned)
+
+        if answer == canned,
+          do: send(test_pid, {:llm_reached, self()}),
+          else: send(self(), :release)
 
         receive do
           :release -> :ok
@@ -156,7 +160,7 @@ defmodule Blackboex.FlowAgentIntegrationTest do
           5_000 -> :ok
         end
 
-        {:ok, stream_response_fixture(canned, @usage)}
+        {:ok, stream_response_fixture(answer, @usage)}
       end)
 
       Topics.subscribe(:flow, flow.id)
@@ -196,14 +200,18 @@ defmodule Blackboex.FlowAgentIntegrationTest do
       assert completed.status == :completed
       assert completed.output["definition"]["version"] == "1.0"
       assert completed.run_summary =~ "initial draft"
-      assert completed.cost_micros == 40_000
+      assert completed.run_summary =~ "It ran with 1 example"
+      assert completed.cost_micros == 80_000
 
       types = run_id |> AgentConversations.list_events() |> Enum.map(& &1.event_type)
       assert :user_message in types
       assert :completed in types
 
-      assert Repo.get_by!(Usage, operation: "flow_agent", project_id: flow.project_id).cost_micros ==
-               40_000
+      # The flow, and the examples
+      assert [40_000, 40_000] ==
+               Repo.all(
+                 from u in Usage, where: u.project_id == ^flow.project_id, select: u.cost_micros
+               )
     end
   end
 

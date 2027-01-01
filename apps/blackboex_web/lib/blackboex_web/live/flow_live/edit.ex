@@ -124,6 +124,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
            current_run_id: active_run_id,
            current_stream: nil,
            current_stream_mode: nil,
+           chat_doing: nil,
            pending_proposal: pending_proposal,
            plan_first: false,
            pending_plan: nil,
@@ -1128,14 +1129,15 @@ defmodule BlackboexWeb.FlowLive.Edit do
        current_run_id: run_id,
        current_stream: "",
        current_stream_mode: nil,
+       chat_doing: nil,
        chat_open: true
      )}
   end
 
   @impl true
-  def handle_info({:agent_stream_reset, %{run_id: run_id}}, socket) do
+  def handle_info({:agent_stream_reset, %{run_id: run_id, doing: doing}}, socket) do
     if AgentChat.current_run?(socket, run_id),
-      do: {:noreply, assign(socket, current_stream: "")},
+      do: {:noreply, assign(socket, current_stream: "", chat_doing: doing)},
       else: {:noreply, socket}
   end
 
@@ -1544,6 +1546,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
           loading={@chat_loading}
           current_stream={@current_stream}
           current_stream_mode={@current_stream_mode}
+          doing={@chat_doing}
           cancelable={not is_nil(@current_run_id)}
           plan={@pending_plan}
           plan_first={@plan_first}

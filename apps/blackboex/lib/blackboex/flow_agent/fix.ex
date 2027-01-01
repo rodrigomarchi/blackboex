@@ -72,12 +72,20 @@ defmodule Blackboex.FlowAgent.Fix do
     Input of the flow: #{json(failed.input, 4_000)}
 
     Steps, in the order they ran:
-    #{failed.node_executions |> Enum.sort_by(& &1.inserted_at, DateTime) |> Enum.map_join("\n", &step(&1, failed.definition))}
+    #{steps(failed)}
 
     Find the cause. It can be in a step before the one that failed. Change only what fixes it.
     If the flow is right and the problem is outside it (a service that is down, a missing
     credential, an input that nobody should send), do not change the flow: explain what to do.
     """
+  end
+
+  @doc "What each step of an execution did, in the order they ran, for the model."
+  @spec steps(FlowExecution.t()) :: String.t()
+  def steps(%FlowExecution{node_executions: nodes, definition: definition}) do
+    nodes
+    |> Enum.sort_by(& &1.inserted_at, DateTime)
+    |> Enum.map_join("\n", &step(&1, definition))
   end
 
   @doc "Tests a definition as the fix of an execution, and returns the test."

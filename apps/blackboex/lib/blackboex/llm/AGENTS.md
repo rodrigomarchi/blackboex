@@ -133,7 +133,7 @@ SecurityConfig.blocked_functions() :: %{String.t() => [atom()]}   # inside allow
 | `CircuitBreaker` | GenServer. Health per integration: closed/open/half_open |
 | `Failure` | Why a call did not work. See *Failures* |
 | `PromptSanitizer` | `sanitize/2` for text that the model only reads: cuts it and puts a zero-width space before its fences. `block/3` for what the model must give back: whole and exact, in a fence longer than the ones inside. `check_size/1` refuses more than 200,000 characters before any call. `restore/1` takes the zero-width space out of an answer |
-| `Block` | `extract/2` and `code/1`: the fenced block of an answer, also when it has fences inside. Code ends where it parses |
+| `Block` | `extract/2`, `code/1` and `json/1`: the fenced block of an answer, also when it has fences inside. Code ends where it parses |
 | `Integrations.Trial` | The button **Test**: a text, a tool and an answer with fields |
 | `PromptFragments.instruction_hierarchy/0` + `untrusted_data_wrapper/2` | Prompt-injection boundary. `instruction_hierarchy/0` is a stable system-prompt stanza (system policy > task > tool obs > embedded data); `untrusted_data_wrapper/2` wraps an already-sanitized span in `⟦UNTRUSTED …⟧ … ⟦END UNTRUSTED⟧` markers and strips forged markers. Layer ON TOP of `PromptSanitizer`, not instead of it. |
 | `PromptFragments` | Canonical source for shared prompt text fragments (handler rules, modules, syntax, schemas) |

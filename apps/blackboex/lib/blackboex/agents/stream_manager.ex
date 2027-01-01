@@ -45,11 +45,16 @@ defmodule Blackboex.Agents.StreamManager do
     :ok
   end
 
-  @doc "Forgets what was streamed: the model will answer again from the start."
-  @spec reset(Ecto.UUID.t()) :: :ok
-  def reset(run_id) do
+  @doc "Forgets what was streamed, because another step starts. `doing` says which one, for the person."
+  @spec reset(Ecto.UUID.t(), String.t() | nil) :: :ok
+  def reset(run_id, doing \\ nil) do
     Process.put(@state_key, init_state(Process.get(@adapter_key)))
-    Topics.broadcast(Process.get(@run_key), {:agent_stream_reset, %{run_id: run_id}})
+
+    Topics.broadcast(
+      Process.get(@run_key),
+      {:agent_stream_reset, %{run_id: run_id, doing: doing}}
+    )
+
     :ok
   end
 

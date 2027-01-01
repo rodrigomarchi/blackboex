@@ -120,6 +120,17 @@ defmodule Blackboex.LlmFixtures do
     }
   end
 
+  @doc """
+  What the AI answers when it builds a flow: `flow` is the answer with the flow, and the other call
+  gets one example, where that flow gives something for `input`. It takes the options of the call.
+  """
+  @spec flow_or_examples(keyword(), String.t(), map()) :: String.t()
+  def flow_or_examples(call_options, flow, input \\ %{}) do
+    if call_options[:system] =~ "You write examples",
+      do: Jason.encode!(%{examples: [%{name: "one", input: input, expected: "*"}]}),
+      else: flow
+  end
+
   @doc "The answer of a provider that streams `text` in one piece."
   @spec stream_response_fixture(String.t() | [String.t()], map()) :: StreamResponse.t()
   def stream_response_fixture(text, usage) do

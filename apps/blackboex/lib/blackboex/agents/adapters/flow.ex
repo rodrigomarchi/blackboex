@@ -73,12 +73,8 @@ defmodule Blackboex.Agents.Adapters.Flow do
 
   @impl true
   def run_pipeline(run, token_sink, opts) do
-    definition_before =
-      case load_subject(run) do
-        %Flow{definition: definition} -> definition || %{}
-        nil -> %{}
-      end
-
+    flow = load_subject(run)
+    definition_before = (flow && flow.definition) || %{}
     failed = Fix.failed_execution(run)
 
     DefinitionPipeline.run(run.run_type, message(opts[:request], failed), definition_before,
@@ -88,7 +84,10 @@ defmodule Blackboex.Agents.Adapters.Flow do
       on_usage: opts[:on_usage],
       project_id: run.project_id,
       organization_id: run.organization_id,
-      user_id: run.user_id
+      user_id: run.user_id,
+      on_partial: opts[:on_partial],
+      # A fix is tried with the input that failed
+      flow: if(failed, do: nil, else: flow)
     )
     |> normalize_result()
     |> test_fix(failed)

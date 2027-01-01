@@ -40,7 +40,7 @@ defmodule Blackboex.Agent.Examples do
   @doc "The examples and the assumptions of an answer. The problem is a sentence for the model."
   @spec read(String.t(), String.t() | nil) :: {:ok, understood()} | {:error, String.t()}
   def read(answer, template_type) do
-    with {:ok, %{"examples" => [_ | _] = list} = data} <- json(answer),
+    with {:ok, %{"examples" => [_ | _] = list} = data} <- Block.json(answer),
          {:ok, examples} <- all(list, &example(&1, calls(template_type))),
          :ok <- own_names(examples) do
       {:ok, %{assumptions: texts(data["assumptions"]), examples: examples}}
@@ -48,17 +48,6 @@ defmodule Blackboex.Agent.Examples do
       {:ok, _other} -> {:error, ~s(The answer needs "examples", a list with at least one.)}
       {:error, problem} -> {:error, problem}
     end
-  end
-
-  defp json(answer) do
-    json =
-      case Block.extract(answer, open: [{"`", ["json", ""]}]) do
-        {:ok, json} -> json
-        {:error, _no_block} -> answer
-      end
-
-    with {:error, error} <- Jason.decode(json),
-         do: {:error, "This is not valid JSON: #{Exception.message(error)}"}
   end
 
   defp all(list, read) do
@@ -219,7 +208,7 @@ defmodule Blackboex.Agent.Examples do
   """
   @spec decide(String.t(), [t()]) :: {:ok, [t()], [String.t()]} | {:error, String.t()}
   def decide(answer, examples) do
-    with {:ok, %{"verdicts" => [_ | _] = verdicts}} <- json(answer),
+    with {:ok, %{"verdicts" => [_ | _] = verdicts}} <- Block.json(answer),
          {:ok, verdicts} <- all(verdicts, &verdict(&1, examples)) do
       {examples, notes} = Enum.reduce(verdicts, {examples, []}, &apply_verdict/2)
       {:ok, examples, Enum.reverse(notes)}

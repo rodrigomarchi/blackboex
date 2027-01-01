@@ -35,6 +35,19 @@ defmodule Blackboex.LLM.Block do
     end
   end
 
+  @doc "The JSON of an answer, in a block or not. The problem is a sentence for the model."
+  @spec json(String.t()) :: {:ok, term()} | {:error, String.t()}
+  def json(answer) do
+    json =
+      case extract(answer, open: [{"`", ["json", ""]}]) do
+        {:ok, json} -> json
+        {:error, _no_block} -> answer
+      end
+
+    with {:error, error} <- Jason.decode(json),
+         do: {:error, "This is not valid JSON: #{Exception.message(error)}"}
+  end
+
   @doc "The code of an answer. It ends where it parses, or at the first fence when nothing does."
   @spec code(String.t()) :: {:ok, String.t()} | {:error, :no_block | :open_block}
   def code(answer) do

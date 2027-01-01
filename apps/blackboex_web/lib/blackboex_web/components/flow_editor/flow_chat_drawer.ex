@@ -17,6 +17,7 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowChatDrawer do
   attr :loading, :boolean, default: false
   attr :current_stream, :string, default: nil
   attr :current_stream_mode, :atom, default: nil
+  attr :doing, :string, default: nil
   attr :cancelable, :boolean, default: false
   attr :plan, :any, default: nil
   attr :plan_first, :boolean, default: false
@@ -39,6 +40,7 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowChatDrawer do
         loading={@loading}
         current_stream={@current_stream}
         current_stream_mode={@current_stream_mode}
+        doing={@doing}
         cancelable={@cancelable}
         plan={@plan}
         plan_first={@plan_first}

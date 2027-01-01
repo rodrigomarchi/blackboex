@@ -1,8 +1,8 @@
 # How the AI builds code: the new harness
 
 Design for flows, APIs and playgrounds, written on 2027-01-01 during the
-[tests with a real provider](llm-real-tests.md). **Status: step 1 is done, and its numbers
-changed the plan. See [The numbers of today](#the-numbers-of-today).**
+[tests with a real provider](llm-real-tests.md). **Status: APIs and flows are done, each one with less than
+what this page first planned. See [What we built](#what-we-built).**
 
 ## Why
 
@@ -166,15 +166,33 @@ So we do not build the whole cycle for everything. Each kind gets only what its 
 | Flow | One call as today, then **Understand** and **Prove**: run the examples, and give the model what came |
 | Playground | One call as today. Run it when it calls nothing outside |
 
+## What we built
+
+**API** (`Blackboex.Agent.CodePipeline`): understand, build, prove, and the docs at the end. No tools: the model writes files and
+changes as text, and the checks run by themselves after each answer. That needs fewer calls, and code is never inside JSON.
+Another call decides about an example that the writer disputes. Real calls, one each:
+
+| Request | Before | Now |
+|---|---|---|
+| Average of the four | 7.3 calls, $0.0318, 164 s | |
+| `api_freight` | | 3 calls, $0.0070, 38 s |
+| `api_invoice`, wrong before | | 3 calls, $0.0079, 46 s |
+| `api_change_insurance` | | 3 calls, $0.0044, 21 s |
+| `api_free_slots` | | 4 calls, $0.0181, 176 s. It stopped because of a bug of ours. The same code passes after the fix |
+
+**Flow** (`Blackboex.FlowAgent.Proof`): build, understand, prove. The examples come *after* the flow, and not before: a question in the
+chat still costs one call, and who writes them knows the real fields and the steps that reach the outside. That
+call never sees how the flow works. Nobody judges a dispute: the model corrects the flow or explains it, and the person reads why.
+
 ## Order
 
 - [x] 1. The set of requests, and the numbers of today
 - [ ] 1b. Harder requests: open ones, long flows, large changes, tables. Measure again
-- [ ] 2. The cycle, with its tools and limits, tested with a fake provider
-- [ ] 3. API. Compare the two ways to write code
-- [ ] 4. Flow: examples, and run them
+- [x] 2. The cycle and its limits, tested with a fake provider. Without tools
+- [x] 3. API, written as text
+- [x] 4. Flow: examples, and run them
 - [ ] 5. Playground
-- [ ] 6. Remove the old pipelines, their prompts and their tests
+- [x] 6. Remove the old pipelines, their prompts and their tests
 - [ ] 7. Proposal with examples and assumptions, guide, `AGENTS.md` and changelog
 - [ ] 8. Go back to the [script](llm-real-tests.md), from front 1
 

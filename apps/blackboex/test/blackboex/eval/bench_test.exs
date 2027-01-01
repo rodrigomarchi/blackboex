@@ -15,8 +15,12 @@ defmodule Blackboex.Eval.BenchTest do
 
   setup [:create_user_and_org, :create_project]
 
+  # A lead that qualifies, for the examples of the flows
+  @lead %{"name" => "Ana", "budget" => 5000}
+
   defp answers(text) do
-    stub(ClientMock, :stream_text, fn _prompt, _opts ->
+    stub(ClientMock, :stream_text, fn _prompt, opts ->
+      text = flow_or_examples(opts, text, @lead)
       {:ok, stream_response_fixture(text, %{input_tokens: 10, output_tokens: 5})}
     end)
   end
@@ -39,7 +43,7 @@ defmodule Blackboex.Eval.BenchTest do
     answers(flow_answer(lead_scoring("> 1000", ">= 1000")))
     result = Bench.run_job(job("flow_change_limit"), ctx.project, ctx.user.id)
 
-    assert %{verdict: :right, problems: [], calls: 1} = result
+    assert %{verdict: :right, problems: [], calls: 2} = result
     assert Flows.list_for_project(ctx.project.id) == []
   end
 

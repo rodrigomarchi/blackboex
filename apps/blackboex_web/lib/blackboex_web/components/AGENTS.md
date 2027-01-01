@@ -1781,6 +1781,7 @@ The API chat (`ChatPanel` LiveComponent) is NOT routed through this component â€
 | `loading` | `:boolean` | `false` | Shows thinking/streaming indicator |
 | `current_stream` | `:string` | `nil` | Streaming tokens in progress |
 | `current_stream_mode` | `:atom` | `nil` | Flow only: `:edit` streams code, `:explain` streams markdown |
+| `doing` | `:string` | `nil` | What the agent does while nothing is written, in place of "Agent thinking..." |
 | `cancelable` | `:boolean` | `false` | Shows the shared cancel button while `loading` when a backend run id exists |
 | `llm_configured?` | `:boolean` | `true` | Shows the `LlmNotConfiguredBanner` when `false` |
 | `configure_url` | `:string` | `nil` | Link target for the not-configured banner |

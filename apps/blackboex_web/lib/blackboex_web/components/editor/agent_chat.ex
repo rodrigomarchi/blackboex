@@ -91,6 +91,8 @@ defmodule BlackboexWeb.Components.Editor.AgentChat do
     default: nil,
     doc: "Flow only: `:edit` streams code, `:explain` streams markdown."
 
+  attr :doing, :string, default: nil, doc: "What the agent does while nothing is written."
+
   attr :cancelable, :boolean, default: false
   attr :llm_configured?, :boolean, default: true
   attr :configure_url, :string, default: nil
@@ -154,6 +156,7 @@ defmodule BlackboexWeb.Components.Editor.AgentChat do
           loading={@loading}
           current_stream={@current_stream}
           current_stream_mode={@current_stream_mode}
+          thinking_label={@doing || "Agent thinking..."}
         />
       </:timeline>
     </.agent_chat_panel>

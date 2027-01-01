@@ -151,6 +151,125 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
     end
   end
 
+  describe "run/4 with the flow, to run examples of the request" do
+    setup :create_flow
+
+    defp doubles(code), do: linear_definition([{"elixir_code", %{"code" => code}}])
+
+    defp examples(expected) do
+      Jason.encode!(%{
+        assumptions: ["No taxes"],
+        examples: [%{name: "two", input: %{"n" => 2}, expected: expected}]
+      })
+    end
+
+    defp answers(answers) do
+      for answer <- answers do
+        expect(Blackboex.LLM.ClientMock, :stream_text, fn prompt, _opts ->
+          send(self(), {:asked, text(prompt)})
+          {:ok, %{content: answer, usage: %{}}}
+        end)
+      end
+    end
+
+    defp text(prompt) when is_binary(prompt), do: prompt
+
+    defp text(messages),
+      do: for(message <- messages, part <- message.content, into: "", do: part.text)
+
+    defp build(ctx) do
+      options =
+        operation_opts(ctx,
+          client: Blackboex.LLM.ClientMock,
+          provider: :mock,
+          model: "mock:model",
+          flow: ctx.flow
+        )
+
+      DefinitionPipeline.run(:generate, "double it", nil, options)
+    end
+
+    @right ~S|{%{"total" => input["n"] * 2}, state}|
+    @wrong ~S|{%{"total" => input["n"] * 3}, state}|
+
+    test "a flow that passes says so, with what the request did not say", ctx do
+      answers([fenced(doubles(@right)), examples(%{"total" => 4})])
+
+      assert {:ok, result} = build(ctx)
+      assert result.summary =~ "ready."
+      assert result.summary =~ "1 example"
+      assert result.summary =~ "- No taxes"
+      refute result[:partial]
+
+      # Who writes the examples never sees how the flow works
+      assert_received {:asked, _build}
+      assert_received {:asked, prompt}
+      assert prompt =~ "double it"
+      refute prompt =~ "* 2"
+    end
+
+    test "the model sees what came, and corrects the flow", ctx do
+      answers([
+        fenced(doubles(@wrong)),
+        examples(%{"total" => 4}),
+        fenced(doubles(@right))
+      ])
+
+      assert {:ok, result} = build(ctx)
+      assert result.definition == doubles(@right)
+      assert result.summary =~ "1 example"
+
+      assert_received {:asked, _build}
+      assert_received {:asked, _examples}
+      assert_received {:asked, prompt}
+      assert prompt =~ "total"
+      assert prompt =~ "6"
+    end
+
+    test "the model can keep the flow, and the person reads why", ctx do
+      answers([
+        fenced(doubles(@wrong)),
+        examples(%{"total" => 4}),
+        "Answer: The flow triples, as you asked."
+      ])
+
+      assert {:ok, result} = build(ctx)
+      assert result.definition == doubles(@wrong)
+      assert result.summary =~ "The flow triples, as you asked."
+      refute result.summary =~ "No taxes"
+    end
+
+    test "stops when a correction does not help, and the person sees the difference", ctx do
+      answers([
+        fenced(doubles(@wrong)),
+        examples(%{"total" => 4}),
+        fenced(doubles(~S|{%{"total" => 0}, state}|))
+      ])
+
+      assert {:ok, result} = build(ctx)
+      assert result.definition == doubles(@wrong)
+      assert result.partial
+      assert result.summary =~ "two"
+      assert result.summary =~ ~s({"total":6})
+    end
+
+    test "without examples the flow is still a proposal, and says that nobody checked it", ctx do
+      answers([fenced(doubles(@right)), "no", "no", "no"])
+      assert {:ok, result} = build(ctx)
+      assert result.definition == doubles(@right)
+      assert result.summary =~ "did not run"
+    end
+
+    test "a question and a flow that cannot run cost no more calls", ctx do
+      answers(["Answer: It doubles."])
+      assert {:ok, %{kind: :explain}} = build(ctx)
+
+      answers(List.duplicate(fenced(doubles("File.read(1)")), 3))
+      assert {:ok, %{summary: summary}} = build(ctx)
+      assert summary =~ "It cannot run yet"
+    end
+  end
+
   describe "run/4 auto-layout integration" do
     test "applies AutoLayout when LLM omits positions, then validates", ctx do
       missing_positions = %{

@@ -243,7 +243,7 @@ Every schema that needs to be inserted in a test MUST use a fixture function —
 | `InterfacesFixtures` | `form_fixture/1`, `chat_fixture/1` | Interface |
 | `ProjectEnvVarsFixtures` | `project_env_var_fixture/1` | ProjectEnvVar |
 | `LlmIntegrationsFixtures` | `llm_integration_fixture/1` | LLM.Integrations.Integration |
-| `LlmFixtures` | `llm_usage_fixture/1`, `usage_attrs/1`, `stream_response_fixture/2`, `tool_calls_fixture/2`, `stub_objects/1` (not async) | LLM.Usage |
+| `LlmFixtures` | `llm_usage_fixture/1`, `usage_attrs/1`, `stream_response_fixture/2`, `tool_calls_fixture/2`, `flow_or_examples/3`, `stub_objects/1` (not async) | LLM.Usage |
 | `QualityFixtures` | `quality_case_fixture/1` | Quality.TestCase |
 | `PagesFixtures` | `page_fixture/1`, `create_page/1`, `create_page_tree/1` | Page |
 | `PlaygroundsFixtures` | `playground_fixture/1`, `create_playground/1` | Playground |

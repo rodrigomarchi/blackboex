@@ -58,7 +58,6 @@ defmodule Blackboex.Samples.FlowTemplates.EscalationApproval do
       node("n1", "start", {50, 300}, %{
         "name" => "Start",
         "execution_mode" => "sync",
-        "timeout" => 30_000,
         "payload_schema" => [
           field("request", "string", true, %{"min_length" => 1}),
           field("amount", "integer", true),

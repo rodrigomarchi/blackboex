@@ -10,15 +10,16 @@ defmodule Blackboex.LLM.Integrations.Trial do
   alias Blackboex.LLM.Integrations.Integration
   alias Blackboex.LLM.Operation
 
-  @abilities [:text, :stream, :tools, :fields]
+  @abilities [:text, :tools, :fields]
   @word "Reply with the word ok."
   @schema %{
     "type" => "object",
     "properties" => %{"word" => %{"type" => "string"}},
-    "required" => ["word"]
+    "required" => ["word"],
+    "additionalProperties" => false
   }
 
-  @type ability :: :text | :stream | :tools | :fields
+  @type ability :: :text | :tools | :fields
   @type result :: {ability(), :ok | {:error, term()}}
 
   @doc """
@@ -53,12 +54,11 @@ defmodule Blackboex.LLM.Integrations.Trial do
     end
   end
 
-  defp try_one(:text, options), do: @word |> Operation.generate_text(options) |> check(:content)
-  defp try_one(:stream, options), do: @word |> Operation.stream_text(options) |> check(:content)
+  defp try_one(:text, options), do: @word |> Operation.stream_text(options) |> check(:content)
 
   defp try_one(:tools, options) do
     "Call the tool `say` with the word ok."
-    |> Operation.generate_text([tools: [tool()]] ++ options)
+    |> Operation.stream_text([tools: [tool()]] ++ options)
     |> check(:message)
   end
 

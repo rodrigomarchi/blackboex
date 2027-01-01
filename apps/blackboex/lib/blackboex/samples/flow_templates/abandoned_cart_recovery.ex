@@ -53,7 +53,6 @@ defmodule Blackboex.Samples.FlowTemplates.AbandonedCartRecovery do
       node("n1", "start", {50, 250}, %{
         "name" => "Start",
         "execution_mode" => "sync",
-        "timeout" => 30_000,
         "payload_schema" => [
           field("customer_name", "string", true, %{"min_length" => 1}),
           field("customer_email", "string", true, %{"min_length" => 1}),

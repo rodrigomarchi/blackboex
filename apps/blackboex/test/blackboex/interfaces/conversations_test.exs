@@ -136,7 +136,7 @@ defmodule Blackboex.Interfaces.ConversationsTest do
       code = {"elixir_code", %{"code" => "{String.upcase(input), state}"}}
       chat = opened(chat_fixture())
       set_ai!(chat, %{}, [code])
-      expect(ClientMock, :generate_text, fn _, _ -> {:ok, %{content: "hi", usage: %{}}} end)
+      expect(ClientMock, :stream_text, fn _, _ -> {:ok, %{content: "hi", usage: %{}}} end)
 
       {:ok, id} = send_text(chat, nil, "Hello", nil)
       [%{id: turn_id}] = Interfaces.turns(chat, id)

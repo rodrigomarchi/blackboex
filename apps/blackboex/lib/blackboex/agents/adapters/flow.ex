@@ -177,7 +177,7 @@ defmodule Blackboex.Agents.Adapters.Flow do
   defp stream_config do
     %{
       kind: :definition,
-      open: ~r/(~~~|```)(?:json)?\s*\n/,
+      open: ~r/(~{3,}|`{3,})(?:json)?\s*\n/,
       # An explanation has no JSON
       prose: %{kind: :explain, after_bytes: 40, prefix: ~r/^\s*Answer:\s*/}
     }

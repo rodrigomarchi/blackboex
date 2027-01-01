@@ -85,15 +85,6 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           icon="hero-bolt"
           icon_color="text-accent-amber"
         />
-        <.prop_field
-          label="Timeout (ms)"
-          field="timeout_ms"
-          value={@data["timeout_ms"] || "30000"}
-          placeholder="30000"
-          type="number"
-          icon="hero-clock"
-          icon_color="text-accent-orange"
-        />
       </div>
 
       <div :if={@tab == "payload_schema"}>
@@ -534,8 +525,8 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
       <.prop_field
         label="Timeout (ms)"
         field="timeout_ms"
-        value={@data["timeout_ms"] || "30000"}
-        placeholder="30000"
+        value={@data["timeout_ms"] || "600000"}
+        placeholder="600000"
         type="number"
         icon="hero-clock"
         icon_color="text-accent-orange"

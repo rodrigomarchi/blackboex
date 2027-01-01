@@ -32,7 +32,7 @@ defmodule Blackboex.PlaygroundAgent.Prompts do
     this project, no key needed), call_api/5 (with the key of the API).
 
   REQUIRED STYLE:
-  - English comments explaining the "why"
+  - Comments in the language of the request, explaining the "why"
   - IO.puts for readable output (do not rely only on final result inspection)
   - Pattern matching in case/cond instead of nested if/else
   - Pipe operator |> for chaining transformations
@@ -45,8 +45,8 @@ defmodule Blackboex.PlaygroundAgent.Prompts do
   # full code here
   ```
 
-  Optionally, add one English line starting with "Summary:" AFTER the block,
-  describing what the script does in one sentence.
+  Optionally, add one line starting with "Summary:" AFTER the block, describing what the
+  script does in one sentence, in the language of the request.
   """
 
   @system_generate """

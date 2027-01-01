@@ -136,13 +136,14 @@ defmodule Blackboex.CodeGen.SourceFiles do
   # strip the wrapper — the ModuleBuilder creates its own module.
   @spec unwrap_handler_module(String.t()) :: String.t()
   defp unwrap_handler_module(source_code) do
-    # Match defmodule <Name> do ... end wrapping the entire file
-    case Regex.run(
-           ~r/\A\s*defmodule\s+\w+\s+do\n(.*)\nend\s*\z/s,
-           String.trim(source_code)
-         ) do
-      [_, inner] -> String.trim(inner)
-      nil -> source_code
+    # A file that begins with `defmodule Request do` and ends with the `end` of a function looks the
+    # same as text, so the parser says whether there is only one module
+    with {:ok, {:defmodule, _, _}} <- UserCode.parse(source_code),
+         [_, inner] <-
+           Regex.run(~r/\A\s*defmodule\s+\w+\s+do\n(.*)\nend\s*\z/s, source_code) do
+      String.trim(inner)
+    else
+      _other -> source_code
     end
   end
 

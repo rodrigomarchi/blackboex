@@ -27,4 +27,4 @@ This is useful to compare models, or to have a second provider for when the firs
 [AI spending]({{page:ai_spending}}) shows what each flow, chat and agent cost, and stops the AI at the limit that you choose.
 
 > [!NOTE]
-> When a provider is busy or down, Blackboex waits and asks again by itself. After many failures in a row it stops calling it for half a minute. A call that takes more than 3 minutes ends and is not repeated, because the provider can charge for both. To wait longer, change the time in the options of the integration.
+> When a provider is busy or down, Blackboex waits and asks again by itself. After many failures in a row it stops calling it for half a minute. A call that gives no sign for more than 3 minutes ends and is not repeated, because the provider can charge for both. To wait longer, change the time in the options of the integration.

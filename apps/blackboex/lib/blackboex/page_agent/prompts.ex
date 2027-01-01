@@ -35,8 +35,8 @@ defmodule Blackboex.PageAgent.Prompts do
   full content here
   ~~~
 
-  After the block, you may add one English line starting with "Summary:" that
-  describes what you did in one sentence.
+  After the block, you may add one line starting with "Summary:" that
+  describes what you did in one sentence, in the language of the request.
   """
 
   @system_generate """

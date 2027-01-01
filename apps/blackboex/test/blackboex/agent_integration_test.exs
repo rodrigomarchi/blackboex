@@ -164,10 +164,6 @@ defmodule Blackboex.AgentIntegrationTest do
         {:error, "llm down"}
       end)
 
-      stub(Blackboex.LLM.ClientMock, :generate_text, fn _p, _o ->
-        {:error, "llm down"}
-      end)
-
       assert {:error, _reason} = ChainRunner.run_chain(session(run))
 
       :ok = ChainRunner.handle_chain_failure(session(run), "boom")

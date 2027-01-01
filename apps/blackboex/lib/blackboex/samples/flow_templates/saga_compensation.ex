@@ -52,7 +52,6 @@ defmodule Blackboex.Samples.FlowTemplates.SagaCompensation do
       node("n1", "start", {50, 300}, %{
         "name" => "Start",
         "execution_mode" => "sync",
-        "timeout" => 60_000,
         "payload_schema" => [
           field("order_id", "string", true, %{"min_length" => 1}),
           field("customer_id", "string", true),

@@ -13,6 +13,12 @@ defmodule Blackboex.FlowExecutor.ChildFlow do
   alias Blackboex.Flows.Flow
 
   @max_depth 5
+  # A flow can have AI steps, and each call to a model can take 3 minutes. To stop one loses what it cost
+  @timeout_ms :timer.minutes(10)
+
+  @doc "How long a flow can take inside another one, when the step does not say."
+  @spec timeout_ms() :: pos_integer()
+  def timeout_ms, do: @timeout_ms
 
   @spec run(Flow.t(), term(), Node.context(), String.t(), pos_integer()) ::
           {:ok, term()} | {:error, String.t()} | {:wait, map()}

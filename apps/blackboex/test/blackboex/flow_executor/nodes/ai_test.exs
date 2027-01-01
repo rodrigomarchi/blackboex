@@ -60,7 +60,7 @@ defmodule Blackboex.FlowExecutor.Nodes.AiTest do
   # Each function answers one call to the model
   defp model(answers) do
     for answer <- answers do
-      expect(ClientMock, :generate_text, fn messages, options -> answer.(messages, options) end)
+      expect(ClientMock, :stream_text, fn messages, options -> answer.(messages, options) end)
     end
   end
 

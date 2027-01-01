@@ -1,6 +1,7 @@
 defmodule Blackboex.FlowExecutor.Nodes do
   @moduledoc "The module that runs each node type, with its options from the definition."
 
+  alias Blackboex.FlowExecutor.ChildFlow
   alias Blackboex.FlowExecutor.ParsedNode
 
   alias Blackboex.FlowExecutor.Nodes.{
@@ -69,7 +70,7 @@ defmodule Blackboex.FlowExecutor.Nodes do
     {SubFlow,
      flow_id: data["flow_id"] || "",
      input_mapping: data["input_mapping"] || %{},
-     timeout_ms: positive(data["timeout_ms"], 30_000)}
+     timeout_ms: positive(data["timeout_ms"], ChildFlow.timeout_ms())}
   end
 
   def fetch(%ParsedNode{type: :for_each, data: data}) do

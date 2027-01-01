@@ -13,33 +13,8 @@ defmodule Blackboex.LLM.ReqLLMClient do
   alias Blackboex.LLM.ClientBehaviour
   alias Blackboex.LLM.Providers
 
-  # The model's thinking counts toward the limit, so it needs room beyond the answer.
-  # Streaming allows more because the connection stays active.
-  @max_tokens 16_000
-  @max_tokens_streaming 64_000
-
-  @impl true
-  @spec generate_text(ClientBehaviour.prompt(), keyword()) ::
-          {:ok, ClientBehaviour.answer()}
-          | {:error, :missing_api_key | term()}
-  def generate_text(prompt, opts \\ []) do
-    with :ok <- require_credentials(opts) do
-      model = Keyword.fetch!(opts, :model)
-      context = context(prompt, opts[:system])
-
-      req_opts = build_req_opts(opts, @max_tokens)
-
-      with {:ok, response} <- ReqLLM.generate_text(model, context, req_opts) do
-        {:ok,
-         %{
-           content: ReqLLM.Response.text(response) || "",
-           finish_reason: ReqLLM.Response.finish_reason(response),
-           message: response.message,
-           usage: response.usage || %{}
-         }}
-      end
-    end
-  end
+  # The model's thinking counts toward the limit, so it needs room beyond the answer
+  @max_tokens 64_000
 
   @impl true
   @spec stream_text(ClientBehaviour.prompt(), keyword()) ::
@@ -50,7 +25,7 @@ defmodule Blackboex.LLM.ReqLLMClient do
       model = Keyword.fetch!(opts, :model)
       context = context(prompt, opts[:system])
 
-      req_opts = build_req_opts(opts, @max_tokens_streaming)
+      req_opts = build_req_opts(opts)
 
       ReqLLM.stream_text(model, context, req_opts)
     end
@@ -86,11 +61,11 @@ defmodule Blackboex.LLM.ReqLLMClient do
       else: :ok
   end
 
-  @spec build_req_opts(keyword(), pos_integer()) :: keyword()
-  defp build_req_opts(opts, max_tokens) do
+  @spec build_req_opts(keyword()) :: keyword()
+  defp build_req_opts(opts) do
     req_opts = Keyword.drop(opts, [:model, :provider, :system, :user_id])
 
-    case Providers.max_tokens(opts[:model], max_tokens) do
+    case Providers.max_tokens(opts[:model], @max_tokens) do
       nil -> req_opts
       limit -> Keyword.put_new(req_opts, :max_tokens, limit)
     end

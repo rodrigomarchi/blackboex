@@ -8,6 +8,7 @@ defmodule Blackboex.LLM.ReqLLMClientTest do
 
   @model "anthropic:claude-sonnet-5-6"
 
+  alias Blackboex.LLM.Providers
   alias Blackboex.LLM.ReqLLMClient
 
   setup do
@@ -38,11 +39,6 @@ defmodule Blackboex.LLM.ReqLLMClientTest do
       assert Blackboex.LLM.ClientBehaviour in behaviours
     end
 
-    test "exports generate_text/2" do
-      Code.ensure_loaded!(ReqLLMClient)
-      assert function_exported?(ReqLLMClient, :generate_text, 2)
-    end
-
     test "exports stream_text/2" do
       Code.ensure_loaded!(ReqLLMClient)
       assert function_exported?(ReqLLMClient, :stream_text, 2)
@@ -53,20 +49,6 @@ defmodule Blackboex.LLM.ReqLLMClientTest do
   # API key resolution
   # ──────────────────────────────────────────────────────────────
 
-  describe "generate_text/2 — api_key resolution" do
-    test "returns {:error, :missing_api_key} when api_key opt is absent" do
-      assert {:error, :missing_api_key} = ReqLLMClient.generate_text("hi", [])
-    end
-
-    test "returns {:error, :missing_api_key} when api_key opt is nil" do
-      assert {:error, :missing_api_key} = ReqLLMClient.generate_text("hi", api_key: nil)
-    end
-
-    test "returns {:error, :missing_api_key} when api_key opt is empty string" do
-      assert {:error, :missing_api_key} = ReqLLMClient.generate_text("hi", api_key: "")
-    end
-  end
-
   describe "stream_text/2 — api_key resolution" do
     test "returns {:error, :missing_api_key} when no key is provided" do
       assert {:error, :missing_api_key} = ReqLLMClient.stream_text("hi", [])
@@ -74,6 +56,10 @@ defmodule Blackboex.LLM.ReqLLMClientTest do
 
     test "returns {:error, :missing_api_key} when api_key opt is nil" do
       assert {:error, :missing_api_key} = ReqLLMClient.stream_text("hi", api_key: nil)
+    end
+
+    test "returns {:error, :missing_api_key} when api_key opt is empty string" do
+      assert {:error, :missing_api_key} = ReqLLMClient.stream_text("hi", api_key: "")
     end
   end
 
@@ -114,17 +100,15 @@ defmodule Blackboex.LLM.ReqLLMClientTest do
       assert get_in(request, ["thinking", "type"]) in [nil, "adaptive"]
     end
 
-    test "sends a text request that the model accepts and knows its price" do
-      assert {:ok, %{content: "hello", usage: usage}} =
-               ReqLLMClient.generate_text("hi",
-                 model: @model,
+    test "sends a text request that the model accepts" do
+      assert {:ok, _response} =
+               ReqLLM.generate_text(@model, "hi",
                  api_key: "key",
                  req_http_options: [plug: api("hello")]
                )
 
       assert_received {:request, request}
       assert_accepted(request)
-      assert_in_delta usage.total_cost, 3.0, 0.001
     end
 
     test "sends a structured request that the model accepts" do
@@ -135,6 +119,7 @@ defmodule Blackboex.LLM.ReqLLMClientTest do
                  [title: [type: :string, required: true]],
                  api_key: "key",
                  max_tokens: 100,
+                 provider_options: Providers.object_options(:anthropic, "claude-sonnet-5-6"),
                  req_http_options: [plug: api(~s({"title": "Plan"}))]
                )
 

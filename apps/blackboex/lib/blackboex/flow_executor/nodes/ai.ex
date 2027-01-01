@@ -122,16 +122,12 @@ defmodule Blackboex.FlowExecutor.Nodes.Ai do
     end
   end
 
-  # A person reads the answer while the model writes it
+  # Always a stream, so a long answer has no limit of time. A person can read it while it arrives
   defp write(agent, messages, options) do
     say(agent, "")
 
-    if read?(agent) do
-      callback = Writing.sink(agent.context.execution_id)
-      LLM.stream_text(messages, Keyword.put(options, :token_callback, callback))
-    else
-      LLM.generate_text(messages, options)
-    end
+    callback = if read?(agent), do: Writing.sink(agent.context.execution_id)
+    LLM.stream_text(messages, Keyword.put(options, :token_callback, callback))
   end
 
   # With fields, the text is only the work before the answer

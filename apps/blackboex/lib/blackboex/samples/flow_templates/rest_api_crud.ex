@@ -42,7 +42,6 @@ defmodule Blackboex.Samples.FlowTemplates.RestApiCrud do
       node("n1", "start", {50, 200}, %{
         "name" => "Start",
         "execution_mode" => "sync",
-        "timeout" => 30_000,
         "payload_schema" => [
           field("title", "string", true, %{"min_length" => 1}),
           field("body", "string", true, %{"min_length" => 1}),

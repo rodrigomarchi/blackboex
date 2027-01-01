@@ -27,6 +27,32 @@ defmodule Blackboex.LLM.Cost do
 
   def from_dollars(_value), do: nil
 
+  @doc """
+  What tokens cost at the prices of a model, in dollars for each million. The input has the tokens
+  of the cache. A model without prices costs 0.
+  """
+  @spec from_tokens(
+          %{
+            input: non_neg_integer(),
+            output: non_neg_integer(),
+            cache_read: non_neg_integer(),
+            cache_write: non_neg_integer()
+          },
+          map() | nil
+        ) :: t()
+  def from_tokens(tokens, price) do
+    price = price || %{}
+    input = price[:input] || 0
+
+    # A dollar for each million of tokens is a millionth of a dollar for each token
+    round(
+      max(tokens.input - tokens.cache_read - tokens.cache_write, 0) * input +
+        tokens.cache_read * (price[:cache_read] || input) +
+        tokens.cache_write * (price[:cache_write] || input) +
+        tokens.output * (price[:output] || 0)
+    )
+  end
+
   @doc "As people read it: two decimals, and more only when the amount is less than a cent."
   @spec format(t() | nil) :: String.t()
   def format(micros) when micros in [nil, 0], do: "$0.00"

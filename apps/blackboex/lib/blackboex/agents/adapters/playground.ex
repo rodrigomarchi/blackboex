@@ -81,7 +81,7 @@ defmodule Blackboex.Agents.Adapters.Playground do
 
   # ── Streaming ─────────────────────────────────────────────
 
-  defp stream_config, do: %{kind: :code, open: ~r/(```)(?:elixir|ex)?\s*\n/}
+  defp stream_config, do: %{kind: :code, open: ~r/(`{3,})(?:elixir|ex)?\s*\n/}
 
   @impl true
   def initial_stream_state, do: FenceStream.new()

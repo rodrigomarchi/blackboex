@@ -32,7 +32,8 @@ defmodule Blackboex.Testing.TestPrompts do
 
     ## Additional Rules
     1. Generate a COMPLETE ExUnit test module with `defmodule GeneratedAPITest` and `use ExUnit.Case`.
-    2. Use `assert` and `refute` only.
+    2. Use `assert` and `refute` only. There is no `setup`, no `setup_all` and no test with a
+       context: put shared values in module attributes or in `defp` functions.
 
     ## Test Coverage Requirements (MANDATORY — ALL categories must be present)
 

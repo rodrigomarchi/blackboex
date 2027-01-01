@@ -52,8 +52,11 @@ defmodule Blackboex.LLM.Providers do
   @keyless [:lmstudio, :ollama, :vllm]
   @no_key "not-needed"
 
-  # ReqLLM knows their chat models, but only calls their rerank API
-  @no_text [:cohere]
+  # They also have the models of Anthropic
+  @claude_too [:amazon_bedrock, :azure, :google_vertex]
+
+  # ReqLLM only calls the rerank API of Cohere, and the videos of Loopling
+  @no_text [:cohere, :loopling]
 
   # ReqLLM leaves the extra headers out of their streaming requests
   @headers_by_hook [:amazon_bedrock, :google_vertex, :openai_codex]
@@ -287,7 +290,7 @@ defmodule Blackboex.LLM.Providers do
   Limits `wanted` output tokens to what the model accepts.
 
   Returns `nil`, which leaves the limit to the provider, when the catalog does not know it.
-  Anthropic requires a limit, so it always gets one.
+  Claude requires a limit, so it always gets one: ReqLLM would ask for 1,024 tokens.
   """
   @spec max_tokens(String.t() | LLMDB.Model.t(), pos_integer()) :: pos_integer() | nil
   def max_tokens(model, wanted) do
@@ -296,18 +299,34 @@ defmodule Blackboex.LLM.Providers do
       when is_integer(output) and is_integer(context) and output < context ->
         min(output, wanted)
 
-      {:ok, %{provider: :anthropic}} ->
-        wanted
+      {:ok, %{provider: provider, id: id}} ->
+        if provider == :anthropic or (provider in @claude_too and id =~ "claude"), do: wanted
 
-      _ ->
+      _unknown ->
         nil
     end
   end
 
-  @doc "Extra provider options for calls that return an object."
-  @spec object_options(atom()) :: keyword()
-  def object_options(:anthropic), do: [anthropic_structured_output_mode: :tool_strict]
-  def object_options(_provider), do: []
+  @doc """
+  Extra provider options for calls that return an object.
+
+  ReqLLM can ask for it with a tool that the model must call, and the newest Claude models refuse
+  that (HTTP 400). So Claude always gets the schema as the format of its answer. In Azure, ReqLLM
+  has no such option.
+  """
+  @spec object_options(atom(), String.t()) :: keyword()
+  def object_options(:anthropic, _model), do: [anthropic_structured_output_mode: :json_schema]
+
+  def object_options(provider, model)
+      when provider in [:amazon_bedrock, :google_vertex, :openrouter] do
+    cond do
+      not String.contains?(model, "claude") -> []
+      provider == :openrouter -> [openrouter_structured_output_mode: :json_schema]
+      true -> [anthropic_structured_output_mode: :json_schema]
+    end
+  end
+
+  def object_options(_provider, _model), do: []
 
   # ── Catalog ────────────────────────────────────────────────────
 

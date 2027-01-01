@@ -17,7 +17,6 @@ defmodule Blackboex.LLM.TrialTest do
     tool = get_in(body, ["tools", Access.at(0), "function", "name"])
 
     cond do
-      body["stream"] -> if broken == :stream, do: {:status, 400}, else: {:text, "ok"}
       tool == "say" -> if broken == :tools, do: {:text, "ok"}, else: {:tool, "say", %{word: "ok"}}
       tool || body["response_format"] -> fields(broken)
       true -> if broken == :text, do: {:status, 401}, else: {:text, "ok"}
@@ -33,13 +32,13 @@ defmodule Blackboex.LLM.TrialTest do
   end
 
   test "a model that can do everything", ctx do
-    assert run(ctx, nil) == [text: :ok, stream: :ok, tools: :ok, fields: :ok]
-    assert length(requests()) == 4
-    assert Repo.aggregate(where(Usage, project_id: ^ctx.project.id), :count) == 4
+    assert run(ctx, nil) == [text: :ok, tools: :ok, fields: :ok]
+    assert length(requests()) == 3
+    assert Repo.aggregate(where(Usage, project_id: ^ctx.project.id), :count) == 3
   end
 
   test "says which ability does not work, and tries the others", ctx do
-    for broken <- [:stream, :tools, :fields] do
+    for broken <- [:tools, :fields] do
       assert [{^broken, {:error, _reason}}] = Enum.reject(run(ctx, broken), &(elem(&1, 1) == :ok))
     end
   end

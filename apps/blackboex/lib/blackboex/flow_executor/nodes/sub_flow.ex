@@ -13,7 +13,7 @@ defmodule Blackboex.FlowExecutor.Nodes.SubFlow do
   @spec run(Node.arguments(), Node.context(), keyword()) ::
           {:ok, map()} | {:error, String.t()} | {:wait, map()}
   def run(%{input: input, state: state}, context, options) do
-    timeout_ms = Keyword.get(options, :timeout_ms, 30_000)
+    timeout_ms = Keyword.get(options, :timeout_ms, ChildFlow.timeout_ms())
 
     with {:ok, flow} <- load_flow(context.project_id, Keyword.fetch!(options, :flow_id)),
          {:ok, payload} <- build_payload(Keyword.get(options, :input_mapping, %{}), input, state),

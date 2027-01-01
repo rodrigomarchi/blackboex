@@ -123,6 +123,20 @@ defmodule Blackboex.FlowAgent.DefinitionParserTest do
       assert answer =~ "Validation"
     end
 
+    test "an explanation can show the JSON of a step" do
+      body =
+        "Answer: The condition has this:\n\n```json\n{\"expression\": \"1\"}\n```\n\nIt decides."
+
+      assert {:explain, answer} = DefinitionParser.classify(body)
+      assert answer =~ "expression"
+      assert answer =~ "It decides."
+    end
+
+    test "a whole flow is a change, also after an answer" do
+      body = "Answer: I changed it.\n\n~~~json\n{\"nodes\": [], \"edges\": []}\n~~~"
+      assert {:edit, %{"nodes" => []}, _summary} = DefinitionParser.classify(body)
+    end
+
     test "falls back to {:explain, prose} when no fence and no Answer: prefix" do
       body = "The flow simply passes data forward without modifications."
       assert {:explain, text} = DefinitionParser.classify(body)

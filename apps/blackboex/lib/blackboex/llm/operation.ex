@@ -32,6 +32,10 @@ defmodule Blackboex.LLM.Operation do
   @retries 5
   @longest_wait_s 30
   @interrupted "interrupted"
+  # With what the model thinks. Without it ReqLLM asks some providers for only 4,096
+  @object_tokens 16_000
+  # It arrives whole, and not in pieces as a text
+  @object_timeout_ms 600_000
 
   @type operation_result :: %{
           optional(:content) => String.t(),
@@ -60,6 +64,7 @@ defmodule Blackboex.LLM.Operation do
           required(:interface_id) => Ecto.UUID.t() | nil,
           required(:integration_id) => Ecto.UUID.t() | nil,
           required(:model) => String.t(),
+          required(:model_spec) => String.t() | LLMDB.Model.t(),
           required(:on_usage) => (map() -> term()) | nil,
           required(:operation) => String.t(),
           required(:organization_id) => Ecto.UUID.t(),
@@ -96,33 +101,6 @@ defmodule Blackboex.LLM.Operation do
   ]
 
   @doc """
-  Executes a text generation call with circuit/usage guardrails.
-
-  With a list of messages it continues a conversation. With `:tools`, the `:message` of the
-  result can have calls to them. Nothing here runs a tool.
-
-  `:on_usage` gets the tokens and the cost of the call, also when it fails.
-  """
-  @spec generate_text(ClientBehaviour.prompt(), keyword()) ::
-          {:ok, operation_result()} | {:error, term()}
-  def generate_text(prompt, opts \\ [])
-      when (is_binary(prompt) or is_list(prompt)) and is_list(opts) do
-    with {:ok, client, llm_opts, meta} <- resolve(opts),
-         :ok <- allow(meta) do
-      # That option is only for streaming: Req refuses it in the other calls
-      provider_opts =
-        llm_opts
-        |> build_provider_opts(opts, meta)
-        |> Keyword.delete(:on_finch_request)
-        |> Keyword.put(:model, request_model(llm_opts, meta))
-
-      meta
-      |> execute(provider_opts, &client.generate_text(prompt, &1))
-      |> format_text_result()
-    end
-  end
-
-  @doc """
   Asks for the meaning of texts, with the integration and the model of the options. The active
   integration of the project has nothing to do with it: only vectors of one model can be compared.
   """
@@ -155,8 +133,13 @@ defmodule Blackboex.LLM.Operation do
   end
 
   @doc """
-  The same as `generate_text/2`, and `:token_callback` gets each piece of the text when it arrives,
-  in the process that calls this.
+  Asks for a text. It always arrives in pieces, so a long answer has no limit of time.
+
+  With a list of messages it continues a conversation. With `:tools`, the `:message` of the
+  result can have calls to them. Nothing here runs a tool.
+
+  - `:token_callback` gets each piece of the text, in the process that calls this
+  - `:on_usage` gets the tokens and the cost of the call, also when it fails
   """
   @spec stream_text(ClientBehaviour.prompt(), keyword()) ::
           {:ok, operation_result()} | {:error, term()}
@@ -184,18 +167,22 @@ defmodule Blackboex.LLM.Operation do
   end
 
   @doc """
-  Executes a structured object call with circuit/usage guardrails.
+  Asks for an object with the fields of `schema`.
   """
   @spec generate_object(ReqLLM.Context.prompt(), keyword() | map() | Zoi.Type.t(), keyword()) ::
           {:ok, operation_result()} | {:error, term()}
   def generate_object(messages, schema, opts \\ []) when is_list(opts) do
     with {:ok, _client, llm_opts, meta} <- resolve(opts),
          :ok <- allow(meta) do
+      opts =
+        Keyword.merge([max_tokens: @object_tokens, receive_timeout: @object_timeout_ms], opts)
+
       provider_opts =
         llm_opts
         |> build_provider_opts(opts, meta)
+        # That option is only for streaming: Req refuses it in the other calls
         |> Keyword.delete(:on_finch_request)
-        |> add_provider_options(Providers.object_options(meta.provider))
+        |> add_provider_options(Providers.object_options(meta.provider, meta.model))
 
       client = object_client(opts)
       model = request_model(llm_opts, meta)
@@ -218,6 +205,7 @@ defmodule Blackboex.LLM.Operation do
       {:ok, client, llm_opts,
        metadata([project_id: project_id] ++ opts,
          model: model,
+         model_spec: llm_opts[:model_spec],
          provider: provider,
          integration_id: llm_opts[:integration_id]
        )}
@@ -231,6 +219,7 @@ defmodule Blackboex.LLM.Operation do
       interface_id: opts[:interface_id],
       integration_id: llm_opts[:integration_id],
       model: llm_opts[:model],
+      model_spec: llm_opts[:model_spec] || llm_opts[:model],
       on_usage: opts[:on_usage],
       operation: opts[:operation] || "llm_operation",
       organization_id: opts[:organization_id],
@@ -361,6 +350,11 @@ defmodule Blackboex.LLM.Operation do
        do: :ok
 
   defp ended(:incomplete, _response), do: :answer_incomplete
+
+  # Claude gave up on the schema, and what it sent can be cut. ReqLLM does not know this reason
+  defp ended(:unknown, %{provider_meta: %{"stop_reason" => "schema_enforcement_failed"}}),
+    do: :answer_incomplete
+
   defp ended(_reason, _response), do: :ok
 
   defp finish({:ok, response}, meta, usage_row, duration_ms) do
@@ -476,6 +470,17 @@ defmodule Blackboex.LLM.Operation do
   @spec usage_attrs(metadata(), map(), non_neg_integer()) :: map()
   defp usage_attrs(meta, usage, duration_ms) do
     {cache_read, cache_write} = cache_tokens(usage)
+    input = token_count(usage, :input_tokens, :prompt_tokens)
+    output = token_count(usage, :output_tokens, :completion_tokens)
+    # Bedrock counts the tokens of the cache apart
+    cached = if usage[:input_includes_cached] == false, do: cache_read + cache_write, else: 0
+
+    tokens = %{
+      input: input + cached,
+      output: output,
+      cache_read: cache_read,
+      cache_write: cache_write
+    }
 
     %{
       api_id: meta.api_id,
@@ -483,13 +488,13 @@ defmodule Blackboex.LLM.Operation do
       interface_id: meta.interface_id,
       cache_read_tokens: cache_read,
       cache_write_tokens: cache_write,
-      cost_micros: cost_micros(usage),
+      cost_micros: cost_micros(usage, tokens, meta),
       duration_ms: duration_ms,
-      input_tokens: token_count(usage, :input_tokens, :prompt_tokens),
+      input_tokens: input,
       model: meta.model,
       operation: meta.operation,
       organization_id: meta.organization_id,
-      output_tokens: token_count(usage, :output_tokens, :completion_tokens),
+      output_tokens: output,
       project_id: meta.project_id,
       provider: Atom.to_string(meta.provider),
       raw_usage: usage,
@@ -621,10 +626,21 @@ defmodule Blackboex.LLM.Operation do
     |> coerce_non_negative_integer()
   end
 
-  @spec cost_micros(map()) :: Cost.t()
-  defp cost_micros(usage) do
+  # Some prices depend on the region, the speed or the hour. When the answer does not say them,
+  # ReqLLM gives no cost, and a limit of spending would never come. The usual price does
+  @spec cost_micros(map(), map(), metadata()) :: Cost.t()
+  defp cost_micros(usage, tokens, meta) do
     Cost.from_dollars(usage_get(usage, :total_cost)) ||
-      Cost.from_dollars(usage_get(usage, :cost)) || 0
+      Cost.from_dollars(usage_get(usage, :cost)) || usual_cost(tokens, meta)
+  end
+
+  defp usual_cost(%{input: 0, output: 0}, _meta), do: 0
+
+  defp usual_cost(tokens, meta) do
+    case ReqLLM.model(meta.model_spec) do
+      {:ok, model} -> Cost.from_tokens(tokens, model.cost)
+      {:error, _unknown} -> 0
+    end
   end
 
   @spec usage_get(map(), atom()) :: term()

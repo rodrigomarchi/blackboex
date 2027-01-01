@@ -38,7 +38,7 @@ make test.unit                 # Only @moduletag :unit
 make test.integration          # Only @moduletag :integration
 make test.liveview             # Only @moduletag :liveview
 make test.cover                # Coverage report
-make sync.llm-fixtures         # Copy the recorded LLM answers after an update of req_llm
+make sync.llm-fixtures         # Copy the recorded LLM answers of ReqLLM 1.33 again
 
 # Database
 make db.migrate                # Run pending migrations

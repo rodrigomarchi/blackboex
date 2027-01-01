@@ -7,7 +7,6 @@ defmodule Blackboex.LLM.ProvidersTest do
 
   alias Blackboex.LLM.Integrations.Integration
   alias Blackboex.LLM.Providers
-  alias Blackboex.LLM.ReqLLMClient
 
   @server_secret "server-secret"
   @project_key "project-key"
@@ -59,7 +58,8 @@ defmodule Blackboex.LLM.ProvidersTest do
       |> Keyword.drop([:integration_id, :model_spec, :on_finch_request])
       |> Keyword.put(:req_http_options, http)
 
-    {:error, _reason} = ReqLLMClient.generate_text("hi", opts)
+    {:error, _reason} =
+      ReqLLM.generate_text(opts[:model], "hi", Keyword.drop(opts, [:model, :provider]))
 
     receive do
       {:request, conn, body} -> {conn, body}
@@ -83,6 +83,23 @@ defmodule Blackboex.LLM.ProvidersTest do
         {name, value} -> System.put_env(name, value)
       end)
     end)
+  end
+
+  test "an object of Claude never depends on a tool that the model must call" do
+    native = [anthropic_structured_output_mode: :json_schema]
+
+    for {provider, model, options} <- [
+          {:anthropic, "claude-opus-5-6", native},
+          {:amazon_bedrock, "global.anthropic.claude-opus-5-6", native},
+          {:amazon_bedrock, "meta.llama-new", []},
+          {:google_vertex, "claude-opus-5-6", native},
+          {:google_vertex, "gemini-new", []},
+          {:openrouter, "anthropic/claude-opus-5.5",
+           [openrouter_structured_output_mode: :json_schema]},
+          {:openrouter, "openai/gpt-new", []},
+          {:openai, "gpt-new", []}
+        ],
+        do: assert(Providers.object_options(provider, model) == options)
   end
 
   test "lists every ReqLLM provider that generates text" do
@@ -267,5 +284,15 @@ defmodule Blackboex.LLM.ProvidersTest do
     assert Providers.max_tokens("openai:gpt-4o", 100) == 100
     assert Providers.max_tokens("ollama:qwen3:14b", 64_000) == nil
     assert Providers.max_tokens("anthropic:claude-new", 64_000) == 64_000
+
+    # Without a limit, ReqLLM asks Claude for 1,024 tokens, and the answer comes cut
+    for model <- [
+          "amazon_bedrock:anthropic.claude-new",
+          "google_vertex:claude-new",
+          "azure:claude-new"
+        ],
+        do: assert(Providers.max_tokens(model, 64_000) == 64_000)
+
+    assert Providers.max_tokens("amazon_bedrock:meta.llama-new", 64_000) == nil
   end
 end

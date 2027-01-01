@@ -26,7 +26,7 @@ defmodule Blackboex.LLM.SpendingTest do
   end
 
   defp ask(ctx, attrs \\ []) do
-    LLM.generate_text(
+    LLM.stream_text(
       "hello",
       [
         client: ClientMock,
@@ -39,7 +39,7 @@ defmodule Blackboex.LLM.SpendingTest do
   end
 
   defp answers(cost) do
-    stub(ClientMock, :generate_text, fn _prompt, _opts ->
+    stub(ClientMock, :stream_text, fn _prompt, _opts ->
       {:ok, %{content: "ok", usage: %{input_tokens: 1, output_tokens: 1, total_cost: cost}}}
     end)
   end

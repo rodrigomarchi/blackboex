@@ -992,13 +992,5 @@ defmodule BlackboexWeb.ApiLive.AgentChatTest do
   defp stub_pipeline_mocks do
     Blackboex.LLM.ClientMock
     |> stub(:stream_text, fn _prompt, _opts -> {:ok, [{:token, "no fix needed"}]} end)
-    |> stub(:generate_text, fn _prompt, _opts ->
-      {:ok,
-       %{
-         content:
-           "```elixir\ndefmodule Test do\n  use ExUnit.Case\n  test \"ok\" do\n    assert true\n  end\nend\n```",
-         usage: %{input_tokens: 50, output_tokens: 50}
-       }}
-    end)
   end
 end

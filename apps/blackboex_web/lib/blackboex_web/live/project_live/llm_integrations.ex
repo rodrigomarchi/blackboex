@@ -496,7 +496,7 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrations do
 
   # ── Result of a test ─────────────────────────────────────────────────────
 
-  @abilities %{text: "Text", stream: "Streaming", tools: "Tools", fields: "Answers with fields"}
+  @abilities %{text: "Text", tools: "Tools", fields: "Answers with fields"}
 
   defp test_result(nil), do: [{"text-muted-foreground", "Not tested"}]
   defp test_result(:running), do: [{"text-muted-foreground", "Testing…"}]

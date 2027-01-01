@@ -45,7 +45,8 @@ defmodule Blackboex.FlowAgent.DefinitionParser do
     case find_block(content) do
       {:ok, raw} ->
         case Jason.decode(raw) do
-          {:ok, %{} = def} -> {:edit, def, extract_summary(content)}
+          {:ok, %{"nodes" => _} = def} -> {:edit, def, extract_summary(content)}
+          {:ok, %{} = def} -> part_or_flow(content, def)
           {:ok, _non_map} -> {:error, {:invalid_json, :not_an_object}}
           {:error, err} -> {:error, {:invalid_json, Exception.message(err)}}
         end
@@ -62,6 +63,13 @@ defmodule Blackboex.FlowAgent.DefinitionParser do
           {:explain, extract_answer(content)}
         end
     end
+  end
+
+  # An explanation can show the JSON of a step
+  defp part_or_flow(content, json) do
+    if content =~ @answer_prefix,
+      do: {:explain, extract_answer(content)},
+      else: {:edit, json, extract_summary(content)}
   end
 
   @spec extract_summary(String.t()) :: String.t()

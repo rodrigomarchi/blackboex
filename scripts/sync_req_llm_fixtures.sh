@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Copies the recorded provider answers of ReqLLM into our tests, for the version in mix.lock.
-# Run it after an update of req_llm. The Hex package does not include the recordings.
+# Copies the recorded provider answers of ReqLLM into our tests. The Hex package does not include them.
+# The version is fixed: since 1.34, ReqLLM publishes only a small sample, in another format.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 target="apps/blackboex/test/support/req_llm_fixtures"
-version="$(sed -n 's/.*"req_llm": {:hex, :req_llm, "\([^"]*\)".*/\1/p' mix.lock)"
+version="1.33.0"
 
 # Text generation only: Blackboex has no embeddings, images, speech or rerank
 scenarios="basic streaming usage token_limit context_append_1 context_append_2 multi_tool no_tool

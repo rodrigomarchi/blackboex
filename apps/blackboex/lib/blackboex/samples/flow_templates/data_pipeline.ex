@@ -40,7 +40,6 @@ defmodule Blackboex.Samples.FlowTemplates.DataPipeline do
       node("n1", "start", {50, 200}, %{
         "name" => "Start",
         "execution_mode" => "sync",
-        "timeout" => 15_000,
         "payload_schema" => [
           field("records", "array", true, %{"item_type" => "object"})
         ],

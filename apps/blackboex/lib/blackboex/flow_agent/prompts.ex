@@ -42,7 +42,7 @@ defmodule Blackboex.FlowAgent.Prompts do
   @node_catalog """
   NODE TYPES (data fields):
 
-  - start: execution_mode ("sync"|"async"), timeout (ms), payload_schema [],
+  - start: execution_mode ("sync"|"async"), payload_schema [],
     state_schema []. Schemas are lists of {name, type, required, constraints,
     initial_value}. Type ∈ {string, integer, float, boolean, array, object, file}. A file is only
     in payload_schema, with constraints {"kinds": ["image", "pdf", "document"]} to accept only
@@ -118,7 +118,7 @@ defmodule Blackboex.FlowAgent.Prompts do
     lists. When none fits, say in the summary which one to create, and leave the node out.
 
   - sub_flow: flow_id (UUID of another active flow), input_mapping {...},
-    timeout_ms (optional).
+    timeout_ms (optional, 10 minutes by default).
 
   - fail: message (string), include_state (boolean).
 
@@ -136,7 +136,7 @@ defmodule Blackboex.FlowAgent.Prompts do
      ~~~
 
      Optionally, add one "Summary: ..." line AFTER the block describing what
-     you did in one sentence.
+     you did in one sentence, in the language of the request.
 
   2. EXPLAIN MODE - when the request asks to EXPLAIN, DESCRIBE, SUMMARIZE,
      ANALYZE, or answer a question about the current flow (for example:
@@ -145,7 +145,7 @@ defmodule Blackboex.FlowAgent.Prompts do
      and start exactly with `Answer:`:
 
      ```
-     Answer: <your explanation in English, lists and headings are allowed>
+     Answer: <your explanation in the language of the request, lists and headings are allowed>
      ```
 
      In this mode the flow is NOT modified; you only discuss it.

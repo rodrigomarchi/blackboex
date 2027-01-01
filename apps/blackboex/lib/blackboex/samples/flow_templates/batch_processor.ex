@@ -44,7 +44,6 @@ defmodule Blackboex.Samples.FlowTemplates.BatchProcessor do
       node("n1", "start", {50, 200}, %{
         "name" => "Start",
         "execution_mode" => "sync",
-        "timeout" => 30_000,
         "payload_schema" => [
           field("limit", "integer", false)
         ],

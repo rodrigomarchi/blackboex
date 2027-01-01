@@ -38,7 +38,6 @@ defmodule Blackboex.Samples.FlowTemplates.Notification do
       node("n1", "start", {50, 200}, %{
         "name" => "Start",
         "execution_mode" => "sync",
-        "timeout" => 10_000,
         "payload_schema" => [
           field("message", "string", true, %{"min_length" => 1}),
           field("channel", "string", true, %{"min_length" => 1})

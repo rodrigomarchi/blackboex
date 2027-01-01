@@ -59,7 +59,6 @@ defmodule Blackboex.Samples.FlowTemplates.IncidentAlertPipeline do
       node("n1", "start", {50, 300}, %{
         "name" => "Start",
         "execution_mode" => "sync",
-        "timeout" => 30_000,
         "payload_schema" => [
           field("alert_name", "string", true, %{"min_length" => 1}),
           field("severity", "string", true, %{"min_length" => 1}),

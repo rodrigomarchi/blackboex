@@ -41,7 +41,6 @@ defmodule Blackboex.Samples.FlowTemplates.HttpEnrichment do
       node("n1", "start", {50, 200}, %{
         "name" => "Start",
         "execution_mode" => "sync",
-        "timeout" => 30_000,
         "payload_schema" => [
           field("query", "string", true, %{"min_length" => 1})
         ],

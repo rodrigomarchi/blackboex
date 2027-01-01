@@ -56,7 +56,6 @@ defmodule Blackboex.Samples.FlowTemplates.AllNodesDemo do
       node("n1", "start", {50, 350}, %{
         "name" => "Start",
         "execution_mode" => "sync",
-        "timeout" => 60_000,
         "payload_schema" => [
           field("name", "string", true, %{"min_length" => 1}),
           field("email", "string", false),

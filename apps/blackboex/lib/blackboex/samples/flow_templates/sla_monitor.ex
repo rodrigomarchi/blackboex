@@ -44,7 +44,6 @@ defmodule Blackboex.Samples.FlowTemplates.SlaMonitor do
       node("n1", "start", {50, 250}, %{
         "name" => "Start",
         "execution_mode" => "sync",
-        "timeout" => 30_000,
         "payload_schema" => [
           field("tickets", "array", true, %{"item_type" => "object"}),
           field("sla_thresholds", "object", false)

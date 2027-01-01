@@ -1,7 +1,9 @@
 defmodule Blackboex.FlowExecutor.Nodes.SubFlowTest do
   use Blackboex.DataCase, async: false
 
+  alias Blackboex.FlowExecutor.Nodes
   alias Blackboex.FlowExecutor.Nodes.SubFlow
+  alias Blackboex.FlowExecutor.ParsedNode
   alias Blackboex.Flows
 
   # Minimal flow definition: start → end (passes input through unchanged)
@@ -27,6 +29,15 @@ defmodule Blackboex.FlowExecutor.Nodes.SubFlowTest do
     }
 
     %{org: org, sub_flow: sub_flow, context: context}
+  end
+
+  test "a flow that calls the AI has time, unless the step says another one" do
+    for {data, timeout} <- [{%{}, 600_000}, {%{"timeout_ms" => 5_000}, 5_000}] do
+      {SubFlow, options} =
+        Nodes.fetch(%ParsedNode{id: "n2", type: :sub_flow, position: %{}, data: data})
+
+      assert options[:timeout_ms] == timeout
+    end
   end
 
   describe "run/3 — happy path" do

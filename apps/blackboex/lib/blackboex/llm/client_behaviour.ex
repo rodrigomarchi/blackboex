@@ -19,9 +19,6 @@ defmodule Blackboex.LLM.ClientBehaviour do
           optional(:message) => ReqLLM.Message.t()
         }
 
-  @callback generate_text(prompt :: prompt(), opts :: keyword()) ::
-              {:ok, answer()} | {:error, term()}
-
   @typedoc "One list of numbers for each text, in the same order."
   @type embeddings :: %{vectors: [[number()]], usage: map()}
 

@@ -52,7 +52,6 @@ defmodule Blackboex.Samples.FlowTemplates.AsyncJobPoller do
       node("n1", "start", {50, 250}, %{
         "name" => "Start",
         "execution_mode" => "sync",
-        "timeout" => 120_000,
         "payload_schema" => [
           field("job_type", "string", true),
           field("input_url", "string", true),

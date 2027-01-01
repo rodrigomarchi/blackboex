@@ -7,7 +7,7 @@ defmodule Blackboex.Agents.FenceStreamTest do
 
   @config %{
     kind: :code,
-    open: ~r/(?:^|\n)(~~~|```)(?:elixir)?\s*\n/,
+    open: ~r/(?:^|\n)(~{3,}|`{3,})(?:elixir)?\s*\n/,
     prose: %{kind: :explain, after_bytes: 40, prefix: ~r/^\s*Answer:\s*/}
   }
 
@@ -30,6 +30,11 @@ defmodule Blackboex.Agents.FenceStreamTest do
   test "the whole answer can come in one token" do
     assert stream(["~~~\nx = 1\n~~~\nSummary: ok"]) == [code: "x = 1\n"]
     assert stream(["~~~\n~~~\nSummary: ok"]) == []
+  end
+
+  test "a longer fence ends with one that is as long" do
+    assert stream(["~~~~elixir\n", "~~~\nx\n~~~\n", "~~~~\n", "Summary: ok"]) ==
+             [code: "~~~\nx\n~~~\n"]
   end
 
   test "the other fence is content" do

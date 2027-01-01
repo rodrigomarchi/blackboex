@@ -105,10 +105,10 @@ are `%{input: _, state: _}`.
 | `condition` | `Condition` | Returns `:branch`, the port to follow |
 | `http_request` | `HttpRequest` | Interpolation, auth, undo request. `body_type`: `text` (`body_template`), `file` (`body_file`) or `form` (`body_parts`). An answer that is not a text becomes a file of the project. POST and PATCH send an `Idempotency-Key` |
 | `delay` | `Delay` | At most 5 minutes |
-| `sub_flow` | `SubFlow` | Runs a child execution, linked by `parent_execution_id`. At most 5 levels |
+| `sub_flow` | `SubFlow` | Runs a child execution, linked by `parent_execution_id`. At most 5 levels, and 10 minutes (`ChildFlow.timeout_ms/0`, also for a flow as a tool of `ai`) |
 | `for_each` | `ForEach` | Runs code for each item, in batches |
 | `webhook_wait` | `WebhookWait` | Returns `{:wait, _}`: the branch stops until its event |
-| `ai` | `Ai` | Asks a model, which can use tools. See below |
+| `ai` | `Ai` | Asks a model, which can use tools. The text is always a stream, also when nobody reads it. See below |
 | `approval` | `Approval` | Waits for a person. Port 0 approved, 1 rejected or expired. The decision is in `state["approval"]`. With `link_flow_id`, that flow runs as a sub-flow and sends the link of a page for a person without an account; if it fails, the node fails |
 | `table` | `Table` | Finds, inserts, updates or deletes rows of a table of the project. See below |
 | `knowledge` | `Knowledge` | Searches a collection of documents of the project. See below |

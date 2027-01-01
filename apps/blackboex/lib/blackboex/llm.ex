@@ -26,10 +26,6 @@ defmodule Blackboex.LLM do
 
   # ── Guarded Operations ───────────────────────────────────────
 
-  @spec generate_text(Blackboex.LLM.ClientBehaviour.prompt(), keyword()) ::
-          {:ok, Blackboex.LLM.Operation.operation_result()} | {:error, term()}
-  defdelegate generate_text(prompt, opts \\ []), to: Blackboex.LLM.Operation
-
   @spec stream_text(Blackboex.LLM.ClientBehaviour.prompt(), keyword()) ::
           {:ok, Blackboex.LLM.Operation.operation_result()} | {:error, term()}
   defdelegate stream_text(prompt, opts \\ []), to: Blackboex.LLM.Operation

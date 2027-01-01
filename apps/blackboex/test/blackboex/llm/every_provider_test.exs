@@ -48,19 +48,6 @@ defmodule Blackboex.LLM.EveryProviderTest do
     %{user: user, project: project, definition: provider}
   end
 
-  test "answers a text", context do
-    options = app_options(context, replay("basic"))
-
-    # Codex only streams
-    if context.provider != "openai_codex" do
-      assert {:ok, %{content: <<_, _::binary>>, output_tokens: tokens}} =
-               LLM.generate_text("Hello", options)
-
-      assert tokens > 0
-      assert_sent(context.definition)
-    end
-  end
-
   test "streams a text", context do
     test = self()
 

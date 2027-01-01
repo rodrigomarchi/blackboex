@@ -5,11 +5,11 @@ AI model interface layer. Facade: `Blackboex.LLM` (`llm.ex`).
 ## Request Flow
 
 ```
-1. LLM.generate_text/2, stream_text/2, generate_object/3 or embed/2
+1. LLM.stream_text/2, generate_object/3 or embed/2
 2. LLM.Operation checks project/org metadata and resolves the integration through Config
 3. Spending.check/1, then CircuitBreaker.allow?({project_id, integration_id})
 4. A row of llm_usage, with the error "interrupted": a crash does not hide the call
-5. The call, with a timeout of 180 s. It repeats at most 5 times, and only what can work in some seconds
+5. The call, which ends after 180 s of silence, or 10 minutes for an object. It repeats at most 5 times, and only what can work in some seconds
 6. The answer must have its end: cut by tokens, by the connection or by a filter is an error
 7. The row gets the tokens, the cost and the name of the error. `:on_usage` gets the same numbers
 8. Only a failure of the provider counts for the circuit. Telemetry with `Events.emit_llm_call/1`
@@ -43,7 +43,7 @@ several, with other models or options.
 
 | Module | Role |
 |--------|------|
-| `Providers` | Catalog from ReqLLM: `list/0`, `get/1`, `models/1`, `model_choices/1` (with context and prices), `request_options/1`, `parse_headers/1`, `max_tokens/2`, `object_options/1` |
+| `Providers` | Catalog from ReqLLM: `list/0`, `get/1`, `models/1`, `model_choices/1` (with context and prices), `request_options/1`, `parse_headers/1`, `max_tokens/2`, `object_options/2` |
 | `ProviderOptions` | Every option that ReqLLM accepts for a provider: `list/1` describes the inputs, `cast/2` turns the typed text into values, `excluded/0` has the ones left out |
 | `Integrations` | `list/1` (no secrets), `get/2`, `get_active/1`, `configured?/1`, `create/2`, `update/2`, `activate/1`, `delete/1` |
 | `Integrations.Integration` | Schema `llm_integrations`. `credentials` is an encrypted map, `options` keeps the typed text |
@@ -73,8 +73,7 @@ In tests, `Blackboex.LLM.ClientMock` needs no integration.
 The facade now exposes circuit breaker operations directly:
 
 ```elixir
-LLM.generate_text(prompt, opts)             # guarded text call + usage persistence
-LLM.stream_text(prompt, opts)               # the same, with each piece to `:token_callback`. Also with messages and tools
+LLM.stream_text(prompt, opts)               # a text, with each piece to `:token_callback`. Also with messages and tools
 LLM.generate_object(messages, schema, opts) # guarded structured call + usage persistence
 LLM.embed(texts, opts)                      # the meaning of texts; `:model` and `:integration_id` are required
 LLM.record_usage(attrs)                    # persists LLM.Usage record
@@ -87,7 +86,7 @@ LLM.list_integrations(project_id) / get_integration(project_id, id)
 LLM.configured?(project_id)               # the project has an active integration
 LLM.create_integration(project, attrs) / update_integration(i, attrs)
 LLM.activate_integration(i) / delete_integration(i)
-LLM.test_integration(integration, user_id) # [text:, stream:, tools:, fields:], each :ok | {:error, reason}
+LLM.test_integration(integration, user_id) # [text:, tools:, fields:], each :ok | {:error, reason}
 LLM.error_message(reason)                  # what a person reads
 LLM.available?(project_id)                 # the circuit of the project provider is not open
 LLM.allow?({project_id, integration_id}) / record_success/1 / record_failure/1
@@ -95,11 +94,11 @@ LLM.allowed_modules()                     # delegates to SecurityConfig
 LLM.prohibited_modules()                  # delegates to SecurityConfig
 ```
 
-`generate_text/2` takes a text, or a list of `ReqLLM` messages to continue a conversation, and
+`stream_text/2` takes a text, or a list of `ReqLLM` messages to continue a conversation, and
 `:tools`. The result also has `:message` and `:finish_reason`. To keep a message in the database,
 use the Ecto type `LLM.StoredMessage`: JSON would lose the signatures of the provider.
 
-All production LLM calls should go through `LLM.generate_text/2`,
+All production LLM calls should go through
 `LLM.stream_text/2`, `LLM.generate_object/3` or `LLM.embed/2`. Direct provider-client calls
 belong only inside `LLM.Operation` / provider adapters such as `ReqLLMClient`.
 
@@ -135,7 +134,7 @@ SecurityConfig.blocked_functions() :: %{String.t() => [atom()]}   # inside allow
 | `Failure` | Why a call did not work. See *Failures* |
 | `PromptSanitizer` | `sanitize/2` for text that the model only reads: cuts it and puts a zero-width space before its fences. `block/3` for what the model must give back: whole and exact, in a fence longer than the ones inside. `check_size/1` refuses more than 200,000 characters before any call. `restore/1` takes the zero-width space out of an answer |
 | `Block` | `extract/2` and `code/1`: the fenced block of an answer, also when it has fences inside. Code ends where it parses |
-| `Integrations.Trial` | The button **Test**: a text, a stream, a tool and an answer with fields |
+| `Integrations.Trial` | The button **Test**: a text, a tool and an answer with fields |
 | `PromptFragments.instruction_hierarchy/0` + `untrusted_data_wrapper/2` | Prompt-injection boundary. `instruction_hierarchy/0` is a stable system-prompt stanza (system policy > task > tool obs > embedded data); `untrusted_data_wrapper/2` wraps an already-sanitized span in `⟦UNTRUSTED …⟧ … ⟦END UNTRUSTED⟧` markers and strips forged markers. Layer ON TOP of `PromptSanitizer`, not instead of it. |
 | `PromptFragments` | Canonical source for shared prompt text fragments (handler rules, code quality, etc.) |
 | `Prompts` | Prompts of the API agent: `planning_prompt/1`, `file_system_prompt/1`, `file_prompt/6`, `sections/1` (composes from PromptFragments) |
@@ -152,7 +151,7 @@ codebase today (an earlier doc described one that was never built — do not
 reintroduce the reference without the module). The discipline is structural:
 
 1. **Stable system, volatile user.** Generation builders pass a STABLE system
-   prompt (role + fragments + template) to `LLM.generate_text/stream_text` via
+   prompt (role + fragments + template) to `LLM.stream_text` via
    the `:system` opt, and put VOLATILE content (user description, manifest,
    current files, history, error logs) in the user `prompt`. Builders that
    would bake volatile data into the system prefix are a regression — e.g. each
@@ -206,7 +205,7 @@ signals cache-prefix fragmentation. These are telemetry-only (not persisted to
 
 ## Gotchas
 
-1. **Never call `ReqLLMClient` directly** — use `LLM.generate_text/2` or `LLM.generate_object/3` for new production paths.
+1. **Never call `ReqLLMClient` directly** — use `LLM.stream_text/2` or `LLM.generate_object/3` for new production paths.
 2. **`Prompts` no longer owns module lists** — `SecurityConfig` does. Check before adding to Prompts.
 3. **Generated-code module atoms are policy too** — keep `Function` and dangerous Erlang aliases in `SecurityConfig.prohibited_modules/0`; `ASTValidator` blocks quoted module atoms such as `:"Elixir.System"` before dynamic dispatch can use them.
 4. **Two ways to put text in a prompt** — what the model only reads (messages, history, errors) goes through `PromptSanitizer.sanitize/2`. What it must give back goes through `check_size/1` and `block/3`, and is never cut: the end would be lost when a person accepts.
@@ -214,4 +213,9 @@ signals cache-prefix fragmentation. These are telemetry-only (not persisted to
 6. **A limit needs a price** — a call of a model without a known price costs 0, and no limit stops it. `Providers` turns the prices of an integration into the components that ReqLLM reads: `cost` alone gives no cost.
 7. **Recovery timeout is lazy** — circuit stays open until next `allow?` call after 30s.
 8. **ReqLLM does not know every finish reason** — it gives `:error` for the `"tool_call"` of DeepSeek in Azure, and loses the reason in streams of the OpenAI models of Bedrock. `Operation.ended/2` has both cases. `ProviderReplayTest` finds them with the recorded answers, so run it after an update of ReqLLM.
-9. **Streams wait for silence, not for the whole answer** — `:stream_idle_timeout` ends a stream that says nothing, before the connection does. Use `stream_text/2` for anything long, also when nobody sees it.
+9. **Streams wait for silence, not for the whole answer** — `:stream_idle_timeout` ends a stream that says nothing, before the connection does. Every text is a stream, also when nobody sees it: there is no other way to ask for one.
+10. **The newest Claude models refuse a tool that they must call** (HTTP 400). `Providers.object_options/2` asks for an object as the format of the answer. A new call must not set `tool_choice`. In Azure, ReqLLM has no other way for Claude, so objects do not work there with these models.
+11. **A schema must close every object** with `additionalProperties: false`. ReqLLM closes only the first one for Anthropic. `JsonSchema.from_fields/1` closes all.
+12. **A model newer than the catalog has no price and gets old options** — `mix deps.update req_llm llm_db` brings it. Always both.
+13. **A price can depend on the region, the speed or the hour** — when the answer does not say them, ReqLLM gives no cost. `Operation` then uses the usual price of the catalog (`Cost.from_tokens/2`): a cost of 0 would hide from the limits.
+14. **The examples of the prompts are code that the model copies** — `PromptExamplesTest` compiles and runs each one. Add a new example there.

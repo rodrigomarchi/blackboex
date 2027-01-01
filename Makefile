@@ -105,7 +105,7 @@ test.unit: ## Run unit tests only
 test.integration: ## Run integration tests only
 	cd $(DOMAIN_APP) && mix test --only integration
 
-sync.llm-fixtures: ## Copy the recorded provider answers of the installed ReqLLM
+sync.llm-fixtures: ## Copy the recorded provider answers of ReqLLM 1.33 again
 	./scripts/sync_req_llm_fixtures.sh
 
 test.liveview: ## Run LiveView tests only

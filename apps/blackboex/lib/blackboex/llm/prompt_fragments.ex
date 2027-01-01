@@ -392,7 +392,7 @@ defmodule Blackboex.LLM.PromptFragments do
       end
 
       @doc "Validates vehicle params. Must be changeset/2 for cast_embed compatibility."
-      @spec changeset(t(), map()) :: Ecto.Changeset.t()
+      @spec changeset(struct(), map()) :: Ecto.Changeset.t()
       def changeset(struct \\\\ %__MODULE__{}, params) do
         struct
         |> cast(params, [:year, :category, :value_brl])

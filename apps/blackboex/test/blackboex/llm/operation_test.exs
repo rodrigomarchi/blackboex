@@ -15,7 +15,7 @@ defmodule Blackboex.LLM.OperationTest do
     %{provider: provider}
   end
 
-  describe "generate_text/2" do
+  describe "every call" do
     test "records circuit success and persists usage with cost", ctx do
       for _ <- 1..4 do
         CircuitBreaker.record_failure({ctx.project.id, ctx.provider})
@@ -25,7 +25,7 @@ defmodule Blackboex.LLM.OperationTest do
       assert CircuitBreaker.get_state({ctx.project.id, ctx.provider}) == :closed
 
       assert {:ok, result} =
-               LLM.generate_text(
+               LLM.stream_text(
                  "hello",
                  operation_opts(ctx,
                    client: __MODULE__.SuccessTextClient,
@@ -70,7 +70,7 @@ defmodule Blackboex.LLM.OperationTest do
       on_exit(fn -> :telemetry.detach(handler_id) end)
 
       assert {:ok, _result} =
-               LLM.generate_text(
+               LLM.stream_text(
                  "hello",
                  operation_opts(ctx,
                    client: __MODULE__.SuccessTextClient,
@@ -104,7 +104,7 @@ defmodule Blackboex.LLM.OperationTest do
       on_exit(fn -> :telemetry.detach(handler_id) end)
 
       assert {:ok, _result} =
-               LLM.generate_text(
+               LLM.stream_text(
                  "hello",
                  operation_opts(ctx,
                    client: __MODULE__.CacheTextClient,
@@ -120,7 +120,7 @@ defmodule Blackboex.LLM.OperationTest do
     test "records circuit failure when the provider call fails", ctx do
       for _ <- 1..5 do
         assert {:error, :timeout} =
-                 LLM.generate_text(
+                 LLM.stream_text(
                    "hello",
                    operation_opts(ctx,
                      client: __MODULE__.FailingTextClient,
@@ -148,7 +148,7 @@ defmodule Blackboex.LLM.OperationTest do
       assert CircuitBreaker.get_state({ctx.project.id, ctx.provider}) == :open
 
       assert {:error, :llm_circuit_open} =
-               LLM.generate_text(
+               LLM.stream_text(
                  "hello",
                  operation_opts(ctx,
                    client: __MODULE__.UnexpectedTextClient,
@@ -163,7 +163,7 @@ defmodule Blackboex.LLM.OperationTest do
     test "does not cap how many generations a user can run", ctx do
       for _ <- 1..15 do
         assert {:ok, _result} =
-                 LLM.generate_text(
+                 LLM.stream_text(
                    "hello",
                    operation_opts(ctx, client: __MODULE__.SuccessTextClient)
                  )
@@ -203,6 +203,78 @@ defmodule Blackboex.LLM.OperationTest do
   end
 
   describe "generate_object/3" do
+    # Answers like the Messages API and gives the body of the request to the test
+    defp claude(ctx, stop_reason) do
+      integration = llm_integration_fixture(%{project: ctx.project, model: "claude-opus-5-6"})
+      test = self()
+
+      plug = fn conn ->
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        send(test, {:request, Jason.decode!(body)})
+
+        Req.Test.json(conn, %{
+          id: "msg_1",
+          type: "message",
+          role: "assistant",
+          model: "claude-opus-5-6",
+          content: [%{type: "text", text: ~s({"title": "Plan"})}],
+          stop_reason: stop_reason,
+          usage: %{input_tokens: 10, output_tokens: 5}
+        })
+      end
+
+      LLM.generate_object([ReqLLM.Context.user("plan")], [title: [type: :string, required: true]],
+        organization_id: ctx.org.id,
+        project_id: ctx.project.id,
+        integration_id: integration.id,
+        operation: "unit_claude",
+        req_http_options: [plug: plug]
+      )
+    end
+
+    test "asks Claude without a tool that it must call, and with room to think", ctx do
+      assert {:ok, %{object: %{"title" => "Plan"}}} = claude(ctx, "end_turn")
+      assert_received {:request, request}
+      refute Map.has_key?(request, "tools")
+      refute Map.has_key?(request, "tool_choice")
+      assert request["max_tokens"] == 16_000
+
+      assert %{"type" => "json_schema", "schema" => %{"additionalProperties" => false}} =
+               request["output_config"]["format"]
+    end
+
+    test "costs the price of the catalog when the library does not know which one applies", ctx do
+      # No region and no speed in the answer, and the price of Claude depends on them
+      assert {:ok, %{cost_micros: 140}} = claude(ctx, "end_turn")
+    end
+
+    test "counts the tokens of the cache also when the provider gives them apart", ctx do
+      usage = %{input_tokens: 100, output_tokens: 0, cached_tokens: 1_000}
+
+      for {extra, cost} <- [{%{input_includes_cached: false}, 600}, {%{}, 200}] do
+        # Claude Opus 5.6 costs $4 for a million, and $0.20 from the cache
+        client = fn _model, _messages, _schema, _options ->
+          {:ok, %{object: %{}, usage: Map.merge(usage, extra)}}
+        end
+
+        options = [
+          object_client: client,
+          provider: :anthropic,
+          model: "anthropic:claude-opus-5-6"
+        ]
+
+        assert {:ok, %{cost_micros: ^cost}} =
+                 LLM.generate_object([], [], operation_opts(ctx, options))
+      end
+    end
+
+    test "an answer that Claude could not fit in the schema is an error", ctx do
+      assert {:error, :answer_incomplete} = claude(ctx, "schema_enforcement_failed")
+
+      assert %{output_tokens: 5, error: "answer_incomplete"} =
+               Repo.get_by!(Usage, operation: "unit_claude")
+    end
+
     test "persists usage and returns structured object payload", ctx do
       Application.put_env(:blackboex, :llm_object_client, __MODULE__.SuccessObjectClient)
       on_exit(fn -> Application.delete_env(:blackboex, :llm_object_client) end)
@@ -237,8 +309,8 @@ defmodule Blackboex.LLM.OperationTest do
     ]
 
     scope = [organization_id: ctx.org.id, project_id: ctx.project.id]
-    {:ok, alone} = LLM.generate_text("Hi", scope ++ options)
-    {:ok, asked} = LLM.generate_text("Hi", [user_id: ctx.user.id] ++ scope ++ options)
+    {:ok, alone} = LLM.stream_text("Hi", scope ++ options)
+    {:ok, asked} = LLM.stream_text("Hi", [user_id: ctx.user.id] ++ scope ++ options)
     Repo.delete!(ctx.user)
 
     for %{usage_id: id} <- [alone, asked],
@@ -246,19 +318,17 @@ defmodule Blackboex.LLM.OperationTest do
   end
 
   defmodule SuccessTextClient do
-    def generate_text(_prompt, _opts) do
+    def stream_text(_prompt, _opts) do
       {:ok,
        %{
          content: "generated",
          usage: %{input_tokens: 12, output_tokens: 34, total_cost: 0.07}
        }}
     end
-
-    def stream_text(_prompt, _opts), do: {:ok, ["generated"]}
   end
 
   defmodule CacheTextClient do
-    def generate_text(_prompt, _opts) do
+    def stream_text(_prompt, _opts) do
       {:ok,
        %{
          content: "generated",
@@ -274,19 +344,13 @@ defmodule Blackboex.LLM.OperationTest do
          }
        }}
     end
-
-    def stream_text(_prompt, _opts), do: {:ok, ["generated"]}
   end
 
   defmodule FailingTextClient do
-    def generate_text(_prompt, _opts), do: {:error, :timeout}
-
     def stream_text(_prompt, _opts), do: {:error, :timeout}
   end
 
   defmodule UnexpectedTextClient do
-    def generate_text(_prompt, _opts), do: raise("provider should not be called")
-
     def stream_text(_prompt, _opts), do: raise("provider should not be called")
   end
 

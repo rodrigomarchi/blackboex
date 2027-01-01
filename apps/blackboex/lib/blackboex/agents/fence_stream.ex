@@ -9,14 +9,10 @@ defmodule Blackboex.Agents.FenceStream do
   """
 
   @min_flush_chars 20
-  @close_fences %{
-    "~~~" => ~r/(?:^|\n)(~~~)(?:$|\n)/,
-    "```" => ~r/(?:^|\n)(```)(?:$|\n)/
-  }
 
   @type prose :: %{kind: atom(), after_bytes: pos_integer(), prefix: Regex.t()}
 
-  @typedoc "`:open` has one group, with the fence (`~~~` or three backticks)."
+  @typedoc "`:open` has one group, with the fence: three tildes or backticks, or more."
   @type config :: %{
           required(:kind) => atom(),
           required(:open) => Regex.t(),
@@ -80,7 +76,7 @@ defmodule Blackboex.Agents.FenceStream do
   defp continue(state, config, force?) do
     rest = rest(state)
 
-    case Regex.run(Map.fetch!(@close_fences, state.fence), rest, return: :index) do
+    case Regex.run(~r/(?:^|\n)(#{state.fence})(?:$|\n)/, rest, return: :index) do
       # The line break before the fence belongs to the content
       [_match, {fence_start, _length}] ->
         state = %{state | mode: :after_fence, emitted: state.emitted + fence_start}

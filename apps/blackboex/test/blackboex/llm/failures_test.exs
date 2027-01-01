@@ -12,7 +12,7 @@ defmodule Blackboex.LLM.FailuresTest do
   @moduletag :capture_log
 
   @schema [title: [type: :string, required: true]]
-  @kinds [:text, :stream, :object]
+  @kinds [:stream, :object]
 
   setup :create_user_and_org
 
@@ -23,9 +23,6 @@ defmodule Blackboex.LLM.FailuresTest do
       [operation: "test", project_id: ctx.project.id, organization_id: ctx.org.id] ++ options
 
     case kind do
-      :text ->
-        LLM.generate_text("hi", options)
-
       :object ->
         LLM.generate_object([ReqLLM.Context.user("hi")], @schema, options)
 
@@ -151,7 +148,7 @@ defmodule Blackboex.LLM.FailuresTest do
 
   test "a call that a crash stops stays recorded", ctx do
     fake_provider(ctx.project, [{:slow, 2_000, {:text, "late"}}])
-    {pid, ref} = spawn_monitor(fn -> ask(:text, ctx) end)
+    {pid, ref} = spawn_monitor(fn -> ask(:stream, ctx) end)
     assert_receive {:provider_request, _body}, 1_000
     Process.exit(pid, :kill)
     assert_receive {:DOWN, ^ref, _, _, _}
@@ -162,8 +159,8 @@ defmodule Blackboex.LLM.FailuresTest do
     test = self()
     fake_provider(ctx.project, [{:length, "half"}, {:text, "ok"}])
     options = [on_usage: &send(test, {:usage, &1})]
-    ask(:text, ctx, options)
-    ask(:text, ctx, options)
+    ask(:stream, ctx, options)
+    ask(:stream, ctx, options)
     for _ <- 1..2, do: assert_received({:usage, %{cost_micros: 2000, output_tokens: 500}})
   end
 

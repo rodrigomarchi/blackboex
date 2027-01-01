@@ -57,7 +57,6 @@ defmodule Blackboex.Samples.FlowTemplates.ApprovalWorkflow do
       node("n1", "start", {50, 250}, %{
         "name" => "Start",
         "execution_mode" => "sync",
-        "timeout" => 30_000,
         "payload_schema" => [
           field("request", "string", true, %{"min_length" => 1}),
           field("amount", "integer", true),

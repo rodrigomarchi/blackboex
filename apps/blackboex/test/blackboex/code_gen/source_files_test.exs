@@ -19,6 +19,11 @@ defmodule Blackboex.CodeGen.SourceFilesTest do
     assert {:ok, %{body: "def handle(_), do: 1"}} = SourceFiles.build("My.Api", [handler])
   end
 
+  test "a handler that begins with a module and ends with a function stays as it is" do
+    code = "defmodule Request do\n  def a, do: 1\nend\n\ndef handle(_) do\n  1\nend"
+    assert {:ok, %{body: ^code}} = SourceFiles.build("My.Api", [%{@handler | content: code}])
+  end
+
   test "code out of a module is refused, with the name of its file" do
     loose = %{@prices | content: "def find, do: 1"}
     handler = %{@handler | content: "def handle(_), do: 1"}

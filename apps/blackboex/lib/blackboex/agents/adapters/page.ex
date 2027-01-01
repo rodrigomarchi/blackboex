@@ -96,7 +96,7 @@ defmodule Blackboex.Agents.Adapters.Page do
   # ── Streaming ─────────────────────────────────────────────
 
   # Tildes are preferred: the content can have its own blocks with backticks
-  defp stream_config, do: %{kind: :content, open: ~r/(?:^|\n)(~~~|```)(?:markdown|md)?\s*\n/}
+  defp stream_config, do: %{kind: :content, open: ~r/(?:^|\n)(~{3,}|`{3,})(?:markdown|md)?\s*\n/}
 
   @impl true
   def initial_stream_state, do: FenceStream.new()

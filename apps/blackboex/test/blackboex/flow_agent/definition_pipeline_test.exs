@@ -18,10 +18,6 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
     stub(Blackboex.LLM.ClientMock, :stream_text, fn _prompt, _opts ->
       {:ok, stream_response_fixture(content, usage)}
     end)
-
-    stub(Blackboex.LLM.ClientMock, :generate_text, fn _prompt, _opts ->
-      {:ok, %{content: content, usage: usage}}
-    end)
   end
 
   describe "run/4 happy path — edit mode" do
@@ -138,10 +134,6 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
 
     test "LLM failure propagates as {:error, reason}", ctx do
       stub(Blackboex.LLM.ClientMock, :stream_text, fn _prompt, _opts ->
-        {:error, :timeout}
-      end)
-
-      stub(Blackboex.LLM.ClientMock, :generate_text, fn _prompt, _opts ->
         {:error, :timeout}
       end)
 

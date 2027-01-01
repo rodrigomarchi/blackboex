@@ -5,6 +5,17 @@ defmodule Blackboex.LLM.CostTest do
 
   alias Blackboex.LLM.Cost
 
+  test "the price of tokens, with the ones of the cache apart" do
+    price = %{input: 4.0, output: 20.0, cache_read: 0.2, cache_write: 5.0}
+    tokens = %{input: 1_000, output: 100, cache_read: 600, cache_write: 200}
+
+    assert Cost.from_tokens(tokens, price) == 800 + 2_000 + 120 + 1_000
+    # Without a price of its own, the cache costs the same as the rest
+    assert Cost.from_tokens(tokens, %{input: 4.0, output: 20.0}) == 6_000
+    assert Cost.from_tokens(tokens, %{}) == 0
+    assert Cost.from_tokens(tokens, nil) == 0
+  end
+
   test "keeps what a short call costs" do
     assert Cost.from_dollars(0.000123) == 123
     assert Cost.from_dollars("0.02") == 20_000

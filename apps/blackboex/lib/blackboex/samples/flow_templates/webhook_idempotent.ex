@@ -64,7 +64,6 @@ defmodule Blackboex.Samples.FlowTemplates.WebhookIdempotent do
       node("n1", "start", {50, 260}, %{
         "name" => "Start",
         "execution_mode" => "sync",
-        "timeout" => 30_000,
         "payload_schema" => [
           field("event_id", "string", false),
           field("event_type", "string", true, %{"min_length" => 1}),

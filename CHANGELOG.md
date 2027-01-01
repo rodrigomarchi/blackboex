@@ -74,7 +74,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The AI hears what is wrong with its answer and corrects it, in flows, pages, playgrounds and APIs: a flow
   that cannot run, code that is refused, an answer without its end. When an API cannot be finished,
   the code that works comes as a partial result, with the reason
-- **Test** of an integration tries a text, a text that arrives in pieces, a tool and an answer with fields, and
+- **Test** of an integration tries a text, a tool and an answer with fields, and
   says which one does not work
 - LLM providers: each project chooses among more than 50, such as Anthropic, OpenAI, DeepSeek,
   Gemini, Mistral, OpenRouter, Azure, Bedrock and Vertex, or a local server (Ollama, LM Studio,
@@ -133,7 +133,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - An answer of the AI that is cut, by its limit or by the connection, is an error and not a result
 - The reason of a failure of the AI is a sentence, in the chats and in the steps of flows, also after the page is
   opened again. A wrong key, no credit and a provider that is down are no longer the same
-- A call to the AI waits 3 minutes for an answer, and one that took too long is not repeated: it could be paid twice
+- A call to the AI ends after 3 minutes of silence, and one that took too long is not repeated: it could be paid twice
+- The newest Claude models fill fields, write plans and judge answers. They refuse the way that was used before
+- An API in one file, as the AI writes a small one, compiles. The AI can also explain a flow with a piece of JSON
+- A flow inside another one, or used as a tool by the AI, has 10 minutes. Before, it stopped after 30 seconds or 2
+  minutes, with the calls to the AI already paid
+- The agents answer in the language of the request
+- Claude Opus 5.6 is in the list of models, and new providers. A call always has a cost when the model has a price
 - A call to the AI that fails is in the spending. Tests and docs of an API use the prices and the options of the
   integration. Before, they could cost $0 and pass the limit
 - A wrong request or key no longer stops an integration for half a minute

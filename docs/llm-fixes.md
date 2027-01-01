@@ -5,8 +5,8 @@ A real provider costs money, so these problems must end first.
 
 ## How to use this file
 
-- **Status: the five stages are done.** The user said to start on 2027-01-01. Next is a second audit, and
-  then the tests with a real provider, when the user asks.
+- **Status: the five stages and the second audit are done.** Next are the tests with a real provider, when
+  the user asks.
 - Work from stage 1 to stage 5. Finish one before the next one starts.
 - `[ ]` to do, `[~]` started, `[x]` done and verified. Mark a task in the same commit as its code.
 - Open the code before you change it. The lines here are of the commit above and they move.
@@ -49,7 +49,7 @@ Paths below are inside `apps/blackboex/lib/blackboex/`, unless they say another 
 | Page | One call, all the markdown. 10 minutes | There is a block, and it ends | 2 |
 | Playground | One call, all the code. 10 minutes | The same as the Executor, without running | 2 |
 | AI step | Text, tools or fields | The fields | The model hears what was wrong |
-| Every call | 180 s, at most 5 repeats and only when the provider is busy or down | The answer has its end | - |
+| Every call | 180 s of silence, or 10 minutes for an object. At most 5 repeats and only when the provider is busy or down | The answer has its end | - |
 
 ## Problems
 
@@ -170,6 +170,39 @@ They changed with the fix:
 - `test/blackboex/agents/engine_integration_test.exs`: "approve_and_execute approves a leaf plan..."
   does not look at what the model receives (1)
 
+## Second audit
+
+Made on 2027-01-01, after the stages, at commit `1c2b4acf`. Everything here is fixed. Y and Z come from the
+documentation of Claude and from the requests that we send: only the real provider confirms them.
+
+| # | Problem | Fix |
+|---|---|---|
+| N | The example of an API in one file did not compile: the compiler took the first module and the last `end` for a wrapper. The model copies it, so every small API would fail | Only one module around everything is a wrapper |
+| N2 | The example of nested schemas used a type `t()` that does not exist | `struct()` |
+| O | An explanation of a flow with a piece of JSON was taken as a change | JSON without `nodes`, after `Answer:`, is text |
+| P | A Claude model that the catalog does not know, in Bedrock, Vertex or Azure, had a limit of 1,024 tokens | It gets the limit of the others |
+| Q | The AI step without a reader asked for the whole answer at once: 180 s for all of it, and nothing from a provider that only streams | Every text is a stream. `generate_text` is gone |
+| R | A flow inside another one stopped after 30 s, and as a tool after 120 s, with paid calls in the middle | 10 minutes, from one place |
+| S | The schema of the grader was open inside, and a verdict without yes or no could crash the job, which repeats | Closed, and a bad verdict is an error of the run |
+| T | An object had no limit of tokens of ours, and ended after 180 s | 16,000 tokens and 10 minutes |
+| U | The prompts asked for explanations in English | The language of the request |
+| V | The prompt of the tests did not say that there is no `setup` | It does |
+| W | The start of a flow had a timeout that did nothing | Removed |
+| X | The preview did not find a block with a longer fence | It does |
+| Y | Every object of Claude came from a tool that the model must call. Opus and Sonnet 5.5 and later, and Fable 5.1 and later, refuse that with HTTP 400: no fields, no plans, no judge | The schema is the format of the answer, in Anthropic, Bedrock, Vertex and OpenRouter |
+| Z | Claude can stop because the answer does not fit the schema, and ReqLLM does not know that reason: a cut object would pass | It is an incomplete answer |
+| AA | The catalog did not know Opus 5.6: no price, so no limit of spending, and the options of old models, which it refuses | `llm_db` 2026.12.4, with `req_llm` 1.34.0, which reads its new format |
+| AB | The new catalog has prices that depend on the region, the speed or the hour. When the answer does not say them, ReqLLM gives no cost: $0, and no limit of spending, in Claude, OpenAI, Google and DeepSeek | The usual price of the catalog |
+
+Limits that stay, because they are of the library or of the provider:
+
+- The usual price is not always the exact one. DeepSeek, for example, costs twice as much in its busy hours.
+  The invoice of the provider is what counts.
+- In Azure, ReqLLM always asks Claude for an object with a tool, so the newest Claude models cannot fill
+  fields there. The button **Test** shows it.
+- In Vertex, the format of the answer needs the feature `structured_outputs` allowed in the organization of
+  Google Cloud. An older Claude can go back with the option of the integration.
+
 ## After the stages: the real provider
 
 Only when the user asks. They choose the provider and create the key.
@@ -184,6 +217,15 @@ Only this shows the quality of the answers, the time of the agent of APIs, and h
 structured answers.
 
 ## Learned
+
+- **Update `req_llm` and `llm_db` together.** The new catalog alone made every Claude cost $0. Since 1.34, ReqLLM
+  publishes only a small sample of its recordings, so ours stay the ones of 1.33.
+- **A model newer than the catalog has no price**, and ReqLLM sends it old options. Run
+  `mix deps.update req_llm llm_db` before the use of a new model, or write its prices and limits in the integration.
+- **The examples of a prompt are code.** Nobody compiled them, and two were wrong. `PromptExamplesTest` does.
+- **A test that calls ReqLLM with its own options proves nothing about ours.** One said that Claude accepts our
+  objects, and did not use the option that we add (Y). Test through `Blackboex.LLM`.
+- **ReqLLM closes only the first object of a schema** for Anthropic.
 
 - **ReqLLM gives `:error` for each finish reason that it does not know**, such as the `"tool_call"` of DeepSeek
   in Azure, and loses the reason in streams of the OpenAI models of Bedrock. To treat every `:error` as

@@ -56,7 +56,6 @@ defmodule Blackboex.Samples.FlowTemplates.OrderProcessor do
       node("n1", "start", {50, 300}, %{
         "name" => "Start",
         "execution_mode" => "sync",
-        "timeout" => 10_000,
         "payload_schema" => [
           field("item", "string", true, %{"min_length" => 1}),
           field("quantity", "integer", true),

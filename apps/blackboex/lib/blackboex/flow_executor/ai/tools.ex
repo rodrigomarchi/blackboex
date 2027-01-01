@@ -25,7 +25,6 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
 
   # Some providers refuse names longer than 64 characters
   @name_length 58
-  @flow_timeout_ms 120_000
   # Rows that a model reads in one call
   @max_rows 100
   # Pieces of documents that one search gives
@@ -84,7 +83,7 @@ defmodule Blackboex.FlowExecutor.Ai.Tools do
           {:ok, term()} | {:error, String.t()} | {:wait, map()}
   def run(%{target: %Flow{} = flow}, step, context) do
     key = "#{context.node_id}:#{step.position}"
-    ChildFlow.run(flow, step.arguments, context, key, @flow_timeout_ms)
+    ChildFlow.run(flow, step.arguments, context, key, ChildFlow.timeout_ms())
   end
 
   def run(%{target: %Api{} = api}, step, _context) do

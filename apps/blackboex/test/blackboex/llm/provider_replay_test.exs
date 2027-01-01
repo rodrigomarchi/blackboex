@@ -8,6 +8,7 @@ defmodule Blackboex.LLM.ProviderReplayTest do
   """
 
   alias Blackboex.LLM
+  alias Blackboex.LLM.Providers
   alias Blackboex.LLM.StoredMessage
   alias Blackboex.ReqLLMFixtures
   alias ReqLLM.Context
@@ -71,19 +72,19 @@ defmodule Blackboex.LLM.ProviderReplayTest do
   defp scenario(:basic, provider, model, context) do
     recording = ReqLLMFixtures.recording(provider, model, "basic")
     settings = reasoning_overlay(spec(recording), deterministic(), 2000)
-    text(context, recording, "Hello world!", settings)
+    generate(context, recording, settings, "Hello world!")
   end
 
   defp scenario(:usage, provider, model, context) do
     recording = ReqLLMFixtures.recording(provider, model, "usage")
     settings = Keyword.put(deterministic(), :max_tokens, usage_tokens(spec(recording)))
-    text(context, recording, "Hi there!", settings)
+    generate(context, recording, settings, "Hi there!")
   end
 
   defp scenario(:token_limit, provider, model, context) do
     recording = ReqLLMFixtures.recording(provider, model, "token_limit")
     settings = reasoning_overlay(spec(recording), Keyword.put(minimal(), :max_tokens, 100), 3000)
-    text(context, recording, "Write a very long story about dragons and adventures", settings)
+    generate(context, recording, settings, "Write a very long story about dragons and adventures")
   end
 
   defp scenario(:streaming, provider, model, context) do
@@ -210,7 +211,7 @@ defmodule Blackboex.LLM.ProviderReplayTest do
         recording,
         object_settings(recording),
         fn model, options ->
-          ReqLLM.generate_object(model, prompt, @person, with_mode(options, provider))
+          ReqLLM.generate_object(model, prompt, @person, with_mode(options, recording))
         end,
         &LLM.generate_object(prompt, @person, app_options(context, &1))
       )
@@ -302,10 +303,13 @@ defmodule Blackboex.LLM.ProviderReplayTest do
         recording,
         settings,
         &ReqLLM.generate_text(&1, Context.new(Enum.to_list(messages)), &2 ++ [tools: tools]),
-        &LLM.generate_text(stored, app_options(context, &1) ++ [tools: tools])
+        fn replay ->
+          {model, options} = library_options(context, replay)
+          ReqLLM.generate_text(model, Context.new(stored), options ++ [tools: tools])
+        end
       )
 
-    assert_answer(expected, answer)
+    assert_same_response(expected, answer)
   end
 
   # ── Calls ──────────────────────────────────────────────────────
@@ -325,11 +329,15 @@ defmodule Blackboex.LLM.ProviderReplayTest do
   defp object_settings(recording),
     do: reasoning_overlay(spec(recording), Keyword.put(deterministic(), :max_tokens, 500), 500)
 
-  # Blackboex always asks Anthropic for its strict mode
-  defp with_mode(options, "anthropic"),
-    do: options ++ [anthropic_structured_output_mode: :tool_strict]
+  # Blackboex always asks Claude for an object as the format of the answer
+  defp with_mode(options, recording) do
+    {:ok, provider} = Providers.get(recording.provider)
 
-  defp with_mode(options, _provider), do: options
+    case Providers.object_options(provider.key, recording.model) do
+      [] -> options
+      extra -> Keyword.update(options, :provider_options, extra, &Keyword.merge(&1, extra))
+    end
+  end
 
   defp tool(name, description, schema) do
     ReqLLM.tool(
@@ -338,19 +346,6 @@ defmodule Blackboex.LLM.ProviderReplayTest do
       parameter_schema: schema,
       callback: fn _args -> {:ok, "done"} end
     )
-  end
-
-  defp text(context, recording, prompt, settings) do
-    {expected, answer} =
-      same_request(
-        context,
-        recording,
-        settings,
-        &ReqLLM.generate_text(&1, prompt, &2),
-        &LLM.generate_text(prompt, app_options(context, &1))
-      )
-
-    assert_answer(expected, answer)
   end
 
   defp generate(context, recording, settings, prompt, extra \\ []) do

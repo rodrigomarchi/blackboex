@@ -61,8 +61,11 @@ defmodule Blackboex.QualityTest do
   end
 
   test "an AI judges what a rule cannot, in one question", %{flow: flow} do
-    stub_objects(fn _model, messages, _schema, _options ->
+    stub_objects(fn _model, messages, schema, _options ->
       [_system, %{content: [%{text: text}]}] = messages
+      # Claude refuses a schema with an open object inside
+      assert schema["additionalProperties"] == false
+      assert schema["properties"]["verdicts"]["items"]["additionalProperties"] == false
       assert text =~ "1. It is polite"
       assert text =~ "2. In the field name: It is a person"
 
@@ -95,6 +98,19 @@ defmodule Blackboex.QualityTest do
 
     {_run, result} = try_checks(flow, ~s|"hi"|, [check("ai", "It is polite")])
     assert %{status: :error, output: "hi", error: "The AI provider took too long" <> _} = result
+  end
+
+  for verdicts <- [nil, ["yes"], [%{"reason" => "It is"}], [%{"passed" => "yes"}]] do
+    test "#{inspect(verdicts)} of the AI is an error, and not a bad answer", %{flow: flow} do
+      verdicts = unquote(Macro.escape(verdicts))
+
+      stub_objects(fn _model, _messages, _schema, _options ->
+        {:ok, %{object: %{"verdicts" => verdicts}, usage: %{}}}
+      end)
+
+      {_run, result} = try_checks(flow, ~s|"hi"|, [check("ai", "It is polite")])
+      assert %{status: :error, error: "The AI did not check everything" <> _} = result
+    end
   end
 
   test "calls nothing outside, and uses the answers of the case", %{flow: flow} do
@@ -149,9 +165,9 @@ defmodule Blackboex.QualityTest do
     say = fn _messages, _options -> {:ok, %{content: "Refunded", usage: %{}}} end
 
     ClientMock
-    |> expect(:generate_text, call)
-    |> expect(:generate_text, say)
-    |> expect(:generate_text, call)
+    |> expect(:stream_text, call)
+    |> expect(:stream_text, say)
+    |> expect(:stream_text, call)
 
     checks = [check("ran", key), check("has", "refunded")]
     quality_case_fixture(%{flow: flow, checks: checks, answers: %{key => %{"ok" => true}}})
@@ -166,7 +182,7 @@ defmodule Blackboex.QualityTest do
   test "a case of a chat gives the AI the instructions of a chat", %{flow: flow} do
     flow = set_definition!(flow, linear_definition([{"ai", %{"instructions" => "Help"}}]))
 
-    expect(ClientMock, :generate_text, 2, fn _messages, options ->
+    expect(ClientMock, :stream_text, 2, fn _messages, options ->
       chat? = options[:system] =~ "a person in a chat"
       {:ok, %{content: "chat: #{chat?}", usage: %{}}}
     end)

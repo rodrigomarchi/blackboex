@@ -218,7 +218,7 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrationsTest do
       assert_has(view, row(openai), "Connection OK")
 
       usages = Repo.all(where(Usage, project_id: ^project.id, operation: "llm_integration_test"))
-      assert length(usages) == 4
+      assert length(usages) == 3
       assert Enum.all?(usages, &({&1.provider, &1.user_id} == {"openai", user.id}))
     end
 
@@ -228,7 +228,7 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrationsTest do
       openai: openai
     } do
       can_do_everything()
-      stub(ClientMock, :stream_text, fn _prompt, _opts -> {:error, :timeout} end)
+      stub_objects(fn _model, _messages, _schema, _opts -> {:error, :timeout} end)
 
       {:ok, view, _html} = live(conn, path)
       click(view, openai, "Test")
@@ -242,7 +242,7 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrationsTest do
       usage = %{input_tokens: 1, output_tokens: 1, cost_micros: 1}
 
       ClientMock
-      |> stub(:generate_text, fn _prompt, opts ->
+      |> stub(:stream_text, fn _prompt, opts ->
         assert opts[:model] == "openai:gpt-4o"
 
         {:ok,
@@ -251,7 +251,6 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrationsTest do
            else: %{content: "ok", usage: usage}
          )}
       end)
-      |> stub(:stream_text, fn _prompt, _opts -> {:ok, %{content: "ok", usage: usage}} end)
 
       stub_objects(fn _model, _messages, _schema, _opts ->
         {:ok, %{object: %{"word" => "ok"}, usage: usage}}
@@ -262,8 +261,8 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrationsTest do
       error = Request.exception(status: 404, reason: "model not found")
 
       ClientMock
-      |> expect(:generate_text, fn _prompt, _opts -> {:error, :invalid_api_key} end)
-      |> expect(:generate_text, fn _prompt, _opts -> {:error, error} end)
+      |> expect(:stream_text, fn _prompt, _opts -> {:error, :invalid_api_key} end)
+      |> expect(:stream_text, fn _prompt, _opts -> {:error, error} end)
 
       {:ok, view, _html} = live(conn, path)
 

@@ -33,11 +33,13 @@ defmodule Blackboex.Quality.Grader do
             "reason" => %{"type" => "string"},
             "passed" => %{"type" => "boolean"}
           },
-          "required" => ["reason", "passed"]
+          "required" => ["reason", "passed"],
+          "additionalProperties" => false
         }
       }
     },
-    "required" => ["verdicts"]
+    "required" => ["verdicts"],
+    "additionalProperties" => false
   }
 
   @doc "The checks with `passed` and `reason`, and what the AI cost. `options` go to the call."
@@ -154,17 +156,23 @@ defmodule Blackboex.Quality.Grader do
     messages = [Context.system(@system), Context.user(prompt)]
 
     case LLM.generate_object(messages, @schema, [operation: "quality_check"] ++ options) do
-      {:ok, %{object: %{"verdicts" => verdicts}} = result}
-      when length(verdicts) == length(checks) ->
-        {:ok, verdicts, result.cost_micros}
+      {:ok, %{object: object, cost_micros: cost}} ->
+        verdicts = verdicts(object)
 
-      {:ok, _incomplete} ->
-        {:error, "The AI did not check everything. Run it again."}
+        if length(verdicts) == length(checks),
+          do: {:ok, verdicts, cost},
+          else: {:error, "The AI did not check everything. Run it again."}
 
       {:error, reason} ->
         {:error, LLM.error_message(reason)}
     end
   end
+
+  # A weak model can forget what the schema asks
+  defp verdicts(%{"verdicts" => verdicts}) when is_list(verdicts),
+    do: Enum.filter(verdicts, &match?(%{"passed" => passed} when is_boolean(passed), &1))
+
+  defp verdicts(_object), do: []
 
   defp criterion(%{field: field, value: value}) when field in [nil, ""], do: value
   defp criterion(%{field: field, value: value}), do: "In the field #{field}: #{value}"

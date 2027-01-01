@@ -19,7 +19,7 @@ defmodule BlackboexWeb.Components.Editor.ChatPanelHelpers do
   @spec format_tool_display_name(String.t()) :: String.t()
   def format_tool_display_name("generate_code"), do: "Generate Code"
   def format_tool_display_name("compile_code"), do: "Compile"
-  def format_tool_display_name("write_examples"), do: "Write examples"
+  def format_tool_display_name("write_examples"), do: "Understand the request"
   def format_tool_display_name("review_examples"), do: "Review examples"
   def format_tool_display_name("lint_code"), do: "Lint"
   def format_tool_display_name("run_tests"), do: "Run Tests"
@@ -201,6 +201,7 @@ defmodule BlackboexWeb.Components.Editor.ChatPanelHelpers do
   defp parse_lint_count(content) do
     case Regex.scan(~r/^\s*-\s/m, content) do
       [] -> nil
+      [_one] -> "1 issue"
       matches -> "#{length(matches)} issues"
     end
   end

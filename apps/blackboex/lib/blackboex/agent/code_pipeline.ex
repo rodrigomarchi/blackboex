@@ -89,6 +89,9 @@ defmodule Blackboex.Agent.CodePipeline do
   end
 
   defp change(ctx, understood) do
+    tests = Enum.filter(ctx.kept, &(&1.file_type == "test"))
+    understood = %{understood | examples: Examples.own_names(understood.examples, tests)}
+
     turn(ctx, %{
       files: ctx.kept,
       examples: understood.examples,
@@ -106,7 +109,6 @@ defmodule Blackboex.Agent.CodePipeline do
       llm: llm,
       request: request,
       kept: source ++ tests,
-      examples_path: Examples.path(tests),
       broadcast: opts[:broadcast_fn] || fn _event -> :ok end,
       show: opts[:token_callback],
       on_partial: opts[:on_partial] || fn _result -> :ok end,
@@ -245,7 +247,7 @@ defmodule Blackboex.Agent.CodePipeline do
 
   defp prove(ctx, state, notes) do
     {source, tests} = Enum.split_with(state.files, &(&1.file_type == "source"))
-    tests = tests ++ [Examples.test_file(ctx.examples_path, state.examples)]
+    tests = Examples.add_to(tests, state.examples)
 
     with :ok <- something(source),
          :ok <- compile(ctx, source) do

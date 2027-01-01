@@ -7,7 +7,8 @@ defmodule Blackboex.Agents.UserPrompt do
   alias Blackboex.LLM.PromptFragments
   alias Blackboex.LLM.PromptSanitizer
 
-  @max_history_chars 500
+  # A plan that a person approved has to be whole
+  @max_history_chars 2_000
   # The Engine limits what a person writes. The rest is what the agent adds: a plan, or what failed
   @max_request_chars 200_000
 

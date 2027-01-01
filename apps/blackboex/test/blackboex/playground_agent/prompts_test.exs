@@ -82,12 +82,12 @@ defmodule Blackboex.PlaygroundAgent.PromptsTest do
     end
 
     test "truncates long history messages to keep prompt bounded" do
-      long = String.duplicate("a", 1000)
+      long = String.duplicate("a", 5_000)
       history = [%{role: "user", content: long}]
       msg = Prompts.user_message(:generate, "go", nil, history: history)
       assert msg =~ "Conversation history"
       assert msg =~ "..."
-      refute msg =~ String.duplicate("a", 600)
+      refute msg =~ String.duplicate("a", 2_100)
     end
 
     test "no history block when history is empty" do

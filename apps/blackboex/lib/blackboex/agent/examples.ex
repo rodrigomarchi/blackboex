@@ -2,7 +2,7 @@ defmodule Blackboex.Agent.Examples do
   @moduledoc """
   Examples of what an API must answer, written from the request before there is any code.
 
-  The model writes them as JSON (`read/2`), and here they become tests (`test_file/2`), so nobody has to
+  The model writes them as JSON (`read/2`), and here they become tests (`add_to/2`), so nobody has to
   believe in tests that read the code. `decide/2` reads what another call said about the ones that the
   writer of the code does not agree with.
 
@@ -31,6 +31,8 @@ defmodule Blackboex.Agent.Examples do
   # How many go in the docs
   @shown 3
   @test_file "/test/handler_test.ex"
+  # Begins what compares the answers, and says that a file of tests is ours
+  @compare ~s|  # The answer can have more fields than the example. nil is a field that is not there, and "*" any value\n|
 
   @type t :: %{
           name: String.t(),
@@ -42,6 +44,7 @@ defmodule Blackboex.Agent.Examples do
           rows: [%{table: String.t(), values: map()}]
         }
 
+  @type file :: %{path: String.t(), content: String.t(), file_type: String.t()}
   @type understood :: %{assumptions: [String.t()], examples: [t()]}
 
   @typedoc "The person only asked something, and wants no change."
@@ -62,7 +65,7 @@ defmodule Blackboex.Agent.Examples do
   def read(answer, template_type) do
     with {:ok, %{"examples" => [_ | _] = list} = data} <- Block.json(answer),
          {:ok, examples} <- all(list, &example(&1, calls(template_type))),
-         :ok <- own_names(examples) do
+         :ok <- different(examples) do
       {:ok, %{assumptions: texts(data["assumptions"]), examples: examples}}
     else
       {:ok, %{"answer" => <<_, _::binary>> = text} = data}
@@ -86,7 +89,7 @@ defmodule Blackboex.Agent.Examples do
     end)
   end
 
-  defp own_names(examples) do
+  defp different(examples) do
     names = Enum.map(examples, & &1.name)
     if names == Enum.uniq(names), do: :ok, else: {:error, "Two examples have the same name."}
   end
@@ -150,9 +153,57 @@ defmodule Blackboex.Agent.Examples do
 
   # ── As tests ───────────────────────────────────────────────────
 
-  @doc "Where the examples of a run go. The tests that the API has are not theirs to change."
-  @spec path([%{path: String.t()}]) :: String.t()
-  def path(tests) do
+  @doc """
+  The tests of an API with the examples of a run. They go to the file where the ones of the last run are, or
+  to a new one: what a person wrote is not theirs to change.
+  """
+  @spec add_to([file()], [t()]) :: [file()]
+  def add_to(tests, examples) do
+    case Enum.find(tests, &ours?/1) do
+      nil ->
+        tests ++ [test_file(path(tests), examples)]
+
+      ours ->
+        Enum.map(tests, &if(&1 == ours, do: %{ours | content: insert(ours, examples)}, else: &1))
+    end
+  end
+
+  @doc "The examples with names that the tests of an API do not have yet."
+  @spec own_names([t()], [file()]) :: [t()]
+  def own_names(examples, tests) do
+    taken =
+      for file <- tests,
+          ours?(file),
+          [_all, name] <- Regex.scan(~r/^  test "((?:[^"\\]|\\.)*)"/m, file.content),
+          do: name
+
+    Enum.map(examples, fn example ->
+      names =
+        Stream.concat(
+          [example.name],
+          Stream.map(Stream.iterate(2, &(&1 + 1)), &"#{example.name} (#{&1})")
+        )
+
+      %{example | name: Enum.find(names, &(quoted(&1) not in taken))}
+    end)
+  end
+
+  defp quoted(name), do: name |> lit() |> String.slice(1..-2//1)
+
+  defp ours?(file), do: String.contains?(file.content, @compare)
+
+  defp insert(file, examples) do
+    tests =
+      examples
+      |> Enum.map_join("\n\n", &test/1)
+      |> Code.format_string!(line_length: 96)
+      |> IO.iodata_to_binary()
+      |> String.replace(~r/^(?=.)/m, "  ")
+
+    String.replace(file.content, @compare, "#{tests}\n\n#{@compare}", global: false)
+  end
+
+  defp path(tests) do
     used = Enum.map(tests, & &1.path)
 
     [@test_file, "/test/examples_test.ex"]
@@ -160,21 +211,14 @@ defmodule Blackboex.Agent.Examples do
     |> Enum.find(&(&1 not in used))
   end
 
-  @doc "The examples as a file of tests."
-  @spec test_file(String.t(), [t()]) :: %{
-          path: String.t(),
-          content: String.t(),
-          file_type: String.t()
-        }
-  def test_file(path, examples) do
+  defp test_file(path, examples) do
     code = """
     defmodule #{path |> Path.basename(".ex") |> Macro.camelize()} do
       use ExUnit.Case
 
       #{Enum.map_join(examples, "\n\n", &test/1)}
 
-      # The answer can have more fields than the example. nil is a field that is not there, and "*" any value
-      defp assert_answer(answer, expected) do
+    #{@compare}  defp assert_answer(answer, expected) do
         answer = answer |> Jason.encode!() |> Jason.decode!()
         assert same?(answer, expected), "expected \#{inspect(expected)}, and the answer was \#{inspect(answer)}"
       end

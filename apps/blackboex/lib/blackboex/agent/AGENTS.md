@@ -89,8 +89,9 @@ The design and the reasons are in `docs/code-generation.md`.
 ## What a run gives
 
 - **Only the files that change.** The others stay as they are, also in their format.
-- **The examples are the tests.** They go to `/test/handler_test.ex` in a new API, and to a file of their own
-  (`/test/examples_test.ex`) when the API has tests: those belong to the person, and also run.
+- **The examples are the tests.** They go to `/test/handler_test.ex` in a new API, and the next runs add
+  theirs to the same file (`Examples.add_to/2`). When the tests are of a person, they go to a file of their own
+  (`/test/examples_test.ex`): those belong to the person, and also run.
 - **What the request left open** is in the summary, for the person to see.
 - **Code that compiles is never lost.** The best one goes to `:on_partial` at once. When the time, a limit or the
   provider stops the run later, the person gets a `:partial` proposal with the reason.

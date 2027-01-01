@@ -329,7 +329,7 @@ defmodule BlackboexWeb.Components.Editor.ChatPanelTest do
       ]
 
       html = render_panel(%{events: events})
-      assert html =~ "Write examples"
+      assert html =~ "Understand the request"
     end
 
     test "renders submit_code tool" do

@@ -105,8 +105,8 @@ defmodule Blackboex.FlowAgent.PromptsTest do
       refute msg =~ "Conversation history"
     end
 
-    test "truncates history messages longer than 500 chars" do
-      huge = String.duplicate("x", 1_000)
+    test "truncates history messages that are too long" do
+      huge = String.duplicate("x", 5_000)
       history = [%{role: "user", content: huge}]
 
       msg = Prompts.user_message(:generate, "hi", nil, history: history)

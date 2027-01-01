@@ -450,9 +450,10 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     {:noreply, socket}
   end
 
-  defp handle_agent_completed(socket, _run_id, %{kind: :plan}) do
+  defp handle_agent_completed(socket, run_id, %{kind: :plan}) do
     {:noreply,
      assign(socket,
+       current_run: AgentConversations.get_run(run_id),
        chat_loading: false,
        current_run_id: nil,
        streaming_tokens: "",

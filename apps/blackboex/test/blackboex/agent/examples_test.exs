@@ -18,7 +18,7 @@ defmodule Blackboex.Agent.ExamplesTest do
 
   defp run(examples, code, type \\ "computation") do
     {:ok, %{examples: examples}} = read(examples, type)
-    tests = Examples.test_file("/test/handler_test.ex", examples)
+    [tests] = Examples.add_to([], examples)
     {:ok, results} = TestRunner.run_files([tests], [%{path: "/src/handler.ex", content: code}])
     results
   end
@@ -67,7 +67,7 @@ defmodule Blackboex.Agent.ExamplesTest do
     end
   end
 
-  describe "test_file/2" do
+  describe "the tests" do
     test "compares the fields that the example has, and numbers with some tolerance" do
       code = "def handle(%{\"weight\" => w}), do: %{price: w * 5 + 0.0001, other: 1}"
       assert [%{status: "passed"}] = run([@example], code)
@@ -128,11 +128,25 @@ defmodule Blackboex.Agent.ExamplesTest do
     end
   end
 
-  test "path/1 never uses the file of somebody" do
-    assert Examples.path([]) == "/test/handler_test.ex"
-    one = [%{path: "/test/handler_test.ex"}]
-    assert Examples.path(one) == "/test/examples_test.ex"
-    assert Examples.path([%{path: "/test/examples_test.ex"} | one]) == "/test/examples_2_test.ex"
+  describe "add_to/2" do
+    defp named(name), do: shown(name, %{"price" => 25}, %{id: nil, env: %{}, rows: []})
+
+    test "never changes the file of a person" do
+      mine = %{path: "/test/handler_test.ex", content: "# mine", file_type: "test"}
+      assert [^mine, %{path: "/test/examples_test.ex"}] = Examples.add_to([mine], [named("a")])
+    end
+
+    test "uses the file of the last run, without a name two times" do
+      tests = Examples.add_to([], [named("a"), named(~s(say "hi"))])
+
+      again = Examples.own_names([named("a"), named(~s(say "hi")), named("b")], tests)
+      assert Enum.map(again, & &1.name) == ["a (2)", ~s{say "hi" (2)}, "b"]
+
+      assert [%{path: "/test/handler_test.ex", content: code}] = Examples.add_to(tests, again)
+      assert code == code |> Code.format_string!() |> IO.iodata_to_binary() |> Kernel.<>("\n")
+      assert length(Regex.scan(~r/^  test /m, code)) == 5
+      assert length(Regex.scan(~r/defp assert_answer/, code)) == 1
+    end
   end
 
   describe "to_markdown/1" do

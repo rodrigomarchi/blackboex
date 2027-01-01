@@ -49,6 +49,8 @@ defmodule Blackboex.Agent.Prompts do
     - Write from 4 to 8: the normal case, each rule of the request, the exact limits of each rule ("more than 30" has
       one with 30 and one with just above it), and input that the request refuses.
     - Calculate each number step by step before you write it.
+    - When something is rounded, one example has numbers where another way to round, or to round another part, gives a different
+      answer. 10% of 20 says nothing, and 10% of 25 does.
     - Expect only what the request says. Never invent a field, a text or a rule to have more to check.
     - Use the names of the fields of the request. When it has none, choose simple ones in snake_case, and use the same
       ones in all the examples.

@@ -30,10 +30,10 @@ defmodule Blackboex.Agents.UserPromptTest do
   end
 
   test "shortens long turns" do
-    long = String.duplicate("a", 2_000)
+    long = String.duplicate("a", 5_000)
     prompt = UserPrompt.build("Go on", history: [%{role: "user", content: long}])
 
     refute prompt =~ long
-    assert String.length(prompt) < 1_500
+    assert String.length(prompt) < 3_000
   end
 end

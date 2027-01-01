@@ -255,20 +255,6 @@ defmodule BlackboexWeb.Router do
       live "/env-vars", ProjectLive.EnvVars, :index
       live "/integrations", ProjectLive.LlmIntegrations, :index
       live "/members", ProjectMemberLive.Index, :index
-    end
-
-    live_session :project_editor,
-      layout: {BlackboexWeb.Layouts, :editor},
-      on_mount: [
-        {BlackboexWeb.UserAuth, :require_authenticated},
-        {BlackboexWeb.Hooks.SetOrganizationFromUrl, :default},
-        {BlackboexWeb.Hooks.SetProjectFromUrl, :default},
-        {BlackboexWeb.Hooks.AuthorizeEvents, :default},
-        {BlackboexWeb.Hooks.TrackCurrentPath, :default},
-        {BlackboexWeb.Hooks.PendingApprovals, :default},
-        {BlackboexWeb.Hooks.SpendingWarnings, :default},
-        {BlackboexWeb.Hooks.TrackLastVisited, :default}
-      ] do
       live "/apis/:api_slug/edit/chat", ApiLive.Edit.ChatLive
       live "/apis/:api_slug/edit/validation", ApiLive.Edit.ValidationLive
       live "/apis/:api_slug/edit/run", ApiLive.Edit.RunLive

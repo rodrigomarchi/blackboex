@@ -5,6 +5,13 @@ defmodule BlackboexWeb.ShowcaseLiveTest do
 
   alias BlackboexWeb.ShowcaseLive
 
+  defmodule Section do
+    @moduledoc false
+    use Phoenix.LiveComponent
+
+    def render(assigns), do: ~H"<div>{ShowcaseLive.render(@showcase)}</div>"
+  end
+
   # The routes exist only in development, so the page is rendered without them
   defp show(section) do
     {:ok, socket} = ShowcaseLive.mount(%{}, %{}, %Phoenix.LiveView.Socket{})
@@ -13,9 +20,8 @@ defmodule BlackboexWeb.ShowcaseLiveTest do
     socket
   end
 
-  defp html(socket) do
-    socket.assigns |> ShowcaseLive.render() |> rendered_to_string()
-  end
+  # Inside a component, because a section can show other live components
+  defp html(socket), do: render_component(Section, id: "section", showcase: socket.assigns)
 
   test "each section in the sidebar opens" do
     slugs =

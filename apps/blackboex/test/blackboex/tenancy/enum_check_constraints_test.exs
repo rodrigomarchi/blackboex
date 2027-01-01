@@ -65,15 +65,6 @@ defmodule Blackboex.Tenancy.EnumCheckConstraintsTest do
     end
   end
 
-  describe "pages enum CHECK constraints" do
-    test "rejects an invalid status" do
-      page = page_fixture()
-
-      assert %Ecto.ConstraintError{type: :check, constraint: "pages_status_check"} =
-               capture_constraint(fn -> Repo.update(change(page, status: "garbage")) end)
-    end
-  end
-
   describe "plans enum CHECK constraints" do
     test "rejects an invalid status" do
       plan = plan_fixture()

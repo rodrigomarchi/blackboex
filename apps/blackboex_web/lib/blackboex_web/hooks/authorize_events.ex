@@ -63,7 +63,7 @@ defmodule BlackboexWeb.Hooks.AuthorizeEvents do
       "clear_history" => :api_run_tests
     },
     BlackboexWeb.PageLive.Edit =>
-      Map.from_keys(@chat_events ++ ~w(save_title update_content toggle_status), :page_update),
+      Map.from_keys(@chat_events ++ ~w(save_title update_content), :page_update),
     BlackboexWeb.PageLive.Show => %{"copy" => :page_create},
     BlackboexWeb.PlaygroundLive.Edit =>
       @chat_events

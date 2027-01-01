@@ -3,69 +3,6 @@ defmodule BlackboexWeb.Components.StatusHelpersTest do
 
   alias BlackboexWeb.Components.StatusHelpers
 
-  # ── api_status_classes ────────────────────────────────────────────────
-
-  describe "api_status_classes/1" do
-    test "returns draft classes" do
-      assert StatusHelpers.api_status_classes("draft") ==
-               "border-status-draft bg-status-draft/10 text-status-draft-foreground"
-    end
-
-    test "returns compiled classes" do
-      assert StatusHelpers.api_status_classes("compiled") ==
-               "border-status-compiled bg-status-compiled/10 text-status-compiled-foreground"
-    end
-
-    test "returns published classes" do
-      assert StatusHelpers.api_status_classes("published") ==
-               "border-status-published bg-status-published/10 text-status-published-foreground"
-    end
-
-    test "returns archived classes" do
-      assert StatusHelpers.api_status_classes("archived") ==
-               "border-status-archived bg-status-archived/10 text-status-archived-foreground"
-    end
-
-    test "returns fallback classes for unknown status" do
-      assert StatusHelpers.api_status_classes("unknown") ==
-               "border bg-muted text-muted-foreground"
-
-      assert StatusHelpers.api_status_classes("") == "border bg-muted text-muted-foreground"
-      assert StatusHelpers.api_status_classes("DRAFT") == "border bg-muted text-muted-foreground"
-    end
-  end
-
-  # ── api_status_border ─────────────────────────────────────────────────
-
-  describe "api_status_border/1" do
-    test "returns draft border classes" do
-      assert StatusHelpers.api_status_border("draft") ==
-               "border-status-draft text-status-draft-foreground"
-    end
-
-    test "returns compiled border classes" do
-      assert StatusHelpers.api_status_border("compiled") ==
-               "border-status-compiled text-status-compiled-foreground"
-    end
-
-    test "returns published border classes" do
-      assert StatusHelpers.api_status_border("published") ==
-               "border-status-published text-status-published-foreground"
-    end
-
-    test "returns archived border classes" do
-      assert StatusHelpers.api_status_border("archived") ==
-               "border-status-archived text-status-archived-foreground"
-    end
-
-    test "returns fallback border classes for unknown status" do
-      assert StatusHelpers.api_status_border("unknown") ==
-               "border-border text-muted-foreground"
-
-      assert StatusHelpers.api_status_border("") == "border-border text-muted-foreground"
-    end
-  end
-
   # ── process_status_classes ────────────────────────────────────────────
 
   describe "process_status_classes/1" do

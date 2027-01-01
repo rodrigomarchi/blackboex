@@ -50,7 +50,7 @@ limit of the flow. It asks nothing to the database when the project has no limit
 
 **Purpose:** Subscribes to the approvals of the project and refreshes the sidebar, so its number is right while a page is open. `ApprovalLive.Index` also gets the message (`:approvals_changed`).
 
-**Use when:** `:project_scoped` and `:project_editor`. It needs the project and the current path, so it comes after both hooks.
+**Use when:** `:project_scoped`. It needs the project and the current path, so it comes after both hooks.
 
 ---
 
@@ -90,7 +90,7 @@ limit of the flow. It asks nothing to the database when the project has no limit
 
 **Sets assigns:** `list` — what `<.thing_list>` and `<.thing_card>` show. `list.details` is what `details/2` of the LiveView gave.
 
-**Use when:** A LiveView lists things of one kind: `on_mount {BlackboexWeb.Hooks.ThingList, :tables}`, and its callbacks `list/2`, `details/2` and, if it has filters, `filters/0`. `by_hand?/0` is for a list whose order people choose.
+**Use when:** A LiveView lists things of one kind: `on_mount {BlackboexWeb.Hooks.ThingList, :tables}`, and its callback `details/2` and, if it has filters, `filters/0`. `by_hand?/0` is for a list whose order people choose.
 
 **Notes:** It checks the policy of the kind itself (`BlackboexWeb.Things.can?/3`), with the roles that the person has now.
 
@@ -119,7 +119,7 @@ limit of the flow. It asks nothing to the database when the project has no limit
 
 **Use when:** `live_session :org_scoped` — org dashboard and org-level management pages that do not encode a project in the URL.
 
-**Do NOT use when:** Project-scoped routes (`:project_scoped`, `:project_editor`) — the project comes from the URL there via `SetProjectFromUrl`.
+**Do NOT use when:** Project-scoped routes (`:project_scoped`) — the project comes from the URL there via `SetProjectFromUrl`.
 
 **Side effects:** None. Always returns `{:cont, socket}`.
 
@@ -132,7 +132,7 @@ limit of the flow. It asks nothing to the database when the project has no limit
 **Sets assigns:**
 - `socket.assigns.current_path` — initialized to `nil` on mount, then set to `URI.parse(url).path` on every `handle_params` call (including live navigations within the same session)
 
-**Use when:** Any `live_session` whose layout contains a sidebar or navigation component that needs to know the active route. Present in all authenticated sessions: `:org_scoped`, `:project_scoped`, `:project_editor`, `:require_authenticated_user`.
+**Use when:** Any `live_session` whose layout contains a sidebar or navigation component that needs to know the active route. Present in all authenticated sessions: `:org_scoped`, `:project_scoped`, `:require_authenticated_user`.
 
 **Do NOT use when:** `:current_user` (auth pages) and `:admin` sessions — those layouts do not use a path-sensitive sidebar.
 
@@ -146,7 +146,7 @@ limit of the flow. It asks nothing to the database when the project has no limit
 
 **Sets assigns:** None.
 
-**Use when:** All sessions where users navigate org/project pages and you want "last visited" to be kept current: `:org_scoped`, `:project_scoped`, `:project_editor`.
+**Use when:** All sessions where users navigate org/project pages and you want "last visited" to be kept current: `:org_scoped`, `:project_scoped`.
 
 **Side effects:** Calls `Accounts.touch_last_visited/3` (DB write). Always returns `{:cont, socket}`.
 
@@ -192,26 +192,7 @@ live_session :project_scoped,
   ]
 ```
 
-Routes: project dashboard, APIs, flows, pages, playgrounds, API keys, members, settings.
-
----
-
-### Project editor routes (`/orgs/:org_slug/projects/:project_slug/.../edit`) — `:project_editor`
-
-```elixir
-live_session :project_editor,
-  layout: {BlackboexWeb.Layouts, :editor},
-  on_mount: [
-    {BlackboexWeb.UserAuth, :require_authenticated},           # 1. auth gate
-    {BlackboexWeb.Hooks.SetOrganizationFromUrl, :default},     # 2. org from :org_slug param
-    {BlackboexWeb.Hooks.SetProjectFromUrl, :default},          # 3. project from :project_slug param
-    {BlackboexWeb.Hooks.AuthorizeEvents, :default},            # 4. policy of each event
-    {BlackboexWeb.Hooks.TrackCurrentPath, :default},           # 5. sidebar active state
-    {BlackboexWeb.Hooks.PendingApprovals, :default},           # 6. count in the sidebar
-    {BlackboexWeb.Hooks.SpendingWarnings, :default},           # limits of AI spending
-    {BlackboexWeb.Hooks.TrackLastVisited, :default}            # 7. persist last-visited workspace
-  ]
-```
+Routes: everything inside a project, lists and editors, so the browser never loads the whole page between them.
 
 Routes: API editor tabs, page editor, playground editor, flow editor.
 

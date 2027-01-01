@@ -39,7 +39,7 @@ defmodule BlackboexWeb.Components.Flash do
       }
       phx-hook={@kind == :info && "FlashTimeout"}
       role="alert"
-      class="fixed right-4 top-16 z-[200]"
+      class="fixed left-1/2 top-14 z-[200] -translate-x-1/2"
       {@rest}
     >
       <div class={[

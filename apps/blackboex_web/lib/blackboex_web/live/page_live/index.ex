@@ -17,9 +17,6 @@ defmodule BlackboexWeb.PageLive.Index do
   alias BlackboexWeb.Things
 
   @impl BlackboexWeb.Hooks.ThingList
-  def list(:pages, scope), do: Pages.list_for_project(scope.project.id)
-
-  @impl BlackboexWeb.Hooks.ThingList
   def by_hand?, do: true
 
   @impl BlackboexWeb.Hooks.ThingList

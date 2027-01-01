@@ -5,24 +5,6 @@ defmodule BlackboexWeb.ApiLive.Edit.Helpers do
 
   import BlackboexWeb.Components.Helpers, only: [project_path: 2]
 
-  # ── Time Formatting ──────────────────────────────────────────────────
-
-  @spec time_ago(DateTime.t() | nil | term()) :: String.t()
-  def time_ago(nil), do: "never"
-
-  def time_ago(%DateTime{} = dt) do
-    diff = DateTime.diff(DateTime.utc_now(), dt, :second)
-
-    cond do
-      diff < 60 -> "just now"
-      diff < 3600 -> "#{div(diff, 60)} min ago"
-      diff < 86_400 -> "#{div(diff, 3600)} hours ago"
-      true -> "#{div(diff, 86_400)} days ago"
-    end
-  end
-
-  def time_ago(_), do: "unknown"
-
   # ── Code Stats ───────────────────────────────────────────────────────
 
   @spec count_lines(String.t() | nil) :: non_neg_integer()

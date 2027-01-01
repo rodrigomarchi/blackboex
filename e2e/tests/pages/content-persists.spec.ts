@@ -4,7 +4,7 @@ import { LoginPage } from '../../pages/LoginPage';
 import { PageEditorPage } from '../../pages/PageEditorPage';
 
 test.describe('@feature:pages Pages', () => {
-  test('title, markdown content, and status persist after reload', async ({
+  test('title and markdown content persist after reload', async ({
     page,
   }) => {
     const workspace = seedWorkspace();
@@ -18,13 +18,12 @@ test.describe('@feature:pages Pages', () => {
 
     await editor.renameTitle('Updated Release Notes');
     await editor.replaceContent('Browser saved content');
-    await editor.toggleStatusTo('published');
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
 
     await page.reload();
     await editor.waitForEditor();
 
     await expect(editor.titleInput).toHaveValue('Updated Release Notes');
     await expect(editor.editor).toContainText('Browser saved content');
-    await expect(page.getByText('published', { exact: true })).toBeVisible();
   });
 });

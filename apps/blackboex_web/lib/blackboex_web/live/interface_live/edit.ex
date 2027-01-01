@@ -21,6 +21,7 @@ defmodule BlackboexWeb.InterfaceLive.Edit do
   import BlackboexWeb.Components.Shared.LinkTabs
   import BlackboexWeb.Components.Shared.LinkTile
   import BlackboexWeb.Components.Shared.Outcome
+  import BlackboexWeb.Components.Shared.ThingHeader
   import BlackboexWeb.InterfaceLive.Helpers
 
   alias Blackboex.Interfaces
@@ -94,11 +95,7 @@ defmodule BlackboexWeb.InterfaceLive.Edit do
 
   def render(assigns) do
     ~H"""
-    <.page_header
-      title={@saved.title}
-      back_path={@base}
-      back_label={"All #{String.downcase(@about.title)}"}
-    >
+    <.thing_header kind={@kind} thing={@saved} scope={@current_scope}>
       <:badge><.interface_status interface={@saved} /></:badge>
       <:actions>
         <.link_tabs tabs={@tabs} active={:design} size="sm" />
@@ -123,7 +120,7 @@ defmodule BlackboexWeb.InterfaceLive.Edit do
           <.icon name="hero-rocket-launch" class="size-4" /> Publish
         </.button>
       </:actions>
-    </.page_header>
+    </.thing_header>
     <.page>
       <.outcome
         :if={@publish_error}

@@ -22,7 +22,7 @@ Free-form Markdown pages within projects for planning, documentation, and notes.
 | `get_page/2` | `(project_id, page_id)` | `Page.t() \| nil` | Fetch by project + id |
 | `get_for_org/2` | `(org_id, page_id)` | `Page.t() \| nil` | Org-scoped fetch by id; returns nil when not found or cross-org |
 | `get_page_by_slug/2` | `(project_id, slug)` | `Page.t() \| nil` | Fetch by project + slug |
-| `update_page/2` | `(page, attrs)` | `{:ok, Page.t()} \| {:error, ...}` | Update title, content, status; slug is immutable. The collections of documents that have the page read it again |
+| `update_page/2` | `(page, attrs)` | `{:ok, Page.t()} \| {:error, ...}` | Update title, content; slug is immutable. The collections of documents that have the page read it again |
 | `delete_page/1` | `(page)` | `{:ok, Page.t()} \| {:error, ...}` | Delete a page (children become root) |
 | `move_page/3` | `(page, new_parent_id, position)` | `{:ok, Page.t()} \| {:error, atom() \| Ecto.Changeset.t()}` | Moves a page in the tree, before the one that is there, and gives the others their new positions; validates depth ≤5, no circular refs |
 | `change_page/2` | `(page, attrs \\ %{})` | `Ecto.Changeset.t()` | Build changeset for form use |
@@ -34,7 +34,6 @@ Free-form Markdown pages within projects for planning, documentation, and notes.
 - **Content validation**: Max 1MB (1,048,576 chars)
 - **LIKE search**: Sanitizes `%`, `_`, `\` wildcards before interpolation
 - **Denormalized `organization_id`**: Follows project-scoped entity convention (same as Api, Flow). Tenant coherence is DB-enforced by a composite FK `(project_id, organization_id) → projects(id, organization_id)` (`pages_project_id_fkey`, `match: :full`); `changeset/2` declares `foreign_key_constraint(:project_id)`. Locked by `Blackboex.Tenancy.CompositeTenantFkTest`.
-- **Status CHECK (DB backstop)**: `pages_status_check` mirrors `@valid_statuses` (`draft`/`published`) alongside `validate_inclusion/3`; a raw out-of-range write raises `Ecto.ConstraintError` (`type: :check`). Locked by `Blackboex.Tenancy.EnumCheckConstraintsTest`.
 - Managed sample pages store `sample_uuid` and `sample_manifest_version`; `Blackboex.Samples.Manifest` is the source of truth. They are the guide of the product: people read and copy them, and each version rewrites them.
 
 ## Policy Rules

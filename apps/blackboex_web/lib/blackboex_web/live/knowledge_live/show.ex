@@ -15,6 +15,7 @@ defmodule BlackboexWeb.KnowledgeLive.Show do
   import BlackboexWeb.Components.Knowledge.KnowledgeDrawers
   import BlackboexWeb.Components.Shared.Hint
   import BlackboexWeb.Components.Shared.Panel
+  import BlackboexWeb.Components.Shared.ThingHeader
   import BlackboexWeb.Components.UI.InlineInput
   import BlackboexWeb.KnowledgeLive.Helpers
 
@@ -188,17 +189,13 @@ defmodule BlackboexWeb.KnowledgeLive.Show do
 
   def render(assigns) do
     ~H"""
-    <.page_header title={@collection.name} back_path={@base} back_label="All collections">
+    <.thing_header kind={:knowledge} thing={@collection} scope={@current_scope}>
       <:badge>
         <.badge variant="secondary" size="xs">{documents_text(length(@documents))}</.badge>
       </:badge>
       <:actions>
-        <.button variant="ghost-muted" size="sm" patch={page_url(@view, open: "use")}>
-          <.icon name="hero-bolt" class="size-4" /> Use it
-        </.button>
-        <.button variant="ghost-muted" size="sm" navigate={"#{@path}/settings"}>
-          <.icon name="hero-cog-6-tooth" class="size-4" /> Settings
-        </.button>
+        <.header_action icon="hero-bolt" label="Use it" patch={page_url(@view, open: "use")} />
+        <.header_action icon="hero-cog-6-tooth" label="Settings" navigate={"#{@path}/settings"} />
         <.button
           variant="primary"
           size="sm"
@@ -208,7 +205,7 @@ defmodule BlackboexWeb.KnowledgeLive.Show do
           <.icon name="hero-plus" class="size-4" /> Add documents
         </.button>
       </:actions>
-    </.page_header>
+    </.thing_header>
 
     <div class="flex min-h-0 flex-1">
       <div class="min-w-0 flex-1 space-y-6 overflow-y-auto p-6">

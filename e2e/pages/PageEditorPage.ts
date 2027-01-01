@@ -43,7 +43,7 @@ export class PageEditorPage {
     this.titleInput = page.getByPlaceholder('Untitled');
     this.tiptapRoot = page.locator('#page-tiptap-editor');
     this.editor = page.locator('#page-tiptap-editor [contenteditable="true"]');
-    this.sidebarTree = page.getByTestId('sidebar-tree');
+    this.sidebarTree = page.locator('#app-sidebar-desktop').getByTestId('sidebar-tree');
     this.saveIndicator = page.getByText('Saved', { exact: true });
     this.chatPanel = page
       .locator('[data-component="agent-chat-panel"]')
@@ -220,17 +220,6 @@ export class PageEditorPage {
 
     await expect(item).toBeVisible();
     await item.dispatchEvent('mousedown');
-  }
-
-  async toggleStatusTo(status: 'draft' | 'published') {
-    const opposite = status === 'published' ? 'draft' : 'published';
-
-    if (await this.page.getByText(status, { exact: true }).isVisible()) {
-      return;
-    }
-
-    await this.page.getByText(opposite, { exact: true }).click();
-    await expect(this.page.getByText(status, { exact: true })).toBeVisible();
   }
 
   async expandProjectAndPages(projectName: string) {

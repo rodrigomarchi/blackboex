@@ -97,3 +97,32 @@ test.describe('@feature:navigation Lists', () => {
     });
   });
 });
+
+test('the name in a header goes to another thing of the same kind', async ({
+  page,
+}) => {
+  const workspace = seedWorkspace();
+  await new LoginPage(page).loginWithPassword(
+    workspace.email,
+    workspace.password,
+  );
+  const base = `/orgs/${workspace.org.slug}/projects/${workspace.project.slug}`;
+  for (const title of ['Alpha notes', 'Beta notes']) {
+    await startNew(page, `${base}/pages`, 'meeting', title);
+    await expect(page).toHaveURL(/\/edit$/);
+  }
+
+  const name = page.getByTestId('thing-switch');
+  const search = page.getByPlaceholder('Search pages');
+  await expect(name).toHaveText('Beta notes');
+  await name.click();
+  await expect(search).toBeFocused();
+  await shot(page, 'thing-switcher');
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveCount(0);
+
+  await name.click();
+  await search.fill('alpha');
+  await search.press('Enter');
+  await expect(name).toHaveText('Alpha notes');
+});

@@ -38,7 +38,7 @@ A part is done when:
 | 14 | One way to move around: shared lists | Done |
 | 15 | One way to move around: a list for each kind of thing | Done |
 | 16 | One way to move around: one way to create | Done |
-| 17 | One way to move around: one header for the editors | To do |
+| 17 | One way to move around: one header for the editors | Done |
 | 18 | One way to move around: the menu and the first screens | To do |
 | 19 | One way to move around: without the tree | To do |
 
@@ -508,8 +508,16 @@ screen lists the things, and a thing opens in its editor**.
 
 ## 17. One header for the editors
 
-- [ ] Back, name, status and actions, the same for every editor
-- [ ] The name opens a search to go to another thing of the same kind
+- [x] Back, name, status and actions, the same for every editor
+- [x] The name opens a search to go to another thing of the same kind
+- [x] One layout and one session for lists and editors: the browser does not load the whole page between them
+- [x] On a phone, what there is to do goes below the name, and the editors have the menu too
+
+**Decisions**
+
+- The header of a flow keeps what people use all the time. Copy, JSON, Pause and the guide are in a menu, and
+  the address of the webhook is only in Automation, next to its secret.
+- The pages do not have a status any more: "draft" and "published" changed nothing.
 
 ## 18. The menu and the first screens
 

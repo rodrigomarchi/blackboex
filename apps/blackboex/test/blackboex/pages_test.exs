@@ -65,7 +65,6 @@ defmodule Blackboex.PagesTest do
 
       assert {:ok, %Page{} = page} = Pages.create_page(attrs)
       assert page.title == "Getting Started Guide"
-      assert page.status == "draft"
       assert page.content == ""
       assert page.project_id == project.id
       assert page.organization_id == org.id
@@ -146,12 +145,6 @@ defmodule Blackboex.PagesTest do
 
       assert {:ok, updated} = Pages.update_page(page, %{title: "New Title"})
       assert updated.slug == original_slug
-    end
-
-    test "updates status" do
-      page = page_fixture()
-      assert {:ok, updated} = Pages.update_page(page, %{status: "published"})
-      assert updated.status == "published"
     end
   end
 
@@ -486,17 +479,15 @@ defmodule Blackboex.PagesTest do
       assert %{content: [_]} = errors_on(cs)
     end
 
-    test "preserves title, slug, and status", %{page: page, user: user, org: org} do
+    test "preserves title and slug", %{page: page, user: user, org: org} do
       scope = %{user: user, organization: org}
       original_title = page.title
       original_slug = page.slug
-      original_status = page.status
 
       assert {:ok, updated} = Pages.record_ai_edit(page, "new body", scope)
 
       assert updated.title == original_title
       assert updated.slug == original_slug
-      assert updated.status == original_status
     end
 
     test "empty string is accepted", %{page: page, user: user, org: org} do

@@ -16,9 +16,6 @@ defmodule BlackboexWeb.TableLive.Index do
   @preview_rows 3
 
   @impl BlackboexWeb.Hooks.ThingList
-  def list(:tables, scope), do: Tables.list(scope.project.id)
-
-  @impl BlackboexWeb.Hooks.ThingList
   def details(tables, scope) do
     %{
       rows: Tables.newest_rows(tables, @preview_rows),

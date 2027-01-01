@@ -1,6 +1,6 @@
 A flow is rarely alone: it writes in a table, calls another flow, and its AI uses an API. A copy takes all of it, so it works where it arrives. Before anything happens, you see what will be created, what changes and what is missing.
 
-Open a flow and choose **Copy**.
+Open a flow and choose **Copy** in the menu **More**.
 
 ## Try it
 

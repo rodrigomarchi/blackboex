@@ -37,10 +37,12 @@ defmodule BlackboexWeb.Layouts do
 
   @spec app(map()) :: Phoenix.LiveView.Rendered.t()
   def app(assigns) do
+    assigns = assign(assigns, :canvas?, canvas?(assigns))
+
     ~H"""
     <div class="flex h-screen">
       <%!-- Sidebar (hidden on mobile, visible on md+) --%>
-      <div class="hidden md:flex">
+      <div :if={!@canvas?} class="hidden md:flex">
         <.sidebar
           id="app-sidebar-desktop"
           current_scope={@current_scope}
@@ -50,7 +52,10 @@ defmodule BlackboexWeb.Layouts do
 
       <div class="flex flex-1 flex-col overflow-hidden">
         <%!-- Mobile header --%>
-        <header class="flex h-14 shrink-0 items-center border-b bg-card px-4 md:hidden">
+        <header
+          :if={!@canvas?}
+          class="flex h-14 shrink-0 items-center border-b bg-card px-4 md:hidden"
+        >
           <.logo_full class="h-6" />
           <div class="flex-1" />
           <.button
@@ -68,7 +73,7 @@ defmodule BlackboexWeb.Layouts do
         </header>
 
         <%!-- Mobile sidebar overlay --%>
-        <div id="mobile-menu" class="hidden border-b bg-card md:hidden">
+        <div :if={!@canvas?} id="mobile-menu" class="hidden border-b bg-card md:hidden">
           <.sidebar
             id="app-sidebar-mobile"
             current_scope={@current_scope}
@@ -126,43 +131,6 @@ defmodule BlackboexWeb.Layouts do
     """
   end
 
-  @doc """
-  Editor layout for the API code editor page.
-  Full-width, full-height, minimal chrome — the editor page manages its own toolbar.
-  """
-  attr :flash, :map, required: true
-
-  attr :current_scope, :map,
-    default: nil,
-    doc: "the current scope"
-
-  attr :current_path, :string,
-    default: nil,
-    doc: "the current URL path for sidebar active state"
-
-  @spec editor(map()) :: Phoenix.LiveView.Rendered.t()
-  def editor(assigns) do
-    assigns = assign(assigns, :hide_editor_sidebar, hide_editor_sidebar?(assigns))
-
-    ~H"""
-    <div class="flex h-screen overflow-hidden bg-background text-foreground">
-      <div :if={!@hide_editor_sidebar} class="hidden md:flex">
-        <.sidebar
-          id="editor-sidebar"
-          current_scope={@current_scope}
-          current_path={@current_path}
-        />
-      </div>
-      <div class="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <.spending_warnings {assigns} />
-        <div class="min-h-0 flex-1 overflow-hidden">{@inner_content}</div>
-      </div>
-    </div>
-
-    <.flash_group flash={@flash} />
-    """
-  end
-
   # Only the pages of a project have them. The page of the spending says it with its own numbers
   defp spending_warnings(%{spending_warnings: [_ | _], current_scope: scope} = assigns) do
     assigns = assign(assigns, :spending_path, project_path(scope, "/settings/spending"))
@@ -178,12 +146,11 @@ defmodule BlackboexWeb.Layouts do
 
   defp spending_warnings(assigns), do: ~H""
 
-  # Full-screen editors hide the side nav to maximize canvas real-estate.
-  defp hide_editor_sidebar?(%{current_path: path}) when is_binary(path) do
-    Regex.match?(~r{/flows/[^/]+/edit(?:\?.*)?$}, path)
-  end
+  # The canvas of a flow takes the whole window
+  defp canvas?(%{current_path: path}) when is_binary(path),
+    do: Regex.match?(~r{/flows/[^/]+/edit(?:\?.*)?$}, path)
 
-  defp hide_editor_sidebar?(_), do: false
+  defp canvas?(_assigns), do: false
 
   defp toggle_mobile_menu do
     JS.toggle(to: "#mobile-menu")

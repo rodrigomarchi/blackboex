@@ -32,6 +32,20 @@ defmodule BlackboexWeb.Things do
   @type thing :: struct()
   @type verb :: :create | :update | :delete
 
+  @doc "All the things of a kind that the person of the scope can enter."
+  @spec list(kind(), map()) :: [thing()]
+  def list(:projects, scope),
+    do: Projects.list_user_projects(scope.organization.id, scope.user.id)
+
+  def list(:flows, scope), do: Flows.list_for_project(scope.project.id)
+  def list(:apis, scope), do: Apis.list_for_project(scope.project.id)
+  def list(:playgrounds, scope), do: Playgrounds.list_for_project(scope.project.id)
+  def list(:pages, scope), do: Pages.list_for_project(scope.project.id)
+  def list(:forms, scope), do: Interfaces.list(scope.project.id, "form")
+  def list(:chats, scope), do: Interfaces.list(scope.project.id, "chat")
+  def list(:tables, scope), do: Tables.list(scope.project.id)
+  def list(:knowledge, scope), do: Knowledge.list(scope.project.id)
+
   @doc "One thing of the project of the scope. For a project, one of its organization."
   @spec get(kind(), map(), String.t()) :: thing() | nil
   def get(kind, scope, id) when kind in [:projects, :flows, :apis, :playgrounds, :pages] do

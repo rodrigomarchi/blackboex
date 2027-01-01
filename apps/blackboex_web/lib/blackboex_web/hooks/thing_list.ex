@@ -1,6 +1,6 @@
 defmodule BlackboexWeb.Hooks.ThingList do
   @moduledoc """
-  A screen that lists things of one kind. The LiveView only says which things there are and how a
+  A screen that lists things of one kind. The LiveView only says how a
   card looks. This hook does the rest: the search, the filter, the order and the page, which are
   in the address, and to rename, move and delete a thing.
 
@@ -28,16 +28,13 @@ defmodule BlackboexWeb.Hooks.ThingList do
 
   @type filter :: %{key: String.t(), label: String.t(), match: (struct() -> boolean())}
 
-  @doc "All the things of the kind, of the project of the scope."
-  @callback list(Things.kind(), map()) :: [struct()]
-
   @doc "What the cards of these things show that is not in the things."
   @callback details([struct()], map()) :: map()
 
   @doc "Ways to see only some of them."
   @callback filters() :: [filter()]
 
-  @doc "If people put the things in order, and `c:list/2` gives them like that."
+  @doc "If people put the things in order, and `BlackboexWeb.Things.list/2` gives them like that."
   @callback by_hand?() :: boolean()
 
   @optional_callbacks filters: 0, by_hand?: 0
@@ -249,7 +246,7 @@ defmodule BlackboexWeb.Hooks.ThingList do
   # ── What the screen shows ────────────────────────────────────
 
   defp load(%{assigns: %{list: %{view: view} = list, current_scope: scope}} = socket) do
-    all = socket.view.list(list.kind, scope)
+    all = Things.list(list.kind, scope)
     found = Enum.filter(all, &matches?(&1, String.downcase(view.q)))
     shown = found |> Enum.filter(match(socket, view.show)) |> sort(socket, view.sort)
     size = if by_hand?(socket), do: max(length(shown), 1), else: @page_size

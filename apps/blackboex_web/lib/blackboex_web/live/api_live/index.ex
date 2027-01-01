@@ -6,6 +6,7 @@ defmodule BlackboexWeb.ApiLive.Index do
   @behaviour BlackboexWeb.Hooks.ThingList
 
   import BlackboexWeb.ApiLive.Edit.Helpers, only: [edit_tab_path: 3]
+  import BlackboexWeb.Components.Apis.ApiStatus
   import BlackboexWeb.Components.DropdownMenu, only: [menu_item: 1]
   import BlackboexWeb.Components.Shared.CopyLink
   import BlackboexWeb.Components.Shared.DashboardHelpers, only: [format_latency: 1]
@@ -13,17 +14,10 @@ defmodule BlackboexWeb.ApiLive.Index do
   import BlackboexWeb.Components.Shared.Pictures
   import BlackboexWeb.Components.Shared.ThingCard
   import BlackboexWeb.Components.Shared.ThingList
-  import BlackboexWeb.Components.UI.StatusDot
 
-  alias Blackboex.Apis
   alias Blackboex.Apis.DashboardQueries
 
   @days 14
-  @working ~w(pending generating validating)
-
-  @impl BlackboexWeb.Hooks.ThingList
-  def list(:apis, scope), do: Apis.list_for_project(scope.project.id)
-
   @impl BlackboexWeb.Hooks.ThingList
   def details(apis, _scope), do: DashboardQueries.api_use(apis, @days)
 
@@ -109,23 +103,6 @@ defmodule BlackboexWeb.ApiLive.Index do
         </.thing_card>
       </:card>
     </.thing_list>
-    """
-  end
-
-  attr :api, :map, required: true
-
-  defp api_status(assigns) do
-    {status, label} =
-      case assigns.api do
-        %{generation_status: working} when working in @working -> {"running", "AI is working"}
-        %{status: "published"} -> {"active", "Published"}
-        _not_yet -> {"draft", "Not published"}
-      end
-
-    assigns = assign(assigns, status: status, label: label)
-
-    ~H"""
-    <.status_dot status={@status} label={@label} pulse={@status == "running"} />
     """
   end
 

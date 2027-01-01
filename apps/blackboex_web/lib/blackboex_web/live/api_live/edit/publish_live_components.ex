@@ -6,13 +6,13 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLiveComponents do
 
   use BlackboexWeb, :html
 
+  import BlackboexWeb.Components.Apis.ApiStatus
   import BlackboexWeb.Components.Badge
   import BlackboexWeb.Components.Shared.InlineCode
+  import BlackboexWeb.Components.TimeFormat, only: [since: 2]
   import BlackboexWeb.Components.UI.FieldLabel
   import BlackboexWeb.Components.UI.SectionHeading
   import BlackboexWeb.Components.Shared.StatMini
-
-  import BlackboexWeb.ApiLive.Edit.Helpers, only: [time_ago: 1]
 
   import BlackboexWeb.ApiLive.Edit.PublishLiveHelpers,
     only: [
@@ -36,9 +36,7 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLiveComponents do
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <span class="text-muted-caption">Status</span>
-          <.badge variant="status" class={api_status_border(@api.status)}>
-            {@api.status}
-          </.badge>
+          <.api_status api={@api} />
         </div>
         <.button
           :if={@api.status == "compiled"}
@@ -87,7 +85,7 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLiveComponents do
             ({@published_version.version_label})
           </span>
           <span class="text-muted-foreground">
-            published {time_ago(@published_version.inserted_at)}
+            published {since(@published_version.inserted_at, DateTime.utc_now())}
           </span>
         </div>
       <% end %>

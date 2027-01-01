@@ -4,46 +4,10 @@ defmodule BlackboexWeb.Components.StatusHelpers do
 
   All classes reference semantic CSS tokens defined in app.css.
   Token naming convention (maps to CSS vars in app.css):
-  - API lifecycle: `bg-status-{name}`, `text-status-{name}-foreground`, `border-status-{name}`
+  - Status: `bg-status-{name}`, `text-status-{name}-foreground`, `border-status-{name}`
   - Feedback: `bg-success`, `text-success-foreground`, `bg-warning`, `text-info`, etc.
   - Charts: `var(--color-chart-{n})` for SVG fills
   """
-
-  @doc """
-  Returns CSS classes for API lifecycle status badges.
-
-  ## Examples
-
-      api_status_classes("published")
-      #=> "border-status-published bg-status-published/10 text-status-published-foreground"
-  """
-  @spec api_status_classes(String.t()) :: String.t()
-  def api_status_classes("draft"),
-    do: "border-status-draft bg-status-draft/10 text-status-draft-foreground"
-
-  def api_status_classes("compiled"),
-    do: "border-status-compiled bg-status-compiled/10 text-status-compiled-foreground"
-
-  def api_status_classes("published"),
-    do: "border-status-published bg-status-published/10 text-status-published-foreground"
-
-  def api_status_classes("archived"),
-    do: "border-status-archived bg-status-archived/10 text-status-archived-foreground"
-
-  def api_status_classes(_), do: "border bg-muted text-muted-foreground"
-
-  @doc """
-  Returns CSS classes for API status border/text (used in editor toolbar, status bar).
-  """
-  @spec api_status_border(String.t()) :: String.t()
-  def api_status_border("draft"), do: "border-status-draft text-status-draft-foreground"
-  def api_status_border("compiled"), do: "border-status-compiled text-status-compiled-foreground"
-
-  def api_status_border("published"),
-    do: "border-status-published text-status-published-foreground"
-
-  def api_status_border("archived"), do: "border-status-archived text-status-archived-foreground"
-  def api_status_border(_), do: "border-border text-muted-foreground"
 
   @doc """
   Returns CSS classes for process state badges (pending, generating, running, etc.).

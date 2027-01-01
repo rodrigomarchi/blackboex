@@ -295,8 +295,14 @@ export class FlowEditorPage {
     await this.page.waitForTimeout(150);
   }
 
+  /** What is in the menu of the header. */
+  async chooseMore(action: string) {
+    await this.page.getByTestId('flow-more').click();
+    await this.page.getByTestId(`flow-action-${action}`).click();
+  }
+
   async openJsonPreview() {
-    await this.page.getByTestId('flow-action-json').click();
+    await this.chooseMore('json');
     await expect(this.jsonModal).toBeVisible();
   }
 

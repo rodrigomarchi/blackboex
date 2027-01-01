@@ -16,10 +16,6 @@ defmodule BlackboexWeb.ProjectLive.Index do
   @shown 8
 
   @impl BlackboexWeb.Hooks.ThingList
-  def list(:projects, scope),
-    do: Projects.list_user_projects(scope.organization.id, scope.user.id)
-
-  @impl BlackboexWeb.Hooks.ThingList
   def details(projects, scope) do
     scopes = Projects.enter_all(scope, projects)
 

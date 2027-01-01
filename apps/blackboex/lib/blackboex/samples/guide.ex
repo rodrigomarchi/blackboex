@@ -88,7 +88,6 @@ defmodule Blackboex.Samples.Guide do
         Pages.update_page(pages[sample.sample_uuid], %{
           title: sample.title,
           content: GuideContent.render(sample.content, addresses),
-          status: "published",
           position: sample.position,
           parent_id: parent && parent.id,
           sample_manifest_version: Manifest.version()
@@ -102,7 +101,6 @@ defmodule Blackboex.Samples.Guide do
     {:ok, page} =
       Pages.create_page(%{
         title: sample.title,
-        status: "published",
         position: sample.position,
         organization_id: project.organization_id,
         project_id: project.id,

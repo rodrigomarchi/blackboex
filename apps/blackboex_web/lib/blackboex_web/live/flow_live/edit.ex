@@ -1456,13 +1456,11 @@ defmodule BlackboexWeb.FlowLive.Edit do
     >
       <.flow_header
         flow={@flow}
-        back_path={"#{@project_path}/flows"}
+        scope={@current_scope}
+        path={"#{@project_path}/flows/#{@flow.id}"}
         saving={@saving}
         saved={@saved}
         chat_open={@chat_open}
-        guide_path={guide_path(@current_scope, "/flows")}
-        copy_path={"#{@project_path}/flows/#{@flow.id}/copy"}
-        quality_path={"#{@project_path}/flows/#{@flow.id}/quality"}
       />
 
       <%!-- Editor area --%>

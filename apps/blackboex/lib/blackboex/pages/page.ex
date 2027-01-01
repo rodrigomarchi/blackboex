@@ -11,7 +11,6 @@ defmodule Blackboex.Pages.Page do
 
   @type t :: %__MODULE__{}
 
-  @valid_statuses ~w(draft published)
   @max_content_length 1_048_576
 
   @primary_key {:id, :binary_id, autogenerate: true}
@@ -20,7 +19,6 @@ defmodule Blackboex.Pages.Page do
     field :title, :string
     field :slug, :string
     field :content, :string, default: ""
-    field :status, :string, default: "draft"
     field :position, :integer, default: 0
     field :sample_uuid, Ecto.UUID
     field :sample_manifest_version, :string
@@ -41,7 +39,6 @@ defmodule Blackboex.Pages.Page do
       :title,
       :slug,
       :content,
-      :status,
       :organization_id,
       :project_id,
       :user_id,
@@ -54,7 +51,6 @@ defmodule Blackboex.Pages.Page do
     |> validate_length(:title, min: 1, max: 255)
     |> validate_length(:content, max: @max_content_length)
     |> Slug.put(:title, unique: true)
-    |> validate_inclusion(:status, @valid_statuses)
     |> unique_constraint([:project_id, :slug], error_key: :slug)
     |> foreign_key_constraint(:project_id)
     |> parent_constraint()
@@ -69,7 +65,6 @@ defmodule Blackboex.Pages.Page do
     |> cast(attrs, [
       :title,
       :content,
-      :status,
       :parent_id,
       :position,
       :sample_uuid,
@@ -78,7 +73,6 @@ defmodule Blackboex.Pages.Page do
     |> validate_required([:title])
     |> validate_length(:title, min: 1, max: 255)
     |> validate_length(:content, max: @max_content_length)
-    |> validate_inclusion(:status, @valid_statuses)
     |> validate_no_self_parent()
     |> parent_constraint()
   end

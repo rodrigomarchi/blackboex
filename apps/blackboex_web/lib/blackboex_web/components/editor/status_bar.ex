@@ -1,11 +1,10 @@
 defmodule BlackboexWeb.Components.Editor.StatusBar do
   @moduledoc """
   Status bar displayed at the bottom of the editor page.
-  Shows language, version number, and compilation status.
+  Shows the language and the version.
   """
   use BlackboexWeb, :html
 
-  attr :api, :map, required: true
   attr :versions, :list, default: []
   attr :selected_version, :map, default: nil
 
@@ -19,8 +18,6 @@ defmodule BlackboexWeb.Components.Editor.StatusBar do
       <span class="opacity-30">│</span>
       <span :if={@latest_version}>v{@latest_version.version_number}</span>
       <span :if={!@latest_version}>no versions</span>
-      <span class="opacity-30">│</span>
-      <span class={status_text_color(@api.status)}>{@api.status}</span>
       <%= if @selected_version do %>
         <span class="opacity-30">│</span>
         <span class="text-info-foreground">viewing v{@selected_version.version_number}</span>
@@ -36,6 +33,4 @@ defmodule BlackboexWeb.Components.Editor.StatusBar do
     </div>
     """
   end
-
-  defp status_text_color(status), do: api_status_classes(status)
 end

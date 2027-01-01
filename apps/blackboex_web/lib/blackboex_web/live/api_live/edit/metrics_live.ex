@@ -7,6 +7,7 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLive do
 
   import Ecto.Query
   import BlackboexWeb.ApiLive.Edit.EditorShell
+  import BlackboexWeb.Components.TimeFormat, only: [since: 2]
   import BlackboexWeb.Components.UI.SectionHeading
   import BlackboexWeb.Components.Shared.StatMini
 
@@ -153,7 +154,7 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLive do
                   <% end %>
                 </div>
                 <span class="shrink-0 text-muted-foreground">
-                  {format_time_ago(error.inserted_at)}
+                  {since(error.inserted_at, DateTime.utc_now())}
                 </span>
               </div>
             </.panel>
@@ -272,15 +273,4 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLive do
 
   defp metrics_average([]), do: 0.0
   defp metrics_average(list), do: Enum.sum(list) / length(list)
-
-  defp format_time_ago(%DateTime{} = time) do
-    diff = DateTime.diff(DateTime.utc_now(), time, :second)
-
-    cond do
-      diff < 60 -> "#{diff}s ago"
-      diff < 3600 -> "#{div(diff, 60)}m ago"
-      diff < 86_400 -> "#{div(diff, 3600)}h ago"
-      true -> "#{div(diff, 86_400)}d ago"
-    end
-  end
 end

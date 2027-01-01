@@ -193,17 +193,17 @@ defmodule BlackboexWeb.ApiLive.PanelsTest do
   end
 
   describe "compile state after save" do
-    test "status badge updates after successful compile", %{conn: conn, api: api} do
+    test "the header says if people can call it", %{conn: conn, api: api} do
       {:ok, _lv, html} = live(conn, api_editor(api, "chat"))
-      assert html =~ "draft"
+      assert html =~ "Not published"
 
       code = "def handle(_), do: %{ok: true}"
       {:ok, _module} = Compiler.compile(api, code)
-      {:ok, _api} = Apis.update_api(api, %{status: "compiled"})
+      {:ok, _api} = Apis.update_api(api, %{status: "published"})
 
-      {:ok, _lv, html} = live(conn, api_editor(api, "chat"))
+      {:ok, view, _html} = live(conn, api_editor(api, "chat"))
 
-      assert html =~ "compiled"
+      assert_has(view, "header", "Published")
 
       on_exit(fn ->
         Compiler.unload(api)

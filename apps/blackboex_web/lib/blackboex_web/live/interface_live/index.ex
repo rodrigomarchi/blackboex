@@ -20,10 +20,6 @@ defmodule BlackboexWeb.InterfaceLive.Index do
   @days 14
 
   @impl BlackboexWeb.Hooks.ThingList
-  def list(:forms, scope), do: Interfaces.list(scope.project.id, "form")
-  def list(:chats, scope), do: Interfaces.list(scope.project.id, "chat")
-
-  @impl BlackboexWeb.Hooks.ThingList
   def details(interfaces, _scope), do: Interfaces.use_counts(interfaces, @days)
 
   @impl BlackboexWeb.Hooks.ThingList

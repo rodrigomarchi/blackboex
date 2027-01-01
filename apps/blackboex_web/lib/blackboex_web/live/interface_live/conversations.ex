@@ -8,6 +8,7 @@ defmodule BlackboexWeb.InterfaceLive.Conversations do
   import BlackboexWeb.Components.Shared.ColorSwatches, only: [scope_class: 1]
   import BlackboexWeb.Components.Shared.LinkTabs
   import BlackboexWeb.Components.Shared.Pager
+  import BlackboexWeb.Components.Shared.ThingHeader
   import BlackboexWeb.Components.TimeFormat
   import BlackboexWeb.InterfaceLive.Helpers
 
@@ -52,12 +53,12 @@ defmodule BlackboexWeb.InterfaceLive.Conversations do
 
   def render(assigns) do
     ~H"""
-    <.page_header title={@chat.title} back_path={@base} back_label="All chats">
+    <.thing_header kind={:chats} thing={@chat} scope={@current_scope}>
       <:badge><.interface_status interface={@chat} /></:badge>
       <:actions>
         <.link_tabs tabs={tabs(@base, @chat, @total)} active={:uses} size="sm" />
       </:actions>
-    </.page_header>
+    </.thing_header>
 
     <div class={["flex min-h-0 flex-1 flex-col", scope_class(@chat.color)]}>
       <.no_uses

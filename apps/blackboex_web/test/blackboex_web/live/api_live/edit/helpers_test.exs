@@ -3,40 +3,6 @@ defmodule BlackboexWeb.ApiLive.Edit.HelpersTest do
 
   alias BlackboexWeb.ApiLive.Edit.Helpers
 
-  # ── time_ago ─────────────────────────────────────────────────────────
-
-  describe "time_ago/1" do
-    test "returns 'never' for nil" do
-      assert Helpers.time_ago(nil) == "never"
-    end
-
-    test "returns 'unknown' for non-datetime values" do
-      assert Helpers.time_ago("not a datetime") == "unknown"
-      assert Helpers.time_ago(42) == "unknown"
-      assert Helpers.time_ago(%{}) == "unknown"
-    end
-
-    test "returns 'just now' for datetimes less than 60 seconds ago" do
-      dt = DateTime.add(DateTime.utc_now(), -30, :second)
-      assert Helpers.time_ago(dt) == "just now"
-    end
-
-    test "returns minutes ago for datetimes between 1 and 60 minutes ago" do
-      dt = DateTime.add(DateTime.utc_now(), -300, :second)
-      assert Helpers.time_ago(dt) == "5 min ago"
-    end
-
-    test "returns hours ago for datetimes between 1 hour and 24 hours ago" do
-      dt = DateTime.add(DateTime.utc_now(), -7200, :second)
-      assert Helpers.time_ago(dt) == "2 hours ago"
-    end
-
-    test "returns days ago for datetimes more than 24 hours ago" do
-      dt = DateTime.add(DateTime.utc_now(), -172_800, :second)
-      assert Helpers.time_ago(dt) == "2 days ago"
-    end
-  end
-
   # ── count_lines ───────────────────────────────────────────────────────
 
   describe "count_lines/1" do

@@ -55,8 +55,6 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 - `/pages/:page_slug` → `PageLive.Show`: a page of the guide, to read. Other pages go to the editor
 - `/api-keys`, `/api-keys/:id` → `ProjectLive.ApiKeys`, `ProjectLive.ApiKeyShow`
 - `/env-vars`, `/integrations`, `/members` → `ProjectLive.EnvVars`, `ProjectLive.LlmIntegrations`, `ProjectMemberLive.Index`
-
-### Editors (`live_session :project_editor`, same prefix)
 - `/apis/:api_slug/edit/{chat,validation,run,metrics,publish,info}` → `ApiLive.Edit.*`
 - `/pages/:page_slug/edit`, `/playgrounds/:playground_slug/edit`, `/flows/:id/edit` → `PageLive.Edit`, `PlaygroundLive.Edit`, `FlowLive.Edit`
 

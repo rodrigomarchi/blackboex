@@ -35,22 +35,30 @@ defmodule BlackboexWeb.Components.Shared.Page do
   """
   use BlackboexWeb.Component
 
+  import BlackboexWeb.Components.Button
   import BlackboexWeb.Components.Icon
 
-  attr :title, :string, required: true
+  attr :title, :string, default: nil
   attr :back_path, :string, default: nil
   attr :back_label, :string, default: "Back"
   attr :icon, :string, default: nil
   attr :icon_class, :string, default: nil
   attr :class, :any, default: nil
 
+  slot :heading, doc: "in place of the title"
   slot :badge
-  slot :actions
+  slot :actions, doc: "`<.header_action>` and buttons. On a phone they go below the title"
 
   @spec page_header(map()) :: Phoenix.LiveView.Rendered.t()
   def page_header(assigns) do
     ~H"""
-    <header class={classes(["flex h-12 shrink-0 items-center border-b bg-card px-4 gap-3", @class])}>
+    <header class={
+      classes([
+        "flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b bg-card px-4 py-1.5",
+        "sm:h-12 sm:flex-nowrap sm:py-0",
+        @class
+      ])
+    }>
       <.link
         :if={@back_path}
         navigate={@back_path}
@@ -62,16 +70,38 @@ defmodule BlackboexWeb.Components.Shared.Page do
 
       <.icon :if={@icon && !@back_path} name={@icon} class={["size-4 shrink-0", @icon_class]} />
 
-      <h1 class="text-sm font-semibold truncate">{@title}</h1>
+      {render_slot(@heading)}
+      <h1 :if={@heading == []} class="text-sm font-semibold truncate">{@title}</h1>
 
       {render_slot(@badge)}
 
-      <div class="flex-1" />
-
-      <div :if={@actions != []} class="flex items-center gap-2">
+      <div :if={@actions != []} class="ml-auto flex items-center gap-1 sm:shrink-0 sm:gap-2">
         {render_slot(@actions)}
       </div>
     </header>
+    """
+  end
+
+  attr :icon, :string, required: true
+  attr :label, :string, required: true
+  attr :color, :string, default: "text-muted-foreground"
+  attr :on, :boolean, default: false, doc: "what it opens is open"
+  attr :rest, :global, include: ~w(navigate patch href)
+
+  @doc "Something to do in a header. Only its icon shows when the window is not wide."
+  @spec header_action(map()) :: Phoenix.LiveView.Rendered.t()
+  def header_action(assigns) do
+    ~H"""
+    <.button
+      variant={if @on, do: "secondary", else: "ghost"}
+      size="sm"
+      class="max-sm:px-2"
+      title={@label}
+      {@rest}
+    >
+      <.icon name={@icon} class={["size-4", @color]} />
+      <span class="max-xl:sr-only">{@label}</span>
+    </.button>
     """
   end
 

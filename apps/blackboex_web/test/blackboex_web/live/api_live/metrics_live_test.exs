@@ -219,58 +219,13 @@ defmodule BlackboexWeb.ApiLive.Edit.MetricsLiveTest do
     end
   end
 
-  describe "format_time_ago coverage" do
-    test "recent_errors with sub-minute time shows seconds ago", %{
-      conn: conn,
-      api: api,
-      user: user
-    } do
-      Blackboex.Testing.create_test_request(%{
-        api_id: api.id,
-        user_id: user.id,
-        method: "POST",
-        path: "/api/test/path",
-        response_status: 500,
-        response_body: "error",
-        duration_ms: 50,
-        error_message: "Something went wrong"
-      })
-
-      {:ok, _lv, html} = live(conn, api_editor(api, "metrics"))
-      assert is_binary(html)
-    end
-
-    test "format_time_ago shows minutes ago for errors ~2 minutes old", %{
-      conn: conn,
-      api: api
-    } do
-      two_minutes_ago = DateTime.add(DateTime.utc_now(), -130, :second)
-      insert_invocation_log(api, two_minutes_ago)
-
-      {:ok, _lv, html} = live(conn, api_editor(api, "metrics"))
-      assert html =~ "m ago"
-    end
-
-    test "format_time_ago shows hours ago for errors ~2 hours old", %{
-      conn: conn,
-      api: api
-    } do
-      two_hours_ago = DateTime.add(DateTime.utc_now(), -7300, :second)
-      insert_invocation_log(api, two_hours_ago)
-
-      {:ok, _lv, html} = live(conn, api_editor(api, "metrics"))
-      assert html =~ "h ago"
-    end
-
-    test "format_time_ago shows days ago for errors ~2 days old", %{
-      conn: conn,
-      api: api
-    } do
-      two_days_ago = DateTime.add(DateTime.utc_now(), -172_800, :second)
-      insert_invocation_log(api, two_days_ago)
-
-      {:ok, _lv, html} = live(conn, api_editor(api, "metrics"))
-      assert html =~ "d ago"
+  describe "the last errors" do
+    test "say how long ago they were", %{conn: conn, api: api} do
+      for {seconds, text} <- [{130, "2 min ago"}, {7300, "2 h ago"}, {172_900, "2 days ago"}] do
+        insert_invocation_log(api, DateTime.add(DateTime.utc_now(), -seconds, :second))
+        {:ok, _lv, html} = live(conn, api_editor(api, "metrics"))
+        assert html =~ text
+      end
     end
   end
 

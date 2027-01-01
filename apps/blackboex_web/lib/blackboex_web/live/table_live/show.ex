@@ -13,6 +13,7 @@ defmodule BlackboexWeb.TableLive.Show do
   import BlackboexWeb.Components.Badge
   import BlackboexWeb.Components.Shared.Hint
   import BlackboexWeb.Components.Shared.Pager
+  import BlackboexWeb.Components.Shared.ThingHeader
   import BlackboexWeb.Components.Tables.DataGrid
   import BlackboexWeb.Components.Tables.FilterRows
   import BlackboexWeb.Components.Tables.TableDrawers
@@ -171,23 +172,24 @@ defmodule BlackboexWeb.TableLive.Show do
 
   def render(assigns) do
     ~H"""
-    <.page_header title={@table.name} back_path={@base} back_label="All tables">
+    <.thing_header kind={:tables} thing={@table} scope={@current_scope}>
       <:badge>
         <.badge variant="secondary" size="xs">{rows_text(@total)}</.badge>
       </:badge>
       <:actions>
-        <.button variant="ghost-muted" size="sm" patch={page_url(@view, open: "use")}>
-          <.icon name="hero-bolt" class="size-4" /> Use it
-        </.button>
-        <.button variant="ghost-muted" size="sm" patch={page_url(@view, open: "import")}>
-          <.icon name="hero-arrow-up-tray" class="size-4" /> Import
-        </.button>
-        <.button variant="ghost-muted" size="sm" href={"#{@path}/export"} data-testid="table-export">
-          <.icon name="hero-arrow-down-tray" class="size-4" /> Export
-        </.button>
-        <.button variant="ghost-muted" size="sm" navigate={"#{@path}/columns"}>
-          <.icon name="hero-view-columns" class="size-4" /> Columns
-        </.button>
+        <.header_action icon="hero-bolt" label="Use it" patch={page_url(@view, open: "use")} />
+        <.header_action
+          icon="hero-arrow-up-tray"
+          label="Import"
+          patch={page_url(@view, open: "import")}
+        />
+        <.header_action
+          icon="hero-arrow-down-tray"
+          label="Export"
+          href={"#{@path}/export"}
+          data-testid="table-export"
+        />
+        <.header_action icon="hero-view-columns" label="Columns" navigate={"#{@path}/columns"} />
         <.button
           variant="primary"
           size="sm"
@@ -197,7 +199,7 @@ defmodule BlackboexWeb.TableLive.Show do
           <.icon name="hero-plus" class="size-4" /> New row
         </.button>
       </:actions>
-    </.page_header>
+    </.thing_header>
 
     <div class="flex min-h-0 flex-1">
       <div class="flex min-w-0 flex-1 flex-col">

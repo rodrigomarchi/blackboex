@@ -16,9 +16,6 @@ defmodule BlackboexWeb.KnowledgeLive.Index do
   @preview_documents 4
 
   @impl BlackboexWeb.Hooks.ThingList
-  def list(:knowledge, scope), do: Knowledge.list(scope.project.id)
-
-  @impl BlackboexWeb.Hooks.ThingList
   def details(collections, scope) do
     %{
       documents: Knowledge.newest_documents(collections, @preview_documents),

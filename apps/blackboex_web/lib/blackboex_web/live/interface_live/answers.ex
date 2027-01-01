@@ -10,6 +10,7 @@ defmodule BlackboexWeb.InterfaceLive.Answers do
   import BlackboexWeb.Components.Shared.LinkTabs
   import BlackboexWeb.Components.Shared.LinkTile
   import BlackboexWeb.Components.Shared.Pager
+  import BlackboexWeb.Components.Shared.ThingHeader
   import BlackboexWeb.Components.Tables.DataGrid
   import BlackboexWeb.Components.Tables.TableFormat
   import BlackboexWeb.Components.TimeFormat
@@ -65,12 +66,12 @@ defmodule BlackboexWeb.InterfaceLive.Answers do
 
   def render(assigns) do
     ~H"""
-    <.page_header title={@form.title} back_path={@base} back_label="All forms">
+    <.thing_header kind={:forms} thing={@form} scope={@current_scope}>
       <:badge><.interface_status interface={@form} /></:badge>
       <:actions>
         <.link_tabs tabs={tabs(@base, @form, @count.total)} active={:uses} size="sm" />
       </:actions>
-    </.page_header>
+    </.thing_header>
 
     <div class={["flex min-h-0 flex-1", scope_class(@form.color)]}>
       <div class="flex min-w-0 flex-1 flex-col">

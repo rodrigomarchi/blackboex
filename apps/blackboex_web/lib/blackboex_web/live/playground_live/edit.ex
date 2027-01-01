@@ -16,6 +16,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   import BlackboexWeb.Components.Editor.ExecutionHistory
   import BlackboexWeb.Components.Editor.TerminalOutput
   import BlackboexWeb.Components.Shared.PlaygroundEditorField
+  import BlackboexWeb.Components.Shared.ThingHeader
   import BlackboexWeb.Components.Shared.UnderlineTabs
 
   require Logger
@@ -733,28 +734,23 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
     ~H"""
     <div id="playground-panels" class="flex h-full w-full overflow-hidden" phx-hook="ResizablePanels">
       <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <.page_header
-          title={@playground.name}
-          back_path={project_path(@current_scope, "/playgrounds")}
-          back_label="Playgrounds"
-        >
+        <.thing_header kind={:playgrounds} thing={@playground} scope={@current_scope}>
           <:actions>
-            <.button variant="outline" size="sm" phx-click="save_code">
-              <.icon name="hero-arrow-down-tray" class="size-4 mr-1" /> Save
-            </.button>
+            <.button variant="outline" size="sm" phx-click="save_code">Save</.button>
             <.button
-              variant="default"
+              variant="primary"
+              size="sm"
               phx-click="run"
               disabled={@running}
             >
               <.icon
-                name={if @running, do: "hero-arrow-path", else: "hero-play"}
-                class={["size-4 mr-1", if(@running, do: "animate-spin")]}
+                name={if @running, do: "hero-arrow-path", else: "hero-play-mini"}
+                class={["size-4", if(@running, do: "animate-spin")]}
               />
               {if @running, do: "Running...", else: "Run"}
             </.button>
           </:actions>
-        </.page_header>
+        </.thing_header>
 
         <div class="flex flex-1 min-h-0">
           <%!-- Editor + Output vertical stack --%>

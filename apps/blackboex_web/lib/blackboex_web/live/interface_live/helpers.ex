@@ -55,7 +55,7 @@ defmodule BlackboexWeb.InterfaceLive.Helpers do
     kind = if socket.assigns.live_action in [:chats, :chat], do: "chat", else: "form"
     about = about(kind)
     base = Helpers.project_path(socket.assigns.current_scope, about.path)
-    assign(socket, about: about, base: base)
+    assign(socket, kind: if(kind == "chat", do: :chats, else: :forms), about: about, base: base)
   end
 
   @doc "Calls `fun` with the page of the project, or goes back to the list. After `assign_kind/1`."

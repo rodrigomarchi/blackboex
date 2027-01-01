@@ -38,7 +38,7 @@ test.describe('@feature:flow-copies Copies of a flow', () => {
     );
 
     await test.step('makes a copy here', async () => {
-      await page.getByTestId('flow-action-copy').click();
+      await editor.chooseMore('copy');
       await page.waitForURL(/copy/);
       await shot(page, 'copy-here');
       await page.getByLabel('Name of the copy').fill('Payments 2');
@@ -48,7 +48,7 @@ test.describe('@feature:flow-copies Copies of a flow', () => {
     });
 
     await test.step('sends it with its table', async () => {
-      await page.getByTestId('flow-action-copy').click();
+      await editor.chooseMore('copy');
       await page.getByRole('radio', { name: 'To another project' }).click();
       await shot(page, 'copy-choose-project');
       await page.locator('#project-picker').getByRole('button', { name: 'Production' }).click();
@@ -64,7 +64,7 @@ test.describe('@feature:flow-copies Copies of a flow', () => {
       await editor.selectCanvasNode('elixir_code');
       await editor.setTextProperty('name', 'Read the id of the payment');
       await editor.saveDefinition();
-      await page.getByTestId('flow-action-copy').click();
+      await editor.chooseMore('copy');
       await page.getByRole('radio', { name: 'To another project' }).click();
       await page.locator('#project-picker').getByRole('button', { name: 'Production' }).click();
       const changed = page.locator('[data-role="plan-item"][data-action="update"]');

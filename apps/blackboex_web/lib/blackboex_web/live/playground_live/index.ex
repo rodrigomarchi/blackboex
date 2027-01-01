@@ -14,9 +14,6 @@ defmodule BlackboexWeb.PlaygroundLive.Index do
   alias Blackboex.Playgrounds
 
   @impl BlackboexWeb.Hooks.ThingList
-  def list(:playgrounds, scope), do: Playgrounds.list_for_project(scope.project.id)
-
-  @impl BlackboexWeb.Hooks.ThingList
   def details(playgrounds, _scope),
     do: %{runs: Playgrounds.last_runs(playgrounds), now: DateTime.utc_now()}
 

@@ -9,10 +9,10 @@ defmodule BlackboexWeb.PageLive.Edit do
 
   require Logger
 
-  import BlackboexWeb.Components.Badge
   import BlackboexWeb.Components.Editor.ArtifactReviewBar
   import BlackboexWeb.Components.Editor.AgentChat
   import BlackboexWeb.Components.Editor.SaveIndicator
+  import BlackboexWeb.Components.Shared.ThingHeader
   import BlackboexWeb.Components.Shared.TiptapEditorField
 
   alias Blackboex.AgentConversations
@@ -84,30 +84,18 @@ defmodule BlackboexWeb.PageLive.Edit do
     ~H"""
     <div class="flex h-full w-full overflow-hidden" id="page-edit-root" phx-hook="ResizablePanels">
       <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <.page_header
-          title={@page.title}
-          back_path={project_path(@current_scope, "/pages")}
-          back_label="Pages"
-        >
-          <:badge>
-            <.badge
-              variant={if @page.status == "published", do: "default", else: "secondary"}
-              class="cursor-pointer"
-              phx-click="toggle_status"
-            >
-              {@page.status}
-            </.badge>
-            <.save_indicator status={@save_status} />
-            <button
-              type="button"
+        <.thing_header kind={:pages} thing={@page} scope={@current_scope}>
+          <:badge><.save_indicator status={@save_status} /></:badge>
+          <:actions>
+            <.header_action
+              icon="hero-sparkles"
+              label="Agent"
+              color="text-accent-violet"
+              on={@chat_open}
               phx-click="toggle_chat"
-              class="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs px-2 py-1 rounded border border-border"
-              title="Toggle AI chat"
-            >
-              <.icon name="hero-sparkles" class="size-3.5" /> Chat
-            </button>
-          </:badge>
-        </.page_header>
+            />
+          </:actions>
+        </.thing_header>
 
         <%!-- Inline title --%>
         <div class="px-8 pt-6 pb-2">
@@ -198,23 +186,6 @@ defmodule BlackboexWeb.PageLive.Edit do
 
       {:error, changeset} ->
         {:noreply, assign(socket, form: to_form(changeset))}
-    end
-  end
-
-  @impl true
-  def handle_event("toggle_status", _params, socket) do
-    page = socket.assigns.page
-    new_status = if page.status == "published", do: "draft", else: "published"
-
-    case Pages.update_page(page, %{status: new_status}) do
-      {:ok, page} ->
-        {:noreply,
-         socket
-         |> assign(page: page, form: to_form(Pages.change_page(page)))
-         |> put_flash(:info, "Status changed to #{new_status}")}
-
-      {:error, _} ->
-        {:noreply, put_flash(socket, :error, "Failed to update status")}
     end
   end
 

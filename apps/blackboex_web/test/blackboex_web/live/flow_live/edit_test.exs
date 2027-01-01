@@ -26,7 +26,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
 
       {:ok, _view, html} = live(conn, flow_editor(flow))
       assert html =~ "Editor Flow"
-      assert html =~ "draft"
+      assert html =~ "Draft"
       assert html =~ "drawflow-canvas"
     end
 
@@ -110,7 +110,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
 
       {:ok, _view, html} = live(conn, flow_editor(flow))
       assert html =~ "Activate"
-      assert html =~ "draft"
+      assert html =~ "Draft"
     end
 
     test "activates flow with valid definition", %{conn: conn, user: user} do
@@ -121,9 +121,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
 
       html = view |> element("button[phx-click='activate_flow']") |> render_click()
 
-      # After activation the header shows the "active" pill and swaps the
-      # Activate button for a Pause button (which fires deactivate_flow).
-      assert html =~ "active"
+      assert html =~ "Active"
       assert html =~ "deactivate_flow"
     end
 
@@ -134,9 +132,9 @@ defmodule BlackboexWeb.FlowLive.EditTest do
 
       {:ok, view, _html} = live(conn, flow_editor(flow))
 
-      html = view |> element("button[phx-click='deactivate_flow']") |> render_click()
+      html = view |> element("[phx-click='deactivate_flow']") |> render_click()
 
-      assert html =~ "draft"
+      assert html =~ "Draft"
       assert html =~ "Activate"
     end
 

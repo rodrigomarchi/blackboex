@@ -78,6 +78,9 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | The ways to start a new thing | `<.start_points>` | `shared/start_points.ex` |
 | Small pictures of what is inside a flow, an API, a playground or a page | `<.flow_picture>`, `<.api_picture>`, `<.code_picture>`, `<.page_picture>`, `<.paper_picture>` | `shared/pictures.ex` |
 | The colored place of a picture | `<.preview_area>` | `shared/thing_card.ex` |
+| The header of the screen of a thing | `<.thing_header>` | `shared/thing_header.ex` |
+| Something to do in a header | `<.header_action>` | `shared/page.ex` |
+| If an API is published, or what AI does with it | `<.api_status>` | `apis/api_status.ex` |
 | The menu of a thing | `<.thing_menu>` | `shared/thing_card.ex` |
 | A small round link for a filter or a category | `<.pill_link>` | `shared/pill_link.ex` |
 | The pages of a project, one inside the other | `<.page_tree>`, `<.found_pages>` | `pages/page_tree.ex` |
@@ -151,7 +154,7 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 All from `BlackboexWeb.Components.*`.
 
 **Editor function components** (import `BlackboexWeb.Components.Editor.*`):
-`Toolbar` → `<.editor_toolbar>`, `CommandPalette` → `<.command_palette>`, `ValidationDashboard` → `<.validation_dashboard>`, `StatusBar` → `<.status_bar>`, `CodeViewer` → `<.code_viewer>`, `CodeLabel` → `<.code_label>`, `SaveIndicator` → `<.save_indicator>`, `AgentChat` → `<.agent_chat variant={:flow \| :page \| :playground}>`
+`CommandPalette` → `<.command_palette>`, `ValidationDashboard` → `<.validation_dashboard>`, `StatusBar` → `<.status_bar>`, `CodeViewer` → `<.code_viewer>`, `CodeLabel` → `<.code_label>`, `SaveIndicator` → `<.save_indicator>`, `AgentChat` → `<.agent_chat variant={:flow \| :page \| :playground}>`
 
 **Agent chat UI rule**:
 All user-facing AI chat surfaces (API, Page, Playground, Flow) MUST compose `BlackboexWeb.Components.Editor.Chat.Panel` (`<.agent_chat_panel>`, `<.basic_timeline>`, and common timeline steps). Agent-specific chat modules are adapters only: they may map domain events and preserve LiveView event contracts, but they must not duplicate shell, composer, empty state, message bubble, streaming, or thinking markup.
@@ -175,7 +178,6 @@ Durable cancel controls also belong in this shared shell: adapters pass `show_ca
 | `app` | Standard authenticated pages | `use BlackboexWeb, :live_view` (default) — provides nav bar, `max-w-6xl` container |
 | `auth` | Login/registration pages | `on_mount` auth hooks + `:auth` layout |
 | `public` | Pages for people outside the platform | `/f/:token`: only the flash; the page brings its look with `<.public_frame>` |
-| `editor` | Full-screen API editor | `@layout {BlackboexWeb.Layouts, :editor}` in router — bare `h-screen overflow-hidden` |
 
 Flash: always use `put_flash/3` in handlers. `<.flash_group flash={@flash} />` is embedded in all layouts — do not place `<.flash>` directly in page templates.
 
@@ -1103,6 +1105,23 @@ Attrs (`*` required, `:` slot): `list*`, `thing*`, `allowed` (when it is not the
 or the link of the card covers it. `<.thing_menu>` is only the menu, `<.preview_area>` the colored place of a
 picture and `<.preview_sheet>` a sheet of paper in it.
 
+#### `<.thing_header>`
+
+Module: `BlackboexWeb.Components.Shared.ThingHeader`
+
+The header of the screen of one thing, the same for every kind: back to the list, the name, `:badge` (how it is) and
+`:actions`. The name is the live component `ThingSwitcher`, a search to go to another thing of the same kind, so a
+page has only one of these headers. Screens under a thing (its tests, its columns) use `<.page_header back_path=...>`.
+Attrs (`*` required, `:` slot): `kind*`, `thing*`, `scope*`, `:badge`, `:actions`.
+
+#### `<.header_action>`
+
+Module: `BlackboexWeb.Components.Shared.Page`
+
+Something to do in a header. Only the icon shows when the window is not wide.
+Attrs (`*` required): `icon*`, `label*`, `color` (class of the icon), `on` (what it opens is open), and the ones of a
+button or a link.
+
 #### Pictures
 
 Module: `BlackboexWeb.Components.Shared.Pictures`
@@ -1607,22 +1626,6 @@ Used exclusively in the API editor LiveView.
 
 ---
 
-#### `<.editor_toolbar>`
-
-Module: `BlackboexWeb.Components.Editor.Toolbar`
-
-| Attr | Type | Default |
-|------|------|---------|
-| `api` | `:map` | required |
-| `selected_version` | `:map` | `nil` |
-| `generation_status` | `:string` | `nil` |
-
-```heex
-<.editor_toolbar api={@api} selected_version={@selected_version} generation_status={@generation_status} />
-```
-
----
-
 #### `<.command_palette>`
 
 Module: `BlackboexWeb.Components.Editor.CommandPalette`
@@ -1655,7 +1658,6 @@ Module: `BlackboexWeb.Components.Editor.StatusBar`
 
 | Attr | Type | Default |
 |------|------|---------|
-| `api` | `:map` | required |
 | `versions` | `:list` | `[]` |
 | `selected_version` | `:map` | `nil` |
 

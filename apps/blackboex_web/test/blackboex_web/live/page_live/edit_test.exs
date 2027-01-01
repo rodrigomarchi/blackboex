@@ -44,11 +44,6 @@ defmodule BlackboexWeb.PageLive.EditTest do
       assert html =~ "Test Page"
     end
 
-    test "renders status badge", %{conn: conn, org: org, project: project, page: page} do
-      {:ok, _view, html} = live(conn, edit_path(org, project, page))
-      assert html =~ "draft"
-    end
-
     # ── Content Events (JS Hook) ─────────────────────────────
 
     test "update_content saves markdown via hook event", %{
@@ -93,37 +88,6 @@ defmodule BlackboexWeb.PageLive.EditTest do
       assert Pages.get_page(project.id, page.id).title == "New Title"
     end
 
-    # ── Status ───────────────────────────────────────────────
-
-    test "toggles page status from draft to published", %{
-      conn: conn,
-      org: org,
-      project: project,
-      page: page
-    } do
-      {:ok, view, _html} = live(conn, edit_path(org, project, page))
-      assert render(view) =~ "draft"
-
-      render_click(view, "toggle_status")
-
-      assert render(view) =~ "published"
-    end
-
-    test "toggles page status from published to draft", %{
-      conn: conn,
-      org: org,
-      project: project,
-      page: page
-    } do
-      {:ok, _} = Pages.update_page(page, %{status: "published"})
-      {:ok, view, _html} = live(conn, edit_path(org, project, page))
-      assert render(view) =~ "published"
-
-      render_click(view, "toggle_status")
-
-      assert render(view) =~ "draft"
-    end
-
     # ── Edge Cases ───────────────────────────────────────────
 
     test "redirects for invalid slug", %{conn: conn, org: org, project: project} do
@@ -131,13 +95,6 @@ defmodule BlackboexWeb.PageLive.EditTest do
                live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/pages/invalid-slug/edit")
 
       assert path =~ "/pages"
-    end
-
-    test "sidebar in :editor layout renders SidebarTreeComponent",
-         %{conn: conn, org: org, project: project, page: page} do
-      {:ok, _view, html} = live(conn, edit_path(org, project, page))
-      assert html =~ ~s(data-testid="sidebar-tree")
-      assert length(:binary.matches(html, ~s(data-testid="sidebar-tree"))) == 1
     end
   end
 end

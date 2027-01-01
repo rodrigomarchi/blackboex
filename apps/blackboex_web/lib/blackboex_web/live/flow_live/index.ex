@@ -14,12 +14,8 @@ defmodule BlackboexWeb.FlowLive.Index do
   import BlackboexWeb.Components.UI.StatusDot
 
   alias Blackboex.FlowExecutions
-  alias Blackboex.Flows
 
   @last_runs 14
-
-  @impl BlackboexWeb.Hooks.ThingList
-  def list(:flows, scope), do: Flows.list_for_project(scope.project.id)
 
   @impl BlackboexWeb.Hooks.ThingList
   def details(flows, _scope),

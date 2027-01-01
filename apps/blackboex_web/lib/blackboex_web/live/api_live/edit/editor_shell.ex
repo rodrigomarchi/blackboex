@@ -1,15 +1,16 @@
 defmodule BlackboexWeb.ApiLive.Edit.EditorShell do
   @moduledoc """
   Shared shell component for all Edit tab LiveViews.
-  Renders toolbar + tab bar + content slot + status bar + command palette.
+  Renders header + tab bar + content slot + status bar + command palette.
   """
 
   use BlackboexWeb, :html
 
+  import BlackboexWeb.Components.Apis.ApiStatus
   import BlackboexWeb.Components.Badge
-  import BlackboexWeb.Components.Editor.Toolbar
   import BlackboexWeb.Components.Editor.StatusBar
   import BlackboexWeb.Components.Editor.CommandPalette
+  import BlackboexWeb.Components.Shared.ThingHeader
 
   alias BlackboexWeb.ApiLive.Edit.Helpers
 
@@ -40,12 +41,22 @@ defmodule BlackboexWeb.ApiLive.Edit.EditorShell do
 
     ~H"""
     <div class="flex flex-col h-full" id="editor-root" phx-hook="KeyboardShortcuts">
-      <.editor_toolbar
-        api={@api}
-        back_path={project_path(@current_scope, "/apis")}
-        selected_version={@selected_version}
-        generation_status={@generation_status}
-      />
+      <.thing_header kind={:apis} thing={@api} scope={@current_scope}>
+        <:badge>
+          <.api_status api={@api} generation={@generation_status} />
+          <.badge :if={@selected_version} size="xs" variant="info">
+            v{@selected_version.version_number}
+          </.badge>
+        </:badge>
+        <:actions>
+          <.header_action
+            icon="hero-command-line"
+            label="Commands"
+            color="text-accent-violet"
+            phx-click="toggle_command_palette"
+          />
+        </:actions>
+      </.thing_header>
 
       <div class="flex flex-1 min-h-0">
         <div class="flex flex-col flex-1 min-w-0">
@@ -88,7 +99,7 @@ defmodule BlackboexWeb.ApiLive.Edit.EditorShell do
         </div>
       </div>
 
-      <.status_bar api={@api} versions={@versions} selected_version={@selected_version} />
+      <.status_bar versions={@versions} selected_version={@selected_version} />
 
       <.command_palette
         open={@command_palette_open}

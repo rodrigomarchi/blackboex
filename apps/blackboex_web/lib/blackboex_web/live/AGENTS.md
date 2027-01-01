@@ -35,7 +35,6 @@ All new LiveViews MUST follow these patterns. Read every section before writing 
 |-------------|---------------------------------------------------------------|-----------------------|
 | `:app`      | Organization pages (`/orgs/:org_slug/...`)                    | `:org_scoped` |
 | `:app`      | Project pages (`/orgs/:org_slug/projects/:project_slug/...`)  | `:project_scoped` |
-| `:editor`   | Full-screen API, flow, page and playground editors            | `:project_editor` |
 | `:auth`     | Login, magic link, invitation                                 | `:current_user` |
 | `:auth`     | First-run setup wizard                                        | `:setup` |
 | `:showcase` | Component showcase (development only)                         | `:showcase` |
@@ -337,7 +336,7 @@ These are **not** LiveComponents — they are stateless function components rend
 
 | Function | Module | Required attrs | Optional attrs |
 |----------|--------|----------------|----------------|
-| `<.editor_toolbar>` | `Editor.Toolbar` | `api` | `selected_version`, `generation_status` |
+| `<.thing_header>` | `Shared.ThingHeader` | `kind`, `thing`, `scope` | `:badge`, `:actions` |
 | `<.command_palette>` | `Editor.CommandPalette` | `api` | `open`, `query`, `selected_index` |
 | `<.validation_dashboard>` | `Editor.ValidationDashboard` | — | `report`, `loading` |
 | `<.status_bar>` | `Editor.StatusBar` | `api` | `versions`, `selected_version` |
@@ -452,12 +451,12 @@ end
 | LiveView | Layout | Purpose | Key Events |
 |----------|--------|---------|------------|
 | `ApiLive.Index` | app | The APIs of a project: how to call each one, what it gives, and its calls in the last 14 days. A list of things (see below). | |
-| `ApiLive.Edit.ChatLive` | editor | AI agent chat with 3-panel workspace layout (file tree left, file editor center, chat right): conversation history, streaming tokens, pipeline status, and pending artifact proposal review in the primary editor shell via `ArtifactReviewBar`. Mount reloads pending `ArtifactProposal` rows through `Blackboex.ArtifactProposals`; accept/reject delegate to `accept_proposal/3` and `reject_proposal/3`. Manifest and file streaming events add virtual in-memory file rows only, must include the active `run_id`, and must not create `ApiFile` rows before proposal acceptance. Cancel delegates to `Blackboex.Agents.Engine.cancel/1` when a durable `current_run_id` exists; late run-scoped manifest/file events after cancel are ignored. Runs on the unified `Blackboex.Agents` runtime — follows the topic of the API with `AgentChat.follow/3`: `:agent_run_started`, intermediate `:agent_streaming`/`:agent_action`/`:tool_result`/`:file_*`/`:manifest_ready`/`:stream_reset`, and the end, `:agent_run_completed` with a result map or `:agent_run_failed`. | `send_chat`, `accept_proposal`, `reject_proposal`, `quick_action`, `clear_conversation`, `cancel_pipeline` |
-| `ApiLive.Edit.ValidationLive` | editor | `ValidationDashboard` component: compilation, format, credo, test pass/fail from `validation_report`. | command palette only |
-| `ApiLive.Edit.RunLive` | editor | HTTP request builder + response viewer. Request history, code snippets. `Task.async` -> `RequestExecutor.execute/2`. | `send_request`, `quick_test`, `generate_sample`, `copy_snippet`, `update_test_*`, `add/remove_param`, `add/remove_header`, `switch_*_tab`, `load_history_item`, `clear_history` |
-| `ApiLive.Edit.MetricsLive` | editor | Time-series charts (invocations, latency, errors) from rollup table with period switching. Shows recent error log. | `change_metrics_period` |
-| `ApiLive.Edit.PublishLive` | editor | Unified deployment tab: publish/unpublish, version timeline with LIVE badge, publish-specific-version, keys summary with link to /api-keys, 24h metrics, key and public page settings, links to the docs and the public page. | `publish`, `unpublish`, `publish_version`, `view_version`, `clear_version_view`, `save_publish_settings`, `copy_url` |
-| `ApiLive.Edit.InfoLive` | editor | Edit API name/description, code stats, param schema, examples, archive. | `update_info`, `archive_api`, `copy_url` |
+| `ApiLive.Edit.ChatLive` | app | AI agent chat with 3-panel workspace layout (file tree left, file editor center, chat right): conversation history, streaming tokens, pipeline status, and pending artifact proposal review in the primary editor shell via `ArtifactReviewBar`. Mount reloads pending `ArtifactProposal` rows through `Blackboex.ArtifactProposals`; accept/reject delegate to `accept_proposal/3` and `reject_proposal/3`. Manifest and file streaming events add virtual in-memory file rows only, must include the active `run_id`, and must not create `ApiFile` rows before proposal acceptance. Cancel delegates to `Blackboex.Agents.Engine.cancel/1` when a durable `current_run_id` exists; late run-scoped manifest/file events after cancel are ignored. Runs on the unified `Blackboex.Agents` runtime — follows the topic of the API with `AgentChat.follow/3`: `:agent_run_started`, intermediate `:agent_streaming`/`:agent_action`/`:tool_result`/`:file_*`/`:manifest_ready`/`:stream_reset`, and the end, `:agent_run_completed` with a result map or `:agent_run_failed`. | `send_chat`, `accept_proposal`, `reject_proposal`, `quick_action`, `clear_conversation`, `cancel_pipeline` |
+| `ApiLive.Edit.ValidationLive` | app | `ValidationDashboard` component: compilation, format, credo, test pass/fail from `validation_report`. | command palette only |
+| `ApiLive.Edit.RunLive` | app | HTTP request builder + response viewer. Request history, code snippets. `Task.async` -> `RequestExecutor.execute/2`. | `send_request`, `quick_test`, `generate_sample`, `copy_snippet`, `update_test_*`, `add/remove_param`, `add/remove_header`, `switch_*_tab`, `load_history_item`, `clear_history` |
+| `ApiLive.Edit.MetricsLive` | app | Time-series charts (invocations, latency, errors) from rollup table with period switching. Shows recent error log. | `change_metrics_period` |
+| `ApiLive.Edit.PublishLive` | app | Unified deployment tab: publish/unpublish, version timeline with LIVE badge, publish-specific-version, keys summary with link to /api-keys, 24h metrics, key and public page settings, links to the docs and the public page. | `publish`, `unpublish`, `publish_version`, `view_version`, `clear_version_view`, `save_publish_settings`, `copy_url` |
+| `ApiLive.Edit.InfoLive` | app | Edit API name/description, code stats, param schema, examples, archive. | `update_info`, `archive_api`, `copy_url` |
 | `ProjectLive.ApiKeys` | app | Project-scoped API key list with 'API Keys' tab active. Create modal, plain-key banner shown once after creation. Cross-project API IDs are rejected. Replaces the removed org-wide `ApiKeyLive.Index`. Key assigns: `keys`, `apis`, `show_create_modal`, `plain_key_flash`, `org`, `project`. | `toggle_create_modal`, `create_key`, `dismiss_flash` |
 | `ProjectLive.ApiKeyShow` | app | Project-scoped API key detail view with usage metrics, period switching. Rotate and revoke actions. Ownership enforced (key must belong to the URL project + org). Back link returns to `ProjectLive.ApiKeys`. Key assigns: `key`, `metrics`, `period`, `plain_key_flash`, `confirm`, `org`, `project`. | `set_period`, `revoke`, `rotate`, `dismiss_flash`, `request_confirm`, `dismiss_confirm` |
 | `ProjectLive.EnvVars` | app | Project env vars CRUD (`kind="env"` only). Values are always masked (`••••••••`) after save — plaintext only shown in create/update inputs. Name is immutable after creation. Delete requires confirmation. Key assigns: `env_vars`, `show_create_modal`, `edit_id`, `edit_form`, `delete_id`, `create_form`, `org`, `project`. | `open_create_modal`, `close_create_modal`, `validate_create`, `create_env_var`, `open_edit_modal`, `close_edit_modal`, `validate_update`, `update_env_var`, `open_delete_modal`, `close_delete_modal`, `confirm_delete_env_var` |
@@ -482,16 +481,16 @@ end
 | `KnowledgeLive.Show` | app | A search to try (`?q=`), the documents with their state, and a drawer to add files, pages or a text, to see one, or to use the collection (`?open=`). It changes by itself while the documents are read. | `ask`, `add_item`, `change_text`, `save_text`, `read_again`, `delete_document` |
 | `FileLive.Index` | app | The files of a project: kinds, search, space, and one in a drawer with who can open it and what uses it (`?kind=`, `?q=`, `?file=`). A file dropped here is saved at once, and the policy is checked in `arrived/3`, because an upload is not an event. | `share`, `stop_sharing`, `keep`, `delete_file` |
 | `FlowLive.Index` | app | The flows of a project: a drawing of the steps, if it is active and its last 14 runs. A list of things. | |
-| `FlowLive.Edit` | editor | Drawflow canvas: node drawer, agent chat with draft review, test runs, execution history (`?history=<filter>&page=<n>`, and `?execution=<id>` for one), automation (schedules and error flow), activate/deactivate. `FlowLive.RunFiles` puts the files of a run by hand in its input. `FlowLive.Debug` handles running again, the test of a step, versions and the review of a proposal. | `save_definition`, `send_chat`, `accept_proposal`, `reject_proposal`, `execute_test_run`, `activate_flow`, `deactivate_flow`, `set_error_flow`, `fix_with_ai`; in `Debug`: `run_again`, `run_step_test`, `restore_version`, `test_fix`, `allow_call` |
+| `FlowLive.Edit` | app | Drawflow canvas: node drawer, agent chat with draft review, test runs, execution history (`?history=<filter>&page=<n>`, and `?execution=<id>` for one), automation (schedules and error flow), activate/deactivate. `FlowLive.RunFiles` puts the files of a run by hand in its input. `FlowLive.Debug` handles running again, the test of a step, versions and the review of a proposal. | `save_definition`, `send_chat`, `accept_proposal`, `reject_proposal`, `execute_test_run`, `activate_flow`, `deactivate_flow`, `set_error_flow`, `fix_with_ai`; in `Debug`: `run_again`, `run_step_test`, `restore_version`, `test_fix`, `allow_call` |
 | `FlowLive.Quality` | app | `/flows/:id/quality?run=<id>&case=<id>`: the score of a run, what changed since the one before, and each case. `FlowLive.QualityHelpers` has what it shares with the next one. | `version`, `run` |
 | `FlowLive.QualityCase` | app | `/flows/:id/quality/new?execution=<id>` and `/flows/:id/quality/:case_id`: what the flow receives, what a good answer has, and what the outside answers. | `change`, `add_check`, `remove_check`, `json`, `write_answer`, `remove_answer`, `decision`, `save`, `ask_delete`, `delete` |
 | `FlowLive.Copy` | app | `/flows/:id/copy?to=here\|project\|file&project=<id>`: a draft in this project, the plan of what goes to another one, or a file. `FlowLive.Transfers` has what it shares with the import, and checks the policy of the project that receives. | `choose`, `search`, `pick`, `change`, `duplicate`, `send`, `download` |
 | `FlowLive.Import` | app | `/flows/import`: reads the file in memory, shows the plan, and does it. | `choose_file`, `cancel_file`, `another`, `import` |
 | `PageLive.Index` | app | The pages of a project, one inside the other, in the order that people give them (`by_hand?/0`). It checks the policy of a move itself. | `toggle`, `move_node`, `step` |
 | `PageLive.Show` | app | A page of the guide: text, titles, the pages below, previous and next. | `copy` |
-| `PageLive.Edit` | editor | Tiptap page editor with agent chat and draft review. A page of the guide goes to `PageLive.Show`. | `update_content`, `save_title`, `toggle_status`, `send_chat`, `accept_proposal`, `reject_proposal` |
+| `PageLive.Edit` | app | Tiptap page editor with agent chat and draft review. A page of the guide goes to `PageLive.Show`. | `update_content`, `save_title`, `send_chat`, `accept_proposal`, `reject_proposal` |
 | `PlaygroundLive.Index` | app | The playgrounds of a project: the first lines of the code and the last run. A list of things. | |
-| `PlaygroundLive.Edit` | editor | Single-cell code editor with execution history, agent chat and draft review. | `run`, `save`, `format_code`, `select_execution`, `send_chat`, `accept_proposal`, `reject_proposal` |
+| `PlaygroundLive.Edit` | app | Single-cell code editor with execution history, agent chat and draft review. | `run`, `save`, `format_code`, `select_execution`, `send_chat`, `accept_proposal`, `reject_proposal` |
 | `SetupLive` | auth | First-run setup form (owner account + first organization). Reachable only when `Blackboex.Settings.setup_completed?/0` is `false` — afterwards `RequireSetup` returns 404. On submit, calls `Blackboex.Onboarding.complete_first_run/1` and hops through `/setup/finish` to log the new admin in. | `validate`, `next`, `back`, `complete` |
 | `InvitationLive.Accept` | auth | Replaces the removed public registration. Accepts `/invitations/:token`: new users set a password, existing users join the inviting org. Calls `Blackboex.Organizations.accept_invitation/2`. | `accept` |
 | `UserLive.Login` | auth | Dual-mode login: password form (`phx-trigger-action`) and magic link form. | `submit_password`, `submit_magic` |
@@ -555,7 +554,7 @@ These patterns appear in multiple LiveViews. Copy them verbatim — do not inven
 Every screen that lists things of one kind works in the same way. To make one:
 
 1. Add the area to `BlackboexWeb.Areas`: name, icon, color and address.
-2. Add the kind to `BlackboexWeb.Things` (get, path, rename, delete, move to another project, its policy) and to
+2. Add the kind to `BlackboexWeb.Things` (list, get, path, rename, delete, move to another project, its policy) and to
    `BlackboexWeb.Starters`, and its `/new` and `/new/:from` to the router, for `StartLive`.
 3. Write a LiveView that only says what there is and how a card looks:
 
@@ -563,7 +562,6 @@ Every screen that lists things of one kind works in the same way. To make one:
 on_mount {BlackboexWeb.Hooks.ThingList, :tables}
 @behaviour BlackboexWeb.Hooks.ThingList
 
-def list(:tables, scope), do: Tables.list(scope.project.id)
 def details(tables, _scope), do: %{rows: Tables.newest_rows(tables, 3)}
 
 def render(assigns) do

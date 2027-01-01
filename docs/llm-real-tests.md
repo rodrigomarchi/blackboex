@@ -285,10 +285,10 @@ it: only the automated tests saw that one so far.
 | 63 | 7.1 | **By words and meaning** could be chosen, and nothing happened | The project has no provider with it. Now the choice is off, and the hint says that the providers of the project do not have it | f8896b3d |
 | 64 | 7.4 | The first searches were in the language of the person, and not in the one of the documents | The collection knows its language, and the model did not | f8896b3d |
 | 65 | 7.6 | "The API can receive the rule from the flow" | The prompt did not say who calls who | f8896b3d |
-| 66 | 8.1 | The reply of **Support Assistant** said that the team is looking at the case, and where the invoices are | The rule of problem 56 is general. The template now says what the AI does not know, and to ask for what is missing | COMMIT |
-| 67 | 8.1 | The check was in English, and its reason in Spanish | The model followed the language of the answer | COMMIT |
-| 68 | 8.1 | The answer was JSON, with `\n` in the text | An object inside another was never shown as lines | COMMIT |
-| 69 | 8.1 | An answer with fields needed a second call in half of the cases | DeepSeek does not have to call a tool while it thinks, and our prompt asked for a plain text. Objects now go without the thinking, and the prompt asks only for the fields | COMMIT |
+| 66 | 8.1 | The reply of **Support Assistant** said that the team is looking at the case, and where the invoices are | The rule of problem 56 is general. The template now says what the AI does not know, and to ask for what is missing | 6206331e |
+| 67 | 8.1 | The check was in English, and its reason in Spanish | The model followed the language of the answer | 6206331e |
+| 68 | 8.1 | The answer was JSON, with `\n` in the text | An object inside another was never shown as lines | 6206331e |
+| 69 | 8.1 | An answer with fields needed a second call in half of the cases | DeepSeek does not have to call a tool while it thinks, and our prompt asked for a plain text. Objects now go without the thinking, and the prompt asks only for the fields | 6206331e |
 
 ## Learned
 

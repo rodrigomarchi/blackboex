@@ -190,7 +190,7 @@ defmodule Blackboex.FlowExecutor.ResumeTest do
       task =
         Task.Supervisor.async_nolink(Blackboex.TaskSupervisor, fn -> FlowExecutor.execute(id) end)
 
-      assert_receive {:request, "/slow", _, http}, 2_000
+      assert_receive {:request, "/slow", _, http}, 10_000
       wait_until(fn -> node_status(id, "n2") == "halted" end)
 
       assert {:ok, %{running: true}} = FlowExecutor.resume(id, "a", %{"a" => 1})

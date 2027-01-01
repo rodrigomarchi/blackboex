@@ -34,6 +34,7 @@ defmodule Blackboex.Agents.Adapters.Api do
   alias Blackboex.Apis
   alias Blackboex.Apis.Api
   alias Blackboex.ArtifactProposals
+  alias Blackboex.Docs.DocGenerator
   alias Blackboex.LLM.PromptFragments
   alias Blackboex.Tables
 
@@ -144,7 +145,10 @@ defmodule Blackboex.Agents.Adapters.Api do
       summary: result[:summary] || run.trigger_message,
       payload: %{
         files: files,
-        api_attrs: maybe_put(result[:sample] || %{}, :documentation_md, result[:documentation_md])
+        api_attrs:
+          (result[:sample] || %{})
+          |> maybe_put(:documentation_md, result[:documentation_md])
+          |> maybe_put(:description, description(api, run, result))
       },
       validation_metadata: proposal_validation_metadata(result, status)
     }
@@ -159,6 +163,13 @@ defmodule Blackboex.Agents.Adapters.Api do
         {:error, reason}
     end
   end
+
+  # An API that starts from a request has it as its description. It becomes old with the first change, so the
+  # docs say it better. What a person wrote stays
+  defp description(%{description: same}, %{trigger_message: same}, result),
+    do: DocGenerator.opening(result[:documentation_md])
+
+  defp description(_api, _run, _result), do: nil
 
   defp proposal_validation_metadata(result, status) do
     report = result[:validation_report] || %{}

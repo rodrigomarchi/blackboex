@@ -24,6 +24,10 @@ options of the integration: without its prices a call costs 0, and no limit stop
 
 ## DocGenerator
 
+`opening/1` is the first paragraph of the docs. It becomes the description of an API whose description is still the first
+request (`Adapters.Api`): the public page and the OpenAPI show it. The prompt says that the description can be old, and that
+values of a table are not for the docs.
+
 - Always a stream, also without `:token_callback`, so that a long text has no limit of time while it arrives
 - A model that puts the whole text in a fence is fine: the fence goes away, and the ones inside stay
 - Soft failure in pipeline: `documentation_md: nil` if doc generation fails, does not abort

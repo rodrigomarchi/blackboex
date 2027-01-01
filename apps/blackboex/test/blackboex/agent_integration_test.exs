@@ -235,5 +235,25 @@ defmodule Blackboex.AgentIntegrationTest do
       assert Map.take(saved, Map.keys(sample)) == sample
       assert saved.documentation_md == "# Freight"
     end
+
+    test "the docs say what the API is for, when its description is still the request", ctx do
+      docs = "# Freight\n\nCalculates the price of a package.\n\n## Rules"
+
+      for {description, after_it} <- [
+            {"The south costs 10", "Calculates the price of a package."},
+            {"Written by a person", "Written by a person"}
+          ] do
+        api = api_fixture(%{user: ctx.user, org: ctx.org, description: description})
+
+        {_conv, run} =
+          running_run(api, ctx.user, %{run_type: :edit, trigger_message: "The south costs 10"})
+
+        result = Map.put(@edit_result, :documentation_md, docs)
+        :ok = ChainRunner.handle_chain_success(session(run), result)
+        proposal = ArtifactProposals.get_proposal_by_run(ctx.org.id, run.id)
+        assert {:ok, _applied} = ArtifactProposals.accept_proposal(ctx.org.id, proposal.id)
+        assert Apis.get_api(ctx.org.id, api.id).description == after_it
+      end
+    end
   end
 end

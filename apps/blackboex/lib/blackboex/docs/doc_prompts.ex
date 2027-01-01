@@ -23,6 +23,9 @@ defmodule Blackboex.Docs.DocPrompts do
 
     How to write:
 
+    - Only the code says what the API does now. The description is what somebody asked for at the start, and can be old: take
+      from it only what the API is for, and never a rule, a name or a number that is not in the code.
+    - What the code reads from a table or from a setting can change at any time. Say where it comes from, and never its values.
     - Say each thing one time. A short text that is right is better than a long one.
     - An answer that refuses is an answer as the others, with the status 200. What tells them apart is its fields.
     - You do not know the address of the API, its keys, its limits of calls or its other status codes, and another
@@ -37,7 +40,7 @@ defmodule Blackboex.Docs.DocPrompts do
   def build_doc_prompt(%Api{} = api, source_code \\ nil) do
     """
     Name: #{sanitize_field(api.name)}
-    Description: #{sanitize_field(api.description || "There is none")}
+    Description from the start: #{sanitize_field(api.description || "There is none")}
 
     The code:
 

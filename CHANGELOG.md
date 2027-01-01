@@ -137,6 +137,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- The description of an API that AI made says what it is for, and not the words of the first request, which the public page
+  went on showing after a change of the rules. The README does not repeat old rules, or the values of a table
 - When the tests of an API do not compile, the AI and the tab **Validation** get the cause and the line. Before, the AI
   tried to correct them without knowing what was wrong
 - After you cancel the AI of an API, its chat works again. Before, a reload said that the AI was still working.

@@ -26,6 +26,17 @@ defmodule Blackboex.Docs.DocGenerator do
     end
   end
 
+  @doc "What the docs say first, after the title: what the API is for. `nil` when they begin in another way."
+  @spec opening(String.t() | nil) :: String.t() | nil
+  def opening(nil), do: nil
+
+  def opening(docs) do
+    case Regex.run(~r/\A# [^\n]+\n+((?![#|`\-*>])[^\n]+(?:\n(?![#|`])[^\n]+)*)/, docs) do
+      [_all, text] -> String.replace(text, "\n", " ")
+      nil -> nil
+    end
+  end
+
   # Some models put the whole answer in a block
   defp without_fence(content) do
     with true <- String.trim_leading(content) =~ ~r/\A(`{3,}|~{3,})(markdown|md)\b/,

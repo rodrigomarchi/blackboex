@@ -46,6 +46,14 @@ defmodule Blackboex.Docs.DocGeneratorTest do
     assert {:ok, @docs} = DocGenerator.generate(ctx.api, base_url: "http://my-model.local")
   end
 
+  test "the opening says what the API is for" do
+    docs = "# Freight\n\nCalculates the price.\nAlso the days.\n\n## What it receives\n"
+    assert DocGenerator.opening(docs) == "Calculates the price. Also the days."
+
+    for none <- [nil, "No title", "# Only a title", "# Title\n\n## Rules"],
+        do: refute(DocGenerator.opening(none))
+  end
+
   test "works without the code", ctx do
     answers(@docs)
     assert {:ok, @docs} = DocGenerator.generate(ctx.api)

@@ -26,6 +26,7 @@ Read it, and use **Change it** to correct the text: a limit, a name, a step that
 
 - Say the result, not each step: *Warn the team when an order is late*.
 - Give an example of what comes in and what goes out.
+- You can also only ask something, such as "why does it cost 14?". The AI answers, and nothing changes.
 - Ask for one change at a time. The chat remembers what came before.
 - To change to another subject, start a new chat.
 

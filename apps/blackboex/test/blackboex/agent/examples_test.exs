@@ -31,6 +31,18 @@ defmodule Blackboex.Agent.ExamplesTest do
                Examples.read(answer, "computation")
     end
 
+    test "reads the answer to a question, and never one that comes with examples" do
+      assert Examples.read(~s({"answer": "It costs 14."}), "computation") ==
+               {:ok, %{answer: "It costs 14."}}
+
+      assert {:ok, %{examples: [_one]}} =
+               %{answer: "Yes", examples: [@example]}
+               |> Jason.encode!()
+               |> Examples.read("computation")
+
+      assert {:error, _problem} = Examples.read(~s({"answer": ""}), "computation")
+    end
+
     test "says to the model what is wrong" do
       for {examples, problem} <- [
             {[], "at least one"},

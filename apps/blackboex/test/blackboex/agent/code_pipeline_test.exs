@@ -111,6 +111,13 @@ defmodule Blackboex.Agent.CodePipelineTest do
 
   # ── The way that works ─────────────────────────────────────────
 
+  test "a question costs one call, and changes nothing", ctx do
+    stub_llm(%{examples: ~s({"answer": "It is **8**."})})
+
+    assert build(ctx, [], files(@good)) == {:ok, %{kind: :explain, summary: "It is **8**."}}
+    assert Enum.map([:examples, :build, :docs], &asked/1) == [1, 0, 0]
+  end
+
   test "three calls give the files, the examples as tests, and the docs", ctx do
     stub_llm(%{examples: examples([@example], ["Only whole numbers"])})
 

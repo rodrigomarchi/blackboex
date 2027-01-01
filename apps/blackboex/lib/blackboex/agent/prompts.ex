@@ -61,6 +61,15 @@ defmodule Blackboex.Agent.Prompts do
     What the request does not say, can be done in more than one way, and changes the answers. Choose the most simple way,
     write one short sentence for each, for a person who does not program and in the language of the request. None is good too.
 
+    ## Only a question
+    Sometimes the person wants no change, and only asks about the API that exists: what it does, why, or what it answers to some
+    input. Then there are no examples. Answer from the files, in the language of the request and for a person who does not
+    program, short and in Markdown, with only this block:
+    ```json
+    {"answer": "It costs 14, because..."}
+    ```
+    A request that asks for any change is never a question.
+
     ## Each example
     - `name`: a short sentence, different in each one.
     - `call`: #{template_type |> Examples.calls() |> Enum.map_join(" or ", &"`#{&1}`")}.

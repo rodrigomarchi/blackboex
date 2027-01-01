@@ -73,7 +73,7 @@ The design and the reasons are in `docs/code-generation.md`.
 
 | Step | Module | What happens |
 |------|--------|--------------|
-| Understand | `Examples`, `Prompts.examples_system/1` | One call writes examples and assumptions from the request and the current files. It never sees new code |
+| Understand | `Examples`, `Prompts.examples_system/1` | One call writes examples and assumptions from the request and the current files. It never sees new code. When the request is only a question, it answers and the run ends, with `%{kind: :explain}` |
 | Build | `Answer` | The model writes files as text: whole, or with SEARCH/REPLACE edits. One conversation until the end |
 | Prove | `Checks` | Compiles and lints all files, and runs the examples (as a file of tests) and the tests that the API had. What came goes back to the model |
 | Disputes | `Examples.decide/2`, `Prompts.judge_system/0` | The writer cannot change an example. It can say that one is wrong, once, and a call that does not see the code decides |

@@ -206,6 +206,19 @@ defmodule Blackboex.AgentIntegrationTest do
       assert Apis.get_api(org.id, api.id).generation_status == "completed"
     end
 
+    test "the answer to a question leaves no proposal", %{user: user, org: org} do
+      api = api_fixture(%{user: user, org: org})
+      {_conv, run} = running_run(api, user, %{run_type: :edit, trigger_message: "why?"})
+
+      :ok = ChainRunner.handle_chain_success(session(run), %{kind: :explain, summary: "Because."})
+
+      assert ArtifactProposals.get_proposal_by_run(org.id, run.id) == nil
+      assert Apis.get_api(org.id, api.id).generation_status == "completed"
+
+      assert %{content: "Because."} =
+               AgentConversations.thread_history(%{type: :api, id: api.id}) |> List.last()
+    end
+
     test "the example that passed is the one of the API after the proposal is accepted",
          %{user: user, org: org} do
       api = api_fixture(%{user: user, org: org})

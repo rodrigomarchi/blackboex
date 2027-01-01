@@ -124,8 +124,8 @@ defmodule Blackboex.Eval.Bench do
   defp build(%Job{kind: :api} = job, api, opts) do
     case CodePipeline.run(api, job.request, job.before || [], [], opts) do
       {:ok, %{partial: true} = result} -> {false, %{stopped: result.summary, files: result.files}}
-      {:ok, result} -> {true, result.files}
-      error -> {false, error}
+      {:ok, %{files: files}} -> {true, files}
+      other -> {false, other}
     end
   end
 

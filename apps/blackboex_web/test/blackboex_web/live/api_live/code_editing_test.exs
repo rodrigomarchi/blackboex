@@ -36,7 +36,7 @@ defmodule BlackboexWeb.ApiLive.CodeEditingTest do
 
     edit(lv, "def handle(%{\"n\" => n}), do: %{double: n * 2}\n")
     assert_has(lv, "#api-code[data-unsaved=true]")
-    assert_has(lv, "[title='Not saved']")
+    assert_has(lv, "[title='Changed']")
 
     html = save(lv)
     assert html =~ "The code compiles, but the tests fail"

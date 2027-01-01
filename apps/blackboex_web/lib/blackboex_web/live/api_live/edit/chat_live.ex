@@ -462,10 +462,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
   end
 
   defp handle_agent_completed(socket, run_id, result) do
-    code = Map.get(result, :code)
-    test_code = Map.get(result, :test_code)
     summary = Map.get(result, :summary)
-    proposal_id = Map.get(result, :proposal_id)
 
     api = Apis.get_api(socket.assigns.org.id, socket.assigns.api.id)
     refreshed_api = api || socket.assigns.api
@@ -496,22 +493,38 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
         selected_file: selected_file
       )
 
-    effective_code = code || socket.assigns.code
-    effective_test_code = test_code || socket.assigns.test_code
+    events = socket.assigns.agent_events
 
-    if effective_code != "" and effective_code != nil do
-      handle_agent_code_completed(
-        socket,
-        proposal_id,
-        run_id,
-        effective_code,
-        effective_test_code,
-        summary,
-        refreshed_api
-      )
-    else
-      {:noreply, put_flash(socket, :info, AgentChat.headline(summary) || "Agent completed")}
-    end
+    message = %{
+      type: :message,
+      role: "assistant",
+      content: summary || "Done.",
+      timestamp: DateTime.utc_now(),
+      id: length(events)
+    }
+
+    proposal = load_completion_proposal(socket.assigns.org.id, result[:proposal_id], run_id)
+
+    {:noreply,
+     socket
+     |> assign(agent_events: events ++ [message])
+     |> review(proposal, summary)
+     |> recompute_editor_content()}
+  end
+
+  # The answer to a question, or files that stay the same
+  defp review(socket, nil, _summary), do: socket
+
+  defp review(socket, proposal, summary) do
+    review = proposal_to_review(proposal, socket.assigns.files)
+
+    socket
+    |> assign(
+      pending_proposal: review,
+      show_changes: true,
+      selected_file: first_file(socket.assigns.files, review)
+    )
+    |> put_flash(:info, AgentChat.headline(summary) || "Code ready for review")
   end
 
   defp load_conversation(_api_id, nil), do: {[], nil}
@@ -643,40 +656,6 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
       {:error, reason} ->
         Logger.warning("Failed to start agent edit: #{inspect(reason)}")
         {:noreply, put_flash(socket, :error, "Failed to start agent")}
-    end
-  end
-
-  defp handle_agent_code_completed(socket, proposal_id, run_id, code, test_code, summary, _api) do
-    assistant_msg = %{"role" => "assistant", "content" => summary || "Code updated successfully"}
-    completion_event = %{type: :message, role: "assistant", content: assistant_msg["content"]}
-    socket = assign(socket, agent_events: socket.assigns.agent_events ++ [completion_event])
-
-    proposal = load_completion_proposal(socket.assigns.org.id, proposal_id, run_id)
-
-    cond do
-      proposal ->
-        review = proposal_to_review(proposal, socket.assigns.files)
-
-        {:noreply,
-         socket
-         |> assign(
-           pending_proposal: review,
-           show_changes: true,
-           selected_file: first_file(socket.assigns.files, review)
-         )
-         |> recompute_editor_content()
-         |> put_flash(:info, AgentChat.headline(summary) || "Code ready for review")}
-
-      socket.assigns.code != "" ->
-        {:noreply, put_flash(socket, :error, "Agent completed but no saved proposal was found")}
-
-      true ->
-        test_code = test_code || ""
-
-        {:noreply,
-         socket
-         |> assign(code: code, test_code: test_code)
-         |> put_flash(:info, AgentChat.headline(summary) || "Code generated successfully")}
     end
   end
 

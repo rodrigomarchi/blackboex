@@ -9,6 +9,8 @@ defmodule Blackboex.Agent.CodePipeline do
      to the model, in the same conversation, until all pass
   4. The docs, when all pass
 
+  When the request is only a question, the first call answers it and nothing else happens.
+
   The writer of the code cannot change an example. It can say that one does not agree with the request, and a
   call that does not see the code decides.
 
@@ -52,6 +54,9 @@ defmodule Blackboex.Agent.CodePipeline do
           | {:token_callback, (String.t() -> term())}
 
   @type file :: Answer.file()
+  @typedoc "The answer to a question."
+  @type answer :: %{kind: :explain, summary: String.t()}
+
   @type result :: %{
           required(:code) => String.t(),
           required(:test_code) => String.t(),
@@ -66,7 +71,7 @@ defmodule Blackboex.Agent.CodePipeline do
 
   @doc "Changes the files of an API to do what `instruction` says. The error is for the person."
   @spec run(Api.t(), String.t(), [file()], [file()], [option()]) ::
-          {:ok, result()} | {:error, String.t() | :not_configured}
+          {:ok, result() | answer()} | {:error, String.t() | :not_configured}
   def run(api, instruction, source, tests, opts \\ []) do
     # What Blackboex puts in a new API says nothing about what the person wants
     {source, tests} = if Apis.scaffold?(api, source ++ tests), do: {[], []}, else: {source, tests}
@@ -76,18 +81,23 @@ defmodule Blackboex.Agent.CodePipeline do
          request = Prompts.request(instruction, opts[:history], tables, source ++ tests),
          ctx = context(api, llm, request, source, tests, opts),
          {:ok, understood} <- understand(ctx) do
-      messages = [Context.user(Prompts.build(request, understood))]
-
-      turn(ctx, %{
-        files: source ++ tests,
-        examples: understood.examples,
-        assumptions: understood.assumptions,
-        messages: messages,
-        decided: [],
-        best: nil,
-        problems: []
-      })
+      case understood do
+        %{answer: answer} -> {:ok, %{kind: :explain, summary: answer}}
+        understood -> change(ctx, understood)
+      end
     end
+  end
+
+  defp change(ctx, understood) do
+    turn(ctx, %{
+      files: ctx.kept,
+      examples: understood.examples,
+      assumptions: understood.assumptions,
+      messages: [Context.user(Prompts.build(ctx.request, understood))],
+      decided: [],
+      best: nil,
+      problems: []
+    })
   end
 
   defp context(api, llm, request, source, tests, opts) do
@@ -140,6 +150,8 @@ defmodule Blackboex.Agent.CodePipeline do
            do: {:ok, understood, describe(understood)}
     end)
   end
+
+  defp describe(%{answer: _text}), do: "It is a question, so nothing changes."
 
   defp describe(%{examples: examples, assumptions: assumptions}) do
     Enum.join(

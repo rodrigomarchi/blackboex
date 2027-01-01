@@ -106,9 +106,17 @@ defmodule Blackboex.Agents.Adapters.Api do
 
     case load_subject(run) do
       nil -> {:error, :api_not_found}
-      %Api{} = api -> propose(api, run, result, status)
+      %Api{} = api -> apply_to(api, run, result, status)
     end
   end
+
+  # The answer to a question changes nothing
+  defp apply_to(api, _run, %{kind: :explain}, status) do
+    _ = update_generation_status(api, status)
+    {:ok, :no_artifact}
+  end
+
+  defp apply_to(api, run, result, status), do: propose(api, run, result, status)
 
   defp propose(api, run, result, status) do
     files = changed_files(api, result)

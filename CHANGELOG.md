@@ -36,6 +36,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and `make ci` for dependencies with known vulnerabilities
 
 ### Added
+- Ask something about an API in its chat, such as why it gives a value. The AI answers, and changes nothing
 - The code of an API can be written by hand, in the tab Code. Save compiles it, runs the tests and makes a
   version, and code that does not compile changes nothing
 - Files of an API, like a module with rules or more tests, are added, renamed and deleted in the tab Code. It

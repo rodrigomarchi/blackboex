@@ -44,22 +44,36 @@ defmodule Blackboex.Agent.Examples do
 
   @type understood :: %{assumptions: [String.t()], examples: [t()]}
 
+  @typedoc "The person only asked something, and wants no change."
+  @type answered :: %{answer: String.t()}
+
   @doc "The functions that the handler of a template has."
   @spec calls(String.t() | nil) :: [String.t()]
   def calls(template_type), do: Map.get(@calls, template_type, ["handle"])
 
   # ── What the model wrote ───────────────────────────────────────
 
-  @doc "The examples and the assumptions of an answer. The problem is a sentence for the model."
-  @spec read(String.t(), String.t() | nil) :: {:ok, understood()} | {:error, String.t()}
+  @doc """
+  The examples and the assumptions of what the model wrote, or its answer to a question. The problem is a
+  sentence for the model.
+  """
+  @spec read(String.t(), String.t() | nil) ::
+          {:ok, understood() | answered()} | {:error, String.t()}
   def read(answer, template_type) do
     with {:ok, %{"examples" => [_ | _] = list} = data} <- Block.json(answer),
          {:ok, examples} <- all(list, &example(&1, calls(template_type))),
          :ok <- own_names(examples) do
       {:ok, %{assumptions: texts(data["assumptions"]), examples: examples}}
     else
-      {:ok, _other} -> {:error, ~s(The answer needs "examples", a list with at least one.)}
-      {:error, problem} -> {:error, problem}
+      {:ok, %{"answer" => <<_, _::binary>> = text} = data}
+      when not is_map_key(data, "examples") ->
+        {:ok, %{answer: text}}
+
+      {:ok, _other} ->
+        {:error, ~s(The answer needs "examples", a list with at least one.)}
+
+      {:error, problem} ->
+        {:error, problem}
     end
   end
 

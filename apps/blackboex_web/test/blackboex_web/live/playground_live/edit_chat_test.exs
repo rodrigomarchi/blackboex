@@ -386,6 +386,11 @@ defmodule BlackboexWeb.PlaygroundLive.EditChatTest do
       refute html =~ "Agent thinking"
       assert html =~ "Agent run canceled."
       assert AgentConversations.get_run!(run.id).status == :cancelled
+
+      # Also after the page is opened again
+      {:ok, view, _} = live(conn, edit_path(org, project, playground))
+      open_chat(view)
+      assert render(view) =~ "Agent run canceled."
     end
   end
 end

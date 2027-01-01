@@ -298,6 +298,10 @@ defmodule BlackboexWeb.PageLive.EditChatTest do
       refute html =~ "Agent thinking"
       assert html =~ "Agent run canceled."
       assert AgentConversations.get_run!(run.id).status == :cancelled
+
+      # Also after the page is opened again
+      {:ok, _view, html} = live(ctx.conn, edit_path(ctx.org, ctx.project, ctx.page))
+      assert html =~ "Agent run canceled."
     end
   end
 

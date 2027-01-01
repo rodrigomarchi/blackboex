@@ -362,5 +362,12 @@ defmodule Blackboex.AgentConversations do
        when is_binary(content),
        do: [%{role: "assistant", content: content}]
 
+  # Without this, the model reads a request that was stopped as one that is still waiting
+  defp event_to_history_message(%{event_type: :canceled}),
+    do: [%{role: "assistant", content: "(The user stopped this request. Nothing changed.)"}]
+
+  defp event_to_history_message(%{event_type: :failed}),
+    do: [%{role: "assistant", content: "(This request failed. Nothing changed.)"}]
+
   defp event_to_history_message(_), do: []
 end

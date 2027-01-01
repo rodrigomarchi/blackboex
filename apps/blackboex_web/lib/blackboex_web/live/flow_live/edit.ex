@@ -79,7 +79,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
           |> Enum.filter(&(&1.id != flow.id && &1.status in ~w(draft active)))
           |> Enum.map(&%{id: &1.id, name: &1.name, description: &1.description})
 
-        chat_messages = load_chat_history(flow.id)
+        chat_messages = AgentChat.messages(:flow, flow.id, @chat_message_cap)
 
         llm_configured? = LLM.configured?(flow.project_id)
 
@@ -144,26 +144,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
       project_id: flow.project_id
     }
   end
-
-  defp load_chat_history(flow_id) do
-    %{type: :flow, id: flow_id}
-    |> AgentConversations.list_active_conversation_events(limit: @chat_message_cap)
-    |> Enum.flat_map(&event_to_message/1)
-  end
-
-  defp event_to_message(%{event_type: :user_message, content: c, run_id: run_id})
-       when is_binary(c),
-       do: [%{role: "user", content: c, run_id: run_id}]
-
-  defp event_to_message(%{event_type: :completed, content: c, run_id: run_id})
-       when is_binary(c),
-       do: [%{role: "assistant", content: c, run_id: run_id}]
-
-  defp event_to_message(%{event_type: :failed, content: c})
-       when is_binary(c),
-       do: [%{role: "system", content: c}]
-
-  defp event_to_message(_), do: []
 
   # ── handle_params ────────────────────────────────────────────────────────
 
@@ -1251,7 +1231,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   @impl true
   def handle_info({:agent_run_failed, %{run_id: run_id, reason: reason}}, socket) do
     if AgentChat.current_run?(socket, run_id) do
-      system_msg = %{role: "system", content: reason}
+      system_msg = %{role: "system", content: "Agent failed: #{reason}"}
 
       {:noreply,
        socket
@@ -1379,7 +1359,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   end
 
   defp assign_cancelled_chat(socket) do
-    canceled_msg = %{role: "system", content: "Agent run canceled."}
+    canceled_msg = %{role: "system", content: AgentChat.canceled()}
 
     assign(socket,
       chat_loading: false,

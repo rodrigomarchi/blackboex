@@ -7,6 +7,8 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveHelpers do
 
   @behaviour BlackboexWeb.Hooks.ConfirmDialog
 
+  alias BlackboexWeb.Helpers.AgentChat
+
   # ── Event display conversion ───────────────────────────────────────────
 
   @spec event_to_display(map()) :: map() | nil
@@ -26,6 +28,8 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveHelpers do
 
   def event_to_display(%{event_type: :failed} = e),
     do: failure(e.content, e.inserted_at, e.sequence)
+
+  def event_to_display(%{event_type: :canceled} = e), do: canceled(e.inserted_at, e.sequence)
 
   def event_to_display(%{event_type: :tool_call} = e) do
     args = normalize_tool_input(e.tool_input)
@@ -61,13 +65,14 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveHelpers do
   @doc "Why the agent stopped, in the timeline."
   @spec failure(String.t() | nil, DateTime.t(), integer()) :: map()
   def failure(reason, at, id),
-    do: %{
-      type: :message,
-      role: "system",
-      content: "Agent failed: #{reason}",
-      timestamp: at,
-      id: id
-    }
+    do: notice("Agent failed: #{reason}", at, id)
+
+  @doc "The person stopped the agent, in the timeline."
+  @spec canceled(DateTime.t(), integer()) :: map()
+  def canceled(at, id), do: notice(AgentChat.canceled(), at, id)
+
+  defp notice(text, at, id),
+    do: %{type: :message, role: "system", content: text, timestamp: at, id: id}
 
   # ── Tool input normalization ───────────────────────────────────────────
 

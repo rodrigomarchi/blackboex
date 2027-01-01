@@ -219,7 +219,7 @@ Use `make test.js` for Vitest and `make lint.js` for ESLint plus Prettier checks
 | `QrCode` | `encode/1`: the dark squares of a QR code, up to 230 bytes. `<.qr_code>` draws it |
 | `LastVisited` | Chooses the org and project a user lands on after login |
 | `PublicURL` | `http?/1`: `force_ssl` (`config/prod.exs`) redirects to HTTPS and sends HSTS only when `APP_URL` is https |
-| `Helpers.AgentChat` | Follow, review, cancel and end of a run, for the chats of all the editors |
+| `Helpers.AgentChat` | Old messages, follow, review, cancel and end of a run, for the chats of all the editors |
 | `SetupTokens` | One-time tokens that turn the setup wizard and invitations into a session |
 
 ## Gotchas

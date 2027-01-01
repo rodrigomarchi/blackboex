@@ -133,6 +133,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- A request to the AI that was stopped still says so after the page is opened again, and the AI does not take it as a
+  request that is waiting
 - Messages, pages and answers that talk about HTML, such as `<div>`, show it as text. Before, it disappeared
 - A long plan of the AI can be read and approved. Before, its buttons were out of the screen. It is also still there
   after the page is opened again

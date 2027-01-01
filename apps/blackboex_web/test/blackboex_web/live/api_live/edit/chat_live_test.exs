@@ -177,6 +177,11 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLiveTest do
       html = render(lv)
       refute html =~ "/src/stale_stream.ex"
       refute html =~ "/src/stale_done.ex"
+      assert html =~ "Agent run canceled."
+
+      # Also after the page is opened again
+      {:ok, _lv, html} = live(conn, api_editor(api, "chat"))
+      assert html =~ "Agent run canceled."
     end
   end
 

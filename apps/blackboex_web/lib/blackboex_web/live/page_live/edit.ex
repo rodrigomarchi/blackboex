@@ -15,7 +15,6 @@ defmodule BlackboexWeb.PageLive.Edit do
   import BlackboexWeb.Components.Shared.ThingHeader
   import BlackboexWeb.Components.Shared.TiptapEditorField
 
-  alias Blackboex.AgentConversations
   alias Blackboex.ArtifactProposals
   alias Blackboex.LLM
   alias Blackboex.PageAgent
@@ -45,7 +44,7 @@ defmodule BlackboexWeb.PageLive.Edit do
         active_run_id = AgentChat.follow(socket, :page, page.id)
         pending_proposal = AgentChat.pending_review(page)
         page = page_with_pending_payload(page, pending_proposal)
-        chat_messages = load_chat_messages(page.id)
+        chat_messages = AgentChat.messages(:page, page.id, @max_chat_messages)
 
         {:ok,
          assign(socket,
@@ -452,23 +451,6 @@ defmodule BlackboexWeb.PageLive.Edit do
     }
   end
 
-  defp load_chat_messages(page_id) do
-    %{type: :page, id: page_id}
-    |> AgentConversations.list_active_conversation_events(limit: @max_chat_messages)
-    |> Enum.flat_map(&event_to_message/1)
-  end
-
-  defp event_to_message(%{event_type: :user_message, content: content, inserted_at: ts}),
-    do: [%{role: "user", content: content, timestamp: ts}]
-
-  defp event_to_message(%{event_type: :failed, content: content, inserted_at: ts}),
-    do: [%{role: "system", content: "Agent failed: #{content}", timestamp: ts}]
-
-  defp event_to_message(%{event_type: :completed, content: content, inserted_at: ts}),
-    do: [%{role: "assistant", content: content || "", timestamp: ts}]
-
-  defp event_to_message(_), do: []
-
   defp page_with_pending_payload(page, nil), do: page
 
   defp page_with_pending_payload(page, proposal),
@@ -514,7 +496,7 @@ defmodule BlackboexWeb.PageLive.Edit do
 
   # Bound the in-memory chat history so very long sessions don't leak memory
   # and so the rendered DOM stays manageable. Older messages remain in the DB
-  # and would re-hydrate on reconnect via load_chat_messages/1.
+  # and would re-hydrate on reconnect via AgentChat.messages/3.
   defp cap_messages(messages) when length(messages) <= @max_chat_messages, do: messages
   defp cap_messages(messages), do: Enum.take(messages, -@max_chat_messages)
 end

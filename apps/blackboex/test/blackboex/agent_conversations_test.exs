@@ -285,6 +285,20 @@ defmodule Blackboex.AgentConversationsTest do
                AgentConversations.thread_history(subject)
     end
 
+    test "thread_history says that a request was stopped or failed", ctx do
+      %{subject: subject, run: run} = ctx
+
+      for {type, text} <- [user_message: "one", failed: "x", user_message: "two", canceled: "y"],
+          do: AgentConversations.append_event(run, %{event_type: type, content: text})
+
+      assert [
+               %{role: "user", content: "one"},
+               %{role: "assistant", content: "(This request failed" <> _},
+               %{role: "user", content: "two"},
+               %{role: "assistant", content: "(The user stopped" <> _}
+             ] = AgentConversations.thread_history(subject)
+    end
+
     test "thread_history is empty when there is no active conversation", %{user: user, org: org} do
       other = api_fixture(%{user: user, org: org})
       assert AgentConversations.thread_history(subject_for(other)) == []

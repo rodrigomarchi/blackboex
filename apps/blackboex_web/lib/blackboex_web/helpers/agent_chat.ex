@@ -88,6 +88,27 @@ defmodule BlackboexWeb.Helpers.AgentChat do
     :ok
   end
 
+  @doc "What was said before in the chat of a flow, page or playground."
+  @spec messages(atom(), Ecto.UUID.t(), pos_integer()) :: [map()]
+  def messages(subject_type, subject_id, limit \\ 200) do
+    for event <- list_events(subject_type, subject_id, limit), {role, text} <- said(event) do
+      %{role: role, content: text, run_id: event.run_id, timestamp: event.inserted_at}
+    end
+  end
+
+  defp list_events(type, id, limit),
+    do: AgentConversations.list_active_conversation_events(%{type: type, id: id}, limit: limit)
+
+  defp said(%{event_type: :user_message, content: text}), do: [{"user", text}]
+  defp said(%{event_type: :completed, content: text}), do: [{"assistant", text || ""}]
+  defp said(%{event_type: :failed, content: reason}), do: [{"system", "Agent failed: #{reason}"}]
+  defp said(%{event_type: :canceled}), do: [{"system", canceled()}]
+  defp said(_event), do: []
+
+  @doc "What the chat says when the person stopped the agent."
+  @spec canceled() :: String.t()
+  def canceled, do: "Agent run canceled."
+
   @doc "The chat of a page or playground after the run ended."
   @spec finish(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   def finish(socket) do
@@ -125,7 +146,7 @@ defmodule BlackboexWeb.Helpers.AgentChat do
     case cancel_run(run_id) do
       {:ok, _run} ->
         cancel_slow_timer(socket)
-        message = %{role: "system", content: "Agent run canceled."}
+        message = %{role: "system", content: canceled()}
 
         socket
         |> finish()

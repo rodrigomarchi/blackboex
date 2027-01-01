@@ -475,6 +475,9 @@ defmodule BlackboexWeb.FlowLive.ChatTest do
       refute html =~ "Agent thinking"
       assert html =~ "Agent run canceled."
       assert AgentConversations.get_run!(run.id).status == :cancelled
+
+      # Also after the page is opened again
+      assert render(open_flow_chat(conn, flow)) =~ "Agent run canceled."
     end
   end
 

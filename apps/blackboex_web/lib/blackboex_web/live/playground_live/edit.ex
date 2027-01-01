@@ -21,7 +21,6 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
 
   require Logger
 
-  alias Blackboex.AgentConversations
   alias Blackboex.ArtifactProposals
   alias Blackboex.LLM
   alias Blackboex.PlaygroundAgent
@@ -50,7 +49,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
         playground = playground_with_pending_payload(playground, pending_proposal)
         executions = Playgrounds.list_executions(playground.id)
         {selected, selected_id} = select_latest(executions)
-        chat_messages = load_chat_messages(playground.id)
+        chat_messages = AgentChat.messages(:playground, playground.id)
 
         {:ok,
          assign(socket,
@@ -669,23 +668,6 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
       project_id: playground.project_id
     }
   end
-
-  defp load_chat_messages(playground_id) do
-    %{type: :playground, id: playground_id}
-    |> AgentConversations.list_active_conversation_events(limit: 200)
-    |> Enum.flat_map(&event_to_message/1)
-  end
-
-  defp event_to_message(%{event_type: :user_message, content: content}),
-    do: [%{role: "user", content: content}]
-
-  defp event_to_message(%{event_type: :completed, content: content, run_id: run_id}),
-    do: [%{role: "assistant", content: content || "", run_id: run_id}]
-
-  defp event_to_message(%{event_type: :failed, content: content}),
-    do: [%{role: "system", content: "Agent failed: #{content}"}]
-
-  defp event_to_message(_), do: []
 
   defp playground_with_pending_payload(playground, nil), do: playground
 

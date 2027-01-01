@@ -277,7 +277,7 @@ defmodule Blackboex.PlaygroundAgentIntegrationTest do
   describe "Agents.Session timeout" do
     setup [:create_user_and_org]
 
-    test "kills the async task after timeout", %{user: user, org: org} do
+    test "stops the async task after timeout", %{user: user, org: org} do
       pg = playground_fixture(%{user: user, org: org})
       {_conv, run} = running_run(pg, user)
       parent = self()
@@ -302,7 +302,7 @@ defmodule Blackboex.PlaygroundAgentIntegrationTest do
       try do
         send(pid, :task_timeout)
         assert_receive {:DOWN, ^session_ref, :process, ^pid, :normal}, 5_000
-        assert_receive {:DOWN, ^task_ref, :process, ^task_pid, :killed}, 2_000
+        assert_receive {:DOWN, ^task_ref, :process, ^task_pid, :shutdown}, 2_000
       after
         Process.demonitor(task_ref, [:flush])
         if Process.alive?(task_pid), do: Process.exit(task_pid, :kill)

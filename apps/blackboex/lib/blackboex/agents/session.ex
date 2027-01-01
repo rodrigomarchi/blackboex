@@ -177,7 +177,8 @@ defmodule Blackboex.Agents.Session do
   defp kill_task(%{task_pid: nil}), do: :ok
 
   defp kill_task(%{task_pid: pid}) when is_pid(pid) do
-    if Process.alive?(pid), do: Process.exit(pid, :kill)
+    # The call to the model ends with it, and has the time to close its connection
+    _ = Task.Supervisor.terminate_child(Blackboex.SandboxTaskSupervisor, pid)
     :ok
   end
 

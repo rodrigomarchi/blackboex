@@ -881,7 +881,10 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
     do: assigns.editor_live_content || CodeEditing.content(assigns.drafts, assigns.selected_file)
 
   defp assign_cancelled_chat(socket, canceled_run) do
+    events = socket.assigns.agent_events
+
     assign(socket,
+      agent_events: events ++ [H.canceled(DateTime.utc_now(), length(events))],
       pipeline_status: nil,
       chat_loading: false,
       streaming_tokens: "",

@@ -1,4 +1,4 @@
-defmodule BlackboexWeb.DashboardLive.SpendingTest do
+defmodule BlackboexWeb.UsageLive.SpendingTest do
   use BlackboexWeb.ConnCase, async: true
 
   alias Blackboex.Flows
@@ -22,7 +22,7 @@ defmodule BlackboexWeb.DashboardLive.SpendingTest do
   end
 
   defp open(ctx, path \\ nil) do
-    {:ok, view, _html} = live(ctx.conn, path || "#{ctx.project_path}/settings/spending")
+    {:ok, view, _html} = live(ctx.conn, path || "#{ctx.project_path}/usage/spending")
     view
   end
 
@@ -73,7 +73,7 @@ defmodule BlackboexWeb.DashboardLive.SpendingTest do
       this_month = Calendar.strftime(Date.utc_today(), "%B %Y")
 
       for wrong <- ["month=2999-01", "month=x", "month[]=1"] do
-        view = open(ctx, "#{ctx.project_path}/settings/spending?#{wrong}")
+        view = open(ctx, "#{ctx.project_path}/usage/spending?#{wrong}")
         assert_has(view, "[data-role=month]", this_month)
       end
     end
@@ -177,12 +177,12 @@ defmodule BlackboexWeb.DashboardLive.SpendingTest do
       other = project_fixture(%{user: ctx.user, org: ctx.org, name: "Secret"})
       spend(ctx, 5_000_000, %{project_id: other.id})
 
-      view = open(ctx, "#{ctx.org_path}/settings/spending")
+      view = open(ctx, "#{ctx.org_path}/usage/spending")
       assert_has(view, "[data-role=spending-total]", "$7.00")
       assert_has(view, "#spending-projects", "50% of its limit")
       refute_has(view, "[data-role=project-limit]")
 
-      view = open(%{ctx | conn: member(ctx)}, "#{ctx.org_path}/settings/spending")
+      view = open(%{ctx | conn: member(ctx)}, "#{ctx.org_path}/usage/spending")
       assert_has(view, "[data-role=spending-total]", "$2.00")
       refute_has(view, "#spending-projects", "Secret")
     end

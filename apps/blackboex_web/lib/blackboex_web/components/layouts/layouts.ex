@@ -47,6 +47,7 @@ defmodule BlackboexWeb.Layouts do
           id="app-sidebar-desktop"
           current_scope={@current_scope}
           current_path={@current_path}
+          pending_approvals={assigns[:pending_approvals]}
         />
       </div>
 
@@ -63,6 +64,7 @@ defmodule BlackboexWeb.Layouts do
             variant="ghost"
             size="icon"
             class="h-auto w-auto p-2"
+            aria-label="Menu"
             phx-click={toggle_mobile_menu()}
           >
             <span id="mobile-menu-open"><.icon name="hero-bars-3" class="size-5" /></span>
@@ -73,11 +75,16 @@ defmodule BlackboexWeb.Layouts do
         </header>
 
         <%!-- Mobile sidebar overlay --%>
-        <div :if={!@canvas?} id="mobile-menu" class="hidden border-b bg-card md:hidden">
+        <div
+          :if={!@canvas?}
+          id="mobile-menu"
+          class="hidden max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-b bg-card md:hidden"
+        >
           <.sidebar
             id="app-sidebar-mobile"
             current_scope={@current_scope}
             current_path={@current_path}
+            pending_approvals={assigns[:pending_approvals]}
           />
         </div>
 
@@ -133,7 +140,7 @@ defmodule BlackboexWeb.Layouts do
 
   # Only the pages of a project have them. The page of the spending says it with its own numbers
   defp spending_warnings(%{spending_warnings: [_ | _], current_scope: scope} = assigns) do
-    assigns = assign(assigns, :spending_path, project_path(scope, "/settings/spending"))
+    assigns = assign(assigns, :spending_path, project_path(scope, "/usage/spending"))
 
     ~H"""
     <.spending_banner

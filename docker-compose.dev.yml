@@ -19,8 +19,10 @@ services:
       timeout: 3s
       retries: 5
 
+  # The test suite runs in parts at the same time, each one with its connections
   db_test:
     image: postgres:16-alpine
+    command: postgres -c max_connections=500
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres

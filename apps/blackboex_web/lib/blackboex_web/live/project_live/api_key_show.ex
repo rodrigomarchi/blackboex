@@ -16,7 +16,7 @@ defmodule BlackboexWeb.ProjectLive.ApiKeyShow do
   import BlackboexWeb.Components.Shared.DescriptionList
   import BlackboexWeb.Components.Shared.DashboardHelpers, only: [format_latency: 1]
   import BlackboexWeb.Components.Shared.PlainKeyBanner
-  import BlackboexWeb.Components.Shared.ProjectSettingsTabs
+  import BlackboexWeb.Components.Shared.SettingsTabs
   import BlackboexWeb.Components.UI.SectionHeading
 
   alias Blackboex.Apis.Keys
@@ -85,12 +85,7 @@ defmodule BlackboexWeb.ProjectLive.ApiKeyShow do
       </:actions>
     </.page_header>
     <.page>
-      <.project_settings_tabs
-        :if={@project && @org}
-        active={:api_keys}
-        org_slug={@org.slug}
-        project_slug={@project.slug}
-      />
+      <.settings_tabs active={:api_keys} scope={@current_scope} />
 
       <.plain_key_banner :if={@plain_key_flash} plain_key={@plain_key_flash} />
 
@@ -237,7 +232,7 @@ defmodule BlackboexWeb.ProjectLive.ApiKeyShow do
   # ── Helpers ──────────────────────────────────────────────────────────────
 
   defp keys_index_path(org, project),
-    do: "/orgs/#{org.slug}/projects/#{project.slug}/api-keys"
+    do: "/orgs/#{org.slug}/projects/#{project.slug}/settings/api-keys"
 
   @impl BlackboexWeb.Hooks.ConfirmDialog
   def build_confirm("revoke", _params) do

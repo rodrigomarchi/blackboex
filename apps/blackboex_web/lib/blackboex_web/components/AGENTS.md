@@ -59,7 +59,9 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | Icon marker (colored chip) | `<.icon_badge>` | `shared/icon_badge.ex` |
 | Execution history sidebar | `<.execution_history>` | `editor/execution_history.ex` |
 | Terminal-style output pane | `<.terminal_output>` | `editor/terminal_output.ex` |
-| Dashboard tab nav | `<.dashboard_nav>` | `shared/dashboard_nav.ex` |
+| Tabs of the settings of a project | `<.settings_tabs>` | `shared/settings_tabs.ex` |
+| Panel with a title for one subject | `<.titled_panel>` | `shared/titled_panel.ex` |
+| How much of a limit of AI is gone | `<.limit_bar>` | `shared/limit_bar.ex` |
 | Editor tab scroll wrapper | `<.editor_tab_panel>` | `shared/editor_tab_panel.ex` |
 | Form/modal button row | `<.form_actions>` | `shared/form_actions.ex` |
 | Horizontal list item row | `<.list_row>` | `shared/list_row.ex` |
@@ -126,7 +128,7 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 | Unified AI chat (Flow/Page/Playground) | `<.agent_chat variant={...}>` | `editor/agent_chat.ex` |
 | Unified agent chat shell + timeline | `<.agent_chat_panel>` / `<.basic_timeline>` | `editor/chat/panel.ex` |
 | Leaf plan review card + "Plan first" toggle | `<.plan_review_card>` / `<.plan_first_toggle>` | `editor/plan_review_card.ex` |
-| Unified nav tree | `<SidebarTreeComponent>` (live_component) | `sidebar_tree_component.ex` |
+| Menu of the app | `<.sidebar>` | `app_sidebar.ex` |
 
 ### CSS Utilities (defined in `assets/css/app.css`)
 
@@ -149,7 +151,7 @@ Every form with `phx-change` needs an `id`; tests raise without one.
 `Icon`, `Button`, `Flash`/`flash_group`, `FormField` (`<.input>`), `Table`, `Header`, `Helpers`, `StatusHelpers`, `Logo`, `JS`
 
 **Explicit import required** (add to LiveView module):
-`Badge`, `Card`, `Modal`, `DropdownMenu`, `Label`, `Input` (raw), `UI.Disclosure`, `Spinner`, `SectionHeading`, `FieldLabel`, `InlineInput`, `InlineSelect`, `InlineTextarea`, `StatusDot`, `UI.ActionRow`, `UI.Switch`, `Shared.Drawer`, `Shared.ChoiceTiles`, `Shared.ToggleGrid`, `Shared.FormSection`, `Shared.Hint`, `Shared.LinkTile`, `Shared.Outcome`, `Shared.TextDiff`, `Shared.ItemPicker`, `Shared.ClockDial`, `Shared.DayTimeline`, `Shared.StatusStrip`, `Shared.DayCalendar`, `Shared.UpcomingList`, `Shared.CategoryPills`, `Shared.Charts`, `Shared.CodeEditorField`, `Shared.DashboardHelpers`, `Shared.DashboardNav`, `Shared.DescriptionList`, `Shared.EditorTabPanel`, `Shared.EmptyState`, `Shared.FormActions`, `Shared.IconBadge`, `Shared.InlineCode`, `Shared.ListRow`, `Shared.ModeToggle`, `Shared.Page`, `Shared.Panel`, `Shared.PlainKeyBanner`, `Shared.PlaygroundEditorField`, `Shared.ProgressBar`, `Shared.StatCard`, `Shared.StatChip`, `Shared.StatGrid`, `Shared.StatMini`, `Shared.TemplateGrid`, `Shared.TiptapEditorField`, `Shared.UnderlineTabs`
+`Badge`, `Card`, `Modal`, `DropdownMenu`, `Label`, `Input` (raw), `UI.Disclosure`, `Spinner`, `SectionHeading`, `FieldLabel`, `InlineInput`, `InlineSelect`, `InlineTextarea`, `StatusDot`, `UI.ActionRow`, `UI.Switch`, `Shared.Drawer`, `Shared.ChoiceTiles`, `Shared.ToggleGrid`, `Shared.FormSection`, `Shared.Hint`, `Shared.LinkTile`, `Shared.Outcome`, `Shared.TextDiff`, `Shared.ItemPicker`, `Shared.ClockDial`, `Shared.DayTimeline`, `Shared.StatusStrip`, `Shared.DayCalendar`, `Shared.UpcomingList`, `Shared.CategoryPills`, `Shared.Charts`, `Shared.CodeEditorField`, `Shared.DashboardHelpers`, `Shared.SettingsTabs`, `Shared.TitledPanel`, `Shared.LimitBar`, `Shared.DescriptionList`, `Shared.EditorTabPanel`, `Shared.EmptyState`, `Shared.FormActions`, `Shared.IconBadge`, `Shared.InlineCode`, `Shared.ListRow`, `Shared.ModeToggle`, `Shared.Page`, `Shared.Panel`, `Shared.PlainKeyBanner`, `Shared.PlaygroundEditorField`, `Shared.ProgressBar`, `Shared.StatCard`, `Shared.StatChip`, `Shared.StatGrid`, `Shared.StatMini`, `Shared.TemplateGrid`, `Shared.TiptapEditorField`, `Shared.UnderlineTabs`
 
 All from `BlackboexWeb.Components.*`.
 
@@ -298,7 +300,7 @@ Slots:
   API Keys
   <:subtitle>Manage your API keys.</:subtitle>
   <:actions>
-    <.button variant="primary" navigate={~p"/api-keys/new"}>New Key</.button>
+    <.button variant="primary" navigate={@new_path}>New Key</.button>
   </:actions>
 </.header>
 ```
@@ -784,14 +786,38 @@ The layouts show it with what `Hooks.SpendingWarnings` found. Attrs (`*` require
 
 ---
 
-#### `<.dashboard_nav>`
+#### `<.settings_tabs>`
 
-Module: `BlackboexWeb.Components.Shared.DashboardNav`
+Module: `BlackboexWeb.Components.Shared.SettingsTabs`
 
-Horizontal pill tab bar for the five dashboard sections (Overview / APIs / Flows / LLM / Usage). Each tab navigates via `<.link navigate>`.
+The pages of the settings of a project, as `link_tabs`.
 
 | Attr | Type | Default | Description |
 |------|------|---------|-------------|
+| `active` | `:atom` | required | `:general`, `:members`, `:api_keys`, `:env_vars` or `:integrations` |
+| `scope` | `:map` | required | With the organization and the project |
+
+#### `<.titled_panel>`
+
+Module: `BlackboexWeb.Components.Shared.TitledPanel`
+
+A panel with an icon and a title at the top, for one subject of a page. The content goes to the edges. `breakdown` and
+the Overview use it.
+
+| Attr | Type | Default | Description |
+|------|------|---------|-------------|
+| `title`, `icon` | `:string` | required | |
+| `icon_class` | `:string` | muted | Color of the icon |
+| `count` | `:integer` | `nil` | How many there are, next to the title |
+| `path`, `path_label` | `:string` | `nil`, `"See all"` | The page that has all of it |
+
+#### `<.limit_bar>`
+
+Module: `BlackboexWeb.Components.Shared.LimitBar`
+
+How much of a monthly limit of AI is gone, as a bar and in words. Attrs: `status` (from `LLM.spending_status/1`), `class`.
+
+------|------|---------|-------------|
 | `active` | `:atom` | required | `:overview`, `:apis`, `:flows`, `:llm`, or `:usage` |
 | `base_path` | `:string` | required | Base URL prefix (e.g. `"/orgs/acme/dashboard"`) |
 
@@ -1836,61 +1862,10 @@ One-time API key display banner with copy-friendly code block and dismiss button
 
 ### New Components (US-003)
 
-- **`BlackboexWeb.Components.SidebarTreeComponent`** (LiveComponent) — `sidebar_tree_component.ex`
-  - **Type:** `live_component` — use `<.live_component module={SidebarTreeComponent} ...>`
-  - **Assigns:** `:id` (required, string), `:current_scope` (map | nil), `:current_path` (string), `:collapsed` (boolean, accepted but ignored — sidebar hides us when collapsed)
-  - **Internal state:**
-    - `:projects` — list of `%{project: %Project{}, pages_count: int, apis_count: int, flows_count: int, playgrounds_count: int, approvals_count: int}` from `Projects.list_user_projects_with_counts/2`, loaded in `update/2`
-    - `:expanded` — list of string keys (e.g. `"project:uuid"`, `"apis:uuid"`) merged from `Accounts.get_user_preference/3` at `["sidebar_tree", "expanded"]` and auto-expand from current path
-    - `:tree_children` — map `%{"apis:<project_id>" => [%Api{}], ...}` populated lazily on expand
-  - **ID key convention:** `"project:<uuid>"` (project row), `"pages:<uuid>"`, `"apis:<uuid>"`, `"flows:<uuid>"`, `"playgrounds:<uuid>"` (group rows, keyed by project_id)
-  - **Internal state (US-201 additions):**
-    - `:create_modal` — `nil` (closed) or `%{type: string, project_id: string, parent_id: string | nil}`. Type is always singular (`"api"`, `"flow"`, `"page"`, `"playground"`). Group-type strings (`"apis"`, etc.) are normalised on open.
-    - `:create_error` — `string | nil` — inline error message set on failed create (changeset, limit, forbidden)
-  - **Internal state (US-301 additions):**
-    - `:open_menu_id` — `string | nil` — `"<singular_type>:<item_id>"` of the leaf whose ⋯ menu is open; only one at a time
-    - `:renaming` — `nil` or `%{type: string, id: string, value: string}` — which leaf is in inline-rename mode and its current value
-    - `:rename_error` — `string | nil` — error message from a failed rename (blank name or changeset error)
-    - `:delete_modal` — `nil` or `%{type: string, id: string, name: string, confirm_text: string}` — state of the destructive-delete confirmation modal
-  - **Internal state (US-401 additions):**
-    - `:move_error` — `string | nil` — human-readable error message set when a DnD move is rejected; cleared on the next successful move
-  - **DnD markup (US-401):**
-    - The `<nav>` root carries `phx-hook="TreeDnD"` and `phx-target={@myself}` so that the `TreeDnD` JS hook delivers `move_node` events directly to this LiveComponent
-    - Each group `<ul>` (when expanded) carries `data-tree-list data-parent-type={group_type} data-parent-id={project.id}` — used by Sortable.js to identify the drop zone and its type/parent
-    - Each leaf `<li>` carries `data-tree-item data-node-id={item.id} data-node-type={singular_type}` — used by Sortable.js as the draggable unit
-  - **Events handled:**
-    - `"expand_node"` — `%{"type" => type, "id" => id}` — adds key to `:expanded`, lazy-loads children into `:tree_children`, persists async
-    - `"collapse_node"` — `%{"type" => type, "id" => id}` — removes key from `:expanded`, persists async
-    - `"open_create_modal"` — `%{"type" => type, "project-id" => pid}` (+ optional `"parent-id"`) — normalises type to singular, sets `:create_modal` assign
-    - `"close_create_modal"` — clears `:create_modal` assign
-    - `"create_resource"` — `%{"type" => type, "project_id" => pid, "name" => name}` (+ optional `"parent_id"`) — authorises via `@create_actions` whitelist, calls domain context, then `push_navigate` to canonical URL
-    - `"open_item_menu"` — `%{"type" => singular_type, "id" => id}` — toggles `:open_menu_id`; closes if same item clicked again
-    - `"close_item_menu"` — clears `:open_menu_id`
-    - `"start_rename"` — `%{"type" => singular_type, "id" => id}` — sets `:renaming` from tree_children cache, closes menu
-    - `"cancel_rename"` — clears `:renaming` and `:rename_error`
-    - `"submit_rename"` — `%{"type" => type, "_id" => id, "value" => name}` — trims name, authorises via `@update_actions` whitelist, calls `fetch_owned_item` (IDOR check), calls `do_update`, then `refresh_children`; blank name sets `:rename_error`
-    - `"open_delete_modal"` — `%{"type" => singular_type, "id" => id}` — sets `:delete_modal` from tree_children cache, closes menu
-    - `"update_delete_confirm"` — `%{"confirm" => text}` — updates `:delete_modal.confirm_text` for live matching
-    - `"close_delete_modal"` — clears `:delete_modal`
-    - `"confirm_delete"` — authorises via `@delete_actions` whitelist, calls `fetch_owned_item` (IDOR check), calls `do_delete`, then `refresh_children`; if current path contains deleted item's id/slug, `push_navigate` to org overview
-    - `"move_node"` — `%{"node_id" => id, "node_type" => type, "new_parent_type" => pt, "new_parent_id" => pid, "new_index" => idx}` — pushed by `TreeDnD` JS hook on drag-end; validated against `@valid_move_combos` compile-time whitelist, then authorised (IDOR + policy), then applies domain move; on success refreshes source + destination groups; on failure sets `:move_error` and answers `%{moved: false}`, and the item goes back
-  - **Movement rules (US-401):**
-    | From | To | Allowed? |
-    |---|---|---|
-    | page → other parent page (same project) | same project | YES — `Pages.move_page/3` |
-    | page → other project | — | NO — `:forbidden` |
-    | api / flow / playground → other project (same org) | same org | YES — `Apis.move_api/2`, `Flows.move_flow/2`, `Playgrounds.move_playground/2`. Not a flow or an API that works together with others of its project |
-    | any → other org | — | NO — `:forbidden` |
-    | cross-type (api → flows group, etc.) | — | NO — `:invalid_target_type` |
-  - **Security:** `@create_actions`, `@update_actions`, `@delete_actions` are compile-time whitelists mapping type strings to LetMe action atoms — no `String.to_atom/1` on user input. `fetch_owned_item/3` verifies resource belongs to `scope.organization.id` before any mutation (IDOR defense in depth). Confirm-to-delete pattern prevents accidental destructive actions. `@valid_move_combos` is a compile-time list of `{node_type, parent_type}` tuples; any unrecognised combination is rejected before hitting the DB.
-  - **Auto-expand:** parses `:current_path` for `/orgs/:slug/projects/:slug[/type]` pattern; auto-expands matching project + group without a round-trip
-  - **Canonical URL patterns:**
-    - APIs: `/orgs/:org_slug/projects/:project_slug/apis/:api_slug/edit`
-    - Flows: `/orgs/:org_slug/projects/:project_slug/flows/:flow_id/edit`
-    - Pages: `/orgs/:org_slug/projects/:project_slug/pages/:page_slug/edit`
-    - Playgrounds: `/orgs/:org_slug/projects/:project_slug/playgrounds/:playground_slug/edit`
-  - **Children loading:** uses `Apis.list_for_project/1`, `Flows.list_for_project/1`, `Pages.list_page_tree/1`, `Playgrounds.list_for_project/1`; Pages render recursively inside this single sidebar tree.
-  - **Persistence:** expanded state written asynchronously via `Task.Supervisor.start_child(Blackboex.TaskSupervisor, ...)`
-  - **Wired in:** `app_sidebar.ex` — the WORK group always renders this component (the app sidebar is always fully expanded; there is no collapse mode). The component `id` is derived as `"#{sidebar_id}-tree"` to avoid duplicate-ID errors.
-  - **Project-scoped actions:** when a project is expanded, the subtree includes a "Settings" link plus the artifact groups. There is no project-level Agent entry.
-  - **Project creation entry point:** below the project list (or below the "No projects yet." empty-state message) the tree renders a `New project` link to `/orgs/:org_slug/projects/new` with `data-testid="sidebar-new-project"`. The link is computed by `new_project_url/1` and is the canonical UI surface for project creation — there is intentionally no separate "+ Project" button in the sidebar header or org switcher dropdown.
+- **`<.sidebar>`** — `app_sidebar.ex`, used by the layout `app`. Attrs: `id`, `current_scope`, `current_path`,
+  `pending_approvals`.
+  - The areas come from `BlackboexWeb.Areas`: the ones of the project in groups, or the ones of the organization when the
+    scope has no project. `Areas.current/2` says which one is open. A new area appears here by itself.
+  - Nothing in it is a tree: it opens screens, and the screens have the things.
+  - The switcher at the top is the `ThingSwitcher` of the headers with the kind `:projects`. It stays in the same area,
+    and also goes to the other organizations.

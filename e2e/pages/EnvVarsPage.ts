@@ -9,7 +9,7 @@ export class EnvVarsPage {
   }
 
   path(workspace: SeededWorkspace, project: SeededProject = workspace.project) {
-    return `/orgs/${workspace.org.slug}/projects/${project.slug}/env-vars`;
+    return `/orgs/${workspace.org.slug}/projects/${project.slug}/settings/env-vars`;
   }
 
   async open(workspace: SeededWorkspace, project: SeededProject = workspace.project) {

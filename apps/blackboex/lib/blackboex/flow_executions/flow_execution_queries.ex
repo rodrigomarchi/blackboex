@@ -40,6 +40,15 @@ defmodule Blackboex.FlowExecutions.FlowExecutionQueries do
       select: e
   end
 
+  @doc "The runs of a project that failed since a time, the last one first, with their flow."
+  @spec failures(Ecto.UUID.t(), DateTime.t()) :: Ecto.Query.t()
+  def failures(project_id, since) do
+    from e in runs(),
+      where: e.project_id == ^project_id and e.status == "failed" and e.inserted_at >= ^since,
+      order_by: [desc: e.inserted_at],
+      preload: :flow
+  end
+
   @filters %{
     "completed" => ["completed"],
     "failed" => ["failed"],

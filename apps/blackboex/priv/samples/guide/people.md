@@ -24,7 +24,7 @@ Owners and admins also see [who did what]({{page:activity}}).
 
 ## Roles in a project
 
-Add people in the [members of the project]({{screen:/members}}).
+Add people in the [members of the project]({{screen:/settings/members}}).
 
 | Role | Can |
 |---|---|
@@ -39,7 +39,7 @@ The two roles add up: a `member` of the organization can already create and chan
 
 ## Settings
 
-The [settings of the project]({{screen:/settings/general}}) have its name, its people, API keys, env vars and AI providers, the numbers of its APIs and flows, and [what its AI spends]({{page:ai_spending}}).
+The [settings of the project]({{screen:/settings}}) have its name, its people, API keys, env vars and AI providers. How much it works and what its AI spends are in [Usage]({{page:overview}}).
 
 ### For how long the history stays
 

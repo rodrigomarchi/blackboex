@@ -11,7 +11,7 @@ defmodule BlackboexWeb.ProjectSettingsLiveTest do
 
   setup %{user: user, org: org} do
     project = project_fixture(%{user: user, org: org, name: "Billing"})
-    %{project: project, path: "/orgs/#{org.slug}/projects/#{project.slug}/settings/general"}
+    %{project: project, path: "/orgs/#{org.slug}/projects/#{project.slug}/settings"}
   end
 
   defp old_execution(ctx, days) do

@@ -13,7 +13,7 @@ Facade: `Blackboex.Apis` (`apis.ex`). All web/worker code calls through this fac
 | `Apis.Templates` | Template catalogue | `apis/templates.ex` |
 | `Apis.Keys` | API key issuance, verification, revocation | `apis/keys.ex` |
 | `Apis.Invocation` | Finds or compiles the code of an API, runs it and records the call | `apis/invocation.ex` |
-| `Apis.Analytics` | Invocation metrics, dashboard queries | `apis/analytics.ex` |
+| `Apis.Analytics` | Invocation metrics | `apis/analytics.ex` |
 
 ## Query Modules
 
@@ -32,7 +32,7 @@ Lifecycle  ──→ ApiQueries, Apis.Registry, CodeGen.Compiler, Audit
 Versions   ──→ VersionQueries, FileQueries (snapshots)
 Files      ──→ FileQueries
 Keys       ──→ Audit
-Analytics  ──→ ApiQueries, Apis.DashboardQueries
+Analytics  ──→ ApiQueries
 Templates  ──→ ApiQueries, Files
 ```
 
@@ -114,9 +114,6 @@ Agent runs start in `Blackboex.Agent`, not here.
 
 ### `Apis.Registry`
 GenServer. ETS-backed O(1) lookups. `lookup/1` bypasses GenServer (direct ETS read). The database finds the API of a path: two projects can have the same slug. Writes go through `GenServer.call`. Recompiles all published APIs on startup from `source_code`.
-
-### `Apis.DashboardQueries`
-Numbers of the dashboards: `overview_summary/1`, `api_metrics/2`, `flow_metrics/2`. What AI cost is in `LLM.spending_report/2`. They read a list of project ids: one, or the ones that the person can enter (`Projects.list_user_projects/2`). `api_use/2` has the calls, the errors and the latency of each API in the last days, for the cards of the list.
 
 ## Invariants — Never Violate
 

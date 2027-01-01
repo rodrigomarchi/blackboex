@@ -20,7 +20,7 @@ defmodule BlackboexWeb.KnowledgeLive.Edit do
     socket =
       assign(socket,
         base: project_path(scope, "/knowledge"),
-        integrations_path: project_path(scope, "/integrations"),
+        integrations_path: project_path(scope, "/settings/integrations"),
         integrations: integrations(scope.project.id)
       )
 

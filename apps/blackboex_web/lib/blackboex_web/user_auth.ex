@@ -347,7 +347,7 @@ defmodule BlackboexWeb.UserAuth do
   defp default_org_path(user) do
     case BlackboexWeb.LastVisited.resolve(user) do
       {:ok, org, project} -> "/orgs/#{org.slug}/projects/#{project.slug}"
-      {:org_only, org} -> "/orgs/#{org.slug}"
+      {:org_only, org} -> "/orgs/#{org.slug}/projects"
       :none -> "/"
     end
   end

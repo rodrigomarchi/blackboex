@@ -14,23 +14,23 @@ defmodule BlackboexWeb.ProjectLive.EnvVarsTest do
       project: project
     } do
       {:ok, _view, html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/env-vars")
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/env-vars")
 
       assert html =~ "No env vars yet"
     end
 
     test "renders tab bar with 'Env Vars' active", %{conn: conn, org: org, project: project} do
       {:ok, view, _html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/env-vars")
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/env-vars")
 
-      assert_has(view, ~s([data-tab="env_vars"][aria-current="page"]))
+      assert_has(view, "main nav a[aria-current=page]", "Env Vars")
     end
 
     test "non-member blocked", %{org: org, project: project} do
       other_user = user_fixture()
       other_conn = build_conn() |> log_in_user(other_user)
 
-      conn = get(other_conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/env-vars")
+      conn = get(other_conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/env-vars")
       assert conn.status in [403, 404]
     end
   end
@@ -50,7 +50,7 @@ defmodule BlackboexWeb.ProjectLive.EnvVarsTest do
         })
 
       {:ok, _view, html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/env-vars")
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/env-vars")
 
       assert html =~ "SECRET"
       assert html =~ "••••••••"
@@ -73,7 +73,7 @@ defmodule BlackboexWeb.ProjectLive.EnvVarsTest do
       })
 
       {:ok, _view, html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/env-vars")
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/env-vars")
 
       refute html =~ "OTHER_PROJ_VAR"
     end
@@ -82,7 +82,7 @@ defmodule BlackboexWeb.ProjectLive.EnvVarsTest do
   describe "create" do
     test "valid form creates env var", %{conn: conn, org: org, project: project} do
       {:ok, view, _html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/env-vars")
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/env-vars")
 
       render_hook(view, "create_env_var", %{
         "env_var" => %{"name" => "API_TOKEN", "value" => "abc123"}
@@ -93,7 +93,7 @@ defmodule BlackboexWeb.ProjectLive.EnvVarsTest do
 
     test "invalid name (with space) returns error", %{conn: conn, org: org, project: project} do
       {:ok, view, _html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/env-vars")
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/env-vars")
 
       render_hook(view, "create_env_var", %{
         "env_var" => %{"name" => "invalid name", "value" => "val"}
@@ -110,7 +110,7 @@ defmodule BlackboexWeb.ProjectLive.EnvVarsTest do
       })
 
       {:ok, view, _html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/env-vars")
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/env-vars")
 
       render_hook(view, "create_env_var", %{
         "env_var" => %{"name" => "DUPLICATED", "value" => "second"}
@@ -122,7 +122,7 @@ defmodule BlackboexWeb.ProjectLive.EnvVarsTest do
 
     test "empty value is rejected", %{conn: conn, org: org, project: project} do
       {:ok, view, _html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/env-vars")
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/env-vars")
 
       render_hook(view, "create_env_var", %{
         "env_var" => %{"name" => "EMPTY_VAL", "value" => ""}
@@ -143,7 +143,7 @@ defmodule BlackboexWeb.ProjectLive.EnvVarsTest do
         })
 
       {:ok, view, _html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/env-vars")
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/env-vars")
 
       render_hook(view, "open_edit_modal", %{"id" => env_var.id})
 
@@ -166,7 +166,7 @@ defmodule BlackboexWeb.ProjectLive.EnvVarsTest do
         })
 
       {:ok, view, _html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/env-vars")
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/env-vars")
 
       render_hook(view, "open_delete_modal", %{"id" => env_var.id})
       render_hook(view, "confirm_delete_env_var", %{"id" => env_var.id})
@@ -191,7 +191,7 @@ defmodule BlackboexWeb.ProjectLive.EnvVarsTest do
         })
 
       {:ok, view, _html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/env-vars")
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/env-vars")
 
       # Trying to delete a var from another project — must fail (not in socket.assigns.env_vars)
       render_hook(view, "confirm_delete_env_var", %{"id" => foreign.id})
@@ -215,7 +215,7 @@ defmodule BlackboexWeb.ProjectLive.EnvVarsTest do
       })
 
       {:ok, _view, html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/env-vars")
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/env-vars")
 
       refute html =~ "plaintext-should-be-hidden-abc"
     end

@@ -100,5 +100,11 @@ defmodule BlackboexWeb.Components.Helpers do
   @doc "The screen of a path, without its organization and project: `/tables/new`."
   @spec screen(String.t() | nil) :: String.t()
   def screen(nil), do: "/"
-  def screen(path), do: String.replace(path, ~r{^/orgs/[^/]+(/projects/[^/]+(?=/|$))?}, "")
+
+  def screen(path) do
+    case String.replace(path, ~r{^/orgs/[^/]+(/projects/(?!new(/|$))[^/]+(?=/|$))?}, "") do
+      "" -> "/"
+      screen -> screen
+    end
+  end
 end

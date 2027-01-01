@@ -20,7 +20,7 @@ test.describe('@feature:spending AI spending', () => {
         workspace.email,
         workspace.password,
       );
-      const spending = `/orgs/${workspace.org.slug}/projects/${workspace.project.slug}/settings/spending`;
+      const spending = `/orgs/${workspace.org.slug}/projects/${workspace.project.slug}/usage/spending`;
       const limit = page.locator('[data-role="spending-limit"]');
       const banner = page.locator('[data-role="spending-banner"]');
       const editor = new FlowEditorPage(page);

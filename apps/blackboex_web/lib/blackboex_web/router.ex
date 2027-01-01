@@ -160,22 +160,21 @@ defmodule BlackboexWeb.Router do
       on_mount: [
         {BlackboexWeb.UserAuth, :require_authenticated},
         {BlackboexWeb.Hooks.SetOrganizationFromUrl, :default},
-        {BlackboexWeb.Hooks.SetPreferredProject, :default},
         {BlackboexWeb.Hooks.AuthorizeEvents, :default},
         {BlackboexWeb.Hooks.TrackCurrentPath, :default},
         {BlackboexWeb.Hooks.TrackLastVisited, :default}
       ] do
-      live "/", OrgSettingsLive, :dashboard
-      live "/settings/apis", OrgSettingsLive, :apis
-      live "/settings/flows", OrgSettingsLive, :flows
-      live "/settings/spending", OrgSettingsLive, :spending
-      live "/settings/general", OrgSettingsLive, :general
+      live "/usage", UsageLive, :flows
+      live "/usage/apis", UsageLive, :apis
+      live "/usage/spending", UsageLive, :spending
+      live "/settings", OrgSettingsLive, :edit
       live "/members", OrgMemberLive.Index, :index
       live "/activity", ActivityLive, :index
       live "/projects", ProjectLive.Index, :index
       live "/projects/new", StartLive, :projects
     end
 
+    get "/", PageController, :organization
     get "/guide", GuideController, :show
     get "/activity/export", ActivityController, :export
   end
@@ -202,11 +201,16 @@ defmodule BlackboexWeb.Router do
         {BlackboexWeb.Hooks.SpendingWarnings, :default},
         {BlackboexWeb.Hooks.TrackLastVisited, :default}
       ] do
-      live "/", ProjectSettingsLive, :dashboard
-      live "/settings/apis", ProjectSettingsLive, :apis
-      live "/settings/flows", ProjectSettingsLive, :flows
-      live "/settings/spending", ProjectSettingsLive, :spending
-      live "/settings/general", ProjectSettingsLive, :general
+      live "/", ProjectLive.Overview, :show
+      live "/usage", UsageLive, :flows
+      live "/usage/apis", UsageLive, :apis
+      live "/usage/spending", UsageLive, :spending
+      live "/settings", ProjectSettingsLive, :edit
+      live "/settings/members", ProjectMemberLive.Index, :index
+      live "/settings/api-keys", ProjectLive.ApiKeys, :index
+      live "/settings/api-keys/:id", ProjectLive.ApiKeyShow, :show
+      live "/settings/env-vars", ProjectLive.EnvVars, :index
+      live "/settings/integrations", ProjectLive.LlmIntegrations, :index
       live "/apis", ApiLive.Index, :index
       live "/apis/new", StartLive, :apis
       live "/apis/new/:from", StartLive, :apis
@@ -250,11 +254,6 @@ defmodule BlackboexWeb.Router do
       live "/playgrounds", PlaygroundLive.Index, :index
       live "/playgrounds/new", StartLive, :playgrounds
       live "/playgrounds/new/:from", StartLive, :playgrounds
-      live "/api-keys", ProjectLive.ApiKeys, :index
-      live "/api-keys/:id", ProjectLive.ApiKeyShow, :show
-      live "/env-vars", ProjectLive.EnvVars, :index
-      live "/integrations", ProjectLive.LlmIntegrations, :index
-      live "/members", ProjectMemberLive.Index, :index
       live "/apis/:api_slug/edit/chat", ApiLive.Edit.ChatLive
       live "/apis/:api_slug/edit/validation", ApiLive.Edit.ValidationLive
       live "/apis/:api_slug/edit/run", ApiLive.Edit.RunLive

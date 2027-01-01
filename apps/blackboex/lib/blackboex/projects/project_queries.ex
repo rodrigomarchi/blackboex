@@ -100,38 +100,4 @@ defmodule Blackboex.Projects.ProjectQueries do
     from pm in ProjectMembership,
       where: pm.user_id == ^user_id and pm.project_id in ^project_ids
   end
-
-  @doc """
-  Adds the counts of what each project of `for_user/2` has, in the same SQL query.
-
-  Each row is a plain map:
-  `%{project: Project.t(), pages_count: integer(), apis_count: integer(),
-     flows_count: integer(), playgrounds_count: integer(), approvals_count: integer()}`
-
-  `approvals_count` has only the ones that wait for a decision.
-  """
-  @spec with_counts(Ecto.Query.t()) :: Ecto.Query.t()
-  def with_counts(projects) do
-    pages_q = from p in Page, where: p.project_id == parent_as(:project).id, select: count()
-    apis_q = from a in Api, where: a.project_id == parent_as(:project).id, select: count()
-    flows_q = from f in Flow, where: f.project_id == parent_as(:project).id, select: count()
-
-    playgrounds_q =
-      from pg in Playground, where: pg.project_id == parent_as(:project).id, select: count()
-
-    approvals_q =
-      from a in ApprovalQueries.pending(),
-        where: a.project_id == parent_as(:project).id,
-        select: count()
-
-    from p in projects,
-      select: %{
-        project: p,
-        pages_count: subquery(pages_q),
-        apis_count: subquery(apis_q),
-        flows_count: subquery(flows_q),
-        playgrounds_count: subquery(playgrounds_q),
-        approvals_count: subquery(approvals_q)
-      }
-  end
 end

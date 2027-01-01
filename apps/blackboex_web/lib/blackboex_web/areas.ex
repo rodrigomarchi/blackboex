@@ -21,6 +21,15 @@ defmodule BlackboexWeb.Areas do
 
   @project [
     %{
+      key: :overview,
+      group: nil,
+      title: "Overview",
+      one: nil,
+      icon: "hero-home",
+      color: "accent-blue",
+      path: ""
+    },
+    %{
       key: :flows,
       group: "Build",
       title: "Flows",
@@ -118,6 +127,24 @@ defmodule BlackboexWeb.Areas do
       icon: "hero-calendar-days",
       color: "accent-cyan",
       path: "/schedules"
+    },
+    %{
+      key: :usage,
+      group: "Run",
+      title: "Usage",
+      one: nil,
+      icon: "hero-chart-bar",
+      color: "accent-emerald",
+      path: "/usage"
+    },
+    %{
+      key: :settings,
+      group: nil,
+      title: "Settings",
+      one: nil,
+      icon: "hero-cog-6-tooth",
+      color: "accent-blue",
+      path: "/settings"
     }
   ]
 
@@ -130,14 +157,66 @@ defmodule BlackboexWeb.Areas do
       icon: "hero-folder",
       color: "primary",
       path: "/projects"
+    },
+    %{
+      key: :org_usage,
+      group: nil,
+      title: "Usage",
+      one: nil,
+      icon: "hero-chart-bar",
+      color: "accent-emerald",
+      path: "/usage"
+    },
+    %{
+      key: :members,
+      group: nil,
+      title: "Members",
+      one: nil,
+      icon: "hero-user-group",
+      color: "accent-blue",
+      path: "/members"
+    },
+    %{
+      key: :activity,
+      group: nil,
+      title: "Activity",
+      one: nil,
+      icon: "hero-queue-list",
+      color: "accent-sky",
+      path: "/activity"
+    },
+    %{
+      key: :org_settings,
+      group: nil,
+      title: "Settings",
+      one: nil,
+      icon: "hero-cog-6-tooth",
+      color: "accent-blue",
+      path: "/settings"
     }
   ]
 
   @by_key Map.new(@project ++ @organization, &{&1.key, &1})
+  @of_organization Enum.map(@organization, & &1.key)
 
   @doc "The areas of a project, in the order of the menu."
   @spec project() :: [t()]
   def project, do: @project
+
+  @doc "The areas of an organization, in the order of the menu."
+  @spec organization() :: [t()]
+  def organization, do: @organization
+
+  @doc "The area that the screen of a path is in."
+  @spec current([t()], String.t() | nil) :: t() | nil
+  def current(_areas, nil), do: nil
+
+  def current(areas, path) do
+    screen = String.trim_trailing(Helpers.screen(path), "/")
+    Enum.find(areas, &(screen == &1.path or (&1.path != "" and below?(screen, &1.path))))
+  end
+
+  defp below?(screen, path), do: String.starts_with?(screen, path <> "/")
 
   @spec get(atom()) :: t()
   def get(key), do: Map.fetch!(@by_key, key)
@@ -158,6 +237,8 @@ defmodule BlackboexWeb.Areas do
 
   @doc "The address of an area in the project of the scope, or in its organization."
   @spec path(t(), map()) :: String.t()
-  def path(%{key: :projects} = area, scope), do: Helpers.org_path(scope, area.path)
+  def path(%{key: key} = area, scope) when key in @of_organization,
+    do: Helpers.org_path(scope, area.path)
+
   def path(area, scope), do: Helpers.project_path(scope, area.path)
 end

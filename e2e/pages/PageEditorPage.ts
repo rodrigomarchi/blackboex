@@ -33,7 +33,6 @@ export class PageEditorPage {
   readonly titleInput: Locator;
   readonly tiptapRoot: Locator;
   readonly editor: Locator;
-  readonly sidebarTree: Locator;
   readonly saveIndicator: Locator;
   readonly chatPanel: Locator;
   readonly reviewBar: Locator;
@@ -43,7 +42,6 @@ export class PageEditorPage {
     this.titleInput = page.getByPlaceholder('Untitled');
     this.tiptapRoot = page.locator('#page-tiptap-editor');
     this.editor = page.locator('#page-tiptap-editor [contenteditable="true"]');
-    this.sidebarTree = page.locator('#app-sidebar-desktop').getByTestId('sidebar-tree');
     this.saveIndicator = page.getByText('Saved', { exact: true });
     this.chatPanel = page
       .locator('[data-component="agent-chat-panel"]')
@@ -220,30 +218,5 @@ export class PageEditorPage {
 
     await expect(item).toBeVisible();
     await item.dispatchEvent('mousedown');
-  }
-
-  async expandProjectAndPages(projectName: string) {
-    await expect(this.sidebarTree).toBeVisible();
-    const pagesGroup = this.sidebarTree
-      .locator('button[data-group-label="Pages"]')
-      .first();
-
-    if (!(await pagesGroup.isVisible())) {
-      await this.sidebarTree.getByRole('button', { name: projectName }).click();
-      await expect(pagesGroup).toBeVisible();
-    }
-
-    if ((await pagesGroup.getAttribute('phx-click')) === 'expand_node') {
-      await pagesGroup.click();
-    }
-  }
-
-  async openCreateRootPageModal() {
-    const pagesGroup = this.sidebarTree
-      .locator('button[data-group-label="Pages"]')
-      .first();
-
-    await pagesGroup.hover();
-    await this.sidebarTree.locator('button[aria-label="Create Pages"]').click();
   }
 }

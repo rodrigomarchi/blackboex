@@ -28,7 +28,6 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
   alias Blackboex.Playgrounds
   alias Blackboex.Playgrounds.Completer
   alias Blackboex.Policy
-  alias BlackboexWeb.Components.SidebarTreeComponent
   alias BlackboexWeb.Helpers.AgentChat
 
   @impl true
@@ -72,7 +71,7 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
            plan_first: false,
            pending_plan: nil,
            llm_configured?: llm_configured?(project.id),
-           configure_url: ~p"/orgs/#{org.slug}/projects/#{project.slug}/integrations"
+           configure_url: ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/integrations"
          )}
     end
   end
@@ -124,7 +123,6 @@ defmodule BlackboexWeb.PlaygroundLive.Edit do
            playground: playground,
            form: to_form(Playgrounds.change_playground(playground))
          )
-         |> SidebarTreeComponent.refresh()
          |> put_flash(:info, "Saved")}
 
       {:error, changeset} ->

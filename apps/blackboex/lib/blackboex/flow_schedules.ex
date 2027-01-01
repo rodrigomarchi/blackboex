@@ -17,6 +17,15 @@ defmodule Blackboex.FlowSchedules do
   def list_for_project(project_id),
     do: project_id |> FlowScheduleQueries.for_project() |> Repo.all()
 
+  @doc "The schedules of a project that run next, with their flow. The paused ones are not here."
+  @spec upcoming(Ecto.UUID.t(), pos_integer()) :: [FlowSchedule.t()]
+  def upcoming(project_id, count) do
+    project_id
+    |> FlowScheduleQueries.for_project()
+    |> FlowScheduleQueries.live(count)
+    |> Repo.all()
+  end
+
   @spec list_for_flow(Ecto.UUID.t()) :: [FlowSchedule.t()]
   def list_for_flow(flow_id), do: flow_id |> FlowScheduleQueries.for_flow() |> Repo.all()
 

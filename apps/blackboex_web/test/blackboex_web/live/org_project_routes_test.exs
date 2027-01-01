@@ -18,11 +18,6 @@ defmodule BlackboexWeb.OrgProjectRoutesTest do
   end
 
   describe "org-level routes" do
-    test "GET /orgs/:slug renders the org dashboard", %{conn: conn, org: org} do
-      {:ok, _lv, html} = live(conn, "/orgs/#{org.slug}")
-      assert html =~ org.name
-    end
-
     test "GET /orgs/invalid returns 404", %{conn: conn} do
       conn = get(conn, "/orgs/nonexistent-invalid-org")
       assert conn.status == 404
@@ -30,15 +25,6 @@ defmodule BlackboexWeb.OrgProjectRoutesTest do
   end
 
   describe "project-level routes" do
-    test "GET /orgs/:slug/projects/:slug/settings renders project dashboard", %{
-      conn: conn,
-      org: org,
-      project: project
-    } do
-      {:ok, _lv, html} = live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}")
-      assert html =~ "Dashboard" or html =~ "Project"
-    end
-
     test "GET /orgs/:slug/projects/:slug/apis renders API list", %{
       conn: conn,
       org: org,

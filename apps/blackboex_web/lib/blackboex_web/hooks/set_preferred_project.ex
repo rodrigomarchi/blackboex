@@ -1,10 +1,8 @@
 defmodule BlackboexWeb.Hooks.SetPreferredProject do
   @moduledoc """
-  LiveView on_mount hook of the pages that are not inside a project, such as the organization
-  and the settings of the user.
+  LiveView on_mount hook of the pages of the person, which are not inside an organization.
 
-  Fills the scope with what the address does not say, from the last visit of the user, so the
-  sidebar continues to show the project where they were.
+  Fills the scope from their last visit, so the menu continues to show the project where they were.
   """
 
   import Phoenix.Component, only: [assign: 3]
@@ -27,15 +25,6 @@ defmodule BlackboexWeb.Hooks.SetPreferredProject do
       :none -> scope
     end
   end
-
-  defp fill(%Scope{user: user, organization: organization, project: nil} = scope) do
-    case LastVisited.resolve_project_for_org(user, organization) do
-      {:ok, project} -> put(scope, project)
-      :none -> scope
-    end
-  end
-
-  defp fill(scope), do: scope
 
   # Nothing of an organization is in the sidebar of who still has to turn on the two steps
   defp put_allowed(scope, [organization | _] = places) do

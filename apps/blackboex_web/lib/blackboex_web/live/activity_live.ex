@@ -9,7 +9,6 @@ defmodule BlackboexWeb.ActivityLive do
   import BlackboexWeb.Components.Shared.Pager
   import BlackboexWeb.Components.TimeFormat, only: [clock: 1, day: 2]
   import BlackboexWeb.Components.UI.InlineSelect
-  import BlackboexWeb.OrgSettingsLive, only: [org_settings_tabs: 1]
 
   alias Blackboex.Audit
   alias Blackboex.FlowSchedules
@@ -95,8 +94,6 @@ defmodule BlackboexWeb.ActivityLive do
       </:actions>
     </.page_header>
     <.page>
-      <.org_settings_tabs current_scope={@current_scope} active="activity" />
-
       <div class="max-w-4xl space-y-5">
         <form id="activity-filters" phx-change="filter" class="grid gap-3 sm:grid-cols-[1fr_12rem]">
           <.inline_select
@@ -137,7 +134,7 @@ defmodule BlackboexWeb.ActivityLive do
         <.hint icon="hero-clock-mini">
           {kept(@current_scope.organization.activity_days)}
           <.link
-            navigate={org_path(@current_scope, "/settings/general")}
+            navigate={org_path(@current_scope, "/settings")}
             class="font-medium text-foreground underline underline-offset-2"
           >Change it</.link>
         </.hint>

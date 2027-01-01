@@ -39,8 +39,8 @@ A part is done when:
 | 15 | One way to move around: a list for each kind of thing | Done |
 | 16 | One way to move around: one way to create | Done |
 | 17 | One way to move around: one header for the editors | Done |
-| 18 | One way to move around: the menu and the first screens | To do |
-| 19 | One way to move around: without the tree | To do |
+| 18 | One way to move around: the menu and the first screens | Done |
+| 19 | One way to move around: without the tree | Done |
 
 ## 1. Safe webhooks
 
@@ -521,12 +521,31 @@ screen lists the things, and a thing opens in its editor**.
 
 ## 18. The menu and the first screens
 
-- [ ] The menu of the organization and the one of the project, also on a phone
-- [ ] One switcher of organization and project, which stays in the same area
-- [ ] Overview of a project: what waits, what failed, what runs next and what AI spent
-- [ ] Settings has only settings, with one component of tabs
+- [x] The menu of the organization and the one of the project, also on a phone
+- [x] One switcher of organization and project, which stays in the same area
+- [x] Overview of a project: what waits, what failed, what runs next and what AI spent
+- [x] Usage of a project and of an organization: flows, APIs and AI
+- [x] Settings has only settings, with one component of tabs
+
+**Decisions**
+
+- The switcher of projects is the one that the headers use for any other thing.
+- A screen of the organization has the menu of the organization, and not the one of the last project.
+- An empty project shows what can be made in it, and not charts with zeros.
+- The addresses follow the menu: the numbers are in `/usage`, and API keys, env vars, people and AI providers in
+  `/settings`.
+
+**Learned**
+
+- The flows and the APIs had two reports, with other names for the same numbers. Now one query makes both.
+- `/projects/new` was read as a project with the name "new", so the Guide link opened the wrong page.
+- A chart with few numbers repeated the zero, because it wrote a half as a whole.
 
 ## 19. Without the tree
 
-- [ ] Remove the tree, its drag, its saved preferences, the modals and the old headers
-- [ ] The guide and the browser tests use the new way
+- [x] Remove the tree, its drag, its saved preferences, the modals and the old headers
+- [x] The guide and the browser tests use the new way
+
+**Learned**
+
+- The tree needed a message from each screen that changed a name. The menu has only areas, so nothing there gets old.

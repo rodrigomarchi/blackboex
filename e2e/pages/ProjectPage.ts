@@ -20,7 +20,7 @@ export class ProjectPage {
     workspace: SeededWorkspace,
     project: Pick<SeededProject, 'slug'>,
   ) {
-    return `${this.projectRootPath(workspace, project)}/settings/general`;
+    return `${this.projectRootPath(workspace, project)}/settings`;
   }
 
   async openProjectsIndex(workspace: SeededWorkspace) {

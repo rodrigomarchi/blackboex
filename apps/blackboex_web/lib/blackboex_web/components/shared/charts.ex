@@ -18,7 +18,10 @@ defmodule BlackboexWeb.Components.Shared.Charts do
 
   @spec bar_chart(map()) :: Phoenix.LiveView.Rendered.t()
   def bar_chart(assigns) do
-    ticks = assigns.data |> Enum.map(& &1.value) |> Enum.max(fn -> 0 end) |> ticks()
+    values = Enum.map(assigns.data, & &1.value)
+    # There is no half of a run
+    smallest = if Enum.all?(values, &is_integer/1), do: 1, else: 0
+    ticks = values |> Enum.max(fn -> 0 end) |> ticks(smallest)
     top = List.last(ticks)
 
     assigns =
@@ -75,10 +78,10 @@ defmodule BlackboexWeb.Components.Shared.Charts do
   end
 
   # Clean numbers from zero to the first one that no bar passes
-  defp ticks(highest) when highest <= 0, do: [0]
+  defp ticks(highest, _smallest) when highest <= 0, do: [0]
 
-  defp ticks(highest) do
-    step = step(highest / 3)
+  defp ticks(highest, smallest) do
+    step = max(step(highest / 3), smallest)
     Enum.map(0..ceil(highest / step), &whole(&1 * step))
   end
 

@@ -38,7 +38,9 @@ defmodule BlackboexWeb.RouterTest do
       org: org,
       project: project
     } do
-      {:ok, _lv, html} = live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/api-keys")
+      {:ok, _lv, html} =
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/api-keys")
+
       assert html =~ "API Keys"
     end
 
@@ -47,7 +49,9 @@ defmodule BlackboexWeb.RouterTest do
       org: org,
       project: project
     } do
-      {:ok, _lv, html} = live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/env-vars")
+      {:ok, _lv, html} =
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/env-vars")
+
       assert html =~ "Env Vars"
     end
 
@@ -57,7 +61,7 @@ defmodule BlackboexWeb.RouterTest do
       project: project
     } do
       {:ok, _lv, html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/integrations")
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/integrations")
 
       assert html =~ "LLM Integrations"
     end
@@ -68,7 +72,7 @@ defmodule BlackboexWeb.RouterTest do
            project: project
          } do
       anon_conn = build_conn()
-      conn = get(anon_conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/integrations")
+      conn = get(anon_conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/integrations")
       assert redirected_to(conn) == "/users/log-in"
     end
 
@@ -80,7 +84,7 @@ defmodule BlackboexWeb.RouterTest do
       other_user = user_fixture()
       other_conn = build_conn() |> log_in_user(other_user)
 
-      conn = get(other_conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/integrations")
+      conn = get(other_conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/integrations")
       assert conn.status in [403, 404]
     end
   end

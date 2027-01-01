@@ -9,7 +9,7 @@ defmodule BlackboexWeb.ThingHeaderTest do
   @moduletag :liveview
 
   @switch ~s([data-testid="thing-switch"])
-  @list ~s([data-role="thing-switcher"])
+  @list ~s([data-role="thing-switcher"] [data-role="switcher-list"])
 
   setup [:register_and_log_in_user, :create_org, :create_project]
 

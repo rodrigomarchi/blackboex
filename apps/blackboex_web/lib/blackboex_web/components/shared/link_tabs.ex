@@ -15,13 +15,14 @@ defmodule BlackboexWeb.Components.Shared.LinkTabs do
   def link_tabs(assigns) do
     ~H"""
     <nav class={[
-      "inline-flex items-center justify-center rounded-md bg-muted p-1 text-muted-foreground",
+      "inline-flex max-w-full items-center overflow-x-auto rounded-md bg-muted p-1 text-muted-foreground",
       if(@size == "sm", do: "h-8", else: "h-10")
     ]}>
       <.link
         :for={tab <- @tabs}
         navigate={tab.path}
         aria-current={if tab.key == @active, do: "page"}
+        title={tab.label}
         class={[
           "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
           if(@size == "sm", do: "px-2.5 py-1 text-xs", else: "px-3 py-1.5 text-sm"),
@@ -31,8 +32,9 @@ defmodule BlackboexWeb.Components.Shared.LinkTabs do
           )
         ]}
       >
-        <.icon name={tab.icon} class="size-3.5" />
-        {tab.label}
+        <.icon name={tab.icon} class="size-3.5 shrink-0" />
+        <%!-- On a phone many names do not fit, and the open one is enough --%>
+        <span class={[length(@tabs) > 3 && tab.key != @active && "max-sm:sr-only"]}>{tab.label}</span>
         <span :if={tab[:count]} class="tabular-nums text-muted-foreground">{tab.count}</span>
       </.link>
     </nav>

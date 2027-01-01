@@ -27,9 +27,9 @@ What happened in a project, and for how long it stays. Facade: `Blackboex.Histor
 
 - `Project.history_days` is the only setting: 30, 90, 180 or 365 days, or `nil` to keep everything.
   The default is 90. The project of examples has `nil`, because the guide shows its runs.
-- 30 is the minimum, because the dashboards show the last 30 days.
+- 30 is the minimum, because the screen Usage shows the last 30 days.
 - The time counts from the end, not from the start: something that waited for months just ended.
 - Answers of forms and conversations of chats are executions, so they go too. Screens must say it.
 - A sub-flow goes with the execution that started it, never before.
-- `llm_usage` and `api_metric_rollups` stay: they are the numbers of the dashboards.
+- `llm_usage` and `api_metric_rollups` stay: they are the numbers of the screens.
 - A new table that grows with each use belongs here: add its kind to `HistoryQueries`.

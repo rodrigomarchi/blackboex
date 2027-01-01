@@ -23,7 +23,8 @@ defmodule BlackboexWeb.GuideController do
   end
 
   defp screen(%{"screen" => screen}) when is_binary(screen), do: screen
-  defp screen(_params), do: "/"
+  # Without a screen, the guide opens in its first page
+  defp screen(_params), do: ""
 
   defp back(conn, org, message),
     do: conn |> put_flash(:error, message) |> redirect(to: ~p"/orgs/#{org.slug}/projects")

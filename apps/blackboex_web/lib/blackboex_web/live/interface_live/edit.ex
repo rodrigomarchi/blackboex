@@ -44,7 +44,7 @@ defmodule BlackboexWeb.InterfaceLive.Edit do
          tabs: tabs(socket.assigns.base, interface, uses(interface)),
          data: data(interface, scope),
          missing_ai: Interfaces.missing_ai?(interface),
-         integrations_path: project_path(scope, "/integrations"),
+         integrations_path: project_path(scope, "/settings/integrations"),
          saved: interface,
          publish_error: nil
        )

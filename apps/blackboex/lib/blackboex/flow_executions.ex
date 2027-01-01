@@ -106,6 +106,11 @@ defmodule Blackboex.FlowExecutions do
     |> Enum.group_by(& &1.flow_id)
   end
 
+  @doc "The last runs of a project that failed since a time, with their flow."
+  @spec recent_failures(Ecto.UUID.t(), DateTime.t(), pos_integer()) :: [FlowExecution.t()]
+  def recent_failures(project_id, since, count),
+    do: project_id |> FlowExecutionQueries.failures(since) |> limit(^count) |> Repo.all()
+
   @spec history_filters() :: [String.t()]
   def history_filters, do: ["all" | Map.keys(FlowExecutionQueries.filters())]
 

@@ -57,7 +57,7 @@ test.describe('@feature:flows Flows', () => {
 
     // For how long: the drawer takes to the settings of the project
     await history.locator('[data-role="history-days"]').click();
-    await expect(page).toHaveURL(/\/settings\/general$/);
+    await expect(page).toHaveURL(/\/settings$/);
     await expect(page.locator('[data-role="history-usage"]')).toContainText('27');
     await page.getByRole('radio', { name: '30 days' }).click();
     await expect(page.getByRole('radio', { name: '30 days' })).toBeChecked();

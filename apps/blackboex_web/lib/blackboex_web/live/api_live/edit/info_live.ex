@@ -19,7 +19,6 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLive do
 
   alias Blackboex.Apis
   alias BlackboexWeb.ApiLive.Edit.Shared
-  alias BlackboexWeb.Components.SidebarTreeComponent
 
   @command_palette_events ~w(toggle_command_palette toggle_chat close_panels command_palette_search
     command_palette_navigate command_palette_exec command_palette_exec_first)
@@ -256,7 +255,6 @@ defmodule BlackboexWeb.ApiLive.Edit.InfoLive do
         {:noreply,
          socket
          |> assign(api: api, page_title: "Edit: #{api.name}")
-         |> SidebarTreeComponent.refresh()
          |> put_flash(:info, "API info updated")}
 
       {:error, _changeset} ->

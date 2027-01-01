@@ -49,7 +49,6 @@ Query builders only — no `Repo` calls, no side effects.
 | `by_org_and_slug/2` | Single project by org + slug |
 | `by_org_and_id/2` | Single project by org + id |
 | `for_user/2` | Projects accessible to a user: all projects if user is org owner/admin, otherwise only projects with a `ProjectMembership` |
-| `with_counts/1` | Composable: adds to `for_user/2` the counts of pages, APIs, flows, playgrounds and approvals that wait, in one SQL query |
 
 ## Public API
 
@@ -63,7 +62,6 @@ Query builders only — no `Repo` calls, no side effects.
 | `list_user_projects/2` | `(organization_id, user_id)` | `[Project.t()]` | The projects that the user can enter |
 | `contents/1` | `([Project.t()])` | `%{id => %{area => count}}` | What each project has, the approvals that wait and the runs that failed in the last day. The areas are the keys of `BlackboexWeb.Areas` |
 | `enter_all/2` | `(scope, [Project.t()])` | `%{id => scope}` | The scope of the person in each project, for a list |
-| `list_user_projects_with_counts/2` | `(organization_id, user_id)` | `[%{project: Project.t(), pages_count: integer(), ...}]` | The same, with the counts of what each one has |
 | `get_project/2` | `(organization_id, project_id)` | `Project.t() \| nil` | Org-scoped fetch by ID |
 | `ensure_in_org/2` | `(project_id, organization_id)` | `:ok \| {:error, :forbidden}` | Checks that a project belongs to an org. `nil` ids pass: the changeset requires them |
 | `get_project_by_slug/2` | `(organization_id, slug)` | `Project.t() \| nil` | Org-scoped fetch by slug |

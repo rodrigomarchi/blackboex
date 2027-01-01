@@ -10,7 +10,7 @@ defmodule BlackboexWeb.ProjectLive.ApiKeyShowTest do
     project = Blackboex.Projects.get_default_project(org.id)
 
     {:ok, lv, _html} =
-      live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/api-keys/#{key.id}")
+      live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/api-keys/#{key.id}")
 
     lv |> element("button", "Revoke") |> render_click()
     refute Blackboex.Repo.reload!(key).revoked_at
@@ -25,7 +25,7 @@ defmodule BlackboexWeb.ProjectLive.ApiKeyShowTest do
     project = Blackboex.Projects.get_default_project(org.id)
 
     {:ok, lv, _html} =
-      live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/api-keys/#{key.id}")
+      live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/api-keys/#{key.id}")
 
     lv |> element("button", "Revoke") |> render_click()
     lv |> element("button", "Cancel") |> render_click()

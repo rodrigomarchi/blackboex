@@ -31,7 +31,8 @@ defmodule BlackboexWeb.ProjectMemberLiveTest do
       project: project,
       project_member: pm
     } do
-      {:ok, _lv, html} = live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/members")
+      {:ok, _lv, html} =
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/members")
 
       assert html =~ pm.email
       assert html =~ "editor"
@@ -45,7 +46,8 @@ defmodule BlackboexWeb.ProjectMemberLiveTest do
       project: project,
       org_admin: admin
     } do
-      {:ok, _lv, html} = live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/members")
+      {:ok, _lv, html} =
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/members")
 
       assert html =~ admin.email
       assert html =~ "implicit"
@@ -62,7 +64,8 @@ defmodule BlackboexWeb.ProjectMemberLiveTest do
       new_member = user_fixture()
       org_member_fixture(%{org: org, user: new_member, role: :member})
 
-      {:ok, lv, _html} = live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/members")
+      {:ok, lv, _html} =
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/members")
 
       lv
       |> form("#add-member-form", %{user_id: new_member.id, role: "viewer"})
@@ -80,7 +83,8 @@ defmodule BlackboexWeb.ProjectMemberLiveTest do
       project: project,
       project_membership: pm
     } do
-      {:ok, lv, _html} = live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/members")
+      {:ok, lv, _html} =
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/members")
 
       lv
       |> form("#role-form-#{pm.id}", %{membership_id: pm.id, role: "admin"})
@@ -98,7 +102,8 @@ defmodule BlackboexWeb.ProjectMemberLiveTest do
       project: project,
       project_membership: pm
     } do
-      {:ok, lv, _html} = live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/members")
+      {:ok, lv, _html} =
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/members")
 
       lv
       |> element("[phx-click='remove_member'][phx-value-id='#{pm.id}']")
@@ -119,7 +124,7 @@ defmodule BlackboexWeb.ProjectMemberLiveTest do
       editor_conn = log_in_user(conn, editor)
 
       {:ok, _lv, html} =
-        live(editor_conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/members")
+        live(editor_conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/members")
 
       refute html =~ "role-form"
       refute html =~ "add-member-form"

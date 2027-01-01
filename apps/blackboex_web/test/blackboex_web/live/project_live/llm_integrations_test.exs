@@ -17,7 +17,7 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrationsTest do
   setup :set_mox_from_context
 
   setup %{org: org, project: project} do
-    %{path: ~p"/orgs/#{org.slug}/projects/#{project.slug}/integrations"}
+    %{path: ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/integrations"}
   end
 
   defp choose(view, provider) do

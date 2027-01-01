@@ -9,7 +9,7 @@ export class IntegrationsPage {
   }
 
   path(workspace: SeededWorkspace, project: SeededProject = workspace.project) {
-    return `/orgs/${workspace.org.slug}/projects/${project.slug}/integrations`;
+    return `/orgs/${workspace.org.slug}/projects/${project.slug}/settings/integrations`;
   }
 
   async open(workspace: SeededWorkspace, project: SeededProject = workspace.project) {

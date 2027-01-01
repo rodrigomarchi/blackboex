@@ -234,7 +234,7 @@ defmodule BlackboexWeb.ListsTest do
       assert titles(view) == ~w(Alpha Inside Beta)
       assert html =~ "The first words"
 
-      view |> element("button[phx-click=toggle]") |> render_click()
+      view |> element("[data-role=page-row] button[phx-click=toggle]") |> render_click()
       assert titles(view) == ~w(Alpha Beta)
     end
 

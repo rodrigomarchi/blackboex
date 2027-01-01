@@ -272,7 +272,7 @@ defmodule BlackboexWeb.ApiLive.Edit.PublishLiveComponents do
               <% end %>
             </span>
             <.link
-              navigate={~p"/orgs/#{@org.slug}/projects/#{@project.slug}/api-keys"}
+              navigate={~p"/orgs/#{@org.slug}/projects/#{@project.slug}/settings/api-keys"}
               class="link-primary font-medium"
             >
               <.icon name="hero-key-mini" class="mr-1 size-3 text-accent-amber" />Manage Keys

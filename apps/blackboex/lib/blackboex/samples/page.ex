@@ -38,7 +38,7 @@ defmodule Blackboex.Samples.Page do
       icon: "hero-arrow-path",
       color: "accent-violet",
       category: "Automate",
-      screens: ["/flows", "/settings/flows"]
+      screens: ["/flows"]
     },
     %{
       id: "flow_steps",
@@ -182,10 +182,10 @@ defmodule Blackboex.Samples.Page do
       id: "apis",
       title: "APIs",
       description: "Describe an endpoint, and the AI writes, tests and documents it",
-      icon: "hero-bolt",
-      color: "accent-amber",
+      icon: "hero-cube",
+      color: "accent-blue",
       category: "Build",
-      screens: ["/apis", "/settings/apis"]
+      screens: ["/apis"]
     },
     %{
       id: "api_test_publish",
@@ -193,9 +193,9 @@ defmodule Blackboex.Samples.Page do
       title: "Publish and call an API",
       description: "Keys, versions, limits and numbers",
       icon: "hero-key",
-      color: "accent-amber",
+      color: "accent-blue",
       category: "Build",
-      screens: ["/api-keys"]
+      screens: ["/settings/api-keys"]
     },
     %{
       id: "playgrounds",
@@ -224,13 +224,22 @@ defmodule Blackboex.Samples.Page do
       category: "Build"
     },
     %{
+      id: "overview",
+      title: "See how a project is doing",
+      description: "What needs you now, what runs next, and how much it works",
+      icon: "hero-home",
+      color: "accent-blue",
+      category: "Project",
+      screens: ["/", "/usage"]
+    },
+    %{
       id: "ai_providers",
       title: "Connect an AI provider",
       description: "Your key, or a model on your own machine",
       icon: "hero-cpu-chip",
       color: "accent-violet",
       category: "Project",
-      screens: ["/integrations"]
+      screens: ["/settings/integrations"]
     },
     %{
       id: "ai_spending",
@@ -239,7 +248,7 @@ defmodule Blackboex.Samples.Page do
       icon: "hero-currency-dollar",
       color: "accent-emerald",
       category: "Project",
-      screens: ["/settings/spending"]
+      screens: ["/usage/spending"]
     },
     %{
       id: "env_vars",
@@ -248,7 +257,7 @@ defmodule Blackboex.Samples.Page do
       icon: "hero-variable",
       color: "accent-orange",
       category: "Project",
-      screens: ["/env-vars"]
+      screens: ["/settings/env-vars"]
     },
     %{
       id: "people",
@@ -257,7 +266,7 @@ defmodule Blackboex.Samples.Page do
       icon: "hero-user-group",
       color: "accent-blue",
       category: "Project",
-      screens: ["/members", "/settings/general"]
+      screens: ["/members", "/settings", "/settings/members"]
     },
     %{
       id: "two_steps",

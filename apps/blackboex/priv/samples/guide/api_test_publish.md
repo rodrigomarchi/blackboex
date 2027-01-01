@@ -19,7 +19,7 @@ The key also works in the header `x-api-key`. To let anyone call it, turn off **
 
 ## Keys
 
-[API Keys]({{screen:/api-keys}}) has the keys of all the APIs of the project, and when each one was last used. Open one to see its numbers, to change it for a new one, or to revoke it.
+[API Keys]({{screen:/settings/api-keys}}) has the keys of all the APIs of the project, and when each one was last used. Open one to see its numbers, to change it for a new one, or to revoke it.
 
 > [!IMPORTANT]
 > A key is shown only once. Blackboex keeps only what it needs to recognize it. When you lose one, create another.
@@ -44,4 +44,4 @@ With **Public page** on, the API has a page that explains it, a Swagger page to 
 
 ## Watch it
 
-The tab **Metrics** shows calls, errors and how long they take. The start page of the project has the same for all its APIs.
+The tab **Metrics** shows calls, errors and how long they take. [Usage]({{screen:/usage/apis}}) has the same for all the APIs of the project.

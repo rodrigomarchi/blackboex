@@ -131,7 +131,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
            pending_plan: nil,
            llm_configured?: llm_configured?,
            spending_warnings: LLM.spending_warnings(scope.project, flow),
-           configure_url: project_path(scope, "/integrations")
+           configure_url: project_path(scope, "/settings/integrations")
          )}
     end
   end

@@ -89,8 +89,11 @@ defmodule BlackboexWeb.PageLive.ShowTest do
     end
 
     test "opens the first page for a screen that has none", ctx do
-      conn = get(ctx.conn, "/orgs/#{ctx.org.slug}/guide?screen[]=x")
-      assert redirected_to(conn) == "#{ctx.base}/pages/#{guide_page(ctx.project, "welcome").slug}"
+      for query <- ["", "?screen=/nothing", "?screen[]=x"] do
+        conn = get(ctx.conn, "/orgs/#{ctx.org.slug}/guide#{query}")
+        welcome = guide_page(ctx.project, "welcome").slug
+        assert redirected_to(conn) == "#{ctx.base}/pages/#{welcome}"
+      end
     end
 
     test "says why when the person is not in the project", ctx do

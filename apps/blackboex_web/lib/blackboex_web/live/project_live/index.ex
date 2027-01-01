@@ -41,7 +41,7 @@ defmodule BlackboexWeb.ProjectLive.Index do
             <.menu_item
               :if={@list.details.allowed[project.id].update}
               icon="hero-cog-6-tooth-mini"
-              navigate={"#{@list.base}/#{project.slug}/settings/general"}
+              navigate={"#{@list.base}/#{project.slug}/settings"}
             >
               Settings
             </.menu_item>
@@ -82,7 +82,7 @@ defmodule BlackboexWeb.ProjectLive.Index do
   attr :inside, :map, required: true
 
   defp project_picture(assigns) do
-    areas = for area <- Areas.project(), area.key != :approvals, do: area
+    areas = for area <- Areas.project(), area.key not in [:overview, :approvals], do: area
     assigns = assign(assigns, :areas, Enum.take(areas, @shown))
 
     ~H"""

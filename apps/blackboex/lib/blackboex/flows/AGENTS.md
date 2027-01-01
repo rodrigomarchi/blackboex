@@ -63,7 +63,7 @@ Facade: `Blackboex.Flows` (`flows.ex`). All web/worker code calls through this f
 
 | LiveView | Route | Purpose |
 |----------|-------|---------|
-| `FlowLive.Index` | `/flows` | Card listing, search, create modal, delete |
+| `FlowLive.Index` | `/flows` | The list of flows |
 | `FlowLive.Edit` | `/flows/:id/edit` | Full-screen Drawflow editor with node palette |
 
 ## JS Integration

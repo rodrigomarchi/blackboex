@@ -16,7 +16,6 @@ defmodule Blackboex.Accounts.User do
     field :is_platform_admin, :boolean, default: false
     field :last_organization_id, :binary_id
     field :last_project_id, :binary_id
-    field :preferences, :map, default: %{}
 
     timestamps(type: :utc_datetime_usec)
   end
@@ -115,13 +114,6 @@ defmodule Blackboex.Accounts.User do
     else
       changeset
     end
-  end
-
-  @doc "Changeset for updating the user's preferences JSONB blob."
-  @spec preferences_changeset(t(), map()) :: Ecto.Changeset.t()
-  def preferences_changeset(user, attrs) do
-    user
-    |> cast(attrs, [:preferences])
   end
 
   @doc """

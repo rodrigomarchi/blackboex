@@ -1,21 +1,14 @@
 defmodule BlackboexWeb.OrgSettingsLive do
   @moduledoc """
-  Organization settings.
-  Tabbed layout: Dashboard (default), General, Members, Activity.
-  Dashboard tab embeds the full metrics dashboard with sub-navigation.
+  The settings of an organization: its name, and for how long it keeps who did what.
   """
 
   use BlackboexWeb, :live_view
 
   import BlackboexWeb.Components.Shared.ChoiceTiles
   import BlackboexWeb.Components.Shared.FormSection
-  import BlackboexWeb.DashboardLive.Content, only: [dashboard: 1]
 
   alias Blackboex.Organizations
-  alias Blackboex.Policy
-  alias BlackboexWeb.DashboardLive.Loader
-
-  @dashboard_actions [:dashboard, :apis, :flows, :spending]
 
   @activity_choices [
     {"90", "90 days", "hero-calendar-days"},
@@ -27,26 +20,14 @@ defmodule BlackboexWeb.OrgSettingsLive do
   @impl true
   def mount(_params, _session, socket) do
     org = socket.assigns.current_scope.organization
-    changeset = if org, do: Organizations.Organization.changeset(org, %{}), else: nil
 
     {:ok,
-     socket
-     |> assign(org: org, activity_choices: @activity_choices)
-     |> assign(:form, changeset && to_form(changeset))
-     |> Loader.init()}
-  end
-
-  @impl true
-  def handle_params(params, _url, socket) do
-    {:noreply, load_content(socket, socket.assigns.live_action, params)}
-  end
-
-  defp load_content(socket, action, params) when action in @dashboard_actions,
-    do: Loader.load(socket, action, params)
-
-  defp load_content(socket, :general, _params) do
-    org = socket.assigns.org
-    assign(socket, :page_title, "#{(org && org.name) || "Org"} Settings")
+     assign(socket,
+       page_title: "#{org.name} Settings",
+       org: org,
+       activity_choices: @activity_choices,
+       form: to_form(Organizations.Organization.changeset(org, %{}))
+     )}
   end
 
   @impl true
@@ -90,26 +71,13 @@ defmodule BlackboexWeb.OrgSettingsLive do
   def render(assigns) do
     ~H"""
     <.page_header
-      icon="hero-building-office-2"
+      icon="hero-cog-6-tooth"
       icon_class="text-accent-blue"
-      title="Organization Settings"
+      title="Organization settings"
     />
     <.page>
-      <.org_settings_tabs current_scope={@current_scope} active={tab_active(@live_action)} />
-
-      <.dashboard
-        :if={@live_action != :general}
-        tab={@live_action}
-        base_path={@base_path}
-        period={@period}
-        summary={@summary}
-        metrics={@metrics}
-        org_path={org_path(@current_scope)}
-      />
-
       <.form
         :let={f}
-        :if={@live_action == :general}
         for={@form}
         id="org-settings-form"
         phx-change="validate"
@@ -142,67 +110,6 @@ defmodule BlackboexWeb.OrgSettingsLive do
         </.form_actions>
       </.form>
     </.page>
-    """
-  end
-
-  defp tab_active(action) when action in @dashboard_actions, do: "dashboard"
-
-  defp tab_active(:general), do: "general"
-
-  @doc """
-  Shared tab navigation for org settings pages.
-  Used by OrgSettingsLive, OrgMemberLive and ActivityLive.
-  """
-  attr :current_scope, :map, required: true
-  attr :active, :string, required: true
-
-  @spec org_settings_tabs(map()) :: Phoenix.LiveView.Rendered.t()
-  def org_settings_tabs(assigns) do
-    ~H"""
-    <nav class="flex gap-1 border-b">
-      <.settings_tab
-        label="Dashboard"
-        href={org_path(@current_scope)}
-        active={@active == "dashboard"}
-      />
-      <.settings_tab
-        label="General"
-        href={org_path(@current_scope, "/settings/general")}
-        active={@active == "general"}
-      />
-      <.settings_tab
-        label="Members"
-        href={org_path(@current_scope, "/members")}
-        active={@active == "members"}
-      />
-      <.settings_tab
-        :if={Policy.authorize?(:organization_audit, @current_scope, @current_scope.organization)}
-        label="Activity"
-        href={org_path(@current_scope, "/activity")}
-        active={@active == "activity"}
-      />
-    </nav>
-    """
-  end
-
-  attr :label, :string, required: true
-  attr :href, :string, required: true
-  attr :active, :boolean, default: false
-
-  defp settings_tab(assigns) do
-    ~H"""
-    <.link
-      navigate={@href}
-      class={[
-        "px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors",
-        if(@active,
-          do: "border-primary text-foreground",
-          else: "border-transparent text-muted-foreground hover:text-foreground hover:border-border"
-        )
-      ]}
-    >
-      {@label}
-    </.link>
     """
   end
 end

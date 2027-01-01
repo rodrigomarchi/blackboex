@@ -14,9 +14,6 @@ defmodule BlackboexWeb.GuideTest do
   @project "/orgs/:org_slug/projects/:project_slug"
   @organization "/orgs/:org_slug"
 
-  # The start page of a project and of an organization open the first page of the guide
-  @start [@project <> "/", @project, @organization <> "/", @organization]
-
   # What the names in bold are searched in
   @sources Path.wildcard(Path.expand("../../lib/**/*.{ex,heex}", __DIR__)) ++
              Path.wildcard(
@@ -28,8 +25,7 @@ defmodule BlackboexWeb.GuideTest do
   defp screens do
     for %{path: path, plug: Phoenix.LiveView.Plug} <- BlackboexWeb.Router.__routes__(),
         String.starts_with?(path, @organization),
-        path not in @start,
-        do: path
+        do: if(path == @project, do: path <> "/", else: path)
   end
 
   test "every screen of a project and of an organization has a page" do

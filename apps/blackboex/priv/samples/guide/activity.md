@@ -24,7 +24,7 @@ Choose a person and a period at the top, then a kind. The address of the page ke
 
 ## For how long it stays
 
-The activity stays for **1 year**. In the [settings of the organization]({{org:/settings/general}}), choose from 90 days to **Everything**.
+The activity stays for **1 year**. In the [settings of the organization]({{org:/settings}}), choose from 90 days to **Everything**.
 
 > [!NOTE]
 > Nobody can change or delete a line, not even an owner. Changing how long it stays is also a line.

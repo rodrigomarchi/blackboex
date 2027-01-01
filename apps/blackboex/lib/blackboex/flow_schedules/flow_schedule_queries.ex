@@ -13,6 +13,14 @@ defmodule Blackboex.FlowSchedules.FlowScheduleQueries do
   @spec for_flow(Ecto.UUID.t()) :: Ecto.Query.t()
   def for_flow(flow_id), do: where(with_flow(), [_s, f], f.id == ^flow_id)
 
+  @doc "Only the ones that will run."
+  @spec live(Ecto.Query.t(), pos_integer()) :: Ecto.Query.t()
+  def live(query, count) do
+    from [s, f] in query,
+      where: s.enabled and f.status == "active" and not is_nil(s.next_run_at),
+      limit: ^count
+  end
+
   @spec by_id(Ecto.Query.t(), Ecto.UUID.t()) :: Ecto.Query.t()
   def by_id(query, id), do: where(query, [s], s.id == ^id)
 

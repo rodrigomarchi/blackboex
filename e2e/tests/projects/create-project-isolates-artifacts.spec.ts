@@ -47,7 +47,7 @@ test.describe('@feature:projects Projects', () => {
       workspace,
       `Beta Project ${Date.now()}`,
     );
-    await expect(page.locator('#app-sidebar-desktop-tree')).toContainText(beta.name);
+    await expect(page.locator('#app-sidebar-desktop')).toContainText(beta.name);
 
     await pageEditor.createBlankPage(workspace, beta);
     await expect(pageEditor.titleInput).not.toHaveValue('Alpha Project Page');

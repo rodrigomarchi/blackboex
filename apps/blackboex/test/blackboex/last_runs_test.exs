@@ -5,7 +5,6 @@ defmodule Blackboex.LastRunsTest do
   @moduletag :unit
 
   alias Blackboex.Accounts.Scope
-  alias Blackboex.Apis.DashboardQueries
   alias Blackboex.FlowExecutions
   alias Blackboex.Organizations
   alias Blackboex.Playgrounds
@@ -46,21 +45,6 @@ defmodule Blackboex.LastRunsTest do
 
     assert %{status: "error"} = Playgrounds.last_runs([playground, unused])[playground.id]
     assert map_size(Playgrounds.last_runs([playground, unused])) == 1
-  end
-
-  test "the calls of each API by day, with the errors and the latency", ctx do
-    [api, unused] = for _ <- 1..2, do: api_fixture(mine(ctx))
-    yesterday = DateTime.add(DateTime.utc_now(), -1, :day)
-    long_ago = DateTime.add(DateTime.utc_now(), -5, :day)
-
-    invocation_log_fixture(%{api_id: api.id, duration_ms: 10})
-    invocation_log_fixture(%{api_id: api.id, duration_ms: 30, status_code: 500})
-    invocation_log_fixture(%{api_id: api.id, duration_ms: 20, inserted_at: yesterday})
-    invocation_log_fixture(%{api_id: api.id, inserted_at: long_ago})
-
-    use = DashboardQueries.api_use([api, unused], 3)
-    assert use[api.id] == %{days: [0, 1, 2], total: 3, errors: 1, latency: 20.0}
-    assert use[unused.id] == %{days: [0, 0, 0], total: 0, errors: 0, latency: nil}
   end
 
   test "what each project has", ctx do

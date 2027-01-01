@@ -19,7 +19,6 @@ defmodule BlackboexWeb.Hooks.ThingList do
   alias BlackboexWeb.Areas
   alias BlackboexWeb.Components.Helpers
   alias BlackboexWeb.Components.Shared.Pager
-  alias BlackboexWeb.Components.SidebarTreeComponent
   alias BlackboexWeb.Things
 
   @page_size 24
@@ -222,7 +221,6 @@ defmodule BlackboexWeb.Hooks.ThingList do
       socket
       |> put_flash(:info, message)
       |> put(dialog: nil)
-      |> SidebarTreeComponent.refresh()
       |> load()
 
   # The roles are read again: the page can be open for hours

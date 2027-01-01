@@ -99,8 +99,8 @@ end
 ```
 
 Use `handle_params` (not `mount`) when page state is driven by URL query params or path
-segments that change via `push_patch`. `OrgSettingsLive` and `ProjectSettingsLive` do this
-with the live action.
+segments that change via `push_patch`. `UsageLive` does this
+with the period and the month.
 
 ---
 
@@ -455,13 +455,14 @@ end
 | `ApiLive.Edit.ValidationLive` | app | `ValidationDashboard` component: compilation, format, credo, test pass/fail from `validation_report`. | command palette only |
 | `ApiLive.Edit.RunLive` | app | HTTP request builder + response viewer. Request history, code snippets. `Task.async` -> `RequestExecutor.execute/2`. | `send_request`, `quick_test`, `generate_sample`, `copy_snippet`, `update_test_*`, `add/remove_param`, `add/remove_header`, `switch_*_tab`, `load_history_item`, `clear_history` |
 | `ApiLive.Edit.MetricsLive` | app | Time-series charts (invocations, latency, errors) from rollup table with period switching. Shows recent error log. | `change_metrics_period` |
-| `ApiLive.Edit.PublishLive` | app | Unified deployment tab: publish/unpublish, version timeline with LIVE badge, publish-specific-version, keys summary with link to /api-keys, 24h metrics, key and public page settings, links to the docs and the public page. | `publish`, `unpublish`, `publish_version`, `view_version`, `clear_version_view`, `save_publish_settings`, `copy_url` |
+| `ApiLive.Edit.PublishLive` | app | Unified deployment tab: publish/unpublish, version timeline with LIVE badge, publish-specific-version, keys summary with link to /settings/api-keys, 24h metrics, key and public page settings, links to the docs and the public page. | `publish`, `unpublish`, `publish_version`, `view_version`, `clear_version_view`, `save_publish_settings`, `copy_url` |
 | `ApiLive.Edit.InfoLive` | app | Edit API name/description, code stats, param schema, examples, archive. | `update_info`, `archive_api`, `copy_url` |
 | `ProjectLive.ApiKeys` | app | Project-scoped API key list with 'API Keys' tab active. Create modal, plain-key banner shown once after creation. Cross-project API IDs are rejected. Replaces the removed org-wide `ApiKeyLive.Index`. Key assigns: `keys`, `apis`, `show_create_modal`, `plain_key_flash`, `org`, `project`. | `toggle_create_modal`, `create_key`, `dismiss_flash` |
 | `ProjectLive.ApiKeyShow` | app | Project-scoped API key detail view with usage metrics, period switching. Rotate and revoke actions. Ownership enforced (key must belong to the URL project + org). Back link returns to `ProjectLive.ApiKeys`. Key assigns: `key`, `metrics`, `period`, `plain_key_flash`, `confirm`, `org`, `project`. | `set_period`, `revoke`, `rotate`, `dismiss_flash`, `request_confirm`, `dismiss_confirm` |
 | `ProjectLive.EnvVars` | app | Project env vars CRUD (`kind="env"` only). Values are always masked (`••••••••`) after save — plaintext only shown in create/update inputs. Name is immutable after creation. Delete requires confirmation. Key assigns: `env_vars`, `show_create_modal`, `edit_id`, `edit_form`, `delete_id`, `create_form`, `org`, `project`. | `open_create_modal`, `close_create_modal`, `validate_create`, `create_env_var`, `open_edit_modal`, `close_edit_modal`, `validate_update`, `update_env_var`, `open_delete_modal`, `close_delete_modal`, `confirm_delete_env_var` |
 | `ProjectLive.LlmIntegrations` | app | LLM integrations of the project: several, also of the same provider, with one active. The form is generic: `LLM.list_providers/0` gives the credentials and every ReqLLM option of each provider, shown in `<.disclosure>` groups. Events use the integration `id`. Secrets never reach the assigns: `stored_secrets` only names them. | `select_provider`, `edit`, `cancel`, `save`, `activate`, `delete`, `test_connection` |
-| `OrgSettingsLive` | app | Organization home (`/orgs/:org_slug`) and settings. Dashboard sub-tabs (overview, APIs, flows, AI spending) render `DashboardLive.Content`; General edits the organization and for how long the activity stays. | `validate`, `choose`, `save` |
+| `OrgSettingsLive` | app | The name of the organization, and for how long the activity stays. | `validate`, `choose`, `save` |
+| `UsageLive` | app | How much the flows (`:flows`) and the APIs (`:apis`) work, and what AI costs (`:spending`), of a project or of the projects of the organization that the person can enter. A project also has its limits. | `edit_limit`, `close_limit`, `save_limit` |
 | `ApprovalLive.Index` | app | What flows ask people to decide, live, with their data and what was decided. | `note`, `decide` |
 | `ScheduleLive.Index` | app | Flows of a project that run by themselves: the next 24 hours, last runs, next run. Refreshes each 15 s. | `toggle`, `run_now`, `delete` |
 | `ScheduleLive.Edit` | app | Creates or changes a schedule by clicking, with a preview. | `cadence`, `cadence_cron`, `timezone`, `pick_flow`, `input`, `save` |
@@ -502,7 +503,9 @@ end
 | `OrgMemberLive.Index` | app | Organization member list. Owners can change roles (`owner`/`admin`/`member`) via inline select and remove members. Guards against removing the last owner. Sends invitations. Key assigns: `members`, `is_owner`, `org`. | `update_role`, `remove_member`, `send_invite`, `require_two_steps`, `turn_off_two_steps` |
 | `ProjectLive.Index` | app | The projects that the person can enter: what is inside, what waits and what failed today. A list of things, and what each person can do depends on their role in each project. | |
 | `ProjectMemberLive.Index` | app | Project member management. Shows two sections: explicit (direct) members with inline role editor, and implicit members (org owners/admins with automatic access). Project admins can add eligible org members, change roles (`admin`/`editor`/`viewer`), and remove direct members. Key assigns: `explicit_members`, `implicit_members`, `eligible_members`, `is_admin`, `project`, `org`. | `add_member`, `update_role`, `remove_member` |
-| `ProjectSettingsLive` | app | Project home and settings. Dashboard sub-tabs render `DashboardLive.Content`; General has the name, the description and for how long the project keeps its history (slug is read-only). | `validate`, `choose`, `save` |
+| `ProjectLive.Overview` | app | The first screen of a project: approvals and runs that failed, schedules that come next, runs of the week, AI of the month, and how many things of each area. Empty, it shows what can be made. Refreshes each 30 s and when an approval changes. | |
+| `ProjectSettingsLive` | app | The name, the description and for how long the project keeps its history (slug is read-only). The other tabs of `<.settings_tabs>` are other LiveViews. | `validate`, `choose`, `save` |
+
 ---
 
 ## Template Helper Functions
@@ -524,9 +527,9 @@ helpers.
 ```
 live/
   org_settings_live.ex, project_settings_live.ex, setup_live.ex
-  dashboard_live/        # function components for the org and project dashboards
+  usage_live.ex, usage_live/   # usage of a project or of an organization: `work`, `spending`
   api_live/
-    index.ex             # list + create modal
+    index.ex             # list
     show.ex, new.ex   # redirects kept for old links
     edit/                # one LiveView per editor tab, plus:
       shared.ex          #   shared mount + command palette logic

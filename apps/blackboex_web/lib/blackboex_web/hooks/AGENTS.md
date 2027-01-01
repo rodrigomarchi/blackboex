@@ -17,7 +17,7 @@ Except `ConfirmDialog`, `ThingList` and `PlanReview`, the hooks in this director
 **Sets assigns:**
 - `socket.assigns.current_scope` — enriched with `organization` and `membership` via `Scope.with_organization/3`
 
-**Use when:** All routes under `/orgs/:org_slug/`. Must be listed before any hook that depends on `current_scope.organization` (e.g. `SetProjectFromUrl`, `SetPreferredProject`).
+**Use when:** All routes under `/orgs/:org_slug/`. Must be listed before any hook that depends on `current_scope.organization` (e.g. `SetProjectFromUrl`).
 
 **Side effects:** Redirects to `/users/log-in` (`:halt`) if the org slug is not found or user is not a member, and to `/users/settings/two-steps` when the organization needs the login in two steps and the person does not have it.
 
@@ -34,7 +34,7 @@ Except `ConfirmDialog`, `ThingList` and `PlanReview`, the hooks in this director
 
 **Use when:** All routes under `/orgs/:org_slug/projects/:project_slug/`.
 
-**Do NOT use when:** Org-scoped routes that have no `:project_slug` param — use `SetPreferredProject` there to populate a best-guess project for sidebar context.
+**Do NOT use when:** Org-scoped routes that have no `:project_slug` param — their menu is the one of the organization.
 
 **Side effects:** Redirects to `/users/log-in` (`:halt`) if the project slug is not found or the user has no access.
 
@@ -48,7 +48,7 @@ limit of the flow. It asks nothing to the database when the project has no limit
 
 ### `PendingApprovals` (`hooks/pending_approvals.ex`)
 
-**Purpose:** Subscribes to the approvals of the project and refreshes the sidebar, so its number is right while a page is open. `ApprovalLive.Index` also gets the message (`:approvals_changed`).
+**Purpose:** Keeps `@pending_approvals`, the number in the menu, right while a page is open. `ApprovalLive.Index` and `ProjectLive.Overview` also get the message (`:approvals_changed`).
 
 **Use when:** `:project_scoped`. It needs the project and the current path, so it comes after both hooks.
 
@@ -110,16 +110,9 @@ limit of the flow. It asks nothing to the database when the project has no limit
 
 ### `SetPreferredProject` (`hooks/set_preferred_project.ex`)
 
-**Purpose:** On routes without `:project_slug`, puts in the scope the last project that the user visited (`LastVisited`), so the sidebar still has a project. In the user settings, which have no `:org_slug`, it also puts the organization.
+**Purpose:** In the pages of the person (`/users/settings`), which have no organization in the address, puts in the scope the organization and the project of their last visit (`LastVisited`), so the menu still shows where they were.
 
-**Requires:** `SetOrganizationFromUrl` (or equivalent) must have run first.
-
-**Sets assigns:**
-- `socket.assigns.current_scope` — enriched with `project` and `project_membership` when a preferred project is found; unchanged when none is found
-
-**Use when:** `live_session :org_scoped` — org dashboard and org-level management pages that do not encode a project in the URL.
-
-**Do NOT use when:** Project-scoped routes (`:project_scoped`) — the project comes from the URL there via `SetProjectFromUrl`.
+**Use when:** `live_session :require_authenticated_user`. The pages of an organization do not use it: their menu is the one of the organization.
 
 **Side effects:** None. Always returns `{:cont, socket}`.
 
@@ -164,14 +157,13 @@ live_session :org_scoped,
   on_mount: [
     {BlackboexWeb.UserAuth, :require_authenticated},           # 1. auth gate
     {BlackboexWeb.Hooks.SetOrganizationFromUrl, :default},     # 2. org from :org_slug param
-    {BlackboexWeb.Hooks.SetPreferredProject, :default},        # 3. last-visited project, or the first one
     {BlackboexWeb.Hooks.AuthorizeEvents, :default},            # 4. policy of each event
     {BlackboexWeb.Hooks.TrackCurrentPath, :default},           # 5. sidebar active state
     {BlackboexWeb.Hooks.TrackLastVisited, :default}            # 6. persist last-visited workspace
   ]
 ```
 
-Routes: org dashboard (`/orgs/:org_slug`), settings, members, project list.
+Routes: projects, usage, members, activity and settings of the organization. Without a project in the scope, the menu is the one of the organization.
 
 ---
 
@@ -186,17 +178,13 @@ live_session :project_scoped,
     {BlackboexWeb.Hooks.SetProjectFromUrl, :default},          # 3. project from :project_slug param
     {BlackboexWeb.Hooks.AuthorizeEvents, :default},            # 4. policy of each event
     {BlackboexWeb.Hooks.TrackCurrentPath, :default},           # 5. sidebar active state
-    {BlackboexWeb.Hooks.PendingApprovals, :default},           # 6. count in the sidebar
+    {BlackboexWeb.Hooks.PendingApprovals, :default},           # 6. number in the menu
     {BlackboexWeb.Hooks.SpendingWarnings, :default},           # limits of AI spending
     {BlackboexWeb.Hooks.TrackLastVisited, :default}            # 7. persist last-visited workspace
   ]
 ```
 
 Routes: everything inside a project, lists and editors, so the browser never loads the whole page between them.
-
-Routes: API editor tabs, page editor, playground editor, flow editor.
-
-Note: identical hook chain to `:project_scoped`; differs only in layout (`editor` vs `app`).
 
 ---
 
@@ -219,6 +207,6 @@ When composing hooks for a new `live_session`, respect this ordering:
 1. `{BlackboexWeb.UserAuth, :require_authenticated}` — always first; gates everything else
 2. Scope resolution (org then project):
    - URL-based: `SetOrganizationFromUrl` → `SetProjectFromUrl`
-   - Org-only with project hint: `SetOrganizationFromUrl` → `SetPreferredProject`
+   - Pages of the person, without an address of an organization: `SetPreferredProject`
 3. `TrackCurrentPath` — after scope is set (reads nothing from scope, but logically belongs after context is established)
 4. `TrackLastVisited` — always last; depends on fully resolved scope to write correct IDs

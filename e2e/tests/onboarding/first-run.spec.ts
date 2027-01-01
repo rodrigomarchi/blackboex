@@ -16,7 +16,7 @@ test.describe('@feature:onboarding First-run onboarding', () => {
 
     await expect(page).toHaveURL(/\/orgs\/[^/]+\/projects\/[^/]+$/);
     await expect(
-      page.getByRole('heading', { name: 'Project Settings' }),
+      page.locator('#app-sidebar-desktop [data-area="overview"][aria-current="page"]'),
     ).toBeVisible();
 
     const setupResponse = await page.request.get('/setup');

@@ -347,7 +347,7 @@ Hooks in this project are split by responsibility:
 
 **Logic libs:** `lib/ui/tree_dnd.js`. **Tests:** `test/lib/ui/tree_dnd.test.js`, `test/hooks/tree_dnd.test.js`. **Vendor:** `assets/vendor/sortable.js`.
 
-**Used by:** `<.page_tree>` and `BlackboexWeb.Components.SidebarTreeComponent`.
+**Used by:** `<.page_tree>`.
 
 **DOM attributes (consumed):**
 

@@ -2,7 +2,7 @@ An env var is a name with a value, such as the token of another system. The code
 
 ## Create one
 
-Open [Env Vars]({{screen:/env-vars}}) and choose **New Env Var**. The name has letters, numbers and underscores. To change a value, edit it. The name does not change.
+Open [Env Vars]({{screen:/settings/env-vars}}) and choose **New Env Var**. The name has letters, numbers and underscores. To change a value, edit it. The name does not change.
 
 ## Use it
 

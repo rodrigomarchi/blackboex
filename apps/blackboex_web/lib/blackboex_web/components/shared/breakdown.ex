@@ -5,9 +5,8 @@ defmodule BlackboexWeb.Components.Shared.Breakdown do
   """
   use BlackboexWeb.Component
 
-  import BlackboexWeb.Components.Icon
   import BlackboexWeb.Components.Shared.IconBadge
-  import BlackboexWeb.Components.Shared.Panel
+  import BlackboexWeb.Components.Shared.TitledPanel
 
   # The rest is in the last row, so the page never has a list without end
   @most_rows 12
@@ -33,11 +32,7 @@ defmodule BlackboexWeb.Components.Shared.Breakdown do
     assigns = assign(assigns, rows: rows, others: length(others), top: max(top, 1))
 
     ~H"""
-    <.panel id={@id} padding="none" class="flex flex-col">
-      <h3 class="flex items-center gap-2 border-b px-4 py-3 text-sm font-semibold">
-        <.icon name={@icon} class={"size-4 #{@icon_class}"} />
-        {@title}
-      </h3>
+    <.titled_panel id={@id} title={@title} icon={@icon} icon_class={@icon_class}>
       <p :if={@rows == []} class="px-4 py-8 text-center text-muted-caption">{@empty}</p>
       <ul :if={@rows != []} class="divide-y">
         <li :for={row <- @rows} class="flex items-center gap-3 px-4 py-3" data-role="breakdown-row">
@@ -69,7 +64,7 @@ defmodule BlackboexWeb.Components.Shared.Breakdown do
       <p :if={@others > 0} class="border-t px-4 py-2 text-muted-caption">
         And {@others} more that spent less.
       </p>
-    </.panel>
+    </.titled_panel>
     """
   end
 end

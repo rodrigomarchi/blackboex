@@ -13,7 +13,6 @@ defmodule BlackboexWeb.PageLive.Index do
 
   alias Blackboex.Pages
   alias Blackboex.Projects
-  alias BlackboexWeb.Components.SidebarTreeComponent
   alias BlackboexWeb.Things
 
   @impl BlackboexWeb.Hooks.ThingList
@@ -85,7 +84,7 @@ defmodule BlackboexWeb.PageLive.Index do
          true <- parent_id == nil or Things.get(:pages, scope, parent_id) != nil,
          {:ok, _page} <- Pages.move_page(page, parent_id, index) do
       send(self(), :refresh_list)
-      {true, SidebarTreeComponent.refresh(socket)}
+      {true, socket}
     else
       error -> {false, put_flash(socket, :error, refused(error))}
     end

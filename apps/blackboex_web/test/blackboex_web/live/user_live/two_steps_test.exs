@@ -80,6 +80,6 @@ defmodule BlackboexWeb.UserLive.TwoStepsTest do
     assert view |> element("[data-role=required]") |> render() =~ "Acme needs it"
 
     write(view, "turn_on", code_on_screen(view))
-    assert {:ok, _view, _html} = live(conn, ~p"/orgs/#{org.slug}")
+    assert {:ok, _view, _html} = live(conn, ~p"/orgs/#{org.slug}/projects")
   end
 end

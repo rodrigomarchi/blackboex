@@ -14,17 +14,17 @@ test.describe('@feature:org-settings Organization and project settings', () => {
     );
 
     const renamedOrg = `Renamed Org ${Date.now()}`;
-    const orgSettingsPath = `/orgs/${workspace.org.slug}/settings/general`;
+    const orgSettingsPath = `/orgs/${workspace.org.slug}/settings`;
     await page.goto(orgSettingsPath);
     await expect(
-      page.getByRole('heading', { name: 'Organization Settings' }),
+      page.getByRole('heading', { name: 'Organization settings' }),
     ).toBeVisible();
     await page.getByLabel('Organization Name').fill(renamedOrg);
     await page.getByRole('button', { name: 'Save Changes' }).click();
     await expect(page.getByText('Organization updated successfully')).toBeVisible();
 
     await page.reload();
-    await expect(page).toHaveURL(new RegExp(`${workspace.org.slug}/settings/general$`));
+    await expect(page).toHaveURL(new RegExp(`${workspace.org.slug}/settings$`));
     await expect(page.getByLabel('Organization Name')).toHaveValue(renamedOrg);
     await expect(page.locator('#app-sidebar-desktop')).toContainText(renamedOrg);
 
@@ -36,7 +36,7 @@ test.describe('@feature:org-settings Organization and project settings', () => {
     );
     await page.goto(projectSettingsPath);
     await expect(
-      page.getByRole('heading', { name: 'Project Settings' }),
+      page.getByRole('heading', { name: 'Project settings' }),
     ).toBeVisible();
     await page.getByLabel('Project Name').fill(renamedProject);
     await page.getByRole('button', { name: 'Save Changes' }).click();
@@ -44,7 +44,7 @@ test.describe('@feature:org-settings Organization and project settings', () => {
 
     await page.reload();
     await expect(page).toHaveURL(
-      new RegExp(`${workspace.project.slug}/settings/general$`),
+      new RegExp(`${workspace.project.slug}/settings$`),
     );
     await expect(page.getByLabel('Project Name')).toHaveValue(renamedProject);
     await expect(page.locator('#app-sidebar-desktop')).toContainText(renamedProject);

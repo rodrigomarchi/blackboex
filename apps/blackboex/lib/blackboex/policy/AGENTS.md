@@ -23,7 +23,7 @@ scope without a membership. The `allow` lines of an action are alternatives.
 
 1. **The scope must have the project of the item.** `Projects.enter/2` makes it. A person can be an
    admin of one project and only see another, so the scope of the open project says nothing about
-   an item of another one (the sidebar has items of all of them).
+   an item of another one (the list of projects has actions on all of them).
 2. **Each event that changes data is checked.** In a LiveView, its entry in `@actions` of
    `BlackboexWeb.Hooks.AuthorizeEvents` does it. LiveComponents, controllers and contexts call
    `Policy.authorize_and_track/3`. Hiding a button is not enough.

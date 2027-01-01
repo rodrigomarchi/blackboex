@@ -125,7 +125,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
           path={&history_path(@flow_path, @history.filter, &1)}
         />
         <.link
-          href={"#{@project_path}/settings/general"}
+          href={"#{@project_path}/settings"}
           class="flex items-center gap-1.5 border-t px-4 py-2 text-2xs text-muted-foreground hover:text-foreground"
           data-role="history-days"
         >

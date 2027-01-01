@@ -2,7 +2,7 @@ Blackboex has no AI of its own. Each project connects a provider with its own ke
 
 ## Connect one
 
-1. Open [LLM Integrations]({{screen:/integrations}}).
+1. Open [LLM Integrations]({{screen:/settings/integrations}}).
 2. Choose the provider. There are more than 50, and also local servers such as Ollama, where nothing leaves your machine.
 3. Give the key, and choose the model. The list shows the size and the price of each one.
 4. Choose **Test**, to see that it answers.

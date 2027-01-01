@@ -10,15 +10,14 @@ defmodule BlackboexWeb.ProjectLive.ApiKeysTest do
   describe "mount" do
     test "renders tab bar with 'API Keys' active", %{conn: conn, org: org, project: project} do
       {:ok, view, _html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/api-keys")
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/api-keys")
 
-      assert_has(view, ~s([data-role="project-settings-tabs"]))
-      assert_has(view, ~s([data-tab="api_keys"][aria-current="page"]))
+      assert_has(view, "main nav a[aria-current=page]", "API Keys")
     end
 
     test "empty state when project has no keys", %{conn: conn, org: org, project: project} do
       {:ok, _view, html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/api-keys")
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/api-keys")
 
       assert html =~ "No API keys yet"
     end
@@ -27,7 +26,7 @@ defmodule BlackboexWeb.ProjectLive.ApiKeysTest do
       other_user = user_fixture()
       other_conn = build_conn() |> log_in_user(other_user)
 
-      conn = get(other_conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/api-keys")
+      conn = get(other_conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/api-keys")
       # 404 from SetOrganizationFromUrl (org not visible) or 403 from SetProjectFromUrl
       assert conn.status in [403, 404]
     end
@@ -63,7 +62,7 @@ defmodule BlackboexWeb.ProjectLive.ApiKeysTest do
         })
 
       {:ok, _view, html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/api-keys")
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/api-keys")
 
       assert html =~ project_key.key_prefix
       refute html =~ other_key.key_prefix
@@ -85,7 +84,7 @@ defmodule BlackboexWeb.ProjectLive.ApiKeysTest do
       {:ok, _} = Keys.revoke_key(key)
 
       {:ok, _view, html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/api-keys")
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/api-keys")
 
       assert html =~ "Revoked"
     end
@@ -99,7 +98,7 @@ defmodule BlackboexWeb.ProjectLive.ApiKeysTest do
       api: api
     } do
       {:ok, view, _html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/api-keys")
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/api-keys")
 
       html = render_hook(view, "create_key", %{"api_id" => api.id, "label" => "My Key"})
 
@@ -115,7 +114,7 @@ defmodule BlackboexWeb.ProjectLive.ApiKeysTest do
       api: api
     } do
       {:ok, view, _html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/api-keys")
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/api-keys")
 
       render_hook(view, "create_key", %{
         "api_id" => api.id,
@@ -140,7 +139,7 @@ defmodule BlackboexWeb.ProjectLive.ApiKeysTest do
         api_fixture(%{user: user, org: org, project: other_project, name: "Foreign"})
 
       {:ok, view, _html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/api-keys")
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/api-keys")
 
       html = render_hook(view, "create_key", %{"api_id" => other_api.id, "label" => "X"})
 
@@ -168,9 +167,9 @@ defmodule BlackboexWeb.ProjectLive.ApiKeysTest do
         })
 
       {:ok, _view, html} =
-        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/api-keys")
+        live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/api-keys")
 
-      assert html =~ "/orgs/#{org.slug}/projects/#{project.slug}/api-keys/#{key.id}"
+      assert html =~ "/orgs/#{org.slug}/projects/#{project.slug}/settings/api-keys/#{key.id}"
     end
   end
 end

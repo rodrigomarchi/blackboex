@@ -257,8 +257,8 @@ defmodule BlackboexWeb.ApprovalLive.Index do
 
   defp look(%{node_step: %{target_type: "api"}}) do
     %{
-      icon: "hero-bolt",
-      color: "accent-amber",
+      icon: "hero-cube",
+      color: "accent-blue",
       about: "The AI of this flow wants to call this API with:"
     }
   end

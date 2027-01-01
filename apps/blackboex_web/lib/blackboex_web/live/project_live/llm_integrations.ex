@@ -9,7 +9,7 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrations do
   use BlackboexWeb, :live_view
 
   import BlackboexWeb.Components.Badge
-  import BlackboexWeb.Components.Shared.ProjectSettingsTabs
+  import BlackboexWeb.Components.Shared.SettingsTabs
   import BlackboexWeb.Components.UI.AlertBanner
   import BlackboexWeb.Components.UI.Disclosure
 
@@ -53,11 +53,7 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrations do
     ~H"""
     <.page_header icon="hero-cpu-chip" icon_class="text-accent-violet" title="LLM Integrations" />
     <.page>
-      <.project_settings_tabs
-        active={:llm_integrations}
-        org_slug={@org.slug}
-        project_slug={@project.slug}
-      />
+      <.settings_tabs active={:integrations} scope={@current_scope} />
 
       <.alert_banner
         :if={@integrations == []}

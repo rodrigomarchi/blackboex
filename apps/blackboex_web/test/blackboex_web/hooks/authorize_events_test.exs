@@ -53,7 +53,7 @@ defmodule BlackboexWeb.Hooks.AuthorizeEventsTest do
     end
 
     test "a member cannot rename the organization, an admin can", ctx do
-      path = ~p"/orgs/#{ctx.org.slug}/settings/general"
+      path = ~p"/orgs/#{ctx.org.slug}/settings"
       params = %{organization: %{name: "Renamed"}}
 
       {:ok, lv, _html} = live(ctx.member_conn, path)
@@ -74,7 +74,7 @@ defmodule BlackboexWeb.Hooks.AuthorizeEventsTest do
     end
 
     test "a viewer cannot change project roles", ctx do
-      {:ok, lv, _html} = live(ctx.member_conn, ctx.project_path <> "/members")
+      {:ok, lv, _html} = live(ctx.member_conn, ctx.project_path <> "/settings/members")
 
       params = %{membership_id: ctx.project_membership.id, role: "admin"}
       assert render_hook(lv, "update_role", params) =~ "Not authorized."
@@ -82,7 +82,7 @@ defmodule BlackboexWeb.Hooks.AuthorizeEventsTest do
     end
 
     test "a viewer cannot create env vars", ctx do
-      {:ok, lv, _html} = live(ctx.member_conn, ctx.project_path <> "/env-vars")
+      {:ok, lv, _html} = live(ctx.member_conn, ctx.project_path <> "/settings/env-vars")
 
       params = %{env_var: %{name: "TOKEN", value: "x"}}
       assert render_hook(lv, "create_env_var", params) =~ "Not authorized."

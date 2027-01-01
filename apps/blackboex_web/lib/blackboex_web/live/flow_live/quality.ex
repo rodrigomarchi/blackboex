@@ -39,7 +39,7 @@ defmodule BlackboexWeb.FlowLive.Quality do
            flow: flow,
            flow_path: project_path(scope, "/flows/#{flow.id}"),
            path: project_path(scope, "/flows/#{flow.id}/quality"),
-           integrations_path: project_path(scope, "/integrations"),
+           integrations_path: project_path(scope, "/settings/integrations"),
            names: QualityHelpers.names(flow),
            versions: versions,
            version: List.first(versions) && hd(versions).number,

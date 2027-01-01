@@ -13,7 +13,7 @@ defmodule BlackboexWeb.ProjectLive.EnvVars do
   use BlackboexWeb, :live_view
 
   import BlackboexWeb.Components.Modal
-  import BlackboexWeb.Components.Shared.ProjectSettingsTabs
+  import BlackboexWeb.Components.Shared.SettingsTabs
 
   alias Blackboex.ProjectEnvVars
   alias Blackboex.ProjectEnvVars.ProjectEnvVar
@@ -50,12 +50,7 @@ defmodule BlackboexWeb.ProjectLive.EnvVars do
       </:actions>
     </.page_header>
     <.page>
-      <.project_settings_tabs
-        :if={@project}
-        active={:env_vars}
-        org_slug={@org.slug}
-        project_slug={@project.slug}
-      />
+      <.settings_tabs active={:env_vars} scope={@current_scope} />
 
       <p class="text-sm text-muted-foreground">
         Read them with <code>env("NAME")</code>

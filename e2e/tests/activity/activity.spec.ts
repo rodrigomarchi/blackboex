@@ -12,7 +12,7 @@ test.describe('@feature:activity Who did what', () => {
     const project = new URL(page.url()).pathname.match(/\/orgs\/[^/]+\/projects\/[^/]+/)![0];
     const organization = project.replace(/\/projects.*/, '');
 
-    await page.goto(`${project}/env-vars`);
+    await page.goto(`${project}/settings/env-vars`);
     await page.getByRole('button', { name: /(New|Add|Create)/ }).first().click();
     await page.getByLabel('Name').fill('SHOP_TOKEN');
     await page.getByLabel('Value').fill('a secret value');

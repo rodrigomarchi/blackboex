@@ -1,4 +1,4 @@
-Each call to an AI model costs a little, and a chat that many people use, or a flow that runs every minute, makes many of them. [AI spending]({{screen:/settings/spending}}) shows where the money goes, and a limit stops the AI before the bill is a surprise.
+Each call to an AI model costs a little, and a chat that many people use, or a flow that runs every minute, makes many of them. [AI spending]({{screen:/usage/spending}}) shows where the money goes, and a limit stops the AI before the bill is a surprise.
 
 ## See where the money goes
 
@@ -9,11 +9,11 @@ The page has the total of the month and what each day cost. Below, one list for 
 - **AI agents and documents**: the AI that builds APIs, flows, pages and playgrounds, and the reading of [documents]({{page:knowledge}})
 - **Models**: the ones that answered
 
-Use the arrows to see other months. The [page of the organization]({{org:/settings/spending}}) adds up its projects.
+Use the arrows to see other months. The [page of the organization]({{org:/usage/spending}}) adds up its projects.
 
 ## Set a limit
 
-1. Open [AI spending]({{screen:/settings/spending}}) and choose **Set a monthly limit**.
+1. Open [AI spending]({{screen:/usage/spending}}) and choose **Set a monthly limit**.
 2. Write how many US dollars the project can spend in a month.
 3. To give a flow its own limit, choose **Limit** in its row.
 
@@ -35,7 +35,7 @@ The AI works again on the first day of the next month, or as soon as somebody ra
 
 ## Models without a price
 
-The price comes from the catalog of models. When the catalog does not know the model, its calls count as $0 and no limit stops them. The page says when this happens. Write the prices in **Model limits and prices**, in the [integration]({{screen:/integrations}}).
+The price comes from the catalog of models. When the catalog does not know the model, its calls count as $0 and no limit stops them. The page says when this happens. Write the prices in **Model limits and prices**, in the [integration]({{screen:/settings/integrations}}).
 
 > [!TIP]
 > Do you want to know when a flow stops? Choose the flow that runs when it fails, in **Automation**. See [Flows]({{page:flows}}).

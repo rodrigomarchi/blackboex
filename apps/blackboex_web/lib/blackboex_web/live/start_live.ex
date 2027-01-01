@@ -21,7 +21,6 @@ defmodule BlackboexWeb.StartLive do
   alias Blackboex.LLM
   alias Blackboex.Projects
   alias BlackboexWeb.Areas
-  alias BlackboexWeb.Components.SidebarTreeComponent
   alias BlackboexWeb.Starters
   alias BlackboexWeb.Things
 
@@ -123,7 +122,9 @@ defmodule BlackboexWeb.StartLive do
         :if={@starter[:ask] && !LLM.configured?(@current_scope.project.id)}
         class="mx-auto mb-4 max-w-lg"
       >
-        <.llm_not_configured_banner project_url={project_path(@current_scope, "/integrations")} />
+        <.llm_not_configured_banner project_url={
+          project_path(@current_scope, "/settings/integrations")
+        } />
       </div>
       <form
         id="start-form"
@@ -276,10 +277,8 @@ defmodule BlackboexWeb.StartLive do
       else: {:noreply, put_flash(socket, :error, "Not authorized.")}
   end
 
-  defp created(%{assigns: %{kind: kind, base: base}} = socket, {:ok, thing}) do
-    {:noreply,
-     socket |> SidebarTreeComponent.refresh() |> push_navigate(to: Things.path(kind, base, thing))}
-  end
+  defp created(%{assigns: %{kind: kind, base: base}} = socket, {:ok, thing}),
+    do: {:noreply, push_navigate(socket, to: Things.path(kind, base, thing))}
 
   defp created(socket, {:error, %Ecto.Changeset{} = changeset}),
     do: {:noreply, assign(socket, error: format_changeset_errors(changeset))}

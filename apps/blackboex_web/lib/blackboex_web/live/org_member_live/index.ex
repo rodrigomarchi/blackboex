@@ -15,7 +15,6 @@ defmodule BlackboexWeb.OrgMemberLive.Index do
   import BlackboexWeb.Components.Shared.IconBadge
   import BlackboexWeb.Components.UI.InlineSelect
   import BlackboexWeb.Components.UI.Switch
-  import BlackboexWeb.OrgSettingsLive, only: [org_settings_tabs: 1]
 
   alias Blackboex.Mailer
   alias Blackboex.Organizations
@@ -213,8 +212,6 @@ defmodule BlackboexWeb.OrgMemberLive.Index do
       </:actions>
     </.page_header>
     <.page>
-      <.org_settings_tabs current_scope={@current_scope} active="members" />
-
       <.modal
         :if={@show_invite_modal}
         show={@show_invite_modal}

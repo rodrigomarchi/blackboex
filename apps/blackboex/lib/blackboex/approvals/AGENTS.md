@@ -18,6 +18,7 @@ person first. The second one also has a `node_step_id`.
 | Function | Returns | Description |
 |----------|---------|-------------|
 | `list_pending(project_id)` | `[Approval.t()]` | Oldest first |
+| `count_pending(project_id)` | integer | The number in the menu |
 | `list_closed(project_id)` | `[Approval.t()]` | The last 50 decided or expired |
 | `get(project_id, id)` | `Approval.t() \| nil` | With its flow and who decided |
 | `get_by_token(token)` | `Approval.t() \| nil` | The one of a page, with its organization |

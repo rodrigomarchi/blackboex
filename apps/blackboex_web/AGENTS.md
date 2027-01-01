@@ -36,14 +36,18 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
   - On-demand compilation from DB if not in Registry
 
 ### Organization (`live_session :org_scoped`, prefix `/orgs/:org_slug`)
-- `/`, `/settings` → `OrgSettingsLive` dashboard; `/settings/{apis,flows,spending,general}` → its other tabs
+- `/` → `PageController.organization`, which goes to `/projects`
+- `/usage`, `/usage/{apis,spending}` → `UsageLive`, of all the projects that the person can enter
+- `/settings` → `OrgSettingsLive`
 - `/members` → `OrgMemberLive.Index`
 - `/activity` → `ActivityLive`, `GET /activity/export` → `ActivityController`: who did what, for owners and admins
 - `/projects` → `ProjectLive.Index`; `/projects/new` → `StartLive`
 - `GET /guide?screen=/tables` → `GuideController`: the page of the guide that explains a screen
 
 ### Project (`live_session :project_scoped`, prefix `/orgs/:org_slug/projects/:project_slug`)
-- `/`, `/settings` → `ProjectSettingsLive` dashboard; `/settings/{apis,flows,spending,general}` → its other tabs
+- `/` → `ProjectLive.Overview`: what needs a person, what runs next, how much it works and what is inside
+- `/usage`, `/usage/{apis,spending}` → `UsageLive`: flows, APIs and what AI cost
+- `/settings` → `ProjectSettingsLive`; `/settings/{members,env-vars,integrations}` → `ProjectMemberLive.Index`, `ProjectLive.EnvVars`, `ProjectLive.LlmIntegrations`
 - `/apis`, `/flows`, `/pages`, `/playgrounds` → `ApiLive.Index`, `FlowLive.Index`, `PageLive.Index`, `PlaygroundLive.Index`
 - `/approvals` → `ApprovalLive.Index`: what flows ask people to decide
 - `/schedules` → `ScheduleLive.Index`; `/schedules/new?flow=&cron=`, `/schedules/:id/edit` → `ScheduleLive.Edit`
@@ -53,8 +57,7 @@ and persistent state live in `assets/js/lib/**` with Vitest coverage.
 - `/{flows,apis,playgrounds,pages,forms,chats,tables,knowledge}/new` → `StartLive`: the ways to start a thing. `/new/:from` makes it from one of them with a name. The tables and the collections have their own screen there
 - `/files` → `FileLive.Index`. Outside of the project: `GET /files/:id` and `GET /d/:token` → `FileController`
 - `/pages/:page_slug` → `PageLive.Show`: a page of the guide, to read. Other pages go to the editor
-- `/api-keys`, `/api-keys/:id` → `ProjectLive.ApiKeys`, `ProjectLive.ApiKeyShow`
-- `/env-vars`, `/integrations`, `/members` → `ProjectLive.EnvVars`, `ProjectLive.LlmIntegrations`, `ProjectMemberLive.Index`
+- `/settings/api-keys`, `/settings/api-keys/:id` → `ProjectLive.ApiKeys`, `ProjectLive.ApiKeyShow`
 - `/apis/:api_slug/edit/{chat,validation,run,metrics,publish,info}` → `ApiLive.Edit.*`
 - `/pages/:page_slug/edit`, `/playgrounds/:playground_slug/edit`, `/flows/:id/edit` → `PageLive.Edit`, `PlaygroundLive.Edit`, `FlowLive.Edit`
 
@@ -79,7 +82,7 @@ Login → UserSessionController.create → UserAuth.log_in_user/3
   → builds Scope = %{user, organization, membership}
   → LiveView: on_mount :mount_current_scope, :require_authenticated
   → SetOrganizationFromUrl / SetProjectFromUrl hooks load org and project from the URL
-  → after login: LastVisited.resolve/1 picks the project, or the org dashboard
+  → after login: LastVisited.resolve/1 picks the project, or the list of projects
   → Token reissue every 7 days
 ```
 
@@ -194,7 +197,7 @@ Use `make test.js` for Vitest and `make lint.js` for ESLint plus Prettier checks
 
 | Layout | Used By |
 |--------|---------|
-| `app` | Org and project pages: dashboards, lists, settings, members |
+| `app` | Org and project pages, with the menu |
 | `auth` | Login, invitation, setup wizard (centered card, minimal chrome) |
 | `editor` | API, flow, page and playground editors (full height) |
 | `showcase` | Component showcase, development only |

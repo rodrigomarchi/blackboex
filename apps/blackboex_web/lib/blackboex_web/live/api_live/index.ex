@@ -15,11 +15,11 @@ defmodule BlackboexWeb.ApiLive.Index do
   import BlackboexWeb.Components.Shared.ThingCard
   import BlackboexWeb.Components.Shared.ThingList
 
-  alias Blackboex.Apis.DashboardQueries
+  alias Blackboex.Usage
 
   @days 14
   @impl BlackboexWeb.Hooks.ThingList
-  def details(apis, _scope), do: DashboardQueries.api_use(apis, @days)
+  def details(apis, _scope), do: Usage.of_apis(apis, @days)
 
   @impl BlackboexWeb.Hooks.ThingList
   def filters do

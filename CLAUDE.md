@@ -346,6 +346,7 @@ AGENTS.md                                          — Root: stack, structure, c
 │   ├── lib/blackboex/flow_schedules/AGENTS.md     — Flows that run by themselves: cadence, cron, time zones
 │   ├── lib/blackboex/two_steps/AGENTS.md          — The second step of the login: app of codes, recovery codes
 │   ├── lib/blackboex/quality/AGENTS.md            — Tests of what a flow answers: cases, checks, runs
+│   ├── lib/blackboex/usage/AGENTS.md              — How much the flows and the APIs work
 │   ├── lib/blackboex/history/AGENTS.md            — For how long a project keeps what happened
 │   ├── lib/blackboex/samples/AGENTS.md            — The Examples project: guide of the product and working examples
 │   ├── lib/blackboex/tables/AGENTS.md             — Data of a project: columns, rows, filters, CSV

@@ -146,7 +146,7 @@ test.describe('@feature:files Files', () => {
       await expect(row).toBeVisible();
 
       const editor = new FlowEditorPage(page);
-      await page.goto(`${base}/flows`);
+      await page.goto(`${base}/flows?q=Invoice`);
       await page.getByRole('link', { name: 'Invoice Reader' }).first().click();
       await editor.waitForEditor();
       await page.getByTestId('flow-action-run').click();
@@ -169,7 +169,7 @@ test.describe('@feature:files Files', () => {
 
     await test.step('an HTTP step sends a form with a file', async () => {
       const editor = new FlowEditorPage(page);
-      await page.goto(`${base}/flows`);
+      await page.goto(`${base}/flows?q=REST`);
       await page.getByRole('link', { name: 'REST API CRUD' }).first().click();
       await editor.waitForEditor();
       await editor.selectCanvasNode('http_request');

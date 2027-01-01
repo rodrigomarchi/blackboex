@@ -84,7 +84,8 @@ defmodule Blackboex.Samples.GuideTest do
     test "finds the page of a screen, also for the ones inside it" do
       assert Guide.sample_for("/tables").id == "tables"
       assert Guide.sample_for("/tables/new").id == "tables"
-      assert Guide.sample_for("/api-keys").id == "api_test_publish"
+      assert Guide.sample_for("/settings/api-keys").id == "api_test_publish"
+      assert Guide.sample_for("/").id == "overview"
       assert Guide.sample_for("/apis/my-api/edit/chat").id == "apis"
       assert Guide.sample_for("/nothing") == nil
     end

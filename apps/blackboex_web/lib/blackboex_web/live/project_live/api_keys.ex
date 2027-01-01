@@ -12,7 +12,7 @@ defmodule BlackboexWeb.ProjectLive.ApiKeys do
   import BlackboexWeb.Components.Modal
   import BlackboexWeb.Components.Badge
   import BlackboexWeb.Components.Shared.PlainKeyBanner
-  import BlackboexWeb.Components.Shared.ProjectSettingsTabs
+  import BlackboexWeb.Components.Shared.SettingsTabs
 
   alias Blackboex.Apis
   alias Blackboex.Apis.Keys
@@ -54,12 +54,7 @@ defmodule BlackboexWeb.ProjectLive.ApiKeys do
       </:actions>
     </.page_header>
     <.page>
-      <.project_settings_tabs
-        :if={@project}
-        active={:api_keys}
-        org_slug={@org.slug}
-        project_slug={@project.slug}
-      />
+      <.settings_tabs active={:api_keys} scope={@current_scope} />
 
       <.plain_key_banner :if={@plain_key_flash} plain_key={@plain_key_flash} />
 
@@ -103,7 +98,7 @@ defmodule BlackboexWeb.ProjectLive.ApiKeys do
           </:col>
           <:action :let={key}>
             <.link
-              navigate={~p"/orgs/#{@org.slug}/projects/#{@project.slug}/api-keys/#{key.id}"}
+              navigate={~p"/orgs/#{@org.slug}/projects/#{@project.slug}/settings/api-keys/#{key.id}"}
               class="inline-flex items-center link-primary"
             >
               <.icon name="hero-eye-mini" class="mr-1 size-3" /> Details

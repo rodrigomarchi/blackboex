@@ -45,15 +45,6 @@ defmodule Blackboex.Projects do
   def list_user_projects(organization_id, user_id),
     do: organization_id |> ProjectQueries.for_user(user_id) |> Repo.all()
 
-  @doc "`list_user_projects/2` with the counts of what each one has."
-  @spec list_user_projects_with_counts(Ecto.UUID.t(), integer()) :: [map()]
-  def list_user_projects_with_counts(organization_id, user_id) do
-    organization_id
-    |> ProjectQueries.for_user(user_id)
-    |> ProjectQueries.with_counts()
-    |> Repo.all()
-  end
-
   @doc """
   What each project has: how many things of each area, the approvals that wait, and the runs that
   failed in the last day. An area without anything is not in the map.

@@ -1,4 +1,4 @@
-defmodule BlackboexWeb.DashboardLive.Spending do
+defmodule BlackboexWeb.UsageLive.Spending do
   @moduledoc """
   What AI cost in a month: the total against the limit, each day, and where the money went. A
   project has its limits here, and the organization has the numbers of all its projects.
@@ -14,7 +14,7 @@ defmodule BlackboexWeb.DashboardLive.Spending do
     only: [format_cost: 1, format_number: 1, format_tokens: 1]
 
   import BlackboexWeb.Components.Shared.Hint
-  import BlackboexWeb.Components.Shared.MonthNav
+  import BlackboexWeb.Components.Shared.LimitBar
   import BlackboexWeb.Components.Shared.StatCard
   import BlackboexWeb.Components.UI.InlineInput
 
@@ -22,13 +22,13 @@ defmodule BlackboexWeb.DashboardLive.Spending do
 
   # What each operation of `llm_usage` is for a person. Two of them can be the same thing
   @operations %{
-    "api_agent" => {"AI of the APIs", "hero-cube", "accent-amber"},
-    "doc_generator" => {"Documentation of the APIs", "hero-document-text", "accent-amber"},
-    "test_generator" => {"Tests of the APIs", "hero-beaker", "accent-amber"},
+    "api_agent" => {"AI of the APIs", "hero-cube", "accent-blue"},
+    "doc_generator" => {"Documentation of the APIs", "hero-document-text", "accent-blue"},
+    "test_generator" => {"Tests of the APIs", "hero-beaker", "accent-blue"},
     "flow_agent" => {"AI that builds flows", "hero-arrow-path", "accent-violet"},
     "page_agent" => {"AI of the pages", "hero-document", "accent-sky"},
     "playground_agent" => {"AI of the playgrounds", "hero-code-bracket", "accent-emerald"},
-    "agent_planner" => {"Plans before a change", "hero-clipboard-document-check", "accent-blue"},
+    "agent_planner" => {"Plans before a change", "hero-clipboard-document-check", "accent-amber"},
     "knowledge_index" => {"Reading documents", "hero-book-open", "accent-teal"},
     "knowledge_search" => {"Searches in documents", "hero-magnifying-glass", "accent-teal"},
     "llm_integration_test" => {"Tests of an integration", "hero-signal", "accent-cyan"},
@@ -36,7 +36,6 @@ defmodule BlackboexWeb.DashboardLive.Spending do
   }
 
   attr :report, :map, required: true, doc: "from `Blackboex.LLM.spending_report/2`"
-  attr :base_path, :string, required: true
   attr :org_path, :string, required: true
   attr :project, :map, default: nil, doc: "the only project of the report, with its limits"
   attr :can_limit?, :boolean, default: false, doc: "whether the person can change the limits"
@@ -60,26 +59,12 @@ defmodule BlackboexWeb.DashboardLive.Spending do
       )
 
     ~H"""
-    <.month_nav month={@report.month} path={"#{@base_path}/settings/spending"} />
-
     <div class="grid gap-4 lg:grid-cols-[20rem_1fr]">
       <.panel padding="lg" class="flex flex-col p-6" data-role="spending-total">
         <p class="text-sm font-medium text-muted-foreground">Spent on AI</p>
         <p class="mt-1 text-4xl font-semibold tracking-tight">{format_cost(@report.total.cost)}</p>
 
-        <div :if={@status} class="mt-5" data-role="spending-limit" data-level={@status.level}>
-          <div class={["h-2 overflow-hidden rounded-full", track(@status.level)]}>
-            <div
-              class={["h-full rounded-full", fill(@status.level)]}
-              style={"width: #{min(@status.percent, 100)}%"}
-            />
-          </div>
-          <p class="mt-2 flex items-center gap-1.5 text-sm">
-            <.icon name={level_icon(@status.level)} class={"size-4 #{level_text(@status.level)}"} />
-            <span><b>{@status.percent}%</b> of {format_cost(@status.limit)}</span>
-            <span class="text-muted-foreground">· {left(@status)}</span>
-          </p>
-        </div>
+        <.limit_bar :if={@status} status={@status} class="mt-5" />
 
         <p :if={@project && @this_month? && !@status} class="mt-5 text-sm text-muted-foreground">
           Nothing stops the AI of this project. With a limit, it stops before the bill is a surprise.
@@ -251,7 +236,7 @@ defmodule BlackboexWeb.DashboardLive.Spending do
 
   defp project_row(project, org_path) do
     row(project, project.id, project.name, {"hero-folder", "accent-blue"},
-      path: "#{org_path}/projects/#{project.slug}/settings/spending",
+      path: "#{org_path}/projects/#{project.slug}/usage/spending",
       note: limit_text(project.status)
     )
   end
@@ -308,9 +293,6 @@ defmodule BlackboexWeb.DashboardLive.Spending do
   defp limit_text(%{level: :reached}), do: "stopped at its limit"
   defp limit_text(status), do: "#{status.percent}% of its limit"
 
-  defp left(%{level: :reached}), do: "AI stopped"
-  defp left(status), do: "#{format_cost(status.limit - status.spent)} left"
-
   defp stops(:project), do: "The AI steps, the chats and the AI of the editors all stop."
 
   defp stops(:flow),
@@ -326,22 +308,4 @@ defmodule BlackboexWeb.DashboardLive.Spending do
 
   defp average(%{calls: 0}), do: 0
   defp average(total), do: div(total.cost, total.calls)
-
-  # ── Look of a limit ──────────────────────────────────────────
-
-  defp fill(:ok), do: "bg-primary"
-  defp fill(:near), do: "bg-warning"
-  defp fill(:reached), do: "bg-destructive"
-
-  defp track(:ok), do: "bg-primary/15"
-  defp track(:near), do: "bg-warning/15"
-  defp track(:reached), do: "bg-destructive/15"
-
-  defp level_text(:ok), do: "text-accent-emerald"
-  defp level_text(:near), do: "text-warning-foreground"
-  defp level_text(:reached), do: "text-destructive"
-
-  defp level_icon(:ok), do: "hero-check-circle"
-  defp level_icon(:near), do: "hero-exclamation-triangle"
-  defp level_icon(:reached), do: "hero-no-symbol"
 end

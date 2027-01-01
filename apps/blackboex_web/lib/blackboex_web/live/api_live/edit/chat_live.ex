@@ -62,7 +62,7 @@ defmodule BlackboexWeb.ApiLive.Edit.ChatLive do
             selected_file: Enum.find(files, &(&1.path == "/src/handler.ex")),
             editor_live_content: nil,
             llm_configured?: LLM.configured?(api.project_id),
-            configure_url: project_path(socket.assigns.current_scope, "/integrations")
+            configure_url: project_path(socket.assigns.current_scope, "/settings/integrations")
           )
           |> recompute_editor_content()
 

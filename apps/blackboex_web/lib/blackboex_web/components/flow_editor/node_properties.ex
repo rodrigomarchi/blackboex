@@ -1091,7 +1091,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
   defp tools_label(tools), do: "Tools (#{length(tools)})"
 
   @tool_types %{
-    "api" => {"hero-bolt", "accent-amber"},
+    "api" => {"hero-cube", "accent-blue"},
     "flow" => {"hero-arrow-path-rounded-square", "accent-violet"},
     "table" => {"hero-table-cells", "accent-teal"},
     "knowledge" => {"hero-book-open", "accent-amber"}

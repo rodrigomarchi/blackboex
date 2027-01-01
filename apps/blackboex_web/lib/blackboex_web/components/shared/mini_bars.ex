@@ -4,6 +4,7 @@ defmodule BlackboexWeb.Components.Shared.MiniBars do
 
   attr :values, :list, required: true, doc: "numbers, oldest first"
   attr :label, :string, required: true, doc: "what they are, for the hover and screen readers"
+  attr :bar, :string, default: "w-1.5", doc: "the width of each bar"
   attr :class, :any, default: nil
 
   @spec mini_bars(map()) :: Phoenix.LiveView.Rendered.t()
@@ -19,7 +20,7 @@ defmodule BlackboexWeb.Components.Shared.MiniBars do
     >
       <span
         :for={value <- @values}
-        class={["w-1.5 rounded-sm bg-current", value == 0 && "opacity-20"]}
+        class={[@bar, "rounded-sm bg-current", value == 0 && "opacity-20"]}
         style={"height: #{max(round(value / @max * 100), 8)}%"}
       />
     </div>

@@ -14,6 +14,7 @@ Flows that run by themselves. Facade: `Blackboex.FlowSchedules` (`flow_schedules
 | Function | Returns | Description |
 |----------|---------|-------------|
 | `list_for_project(project_id)`, `list_for_flow(flow_id)` | `[FlowSchedule.t()]` | The next one to run comes first |
+| `upcoming(project_id, count)` | `[FlowSchedule.t()]` | Only the ones that will run, without the paused ones |
 | `get(project_id, id)` | `FlowSchedule.t() \| nil` | With its flow |
 | `create(flow, attrs)`, `update(schedule, attrs)`, `delete(schedule)` | `{:ok, _} \| {:error, changeset}` | `input` must fit the payload of the flow |
 | `change(schedule, attrs)` | `Ecto.Changeset.t()` | |

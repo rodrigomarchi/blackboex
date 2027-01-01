@@ -36,6 +36,7 @@ test.describe('@feature:quality Tests of the answers of a flow', () => {
 
     await test.step('the example has a case that is not good', async () => {
       await editor.openFlowsIndex(workspace);
+      await page.getByPlaceholder('Search flows').fill('Lead Scoring');
       await page.getByRole('link', { name: 'Lead Scoring' }).first().click();
       await editor.waitForEditor();
       await page.getByTestId('flow-action-quality').click();

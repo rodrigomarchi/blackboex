@@ -10,7 +10,7 @@ defmodule BlackboexWeb.ProjectMemberLive.Index do
   import BlackboexWeb.Components.Badge
   import BlackboexWeb.Components.UI.SectionHeading
   import BlackboexWeb.Components.UI.InlineSelect
-  import BlackboexWeb.Components.Shared.ProjectSettingsTabs
+  import BlackboexWeb.Components.Shared.SettingsTabs
 
   alias Blackboex.Organizations
   alias Blackboex.Projects
@@ -147,12 +147,7 @@ defmodule BlackboexWeb.ProjectMemberLive.Index do
     ~H"""
     <.page_header icon="hero-user-group" icon_class="text-accent-blue" title="Project Members" />
     <.page>
-      <.project_settings_tabs
-        :if={@project && @org}
-        active={:members}
-        org_slug={@org.slug}
-        project_slug={@project.slug}
-      />
+      <.settings_tabs active={:members} scope={@current_scope} />
 
       <%!-- Direct members --%>
       <div class="space-y-3">

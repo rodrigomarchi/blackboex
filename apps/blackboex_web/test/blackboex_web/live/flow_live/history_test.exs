@@ -81,7 +81,7 @@ defmodule BlackboexWeb.FlowLive.HistoryTest do
   end
 
   test "says for how long the project keeps it", ctx do
-    note = "[data-role=history-days][href='#{ctx.base}/settings/general']"
+    note = "[data-role=history-days][href='#{ctx.base}/settings']"
     {:ok, project} = Projects.update_project(ctx.project, %{history_days: 90})
     {:ok, view, _html} = live(ctx.conn, "#{ctx.path}?history=all")
     assert_has(view, note, "Kept for 90 days")

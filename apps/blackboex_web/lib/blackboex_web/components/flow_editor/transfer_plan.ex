@@ -17,7 +17,7 @@ defmodule BlackboexWeb.Components.FlowEditor.TransferPlan do
 
   @kinds %{
     "flow" => {"Flow", "hero-arrow-path", "accent-violet"},
-    "api" => {"API", "hero-bolt", "accent-amber"},
+    "api" => {"API", "hero-cube", "accent-blue"},
     "table" => {"Table", "hero-table-cells", "accent-teal"},
     "knowledge" => {"Documents", "hero-book-open", "accent-sky"}
   }
@@ -252,7 +252,7 @@ defmodule BlackboexWeb.Components.FlowEditor.TransferPlan do
     >
       <div :if={@missing.env != []} class="space-y-1.5" data-role="missing-env">
         <p>
-          The value of <.link navigate={"#{@base}/env-vars"} class="link-primary">{if length(@missing.env) == 1, do: "this variable", else: "these variables"}</.link>.
+          The value of <.link navigate={"#{@base}/settings/env-vars"} class="link-primary">{if length(@missing.env) == 1, do: "this variable", else: "these variables"}</.link>.
           A value never travels with a flow.
         </p>
         <p class="flex flex-wrap gap-1.5">
@@ -260,7 +260,7 @@ defmodule BlackboexWeb.Components.FlowEditor.TransferPlan do
         </p>
       </div>
       <p :if={@missing.ai} data-role="missing-ai">
-        An <.link navigate={"#{@base}/integrations"} class="link-primary">AI provider</.link>, for
+        An <.link navigate={"#{@base}/settings/integrations"} class="link-primary">AI provider</.link>, for
         the AI steps.
       </p>
       <p :for={step <- @missing.steps} data-role="missing-step">

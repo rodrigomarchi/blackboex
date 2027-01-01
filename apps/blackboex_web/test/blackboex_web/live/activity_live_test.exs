@@ -34,7 +34,7 @@ defmodule BlackboexWeb.ActivityLiveTest do
 
   test "the work of the other screens appears here", context do
     %{conn: conn, path: path, org: org, user: user} = context
-    {:ok, settings, _html} = live(conn, "/orgs/#{org.slug}/settings/general")
+    {:ok, settings, _html} = live(conn, "/orgs/#{org.slug}/settings")
     settings |> element("[phx-value-field=activity_days][value='90']") |> render_click()
     settings |> form("#org-settings-form") |> render_submit()
     assert Organizations.get_organization(org.id).activity_days == 90

@@ -26,9 +26,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   signatures of GitHub, Stripe, Shopify, Slack and Standard Webhooks work without any setting
 - Webhooks of flows have a limit of calls
 - A new role in a project applies at once to the pages that are open
-- The sidebar checks the role in the project of each item. Before, it used the role in the open project,
+- What a person can do with a project depends on their role in it. Before, the menu used the role in the open project,
   so a person could change things in a project they could only see, or see the names in a closed one
-- The dashboard of an organization counts and names only what is in the projects that the person can enter
+- The usage of an organization counts and names only what is in the projects that the person can enter
 - A page can only be below a page of the same project
 - API responses are always JSON and cannot be read by a browser as a page of this site
 - Names in flows and in user code no longer create atoms, which could stop the server
@@ -36,6 +36,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and `make ci` for dependencies with known vulnerabilities
 
 ### Added
+- A menu with the areas of the project in groups, or of the organization, in place of the tree. The name of the
+  project goes to another one and stays in the same area
+- Overview of a project: what waits for a decision, what failed, what runs next, and what AI cost in the month
+- Usage of a project and of an organization, with the runs of flows, the calls of APIs and the AI of each period
 - The same header in every editor. The name opens a search to go to another thing of the same kind
 - Lists of flows, APIs, playgrounds, pages and projects, with a picture of what is inside each one, its last
   runs or calls, search, filters and a menu. Pages change place by dragging or from the menu
@@ -106,8 +110,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 - What a person types before a page connects is no longer deleted, as in the login on a slow connection
-- The sidebar lists everything in a project, and not only the first 50 items, and updates when
-  something is renamed or deleted in its own screen
 - When the AI fixes the tests of an API, its changes to the code are no longer lost. A run that ends its
   budget keeps what it did
 - An API that does not compile answers with a clear error
@@ -131,15 +133,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Published APIs returned 500 on every call behind the real HTTP server; the sandbox now sends the response from the request process
 - API calls run with the sandbox memory limit, which was not applied before
 - The rate limit configured on an API key is now enforced
-- `/orgs/:org_slug` opens the organization dashboard instead of returning 404
+- `/orgs/:org_slug` opens the projects of the organization instead of returning 404
 - A user-provided regex with catastrophic backtracking no longer crashes flow payload validation
 - Markdown that fails to render in the API editor is now escaped instead of shown as raw HTML
-- Deleting a resource in the sidebar no longer leaves the current page when an org or project slug merely contains the resource slug
 - Modals are exposed to assistive technology as dialogs
 
 ### Removed
 - The addresses that repeated others: `/apis`, `/flows` and `/api/:org/:api` without the project, and
-  `/settings` for the dashboards. `{{secrets.NAME}}` in flows is now only `{{env.NAME}}`
+  `/settings/...` for the numbers, which are in `/usage`. `{{secrets.NAME}}` in flows is now only `{{env.NAME}}`
 - Admin panel at `/admin` and the Backpex dependency, with its JS/CSS bundles and `admin_changeset/3` functions
 - Unused `langchain` and `earmark` dependencies, and `salad_ui` (its helpers now live in `BlackboexWeb.ComponentHelpers`)
 - Plans, plan limits (including the hourly cap on AI generations) and the pricing section

@@ -224,9 +224,9 @@ it: only the automated tests saw that one so far.
 | 39 | 4.1 | **Run** with the chat open showed nothing | The screen stayed in the chat | f5c2afd1 |
 | 40 | 4.1 | An error lost what the code had printed, and did not say the line | The output died with the process. Found in the code, before 4.2 | f5c2afd1 |
 | 41 | 4.1 | After **Accept** nobody could go back to the code of before | We kept it, and no screen gave it back | f5c2afd1 |
-| 42 | 4.2 | The AI sent only the new lines as if they were the whole code. Our check found it, because they did not compile alone | The format did not say that the rest would be deleted | COMMIT |
-| 43 | 4.3 | The AI guessed the names in the answer of a flow, with 0 when none was there | It knew what a flow receives, and not what it answers | COMMIT |
-| 44 | 4.3 | The answer of a flow came inside of `"output"`, which nobody said | `Api.call_flow` gave what the address answers, and not what the flow answers | COMMIT |
+| 42 | 4.2 | The AI sent only the new lines as if they were the whole code. Our check found it, because they did not compile alone | The format did not say that the rest would be deleted | 9193f6a1 |
+| 43 | 4.3 | The AI guessed the names in the answer of a flow, with 0 when none was there | It knew what a flow receives, and not what it answers | 9193f6a1 |
+| 44 | 4.3 | The answer of a flow came inside of `"output"`, which nobody said | `Api.call_flow` gave what the address answers, and not what the flow answers | 9193f6a1 |
 
 ## Learned
 

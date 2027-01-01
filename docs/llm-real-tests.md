@@ -266,11 +266,11 @@ it: only the automated tests saw that one so far.
 | 55 | 5.7 | In the last turn the tools ran, and nobody read what they gave | The limit was checked only before the next question. A tool can change something | 13d2090c |
 | 56 | 5.9 | A kind reply said that a case was open, with photos that nobody sent | The prompt did not say that only what is known can be written | 13d2090c |
 | 57 | | A file that a person took out of a form stayed on the screen for a moment | LiveView keeps it until its process ends. A test that failed one time in many showed it | 13d2090c |
-| 58 | 6.1 | The chat of documents invited people to ask about the warranty, and no document has it | The suggestions and the documents were written apart. **Where do I find the number?** had the same problem | COMMIT |
-| 59 | 6.1 | A person read `[doc:4835a59b-…]` in the answer | The prompt spoke of sources also without documents, and the model used the id of a row. Now only who has documents hears of them, and every unknown mark goes away | COMMIT |
-| 60 | 6.1 | In another language, the chat did not find what is in the table | It looked for the words of the person in rows in English. Now the tool says that a filter compares letters, and the support chat reads all the table | COMMIT |
-| 61 | 6.1 | A request that changes after it was sent would be two requests for the team | The instructions did not speak of it. Now the new row says that it takes the place of the other | COMMIT |
-| 62 | 6.1 | The screen of the team assistant promised a table that it does not make | The text was the same for all the chats and forms | COMMIT |
+| 58 | 6.1 | The chat of documents invited people to ask about the warranty, and no document has it | The suggestions and the documents were written apart. **Where do I find the number?** had the same problem | 4912618f |
+| 59 | 6.1 | A person read `[doc:4835a59b-…]` in the answer | The prompt spoke of sources also without documents, and the model used the id of a row. Now only who has documents hears of them, and every unknown mark goes away | 4912618f |
+| 60 | 6.1 | In another language, the chat did not find what is in the table | It looked for the words of the person in rows in English. Now the tool says that a filter compares letters, and the support chat reads all the table | 4912618f |
+| 61 | 6.1 | A request that changes after it was sent would be two requests for the team | The instructions did not speak of it. Now the new row says that it takes the place of the other | 4912618f |
+| 62 | 6.1 | The screen of the team assistant promised a table that it does not make | The text was the same for all the chats and forms | 4912618f |
 
 ## Learned
 

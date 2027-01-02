@@ -15,6 +15,7 @@ defmodule BlackboexWeb.InterfaceLive.Index do
   import BlackboexWeb.Components.Shared.ThingList
   import BlackboexWeb.InterfaceLive.Helpers
 
+  alias Blackboex.Flows
   alias Blackboex.Interfaces
 
   @days 14
@@ -31,7 +32,11 @@ defmodule BlackboexWeb.InterfaceLive.Index do
   end
 
   @impl Phoenix.LiveView
-  def mount(_params, _session, socket), do: {:ok, assign_kind(socket)}
+  def mount(_params, _session, socket) do
+    flows? = Flows.list_for_project(socket.assigns.current_scope.project.id) != []
+
+    {:ok, socket |> assign_kind() |> assign(flows?: flows?)}
+  end
 
   @impl Phoenix.LiveView
   def render(assigns) do
@@ -98,6 +103,16 @@ defmodule BlackboexWeb.InterfaceLive.Index do
           </:footer>
         </.thing_card>
       </:card>
+      <:start>
+        <.link
+          :if={@flows?}
+          navigate={"#{@base}/new"}
+          class="inline-flex items-center gap-1.5 link-primary"
+        >
+          <.icon name="hero-arrow-path-mini" class="size-4" /> Or use a flow that you have
+          <.icon name="hero-arrow-right-mini" class="size-4" />
+        </.link>
+      </:start>
     </.thing_list>
     """
   end

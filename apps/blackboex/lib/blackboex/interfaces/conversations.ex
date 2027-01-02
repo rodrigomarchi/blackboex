@@ -70,8 +70,8 @@ defmodule Blackboex.Interfaces.Conversations do
         nil
 
       {:error, [%{field: field, message: message} | _]} ->
-        "A chat only gives the text of the person, in `message`, and their `files`. " <>
-          "In the Start step, `#{field}` #{message}."
+        "A chat only gives the text of the person, in the field message, and their files. " <>
+          "In the Start step, #{field} #{message}."
     end
   end
 

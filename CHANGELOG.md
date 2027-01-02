@@ -187,6 +187,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- An empty list of chats or of forms says how to start from a flow that you have, and a chat only offers the flows that can answer it
+- What a person wrote in a chat stays there when the chat closes before they send it
 - A form shows all the errors together, also the ones of files, JSON and items of a list, next to each field
 - What a person wrote in a form stays there when the flow fails, or when the form closes before they send it
 - An optional choice of a form can be cleared

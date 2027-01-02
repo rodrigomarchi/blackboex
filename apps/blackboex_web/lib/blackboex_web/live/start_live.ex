@@ -41,8 +41,7 @@ defmodule BlackboexWeb.StartLive do
         name: nil,
         text: "",
         search: "",
-        flows:
-          if(kind in [:forms, :chats], do: Flows.list_for_project(scope.project.id), else: [])
+        flows: flows(kind, scope.project)
       )
 
     cond do
@@ -271,7 +270,18 @@ defmodule BlackboexWeb.StartLive do
   defp data_of(_only_the_model), do: []
 
   defp from_flow(:forms), do: "The form asks for the fields of its Start step."
-  defp from_flow(:chats), do: "The Start step gets the text of the person in message."
+
+  defp from_flow(:chats),
+    do:
+      "Here are the ones that can answer: their Start step requires no field, or only the text of the person, in message."
+
+  defp flows(:forms, project), do: Flows.list_for_project(project.id)
+
+  # A chat of another flow could never be published
+  defp flows(:chats, project),
+    do: project.id |> Flows.list_for_project() |> Enum.reject(&Interfaces.chat_problem/1)
+
+  defp flows(_kind, _project), do: []
 
   defp interface_kind(:forms), do: "form"
   defp interface_kind(:chats), do: "chat"

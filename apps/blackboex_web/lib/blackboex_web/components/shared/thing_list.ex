@@ -26,6 +26,7 @@ defmodule BlackboexWeb.Components.Shared.ThingList do
   attr :list, :map, required: true
   slot :card, doc: "a `<.thing_card>`, with the thing as `:let`"
   slot :body, doc: "in place of the cards"
+  slot :start, doc: "another way to start, when the list is empty"
 
   @spec thing_list(map()) :: Phoenix.LiveView.Rendered.t()
   def thing_list(assigns) do
@@ -53,7 +54,9 @@ defmodule BlackboexWeb.Components.Shared.ThingList do
         :if={@list.empty? and @list.allowed.create}
         kind={@list.kind}
         base={@list.base}
-      />
+      >
+        {render_slot(@start)}
+      </.start_points>
       <.empty_state
         :if={@list.empty? and !@list.allowed.create}
         icon={@list.area.icon}

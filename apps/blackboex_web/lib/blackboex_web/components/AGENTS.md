@@ -1293,7 +1293,7 @@ Attrs (`*` required): `colors*`, `selected*`, `event*`, `field`, `label`.
 <div class={scope_class("violet")}><.button variant="primary">Its color</.button></div>
 ```
 
-`css_color(color)` is the same color for a page without our CSS.
+`css_color(color, look)` is the same color for a page without our CSS.
 
 #### `<.site_preview>`
 

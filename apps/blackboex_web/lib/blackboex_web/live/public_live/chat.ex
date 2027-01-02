@@ -158,7 +158,10 @@ defmodule BlackboexWeb.PublicLive.Chat do
         |> wait()
 
       {:error, :closed} ->
-        assign(socket, state: :closed)
+        assign(socket,
+          error:
+            "This chat just closed, and your message was not sent. What you wrote is still here: copy it."
+        )
 
       {:error, reason} when reason in [:busy, :empty] ->
         socket

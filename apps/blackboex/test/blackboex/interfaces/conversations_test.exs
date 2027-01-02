@@ -304,7 +304,7 @@ defmodule Blackboex.Interfaces.ConversationsTest do
       fields = [Builder.field("message", "string", true), Builder.field("email", "string", true)]
       chat = chat_fixture(%{payload_schema: fields, published: false})
       assert {:error, reason} = Interfaces.publish(chat)
-      assert reason =~ "`email` is required"
+      assert reason =~ "email is required"
       refute Repo.reload!(chat).published
       refute Repo.reload!(chat.flow).status == "active"
 

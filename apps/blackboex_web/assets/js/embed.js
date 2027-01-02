@@ -83,7 +83,7 @@
       border: "0",
       borderRadius: "50%",
       background: page.color,
-      color: "#17171c",
+      color: page.look === "light" ? "#fff" : "#17171c",
       cursor: "pointer",
       boxShadow: "0 6px 20px rgba(0, 0, 0, 0.3)",
     });

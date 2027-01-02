@@ -45,6 +45,35 @@ defmodule BlackboexWeb.InterfaceChatLiveTest do
     refute_has(view, "[data-role=missing-ai]")
   end
 
+  test "starts from a flow that can answer a message", ctx do
+    {:ok, view, _html} = live(ctx.conn, ctx.path)
+    refute render(view) =~ "use a flow that you have"
+
+    flow = flow_fixture(Map.put(ctx.place, :name, "Answers anything"))
+    asks = flow_fixture(Map.put(ctx.place, :name, "Asks for a name"))
+
+    start = %{"payload_schema" => [%{"name" => "name", "type" => "string", "required" => true}]}
+    set_definition!(asks, linear_definition([], start: start))
+
+    {:ok, view, _html} = live(ctx.conn, ctx.path)
+
+    {:ok, view, html} =
+      view
+      |> element("a", "use a flow that you have")
+      |> render_click()
+      |> follow_redirect(ctx.conn)
+
+    assert html =~ "Answers anything"
+    refute html =~ "Asks for a name"
+    assert render_hook(view, "pick_flow", %{id: asks.id}) =~ "Flow not found."
+
+    assert {:error, {:live_redirect, %{to: to}}} =
+             view |> element("#start-flow button[phx-value-id='#{flow.id}']") |> render_click()
+
+    [chat] = Interfaces.list(ctx.project.id, "chat")
+    assert to == ctx.path <> "/#{chat.id}"
+  end
+
   test "the list shows how much each one is used", ctx do
     chat = new_chat(ctx, %{title: "Help desk"})
     form_fixture(Map.put(ctx.place, :title, "A form"))

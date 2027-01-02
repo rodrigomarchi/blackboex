@@ -3,7 +3,7 @@
 The script to try, as a person, everything around the AI: flows, forms, chats, webhooks, calls to the outside, schedules
 and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md).
 
-**Status: started on 2027-01-02. Fronts 1 to 5 are done, front 6 is next.**
+**Status: started on 2027-01-02. Fronts 1 to 6 are done, front 7 is next.**
 
 ## Rules
 
@@ -52,9 +52,9 @@ and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md
 
 ## 6. Chats
 
-- [ ] 6.1 A chat with a flow that has no AI
-- [ ] 6.2 A flow that fails, one that is slow, and two messages at the same time
-- [ ] 6.3 Inside another site, as a button. On a small screen
+- [x] 6.1 A chat with a flow that has no AI
+- [x] 6.2 A flow that fails, one that is slow, and two messages at the same time
+- [x] 6.3 Inside another site, as a button. On a small screen
 
 ## 7. People and time
 
@@ -135,6 +135,10 @@ and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md
 | 60 | 5.4 | A site that is not in the list showed nothing, and nobody knew why | The script hid every error | fa24b548 |
 | 61 | 5.4 | A dark form in a light site | There was only one look | fa24b548 |
 | 62 | 5.4 | On an iPhone, the page would zoom in on each field (found in the code, not on a device) | Safari does it when the text is smaller than 16 pixels | fa24b548 |
+| 63 | 6.1 | Without a chat or a form, the list did not say how to make one from a flow that we have | Only the button New showed it, and an empty list has no button | COMMIT |
+| 64 | 6.1 | A chat could start from a flow that can never answer one, and we only knew at Publish | All the flows were offered | COMMIT |
+| 65 | 6.2 | When the chat closed, the message that a person was writing was lost | The sentence "It is closed" took the place of the field | COMMIT |
+| 66 | 6.3 | The button in another site had the color of the dark look | The colors for other sites are a copy, and it had only one look | COMMIT |
 
 ## Learned
 

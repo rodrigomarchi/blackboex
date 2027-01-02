@@ -27,7 +27,7 @@ defmodule BlackboexWeb.EmbedControllerTest do
                "kind" => "chat",
                "title" => "Help desk",
                "path" => "/embed/c/#{chat.token}",
-               "color" => "hsl(347 77% 55%)",
+               "color" => "hsl(347 77% 42%)",
                "look" => "light"
              }
 
@@ -91,8 +91,10 @@ defmodule BlackboexWeb.EmbedControllerTest do
   test "the colors are the ones of the design" do
     css = File.read!(Path.expand("../../../assets/css/app.css", __DIR__))
 
-    for color <- Interface.colors() do
-      "hsl(" <> value = ColorSwatches.css_color(color)
+    [dark, light] = String.split(css, ".look-light {")
+
+    for {look, css} <- [{"dark", dark}, {"light", light}], color <- Interface.colors() do
+      "hsl(" <> value = ColorSwatches.css_color(color, look)
       assert css =~ "--accent-#{color}: #{String.trim_trailing(value, ")")};"
     end
   end

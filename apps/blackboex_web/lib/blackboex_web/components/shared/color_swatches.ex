@@ -25,18 +25,29 @@ defmodule BlackboexWeb.Components.Shared.ColorSwatches do
 
   # The same as in app.css, for a page that does not have it
   @css %{
-    "blue" => "217 91% 65%",
-    "violet" => "258 90% 72%",
-    "emerald" => "160 84% 45%",
-    "teal" => "172 66% 55%",
-    "amber" => "38 92% 55%",
-    "orange" => "25 95% 58%",
-    "rose" => "347 77% 55%"
+    "dark" => %{
+      "blue" => "217 91% 65%",
+      "violet" => "258 90% 72%",
+      "emerald" => "160 84% 45%",
+      "teal" => "172 66% 55%",
+      "amber" => "38 92% 55%",
+      "orange" => "25 95% 58%",
+      "rose" => "347 77% 55%"
+    },
+    "light" => %{
+      "blue" => "217 85% 45%",
+      "violet" => "258 65% 52%",
+      "emerald" => "160 84% 26%",
+      "teal" => "174 80% 25%",
+      "amber" => "32 95% 33%",
+      "orange" => "21 90% 38%",
+      "rose" => "347 77% 42%"
+    }
   }
 
-  @doc "The color in CSS, for another site."
-  @spec css_color(String.t()) :: String.t()
-  def css_color(color), do: "hsl(#{@css[color] || @css["blue"]})"
+  @doc "The color in CSS, for another site, with the look of the page."
+  @spec css_color(String.t(), String.t()) :: String.t()
+  def css_color(color, look), do: "hsl(#{@css[look][color]})"
 
   attr :colors, :list, required: true
   attr :selected, :string, required: true

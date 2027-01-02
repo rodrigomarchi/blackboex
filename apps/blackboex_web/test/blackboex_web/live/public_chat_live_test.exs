@@ -108,15 +108,17 @@ defmodule BlackboexWeb.PublicChatLiveTest do
     write(view, "Hello")
     answer(view)
     {:ok, _chat} = Interfaces.unpublish(chat)
+    # Who was writing can copy the text
     html = write(view, "More")
-    assert html =~ "This chat is closed"
+    assert html =~ "This chat just closed"
     assert html =~ "You said: Hello"
-    refute_has(view, "#public-chat-composer")
-    render_hook(view, "send", %{message: "More"})
+    assert_has(view, "#public-chat-composer")
     render_hook(view, "retry", %{})
     assert length(Interfaces.list_answers(chat)) == 1
 
-    assert conn |> open(chat) |> render() =~ "This chat is closed"
+    view = open(conn, chat)
+    assert render(view) =~ "This chat is closed"
+    refute_has(view, "#public-chat-composer")
     {:ok, _view, html} = live(conn, ~p"/c/nothing")
     assert html =~ "There is nothing here"
     # The address of a form is not one of a chat

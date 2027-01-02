@@ -114,16 +114,16 @@ and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md
 | 39 | 3.4 | Opening Automation left an old run on the canvas | Only Run closed it | edd556d8 |
 | 40 | 3.4 | The icons of the steps were not the same in the list and on the canvas, and a name could write HTML on the canvas | Two catalogs of icons, and a name without escape | edd556d8 |
 | 41 | 3.5 | Four questions, such as the one of a new secret, were dialogs of the browser | Older than our own dialog | edd556d8 |
-| 42 | 4.1 | A CSV with the names that the screen shows was refused, the same error came once per row, and its number was not the line of the spreadsheet | The names were only the ones of the code | COMMIT |
-| 43 | 4.1 | Export gave all the rows, and not the ones of the search | It did not read the address of the screen | COMMIT |
-| 44 | 4.1 | A new column and a new row did not get the focus, and 195 was shown as 195.0 | Nobody typed a whole table by hand | COMMIT |
-| 45 | 4.2 | A new step did not open its panel, a closed panel did not open again, and panels stayed one over the other | The canvas and the server each had their own idea of what is selected | COMMIT |
-| 46 | 4.2 | **After the first step, nothing could use what started the flow** without a step of code | `input` is only the result of the step before | COMMIT |
-| 47 | 4.2 | Errors said "filter" and the screen says "condition". The icon of an error was red on red | Name of the definition, and a color for another background | COMMIT |
-| 48 | 4.3 | **A row whose file was deleted could not change any more** | Each save checked all the files again, also the ones that did not change | COMMIT |
-| 49 | 4.3 | An address or a file that is not there was "Not Found" on an empty page | The default of the framework | COMMIT |
-| 50 | 4.2 | The canvas stayed moved after a panel closed, and the first step went behind the bar | We moved it to show the step, and never moved it back | COMMIT |
-| 51 | - | **Searching documents by meaning did not work with any provider** | The time limit and the retries of every call are options that ReqLLM does not accept for embeddings. The unit test removed them to pass | COMMIT |
+| 42 | 4.1 | A CSV with the names that the screen shows was refused, the same error came once per row, and its number was not the line of the spreadsheet | The names were only the ones of the code | b403fc22 |
+| 43 | 4.1 | Export gave all the rows, and not the ones of the search | It did not read the address of the screen | b403fc22 |
+| 44 | 4.1 | A new column and a new row did not get the focus, and 195 was shown as 195.0 | Nobody typed a whole table by hand | b403fc22 |
+| 45 | 4.2 | A new step did not open its panel, a closed panel did not open again, and panels stayed one over the other | The canvas and the server each had their own idea of what is selected | b403fc22 |
+| 46 | 4.2 | **After the first step, nothing could use what started the flow** without a step of code | `input` is only the result of the step before | b403fc22 |
+| 47 | 4.2 | Errors said "filter" and the screen says "condition". The icon of an error was red on red | Name of the definition, and a color for another background | b403fc22 |
+| 48 | 4.3 | **A row whose file was deleted could not change any more** | Each save checked all the files again, also the ones that did not change | b403fc22 |
+| 49 | 4.3 | An address or a file that is not there was "Not Found" on an empty page | The default of the framework | b403fc22 |
+| 50 | 4.2 | The canvas stayed moved after a panel closed, and the first step went behind the bar | We moved it to show the step, and never moved it back | b403fc22 |
+| 51 | - | **Searching documents by meaning did not work with any provider** | The time limit and the retries of every call are options that ReqLLM does not accept for embeddings. The unit test removed them to pass | b403fc22 |
 
 ## Learned
 

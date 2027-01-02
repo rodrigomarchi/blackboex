@@ -160,12 +160,29 @@ defmodule Blackboex.FlowExecutions.FlowExecutionQueries do
       where: is_nil(p.id) or p.status != "running"
   end
 
-  @doc "Executions that the sub-flow nodes of an execution started."
+  @doc "Executions that the nodes of an execution started."
+  @spec children(Ecto.UUID.t()) :: Ecto.Query.t()
+  def children(id), do: from(e in FlowExecution, where: e.parent_execution_id == ^id)
+
+  @doc "The ones with these statuses."
   @spec children(Ecto.UUID.t(), [String.t()]) :: Ecto.Query.t()
   def children(id, statuses) do
-    from e in FlowExecution,
-      where: e.parent_execution_id == ^id and e.status in ^statuses,
-      order_by: e.inserted_at
+    from e in children(id), where: e.status in ^statuses, order_by: e.inserted_at
+  end
+
+  @doc "Which executions and flows those are, without their data."
+  @spec summaries(Ecto.Queryable.t()) :: Ecto.Query.t()
+  def summaries(query) do
+    from e in query,
+      join: f in assoc(e, :flow),
+      order_by: e.inserted_at,
+      select: %{
+        id: e.id,
+        node_id: e.parent_node_id,
+        status: e.status,
+        flow_id: f.id,
+        flow_name: f.name
+      }
   end
 
   @doc "Nodes that wait, chosen by the event they wait for or by their id."

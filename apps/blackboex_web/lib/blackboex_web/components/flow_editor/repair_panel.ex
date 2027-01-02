@@ -77,7 +77,7 @@ defmodule BlackboexWeb.Components.FlowEditor.RepairPanel do
       title="This execution failed"
       data-testid="flow-execution-error"
     >
-      <p class="text-foreground">{@execution.error}</p>
+      <p class="whitespace-pre-line break-words text-foreground">{@execution.error}</p>
       <:actions>
         <.button
           :if={@repair? and !@configure_url}

@@ -187,6 +187,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- A click in Run or Activate right after a change in a step used the flow without that change
+- An active flow could be saved with code that cannot run, and it stopped working for everybody
+- The steps Sub-Flow, For Each, Condition and Debug say what went wrong in words, with the item, the field or the flow that failed
+- The history goes from a run to the run of the flow inside it, and back
+- A person who waits for the answer of a form still gets it after they load the page again
+- The lists of flows that send the link of an approval, run after a failure or become a chat only have the ones that can do it
+- Times of more than a minute in the history are in minutes, and dates in results are in the time of the person
 - An empty list of chats or of forms says how to start from a flow that you have, and a chat only offers the flows that can answer it
 - What a person wrote in a chat stays there when the chat closes before they send it
 - A form shows all the errors together, also the ones of files, JSON and items of a list, next to each field

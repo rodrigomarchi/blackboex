@@ -23,7 +23,7 @@ defmodule Blackboex.FlowExecutor.ChildFlow do
   @spec run(Flow.t(), term(), Node.context(), String.t(), pos_integer()) ::
           {:ok, term()} | {:error, String.t()} | {:wait, map()}
   def run(_flow, _payload, %{depth: depth}, _key, _timeout_ms) when depth >= @max_depth,
-    do: {:error, "sub-flow depth limit exceeded (max #{@max_depth})"}
+    do: {:error, "There are more than #{@max_depth} flows inside one another"}
 
   def run(%Flow{} = flow, payload, context, key, timeout_ms) do
     child = FlowExecutions.child(flow, payload, context.execution_id, key)

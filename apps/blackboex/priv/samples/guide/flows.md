@@ -41,7 +41,7 @@ A step can have many steps after it, and they run at the same time. It can also 
 
 **Automation** has the form, the chat and the schedules of the flow in one place.
 
-A new flow is a draft. Choose **Activate** to let the clock, webhooks and people start it, and **Pause**, in the menu **More**, to stop them.
+A new flow is a draft. Choose **Activate** to let the clock, webhooks and people start it, and **Pause**, in the menu **More**, to stop them. What you save in an active flow works at once, so it is only saved when it can run.
 
 ## What you can count on
 

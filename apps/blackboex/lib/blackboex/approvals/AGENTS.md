@@ -23,6 +23,8 @@ person first. The second one also has a `node_step_id`.
 | `get(project_id, id)` | `Approval.t() \| nil` | With its flow and who decided |
 | `get_by_token(token)` | `Approval.t() \| nil` | The one of a page, with its organization |
 | `page_url(approval)` | `String.t() \| nil` | The address of its page |
+| `link_input(approval)` | map | What the flow that sends the link receives |
+| `can_send_link?(flow)` | boolean | If its Start step works with that. The editor only offers these ones |
 | `status(approval)` | `String.t()` | The status now: `expired` as soon as the time ends |
 | `decided_by(approval)` | `String.t() \| nil` | An email, or the name that a visitor wrote |
 | `change_visitor(approval, attrs)` | `Changeset.t()` | The form of the page |

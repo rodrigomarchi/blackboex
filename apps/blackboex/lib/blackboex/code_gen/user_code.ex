@@ -61,6 +61,12 @@ defmodule Blackboex.CodeGen.UserCode do
     end
   end
 
+  # The first pass has the names as text, and the parser shows a text as a binary
+  defp message({meta, "syntax error before: ", token}) do
+    near = token |> text() |> String.replace(~r/^<<"(.*)">>$/, "\\1")
+    "syntax error near “#{near}”#{line(meta[:line])}"
+  end
+
   # The parser returns some messages as `{before, after}` instead of a string
   defp message({meta, message, token}), do: "#{text(message)}#{text(token)}#{line(meta[:line])}"
 

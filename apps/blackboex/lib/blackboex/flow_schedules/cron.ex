@@ -17,7 +17,7 @@ defmodule Blackboex.FlowSchedules.Cron do
     case Expression.parse(cron) do
       {:ok, %{reboot?: true}} -> {:error, "is not a time"}
       {:ok, expression} -> {:ok, expression}
-      {:error, _exception} -> {:error, "is not a cron expression"}
+      {:error, _exception} -> {:error, "is not a cron expression, or that day never comes"}
     end
   end
 

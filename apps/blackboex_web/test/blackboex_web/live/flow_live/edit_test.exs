@@ -656,6 +656,51 @@ defmodule BlackboexWeb.FlowLive.EditTest do
       assert html =~ "use letters, numbers and _"
     end
 
+    test "a change of a step counts at once: a click in Activate right after it saves first",
+         ctx do
+      flow = flow_from_template_fixture(%{user: ctx.user})
+      {:ok, view, _html} = live(ctx.conn, flow_editor(flow))
+
+      render_hook(view, "node_selected", %{
+        "id" => "9",
+        "type" => "elixir_code",
+        "data" => %{"code" => "1"}
+      })
+
+      # The canvas did not say yet that it has something to save
+      render_hook(view, "update_node_data", %{"field" => "code", "value" => "2"})
+      view |> element("[data-testid=flow-action-activate]") |> render_click()
+
+      assert_push_event(view, "export_definition", %{})
+      assert Blackboex.Repo.reload(flow).status == "draft"
+    end
+
+    test "an active flow is not saved with code that cannot run", %{conn: conn, user: user} do
+      flow = flow_from_template_fixture(%{user: user})
+      {:ok, flow} = Blackboex.Flows.activate_flow(flow)
+      {:ok, view, _html} = live(conn, flow_editor(flow))
+
+      step = {"elixir_code", %{"name" => "Total", "code" => "Not enough stock"}}
+      html = render_hook(view, "save_definition", %{"definition" => linear_definition([step])})
+
+      assert html =~
+               "This flow is active, so what you save must work: in the step Total: the code"
+
+      assert html =~ "near “enough”"
+      assert Blackboex.Repo.reload(flow).definition == flow.definition
+    end
+
+    test "calls each field as the panel does", %{conn: conn, user: user} do
+      flow = flow_from_template_fixture(%{user: user})
+      {:ok, view, _html} = live(conn, flow_editor(flow))
+
+      step = {"approval", %{"name" => "Decide", "expires_in_hours" => 0.5}}
+      html = render_hook(view, "save_definition", %{"definition" => linear_definition([step])})
+
+      assert html =~
+               "in the step Decide: Expires After (hours) must be a whole number above zero"
+    end
+
     test "rejects invalid definition on save", %{conn: conn, user: user} do
       [org | _] = Blackboex.Organizations.list_user_organizations(user)
 

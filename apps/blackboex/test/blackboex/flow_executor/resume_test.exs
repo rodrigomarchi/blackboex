@@ -286,14 +286,14 @@ defmodule Blackboex.FlowExecutor.ResumeTest do
     test "fails its parent when it fails later", %{flow: flow, child: child} do
       set_steps!(child, [wait("go"), code(~s|raise "child"|)])
       %{execution_id: id} = start(flow, [sub_flow(child)])
-      assert {:error, %{error: "child"}} = FlowExecutor.resume(id, "go", %{})
+      assert {:error, %{error: "The flow “" <> _}} = FlowExecutor.resume(id, "go", %{})
     end
 
     test "that takes too long is cancelled", %{flow: flow, child: child} do
       set_steps!(child, [code(":timer.sleep(3000)")])
       flow = set_steps!(flow, [{"sub_flow", %{"flow_id" => child.id, "timeout_ms" => 200}}])
 
-      assert {:error, %{error: "execution timed out" <> _, execution_id: id}} =
+      assert {:error, %{error: "The flow “" <> _, execution_id: id}} =
                FlowExecutor.execute_sync(flow, %{})
 
       assert child_of(id).status == "failed"
@@ -302,7 +302,7 @@ defmodule Blackboex.FlowExecutor.ResumeTest do
     test "that calls itself stops at the depth limit", %{flow: flow} do
       flow = set_steps!(flow, [sub_flow(flow)])
       assert {:error, %{error: error}} = FlowExecutor.execute_sync(flow, %{})
-      assert error =~ "depth limit"
+      assert error =~ "more than 5 flows inside one another"
     end
   end
 

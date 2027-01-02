@@ -131,7 +131,7 @@ defmodule Blackboex.FlowExecutor.Nodes.SubFlowTest do
       ]
 
       assert {:error, reason} = SubFlow.run(args, context, opts)
-      assert reason =~ "input_mapping evaluation failed"
+      assert reason =~ "The value of “"
     end
   end
 
@@ -140,7 +140,7 @@ defmodule Blackboex.FlowExecutor.Nodes.SubFlowTest do
       args = %{input: "data", state: %{}}
       opts = [flow_id: Ecto.UUID.generate(), timeout_ms: 5_000]
       assert {:error, reason} = SubFlow.run(args, context, opts)
-      assert reason =~ "sub-flow not found"
+      assert reason =~ "does not exist"
     end
 
     test "returns error when the flow is in another project", %{sub_flow: sub_flow} do
@@ -149,7 +149,7 @@ defmodule Blackboex.FlowExecutor.Nodes.SubFlowTest do
       context = %{project_id: project_fixture().id}
 
       assert {:error, reason} = SubFlow.run(args, context, opts)
-      assert reason =~ "sub-flow not found"
+      assert reason =~ "does not exist"
     end
   end
 
@@ -161,7 +161,7 @@ defmodule Blackboex.FlowExecutor.Nodes.SubFlowTest do
       args = %{input: "data", state: %{}}
       opts = [flow_id: sub_flow.id, timeout_ms: 5_000]
       assert {:error, reason} = SubFlow.run(args, %{context | depth: 5}, opts)
-      assert reason =~ "depth limit exceeded"
+      assert reason =~ "more than 5 flows inside one another"
     end
   end
 
@@ -181,7 +181,7 @@ defmodule Blackboex.FlowExecutor.Nodes.SubFlowTest do
       context = %{context | project_id: slow_flow.project_id}
 
       assert {:error, reason} = SubFlow.run(args, context, opts)
-      assert reason =~ "timed out"
+      assert reason =~ "Stopped after"
     end
   end
 end

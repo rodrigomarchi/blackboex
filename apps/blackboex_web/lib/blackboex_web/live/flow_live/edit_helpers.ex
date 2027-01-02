@@ -515,23 +515,87 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
   def step_name(%{"type" => type} = node),
     do: node["data"]["name"] || node_type_map()[type][:label] || type
 
+  # The fields of a step, as the panel calls them
+  @labels %{
+    "accumulator" => "Variable for the Results",
+    "auth_type" => "Authentication",
+    "batch_size" => "At the Same Time",
+    "code" => "the code",
+    "body_code" => "the code for each item",
+    "duration_ms" => "How Long",
+    "event_type" => "Event",
+    "expected_status" => "Status of a Success",
+    "expires_in_hours" => "Expires After (hours)",
+    "expression" => "the expression",
+    "instructions" => "Instructions",
+    "item_variable" => "Name of Each Item",
+    "limit" => "At Most",
+    "log_level" => "Level in the Log",
+    "max_retries" => "Tries Again, at Most",
+    "max_turns" => "Maximum Turns",
+    "message" => "the message",
+    "method" => "Method",
+    "skip_condition" => "Skip When",
+    "source_expression" => "the list",
+    "state_key" => "Variable for the Result",
+    "timeout_ms" => "Time Limit",
+    "undo_code" => "the code that undoes it",
+    "url" => "URL"
+  }
+
   @doc "Why a flow cannot be saved, with the names of the steps instead of their ids."
   @spec not_saved_text(String.t(), map()) :: String.t()
-  def not_saved_text(reason, definition) do
+  def not_saved_text(reason, definition),
+    do: "The flow is not saved yet: #{explain(reason, definition)}."
+
+  @doc "Why the domain refused a definition, such as one that an active flow cannot run."
+  @spec refused_text(Ecto.Changeset.t(), map()) :: String.t()
+  def refused_text(%Ecto.Changeset{errors: errors}, definition) do
+    case errors[:definition] do
+      {reason, [validation: :active]} ->
+        "This flow is active, so what you save must work: #{explain(reason, definition)}. " <>
+          "Correct it, or pause the flow first, in the menu More."
+
+      {reason, _options} ->
+        not_saved_text(reason, definition)
+
+      nil ->
+        "Could not save flow."
+    end
+  end
+
+  @doc "Why a flow cannot be active."
+  @spec cannot_activate_text(String.t(), map()) :: String.t()
+  def cannot_activate_text(reason, definition),
+    do: "Cannot activate: #{explain(reason, definition)}."
+
+  # The checks name a step as `node n2: field` or `n2.field: reason`
+  defp explain(reason, definition) do
     nodes =
       for %{"id" => id, "type" => _} = node <- List.wrap(definition["nodes"]), do: {id, node}
 
     names = Map.new(nodes, fn {id, node} -> {id, step_name(node)} end)
 
-    reason =
-      Regex.replace(~r/node (n\d+)/, reason, fn text, id ->
-        if names[id], do: "in the step #{names[id]}", else: text
-      end)
-
+    reason
+    |> String.replace(~r/\b(n\d+)\.(\w+)(?:\.(\w+))?: /, &field_of_step(&1, names))
     # The names of the parts of a definition say nothing to a person
-    reason = Regex.replace(~r/invalid \w+ — /, reason, "")
+    |> String.replace(~r/invalid \w+ — /, "")
+    |> replace(~r/node (n\d+)/, fn text, id ->
+      if names[id], do: "in the step #{names[id]}", else: text
+    end)
+    |> replace(~r/\b(n\d+)\b/, fn text, id -> names[id] || text end)
+    |> replace(~r/(: )(\w+)/, fn text, before, field ->
+      if label = @labels[field], do: "#{before}#{label}", else: text
+    end)
+  end
 
-    "The flow is not saved yet: #{reason}."
+  defp replace(text, pattern, fun), do: Regex.replace(pattern, text, fun)
+
+  defp field_of_step(text, names) do
+    case Regex.run(~r/(n\d+)\.(\w+)(?:\.(\w+))?: /, text, capture: :all_but_first) do
+      [id, "input_mapping", field] -> "in the step #{names[id] || id}: the value of #{field}: "
+      [id, field | _rest] -> "in the step #{names[id] || id}: #{field}: "
+    end
   end
 
   @doc "The steps before a step, and how many of them can arrive."

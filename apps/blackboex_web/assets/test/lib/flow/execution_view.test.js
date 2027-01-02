@@ -17,6 +17,7 @@ describe("execution_view", () => {
     expect(formatExecutionDuration(null)).toBe("");
     expect(formatExecutionDuration(900)).toBe("900ms");
     expect(formatExecutionDuration(1250)).toBe("1.3s");
+    expect(formatExecutionDuration(900_600)).toBe("15m 0s");
   });
 
   it("encodes JSON output in data node HTML", () => {

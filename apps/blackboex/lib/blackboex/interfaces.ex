@@ -228,14 +228,17 @@ defmodule Blackboex.Interfaces do
     end)
   end
 
-  @doc "How the flow that this page started is now."
-  @spec result(Interface.t(), Ecto.UUID.t()) :: Result.t()
+  @doc "How the flow that this page started is now, or `nil` when the page did not start it."
+  @spec result(Interface.t(), String.t()) :: Result.t() | nil
   def result(interface, execution_id) do
-    interface.id
-    |> InterfaceQueries.executions()
-    |> InterfaceQueries.by_id(execution_id)
-    |> Repo.one!()
-    |> Result.of()
+    with {:ok, id} <- Ecto.UUID.cast(execution_id),
+         executions = InterfaceQueries.executions(interface.id),
+         %FlowExecution{} = execution <-
+           executions |> InterfaceQueries.by_id(id) |> Repo.one() do
+      Result.of(execution)
+    else
+      _not_here -> nil
+    end
   end
 
   @doc "The text to read in what a flow gave, or `nil` when it is data."

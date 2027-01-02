@@ -20,7 +20,7 @@ All use `use BlackboexWeb, :html`. Events bubble to the parent `FlowLive.Edit` L
 | `automation_drawer.ex` | `automation_drawer/1` | The form, the chat, the schedules, and the address and secret of the flow, and the flow that runs when it fails | ~140 |
 | `run_drawer.ex` | `run_drawer/1` | Runs a flow by hand, with `input_fields` in a form | ~75 |
 | `input_fields.ex` | `input_fields/1` | The input of a flow as fields, or as JSON when the Start step has none. Also in quality and schedules, with `BlackboexWeb.FlowInput` | ~75 |
-| `executions_drawer.ex` | `executions_drawer/1` | Drawer for execution history (filter by status, pages), selected execution details, its steps, and execution errors. One that waits for a webhook shows the event, until when, and the address that continues it. Needs `flow` | ~250 |
+| `executions_drawer.ex` | `executions_drawer/1` | Drawer for execution history (filter by status, pages), selected execution details, its steps, and execution errors. One that waits for a webhook shows the event, until when, and the address that continues it. `related` links it to the run of the flow around it and of the flows inside its steps. Needs `flow` | ~250 |
 | `quality.ex` | `quality_score/1`, `quality_status/1`, `quality_change/1`, `check_icons/1`, `check_list/1`, `add_check/1`, `check_fields/1` | How good the answers are: the score and the runs before, how each case went, and the fields to write a check | ~320 |
 | `repair_panel.ex` | `repair_panel/1` | In an execution: what failed, "Fix with AI", "Make a test" (`quality_path`), and the plan of a new run. Nothing for a test | ~125 |
 | `step_test_drawer.ex` | `step_test_drawer/1` | Tests the selected step with the data of a past execution | ~200 |
@@ -45,6 +45,7 @@ another branch when the new step has no exit (`createNextNode` in `assets/js/lib
 - **Hooks** — `phx-hook="CodeEditor"` and `phx-hook="DrawflowEditor"` bind to the LiveView process, not the component module. They work correctly in function components.
 - **Drawers** — build them with `<.drawer>` (`shared/drawer.ex`), which has the header and the buttons.
 - **Times** — `prop_duration/1` asks for an amount and a unit, and sends `update_node_duration`. The definition keeps milliseconds, and the person never reads them.
-- **Names of steps** — `EditHelpers.step_name/1`, never the id. The errors of a save pass through `EditHelpers.not_saved_text/2`.
+- **Names of steps** — `EditHelpers.step_name/1`, never the id. The errors of a save pass through `EditHelpers.refused_text/2`, and the ones of Activate through `cannot_activate_text/2`.
+- **A change of a step** — through `change_data/2` of the editor, which marks the flow as not saved at once. The canvas says it later, and a click in Run or Activate would arrive before.
 - **E2E selectors** — editor shells, action buttons, drawers, palette items, property fields, execution rows, and generated canvas nodes expose stable `data-testid` attributes for Playwright. Preserve these selectors when changing markup.
 - **Property selects** — `prop_select/1` wraps the select in a small `phx-change` form with a real `name`; do not replace it with a bare select event, because conditional fields such as HTTP bearer token depend on the LiveView state update.

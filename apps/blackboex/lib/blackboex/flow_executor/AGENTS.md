@@ -33,7 +33,8 @@ FlowExecutor (facade)
 |----------|---------|
 | `execute_sync(flow, input)` | Creates an execution and runs it |
 | `execute_async(flow, input, origin)` | Creates an execution and leaves it to `FlowExecutionWorker`. `origin` says what started it: `:schedule_id` or `:failed_execution_id` |
-| `accepts?(flow, input)` | If an input has what the Start step asks for |
+| `accepts?(flow, input, unknown \\ [])` | If an input has what the Start step asks for, except inside the `unknown` fields |
+| `accepts_failure?(flow)` | If a flow can run when another one fails. The editor only offers these ones |
 | `execute(execution_id)` | Runs what is missing of an execution. The only way anything runs |
 | `resume(execution_id, event_type, payload)` | Answers the node that waits, also in a sub-flow, and continues |
 | `run_again(execution, from \\ nil)` | Creates an execution that continues one that ended, from a node or from the failure |

@@ -19,6 +19,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   alias Blackboex.AgentConversations
   alias Blackboex.Apis
+  alias Blackboex.Approvals
   alias Blackboex.ArtifactProposals
   alias Blackboex.FlowAgent
   alias Blackboex.FlowExecutions
@@ -80,7 +81,15 @@ defmodule BlackboexWeb.FlowLive.Edit do
           flow.project_id
           |> Flows.list_for_project()
           |> Enum.filter(&(&1.id != flow.id && &1.status in ~w(draft active)))
-          |> Enum.map(&%{id: &1.id, name: &1.name, description: &1.description})
+          |> Enum.map(
+            &%{
+              id: &1.id,
+              name: &1.name,
+              description: &1.description,
+              sends_link: Approvals.can_send_link?(&1),
+              takes_failure: FlowExecutor.accepts_failure?(&1)
+            }
+          )
 
         chat_messages = AgentChat.messages(:flow, flow.id, @chat_message_cap)
 
@@ -118,6 +127,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
            history: nil,
            selected_execution: nil,
            shown_execution: nil,
+           related_executions: nil,
            execution_definition: nil,
            execution_version: nil,
            expanded_exec_node: nil,
@@ -170,6 +180,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
            |> assign(
              selected_execution: execution,
              shown_execution: FlowExecutions.hide_secrets(execution),
+             related_executions: FlowExecutions.related(execution),
              execution_definition: definition,
              execution_version: Flows.version_number(socket.assigns.flow, definition),
              expanded_exec_node: nil,
@@ -377,6 +388,11 @@ defmodule BlackboexWeb.FlowLive.Edit do
              |> AgentChat.decided(:accepted)
              |> put_flash(:info, applied(tests))}
 
+          {:error, %Ecto.Changeset{} = changeset} ->
+            definition = socket.assigns.pending_proposal[:definition] || %{}
+            text = EditHelpers.refused_text(changeset, definition)
+            {:noreply, put_flash(socket, :error, text)}
+
           {:error, _reason} ->
             {:noreply, put_flash(socket, :error, "Could not apply proposal.")}
         end
@@ -540,13 +556,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   def handle_event("update_node_data", params, socket) do
     with {field, value} <- extract_node_data_update(params),
          %{selected_node: node} when not is_nil(node) <- socket.assigns do
-      updated_data = EditHelpers.apply_field_update(node.data, field, value)
-      updated_node = %{node | data: updated_data}
-
-      {:noreply,
-       socket
-       |> assign(selected_node: updated_node)
-       |> push_event("set_node_data", %{id: node.id, data: updated_data})}
+      change_data(socket, EditHelpers.apply_field_update(node.data, field, value))
     else
       _ -> {:noreply, socket}
     end
@@ -599,13 +609,9 @@ defmodule BlackboexWeb.FlowLive.Edit do
             Map.put_new(acc, field["name"], "")
           end)
 
-        updated_data = Map.put(updated_data, "input_mapping", input_mapping)
-        updated_node = %{node | data: updated_data}
-
-        {:noreply,
-         socket
-         |> assign(selected_node: updated_node, sub_flow_schema: schema)
-         |> push_event("set_node_data", %{id: node.id, data: updated_data})}
+        socket
+        |> assign(sub_flow_schema: schema)
+        |> change_data(Map.put(updated_data, "input_mapping", input_mapping))
     end
   end
 
@@ -752,13 +758,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
             state_var
           )
 
-        updated_data = Map.put(node.data, "response_mapping", mapping)
-        updated_node = %{node | data: updated_data}
-
-        {:noreply,
-         socket
-         |> assign(selected_node: updated_node)
-         |> push_event("set_node_data", %{id: node.id, data: updated_data})}
+        change_data(socket, Map.put(node.data, "response_mapping", mapping))
     end
   end
 
@@ -836,7 +836,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
            put_flash(
              socket,
              :error,
-             "Cannot activate: #{reason}"
+             EditHelpers.cannot_activate_text(reason, flow.definition || %{})
            )}
 
         {:error, _changeset} ->
@@ -978,11 +978,11 @@ defmodule BlackboexWeb.FlowLive.Edit do
           |> push_event("definition_saved", %{})
           |> continue_after_save()
 
-        {:error, _changeset} ->
+        {:error, changeset} ->
           {:noreply,
            socket
            |> not_saved()
-           |> put_flash(:error, "Could not save flow.")}
+           |> put_flash(:error, EditHelpers.refused_text(changeset, definition))}
       end
     else
       {:error, reason} when is_binary(reason) ->
@@ -1120,12 +1120,14 @@ defmodule BlackboexWeb.FlowLive.Edit do
   defp change_field(%{assigns: %{selected_node: %{data: data}}} = socket, field, fun),
     do: change_data(socket, Map.put(data, field, fun.(data[field])))
 
+  # Not saved from now on, and not when the canvas says so: a click in Run or Activate right after
+  # the change arrives before that, and it would use the flow without the change
   defp change_data(%{assigns: %{selected_node: node}} = socket, data) do
     node = %{node | data: data}
 
     {:noreply,
      socket
-     |> assign(selected_node: node)
+     |> assign(selected_node: node, save_status: :unsaved)
      |> push_event("set_node_data", %{id: node.id, data: node.data})}
   end
 
@@ -1588,6 +1590,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
           flow_path={"#{@project_path}/flows/#{@flow.id}/edit"}
           flow={@flow}
           selected_execution={@shown_execution}
+          related={@related_executions}
           expanded_exec_node={@expanded_exec_node}
           expanded={@executions_drawer_expanded}
           node_names={node_names(@execution_definition || @flow.definition)}

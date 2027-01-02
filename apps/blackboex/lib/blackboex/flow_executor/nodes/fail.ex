@@ -5,7 +5,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Fail do
   unconditionally terminating the flow with that message.
 
   The message expression has access to `input` and `state` bindings.
-  If `include_state: true`, the current state map is appended to the message.
+  If `include_state: true`, the variables are appended to the message.
   """
 
   @behaviour Blackboex.FlowExecutor.Node
@@ -40,13 +40,20 @@ defmodule Blackboex.FlowExecutor.Nodes.Fail do
 
     case result do
       {:ok, msg} when include_state ->
-        {:error, "#{msg}\nstate: #{inspect(state)}"}
+        {:error, "#{msg}\nVariables: #{variables(state)}"}
 
       {:ok, msg} ->
         {:error, msg}
 
       {:error, reason} ->
         {:error, reason}
+    end
+  end
+
+  defp variables(state) do
+    case Jason.encode(state) do
+      {:ok, json} -> json
+      {:error, _reason} -> inspect(state)
     end
   end
 end

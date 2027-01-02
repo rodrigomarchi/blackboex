@@ -4,6 +4,7 @@ defmodule BlackboexWeb.Components.Editor.ChatPanelHelpers do
   """
 
   alias Blackboex.CodeGen.DiffEngine
+  alias BlackboexWeb.Components.Shared.DashboardHelpers
 
   @spec tool_icon(String.t()) :: String.t()
   def tool_icon("generate_code"), do: "hero-sparkles"
@@ -71,9 +72,7 @@ defmodule BlackboexWeb.Components.Editor.ChatPanelHelpers do
 
   @spec format_duration_ms(integer() | nil) :: String.t()
   def format_duration_ms(nil), do: ""
-  def format_duration_ms(ms) when ms < 1000, do: "#{ms}ms"
-  def format_duration_ms(ms) when ms < 60_000, do: "#{Float.round(ms / 1000, 1)}s"
-  def format_duration_ms(ms), do: "#{div(ms, 60_000)}m #{rem(div(ms, 1000), 60)}s"
+  def format_duration_ms(ms), do: DashboardHelpers.format_duration(ms)
 
   @spec format_tokens(integer() | nil) :: String.t()
   def format_tokens(nil), do: "0"

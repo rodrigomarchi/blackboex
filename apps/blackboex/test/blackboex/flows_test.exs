@@ -184,6 +184,22 @@ defmodule Blackboex.FlowsTest do
     end
   end
 
+  describe "an active flow" do
+    test "only takes a definition that can run, and a draft takes any" do
+      broken = linear_definition([{"elixir_code", %{"code" => "1 +"}}])
+      flow = flow_fixture(%{definition: linear_definition([{"elixir_code", %{"code" => "1"}}])})
+      {:ok, active} = Flows.activate_flow(flow)
+
+      assert {:error, changeset} = Flows.update_definition(active, broken)
+
+      assert {"n2.code: it is not valid Elixir" <> _, validation: :active} =
+               changeset.errors[:definition]
+
+      {:ok, draft} = Flows.deactivate_flow(active)
+      assert {:ok, _flow} = Flows.update_definition(draft, broken)
+    end
+  end
+
   describe "activate_flow/1" do
     test "activates a flow with valid definition", %{user: user, org: org} do
       flow = flow_from_template_fixture(%{user: user, org: org})

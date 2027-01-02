@@ -15,6 +15,8 @@ defmodule Blackboex.Approvals do
   alias Blackboex.Approvals.ApprovalQueries
   alias Blackboex.Audit
   alias Blackboex.FlowExecutions
+  alias Blackboex.FlowExecutor
+  alias Blackboex.Flows.Flow
   alias Blackboex.Repo
   alias Blackboex.Workers.FlowExecutionWorker
 
@@ -63,6 +65,26 @@ defmodule Blackboex.Approvals do
   @spec page_url(Approval.t()) :: String.t() | nil
   def page_url(%Approval{token: nil}), do: nil
   def page_url(%Approval{token: token}), do: Blackboex.public_url("/a/#{token}")
+
+  @doc "What the flow that sends the link of a page receives."
+  @spec link_input(Approval.t()) :: map()
+  def link_input(approval) do
+    %{
+      "title" => approval.title,
+      "message" => approval.message,
+      "link" => page_url(approval),
+      "expires_at" => DateTime.to_iso8601(approval.expires_at),
+      "input" => approval.payload
+    }
+  end
+
+  @doc "If a flow can send the link: its Start step cannot require what `link_input/1` does not have."
+  @spec can_send_link?(Flow.t()) :: boolean()
+  def can_send_link?(flow) do
+    text = "text"
+    sample = %Approval{title: text, message: text, token: text, expires_at: DateTime.utc_now()}
+    FlowExecutor.accepts?(flow, link_input(sample), ["input"])
+  end
 
   @doc "Its status now: the time can end some seconds before the status says so."
   @spec status(Approval.t()) :: String.t()

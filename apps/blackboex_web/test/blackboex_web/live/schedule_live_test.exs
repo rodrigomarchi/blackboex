@@ -190,7 +190,9 @@ defmodule BlackboexWeb.ScheduleLiveTest do
       choose(view, "kind", "custom")
       form = element(view, "#cadence-cron-form")
 
-      assert render_change(form, %{"cron" => "bad"}) =~ "This is not a cron expression."
+      assert render_change(form, %{"cron" => "bad"}) =~
+               "This is not a cron expression, or that day never comes."
+
       assert_has(view, "[data-testid=schedule-save][disabled]")
 
       render_change(form, %{"cron" => "0 9 * 6 *"})

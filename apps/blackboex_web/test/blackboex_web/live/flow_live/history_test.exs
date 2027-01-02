@@ -125,4 +125,38 @@ defmodule BlackboexWeb.FlowLive.HistoryTest do
     {:ok, view, _html} = live(ctx.conn, "#{ctx.path}?history=all")
     assert_has(view, note, "keeps everything")
   end
+
+  test "goes from a run to the run of the flow inside it, and back", ctx do
+    inner =
+      flow_fixture(%{user: ctx.user, org: ctx.org, project: ctx.project, name: "Ship it"})
+
+    set_definition!(
+      inner,
+      linear_definition([{"elixir_code", %{"code" => ~s|raise "no truck"|}}])
+    )
+
+    run =
+      ended_execution_fixture(%{
+        flow: ctx.flow,
+        definition: linear_definition([{"sub_flow", %{"flow_id" => inner.id}}])
+      })
+
+    {:ok, view, _html} = live(ctx.conn, "#{ctx.path}?execution=#{run.id}")
+    assert render(view) =~ "The flow “Ship it” failed: no truck"
+    refute_has(view, "[data-role=execution-started-by]")
+
+    view |> element("[data-testid=flow-execution-node-row][data-node-id=n2]") |> render_click()
+    link = element(view, "[data-role=execution-started]")
+    assert render(link) =~ "Ship it"
+
+    {:ok, inside, _html} = link |> render_click() |> follow_redirect(ctx.conn)
+    assert_has(inside, "[data-role=execution-started-by]", ctx.flow.name)
+  end
+
+  test "a long run says its minutes", ctx do
+    [run] = runs(ctx.flow, "completed", 1)
+    run |> Ecto.Changeset.change(duration_ms: 900_600) |> Repo.update!()
+    {:ok, _view, html} = live(ctx.conn, "#{ctx.path}?execution=#{run.id}")
+    assert html =~ "15m 0s"
+  end
 end

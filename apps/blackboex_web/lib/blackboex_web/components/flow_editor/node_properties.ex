@@ -26,6 +26,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
   import BlackboexWeb.Components.UI.InlineSelect
   import BlackboexWeb.Components.UI.InlineTextarea
   import BlackboexWeb.FlowLive.Components.SchemaBuilder
+  import BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents, only: [type_label: 1]
   import BlackboexWeb.Components.Shared.CodeEditorField
 
   alias Blackboex.FlowExecutions
@@ -512,8 +513,14 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
             >
               <div class="flex items-center gap-1.5">
                 <span class="text-xs font-medium text-foreground">{field["name"]}</span>
-                <span class="text-muted-caption">({field["type"]})</span>
-                <span class="text-muted-caption">&larr;</span>
+                <span
+                  :if={field["required"]}
+                  class="text-xs text-destructive"
+                  title="It needs a value"
+                >
+                  *
+                </span>
+                <span class="text-muted-caption">{type_label(field["type"])}</span>
               </div>
               <.code_editor_field
                 id={"code-editor-#{@node_id}-mapping-#{field["name"]}"}
@@ -560,6 +567,10 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           <.field_label icon="hero-funnel" icon_color="text-accent-teal">
             List
           </.field_label>
+          <p class="text-muted-caption mb-1.5">
+            What to go through, in Elixir, such as
+            <.inline_code>input["items"]</.inline_code>
+          </p>
           <.code_editor_field
             id={"code-editor-#{@node_id}-source_expression"}
             value={@data["source_expression"] || ""}
@@ -611,6 +622,10 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
         <.field_label icon="hero-code-bracket" icon_color="text-accent-purple">
           Code for Each Item
         </.field_label>
+        <p class="text-muted-caption mb-1.5">
+          It has <.inline_code>{@data["item_variable"] || "item"}</.inline_code>, <.inline_code>index</.inline_code>, from 0, and
+          <.inline_code>state</.inline_code>
+        </p>
         <.code_editor_field
           id={"code-editor-#{@node_id}-body_code"}
           value={@data["body_code"] || ""}
@@ -959,7 +974,11 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
         value={@data["link_flow_id"] || ""}
         options={[
           {"No, only the team", ""}
-          | Enum.map(@org_flows, &{"Yes, this flow sends the link: #{&1.name}", &1.id})
+          | for(
+              flow <- @org_flows,
+              flow[:sends_link] or flow.id == @data["link_flow_id"],
+              do: {"Yes, this flow sends the link: #{flow.name}", flow.id}
+            )
         ]}
         icon="hero-link"
         icon_color="text-accent-emerald"
@@ -995,7 +1014,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           Error Message
         </.field_label>
         <p class="text-muted-caption mb-1.5">
-          A text in Elixir. It can use
+          A text in Elixir, between quotes. It can use
           <.inline_code>input</.inline_code>
           and <.inline_code>state</.inline_code>.
         </p>

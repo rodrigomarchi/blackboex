@@ -33,11 +33,13 @@ export const EXEC_STATUS_LABELS = {
 /**
  * Formats execution durations for compact node status pills.
  * @param {number | null | undefined} ms - Duration in milliseconds.
- * @returns {string} Empty string for absent durations, otherwise ms or seconds.
+ * @returns {string} Empty string for absent durations, otherwise ms, seconds, or minutes and seconds.
  */
 export function formatExecutionDuration(ms) {
   if (ms === null || ms === undefined) return "";
-  return ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`;
+  if (ms < 1000) return `${ms}ms`;
+  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
+  return `${Math.floor(ms / 60_000)}m ${Math.floor(ms / 1000) % 60}s`;
 }
 
 /**

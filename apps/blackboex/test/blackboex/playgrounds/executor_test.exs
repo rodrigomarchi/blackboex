@@ -51,7 +51,7 @@ defmodule Blackboex.Playgrounds.ExecutorTest do
       on_exit(fn -> Application.delete_env(:blackboex, Executor) end)
 
       assert Executor.execute("Enum.each(Stream.cycle([1]), & &1)") ==
-               {:error, "Execution timed out after 50ms"}
+               {:error, "Stopped after 50ms, the time limit"}
     end
   end
 

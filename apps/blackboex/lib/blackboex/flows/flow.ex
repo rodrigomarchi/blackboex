@@ -13,6 +13,7 @@ defmodule Blackboex.Flows.Flow do
   alias Blackboex.Slug
 
   alias Blackboex.FlowExecutor.BlackboexFlow
+  alias Blackboex.FlowExecutor.Check
   alias Blackboex.Flows.Webhook
 
   @type t :: %__MODULE__{}
@@ -156,9 +157,19 @@ defmodule Blackboex.Flows.Flow do
 
       definition ->
         case BlackboexFlow.validate(definition) do
-          :ok -> changeset
+          :ok -> validate_runs(changeset, definition)
           {:error, reason} -> add_error(changeset, :definition, reason)
         end
     end
   end
+
+  # What is saved in an active flow runs at once, for everybody who uses it
+  defp validate_runs(%{data: %{status: "active"}} = changeset, definition) do
+    case Check.run(definition) do
+      :ok -> changeset
+      {:error, reason} -> add_error(changeset, :definition, reason, validation: :active)
+    end
+  end
+
+  defp validate_runs(changeset, _definition), do: changeset
 end

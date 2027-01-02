@@ -24,8 +24,7 @@ defmodule Blackboex.FlowExecutor.Nodes.FailTest do
       opts = [message: ~s|"fail"|, include_state: true, timeout_ms: 5_000]
 
       assert {:error, msg} = Fail.run(args, %{}, opts)
-      assert msg =~ "fail"
-      assert msg =~ "user_id"
+      assert msg == ~s|fail\nVariables: {"user_id":"123"}|
     end
 
     test "does not include state when include_state is false" do
@@ -56,7 +55,7 @@ defmodule Blackboex.FlowExecutor.Nodes.FailTest do
       opts = [message: ~s|:timer.sleep(10_000); "late"|, timeout_ms: 50]
 
       assert {:error, msg} = Fail.run(args, %{}, opts)
-      assert msg =~ "timed out"
+      assert msg =~ "Stopped after"
     end
   end
 end

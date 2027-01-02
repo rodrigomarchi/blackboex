@@ -58,7 +58,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ElixirCodeTest do
       args = %{input: 1, state: %{}}
       opts = [code: ":timer.sleep(5000); input", timeout_ms: 50]
 
-      assert {:error, "execution timed out after" <> _} = ElixirCode.run(args, %{}, opts)
+      assert {:error, "Stopped after" <> _} = ElixirCode.run(args, %{}, opts)
     end
 
     test "falls back to input key when prev_result not present" do

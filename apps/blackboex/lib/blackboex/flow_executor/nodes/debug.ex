@@ -42,13 +42,13 @@ defmodule Blackboex.FlowExecutor.Nodes.Debug do
                bindings = [input: input, state: state]
                {:ok, CodeEvaluator.eval!(expression, bindings)}
              rescue
-               e -> {:ok, "debug expression error: #{Exception.message(e)}"}
+               e -> {:ok, "The value could not be read: #{Exception.message(e)}"}
              end
            end,
            timeout_ms
          ) do
       {:ok, value} -> value
-      {:error, reason} -> "debug timeout: #{reason}"
+      {:error, reason} -> reason
     end
   end
 

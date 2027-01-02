@@ -20,6 +20,14 @@ defmodule Blackboex.FlowExecutions do
 
   @page_size 25
 
+  @type summary :: %{
+          id: Ecto.UUID.t(),
+          node_id: String.t() | nil,
+          status: String.t(),
+          flow_id: Ecto.UUID.t(),
+          flow_name: String.t()
+        }
+
   # ── FlowExecution ─────────────────────────────────────────
 
   @doc "The value as a flow sees it, or why it cannot be saved."
@@ -77,6 +85,22 @@ defmodule Blackboex.FlowExecutions do
     |> FlowExecutionQueries.by_id()
     |> FlowExecutionQueries.with_node_executions()
     |> Repo.one()
+  end
+
+  @doc """
+  The executions around this one: `started_by`, of the flow that runs this one in a step or
+  that failed, and `started`, those of the flows that its steps ran. `node_id` of these is the
+  step, and for a tool of AI also the position, as in `n3:2`.
+  """
+  @spec related(FlowExecution.t()) :: %{started_by: summary() | nil, started: [summary()]}
+  def related(%FlowExecution{} = execution) do
+    started = execution.id |> FlowExecutionQueries.children() |> FlowExecutionQueries.summaries()
+    before = execution.parent_execution_id || execution.failed_execution_id
+
+    started_by =
+      before && before |> FlowExecutionQueries.by_id() |> FlowExecutionQueries.summaries()
+
+    %{started_by: started_by && Repo.one(started_by), started: Repo.all(started)}
   end
 
   @spec get_execution_for_org(Ecto.UUID.t(), Ecto.UUID.t()) :: FlowExecution.t() | nil

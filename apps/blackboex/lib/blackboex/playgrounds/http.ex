@@ -86,7 +86,7 @@ defmodule Blackboex.Playgrounds.Http do
         {:ok, %{status: status, headers: headers_map, body: truncated_body}}
 
       {:error, %Req.TransportError{reason: :timeout}} ->
-        {:error, "request timed out after #{@request_timeout}ms"}
+        {:error, "no answer in #{Blackboex.Duration.words(@request_timeout)}"}
 
       {:error, %Req.TransportError{reason: reason}} ->
         {:error, "connection error: #{inspect(reason)}"}

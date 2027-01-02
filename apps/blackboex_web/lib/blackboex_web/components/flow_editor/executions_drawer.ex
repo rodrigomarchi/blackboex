@@ -32,6 +32,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
   attr :flow_path, :string, required: true
   attr :flow, :map, required: true
   attr :selected_execution, :map, default: nil
+  attr :related, :map, default: nil, doc: "`FlowExecutions.related/1` of the selected one"
   attr :expanded_exec_node, :string, default: nil
   attr :expanded, :boolean, default: false
   attr :node_names, :map, default: %{}
@@ -69,6 +70,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
         <.execution_detail
           flow={@flow}
           execution={@selected_execution}
+          related={@related}
           expanded_node={@expanded_exec_node}
           node_names={@node_names}
           project_path={@project_path}
@@ -247,6 +249,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
   attr :flow, :map, required: true
   attr :execution, :map, required: true
   attr :expanded_node, :string, default: nil
+  attr :related, :map, required: true
   attr :node_names, :map, default: %{}
   attr :project_path, :string, required: true
   attr :version, :integer, required: true
@@ -296,6 +299,16 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
         Runs again the execution
         <span class="font-mono">{short_id(@execution.source_execution_id)}</span>
       </.link>
+
+      <.execution_link
+        :if={@related.started_by}
+        execution={@related.started_by}
+        project_path={@project_path}
+        icon="hero-arrow-uturn-left-micro"
+        data-role="execution-started-by"
+      >
+        {if @execution.failed_execution_id, do: "Runs because this flow failed:", else: "Runs inside"}
+      </.execution_link>
 
       <.repair_panel
         execution={@execution}
@@ -421,7 +434,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
             <div :if={@expanded_node == ne.node_id} class="px-3 pb-3 pt-1 bg-muted/10 space-y-2">
               <div
                 :if={ne.error}
-                class="text-2xs text-destructive-foreground bg-destructive/10 rounded px-2 py-1"
+                class="text-2xs text-destructive-foreground bg-destructive/10 rounded px-2 py-1 whitespace-pre-line break-words"
               >
                 {ne.error}
               </div>
@@ -431,6 +444,15 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
               >
                 What this step did is still there. {ne.undo_error}
               </div>
+              <.execution_link
+                :for={started <- started(@related, ne.node_id)}
+                execution={started}
+                project_path={@project_path}
+                icon="hero-arrow-top-right-on-square-micro"
+                data-role="execution-started"
+              >
+                Ran
+              </.execution_link>
               <.ai_steps :if={ne.steps != []} steps={ne.steps} />
               <div :if={ne.output} class="space-y-1">
                 <div class="flex items-center gap-1">
@@ -484,6 +506,32 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
         </div>
       </div>
     </div>
+    """
+  end
+
+  # The key of a flow that the AI called also has the position of the call
+  defp started(%{started: started}, node_id),
+    do: Enum.filter(started, &(&1.node_id |> String.split(":") |> hd() == node_id))
+
+  attr :execution, :map, required: true
+  attr :project_path, :string, required: true
+  attr :icon, :string, required: true
+  attr :rest, :global
+  slot :inner_block, required: true
+
+  defp execution_link(assigns) do
+    ~H"""
+    <.link
+      navigate={"#{@project_path}/flows/#{@execution.flow_id}/edit?execution=#{@execution.id}"}
+      class="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+      {@rest}
+    >
+      <.icon name={@icon} class="size-3 shrink-0 text-accent-indigo" />
+      <span class="shrink-0">{render_slot(@inner_block)}</span>
+      <span class="truncate font-medium text-foreground">{@execution.flow_name}</span>
+      <span class="font-mono">{short_id(@execution.id)}</span>
+      <span class={"size-1.5 shrink-0 rounded-full #{execution_status_dot(@execution.status)}"} />
+    </.link>
     """
   end
 

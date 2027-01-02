@@ -35,6 +35,11 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder.FieldComponents do
 
   @max_depth 3
 
+  @doc "The type of a field as the list of types says it."
+  @spec type_label(String.t() | nil) :: String.t() | nil
+  for {label, type} <- @type_options, do: def(type_label(unquote(type)), do: unquote(label))
+  def type_label(type), do: type
+
   # ── Type icon helpers ──
 
   @spec type_icon(String.t() | nil) :: String.t()

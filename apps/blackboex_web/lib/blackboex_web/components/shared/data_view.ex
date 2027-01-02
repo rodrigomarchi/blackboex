@@ -6,6 +6,7 @@ defmodule BlackboexWeb.Components.Shared.DataView do
   use BlackboexWeb.Component
 
   import BlackboexWeb.Components.Shared.FileChip
+  import BlackboexWeb.Components.Shared.LocalTime
 
   alias Blackboex.Files
 
@@ -104,6 +105,19 @@ defmodule BlackboexWeb.Components.Shared.DataView do
 
   defp value(%{value: value} = assigns) when is_boolean(value),
     do: ~H|{if @value, do: "Yes", else: "No"}|
+
+  # The time that flows and tables give, such as `2027-01-02T13:55:00Z`
+  defp value(%{value: <<_date::binary-size(10), "T", _rest::binary>> = value} = assigns) do
+    case DateTime.from_iso8601(value) do
+      {:ok, at, _offset} ->
+        # The same value can be many times in a page
+        assigns = assign(assigns, at: at, id: "time-#{System.unique_integer([:positive])}")
+        ~H|<.local_time id={@id} at={@at} />|
+
+      {:error, _not_a_time} ->
+        ~H|<span class="whitespace-pre-wrap break-words">{@value}</span>|
+    end
+  end
 
   defp value(assigns),
     do: ~H|<span class="whitespace-pre-wrap break-words">{to_string(@value)}</span>|

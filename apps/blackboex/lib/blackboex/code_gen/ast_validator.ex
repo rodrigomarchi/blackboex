@@ -65,7 +65,7 @@ defmodule Blackboex.CodeGen.ASTValidator do
   defp parse(code) do
     case UserCode.parse(code) do
       {:ok, ast} -> {:ok, ast}
-      {:error, message} -> {:error, ["parse error: #{message}"]}
+      {:error, message} -> {:error, ["it is not valid Elixir: #{message}"]}
     end
   end
 

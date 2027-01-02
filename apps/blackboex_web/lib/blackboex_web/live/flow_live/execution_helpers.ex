@@ -6,6 +6,7 @@ defmodule BlackboexWeb.FlowLive.ExecutionHelpers do
   `EditHelpers.node_types/0` — no duplication.
   """
 
+  alias BlackboexWeb.Components.Shared.DashboardHelpers
   alias BlackboexWeb.FlowLive.EditHelpers
 
   # Derived from the canonical node type list — single source of truth
@@ -47,6 +48,5 @@ defmodule BlackboexWeb.FlowLive.ExecutionHelpers do
 
   @spec format_duration(integer() | nil) :: String.t()
   def format_duration(nil), do: "—"
-  def format_duration(ms) when ms < 1000, do: "#{ms}ms"
-  def format_duration(ms), do: "#{Float.round(ms / 1000, 1)}s"
+  defdelegate format_duration(ms), to: DashboardHelpers
 end

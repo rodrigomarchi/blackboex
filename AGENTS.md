@@ -155,6 +155,7 @@ abstraction only to silence the tool.
 |------|-----|
 | Slug of a schema | `Blackboex.Slug.put/3` |
 | A call to an address that a person wrote | `Blackboex.Network.guard/1` on the `Req` request, or `check/1`. Never call it without it |
+| A time in words for a person, such as `5 seconds` | `Blackboex.Duration.words/1` |
 | Pattern of an `ilike` search | `Blackboex.SearchPattern.contains/1` |
 | API that a path calls | `Apis.get_callable_api_by_path/1`, `Apis.get_public_api_by_path/1` |
 | Proposal of an agent run | `ArtifactProposals.propose_for_run/3` |

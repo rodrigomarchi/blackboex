@@ -50,7 +50,7 @@ Searches a [collection of documents]({{page:knowledge}}) and gives the pieces th
 
 ### For Each
 
-Runs the same code for each item of a list, some at a time, and puts the results together. See [Batch Processor]({{flow:batch_processor}}).
+Runs the same code for each item of a list, some at a time, and puts the results together. The step fails when an item fails, and it says which one. See [Batch Processor]({{flow:batch_processor}}).
 
 ### Debug
 
@@ -74,7 +74,7 @@ Asks a model, which can use your APIs, flows, tables and documents. It has [its 
 
 ### Sub-Flow
 
-Runs another flow of the project and waits for its result. Use it for what many flows repeat. See [Sub-flow Orchestrator]({{flow:sub_flow_orchestrator}}).
+Runs another flow of the project and waits for its result. Use it for what many flows repeat. In the history, each of the two runs has a link to the other. See [Sub-flow Orchestrator]({{flow:sub_flow_orchestrator}}).
 
 ## Wait
 

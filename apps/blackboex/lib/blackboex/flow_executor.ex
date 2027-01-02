@@ -59,10 +59,33 @@ defmodule Blackboex.FlowExecutor do
     end)
   end
 
-  @doc "If an input has what the Start step asks for."
-  @spec accepts?(Flow.t(), map()) :: boolean()
-  def accepts?(%Flow{} = flow, input),
-    do: match?({:ok, _}, SchemaValidator.validate_payload(input, Flow.payload_schema(flow)))
+  @doc """
+  If an input has what the Start step asks for. What is inside the `unknown` fields does not
+  matter: for an example of an input, when that part is only known in each run.
+  """
+  @spec accepts?(Flow.t(), map(), [String.t()]) :: boolean()
+  def accepts?(%Flow{} = flow, input, unknown \\ []) do
+    case SchemaValidator.validate_payload(input, Flow.payload_schema(flow)) do
+      {:ok, _input} -> true
+      {:error, errors} -> Enum.all?(errors, &(hd(String.split(&1.field, [".", "["])) in unknown))
+    end
+  end
+
+  @doc "If a flow can run when another one fails: its Start step works with what it receives."
+  @spec accepts_failure?(Flow.t()) :: boolean()
+  def accepts_failure?(%Flow{} = flow) do
+    example = %{
+      "flow_id" => "text",
+      "flow_name" => "text",
+      "execution_id" => "text",
+      "error" => "text",
+      "node" => %{"id" => "text", "name" => "text"},
+      "input" => %{},
+      "failed_at" => "text"
+    }
+
+    accepts?(flow, example, ["input"])
+  end
 
   @doc """
   Runs an execution until it ends or waits. Does nothing when it already ended, waits, or

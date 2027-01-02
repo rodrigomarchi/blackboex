@@ -102,7 +102,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ForEachTest do
       ]
 
       assert {:error, reason} = ForEach.run(args, %{}, opts)
-      assert reason =~ "item processing failed"
+      assert reason =~ "Item 1 failed: "
     end
 
     test "source_expression that raises returns error" do
@@ -114,7 +114,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ForEachTest do
       ]
 
       assert {:error, reason} = ForEach.run(args, %{}, opts)
-      assert reason =~ "source_expression evaluation failed"
+      assert reason =~ "The list failed: "
     end
 
     test "source_expression returning non-list returns error" do
@@ -126,7 +126,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ForEachTest do
       ]
 
       assert {:error, reason} = ForEach.run(args, %{}, opts)
-      assert reason =~ "source_expression must return a list"
+      assert reason =~ "The step needs a list, and it got 42"
     end
   end
 
@@ -141,7 +141,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ForEachTest do
       ]
 
       assert {:error, reason} = ForEach.run(args, %{}, opts)
-      assert reason =~ "timed out"
+      assert reason == "Item 1 stopped after 50ms, the time limit of each item"
     end
   end
 

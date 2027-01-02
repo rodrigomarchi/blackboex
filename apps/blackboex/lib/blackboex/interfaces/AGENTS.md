@@ -33,7 +33,7 @@ The pages where people start a flow, without knowing that it exists. Facade:
 | `follow_answer(turn_id)`, `unfinished_answer(text)` | `:ok`, text | Receives `{:writing, turn_id, text}` while the AI writes: all the text until now, to clean before it is shown. At the end, `{:answered, turn_id}` |
 | `open?(interface)`, `allowed?(interface, user)` | `boolean` | Published with an active flow; who can see it |
 | `submit(form, values, user)` | `{:ok, %{execution_id: _}} \| {:error, :closed \| :limit \| {:fields, errors}}` | Starts the flow |
-| `result(interface, execution_id)` | `:running \| :waiting \| :failed \| {:done, output}` | For who sent it |
+| `result(interface, execution_id)` | `:running \| :waiting \| :failed \| {:done, output}` | For who sent it. `nil` when the page did not start it |
 | `result_text(output)` | `String.t() \| nil` | The text to read, or `nil` when it is data |
 | `input_fields(flow, input)` | `{[FormField.t()], values}` | The fields of a flow without a form, and what an input has in them, as a person types it. A value that its field would lose gets another type |
 | `build_input(flow, fields, values)` | `{:ok, input} \| {:error, %{name => text}}` | The input, from what a person wrote in these fields |

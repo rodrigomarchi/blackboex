@@ -434,7 +434,7 @@ defmodule Blackboex.CodeGen.ASTValidatorTest do
       """
 
       assert {:error, reasons} = ASTValidator.validate(code)
-      assert Enum.any?(reasons, &String.contains?(&1, "parse"))
+      assert Enum.any?(reasons, &String.contains?(&1, "not valid Elixir"))
     end
   end
 

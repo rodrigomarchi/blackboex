@@ -231,6 +231,21 @@ defmodule Blackboex.ApprovalsTest do
       |> Repo.all()
     end
 
+    test "a flow that asks for other things cannot send it", ctx do
+      assert Approvals.can_send_link?(sender(ctx))
+
+      for {name, type, can?} <- [
+            {"link", "string", true},
+            {"input", "object", true},
+            {"email", "string", false}
+          ] do
+        field = %{"name" => name, "type" => type, "required" => true}
+        start = %{"payload_schema" => [field]}
+        flow = set_definition!(sender(ctx), linear_definition([], start: start))
+        assert Approvals.can_send_link?(flow) == can?
+      end
+    end
+
     test "the flow that sends it receives the address, once", ctx do
       approval = ask_outside(ctx, %{"message" => "1200 euros"})
       url = Approvals.page_url(approval)

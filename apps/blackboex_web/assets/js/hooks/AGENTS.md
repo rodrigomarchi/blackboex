@@ -277,6 +277,20 @@ Hooks in this project are split by responsibility:
 
 ---
 
+### `FormAnswer` (`hooks/global/form_answer_hook.js`)
+
+**Purpose:** Keeps in `sessionStorage` the id of the answer that a person waits for in a public form, so a reload or a server that restarts does not show an empty form.
+
+**Used by:** `live/public_live/form.ex`, on the `<main>` of a form that shows what the flow gives
+
+**Events:** pushes `resume` with `id`; receives `form:answer` with `id` (`null` forgets it)
+
+**DOM attributes:** `data-key`, the token of the form
+
+**Tests:** `test/hooks/global/form_answer_hook.test.js`
+
+---
+
 ### `FrameHeight` (`hooks/global/frame_height_hook.js`)
 
 **Purpose:** Says to the site around a form how tall it is, each time it changes, so its frame has no scroll bar. `assets/js/embed.js` hears the message `{blackboexHeight}`.

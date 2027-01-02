@@ -38,7 +38,9 @@ defmodule Blackboex.FlowExecutor.Check do
 
   def sentence(errors, names) when is_list(errors) do
     Enum.map_join(errors, "; ", fn {id, field, reason} ->
-      "#{names[id] || id}.#{field}: #{reason}"
+      if name = names[id],
+        do: "in the step “#{name}”, #{reason}",
+        else: "#{id}.#{field}: #{reason}"
     end)
   end
 

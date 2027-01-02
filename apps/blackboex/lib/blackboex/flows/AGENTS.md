@@ -42,7 +42,7 @@ Facade: `Blackboex.Flows` (`flows.ex`). All web/worker code calls through this f
 | `get_flow_by_public_ref(org_id, project_id, slug)` | Resolves the canonical public webhook reference |
 | `update_flow(flow, attrs, meta \\ %{})` | Update name/description/status. A new definition makes a version |
 | `move_flow(flow, new_project_id)` | Moves it to another project of the organization. `{:error, :forbidden}` across organizations, and `{:error, :connected}` when it uses other things of its project or another flow uses it |
-| `update_definition(flow, definition, meta \\ %{})` | Save the graph. `meta` says who and why: `:origin`, `:summary`, `:user_id` |
+| `update_definition(flow, definition, meta \\ %{})` | Save the graph. An active flow only takes one that can run (`Check.run/1`): the error of `:definition` has `validation: :active`. `meta` says who and why: `:origin`, `:summary`, `:user_id` |
 | `list_versions(flow)`, `get_version(flow, number)` | The versions, the last one first |
 | `version_number(flow, definition)` | The version with that definition, or `nil` |
 | `restore_version(flow, number, user_id)` | Goes back. It makes a new version, so nothing is lost |

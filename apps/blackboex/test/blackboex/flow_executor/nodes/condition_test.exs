@@ -47,7 +47,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ConditionTest do
       args = %{input: 1, state: %{}}
       opts = [expression: ~s["not_an_integer"]]
 
-      assert {:error, "condition expression must return a non-negative integer" <> _} =
+      assert {:error, "The condition must give the number of a way out" <> _} =
                Condition.run(args, %{}, opts)
     end
 
@@ -55,7 +55,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ConditionTest do
       args = %{input: 1, state: %{}}
       opts = [expression: "-1"]
 
-      assert {:error, "condition expression must return a non-negative integer" <> _} =
+      assert {:error, "The condition must give the number of a way out" <> _} =
                Condition.run(args, %{}, opts)
     end
 
@@ -67,8 +67,11 @@ defmodule Blackboex.FlowExecutor.Nodes.ConditionTest do
     end
 
     test "tries again only after a timeout" do
-      assert Condition.retry?("execution timed out after 5000ms")
-      refute Condition.retry?("condition expression must return a non-negative integer, got: nil")
+      assert Condition.retry?("Stopped after 5 seconds, the time limit of the step")
+
+      refute Condition.retry?(
+               "The condition must give the number of a way out (0, 1, 2…), and it gave nothing"
+             )
     end
   end
 end

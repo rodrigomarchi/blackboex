@@ -82,6 +82,29 @@ defmodule BlackboexWeb.PublicFormLiveTest do
       assert_has(view, "[data-role=result]")
     end
 
+    test "is still there after a reload", %{conn: conn} do
+      form = form_fixture(%{ending: "result"})
+      {:ok, view, _html} = live(conn, ~p"/f/#{form.token}")
+      send_answers(view, %{"name" => "Ana"})
+      [%{id: id}] = Interfaces.list_answers(form)
+      assert_push_event(view, "form:answer", %{id: ^id})
+
+      {:ok, view, _html} = live(conn, ~p"/f/#{form.token}")
+      assert render_hook(view, "resume", %{id: id}) =~ "Working on it"
+      assert check(view) =~ "Ana"
+      view |> element("button", "Send another") |> render_click()
+      assert_push_event(view, "form:answer", %{id: nil})
+
+      # The answer of another form, or nothing
+      {:ok, view, _html} = live(conn, ~p"/f/#{form_fixture(%{ending: "result"}).token}")
+
+      for id <- [id, "x"] do
+        render_hook(view, "resume", %{id: id})
+        assert_has(view, "#public-form")
+        assert_push_event(view, "form:answer", %{id: nil})
+      end
+    end
+
     test "is a text when it is only one", %{conn: conn} do
       form = form_fixture(%{ending: "result"})
       {:ok, view, _html} = live(conn, ~p"/f/#{form.token}")

@@ -35,7 +35,11 @@ defmodule BlackboexWeb.Components.FlowEditor.AutomationDrawer do
 
   @spec automation_drawer(map()) :: Phoenix.LiveView.Rendered.t()
   def automation_drawer(assigns) do
-    assigns = assign(assigns, now: DateTime.utc_now())
+    assigns =
+      assign(assigns,
+        now: DateTime.utc_now(),
+        chat?: Interfaces.chat_problem(assigns.flow) == nil
+      )
 
     ~H"""
     <.drawer
@@ -65,7 +69,12 @@ defmodule BlackboexWeb.Components.FlowEditor.AutomationDrawer do
           icon="hero-chat-bubble-left-right"
           color="accent-violet"
           title="Make a chat"
-          description="Each message starts the flow, and its result is the reply"
+          description={
+            if @chat?,
+              do: "Each message starts the flow, and its result is the reply",
+              else: "The Start step asks for more than the message of a person"
+          }
+          disabled={!@chat?}
         />
       </section>
 
@@ -136,7 +145,14 @@ defmodule BlackboexWeb.Components.FlowEditor.AutomationDrawer do
             <.inline_select
               name="error_flow_id"
               value={@flow.error_flow_id || ""}
-              options={[{"Nothing runs", ""} | Enum.map(@flows, &{&1.name, &1.id})]}
+              options={[
+                {"Nothing runs", ""}
+                | for(
+                    flow <- @flows,
+                    flow.takes_failure or flow.id == @flow.error_flow_id,
+                    do: {flow.name, flow.id}
+                  )
+              ]}
               aria-label="Flow that runs when this one fails"
               data-testid="flow-error-flow"
             />
@@ -225,6 +241,7 @@ defmodule BlackboexWeb.Components.FlowEditor.AutomationDrawer do
   attr :color, :string, required: true
   attr :title, :string, required: true
   attr :description, :string, required: true
+  attr :disabled, :boolean, default: false
 
   defp interface_entry(%{interface: nil} = assigns) do
     ~H"""
@@ -233,6 +250,7 @@ defmodule BlackboexWeb.Components.FlowEditor.AutomationDrawer do
       class="h-auto w-full justify-start gap-4 whitespace-normal rounded-lg border-dashed bg-card p-4 text-left hover:border-primary hover:bg-card"
       phx-click="create_interface"
       phx-value-kind={@kind}
+      disabled={@disabled}
       data-testid={"flow-add-#{@kind}"}
     >
       <.icon_badge icon={@icon} color={@color} />

@@ -183,7 +183,7 @@ defmodule Blackboex.Playgrounds.Executor do
         {:error, "Execution failed: #{inspect(reason)}"}
 
       nil ->
-        {:error, "Execution timed out after #{timeout}ms"}
+        {:error, "Stopped after #{Blackboex.Duration.words(timeout)}, the time limit"}
     end
   end
 

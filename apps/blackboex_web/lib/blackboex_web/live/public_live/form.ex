@@ -79,20 +79,26 @@ defmodule BlackboexWeb.PublicLive.Form do
   def handle_event("send", _params, socket), do: {:noreply, socket}
 
   # Who has to send it again does not write it again
-  def handle_event("again", _params, %{assigns: %{state: :failed}} = socket),
-    do: {:noreply, assign(socket, state: :open, execution_id: nil)}
+  def handle_event("again", _params, %{assigns: %{state: state}} = socket) do
+    values = if state == :failed, do: socket.assigns.values, else: %{}
+    socket = assign(socket, state: :open, values: values, result: nil, execution_id: nil)
+    {:noreply, push_event(socket, "form:answer", %{id: nil})}
+  end
 
-  def handle_event("again", _params, socket),
-    do: {:noreply, assign(socket, state: :open, values: %{}, result: nil, execution_id: nil)}
-
-  @impl true
-  def handle_info({:check, id}, %{assigns: %{execution_id: id}} = socket) do
+  # The browser has it from before a reload
+  def handle_event("resume", %{"id" => id}, %{assigns: %{state: state}} = socket)
+      when state in [:open, :closed] and is_binary(id) do
     case Interfaces.result(socket.assigns.form, id) do
-      {:done, output} -> {:noreply, assign(socket, state: :done, result: output)}
-      :failed -> {:noreply, assign(socket, state: :failed)}
-      state -> {:noreply, socket |> assign(state: state) |> check_later()}
+      nil -> {:noreply, push_event(socket, "form:answer", %{id: nil})}
+      result -> {:noreply, socket |> assign(execution_id: id) |> put_result(result)}
     end
   end
+
+  def handle_event("resume", _params, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_info({:check, id}, %{assigns: %{execution_id: id, form: form}} = socket),
+    do: {:noreply, put_result(socket, Interfaces.result(form, id))}
 
   # The person already started another answer
   def handle_info({:check, _id}, socket), do: {:noreply, socket}
@@ -113,7 +119,12 @@ defmodule BlackboexWeb.PublicLive.Form do
       class={@live_action == :show && "min-h-screen px-4 pt-10 sm:pt-16"}
       phx-hook={@live_action == :embed && "FrameHeight"}
     >
-      <main class={["mx-auto w-full flex-1", @live_action == :show && "max-w-xl"]}>
+      <main
+        id="public-form-main"
+        class={["mx-auto w-full flex-1", @live_action == :show && "max-w-xl"]}
+        phx-hook={@form.ending == "result" && "FormAnswer"}
+        data-key={@form.token}
+      >
         <.sheet title={@form.title} description={if @state == :open, do: @form.description}>
           <.form_view
             :if={@state == :open}
@@ -170,10 +181,20 @@ defmodule BlackboexWeb.PublicLive.Form do
 
   # ── Data ─────────────────────────────────────────────────────
 
-  defp sent(%{assigns: %{form: %{ending: "result"}}} = socket),
-    do: socket |> assign(state: :running) |> check_later()
+  defp sent(%{assigns: %{form: %{ending: "result"}, execution_id: id}} = socket) do
+    socket
+    |> assign(state: :running)
+    |> push_event("form:answer", %{id: id})
+    |> check_later()
+  end
 
   defp sent(socket), do: assign(socket, state: :sent)
+
+  defp put_result(socket, {:done, output}), do: assign(socket, state: :done, result: output)
+  defp put_result(socket, :failed), do: assign(socket, state: :failed)
+  # The history of the project was deleted while the page was open
+  defp put_result(socket, nil), do: assign(socket, state: :failed)
+  defp put_result(socket, state), do: socket |> assign(state: state) |> check_later()
 
   defp check_later(socket) do
     Process.send_after(self(), {:check, socket.assigns.execution_id}, @wait_ms)

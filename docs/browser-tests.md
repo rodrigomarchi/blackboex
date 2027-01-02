@@ -3,7 +3,7 @@
 The script to try, as a person, everything around the AI: flows, forms, chats, webhooks, calls to the outside, schedules
 and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md).
 
-**Status: started on 2027-01-02. Fronts 1 to 6 are done, front 7 is next.**
+**Status: started on 2027-01-02. Fronts 1 to 7 are done, front 8 is next.**
 
 ## Rules
 
@@ -58,9 +58,9 @@ and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md
 
 ## 7. People and time
 
-- [ ] 7.1 Approvals: approve, reject with a note, late, and a person without an account with a link
-- [ ] 7.2 Schedules: each way to repeat, next runs, run now, pause. A flow for failures
-- [ ] 7.3 Sub-flow, For Each, Delay, Debug and Fail
+- [x] 7.1 Approvals: approve, reject with a note, late, and a person without an account with a link
+- [x] 7.2 Schedules: each way to repeat, next runs, run now, pause. A flow for failures
+- [x] 7.3 Sub-flow, For Each, Delay, Debug and Fail
 
 ## 8. The rest
 
@@ -139,6 +139,17 @@ and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md
 | 64 | 6.1 | A chat could start from a flow that can never answer one, and we only knew at Publish | All the flows were offered | 0cc9565a |
 | 65 | 6.2 | When the chat closed, the message that a person was writing was lost | The sentence "It is closed" took the place of the field | 0cc9565a |
 | 66 | 6.3 | The button in another site had the color of the dark look | The colors for other sites are a copy, and it had only one look | 0cc9565a |
+| 67 | 7.1 | The error of a field had its internal name, such as `expires_in_hours` | The checks are written for the model too, and nobody translated the names | COMMIT |
+| 68 | 7.1 | The lists of flows to send a link, to run after a failure and to make a chat had flows that can never do it | They had all the flows | COMMIT |
+| 69 | 7.1 | Who loaded the page again while a person decided saw an empty form, and never the answer | Only the open page knew the run | COMMIT |
+| 70 | 7.1 | Dates in a result were as computers write them | Only the history had a design for them | COMMIT |
+| 71 | 7.2 | A day that never comes, such as 30 February, was "not a cron expression" | One message for two problems | COMMIT |
+| 72 | 7.2 | A run of 15 minutes took "900.6s" | Four functions did the same, and two knew minutes | COMMIT |
+| 73 | 7.3 | The errors of Sub-Flow, For Each and Condition had internal names, and did not say which item or which flow | They were written for who made the step | COMMIT |
+| 74 | 7.3 | There was no way from a run to the run of the flow inside it | The history did not show that one started the other | COMMIT |
+| 75 | 7.3 | Write in a step, then Activate: the version before was the active one | The page knew about the change only after the canvas said it, and the click came first | COMMIT |
+| 76 | 7.3 | An active flow was saved with code that cannot run, and broke for everybody | Only Activate checked it | COMMIT |
+| 77 | 7.3 | The list of For Each and the values of a Sub-Flow did not say what to write, nor which ones are needed | The panel had only the names of the fields | COMMIT |
 
 ## Learned
 
@@ -156,3 +167,5 @@ and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md
 - Delete things that others use, and then work with the others
 - Run the tests in `e2e/` at the end of each front (`make e2e.browser.headless`, less than 2 minutes). Nobody did since the start, and they had found problems 50 and 51
 - A test that removes an option to pass hides the problem. Test the call from the place where the product calls it
+- Do two things quickly, one after the other, as a person does. With a pause between them, problem 75 did not exist
+- Write the wrong thing that a person would write, such as a sentence without quotes, and read the message as that person

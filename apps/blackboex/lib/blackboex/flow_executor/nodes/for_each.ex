@@ -1,8 +1,10 @@
 defmodule Blackboex.FlowExecutor.Nodes.ForEach do
   @moduledoc "For-each node — iterates over a collection, processing each item with code."
   @behaviour Blackboex.FlowExecutor.Node
+  alias Blackboex.Duration
   alias Blackboex.FlowExecutor.CodeEvaluator
   alias Blackboex.FlowExecutor.Node
+  alias Blackboex.FlowExecutor.Nodes.Helpers
 
   @impl true
   @spec run(Node.arguments(), Node.context(), keyword()) :: {:ok, map()} | {:error, any()}
@@ -29,14 +31,14 @@ defmodule Blackboex.FlowExecutor.Nodes.ForEach do
   defp eval_source(expression, input, state) do
     {:ok, CodeEvaluator.eval!(expression, input: input, state: state)}
   rescue
-    e -> {:error, "source_expression evaluation failed: #{Exception.message(e)}"}
+    e -> {:error, "The list failed: #{Exception.message(e)}"}
   end
 
   @spec validate_list(any()) :: :ok | {:error, String.t()}
   defp validate_list(items) when is_list(items), do: :ok
 
   defp validate_list(other),
-    do: {:error, "source_expression must return a list, got: #{inspect(other)}"}
+    do: {:error, "The step needs a list, and it got #{Helpers.shown(other)}"}
 
   @spec process_items(list(), String.t(), String.t(), map(), pos_integer(), pos_integer()) ::
           {:ok, list()} | {:error, String.t()}
@@ -54,14 +56,16 @@ defmodule Blackboex.FlowExecutor.Nodes.ForEach do
         timeout: timeout_ms,
         on_timeout: :kill_task
       )
+      |> Enum.with_index(1)
       |> Enum.reduce_while({:ok, []}, &collect_result(&1, &2, timeout_ms))
+      |> in_order()
     end
   end
 
   @spec validate_body(String.t()) :: {:ok, Macro.t()} | {:error, String.t()}
   defp validate_body(code) do
     with {:error, reasons} <- CodeEvaluator.validate(code),
-         do: {:error, "item processing failed: #{Enum.join(reasons, "; ")}"}
+         do: {:error, "The code of each item is not valid: #{Enum.join(reasons, "; ")}"}
   end
 
   @spec eval_body(Macro.t(), keyword()) :: {:ok, any()} | {:error, String.t()}
@@ -71,26 +75,29 @@ defmodule Blackboex.FlowExecutor.Nodes.ForEach do
     e -> {:error, Exception.message(e)}
   end
 
+  # The results come in the order of the items, so the count says which one failed
   @spec collect_result(
-          {:ok, {:ok, any()} | {:error, String.t()}} | {:exit, any()},
+          {{:ok, {:ok, any()} | {:error, String.t()}} | {:exit, any()}, pos_integer()},
           {:ok, list()},
           pos_integer()
         ) :: {:cont, {:ok, list()}} | {:halt, {:error, String.t()}}
-  defp collect_result({:ok, {:ok, result}}, {:ok, acc}, _timeout_ms) do
-    {:cont, {:ok, acc ++ [result]}}
+  defp collect_result({{:ok, {:ok, result}}, _count}, {:ok, done}, _timeout_ms),
+    do: {:cont, {:ok, [result | done]}}
+
+  defp collect_result({{:ok, {:error, reason}}, count}, _done, _timeout_ms),
+    do: {:halt, {:error, "Item #{count} failed: #{reason}"}}
+
+  defp collect_result({{:exit, :timeout}, count}, _done, timeout_ms) do
+    limit = Duration.words(timeout_ms)
+    {:halt, {:error, "Item #{count} stopped after #{limit}, the time limit of each item"}}
   end
 
-  defp collect_result({:ok, {:error, reason}}, _acc, _timeout_ms) do
-    {:halt, {:error, "item processing failed: #{reason}"}}
-  end
+  defp collect_result({{:exit, reason}, count}, _done, _timeout_ms),
+    do: {:halt, {:error, "Item #{count} failed: #{inspect(reason)}"}}
 
-  defp collect_result({:exit, :timeout}, _acc, timeout_ms) do
-    {:halt, {:error, "item processing timed out after #{timeout_ms}ms"}}
-  end
-
-  defp collect_result({:exit, reason}, _acc, _timeout_ms) do
-    {:halt, {:error, "item processing failed: #{inspect(reason)}"}}
-  end
+  @spec in_order({:ok, list()} | {:error, String.t()}) :: {:ok, list()} | {:error, String.t()}
+  defp in_order({:ok, results}), do: {:ok, Enum.reverse(results)}
+  defp in_order(error), do: error
 
   # When the code reads the item by this name, parsing the code already created the atom
   @spec binding_name(String.t()) :: atom()

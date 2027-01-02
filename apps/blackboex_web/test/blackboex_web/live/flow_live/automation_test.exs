@@ -49,6 +49,22 @@ defmodule BlackboexWeb.FlowLive.AutomationTest do
     assert Flows.get_flow(ctx.org.id, ctx.flow.id).error_flow_id == nil
   end
 
+  test "only offers what this flow, and the others, can do", ctx do
+    asks = [%{"name" => "city", "type" => "string", "required" => true}]
+    definition = linear_definition([], start: %{"payload_schema" => asks})
+    place = %{user: ctx.user, org: ctx.org}
+    other = set_definition!(flow_fixture(Map.put(place, :name, "Weather")), definition)
+
+    view = open(ctx)
+    assert_has(view, "[data-testid=flow-add-chat]:not([disabled])")
+    refute_has(view, "[data-testid=flow-error-flow] option[value='#{other.id}']")
+
+    view = open(%{ctx | flow: other})
+    assert_has(view, "[data-testid=flow-add-chat][disabled]")
+    assert_has(view, "[data-testid=flow-add-form]:not([disabled])")
+    assert_has(view, "[data-testid=flow-error-flow] option[value='#{ctx.flow.id}']")
+  end
+
   describe "the address for other systems" do
     test "shows the secret only when somebody asks", ctx do
       view = open(ctx)

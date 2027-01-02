@@ -88,7 +88,8 @@ Query builders only — no `Repo` calls, no side effects.
 | `with_node_executions/1` | Preloads `node_executions`, in the order they started |
 | `claimable/2`, `locked/1` | The execution when it is free to run; the execution with a row lock |
 | `interrupted/1` | Executions whose process died |
-| `children/2` | Executions that the sub-flow nodes started |
+| `children/1`, `children/2` | Executions that the nodes started, all or with some statuses |
+| `summaries/1` | Id, step, status and flow of some executions, without their data |
 | `waiting_nodes/2` | Nodes that wait, by event or by node id |
 
 ## Status State Machines
@@ -115,6 +116,7 @@ skipped   (branch not taken)
 |----------|-----------|---------|-------------|
 | `create_execution/3` | `(Flow.t(), input, origin)` | `{:ok, FlowExecution.t()}` | Creates a `pending` execution for the given flow and input |
 | `get_execution/1` | `(id)` | `FlowExecution.t() \| nil` | Loads by ID with node_executions preloaded |
+| `related/1` | `(execution)` | `%{started_by: summary \| nil, started: [summary]}` | The runs around this one: of the flow that runs it or that failed, and of the flows that its steps ran |
 | `get_execution_for_org/2` | `(org_id, id)` | `FlowExecution.t() \| nil` | Org-scoped fetch (use this from web layer) |
 | `get_execution_for_flow/2` | `(flow_id, id)` | `FlowExecution.t() \| nil` | Flow-scoped fetch for public status URLs |
 | `last_runs/2` | `([Flow.t()], count)` | `%{flow_id => [map()]}` | The last runs of each flow, the oldest first, for a list |

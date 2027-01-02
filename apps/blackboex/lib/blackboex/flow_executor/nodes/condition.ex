@@ -38,7 +38,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Condition do
 
             other ->
               {:error,
-               "condition expression must return a non-negative integer, got: #{inspect(other)}"}
+               "The condition must give the number of a way out (0, 1, 2…), and it gave #{Helpers.shown(other)}"}
           end
         rescue
           e -> {:error, Exception.message(e)}

@@ -55,15 +55,8 @@ defmodule Blackboex.FlowExecutor.Nodes.Approval do
   defp send_link(_approval, _context, nil), do: {:error, "its flow was not found"}
 
   defp send_link(approval, context, flow) do
-    payload = %{
-      "title" => approval.title,
-      "message" => approval.message,
-      "link" => Approvals.page_url(approval),
-      "expires_at" => DateTime.to_iso8601(approval.expires_at),
-      "input" => approval.payload
-    }
-
-    ChildFlow.run(flow, payload, context, context.node_id, @send_timeout_ms)
+    input = Approvals.link_input(approval)
+    ChildFlow.run(flow, input, context, context.node_id, @send_timeout_ms)
   end
 
   defp result(approval, %{input: input, state: state}) do

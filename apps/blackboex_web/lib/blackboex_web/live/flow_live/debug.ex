@@ -198,7 +198,11 @@ defmodule BlackboexWeb.FlowLive.Debug do
          |> push_event("flow_chat:reload_definition", %{definition: flow.definition})
          |> put_flash(:info, "The flow is as it was in version #{number}.")}
 
-      {:error, _reason} ->
+      {:error, %Ecto.Changeset{changes: changes} = changeset} ->
+        text = EditHelpers.refused_text(changeset, changes[:definition] || %{})
+        {:halt, put_flash(socket, :error, text)}
+
+      {:error, :not_found} ->
         {:halt, put_flash(socket, :error, "Could not go back to that version.")}
     end
   end

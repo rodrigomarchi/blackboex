@@ -37,6 +37,13 @@ defmodule BlackboexWeb.Components.Shared.DataViewTest do
     refute html =~ "&quot;"
   end
 
+  test "a time is in the clock of who reads it" do
+    html = text(%{"at" => "2027-01-02T13:55:00.275739Z", "note" => "2027-01-02Too late"})
+    assert html =~ "<time"
+    assert html =~ "Jan 2, 2027, 13:55"
+    assert html =~ "2027-01-02Too late"
+  end
+
   test "shows any other value, and nothing when there is no data" do
     assert text("<b>hi</b>") =~ "&lt;b&gt;hi"
     assert text([1, 2]) =~ "2"

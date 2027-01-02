@@ -24,7 +24,7 @@ defmodule Blackboex.FlowExecutor.Nodes.HelpersTest do
           50
         )
 
-      assert {:error, "execution timed out after 50ms"} = result
+      assert {:error, "Stopped after 50ms, the time limit of the step"} = result
     end
   end
 end

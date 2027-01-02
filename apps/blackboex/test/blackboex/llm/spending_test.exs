@@ -162,14 +162,19 @@ defmodule Blackboex.LLM.SpendingTest do
       spend(ctx, 500_000, %{operation: "page_agent", model: "small"})
       spend(ctx, 0, %{operation: "page_agent", model: "local"})
 
+      for error <- ["interrupted", "invalid_api_key"] do
+        lost = %{operation: "page_agent", model: "local", input_tokens: 0, output_tokens: 0}
+        spend(ctx, 0, Map.put(lost, :error, error))
+      end
+
       report = LLM.spending_report([ctx.project.id], Date.utc_today())
 
-      assert %{calls: 4, cost: 800_000, tokens: 600, unpriced: 1} = report.total
+      assert %{calls: 6, cost: 800_000, tokens: 600, unpriced: 1, cut: 1} = report.total
       assert [%{id: flow_id, cost: 300_000, calls: 2}, %{name: "Quiet", cost: 0}] = report.flows
       assert flow_id == ctx.flow.id
       assert %{status: %{limit: 3_000_000, level: :ok}} = List.last(report.flows)
       assert [%{kind: "chat", cost: 200_000}] = report.interfaces
-      assert [%{key: "page_agent", cost: 500_000, calls: 2}] = report.operations
+      assert [%{key: "page_agent", cost: 500_000, calls: 4}] = report.operations
       assert Enum.map(report.models, & &1.key) == ["small", "big", "local"]
       assert [%{cost: 800_000, status: %{percent: 8}}] = report.projects
     end

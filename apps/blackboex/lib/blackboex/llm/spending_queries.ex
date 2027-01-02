@@ -40,9 +40,9 @@ defmodule Blackboex.LLM.SpendingQueries do
       unpriced:
         filter(
           count(u.id),
-          u.cost_micros == 0 and
-            (u.input_tokens + u.output_tokens > 0 or u.error in ^@can_cost)
-        )
+          u.cost_micros == 0 and u.input_tokens + u.output_tokens > 0
+        ),
+      cut: filter(count(u.id), u.cost_micros == 0 and u.error in ^@can_cost)
     })
   end
 

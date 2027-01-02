@@ -66,6 +66,11 @@ defmodule Blackboex.LLM.Failure do
   defp find(%{cause: cause}, depth) when cause != nil, do: find(cause, depth - 1)
   defp find(%{source: %{reason: _} = source}, depth), do: find(source, depth - 1)
   defp find(%{reason: :timeout}, _depth), do: :timeout
+
+  # There was a connection, so the provider can have done the work, and charge it
+  defp find(%{reason: reason}, _depth) when reason in [:closed, :econnreset],
+    do: :answer_incomplete
+
   defp find(%Req.TransportError{}, _depth), do: :provider_unavailable
   defp find(%Mint.TransportError{}, _depth), do: :provider_unavailable
   defp find(%Finch.TransportError{}, _depth), do: :provider_unavailable
@@ -101,7 +106,10 @@ defmodule Blackboex.LLM.Failure do
   def detail(%{reason: reason}) when is_binary(reason), do: LogSanitizer.sanitize(reason)
   def detail(reason), do: LogSanitizer.sanitize(reason)
 
-  @doc "Whether the same request can work in some seconds. A timeout is not: it can cost twice."
+  @doc """
+  Whether to ask again in some seconds. Never after a timeout or a lost connection: the provider can
+  charge both calls.
+  """
   @spec repeat?(t()) :: boolean()
   def repeat?(failure), do: failure in @unavailable
 
@@ -128,6 +136,23 @@ defmodule Blackboex.LLM.Failure do
   @spec name(t()) :: String.t()
   def name({:provider_refused, status, _detail}), do: "provider_refused_#{status}"
   def name(failure), do: Atom.to_string(failure)
+
+  # The request can be the cause of the others
+  @no_answer [:not_configured, :llm_circuit_open, :answer_incomplete, :timeout, :no_credit] ++
+               [:invalid_api_key | @unavailable]
+  @refused "The AI provider refused the request: HTTP"
+
+  @doc """
+  Whether an error that a person reads says that the AI did not answer, because of the provider,
+  the key or the money. Then what asked it is not wrong, and there is nothing to repair in it.
+  """
+  @spec no_answer?(String.t() | nil) :: boolean()
+  def no_answer?(nil), do: false
+
+  def no_answer?(error) do
+    texts = [SpendingLimitError.reached(), @refused | Enum.map(@no_answer, &message/1)]
+    String.contains?(error, texts)
+  end
 
   @doc "What a person reads. It also takes what stops a call before it starts."
   @spec message(t() | SpendingLimitError.t() | :not_configured | :llm_circuit_open | term()) ::
@@ -163,7 +188,7 @@ defmodule Blackboex.LLM.Failure do
   def message(:answer_filtered), do: "The AI provider refused to answer"
 
   def message({:provider_refused, status, _detail}),
-    do: "The AI provider refused the request: HTTP #{status}. Test the integration to see why"
+    do: "#{@refused} #{status}. Test the integration to see why"
 
   def message(_failure), do: "The request to the AI did not work. Try again"
 end

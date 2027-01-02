@@ -60,7 +60,7 @@ defmodule BlackboexWeb.Components.Table do
               {render_slot(col, @row_item.(row))}
             </td>
             <td :if={@action != []} class="w-0 px-4 py-3 font-semibold">
-              <div class="flex gap-4">
+              <div class="flex justify-end gap-4">
                 <%= for action <- @action do %>
                   {render_slot(action, @row_item.(row))}
                 <% end %>

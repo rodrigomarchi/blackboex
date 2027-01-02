@@ -42,6 +42,10 @@ defmodule Blackboex.LLM do
   @spec error_message(term()) :: String.t()
   defdelegate error_message(reason), to: Failure, as: :message
 
+  @doc "Whether an error says that the AI did not answer, so what asked it is not wrong."
+  @spec no_answer?(String.t() | nil) :: boolean()
+  defdelegate no_answer?(error), to: Failure
+
   # ── Providers and integrations ──────────────────────────────
 
   defdelegate list_providers(), to: Providers, as: :list

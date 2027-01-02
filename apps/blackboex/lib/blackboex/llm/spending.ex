@@ -30,7 +30,8 @@ defmodule Blackboex.LLM.Spending do
           calls: non_neg_integer(),
           tokens: non_neg_integer(),
           cost: Cost.t(),
-          unpriced: non_neg_integer()
+          unpriced: non_neg_integer(),
+          cut: non_neg_integer()
         }
 
   @typedoc "A month of one project or more. The lists have the most expensive first."
@@ -182,5 +183,5 @@ defmodule Blackboex.LLM.Spending do
   defp most_expensive(rows),
     do: Enum.sort_by(rows, &{-&1.cost, -&1.calls, to_string(&1[:name] || &1[:key])})
 
-  defp nothing, do: %{calls: 0, tokens: 0, cost: 0, unpriced: 0}
+  defp nothing, do: %{calls: 0, tokens: 0, cost: 0, unpriced: 0, cut: 0}
 end

@@ -9,6 +9,8 @@ defmodule BlackboexWeb.Components.FlowEditor.RepairPanel do
   import BlackboexWeb.Components.Shared.Hint
   import BlackboexWeb.Components.Shared.Outcome
 
+  alias Blackboex.LLM
+
   attr :execution, :map, required: true
   attr :rerun, :map, required: true, doc: "the plan of a new run, or `nil`"
   attr :running, :boolean, required: true
@@ -66,6 +68,8 @@ defmodule BlackboexWeb.Components.FlowEditor.RepairPanel do
   end
 
   def repair_panel(%{execution: %{status: "failed"}} = assigns) do
+    assigns = assign(assigns, :repair?, not LLM.no_answer?(assigns.execution.error))
+
     ~H"""
     <.outcome
       tone="error"
@@ -76,7 +80,7 @@ defmodule BlackboexWeb.Components.FlowEditor.RepairPanel do
       <p class="text-foreground">{@execution.error}</p>
       <:actions>
         <.button
-          :if={!@configure_url}
+          :if={@repair? and !@configure_url}
           variant="primary"
           size="compact"
           phx-click="fix_with_ai"

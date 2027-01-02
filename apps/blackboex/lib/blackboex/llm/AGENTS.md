@@ -24,7 +24,8 @@ only place that reads them: ReqLLM hides a 401 of a stream in the `cause` of ano
 |----------|-----|
 | `from/1` | The failure of any error |
 | `message/1` (`LLM.error_message/1` from outside) | The sentence for a person. Also for a limit of spending, an open circuit and no integration |
-| `repeat?/1` | Busy or down. Never a timeout: the provider can charge both |
+| `no_answer?/1` (also in `LLM`) | The text of an error says that the AI did not answer. The flow is not wrong, so the editor does not offer **Fix with AI** |
+| `repeat?/1` | Busy or down. Never a timeout or a connection that closed: the provider can charge both |
 | `provider?/1` | Counts for the circuit. Not a wrong key or a refused request |
 | `retry_after/1`, `name/1`, `detail/1` | The wait that the provider asks, the name in `llm_usage`, the text for the log |
 

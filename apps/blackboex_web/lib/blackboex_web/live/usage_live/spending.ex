@@ -121,9 +121,12 @@ defmodule BlackboexWeb.UsageLive.Spending do
     </.stat_grid>
 
     <.hint :if={@report.total.unpriced > 0} tone="warning" data-role="unpriced">
-      {unpriced(@report.total.unpriced)} without a known cost, and count as $0.00, so no limit stops
-      them. Write the price of the model in its AI integration. A call that failed can also have a
-      cost: the panel of the provider shows it.
+      {calls(@report.total.unpriced)} {if @report.total.unpriced == 1, do: "has", else: "have"} no
+      known cost, so no limit stops them. Write the price of the model in its AI integration.
+    </.hint>
+    <.hint :if={@report.total.cut > 0} icon="hero-information-circle-mini" data-role="cut">
+      {calls(@report.total.cut)} ended before the answer did, and the provider did not say the cost.
+      They count as $0.00 here, and the panel of the provider can show a little more.
     </.hint>
 
     <div class="grid items-start gap-4 lg:grid-cols-2">
@@ -297,9 +300,6 @@ defmodule BlackboexWeb.UsageLive.Spending do
 
   defp stops(:flow),
     do: "Only this flow stops asking the AI. The limit of the project also counts."
-
-  defp unpriced(1), do: "1 call is"
-  defp unpriced(count), do: "#{format_number(count)} calls are"
 
   defp calls(1), do: "1 call"
   defp calls(count), do: "#{format_number(count)} calls"

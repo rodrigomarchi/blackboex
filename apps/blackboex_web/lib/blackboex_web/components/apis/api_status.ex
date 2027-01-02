@@ -14,8 +14,9 @@ defmodule BlackboexWeb.Components.Apis.ApiStatus do
     {status, label} =
       case {assigns.generation || api.generation_status, api.status} do
         {working, _status} when working in @working -> {"running", "AI is working"}
-        {"failed", _status} -> {"failed", "AI did not finish"}
+        # People can still call it: a change that failed is not in the code
         {_done, "published"} -> {"active", "Published"}
+        {"failed", _status} -> {"failed", "AI did not finish"}
         _not_yet -> {"draft", "Not published"}
       end
 

@@ -30,6 +30,8 @@ A project keeps its runs for 90 days, unless you [choose another time]({{page:pe
 
 **Fix with AI** reads the error and proposes a change. You see what changes and can test it with the input that failed. The test uses the answers that other systems already gave, and asks you before it calls one of them. Nothing changes until you accept.
 
+The button is not there when the AI step got no answer, for example because of a limit of spending. The flow has nothing to repair: solve that, and run it again.
+
 ### Go back
 
 **Versions** has the flow after every save, who changed it, and what changed. **Go back to this version** brings one back, as a new version.

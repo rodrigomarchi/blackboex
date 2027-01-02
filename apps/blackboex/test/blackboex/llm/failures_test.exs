@@ -6,6 +6,7 @@ defmodule Blackboex.LLM.FailuresTest do
 
   alias Blackboex.LLM
   alias Blackboex.LLM.CircuitBreaker
+  alias Blackboex.LLM.SpendingLimitError
   alias Blackboex.LLM.Usage
 
   @moduletag :integration
@@ -16,11 +17,12 @@ defmodule Blackboex.LLM.FailuresTest do
 
   setup :create_user_and_org
 
+  defp options(ctx),
+    do: [operation: "test", project_id: ctx.project.id, organization_id: ctx.org.id]
+
   defp ask(kind, ctx, options \\ []) do
     test = self()
-
-    options =
-      [operation: "test", project_id: ctx.project.id, organization_id: ctx.org.id] ++ options
+    options = options(ctx) ++ options
 
     case kind do
       :object ->
@@ -124,6 +126,14 @@ defmodule Blackboex.LLM.FailuresTest do
     assert [%{error: "answer_incomplete"}] = usages(ctx)
   end
 
+  # Nobody sees the text of a step of a flow before it ends, and the provider charges it again
+  test "a connection that drops in the middle is never tried again", ctx do
+    fake_provider(ctx.project, [{:drop, "half an ans"}])
+    assert {:error, :answer_incomplete} = LLM.stream_text("hi", options(ctx))
+    assert length(requests()) == 1
+    assert [%{error: "answer_incomplete"}] = usages(ctx)
+  end
+
   test "a stream that says nothing ends once", ctx do
     fake_provider(ctx.project, [{:silent, "half", 1_000}], %{"receive_timeout" => "150"})
     assert {:error, :timeout} = ask(:stream, ctx)
@@ -162,6 +172,23 @@ defmodule Blackboex.LLM.FailuresTest do
     ask(:stream, ctx, options)
     ask(:stream, ctx, options)
     for _ <- 1..2, do: assert_received({:usage, %{cost_micros: 2000, output_tokens: 500}})
+  end
+
+  test "knows when the AI did not answer, and what asked it is not wrong" do
+    limit = SpendingLimitError.exception(scope: :project, limit: 500_000)
+
+    for reason <- [
+          limit,
+          {:provider_refused, 400, "secret"},
+          :timeout,
+          :invalid_api_key,
+          :no_credit,
+          :llm_circuit_open
+        ],
+        do: assert(LLM.no_answer?(LLM.error_message(reason)))
+
+    for error <- [LLM.error_message(:request_too_long), "no function clause", nil],
+        do: refute(LLM.no_answer?(error))
   end
 
   test "the message of a failure is for people" do

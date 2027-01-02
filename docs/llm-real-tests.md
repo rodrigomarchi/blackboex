@@ -128,12 +128,12 @@ The search by meaning waits for a provider that has it.
 ## 9. Spending, limits and failures
 
 - [ ] 9.1 The total agrees with the panel of DeepSeek, except for the busy hours
-- [ ] 9.2 The limit of a flow: it stops, and the message says why
-- [ ] 9.3 The limit of the project: the chat of an editor, a flow and a public chat each say the right thing
-- [ ] 9.4 A wrong key, in a second integration. The owner of the real key does not touch the first one
-- [ ] 9.5 A model that does not exist
-- [ ] 9.6 The connection ends in the middle of an answer
-- [ ] 9.7 Three runs at the same time
+- [x] 9.2 The limit of a flow: it stops, and the message says why
+- [x] 9.3 The limit of the project: the chat of an editor, a flow and a public chat each say the right thing
+- [x] 9.4 A wrong key, in a second integration. The owner of the real key does not touch the first one
+- [x] 9.5 A model that does not exist
+- [x] 9.6 The connection ends in the middle of an answer
+- [x] 9.7 Three runs at the same time
 
 ## Results
 
@@ -212,6 +212,12 @@ One line for each case. Tokens are input / output.
 | 8.3 | flash | Good. New instructions: one case **Better**, one **Worse**, and nothing invented | | 6,687 / 2,106 | $0.0017 | 4 s | 69 |
 | 8.1 again | flash | Good. After problem 69: 3 calls of the flow for 3 cases, and the same quality | | 4,718 / 575 | $0.0011 | 1 s | |
 | Plan | flash | Good. A plan is an object too, so it was asked once after problem 69. It is clear for a person who does not program | | 3,278 / 360 | $0.0007 | 2 s | |
+| 9.2 | | Good. The run stops before the call, and says the limit. The editor warns at the top, and the public chat only says that there is no answer. The screen takes no limit of less than a cent, so this one was set in the database | | | $0 | | 71 |
+| 9.3 | | Good. The editor of an API, a flow and a public chat stop, each one with its words. Of the editors, only the one of an API was tried | | | $0 | | 70, 71, 72 |
+| 9.4 | | Good. One call, and **The AI provider refused the key of the integration**. A provider on this computer gave the 401, so no key left it | | | $0 | | 73 |
+| 9.5 | flash | Good. **Test** shows the names that DeepSeek accepts, `deepseek-flash` and `deepseek-v4-pro`. The one of these tests still works and is not in that list. And the flow says to test the integration | | | $0 | | 71 |
+| 9.6 | | A provider on this computer closed the connection. One step asked for it again for 44 s. After problem 74: one call and 2 s | | | $0 | 2 s | 74, 75 |
+| 9.7 | flash | Good. The three cases of 8.1 again started in the same instant, and each one has its answer | | | | 1 s | |
 
 In 2.7 a person stopped the run, so there is nothing to accept. A partial result comes when a limit or the provider stops
 it: only the automated tests saw that one so far.
@@ -289,6 +295,12 @@ it: only the automated tests saw that one so far.
 | 67 | 8.1 | The check was in English, and its reason in Spanish | The model followed the language of the answer | 6206331e |
 | 68 | 8.1 | The answer was JSON, with `\n` in the text | An object inside another was never shown as lines | 6206331e |
 | 69 | 8.1 | An answer with fields needed a second call in half of the cases | DeepSeek does not have to call a tool while it thinks, and our prompt asked for a plain text. Objects now go without the thinking, and the prompt asks only for the fields | 6206331e |
+| 70 | 9.3 | With the warning of the limit at the top, the field of the chat of an API was below the end of the window | The page had the height of the window, and not of what the warning leaves | COMMIT |
+| 71 | 9.2 | **Fix with AI** in a flow that only lost the AI | Every failure had the button. Now it is not there when the provider, the key or the money is the cause | COMMIT |
+| 72 | 9.1 | The page of the spending asked for the price of a model that has one | It counted calls that were cut as calls without a price | COMMIT |
+| 73 | 9.4 | The buttons of two integrations were not in line | The actions of a table started at the left | COMMIT |
+| 74 | 9.6 | A connection that closed in the middle was asked again many times, and each one can be charged | It looked the same as a provider that is down. Now it is an answer without its end, and nobody repeats it | COMMIT |
+| 75 | 9.6 | A published API said only **AI did not finish** after a change that failed | The failure of the AI came before the state of the API | COMMIT |
 
 ## Learned
 
@@ -329,3 +341,6 @@ it: only the automated tests saw that one so far.
 - **Compare the number of calls with the number of cases.** The answers were right, so only the count showed the second calls.
 - **A prompt that asks for a text and for fields gets the text half of the times.** Ask for one form, and read what the provider says about tools and thinking.
 - The tests of quality cost $0.0068, in 31 calls.
+- **Test a failure with a provider on this computer.** It costs nothing, no key leaves, and the number of requests shows what the screen hides.
+- **Before a call is repeated, ask if the first one can be charged.** Only a refusal, or a connection that never opened, is free.
+- The spending, the limits and the failures cost $0.

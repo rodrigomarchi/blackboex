@@ -90,7 +90,8 @@ defmodule BlackboexWeb.Layouts do
 
         <main class="flex-1 flex flex-col overflow-hidden">
           <.spending_warnings {assigns} />
-          {@inner_content}
+          <%!-- A page with the height of the window has only what the warning leaves --%>
+          <div class="flex min-h-0 flex-1 flex-col">{@inner_content}</div>
         </main>
       </div>
     </div>

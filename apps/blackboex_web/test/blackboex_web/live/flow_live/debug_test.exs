@@ -247,6 +247,15 @@ defmodule BlackboexWeb.FlowLive.DebugTest do
       assert_has(view, "a[href$='/integrations']", "Connect an AI")
     end
 
+    test "is not for a flow that only lost the AI", ctx do
+      llm_integration_fixture(%{project: ctx.project})
+      error = Blackboex.LLM.error_message(:timeout)
+      view = open(ctx, ran(ctx.flow, steps(~s|raise "#{error}"|)))
+
+      refute_has(view, "[data-testid=flow-fix-with-ai]")
+      assert_has(view, "[data-testid=flow-run-again]")
+    end
+
     test "asks the agent, and shows the tested change when it ends", ctx do
       llm_integration_fixture(%{project: ctx.project})
       failed = ran(ctx.flow, steps(~s|raise "no"|))

@@ -158,6 +158,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Data shows an object inside another as lines, and not as JSON
 - In a test of quality, the reason of the AI is in the language of the check
 - An AI step with fields answers with one call in DeepSeek, and not two
+- A call to an AI whose connection closes in the middle is not repeated, because the provider can charge each one
+- **Fix with AI** is not there when the flow only lost the AI
+- The page of AI spending does not ask for the price of a model that has one
+- A published API says so also after a change that the AI did not finish
+- The warning of a limit of spending does not push the chat of an API out of the window
 - The starters of the chats only suggest what they can answer, and say what they create
 - Long texts in the history of a flow are no longer cut, and a text shows as a text
 - A name with a hyphen between spaces no longer gives an address with three hyphens

@@ -102,7 +102,8 @@ defmodule BlackboexWeb.ApiLive.PanelsTest do
 
       code = "def handle(_), do: %{ok: true}"
       {:ok, _module} = Compiler.compile(api, code)
-      {:ok, _api} = Apis.update_api(api, %{status: "published"})
+      # A change that the AI did not finish takes nothing from the people who call it
+      {:ok, _api} = Apis.update_api(api, %{status: "published", generation_status: "failed"})
 
       {:ok, view, _html} = live(conn, api_editor(api, "chat"))
 

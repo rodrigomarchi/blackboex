@@ -10,6 +10,10 @@ defmodule Blackboex.LLM.SpendingLimitError do
 
   @type t :: %__MODULE__{message: String.t(), scope: :project | :flow, limit: Cost.t()}
 
+  @doc "What every message of this error says."
+  @spec reached() :: String.t()
+  def reached, do: "reached its limit of AI spending"
+
   @impl true
   def exception(options) do
     scope = Keyword.fetch!(options, :scope)
@@ -18,8 +22,7 @@ defmodule Blackboex.LLM.SpendingLimitError do
     %__MODULE__{
       scope: scope,
       limit: limit,
-      message:
-        "This #{scope} reached its limit of AI spending for the month (#{Cost.format(limit)})."
+      message: "This #{scope} #{reached()} for the month (#{Cost.format(limit)})."
     }
   end
 end

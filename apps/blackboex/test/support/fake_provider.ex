@@ -13,6 +13,7 @@ defmodule Blackboex.FakeProvider do
           {:text, String.t()}
           | {:length, String.t()}
           | {:cut, String.t()}
+          | {:drop, String.t()}
           | {:slow, pos_integer(), answer()}
           | {:silent, String.t(), pos_integer()}
           | {:status, pos_integer()}
@@ -150,6 +151,12 @@ defmodule Blackboex.FakeProvider do
     # Without streaming a connection that drops brings nothing
     defp answer(conn, {:cut, text}, %{"stream" => true}), do: start(conn, message(text))
     defp answer(_conn, {:cut, _text}, _body), do: raise("the connection drops")
+
+    # The network fails, and not only the answer
+    defp answer(conn, {:drop, text}, %{"stream" => true}) do
+      start(conn, message(text))
+      raise "the connection drops"
+    end
 
     defp answer(conn, {:silent, text, ms}, %{"stream" => true}) do
       conn = start(conn, message(text))

@@ -104,16 +104,16 @@ and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md
 | 29 | 2.5 | The undo had no authentication, could not use the answer, and failed in silence | Made for a demonstration and never used for real | d5725aaa |
 | 30 | 2.5 | A new step stayed alone when the selected one already went somewhere | Only free exits counted | d5725aaa |
 | 31 | 2.5 | A new Fail step said only "Error:" | Its text used a field that no flow has | d5725aaa |
-| 32 | 3.1 | Bad JSON, a body that is too large and a GET answered a page of HTML | The errors of the framework, before our code | COMMIT |
-| 33 | 3.1 | JSON without its header, or a list, said "customer is required" | The body was read as a form, or put in a field that nobody asked for | COMMIT |
-| 34 | 3.1 | A number in a simple form was refused as a text | Only forms with files got the types of the fields | COMMIT |
-| 35 | 3.1 | A flow that answers at once said 202 to an input that is wrong | Only the first step checked it | COMMIT |
-| 36 | 3.4 | **A flow could not tell another system where to answer**, and who started one that answers at once never got the address | Only the answer of the first call had it, and without the host | COMMIT |
-| 37 | 3.4 | Our own example sent an address that we invented, so nobody could approve | There was no real one to send | COMMIT |
-| 38 | 3.4 | A run that waits did not say for what, until when, or how to continue it | The history showed only "Waiting" | COMMIT |
-| 39 | 3.4 | Opening Automation left an old run on the canvas | Only Run closed it | COMMIT |
-| 40 | 3.4 | The icons of the steps were not the same in the list and on the canvas, and a name could write HTML on the canvas | Two catalogs of icons, and a name without escape | COMMIT |
-| 41 | 3.5 | Four questions, such as the one of a new secret, were dialogs of the browser | Older than our own dialog | COMMIT |
+| 32 | 3.1 | Bad JSON, a body that is too large and a GET answered a page of HTML | The errors of the framework, before our code | edd556d8 |
+| 33 | 3.1 | JSON without its header, or a list, said "customer is required" | The body was read as a form, or put in a field that nobody asked for | edd556d8 |
+| 34 | 3.1 | A number in a simple form was refused as a text | Only forms with files got the types of the fields | edd556d8 |
+| 35 | 3.1 | A flow that answers at once said 202 to an input that is wrong | Only the first step checked it | edd556d8 |
+| 36 | 3.4 | **A flow could not tell another system where to answer**, and who started one that answers at once never got the address | Only the answer of the first call had it, and without the host | edd556d8 |
+| 37 | 3.4 | Our own example sent an address that we invented, so nobody could approve | There was no real one to send | edd556d8 |
+| 38 | 3.4 | A run that waits did not say for what, until when, or how to continue it | The history showed only "Waiting" | edd556d8 |
+| 39 | 3.4 | Opening Automation left an old run on the canvas | Only Run closed it | edd556d8 |
+| 40 | 3.4 | The icons of the steps were not the same in the list and on the canvas, and a name could write HTML on the canvas | Two catalogs of icons, and a name without escape | edd556d8 |
+| 41 | 3.5 | Four questions, such as the one of a new secret, were dialogs of the browser | Older than our own dialog | edd556d8 |
 
 ## Learned
 

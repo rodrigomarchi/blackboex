@@ -30,7 +30,7 @@ defmodule BlackboexWeb.FlowLive.FilesTest do
 
   defp choose(view, field, name, content) do
     view
-    |> file_input("#run-files", field, [%{name: name, content: content}])
+    |> file_input("#run-form", field, [%{name: name, content: content}])
     |> render_upload(name)
   end
 
@@ -40,14 +40,17 @@ defmodule BlackboexWeb.FlowLive.FilesTest do
   describe "run by hand" do
     setup %{view: view} do
       render_click(view, "open_run_drawer")
-      render_hook(view, "update_run_input", %{"value" => ~s|{"title": "Taxi"}|})
       :ok
     end
 
+    defp run(view, title),
+      do: view |> form("#run-form", %{"answers[title]" => title}) |> render_submit()
+
     test "sends the chosen files with the rest of the input", ctx do
+      assert_has(ctx.view, "#run-title[value=example]")
       choose(ctx.view, "receipt", "taxi.png", png())
       choose(ctx.view, "photos", "a.pdf", pdf())
-      click(ctx.view, "[data-testid=flow-run-execute]")
+      run(ctx.view, "Taxi")
       wait_until(ctx.view, "[data-testid=flow-execution-status]")
 
       [execution] = FlowExecutions.list_executions_for_flow(ctx.flow.id)
@@ -55,13 +58,26 @@ defmodule BlackboexWeb.FlowLive.FilesTest do
       assert %{name: "taxi.png", source: "person"} = Files.get(ctx.project.id, receipt["file_id"])
       assert photo["type"] == "application/pdf"
       assert_has(ctx.view, "[data-role=file]", "taxi.png")
+
+      # To run it again, all of it is still there
+      render_click(ctx.view, "open_run_drawer")
+      assert_has(ctx.view, "#run-title[value=Taxi]")
+      assert_has(ctx.view, "#run-form [data-role=file]", "a.pdf")
+      choose(ctx.view, "photos", "b.pdf", pdf())
+      run(ctx.view, "Taxi 2")
+
+      wait_until(ctx.view, "[data-testid=flow-executions-drawer] [title='Open b.pdf']")
+      again = FlowExecutions.list_executions_for_flow(ctx.flow.id)
+      again = Enum.find(again, &(&1.input["title"] == "Taxi 2"))
+      assert again.input["receipt"] == receipt
+      assert ["a.pdf", "b.pdf"] = Enum.map(again.input["photos"], & &1["name"])
     end
 
-    test "the run says which file is missing", ctx do
-      click(ctx.view, "[data-testid=flow-run-execute]")
-      wait_until(ctx.view, "[data-testid=flow-execution-error]")
-      error = ctx.view |> element("[data-testid=flow-execution-error]") |> render()
-      assert error =~ "receipt"
+    test "what is wrong is next to its field, and nothing runs", ctx do
+      run(ctx.view, "")
+      assert_has(ctx.view, "#run-title-error", "Is required")
+      assert_has(ctx.view, "#run-receipt-error", "Is required")
+      assert FlowExecutions.list_executions_for_flow(ctx.flow.id) == []
     end
 
     test "a chosen file can be taken out", ctx do

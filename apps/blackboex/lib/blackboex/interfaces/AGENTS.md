@@ -5,7 +5,7 @@ The pages where people start a flow, without knowing that it exists. Facade:
 
 | Module | Role |
 |--------|------|
-| `Interface` | Table `interfaces`: `flow_id`, `kind` (`form` or `chat`), `token`, `title`, `description`, `color`, `access`, `hourly_limit`, `published`, `sites` (the other sites that can show it), and what is only of a form or of a chat. A flow has one of each kind |
+| `Interface` | Table `interfaces`: `flow_id`, `kind` (`form` or `chat`), `token`, `title`, `description`, `color`, `look` (`dark` or `light`), `access`, `hourly_limit`, `published`, `sites` (the other sites that can show it), and what is only of a form or of a chat. A flow has one of each kind |
 | `FormField` | Embedded: how a field looks (`label`, `type`, `help`, `hidden`). Its rules come from the flow |
 | `FormFields` | Start step → fields of the form, and values of a person → input of the flow |
 | `Entry` | The door: open, allowed, limit. `start/3` is the only way to start a flow from a page |
@@ -35,7 +35,8 @@ The pages where people start a flow, without knowing that it exists. Facade:
 | `submit(form, values, user)` | `{:ok, %{execution_id: _}} \| {:error, :closed \| :limit \| {:fields, errors}}` | Starts the flow |
 | `result(interface, execution_id)` | `:running \| :waiting \| :failed \| {:done, output}` | For who sent it |
 | `result_text(output)` | `String.t() \| nil` | The text to read, or `nil` when it is data |
-| `file_fields(flow)` | `[FormField.t()]` | The fields of files of a flow, for who runs it by hand |
+| `input_fields(flow, input)` | `{[FormField.t()], values}` | The fields of a flow without a form, and what an input has in them, as a person types it. A value that its field would lose gets another type |
+| `build_input(flow, fields, values)` | `{:ok, input} \| {:error, %{name => text}}` | The input, from what a person wrote in these fields |
 | `send_message(chat, conversation_id, %{text: _, uploads: _}, user)` | `{:ok, conversation_id} \| {:error, :closed \| :limit \| :busy \| :empty \| :too_long \| :too_many_files \| {:file, text}}` | Starts the flow with a message. Files only when the chat has `accept_files`, at most `max_message_files/0`. `nil` starts a conversation |
 | `turns_of(chat, conversation_id, user)`, `turns(chat, conversation_id)` | `[turn]` | Each message with its `result`. The first is for the person and hides what is not theirs |
 | `list_conversations(chat, opts)`, `count_conversations(chat)` | `[summary]`, `integer` | The last to change first |

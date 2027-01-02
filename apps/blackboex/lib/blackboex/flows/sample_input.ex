@@ -2,8 +2,7 @@ defmodule Blackboex.Flows.SampleInput do
   @moduledoc """
   Generates example input JSON from a flow's start node payload_schema.
 
-  Used to pre-fill the Test Run modal with a valid example payload
-  that respects field types and constraints (enum, min/max, min_length, etc.).
+  Used where a person starts a flow by hand, with a valid example that respects field types and constraints (enum, min/max, min_length, etc.).
   """
 
   alias Blackboex.Flows.Flow
@@ -56,22 +55,24 @@ defmodule Blackboex.Flows.SampleInput do
 
   defp sample_value(_), do: nil
 
+  # As the fields of a form, the name says what the text is
+  defp sample_text(name) do
+    cond do
+      name =~ "email" -> "ana@example.com"
+      name =~ ~r/(^|_)date$/ -> Date.to_iso8601(Date.utc_today())
+      true -> @default_string
+    end
+  end
+
   # ── String ──
 
-  defp sample_for_type("string", constraints, _field) do
-    cond do
-      enum = constraints["enum"] ->
-        List.first(enum)
+  defp sample_for_type("string", %{"enum" => [first | _others]}, _field), do: first
 
-      min = constraints["min_length"] ->
-        String.duplicate("a", min)
-
-      max = constraints["max_length"] ->
-        String.slice(@default_string, 0, max)
-
-      true ->
-        @default_string
-    end
+  defp sample_for_type("string", constraints, field) do
+    text = sample_text(field["name"] || "")
+    times = ceil((constraints["min_length"] || 0) / String.length(text))
+    text = String.duplicate(text, max(times, 1))
+    if max = constraints["max_length"], do: String.slice(text, 0, max), else: text
   end
 
   # ── Integer ──

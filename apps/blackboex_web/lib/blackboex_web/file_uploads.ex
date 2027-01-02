@@ -73,36 +73,33 @@ defmodule BlackboexWeb.FileUploads do
     end
   end
 
-  @doc "The same for all the fields of files: `%{name => uploads}`, or the errors by name."
-  @spec read_fields(Socket.t(), [map()]) ::
-          {:ok, %{String.t() => [Upload.t()]}} | {:error, %{String.t() => String.t()}}
+  @doc "What arrived in each field of files, or its error, by the name of the field."
+  @spec read_fields(Socket.t(), [map()]) :: %{
+          String.t() => [Upload.t()] | {:error, String.t()}
+        }
   def read_fields(socket, fields) do
-    results =
-      for %{max_files: max, name: name} when max > 0 <- fields, do: {name, read(socket, name)}
-
-    case for {name, {:error, error}} <- results, into: %{}, do: {name, error} do
-      errors when errors == %{} ->
-        {:ok, for({name, {:ok, files}} <- results, into: %{}, do: {name, files})}
-
-      errors ->
-        {:error, errors}
+    for %{max_files: max, name: name} when max > 0 <- fields, into: %{} do
+      with {:ok, files} <- read(socket, name), do: {name, files}, else: (error -> {name, error})
     end
   end
 
   @doc """
   Saves in the project what `read_fields/2` gives, as sent by the person who is logged in: the
-  files by the name of the field. `then` saves what has them. When something cannot be saved,
-  nothing is, and the files wait for another try.
+  files by the name of the field. `then` saves what has them, and also gets the errors, to say all
+  that is wrong together. When something cannot be saved, nothing is, and the files wait for another
+  try.
   """
   @spec store_fields(
           Socket.t(),
-          %{String.t() => [Upload.t()]},
-          (%{String.t() => [StoredFile.t()]} -> {:ok, result} | {:error, term()})
+          %{String.t() => [Upload.t()] | {:error, String.t()}},
+          (%{String.t() => [StoredFile.t()] | {:error, String.t()}} ->
+             {:ok, result} | {:error, term()})
         ) :: {:ok, result} | {:error, term()}
         when result: term()
-  def store_fields(%{assigns: %{current_scope: scope}}, uploads, then \\ &{:ok, &1}) do
+  def store_fields(%{assigns: %{current_scope: scope}}, files, then) do
+    {errors, uploads} = Map.split_with(files, fn {_name, files} -> is_tuple(files) end)
     attrs = %{source: "person", created_by_id: scope.user.id}
-    Files.store_all(scope.project.id, uploads, attrs, then)
+    Files.store_all(scope.project.id, uploads, attrs, &then.(Map.merge(&1, errors)))
   end
 
   @doc """

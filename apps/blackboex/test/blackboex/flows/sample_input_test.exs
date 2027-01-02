@@ -127,8 +127,8 @@ defmodule Blackboex.Flows.SampleInputTest do
 
       result = SampleInput.generate(flow)
 
-      assert result["name"] == "a"
-      assert result["email"] == "example"
+      assert result["name"] == "example"
+      assert result["email"] == "ana@example.com"
       assert result["phone"] == "example"
     end
 
@@ -165,11 +165,11 @@ defmodule Blackboex.Flows.SampleInputTest do
     test "generates string of min_length when min_length constraint" do
       flow =
         build_flow([
-          string_field("code", %{"constraints" => %{"min_length" => 3}})
+          string_field("code", %{"constraints" => %{"min_length" => 20}})
         ])
 
       result = SampleInput.generate(flow)["code"]
-      assert String.length(result) == 3
+      assert String.length(result) >= 20
     end
 
     test "generates string within max_length when max_length only" do

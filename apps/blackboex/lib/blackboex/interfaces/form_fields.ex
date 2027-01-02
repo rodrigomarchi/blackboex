@@ -12,6 +12,7 @@ defmodule Blackboex.Interfaces.FormFields do
 
   @text_types ~w(text long_text email date datetime)
   @max_files 10
+  @email ~r/^[^\s@]+@[^\s@]+\.[^\s@]+$/
   @long_names ~r/message|description|comment|detail|reason|notes|feedback/
 
   @doc "The fields that the schema has now, with what was saved about each one."
@@ -40,7 +41,9 @@ defmodule Blackboex.Interfaces.FormFields do
 
   @doc """
   The input of the flow. `values` has what the person typed, by the name of the field. A field of
-  files only takes `%StoredFile{}`: what arrives from a browser never has one. The errors are in the words of the person who fills the form.
+  files only takes `%StoredFile{}`: what arrives from a browser never has one. A value that could
+  not be read is `{:error, text}`, so all that is wrong comes together. The errors are in the words
+  of the person who fills the form.
   """
   @spec build_input([map()] | nil, [FormField.t()], map()) ::
           {:ok, map()} | {:error, %{String.t() => String.t()}}
@@ -51,7 +54,7 @@ defmodule Blackboex.Interfaces.FormFields do
     rules =
       case SchemaValidator.validate_payload(input, schema) do
         {:ok, _input} -> %{}
-        {:error, errors} -> Map.new(errors, &{&1.field, friendly(&1.message)})
+        {:error, errors} -> errors |> Enum.reverse() |> Map.new(&rule/1)
       end
 
     case Map.merge(rules, errors) do
@@ -67,6 +70,41 @@ defmodule Blackboex.Interfaces.FormFields do
       {name, Enum.reduce(String.split(name, "."), input, &dig/2)}
     end)
   end
+
+  @doc """
+  The fields to change an input that exists, and its values as a person types them. A value that
+  its field would lose, such as a text with lines in a field of one line, gets one that shows it.
+  """
+  @spec for_input([FormField.t()], map()) :: {[FormField.t()], map()}
+  def for_input(fields, input) do
+    values = values(fields, input)
+    fields = Enum.map(fields, &%{&1 | type: fit(&1.type, values[&1.name])})
+    {fields, Map.new(fields, &{&1.name, typed(&1.type, values[&1.name])})}
+  end
+
+  defp fit(type, nil), do: type
+
+  defp fit(type, value) when type in ~w(text email date) and is_binary(value) do
+    cond do
+      value =~ "\n" -> "long_text"
+      type == "email" and not (value =~ @email) -> "text"
+      type == "date" and not match?({:ok, _date}, Date.from_iso8601(value)) -> "text"
+      true -> type
+    end
+  end
+
+  defp fit("list", items) when is_list(items),
+    do: if(Enum.any?(items, &(not one_line?(&1))), do: "json", else: "list")
+
+  defp fit(type, _value), do: type
+
+  defp one_line?(item) when is_binary(item),
+    do: item != "" and item == String.trim(item) and not (item =~ "\n")
+
+  defp one_line?(item), do: is_number(item)
+
+  defp typed("list", items) when is_list(items), do: Enum.join(items, "\n")
+  defp typed(_type, value), do: value
 
   # ── Fields ───────────────────────────────────────────────────
 
@@ -156,6 +194,8 @@ defmodule Blackboex.Interfaces.FormFields do
     end
   end
 
+  defp cast(_form_field, _field, {:error, message}), do: {:error, message}
+  defp cast(%{type: "json"}, _field, []), do: {:ok, []}
   defp cast(_form_field, _field, value) when value in [nil, "", []], do: {:ok, nil}
 
   defp cast(%{type: "file"}, _field, [%StoredFile{} = file]), do: {:ok, Files.reference(file)}
@@ -172,7 +212,7 @@ defmodule Blackboex.Interfaces.FormFields do
   defp cast(%{type: "email"}, _field, value) do
     value = value |> to_string() |> String.trim()
 
-    if value =~ ~r/^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+    if value =~ @email,
       do: {:ok, value},
       else: {:error, "is not a valid email"}
   end
@@ -191,6 +231,17 @@ defmodule Blackboex.Interfaces.FormFields do
 
   defp cast(%{type: "list"}, _field, _value), do: {:error, "must be a text"}
   defp cast(form_field, _field, value), do: Tables.cast_value(form_field, value)
+
+  # A rule about one item of a list is an error of its field: "item 2 must be an image"
+  defp rule(%{field: path, message: message}) do
+    case Regex.run(~r/^([^\[]+)\[(\d+)\]\.?(.*)$/, path) do
+      nil -> {path, friendly(message)}
+      [_path, name, index, ""] -> {name, "item #{number(index)} #{friendly(message)}"}
+      [_path, name, index, of] -> {name, "item #{number(index)}: #{of} #{friendly(message)}"}
+    end
+  end
+
+  defp number(index), do: String.to_integer(index) + 1
 
   # The rules of a flow are for who writes flows
   defp friendly("must match pattern" <> _pattern), do: "is not in the expected format"

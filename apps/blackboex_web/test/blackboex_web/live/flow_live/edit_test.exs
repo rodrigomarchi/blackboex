@@ -565,7 +565,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
 
     # ── Test Run modal ──────────────────────────────────────────────────
 
-    test "run modal opens with pre-filled example input from payload_schema", %{
+    test "the run has the fields of the Start step, with an example", %{
       conn: conn,
       user: user
     } do
@@ -576,19 +576,14 @@ defmodule BlackboexWeb.FlowLive.EditTest do
 
       html = render_click(view, "open_run_drawer")
 
-      # The hello_world template has payload_schema with name (min_length: 1),
-      # email, and phone fields — the code editor data-value should contain
-      # the pre-filled JSON with these field names
       assert html =~ "Test Run"
-      assert html =~ "name"
-      assert html =~ "email"
-      assert html =~ "phone"
-
-      # Verify the data-value attribute contains actual JSON (not just "{}")
-      refute html =~ ~s(data-value="{}")
+      assert_has(view, "#run-name[value=example]")
+      assert_has(view, "#run-email[type=email][value='ana@example.com']")
+      assert_has(view, "#run-phone")
+      refute_has(view, "#run-json")
     end
 
-    test "run modal opens with empty JSON when flow has no payload_schema", %{
+    test "the run is JSON when the Start step has no fields", %{
       conn: conn,
       user: user
     } do
@@ -607,8 +602,12 @@ defmodule BlackboexWeb.FlowLive.EditTest do
       html = render_click(view, "open_run_drawer")
 
       assert html =~ "Test Run"
-      # With no payload_schema, the data-value should be empty JSON object
       assert html =~ ~s(data-value="{}")
+
+      for {text, problem} <- [{~s|{"name":|, "not valid JSON"}, {"[]", "Must be a JSON object"}] do
+        render_hook(view, "flow_input_json", %{"value" => text})
+        assert view |> element("#run-form") |> render_submit() =~ problem
+      end
     end
 
     test "a change that is not saved is saved before the run", %{conn: conn, user: user} do

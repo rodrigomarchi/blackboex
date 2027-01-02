@@ -23,7 +23,8 @@ defmodule BlackboexWeb.EmbedController do
           kind: page.kind,
           title: page.title,
           path: @paths[page.kind] <> page.token,
-          color: ColorSwatches.css_color(page.color)
+          color: ColorSwatches.css_color(page.color),
+          look: page.look
         })
     end
   end

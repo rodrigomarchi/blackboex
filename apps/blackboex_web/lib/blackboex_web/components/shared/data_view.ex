@@ -1,13 +1,16 @@
 defmodule BlackboexWeb.Components.Shared.DataView do
   @moduledoc """
-  Data for people to read: one line for each field of an object, and of an object inside it. A list
-  or what is deeper shows as JSON inside its line, and a file as something to open.
+  Data for people to read: one line for each field of an object, and of the objects and the lists
+  inside it. Only what is very deep shows as JSON, and a file as something to open.
   """
   use BlackboexWeb.Component
 
   import BlackboexWeb.Components.Shared.FileChip
 
   alias Blackboex.Files
+
+  # After these levels, lines inside lines are harder to read than JSON
+  @max_depth 3
 
   attr :data, :any, required: true
   attr :class, :any, default: nil
@@ -29,8 +32,7 @@ defmodule BlackboexWeb.Components.Shared.DataView do
       >
         <dt class="truncate text-muted-foreground" title={name}>{label(name)}</dt>
         <dd class="min-w-0">
-          <.fields :if={object?(value)} data={value} file_path={@file_path} />
-          <.value :if={!object?(value)} value={value} file_path={@file_path} />
+          <.value value={value} file_path={@file_path} />
         </dd>
       </div>
     </dl>
@@ -47,39 +49,53 @@ defmodule BlackboexWeb.Components.Shared.DataView do
     """
   end
 
-  attr :data, :map, required: true
+  attr :value, :any, required: true
   attr :file_path, :any, required: true
+  attr :depth, :integer, default: 1
 
-  defp fields(assigns) do
+  defp value(%{value: %{"file_id" => _id}} = assigns),
+    do: ~H|<.file_chips files={[@value]} path={@file_path} />|
+
+  defp value(%{value: value, depth: depth} = assigns)
+       when is_map(value) and value != %{} and depth < @max_depth do
     ~H"""
     <dl class="space-y-2">
-      <div :for={{name, value} <- Enum.sort(@data)}>
+      <div :for={{name, value} <- Enum.sort(@value)}>
         <dt class="truncate text-xs text-muted-foreground" title={name}>{label(name)}</dt>
-        <dd class="min-w-0"><.value value={value} file_path={@file_path} /></dd>
+        <dd class="min-w-0"><.value value={value} file_path={@file_path} depth={@depth + 1} /></dd>
       </div>
     </dl>
     """
   end
 
-  defp object?(%{"file_id" => _id}), do: false
-  defp object?(value), do: is_map(value) and value != %{}
-
-  attr :value, :any, required: true
-  attr :file_path, :any, required: true
-
-  defp value(%{value: value} = assigns) when is_map(value) or is_list(value) do
-    files = Files.references(value)
-
-    # When there is nothing but files, their data says nothing more
+  defp value(%{value: [_first | _others] = value, depth: depth} = assigns)
+       when depth < @max_depth do
     assigns =
-      assign(assigns, files: files, only_files?: files != [] and files == List.wrap(value))
+      assign(assigns,
+        only_files?: Files.references(value) == value,
+        groups?: Enum.any?(value, &(is_map(&1) or is_list(&1)))
+      )
 
     ~H"""
-    <pre
+    <.file_chips :if={@only_files?} files={@value} path={@file_path} />
+    <ul
       :if={!@only_files?}
-      class="max-h-48 overflow-auto whitespace-pre-wrap break-words font-mono text-xs"
-    ><%= Jason.encode!(@value, pretty: true) %></pre>
-    <.file_chips files={@files} path={@file_path} class={!@only_files? && "mt-2"} />
+      class={["max-h-96 overflow-auto", if(@groups?, do: "space-y-2", else: "space-y-0.5")]}
+    >
+      <li :for={item <- @value} class={@groups? && "border-l-2 border-border pl-3"}>
+        <.value value={item} file_path={@file_path} depth={@depth + 1} />
+      </li>
+    </ul>
+    """
+  end
+
+  defp value(%{value: value} = assigns) when value in [%{}, []],
+    do: ~H|<span class="text-muted-foreground">—</span>|
+
+  defp value(%{value: value} = assigns) when is_map(value) or is_list(value) do
+    ~H"""
+    <pre class="max-h-48 overflow-auto whitespace-pre-wrap break-words font-mono text-xs"><%= Jason.encode!(@value, pretty: true) %></pre>
+    <.file_chips files={Files.references(@value)} path={@file_path} class="mt-2" />
     """
   end
 

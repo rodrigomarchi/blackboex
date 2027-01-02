@@ -88,7 +88,10 @@ defmodule BlackboexWeb.Components.Interfaces.EmbedSettings do
   @spec embed_preview(map()) :: Phoenix.LiveView.Rendered.t()
   def embed_preview(assigns) do
     ~H"""
-    <.site_preview address={hd(@draft.sites)} class={scope_class(@draft.color)}>
+    <.site_preview
+      address={hd(@draft.sites)}
+      class={[scope_class(@draft.color), @draft.look == "light" && "look-light"]}
+    >
       <div :if={@draft.kind == "form"} class="overflow-hidden rounded-md border bg-card">
         <div class="h-1 bg-primary" />
         <p class="truncate px-3 py-4 text-xs font-medium">{@draft.title}</p>

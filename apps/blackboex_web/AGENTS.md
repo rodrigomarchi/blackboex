@@ -210,6 +210,7 @@ Use `make test.js` for Vitest and `make lint.js` for ESLint plus Prettier checks
 | `BeamMonitor` | BEAM VM monitoring (process counts, memory, run queues) |
 | `RateLimiterBackend` | ETS-based rate limiting backend with periodic cleanup |
 | `FileUploads` | Files that a person sends from a LiveView: `allow/4`, `allow_fields/3`, `read/2`, `store_fields/3`, `clear/2`, `cancel/2` |
+| `FlowInput` | What a person writes to start a flow by hand, in a case of quality and in a schedule: fields, or JSON without them. `on_mount`, `open/3`, `reopen/2`, `change/2`, `read/3` |
 | `FileAccess` | The address of a file: `path/1` for people of the project, `signed_path/2` for public pages, `fetch/3` |
 | `UploadToProject` | Saves each piece of a file in the project while it arrives. `FileUploads` uses it |
 | `UploadToMemory` | Reads an uploaded file in memory, without a temporary file (CSV of tables) |

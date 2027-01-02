@@ -21,7 +21,11 @@
 /* ── Canvas: dot grid background ── */
 #drawflow-canvas {
   background-color: hsl(var(--background));
-  background-image: radial-gradient(circle, hsl(var(--border)) 1px, transparent 1px);
+  background-image: radial-gradient(
+    circle,
+    hsl(var(--border)) 1px,
+    transparent 1px
+  );
   background-size: 20px 20px;
 }
 
@@ -37,12 +41,18 @@
   color: hsl(var(--card-foreground));
   border-radius: 0.625rem;
   min-width: 180px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.06);
-  transition: box-shadow 0.15s, border-color 0.15s;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.08),
+    0 1px 2px rgba(0, 0, 0, 0.06);
+  transition:
+    box-shadow 0.15s,
+    border-color 0.15s;
 }
 
 .drawflow .drawflow-node:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1), 0 2px 4px rgba(0, 0, 0, 0.06);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.1),
+    0 2px 4px rgba(0, 0, 0, 0.06);
 }
 
 .drawflow .drawflow-node.selected,
@@ -50,7 +60,8 @@
   background: hsl(var(--card));
   border-color: var(--node-color, hsl(var(--primary)));
   border-left-color: var(--node-color, hsl(var(--primary)));
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--node-color, hsl(var(--primary))) 25%, transparent);
+  box-shadow: 0 0 0 2px
+    color-mix(in srgb, var(--node-color, hsl(var(--primary))) 25%, transparent);
 }
 
 /* ── Connection ports ── */
@@ -61,7 +72,10 @@
   background: hsl(var(--card));
   border: 2px solid hsl(var(--muted-foreground));
   border-radius: 50%;
-  transition: background 0.15s, border-color 0.15s, transform 0.15s;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    transform 0.15s;
 }
 
 .drawflow .drawflow-node .input:hover,
@@ -159,7 +173,9 @@
   font-size: var(--content-font-sm);
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.1s, border-color 0.1s;
+  transition:
+    background 0.1s,
+    border-color 0.1s;
   line-height: 1;
 }
 
@@ -307,6 +323,48 @@
   --chart-axis: 240 6% 35%;
 }
 
+/* Safari on a phone zooms the page when the text of a field is smaller than 16 pixels */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: var(--text-base) !important;
+  }
+}
+
+/* A form or a chat in a light site. Its colors are darker, to read them over white */
+.look-light {
+  color-scheme: light;
+  --background: 240 20% 97%;
+  --foreground: 240 10% 12%;
+  --card: 0 0% 100%;
+  --card-foreground: 240 10% 12%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 240 10% 12%;
+  --secondary: 240 10% 93%;
+  --secondary-foreground: 240 10% 12%;
+  --muted: 240 10% 93%;
+  --muted-foreground: 240 5% 38%;
+  --accent: 240 10% 93%;
+  --accent-foreground: 240 10% 12%;
+  --destructive: 0 72% 42%;
+  --border: 240 8% 84%;
+  --input: 240 6% 70%;
+  --warning: 32 95% 36%;
+  --warning-foreground: 32 95% 26%;
+  --success: 142 76% 28%;
+  --success-foreground: 142 76% 22%;
+  --info: 217 91% 45%;
+  --info-foreground: 217 91% 35%;
+  --accent-blue: 217 85% 45%;
+  --accent-violet: 258 65% 52%;
+  --accent-emerald: 160 84% 26%;
+  --accent-teal: 174 80% 25%;
+  --accent-amber: 32 95% 33%;
+  --accent-orange: 21 90% 38%;
+  --accent-rose: 347 77% 42%;
+}
+
 /* Map CSS variables to Tailwind color utilities */
 @theme inline {
   --color-background: hsl(var(--background));
@@ -345,7 +403,9 @@
   --color-status-pending: hsl(var(--status-pending));
   --color-status-pending-foreground: hsl(var(--status-pending-foreground));
   --color-status-generating: hsl(var(--status-generating));
-  --color-status-generating-foreground: hsl(var(--status-generating-foreground));
+  --color-status-generating-foreground: hsl(
+    var(--status-generating-foreground)
+  );
   --color-status-running: hsl(var(--status-running));
   --color-status-running-foreground: hsl(var(--status-running-foreground));
   --color-status-active: hsl(var(--status-active));
@@ -432,7 +492,10 @@
 @custom-variant phx-change-loading (.phx-change-loading&, .phx-change-loading &);
 
 /* Make LiveView wrapper divs transparent for layout */
-[data-phx-session], [data-phx-teleported-src] { display: contents }
+[data-phx-session],
+[data-phx-teleported-src] {
+  display: contents;
+}
 
 /* Modal/dialog panels: solid opaque background, no see-through */
 .modal-panel {
@@ -472,31 +535,105 @@
 }
 
 /* Makeup syntax highlighting (monokai theme for dark, adapted for light) */
-.highlight { color: #f8f8f2; background-color: transparent; }
-.highlight .bp { color: #f8f8f2; }
-.highlight .c, .highlight .c1, .highlight .ch, .highlight .cm,
-.highlight .cp, .highlight .cpf, .highlight .cs { color: #75715e; }
-.highlight .dl, .highlight .s, .highlight .s1, .highlight .s2,
-.highlight .sa, .highlight .sb, .highlight .sc, .highlight .sd,
-.highlight .se, .highlight .sh, .highlight .si, .highlight .sr,
-.highlight .ss, .highlight .sx { color: #e6db74; }
-.highlight .k, .highlight .kc, .highlight .kd, .highlight .kp,
-.highlight .kr, .highlight .kt, .highlight .no { color: #66d9ef; }
-.highlight .kn, .highlight .nt, .highlight .o, .highlight .ow { color: #f92672; }
-.highlight .l, .highlight .ld, .highlight .m, .highlight .mb,
-.highlight .mf, .highlight .mh, .highlight .mi, .highlight .mo,
-.highlight .il { color: #ae81ff; }
-.highlight .n, .highlight .nb, .highlight .ni, .highlight .nl,
-.highlight .nn, .highlight .nv, .highlight .p, .highlight .py,
-.highlight .vc, .highlight .vg, .highlight .vi, .highlight .vm { color: #f8f8f2; }
-.highlight .na, .highlight .nc, .highlight .nd, .highlight .ne,
-.highlight .nf, .highlight .nx, .highlight .fm { color: #a6e22e; }
-.highlight .ge { font-style: italic; }
-.highlight .gs { font-weight: bold; }
-.highlight .gu { color: #75715e; }
-.highlight .gd { color: #f92672; }
-.highlight .gi { color: #a6e22e; }
-.highlight .err { color: #f8f8f2; }
+.highlight {
+  color: #f8f8f2;
+  background-color: transparent;
+}
+.highlight .bp {
+  color: #f8f8f2;
+}
+.highlight .c,
+.highlight .c1,
+.highlight .ch,
+.highlight .cm,
+.highlight .cp,
+.highlight .cpf,
+.highlight .cs {
+  color: #75715e;
+}
+.highlight .dl,
+.highlight .s,
+.highlight .s1,
+.highlight .s2,
+.highlight .sa,
+.highlight .sb,
+.highlight .sc,
+.highlight .sd,
+.highlight .se,
+.highlight .sh,
+.highlight .si,
+.highlight .sr,
+.highlight .ss,
+.highlight .sx {
+  color: #e6db74;
+}
+.highlight .k,
+.highlight .kc,
+.highlight .kd,
+.highlight .kp,
+.highlight .kr,
+.highlight .kt,
+.highlight .no {
+  color: #66d9ef;
+}
+.highlight .kn,
+.highlight .nt,
+.highlight .o,
+.highlight .ow {
+  color: #f92672;
+}
+.highlight .l,
+.highlight .ld,
+.highlight .m,
+.highlight .mb,
+.highlight .mf,
+.highlight .mh,
+.highlight .mi,
+.highlight .mo,
+.highlight .il {
+  color: #ae81ff;
+}
+.highlight .n,
+.highlight .nb,
+.highlight .ni,
+.highlight .nl,
+.highlight .nn,
+.highlight .nv,
+.highlight .p,
+.highlight .py,
+.highlight .vc,
+.highlight .vg,
+.highlight .vi,
+.highlight .vm {
+  color: #f8f8f2;
+}
+.highlight .na,
+.highlight .nc,
+.highlight .nd,
+.highlight .ne,
+.highlight .nf,
+.highlight .nx,
+.highlight .fm {
+  color: #a6e22e;
+}
+.highlight .ge {
+  font-style: italic;
+}
+.highlight .gs {
+  font-weight: bold;
+}
+.highlight .gu {
+  color: #75715e;
+}
+.highlight .gd {
+  color: #f92672;
+}
+.highlight .gi {
+  color: #a6e22e;
+}
+.highlight .err {
+  color: #f8f8f2;
+}
 
 /* ── Muted text utilities (70+ occurrences across the app) ──── */
 .text-muted-caption {
@@ -573,16 +710,16 @@
 /* Drawflow data node — inserted between executed nodes in exec view */
 .drawflow .drawflow-node.df-exec-data-node {
   background: hsl(var(--card));
-  border: 1px solid rgba(255,255,255,.12);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 8px;
-  box-shadow: 0 4px 24px rgba(0,0,0,.6);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.6);
   width: 320px;
   min-height: 120px;
   cursor: default;
 }
 
 .drawflow .drawflow-node.df-exec-data-node.selected {
-  box-shadow: 0 4px 24px rgba(0,0,0,.6);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.6);
 }
 
 /* Data node ports — small subtle dots */
@@ -590,8 +727,8 @@
 .drawflow .drawflow-node.df-exec-data-node .output {
   width: 8px;
   height: 8px;
-  background: rgba(148,163,184,.4);
-  border: 1px solid rgba(148,163,184,.6);
+  background: rgba(148, 163, 184, 0.4);
+  border: 1px solid rgba(148, 163, 184, 0.6);
 }
 
 /* ── data node inner layout ──────────────────────────────── */
@@ -632,7 +769,7 @@
 }
 
 .df-exec-dn-error {
-  background: rgba(239,68,68,.08);
+  background: rgba(239, 68, 68, 0.08);
   border-radius: 4px;
   padding: 4px 6px;
   margin-bottom: 4px;
@@ -649,7 +786,7 @@
 .df-exec-dn-label {
   font-size: var(--content-font-drawflow-label);
   font-weight: 700;
-  letter-spacing: .07em;
+  letter-spacing: 0.07em;
   color: #34d399;
   text-transform: uppercase;
   margin-bottom: 3px;
@@ -666,13 +803,13 @@
   border-radius: 4px;
   max-height: 220px;
   font-size: var(--content-font-drawflow-data) !important;
-  background: rgba(0,0,0,.25) !important;
+  background: rgba(0, 0, 0, 0.25) !important;
 }
 
 .df-exec-dn-cm .cm-scroller {
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: rgba(255,255,255,.15) transparent;
+  scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
 }
 
 .df-exec-dn-cm .cm-content {
@@ -680,7 +817,9 @@
 }
 
 /* Suppress cursor blink in read-only mode */
-.df-exec-dn-cm .cm-cursor { display: none !important; }
+.df-exec-dn-cm .cm-cursor {
+  display: none !important;
+}
 
 /* ── Tiptap WYSIWYG editor ─────────────────────────────── */
 /*
@@ -769,7 +908,9 @@
 
 /* ── Inline marks ────────────────────────────────────────── */
 
-.tiptap-container .tiptap strong { font-weight: 600; }
+.tiptap-container .tiptap strong {
+  font-weight: 600;
+}
 
 .tiptap-container .tiptap code {
   background-color: hsl(var(--muted));
@@ -850,7 +991,12 @@
   margin-top: 0.2em;
 }
 
-.tiptap-container .tiptap ul[data-type="taskList"] li > label input[type="checkbox"] {
+.tiptap-container
+  .tiptap
+  ul[data-type="taskList"]
+  li
+  > label
+  input[type="checkbox"] {
   appearance: none;
   -webkit-appearance: none;
   width: 1rem;
@@ -863,12 +1009,22 @@
   flex-shrink: 0;
 }
 
-.tiptap-container .tiptap ul[data-type="taskList"] li > label input[type="checkbox"]:checked {
+.tiptap-container
+  .tiptap
+  ul[data-type="taskList"]
+  li
+  > label
+  input[type="checkbox"]:checked {
   background-color: hsl(var(--primary));
   border-color: hsl(var(--primary));
 }
 
-.tiptap-container .tiptap ul[data-type="taskList"] li > label input[type="checkbox"]:checked::after {
+.tiptap-container
+  .tiptap
+  ul[data-type="taskList"]
+  li
+  > label
+  input[type="checkbox"]:checked::after {
   content: "";
   position: absolute;
   left: 3px;
@@ -880,7 +1036,12 @@
   transform: rotate(45deg);
 }
 
-.tiptap-container .tiptap ul[data-type="taskList"] li > label input[type="checkbox"]:hover {
+.tiptap-container
+  .tiptap
+  ul[data-type="taskList"]
+  li
+  > label
+  input[type="checkbox"]:hover {
   border-color: hsl(var(--primary));
 }
 
@@ -893,7 +1054,11 @@
   margin: 0;
 }
 
-.tiptap-container .tiptap ul[data-type="taskList"] li[data-checked="true"] > div {
+.tiptap-container
+  .tiptap
+  ul[data-type="taskList"]
+  li[data-checked="true"]
+  > div {
   text-decoration: line-through;
   opacity: 0.6;
 }
@@ -1247,7 +1412,9 @@
   background: none;
   border: none;
   cursor: pointer;
-  transition: background-color 0.1s, color 0.1s;
+  transition:
+    background-color 0.1s,
+    color 0.1s;
 }
 
 .tiptap-bubble-menu button:hover {
@@ -1343,19 +1510,35 @@
   margin-bottom: 0.375rem;
   line-height: 1.3;
 }
-.chat-markdown h1 { font-size: var(--content-font-chat-h1); }
-.chat-markdown h2 { font-size: var(--content-font-sm); }
-.chat-markdown h3 { font-size: var(--content-font-code); }
-.chat-markdown h4 { font-size: var(--content-font-xs); }
-.chat-markdown p { margin: 0.375rem 0; }
+.chat-markdown h1 {
+  font-size: var(--content-font-chat-h1);
+}
+.chat-markdown h2 {
+  font-size: var(--content-font-sm);
+}
+.chat-markdown h3 {
+  font-size: var(--content-font-code);
+}
+.chat-markdown h4 {
+  font-size: var(--content-font-xs);
+}
+.chat-markdown p {
+  margin: 0.375rem 0;
+}
 .chat-markdown ul,
 .chat-markdown ol {
   margin: 0.375rem 0;
   padding-left: 1rem;
 }
-.chat-markdown li { margin: 0.125rem 0; }
-.chat-markdown ul > li { list-style: disc; }
-.chat-markdown ol > li { list-style: decimal; }
+.chat-markdown li {
+  margin: 0.125rem 0;
+}
+.chat-markdown ul > li {
+  list-style: disc;
+}
+.chat-markdown ol > li {
+  list-style: decimal;
+}
 .chat-markdown code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.75em;
@@ -1391,8 +1574,13 @@
   color: hsl(var(--primary));
   text-decoration: underline;
 }
-.chat-markdown strong { font-weight: 600; color: hsl(var(--foreground)); }
-.chat-markdown em { font-style: italic; }
+.chat-markdown strong {
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+.chat-markdown em {
+  font-style: italic;
+}
 .chat-markdown table {
   border-collapse: collapse;
   margin: 0.5rem 0;
@@ -1404,7 +1592,10 @@
   padding: 0.25rem 0.5rem;
   text-align: left;
 }
-.chat-markdown th { background: hsl(var(--muted)); font-weight: 600; }
+.chat-markdown th {
+  background: hsl(var(--muted));
+  font-weight: 600;
+}
 .chat-markdown hr {
   border: 0;
   border-top: 1px solid hsl(var(--border));
@@ -1419,7 +1610,9 @@
   line-height: 1.7;
   color: hsl(var(--foreground) / 0.88);
 }
-.document-markdown > * + * { margin-top: 1rem; }
+.document-markdown > * + * {
+  margin-top: 1rem;
+}
 .document-markdown h2,
 .document-markdown h3 {
   font-weight: 650;
@@ -1433,23 +1626,45 @@
   padding-bottom: 0.375rem;
   border-bottom: 1px solid hsl(var(--border));
 }
-.document-markdown h3 { font-size: var(--content-font-rich-h4); margin-top: 1.75rem; }
-.document-markdown .anchor { display: none; }
+.document-markdown h3 {
+  font-size: var(--content-font-rich-h4);
+  margin-top: 1.75rem;
+}
+.document-markdown .anchor {
+  display: none;
+}
 .document-markdown a {
   color: hsl(var(--accent-blue));
   text-decoration: underline;
   text-decoration-color: hsl(var(--accent-blue) / 0.35);
   text-underline-offset: 3px;
 }
-.document-markdown a:hover { text-decoration-color: currentColor; }
-.document-markdown strong { font-weight: 600; color: hsl(var(--foreground)); }
+.document-markdown a:hover {
+  text-decoration-color: currentColor;
+}
+.document-markdown strong {
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
 .document-markdown ul,
-.document-markdown ol { padding-left: 1.375rem; }
-.document-markdown ul { list-style: disc; }
-.document-markdown ol { list-style: decimal; }
-.document-markdown li + li { margin-top: 0.375rem; }
-.document-markdown li::marker { color: hsl(var(--muted-foreground)); }
-.document-markdown li > pre { margin: 0.625rem 0; }
+.document-markdown ol {
+  padding-left: 1.375rem;
+}
+.document-markdown ul {
+  list-style: disc;
+}
+.document-markdown ol {
+  list-style: decimal;
+}
+.document-markdown li + li {
+  margin-top: 0.375rem;
+}
+.document-markdown li::marker {
+  color: hsl(var(--muted-foreground));
+}
+.document-markdown li > pre {
+  margin: 0.625rem 0;
+}
 .document-markdown code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.85em;
@@ -1465,7 +1680,11 @@
   font-size: var(--content-font-code);
   line-height: 1.6;
 }
-.document-markdown pre code { background: transparent; padding: 0; font-size: inherit; }
+.document-markdown pre code {
+  background: transparent;
+  padding: 0;
+  font-size: inherit;
+}
 .document-markdown table {
   width: 100%;
   border-collapse: separate;
@@ -1486,8 +1705,13 @@
   font-weight: 600;
   color: hsl(var(--foreground));
 }
-.document-markdown td { border-top: 1px solid hsl(var(--border)); }
-.document-markdown th:first-child { width: 35%; min-width: 11rem; }
+.document-markdown td {
+  border-top: 1px solid hsl(var(--border));
+}
+.document-markdown th:first-child {
+  width: 35%;
+  min-width: 11rem;
+}
 .document-diagram {
   display: flex;
   justify-content: center;
@@ -1510,6 +1734,12 @@
   font-weight: 600;
   color: hsl(var(--alert-color));
 }
-.markdown-alert-tip { --alert-color: var(--accent-emerald); }
-.markdown-alert-important { --alert-color: var(--accent-violet); }
-.markdown-alert-warning { --alert-color: var(--accent-amber); }
+.markdown-alert-tip {
+  --alert-color: var(--accent-emerald);
+}
+.markdown-alert-important {
+  --alert-color: var(--accent-violet);
+}
+.markdown-alert-warning {
+  --alert-color: var(--accent-amber);
+}

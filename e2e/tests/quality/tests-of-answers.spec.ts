@@ -67,7 +67,7 @@ test.describe('@feature:quality Tests of the answers of a flow', () => {
       await editor.runFromDrawer({ name: 'Bia', company: 'Bia Ltd', budget: 9000 });
       await page.getByTestId('flow-make-test').click();
       await expect(page.locator('[data-role="from-execution"]')).toContainText('qualified');
-      await expect(page.locator('#json-input')).toContainText('Bia Ltd');
+      await expect(page.getByLabel('Company')).toHaveValue('Bia Ltd');
       await page.getByLabel('Name', { exact: true }).fill('Without an email');
       await page.getByRole('button', { name: 'Has a number' }).click();
       await page.getByLabel('Field of the answer').fill('score');

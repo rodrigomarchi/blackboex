@@ -110,15 +110,17 @@ defmodule BlackboexWeb.InterfaceFormLiveTest do
       |> render_change()
 
       render_hook(view, "choose", %{field: "color", value: "violet"})
+      render_hook(view, "choose", %{field: "look", value: "light"})
       render_hook(view, "choose", %{field: "ending", value: "result"})
       preview = view |> element("[data-role=interface-preview]") |> render()
       assert preview =~ "Join the club"
       assert preview =~ "As in your badge"
+      assert preview =~ "look-light"
       refute preview =~ "answers[age]"
 
       assert view |> element("#interface-editor") |> render_submit() =~ "Saved."
 
-      assert %{title: "Join the club", color: "violet", ending: "result", published: false} =
+      assert %{title: "Join the club", color: "violet", look: "light", ending: "result"} =
                saved = Interfaces.get(ctx.project.id, "form", form.id)
 
       assert [%{label: "Your name"}, %{hidden: false}, %{hidden: true}] = Interfaces.fields(saved)

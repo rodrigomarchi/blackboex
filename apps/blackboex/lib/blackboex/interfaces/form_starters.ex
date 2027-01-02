@@ -44,7 +44,7 @@ defmodule Blackboex.Interfaces.FormStarters do
       fields: [
         {"name", "text", true, []},
         {"email", "email", true, []},
-        {"people", "number", true, []},
+        {"people", "count", true, []},
         {"ticket", "choice", true, ["Standard", "Student", "VIP"]},
         {"notes", "long_text", false, []}
       ]
@@ -193,7 +193,8 @@ defmodule Blackboex.Interfaces.FormStarters do
   @spec plan(map()) :: map()
   def plan(starter) do
     fields =
-      for {name, type, _required, _options} <- starter.fields, do: %{name: name, type: type}
+      for {name, type, _required, _options} <- starter.fields,
+          do: %{name: name, type: number(type)}
 
     %{
       data: data(starter),
@@ -209,7 +210,7 @@ defmodule Blackboex.Interfaces.FormStarters do
   defp data(starter) do
     columns =
       for {name, type, required, options} <- starter.fields do
-        type = if type == "email", do: "text", else: type
+        type = if type == "email", do: "text", else: number(type)
         options = if type == "choice", do: options, else: []
         %{name: name, type: type, required: required, options: options}
       end
@@ -218,6 +219,10 @@ defmodule Blackboex.Interfaces.FormStarters do
     columns = if starter[:approval], do: columns ++ [status], else: columns
     {:table, %{name: starter.table, columns: columns}, []}
   end
+
+  # Of things that are whole: nobody comes with half a person
+  defp number("count"), do: "number"
+  defp number(type), do: type
 
   # ── Flow ─────────────────────────────────────────────────────
 
@@ -275,6 +280,7 @@ defmodule Blackboex.Interfaces.FormStarters do
       for {name, type, required, options} <- starter.fields do
         case type do
           "number" -> field(name, "float", required, %{"min" => 0})
+          "count" -> field(name, "integer", required, %{"min" => 1})
           "choice" -> field(name, "string", required, %{"enum" => options})
           "file" -> field(name, "file", required, %{"kinds" => options})
           _text -> field(name, "string", required)

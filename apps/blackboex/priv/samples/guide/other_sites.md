@@ -22,6 +22,8 @@ Do the same with the [Support assistant]({{chat:support}}), after you [connect a
 
 In many tools that make sites, the code goes in a block of the type *HTML* or *Embed*. For a chat in all the pages, put it in the footer.
 
+**Look** says if the form or the chat is dark or light. Choose the one of your site: the example of **Try it in a site** shows how it looks.
+
 ## Which sites
 
 Only the ones in the list. Any other site shows nothing, even with the same code.
@@ -36,6 +38,8 @@ A page for **Only the project** needs a login, so it is never inside another sit
 > When you choose **Stop**, the form or the chat goes away from your site too, and nothing breaks there.
 
 ## If it does not appear
+
+The console of the browser then says "Blackboex: nothing to show here". Look at:
 
 1. Is it published? The section **In your site** only has **Try it in a site** when it is.
 2. Is the address in the list the same as in the browser, with `https://` and `www.`?

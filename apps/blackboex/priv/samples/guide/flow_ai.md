@@ -2,11 +2,12 @@ The AI step reads what the flow has, does what you ask in **Instructions**, and 
 
 ## Try it
 
-Open [Support Assistant]({{flow:support_assistant}}). The AI reads the message of a customer and writes a reply, and a person approves it. Choose **Run** and send:
+Open [Support Assistant]({{flow:support_assistant}}). The AI reads the message of a customer and writes a reply, and a person approves it. Choose **Run** and write:
 
-```json
-{"customer": "Ana", "message": "My order arrived broken. What do I do?"}
-```
+| Field | What to write |
+|---|---|
+| Customer | Ana |
+| Message | My order arrived broken. What do I do? |
 
 Then decide in [Approvals]({{screen:/approvals}}).
 

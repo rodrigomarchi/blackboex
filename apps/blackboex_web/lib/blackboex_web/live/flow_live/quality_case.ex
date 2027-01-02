@@ -5,6 +5,9 @@ defmodule BlackboexWeb.FlowLive.QualityCase do
   """
   use BlackboexWeb, :live_view
 
+  on_mount BlackboexWeb.FlowInput
+
+  import BlackboexWeb.Components.FlowEditor.InputFields
   import BlackboexWeb.Components.FlowEditor.Quality
   import BlackboexWeb.Components.FlowEditor.StepList, only: [step_icon: 1]
   import BlackboexWeb.Components.Shared.ChoiceTiles
@@ -17,9 +20,9 @@ defmodule BlackboexWeb.FlowLive.QualityCase do
 
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutor
-  alias Blackboex.Flows.SampleInput
   alias Blackboex.Quality
   alias Blackboex.Quality.TestCase
+  alias BlackboexWeb.FlowInput
   alias BlackboexWeb.FlowLive.QualityHelpers
 
   @impl true
@@ -29,7 +32,9 @@ defmodule BlackboexWeb.FlowLive.QualityCase do
     with %{} = flow <- QualityHelpers.find_flow(scope, id),
          {%TestCase{} = test_case, execution} <- find_case(flow, params) do
       {:ok,
-       assign(socket,
+       socket
+       |> FlowInput.open(flow, if(test_case.id || execution, do: test_case.input))
+       |> assign(
          page_title: if(test_case.id, do: test_case.name, else: "New case"),
          flow: flow,
          case: test_case,
@@ -64,7 +69,7 @@ defmodule BlackboexWeb.FlowLive.QualityCase do
          do: {Quality.case_from(execution, flow), execution}
   end
 
-  defp find_case(flow, _params), do: {%TestCase{input: SampleInput.generate(flow)}, nil}
+  defp find_case(_flow, _params), do: {%TestCase{}, nil}
 
   # A tool can be in many steps, and each one has its answer
   defp outside(flow), do: FlowExecutor.outside(flow)
@@ -72,22 +77,22 @@ defmodule BlackboexWeb.FlowLive.QualityCase do
   defp check_params(check),
     do: %{"kind" => check.kind, "field" => check.field || "", "value" => check.value}
 
-  # Every JSON of the page as text: the input, the webhook, and each answer by its key
+  # Every JSON of the page as text: the webhook and each answer by its key
   defp json(test_case) do
-    parts = %{"input" => test_case.input, "request" => test_case.request}
     answers = Map.new(test_case.answers, fn {key, value} -> {"answer:" <> key, value} end)
 
-    for {key, value} <- Map.merge(parts, answers),
-        key == "input" or String.starts_with?(key, "answer:") or value != nil,
-        into: %{},
-        do: {key, Jason.encode!(value, pretty: true)}
+    request = if test_case.request, do: %{"request" => test_case.request}, else: %{}
+
+    Map.new(Map.merge(request, answers), fn {key, value} ->
+      {key, Jason.encode!(value, pretty: true)}
+    end)
   end
 
   # ── Events ───────────────────────────────────────────────────
 
   @impl true
   def handle_event("change", params, socket),
-    do: {:noreply, socket |> read(params) |> assign(errors: %{})}
+    do: {:noreply, socket |> FlowInput.change(params) |> read(params) |> assign(errors: %{})}
 
   def handle_event("add_check", %{"kind" => kind}, socket) do
     value = if kind == "ran", do: first_step(socket), else: ""
@@ -135,20 +140,36 @@ defmodule BlackboexWeb.FlowLive.QualityCase do
     %{json: json, name: name, checks: checks} = socket.assigns
     {values, errors} = decode(json)
 
-    if errors == %{} do
-      answers = for {"answer:" <> key, value} <- values, into: %{}, do: {key, value}
+    attrs = %{
+      "name" => name,
+      "checks" => checks,
+      "request" => values["request"],
+      "answers" => for({"answer:" <> key, value} <- values, into: %{}, do: {key, value})
+    }
 
-      attrs = %{
-        "name" => name,
-        "checks" => checks,
-        "input" => values["input"],
-        "request" => values["request"],
-        "answers" => answers
-      }
+    # All that is wrong shows at the same time
+    save = fn input ->
+      if errors == %{},
+        do: save(socket.assigns, Map.put(attrs, "input", input)),
+        else: {:error, :json}
+    end
 
-      save(socket, attrs)
-    else
-      {:noreply, assign(socket, json_errors: errors)}
+    case FlowInput.read(socket, params, save) do
+      {:ok, saved} ->
+        {:noreply, push_navigate(socket, to: "#{socket.assigns.path}?case=#{saved.id}")}
+
+      {:wrong, socket} ->
+        {:noreply, assign(socket, json_errors: errors)}
+
+      {:error, :json} ->
+        {:noreply, assign(socket, json_errors: errors)}
+
+      {:error, :too_many} ->
+        {:noreply, put_flash(socket, :error, "A flow can have #{Quality.max_cases()} cases.")}
+
+      {:error, changeset} ->
+        {:noreply,
+         assign(socket, errors: Ecto.Changeset.traverse_errors(changeset, &elem(&1, 0)))}
     end
   end
 
@@ -199,23 +220,10 @@ defmodule BlackboexWeb.FlowLive.QualityCase do
     end)
   end
 
-  defp save(%{assigns: %{case: test_case, flow: flow, path: path}} = socket, attrs) do
-    result =
-      if test_case.id,
-        do: Quality.update_case(test_case, attrs),
-        else: Quality.create_case(flow, attrs, socket.assigns.current_scope.user.id)
-
-    case result do
-      {:ok, saved} ->
-        {:noreply, push_navigate(socket, to: "#{path}?case=#{saved.id}")}
-
-      {:error, :too_many} ->
-        {:noreply, put_flash(socket, :error, "A flow can have #{Quality.max_cases()} cases.")}
-
-      {:error, changeset} ->
-        {:noreply,
-         assign(socket, errors: Ecto.Changeset.traverse_errors(changeset, &elem(&1, 0)))}
-    end
+  defp save(%{case: test_case, flow: flow, current_scope: scope}, attrs) do
+    if test_case.id,
+      do: Quality.update_case(test_case, attrs),
+      else: Quality.create_case(flow, attrs, scope.user.id)
   end
 
   defp example("http_request"), do: %{"status" => 200, "headers" => %{}, "body" => %{}}
@@ -266,7 +274,7 @@ defmodule BlackboexWeb.FlowLive.QualityCase do
               icon="hero-arrow-down-on-square"
               icon_class="text-accent-blue"
             >
-              <.json_field key="input" json={@json} errors={@json_errors} height="200px" />
+              <.input_fields id="case" input={@flow_input} uploads={assigns[:uploads] || %{}} />
               <div :if={@json["request"]} class="mt-4 space-y-2">
                 <.hint>
                   The headers and the query of the webhook, in

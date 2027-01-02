@@ -59,7 +59,7 @@ defmodule BlackboexWeb.InterfaceLive.Edit do
     do: {:noreply, put_params(socket, Map.merge(socket.assigns.params, params))}
 
   def handle_event("choose", %{"field" => field, "value" => value}, socket)
-      when field in ~w(color access ending),
+      when field in ~w(color look access ending),
       do: {:noreply, put_params(socket, Map.put(socket.assigns.params, field, value))}
 
   def handle_event("save", _params, socket) do
@@ -168,13 +168,25 @@ defmodule BlackboexWeb.InterfaceLive.Edit do
                 placeholder="What it is for, and what happens after"
                 phx-debounce="200"
               />
-              <.form_choice label="Color">
-                <.color_swatches
-                  colors={Interface.colors()}
-                  selected={@draft.color}
-                  event="choose"
-                />
-              </.form_choice>
+              <div class="space-y-4">
+                <.form_choice label="Color">
+                  <.color_swatches
+                    colors={Interface.colors()}
+                    selected={@draft.color}
+                    event="choose"
+                  />
+                </.form_choice>
+                <.form_choice label="Look">
+                  <.choice_tiles
+                    options={[{"dark", "Dark", "hero-moon"}, {"light", "Light", "hero-sun"}]}
+                    selected={@draft.look}
+                    event="choose"
+                    field="look"
+                    label="Look"
+                    cols="2"
+                  />
+                </.form_choice>
+              </div>
             </.form_section>
 
             <.form_settings
@@ -259,7 +271,11 @@ defmodule BlackboexWeb.InterfaceLive.Edit do
         </.form>
 
         <aside class="space-y-4 lg:sticky lg:top-0">
-          <div :if={Interfaces.open?(@saved)} class="space-y-2" data-role="share">
+          <div
+            :if={Interfaces.open?(@saved)}
+            class="z-10 space-y-2 bg-background py-2 lg:sticky lg:top-0"
+            data-role="share"
+          >
             <.copy_link url={public_url(@saved)} />
             <div class="flex items-center justify-between">
               <.hint :if={@changed?} tone="warning">People still see what you saved last.</.hint>
@@ -283,7 +299,12 @@ defmodule BlackboexWeb.InterfaceLive.Edit do
               <span :for={_ <- 1..3} class="size-2 rounded-full bg-muted-foreground/30" />
               <span class="ml-2 text-2xs text-muted-foreground">How people see it</span>
             </div>
-            <.public_frame :if={@draft.kind == "chat"} color={@draft.color} class="h-120 p-4">
+            <.public_frame
+              :if={@draft.kind == "chat"}
+              color={@draft.color}
+              look={@draft.look}
+              class="h-120 p-4"
+            >
               <.chat_view
                 id="chat-preview"
                 chat={@draft}
@@ -292,7 +313,12 @@ defmodule BlackboexWeb.InterfaceLive.Edit do
                 preview
               />
             </.public_frame>
-            <.public_frame :if={@draft.kind == "form"} color={@draft.color} class="p-4">
+            <.public_frame
+              :if={@draft.kind == "form"}
+              color={@draft.color}
+              look={@draft.look}
+              class="p-4"
+            >
               <.sheet title={@draft.title || ""} description={@draft.description} level="h2">
                 <.form_view
                   id="form-preview"

@@ -60,7 +60,7 @@ defmodule BlackboexWeb.FlowLive.QualityTest do
 
       view |> element("[data-key=n2] button", "Write its answer") |> render_click()
       render_hook(view, "json", %{"field" => "answer:n2", "value" => ~s|{"body": 7|})
-      render_hook(view, "json", %{"field" => "input", "value" => ~s|{"name": "Bia"}|})
+      render_hook(view, "flow_input_json", %{"value" => ~s|{"name": "Bia"}|})
 
       form = %{
         "name" => "Bia asks",

@@ -2,25 +2,26 @@ defmodule BlackboexWeb.ScheduleLive.Edit do
   @moduledoc "Creates or changes a schedule, with a preview of what it will do."
   use BlackboexWeb, :live_view
 
+  on_mount BlackboexWeb.FlowInput
+
+  import BlackboexWeb.Components.FlowEditor.InputFields
   import BlackboexWeb.Components.Schedules.CadenceForm
   import BlackboexWeb.Components.Schedules.ScheduleFormat
   import BlackboexWeb.Components.TimeFormat
   import BlackboexWeb.Components.Shared.ClockDial
-  import BlackboexWeb.Components.Shared.CodeEditorField
   import BlackboexWeb.Components.Shared.DayCalendar
   import BlackboexWeb.Components.Shared.FormSection
   import BlackboexWeb.Components.Shared.Hint
   import BlackboexWeb.Components.Shared.ItemPicker
   import BlackboexWeb.Components.Shared.Panel
   import BlackboexWeb.Components.Shared.UpcomingList
-  import BlackboexWeb.Components.StatusHelpers, only: [field_type_classes: 1]
   import BlackboexWeb.Components.UI.InlineInput
 
   alias Blackboex.Flows
-  alias Blackboex.Flows.SampleInput
   alias Blackboex.FlowSchedules
   alias Blackboex.FlowSchedules.Cadence
   alias Blackboex.FlowSchedules.FlowSchedule
+  alias BlackboexWeb.FlowInput
 
   @default_cron "0 9 * * 1-5"
 
@@ -66,17 +67,24 @@ defmodule BlackboexWeb.ScheduleLive.Edit do
   def handle_event("pick_flow", %{"id" => id}, socket) do
     case Enum.find(socket.assigns.flows, &(&1.id == id)) do
       nil -> {:noreply, socket}
-      flow -> {:noreply, put_flow(socket, flow, SampleInput.generate(flow))}
+      flow -> {:noreply, put_flow(socket, flow, nil)}
     end
   end
 
-  def handle_event("input", %{"value" => value}, socket),
-    do: {:noreply, assign(socket, input: value, input_error: nil)}
+  def handle_event("save", params, %{assigns: %{schedule: schedule}} = socket) do
+    case FlowInput.read(socket, params, &save(socket.assigns, &1)) do
+      {:ok, _schedule} ->
+        {:noreply,
+         socket
+         |> put_flash(:info, if(schedule.id, do: "Schedule saved.", else: "Schedule created."))
+         |> push_navigate(to: "#{socket.assigns.base}/schedules")}
 
-  def handle_event("save", _params, socket) do
-    case Jason.decode(socket.assigns.input) do
-      {:ok, %{} = input} -> save(socket, input)
-      _not_an_object -> {:noreply, assign(socket, input_error: "Must be a JSON object")}
+      {:wrong, socket} ->
+        {:noreply, socket}
+
+      {:error, changeset} ->
+        {message, _options} = Keyword.get(changeset.errors, :input, {nil, []})
+        {:noreply, assign(socket, input_error: message)}
     end
   end
 
@@ -138,7 +146,7 @@ defmodule BlackboexWeb.ScheduleLive.Edit do
           </.form_section>
 
           <.form_section
-            :if={@flow && @payload != []}
+            :if={@flow && @flow_input.fields != []}
             title="Input"
             icon="hero-arrow-down-on-square"
             icon_class="text-accent-blue"
@@ -146,23 +154,15 @@ defmodule BlackboexWeb.ScheduleLive.Edit do
             <.hint class="mb-3">
               Every run starts the flow with this. It also gets <code class="font-mono text-foreground">scheduled_at</code>.
             </.hint>
-            <div class="mb-3 flex flex-wrap gap-1.5">
-              <span
-                :for={field <- @payload}
-                class={"rounded px-1.5 py-0.5 font-mono text-2xs #{field_type_classes(field["type"])}"}
-              >
-                {field["name"]}{if field["required"], do: " *"}
-              </span>
-            </div>
-            <.code_editor_field
-              id={"schedule-input-#{@flow.id}"}
-              value={@input}
-              readonly={false}
-              event="input"
-              height="180px"
-              max_height=""
-              class="w-full rounded-lg"
-            />
+            <form
+              id="schedule-form"
+              phx-change="flow_input"
+              phx-submit="save"
+              class="max-w-lg"
+              novalidate
+            >
+              <.input_fields id="schedule" input={@flow_input} uploads={assigns[:uploads] || %{}} />
+            </form>
             <.hint :if={@input_error} tone="error" class="mt-2">{@input_error}</.hint>
           </.form_section>
         </.panel>
@@ -226,7 +226,7 @@ defmodule BlackboexWeb.ScheduleLive.Edit do
   defp start(socket, schedule, project) do
     timezone = schedule.timezone || BlackboexWeb.ViewerTimezone.get(socket)
     flow = schedule.flow
-    input = if schedule.id || !flow, do: schedule.input, else: SampleInput.generate(flow)
+    input = if schedule.id, do: schedule.input
 
     socket
     |> assign(
@@ -238,24 +238,17 @@ defmodule BlackboexWeb.ScheduleLive.Edit do
       timezone_error: false,
       timezones: FlowSchedules.timezones(),
       flows: Flows.list_for_project(project.id),
-      search: "",
-      payload: []
+      search: ""
     )
     |> put_flow(flow, input)
     |> preview()
   end
 
   defp put_flow(socket, nil, _input),
-    do: assign(socket, flow: nil, input: "{}", input_error: nil)
+    do: assign(socket, flow: nil, input_error: nil)
 
-  defp put_flow(socket, flow, input) do
-    assign(socket,
-      flow: flow,
-      payload: Flows.payload_schema(flow),
-      input: Jason.encode!(input, pretty: true),
-      input_error: nil
-    )
-  end
+  defp put_flow(socket, flow, input),
+    do: socket |> FlowInput.open(flow, input) |> assign(flow: flow, input_error: nil)
 
   defp put_timezone(%{assigns: %{timezone_input: name, timezones: timezones}} = socket) do
     if name in timezones,
@@ -311,28 +304,11 @@ defmodule BlackboexWeb.ScheduleLive.Edit do
   defp toggle(numbers, number),
     do: if(number in numbers, do: List.delete(numbers, number), else: [number | numbers])
 
-  defp save(%{assigns: %{schedule: schedule, flow: flow}} = socket, input) do
-    attrs = %{
-      cron: Cadence.to_cron(socket.assigns.cadence),
-      timezone: socket.assigns.timezone,
-      input: input
-    }
+  defp save(%{schedule: schedule, flow: flow} = assigns, input) do
+    attrs = %{cron: Cadence.to_cron(assigns.cadence), timezone: assigns.timezone, input: input}
 
-    result =
-      if schedule.id,
-        do: FlowSchedules.update(schedule, attrs),
-        else: FlowSchedules.create(flow, attrs)
-
-    case result do
-      {:ok, _schedule} ->
-        {:noreply,
-         socket
-         |> put_flash(:info, if(schedule.id, do: "Schedule saved.", else: "Schedule created."))
-         |> push_navigate(to: "#{socket.assigns.base}/schedules")}
-
-      {:error, changeset} ->
-        {message, _options} = Keyword.get(changeset.errors, :input, {nil, []})
-        {:noreply, assign(socket, input_error: message)}
-    end
+    if schedule.id,
+      do: FlowSchedules.update(schedule, attrs),
+      else: FlowSchedules.create(flow, attrs)
   end
 end

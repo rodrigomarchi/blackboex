@@ -13,6 +13,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   on_mount BlackboexWeb.Hooks.PlanReview
   on_mount BlackboexWeb.FlowLive.Debug
+  on_mount BlackboexWeb.FlowInput
 
   require Logger
 
@@ -24,7 +25,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
   alias Blackboex.FlowExecutor
   alias Blackboex.FlowExecutor.BlackboexFlow
   alias Blackboex.Flows
-  alias Blackboex.Flows.SampleInput
   alias Blackboex.FlowSchedules
   alias Blackboex.Interfaces
   alias Blackboex.Knowledge
@@ -33,11 +33,10 @@ defmodule BlackboexWeb.FlowLive.Edit do
   alias Blackboex.Tables
   alias BlackboexWeb.Components.FlowEditor.TableProperties
   alias BlackboexWeb.Components.Tables.FilterRows
-  alias BlackboexWeb.FileUploads
+  alias BlackboexWeb.FlowInput
   alias BlackboexWeb.FlowLive.Debug
   alias BlackboexWeb.FlowLive.EditHelpers
   alias BlackboexWeb.FlowLive.ExecutionGraphMerger
-  alias BlackboexWeb.FlowLive.RunFiles
   alias BlackboexWeb.Helpers.AgentChat
   alias BlackboexWeb.Hooks.PlanReview
 
@@ -106,8 +105,6 @@ defmodule BlackboexWeb.FlowLive.Edit do
            show_json_modal: false,
            json_preview: "",
            show_run_drawer: false,
-           run_input: "{}",
-           run_fields: [],
            run_error: nil,
            running: false,
            run_task_ref: nil,
@@ -788,22 +785,12 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   @impl true
   def handle_event("open_run_drawer", _params, socket) do
-    example = SampleInput.generate(socket.assigns.flow)
-    run_input = if example == %{}, do: "{}", else: Jason.encode!(example, pretty: true)
-    fields = Interfaces.file_fields(socket.assigns.flow)
-
     {:noreply,
      socket
      |> back_to_flow()
      |> close_panels()
-     |> FileUploads.clear_fields(socket.assigns.run_fields)
-     |> FileUploads.allow_fields(fields, socket.assigns.flow.project_id)
-     |> assign(
-       run_fields: fields,
-       show_run_drawer: true,
-       run_error: nil,
-       run_input: run_input
-     )}
+     |> FlowInput.reopen(socket.assigns.flow)
+     |> assign(show_run_drawer: true, run_error: nil)}
   end
 
   @impl true
@@ -812,38 +799,17 @@ defmodule BlackboexWeb.FlowLive.Edit do
   end
 
   @impl true
-  def handle_event("update_run_input", %{"value" => value}, socket) do
-    {:noreply, assign(socket, run_input: value)}
-  end
+  def handle_event("execute_test_run", _params, %{assigns: %{running: true}} = socket),
+    do: {:noreply, socket}
 
-  @impl true
-  def handle_event("choose_file", _params, socket),
-    do: {:noreply, assign(socket, run_error: nil)}
+  def handle_event("execute_test_run", params, %{assigns: %{flow: flow}} = socket) do
+    case FlowInput.read(socket, params, &{:ok, &1}) do
+      {:ok, input} ->
+        socket = socket |> FlowInput.open(flow, input) |> assign(run_error: nil)
+        {:noreply, Debug.execute(socket, fn -> FlowExecutor.execute_sync(flow, input) end)}
 
-  @impl true
-  def handle_event("cancel_file", params, socket),
-    do: {:noreply, FileUploads.cancel(socket, params)}
-
-  @impl true
-  def handle_event("execute_test_run", _params, socket) do
-    flow = socket.assigns.flow
-
-    case Jason.decode(socket.assigns.run_input) do
-      {:ok, input} when is_map(input) ->
-        case RunFiles.add(socket, input) do
-          {:ok, input} ->
-            socket = FileUploads.clear_fields(socket, socket.assigns.run_fields)
-            {:noreply, Debug.execute(socket, fn -> FlowExecutor.execute_sync(flow, input) end)}
-
-          {:error, error} ->
-            {:noreply, assign(socket, run_error: error)}
-        end
-
-      {:ok, _} ->
-        {:noreply, assign(socket, run_error: "Input must be a JSON object")}
-
-      {:error, _} ->
-        {:noreply, assign(socket, run_error: "Invalid JSON")}
+      {:wrong, socket} ->
+        {:noreply, assign(socket, run_error: nil)}
     end
   end
 
@@ -1653,11 +1619,10 @@ defmodule BlackboexWeb.FlowLive.Edit do
         <%!-- Test Run drawer (right of canvas) --%>
         <.run_drawer
           show={@show_run_drawer}
-          run_input={@run_input}
+          input={@flow_input}
           running={@running}
           unsaved={@save_status == :unsaved}
           run_error={@run_error}
-          fields={@run_fields}
           uploads={assigns[:uploads] || %{}}
         />
 

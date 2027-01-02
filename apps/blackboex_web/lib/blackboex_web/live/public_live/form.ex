@@ -55,20 +55,32 @@ defmodule BlackboexWeb.PublicLive.Form do
     values = params["answers"] || %{}
     %{form: form, fields: fields, user: user} = socket.assigns
 
-    with {:ok, data} <- ValueField.from_inputs(fields, values),
-         {:ok, files} <- FileUploads.read_fields(socket, fields),
-         {:ok, %{execution_id: id}} <- Interfaces.submit(form, Map.merge(data, files), user) do
-      socket = FileUploads.clear_fields(socket, fields)
-      {:noreply, sent(assign(socket, execution_id: id, errors: %{}, error: nil))}
-    else
-      {:error, {:fields, errors}} -> {:noreply, wrong(socket, values, errors)}
-      {:error, %{} = errors} -> {:noreply, wrong(socket, values, errors)}
-      {:error, :closed} -> {:noreply, assign(socket, state: :closed)}
-      {:error, :limit} -> {:noreply, assign(socket, values: values, error: limit_message())}
+    data = ValueField.from_inputs(fields, values)
+    files = FileUploads.read_fields(socket, fields)
+
+    case Interfaces.submit(form, Map.merge(data, files), user) do
+      {:ok, %{execution_id: id}} ->
+        socket = FileUploads.clear_fields(socket, fields)
+
+        {:noreply,
+         sent(assign(socket, execution_id: id, values: values, errors: %{}, error: nil))}
+
+      {:error, {:fields, errors}} ->
+        {:noreply, wrong(socket, values, errors)}
+
+      {:error, :closed} ->
+        {:noreply, assign(socket, values: values, error: closed_message())}
+
+      {:error, :limit} ->
+        {:noreply, assign(socket, values: values, error: limit_message())}
     end
   end
 
   def handle_event("send", _params, socket), do: {:noreply, socket}
+
+  # Who has to send it again does not write it again
+  def handle_event("again", _params, %{assigns: %{state: :failed}} = socket),
+    do: {:noreply, assign(socket, state: :open, execution_id: nil)}
 
   def handle_event("again", _params, socket),
     do: {:noreply, assign(socket, state: :open, values: %{}, result: nil, execution_id: nil)}
@@ -97,6 +109,7 @@ defmodule BlackboexWeb.PublicLive.Form do
     <.public_frame
       id="public-form-frame"
       color={@form.color}
+      look={@form.look}
       class={@live_action == :show && "min-h-screen px-4 pt-10 sm:pt-16"}
       phx-hook={@live_action == :embed && "FrameHeight"}
     >
@@ -131,7 +144,7 @@ defmodule BlackboexWeb.PublicLive.Form do
             title="Something went wrong"
           >
             <p>We received what you sent, but could not finish it. Try again later.</p>
-            <.again />
+            <.again label="Try again" />
           </.notice>
           <div :if={@state == :done} class="space-y-6" data-role="result">
             <.result_view
@@ -147,9 +160,11 @@ defmodule BlackboexWeb.PublicLive.Form do
     """
   end
 
+  attr :label, :string, default: "Send another"
+
   defp again(assigns) do
     ~H"""
-    <.button variant="outline" size="sm" phx-click="again">Send another</.button>
+    <.button variant="outline" size="sm" phx-click="again">{@label}</.button>
     """
   end
 
@@ -167,6 +182,11 @@ defmodule BlackboexWeb.PublicLive.Form do
 
   defp wrong(socket, values, errors),
     do: assign(socket, values: values, errors: errors, error: "Check the fields above.")
+
+  # It was open when the person began
+  defp closed_message,
+    do:
+      "This form just closed, and your answer was not sent. What you wrote is still here: copy it."
 
   defp limit_message,
     do:

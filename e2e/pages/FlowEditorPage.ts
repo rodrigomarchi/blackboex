@@ -338,24 +338,43 @@ export class FlowEditorPage {
     await this.dismissFlashes();
     await this.page.getByTestId('flow-action-run').click();
     await expect(this.runDrawer).toBeVisible();
-    await this.replaceRunInput(input);
+    if ((await this.page.locator('#run-json').count()) > 0)
+      await this.writeRunJson(JSON.stringify(input));
+    else await this.fillRunFields(input);
     await this.page.getByTestId('flow-run-execute').click();
     await expect(this.executionsDrawer).toBeVisible({ timeout: 30_000 });
     await expect(this.page).toHaveURL(/\/flows\/[^/]+\/edit\?execution=/);
   }
 
-  async replaceRunInput(input: Record<string, unknown> | string) {
-    const value =
-      typeof input === 'string' ? input : JSON.stringify(input, null, 2);
+  /** The fields of the Start step have only what `input` says. */
+  async fillRunFields(input: Record<string, unknown>) {
+    const form = this.page.locator('#run-form');
+    const names = await form
+      .locator('[name^="answers["]')
+      .evaluateAll((fields) => [
+        ...new Set(fields.map((field) => field.getAttribute('name') ?? '')),
+      ]);
+
+    for (const name of names) {
+      const value = input[name.slice('answers['.length, -1)];
+      const text = Array.isArray(value) ? value.join('\n') : String(value ?? '');
+      const field = form.locator(`[name="${name}"]`);
+      const pill = form.locator(`input[type="radio"][name="${name}"][value="${text}"]`);
+
+      if ((await field.count()) === 1) await field.fill(text);
+      else if ((await pill.count()) > 0) await pill.check({ force: true });
+    }
+  }
+
+  async writeRunJson(text: string) {
     const editor = this.page.locator(
-      '#run-drawer-input .cm-content[contenteditable="true"]',
+      '#run-json .cm-content[contenteditable="true"]',
     );
     await editor.click();
     await this.page.keyboard.press('ControlOrMeta+A');
     await this.page.keyboard.press('Backspace');
-    await this.page.keyboard.insertText(value);
-    await expect(editor).toContainText(value.split('\n')[0]);
-    await this.page.locator('body').click({ position: { x: 5, y: 5 } });
+    await this.page.keyboard.insertText(text);
+    await expect(editor).toContainText(text);
     await this.page.waitForTimeout(250);
   }
 

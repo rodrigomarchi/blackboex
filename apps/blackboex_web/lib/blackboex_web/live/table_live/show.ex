@@ -111,14 +111,19 @@ defmodule BlackboexWeb.TableLive.Show do
   def handle_event("save_row", params, %{assigns: assigns} = socket) do
     values = typed(socket, params)
 
-    with {:ok, data} <- ValueField.from_inputs(assigns.table.columns, values),
-         {:ok, uploads} <- FileUploads.read_fields(socket, file_fields(assigns.table)),
-         {:ok, row} <- save_with_files(socket, data, uploads) do
-      message = if assigns.row, do: "Row saved.", else: "Row added."
-      {:noreply, socket |> put_flash(:info, message) |> load() |> go(open: row.id)}
-    else
-      {:error, :not_found} -> {:noreply, row_gone(socket)}
-      {:error, errors} -> {:noreply, assign(socket, values: values, errors: errors)}
+    data = ValueField.from_inputs(assigns.table.columns, values)
+    uploads = FileUploads.read_fields(socket, file_fields(assigns.table))
+
+    case save_with_files(socket, data, uploads) do
+      {:ok, row} ->
+        message = if assigns.row, do: "Row saved.", else: "Row added."
+        {:noreply, socket |> put_flash(:info, message) |> load() |> go(open: row.id)}
+
+      {:error, :not_found} ->
+        {:noreply, row_gone(socket)}
+
+      {:error, errors} ->
+        {:noreply, assign(socket, values: values, errors: errors)}
     end
   end
 
@@ -376,10 +381,13 @@ defmodule BlackboexWeb.TableLive.Show do
   # The row needs the files to exist. When it is wrong, nothing is saved
   defp save_with_files(%{assigns: %{table: table, row: row}} = socket, data, uploads) do
     FileUploads.store_fields(socket, uploads, fn stored ->
-      references = for {name, [file]} <- stored, into: %{}, do: {name, Files.reference(file)}
-      save_row(table, row, Map.merge(data, references))
+      files = for {name, files} <- stored, files != [], into: %{}, do: {name, reference(files)}
+      save_row(table, row, Map.merge(data, files))
     end)
   end
+
+  defp reference([file]), do: Files.reference(file)
+  defp reference({:error, _message} = error), do: error
 
   defp save_row(table, nil, data), do: Tables.insert_row(table, data)
   defp save_row(table, row, data), do: Tables.update_row(table, row.id, data)

@@ -4,7 +4,7 @@ import { FlowEditorPage } from '../../pages/FlowEditorPage';
 import { LoginPage } from '../../pages/LoginPage';
 
 test.describe('@feature:flows Flows', () => {
-  test('keeps the run drawer open and reports invalid JSON before execution', async ({
+  test('keeps the run drawer open and says what is wrong in each field', async ({
     page,
   }) => {
     const workspace = seedWorkspace();
@@ -18,10 +18,12 @@ test.describe('@feature:flows Flows', () => {
 
     await page.getByTestId('flow-action-run').click();
     await expect(editor.runDrawer).toBeVisible();
-    await editor.replaceRunInput('{"name":');
+    await page.locator('#run-name').fill('');
+    await page.locator('#run-email').fill('nobody');
     await page.getByTestId('flow-run-execute').click();
 
-    await expect(editor.runDrawer).toContainText('Invalid JSON');
+    await expect(page.locator('#run-name-error')).toHaveText('Is required');
+    await expect(page.locator('#run-email-error')).toContainText('valid email');
     await expect(editor.runDrawer).toBeVisible();
   });
 });

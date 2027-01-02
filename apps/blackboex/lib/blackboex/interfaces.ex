@@ -153,11 +153,16 @@ defmodule Blackboex.Interfaces do
   @spec fields(Interface.t()) :: [FormField.t()]
   def fields(form), do: FormFields.resolve(Flows.payload_schema(form.flow), form.fields)
 
-  @doc "The fields of a flow that ask for files."
-  @spec file_fields(Flow.t()) :: [FormField.t()]
-  def file_fields(flow),
-    do:
-      flow |> Flows.payload_schema() |> FormFields.resolve([]) |> Enum.filter(&(&1.max_files > 0))
+  @doc "The fields of a flow without a form, to start it by hand, and what an input has in them."
+  @spec input_fields(Flow.t(), map()) :: {[FormField.t()], map()}
+  def input_fields(flow, input),
+    do: flow |> Flows.payload_schema() |> FormFields.resolve([]) |> FormFields.for_input(input)
+
+  @doc "The input of the flow, from what a person typed in these fields, or what is wrong by field."
+  @spec build_input(Flow.t(), [FormField.t()], map()) ::
+          {:ok, map()} | {:error, %{String.t() => String.t()}}
+  def build_input(flow, fields, values),
+    do: flow |> Flows.payload_schema() |> FormFields.build_input(fields, values)
 
   @doc "The values of an answer, by the name of the field."
   @spec answer_values([FormField.t()], FlowExecution.t()) :: map()
@@ -180,7 +185,7 @@ defmodule Blackboex.Interfaces do
 
   @doc """
   Starts the flow with the answers of a person. `values` has the text of each field, by name, and
-  a list of `%Upload{}` for the fields of files.
+  a list of `%Upload{}` for the fields of files, or `{:error, text}` when it could not be read.
   In a page for the project, the input also says who answered: `submitted_by`.
   """
   @spec submit(Interface.t(), map(), User.t() | nil) ::
@@ -188,8 +193,9 @@ defmodule Blackboex.Interfaces do
           | {:error, :closed | :limit | {:fields, %{String.t() => String.t()}}}
   def submit(form, values, user) do
     Entry.start(form, user, fn form ->
-      with {:ok, files} <- new_files(form, values, user),
-           {:ok, input} <- form_input(form, Map.merge(values, files)),
+      files = new_files(form, values, user)
+
+      with {:ok, input} <- form_input(form, Map.merge(values, files)),
            :ok <- save_files(files),
            do: {:ok, input, %{}}
     end)
@@ -203,14 +209,14 @@ defmodule Blackboex.Interfaces do
 
   # Nothing is saved until all the answers are right
   defp new_files(form, values, user) do
-    uploads = for field <- fields(form), field.max_files > 0, do: {field.name, values[field.name]}
-
-    Enum.reduce_while(uploads, {:ok, %{}}, fn {name, uploads}, {:ok, files} ->
-      case Entry.new_files(form, List.wrap(uploads), user) do
-        {:ok, new} -> {:cont, {:ok, Map.put(files, name, new)}}
-        {:error, problem} -> {:halt, {:error, {:fields, %{name => problem}}}}
+    for field <- fields(form), field.max_files > 0, into: %{} do
+      with uploads when not is_tuple(uploads) <- values[field.name],
+           {:ok, files} <- Entry.new_files(form, List.wrap(uploads), user) do
+        {field.name, files}
+      else
+        {:error, problem} -> {field.name, {:error, problem}}
       end
-    end)
+    end
   end
 
   defp save_files(files) do

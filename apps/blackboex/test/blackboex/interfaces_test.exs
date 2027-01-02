@@ -33,12 +33,13 @@ defmodule Blackboex.InterfacesTest do
                Interfaces.update(form, %{
                  title: "",
                  color: "pink",
+                 look: "blue",
                  access: "all",
                  hourly_limit: 0,
                  ending: "x"
                })
 
-      assert %{title: [_], color: [_], access: [_], hourly_limit: [_], ending: [_]} =
+      assert %{title: [_], color: [_], look: [_], access: [_], hourly_limit: [_], ending: [_]} =
                errors_on(changeset)
     end
   end
@@ -251,6 +252,7 @@ defmodule Blackboex.InterfacesTest do
             {name,
              %{
                "number" => "2",
+               "count" => "2",
                "email" => "ana@example.com",
                "date" => "2026-12-04",
                "choice" => List.first(options),

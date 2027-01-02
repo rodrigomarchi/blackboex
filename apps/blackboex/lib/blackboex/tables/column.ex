@@ -55,6 +55,8 @@ defmodule Blackboex.Tables.Column do
   @doc "Turns a value into what the column keeps. An empty one is `nil`."
   @spec cast_value(%{:type => String.t(), optional(atom()) => term()}, term()) ::
           {:ok, term()} | {:error, String.t()}
+  # What read the value already knows that it is wrong. All the errors go out together
+  def cast_value(_column, {:error, message}), do: {:error, message}
   def cast_value(_column, value) when value in [nil, ""], do: {:ok, nil}
   def cast_value(%{type: "json"}, value), do: {:ok, value}
 

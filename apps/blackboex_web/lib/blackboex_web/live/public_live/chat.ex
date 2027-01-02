@@ -115,6 +115,7 @@ defmodule BlackboexWeb.PublicLive.Chat do
     ~H"""
     <.public_frame
       color={@chat.color}
+      look={@chat.look}
       class={["h-dvh", @live_action == :show && "sm:px-4 sm:pt-8"]}
     >
       <main class="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col">

@@ -4,6 +4,7 @@ defmodule Blackboex.Interfaces.Interface do
   step, and in a `chat` each message starts the flow. A flow has one of each kind.
 
   - `token` is its public address. It does not change
+  - `look`: `dark` or `light`, to go well with the site where it is
   - `access`: `public` is anyone with the link, `project` is only who can see the project
   - `hourly_limit` is how many times in an hour a public page can start the flow
   - `ending`: after a form is sent, its `message`, or the `result` of the flow
@@ -35,6 +36,7 @@ defmodule Blackboex.Interfaces.Interface do
     field :title, :string
     field :description, :string
     field :color, :string, default: "blue"
+    field :look, :string, default: "dark"
     field :access, :string, default: "public"
     field :hourly_limit, :integer, default: 100
     field :published, :boolean, default: false
@@ -69,6 +71,7 @@ defmodule Blackboex.Interfaces.Interface do
       :title,
       :description,
       :color,
+      :look,
       :access,
       :hourly_limit,
       :submit_label,
@@ -82,7 +85,7 @@ defmodule Blackboex.Interfaces.Interface do
     |> update_change(:suggestions, &without_empty/1)
     |> update_change(:sites, &addresses/1)
     |> cast_embed(:fields)
-    |> validate_required([:flow_id, :kind, :title, :color, :access, :hourly_limit])
+    |> validate_required([:flow_id, :kind, :title, :color, :look, :access, :hourly_limit])
     |> validate_required([:submit_label, :ending, :done_message, :greeting])
     |> validate_length(:title, max: 120)
     |> validate_length(:description, max: 2_000)
@@ -95,6 +98,7 @@ defmodule Blackboex.Interfaces.Interface do
     |> validate_change(:sites, &real_sites/2)
     |> validate_inclusion(:kind, @kinds)
     |> validate_inclusion(:color, @colors)
+    |> validate_inclusion(:look, ~w(dark light))
     |> validate_inclusion(:access, ~w(public project))
     |> validate_inclusion(:ending, ~w(message result))
     |> validate_number(:hourly_limit, greater_than: 0, less_than_or_equal_to: 10_000)

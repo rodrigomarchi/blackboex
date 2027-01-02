@@ -5,6 +5,9 @@ defmodule Blackboex.Interfaces.FormFieldsTest do
 
   import Blackboex.Samples.FlowTemplates.Builder, only: [field: 3, field: 4]
 
+  alias Blackboex.Files.StoredFile
+  alias Blackboex.Flows.Flow
+  alias Blackboex.Flows.SampleInput
   alias Blackboex.Interfaces.FormField
   alias Blackboex.Interfaces.FormFields
 
@@ -71,7 +74,91 @@ defmodule Blackboex.Interfaces.FormFieldsTest do
       do: assert(FormFields.resolve([], []) == [])
   end
 
+  describe "for_input/2" do
+    test "the example of a flow is what a person could type, and the rules accept it" do
+      schema = [
+        %{"name" => "email", "type" => "string", "required" => true},
+        %{"name" => "start_date", "type" => "string"},
+        %{"name" => "size", "type" => "string", "constraints" => %{"enum" => ["S", "M"]}},
+        %{"name" => "count", "type" => "integer", "constraints" => %{"max" => 5}},
+        %{"name" => "tags", "type" => "array", "constraints" => %{"item_type" => "string"}},
+        %{"name" => "photo", "type" => "file"},
+        %{"name" => "meta", "type" => "array", "required" => true},
+        %{
+          "name" => "address",
+          "type" => "object",
+          "fields" => [%{"name" => "city", "type" => "string"}]
+        }
+      ]
+
+      start = %{"id" => "n1", "type" => "start", "data" => %{"payload_schema" => schema}}
+      input = SampleInput.generate(%Flow{definition: %{"nodes" => [start]}})
+      fields = FormFields.resolve(schema, [])
+
+      assert {^fields, values} = FormFields.for_input(fields, input)
+
+      assert %{"size" => "S", "count" => 5, "tags" => "example", "address.city" => "example"} =
+               values
+
+      assert values["photo"] == nil
+      assert FormFields.build_input(schema, fields, values) == {:ok, input}
+      assert input["email"] =~ "@"
+      assert {:ok, _date} = Date.from_iso8601(input["start_date"])
+    end
+
+    test "a value that its field would lose gets another field" do
+      schema = [
+        %{"name" => "email", "type" => "string"},
+        %{"name" => "due_date", "type" => "string"},
+        %{"name" => "title", "type" => "string"},
+        %{"name" => "tags", "type" => "array", "constraints" => %{"item_type" => "string"}}
+      ]
+
+      input = %{
+        "email" => "nobody",
+        "due_date" => "tomorrow",
+        "title" => "a\nb",
+        "tags" => ["a\nb", "c"]
+      }
+
+      {fields, values} = schema |> FormFields.resolve([]) |> FormFields.for_input(input)
+      assert Enum.map(fields, & &1.type) == ~w(text text long_text json)
+      assert FormFields.build_input(schema, fields, values) == {:ok, input}
+    end
+
+    test "a flow without fields has nothing",
+      do: assert(FormFields.for_input([], %{}) == {[], %{}})
+  end
+
   describe "build_input/3" do
+    test "a rule about an item of a list is an error of its field" do
+      item = %{"item_type" => "object", "item_fields" => [field("sku", "string", true)]}
+
+      schema = [
+        field("photos", "array", false, %{"item_type" => "file", "kinds" => ["image"]}),
+        field("lines", "array", false, item)
+      ]
+
+      files = [
+        %StoredFile{id: "1", content_type: "image/png"},
+        %StoredFile{id: "2", content_type: "text/plain"}
+      ]
+
+      assert build(schema, %{"photos" => files, "lines" => [%{}]}) ==
+               {:error,
+                %{
+                  "photos" => "item 2 must be an image",
+                  "lines" => "item 1: sku is required"
+                }}
+    end
+
+    test "what could not be read comes with all the other errors" do
+      schema = [field("name", "string", true), field("extra", "object", false)]
+
+      assert build(schema, %{"extra" => {:error, "is not valid JSON"}}) ==
+               {:error, %{"name" => "is required", "extra" => "is not valid JSON"}}
+    end
+
     test "turns texts into the types of the flow" do
       schema = [
         field("name", "string", true),

@@ -3,13 +3,8 @@ A flow is a list of steps that you can see. Each step does one thing and gives i
 ## Try it
 
 1. Open [Hello World]({{flow:hello_world}}). It receives a contact and prepares an email or a phone message.
-2. Choose **Run**, and give it this input:
-
-```json
-{"name": "Ana", "email": "ana@example.com"}
-```
-
-3. Choose **Run**. Then try again with a phone and no email: it takes the other branch.
+2. Choose **Run**. The fields of its Start step are there, with an example. Change what you want, and choose **Run** again.
+3. Open **Run** once more: what you wrote is still there. Clear the email, and it takes the other branch.
 4. Open **History** to see the path of each run.
 
 ## Create one

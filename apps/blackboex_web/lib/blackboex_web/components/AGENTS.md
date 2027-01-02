@@ -1018,7 +1018,7 @@ Attrs (`*` required, `:` slot): `items*` (`:type`, `:id`, `:name`, `:description
 
 Module: `BlackboexWeb.Components.Shared.DataView`
 
-Data for people to read: one line for each field. An object inside another shows as lines too. Lists and deeper objects show as JSON.
+Data for people to read: one line for each field. The objects and the lists inside it show as lines too, and only what is very deep as JSON.
 Attrs (`*` required, `:` slot): `data*`, `class`.
 
 ```heex
@@ -1086,7 +1086,7 @@ A field for a value whose type comes from data. Types: the ones of `Blackboex.Ta
 and `email`, `list` (one in each line) and `files` for forms. `<.value_input>` is only the input.
 `ValueField.from_inputs/2` reads what a whole form sent. `ValueField.errors_after_change/2` takes
 out the error of the field that just changed.
-Attrs (`*` required, `:` slot): `id*`, `name*`, `type*`, `label*`, `value`, `options`, `required`, `help`, `error`, `pills` (few options as buttons), `upload` (of a field of files, from `BlackboexWeb.FileUploads`), `on_remove` (event that clears the file that is saved), `:icon`.
+Attrs (`*` required, `:` slot): `id*`, `name*`, `type*`, `label*`, `value`, `options`, `required`, `help`, `error`, `pills` (few options as buttons), `upload` (of a field of files, from `BlackboexWeb.FileUploads`), `on_remove` (event with `name` and `file`, to take out a file that is saved), `:icon`.
 
 ```heex
 <.value_field id="f-name" name="f[name]" type="text" label="Name" required />
@@ -1312,7 +1312,7 @@ Attrs (`*` required, `:` slot): `address*`, `class`, `:inner_block` (in the text
 
 | Component | Module | Use |
 |---|---|---|
-| `<.public_frame>`, `<.sheet>`, `<.notice>`, `<.made_with>` | `PublicFrame` | The look of every page for people outside: its color, the sheet with a title, and a message in the place of the content |
+| `<.public_frame>`, `<.sheet>`, `<.notice>`, `<.made_with>` | `PublicFrame` | The look of every page for people outside: its color, `look` (`dark` or `light`, the class `look-light` of `app.css`), the sheet with a title, and a message in the place of the content |
 | `<.closed_door>` | `PublicFrame` | The whole page for who cannot come in (`state`: `:missing`, `:log_in`, `:forbidden`) |
 | `<.chat_view>` | `ChatView` | A chat as the person sees it: the public page and the preview (`preview`). It fills the height of its parent. An answer with `sources` has its documents below it, and `writing` (`%{id, text}`) is the one that the AI writes now |
 | `<.chat_turns>` | `ChatView` | Only the messages and the answers. `:after_turn` adds more about each one, for the project |

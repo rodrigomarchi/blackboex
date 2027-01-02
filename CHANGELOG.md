@@ -40,6 +40,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and `make ci` for dependencies with known vulnerabilities
 
 ### Added
+- A dark or a light look for forms and chats, to go well with the site where they are
+- When a form or a chat does not appear in another site, the console of the browser says what to look at
 - Every step of a flow can use what started it, in `{{state.start.name}}`. Before, only the first one could, or a flow needed
   a step of code to keep it
 - A page that says what happened when an address, or a file, is not there. Before, it was only "Not Found"
@@ -137,6 +139,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - OpenTelemetry tracing, Prometheus metrics, and structured JSON logging
 
 ### Changed
+- Running a flow by hand has the fields of its Start step, with an example, and says what is wrong next to each one. So do
+  the tests of quality and the schedules. Before, it was JSON. What you wrote stays there for the next run
 - **Export** in a table writes the rows that the screen shows, with its search, conditions and order
 - A CSV can have the names of the columns as people see them, and an error says the line of the spreadsheet
 - A step that is added to a flow opens its panel, but not on a phone. The editor shows one panel at a time
@@ -183,6 +187,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- A form shows all the errors together, also the ones of files, JSON and items of a list, next to each field
+- What a person wrote in a form stays there when the flow fails, or when the form closes before they send it
+- An optional choice of a form can be cleared
+- The answer of a flow shows lists in a form that people can read, and not as JSON
+- The address of a published form or chat stays on the screen while you change it
 - Searching documents by meaning did not work with any provider: each document stayed in "Trying again"
 - The canvas of a flow goes back to where it was after the panel of a step closes
 - A row whose file was deleted could not change in any other column

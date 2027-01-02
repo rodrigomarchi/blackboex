@@ -20,7 +20,7 @@
     iframe.src = origin + page.path;
     iframe.title = page.title;
     iframe.allow = "clipboard-write";
-    Object.assign(iframe.style, { border: "0", colorScheme: "dark" }, style);
+    Object.assign(iframe.style, { border: "0", colorScheme: page.look }, style);
     return iframe;
   }
 
@@ -128,14 +128,19 @@
     );
   }
 
-  // Without an answer, the page is closed or this site cannot show it: nothing appears
+  // Without an answer, the page is closed or this site cannot show it: nothing appears,
+  // and the console says why to who builds the site
   Promise.all([fetch(`${origin}/embed/${token}`), ready()])
-    .then(([response]) => (response.ok ? response.json() : null))
+    .then(([response]) => (response.ok ? response.json() : Promise.reject()))
     .then((page) => {
-      if (page?.kind === "chat") showChat(page);
-      if (page?.kind === "form") showForm(page);
+      if (page.kind === "chat") showChat(page);
+      if (page.kind === "form") showForm(page);
     })
-    .catch(() => {});
+    .catch(() =>
+      console.warn(
+        "Blackboex: nothing to show here. Is the page published, and is this site in its list?",
+      ),
+    );
 })();
 
 // Without it, the bundler puts this file inside a module, which a site cannot load as a script

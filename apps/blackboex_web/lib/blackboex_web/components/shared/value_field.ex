@@ -29,7 +29,7 @@ defmodule BlackboexWeb.Components.Shared.ValueField do
 
   attr :on_remove, :string,
     default: nil,
-    doc: "event with the `name` of the field, to take out its file"
+    doc: "event with the `name` of the field and the id of the `file`, to take it out"
 
   slot :icon, doc: "before the label"
 
@@ -53,6 +53,7 @@ defmodule BlackboexWeb.Components.Shared.ValueField do
         value={@value}
         label={@label}
         options={options(@type, @options)}
+        required={@required}
       />
       <.value_input
         :if={!@upload and (!@pills or options(@type, @options) == nil)}
@@ -65,21 +66,27 @@ defmodule BlackboexWeb.Components.Shared.ValueField do
         aria-invalid={@error && "true"}
         aria-describedby={@error && "#{@id}-error"}
       />
-      <div :if={@upload && file?(@value)} class="mb-2 flex items-center gap-1">
-        <.file_chip file={@value} class="flex-1" />
+      <div :for={file <- files(@upload, @value)} class="mb-2 flex items-center gap-1">
+        <.file_chip file={file} class="flex-1" />
         <.button
           type="button"
           variant="ghost-muted"
           size="icon-sm"
           phx-click={@on_remove}
           phx-value-name={@upload.name}
+          phx-value-file={file["file_id"]}
           title="Remove the file"
           aria-label="Remove the file"
         >
           <.icon name="hero-x-mark" class="size-4" />
         </.button>
       </div>
-      <.file_drop :if={@upload && !file?(@value)} upload={@upload} compact invalid={@error != nil} />
+      <.file_drop
+        :if={@upload && (@type == "files" || files(@upload, @value) == [])}
+        upload={@upload}
+        compact
+        invalid={@error != nil}
+      />
       <.hint :if={@help && !@error} class="mt-1.5">{@help}</.hint>
       <.hint :if={@error} id={"#{@id}-error"} tone="error" class="mt-1.5">
         {String.capitalize(String.first(@error)) <> String.slice(@error, 1..-1//1)}
@@ -88,13 +95,15 @@ defmodule BlackboexWeb.Components.Shared.ValueField do
     """
   end
 
-  defp file?(value), do: match?(%{"file_id" => _id}, value)
+  defp files(upload, value),
+    do: if(upload, do: for(%{"file_id" => _id} = file <- List.wrap(value), do: file), else: [])
 
   attr :id, :string, required: true
   attr :name, :string, required: true
   attr :value, :any, required: true
   attr :label, :string, required: true
   attr :options, :list, required: true
+  attr :required, :boolean, required: true
 
   # The hidden input sends an empty value when nothing is chosen
   defp option_pills(assigns) do
@@ -113,6 +122,12 @@ defmodule BlackboexWeb.Components.Shared.ValueField do
           class="size-3.5 accent-primary"
         />
         <span class="text-foreground">{label}</span>
+      </label>
+      <label
+        :if={!@required and @value not in [nil, ""]}
+        class="flex cursor-pointer items-center rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring"
+      >
+        <input type="radio" name={@name} value="" class="sr-only" /> Clear
       </label>
     </div>
     """
@@ -190,21 +205,16 @@ defmodule BlackboexWeb.Components.Shared.ValueField do
   def errors_after_change(errors, params), do: Map.drop(errors, List.wrap(params["_target"]))
 
   @doc """
-  The values that a form sent, for columns or fields with a `name` and a `type`. The errors are
-  by the name of the field.
+  The values that a form sent, for columns or fields with a `name` and a `type`. One that is not
+  valid is `{:error, text}`: who checks the others says all that is wrong together.
   """
-  @spec from_inputs([%{name: String.t(), type: String.t()}], map()) ::
-          {:ok, map()} | {:error, %{String.t() => String.t()}}
+  @spec from_inputs([%{name: String.t(), type: String.t()}], map()) :: map()
   def from_inputs(fields, values) do
-    {data, errors} =
-      Enum.reduce(fields, {%{}, %{}}, fn %{name: name, type: type}, {data, errors} ->
-        case from_input(type, values[name]) do
-          {:ok, value} -> {Map.put(data, name, value), errors}
-          {:error, message} -> {data, Map.put(errors, name, message)}
-        end
-      end)
-
-    if errors == %{}, do: {:ok, data}, else: {:error, errors}
+    Map.new(fields, fn %{name: name, type: type} ->
+      with {:ok, value} <- from_input(type, values[name]),
+           do: {name, value},
+           else: (error -> {name, error})
+    end)
   end
 
   @doc """

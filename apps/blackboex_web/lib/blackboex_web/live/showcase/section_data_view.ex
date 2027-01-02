@@ -11,7 +11,13 @@ defmodule BlackboexWeb.Showcase.Sections.DataView do
 
   @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
-    data = %{"customer" => "Ana", "total" => 90, "vip" => true, "items" => ["mug", "pen"]}
+    data = %{
+      "customer" => "Ana",
+      "total" => 90,
+      "vip" => true,
+      "items" => [%{"name" => "mug", "price" => 9}, %{"name" => "pen", "price" => 2}]
+    }
+
     assigns = assign(assigns, code_0: @code_0, data: data)
 
     ~H"""

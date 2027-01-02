@@ -72,6 +72,16 @@ limit of the flow. It asks nothing to the database when the project has no limit
 
 ---
 
+### `FlowInput` (`flow_input.ex`)
+
+**Purpose:** What a person writes to start a flow: the fields of its Start step, or JSON. Handles `flow_input`, `flow_input_json`, `flow_input_file`, `flow_input_others` and `cancel_file`.
+
+**Sets assigns:** `flow_input`, and the uploads of the fields of files.
+
+**Use when:** A LiveView renders `<.input_fields>`. Register it in the LiveView itself: `on_mount BlackboexWeb.FlowInput`. Call `open/3` to start, and `read/3` to save.
+
+---
+
 ### `ConfirmDialog` (`hooks/confirm_dialog.ex`)
 
 **Purpose:** Asks before an action runs. Handles `request_confirm` and `dismiss_confirm`, and closes the dialog when the confirmed event arrives.

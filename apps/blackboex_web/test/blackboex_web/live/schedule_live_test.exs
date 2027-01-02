@@ -218,17 +218,14 @@ defmodule BlackboexWeb.ScheduleLiveTest do
         )
 
       {:ok, view, html} = live(ctx.conn, ctx.path <> "/new?flow=#{flow.id}")
-      assert html =~ "schedule-input-#{flow.id}"
+      assert html =~ "ana@example.com"
 
-      render_hook(view, "input", %{"value" => "[]"})
-      assert save(view) =~ "Must be a JSON object"
-
-      render_hook(view, "input", %{"value" => "{}"})
-      save(view)
+      answer = &(view |> form("#schedule-form", %{"answers[email]" => &1}) |> render_submit())
+      assert answer.("") =~ "Is required"
+      assert answer.("ana") =~ "Is not a valid email"
       assert FlowSchedules.list_for_flow(flow.id) == []
 
-      render_hook(view, "input", %{"value" => ~s({"email": "ana@example.com"})})
-      save(view)
+      answer.("ana@example.com")
       assert [%{input: %{"email" => "ana@example.com"}}] = FlowSchedules.list_for_flow(flow.id)
     end
 

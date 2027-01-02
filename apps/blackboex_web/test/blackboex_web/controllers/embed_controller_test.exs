@@ -20,14 +20,15 @@ defmodule BlackboexWeb.EmbedControllerTest do
 
   describe "what the script asks" do
     test "says what to show to a site that can", %{conn: conn} do
-      chat = shop_chat(%{title: "Help desk", color: "rose"})
+      chat = shop_chat(%{title: "Help desk", color: "rose", look: "light"})
       conn = conn |> from(@shop) |> get("/embed/#{chat.token}")
 
       assert json_response(conn, 200) == %{
                "kind" => "chat",
                "title" => "Help desk",
                "path" => "/embed/c/#{chat.token}",
-               "color" => "hsl(347 77% 55%)"
+               "color" => "hsl(347 77% 55%)",
+               "look" => "light"
              }
 
       assert get_resp_header(conn, "access-control-allow-origin") == [@shop]

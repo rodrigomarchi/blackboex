@@ -52,7 +52,9 @@ defmodule BlackboexWeb.PublicFormLiveTest do
     assert html =~ "One in each line"
     assert_has(view, "input[type=radio][value=M]")
 
-    assert send_answers(view, %{"agree" => "true", "extra" => "{"}) =~ "Is not valid JSON"
+    html = send_answers(view, %{"extra" => "{"})
+    assert html =~ "Is not valid JSON"
+    assert html =~ "Is required"
 
     send_answers(view, %{
       "agree" => "true",
@@ -96,6 +98,9 @@ defmodule BlackboexWeb.PublicFormLiveTest do
       send(view.pid, {:check, execution.id})
       assert render(view) =~ "Something went wrong"
       refute render(view) =~ "secret"
+
+      view |> element("button", "Try again") |> render_click()
+      assert_has(view, "#public-form input[value=Ana]")
     end
   end
 
@@ -104,7 +109,10 @@ defmodule BlackboexWeb.PublicFormLiveTest do
     {:ok, view, _html} = live(conn, ~p"/f/#{form.token}")
     {:ok, form} = Interfaces.unpublish(form)
 
-    assert send_answers(view, %{"name" => "Ana"}) =~ "This form is closed"
+    # It closed while the person was writing, who can copy the text
+    html = send_answers(view, %{"name" => "Ana"})
+    assert html =~ "This form just closed"
+    assert html =~ ~s(value="Ana")
     render_hook(view, "send", %{answers: %{"name" => "Ana"}})
     assert Interfaces.list_answers(form) == []
 

@@ -3,7 +3,7 @@
 The script to try, as a person, everything around the AI: flows, forms, chats, webhooks, calls to the outside, schedules
 and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md).
 
-**Status: started on 2027-01-02. Fronts 1 to 4 are done, front 5 is next.**
+**Status: started on 2027-01-02. Fronts 1 to 5 are done, front 6 is next.**
 
 ## Rules
 
@@ -45,10 +45,10 @@ and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md
 
 ## 5. Forms
 
-- [ ] 5.1 A form from each starting point, published, answered without an account
-- [ ] 5.2 A form of our own flow, with each type of field. Each rule says what is wrong next to its field
-- [ ] 5.3 The result on the page, one that takes time, one that waits for a person, and one that fails
-- [ ] 5.4 Inside another site, and on a small screen. Close it while somebody writes
+- [x] 5.1 A form from each starting point, published, answered without an account
+- [x] 5.2 A form of our own flow, with each type of field. Each rule says what is wrong next to its field
+- [x] 5.3 The result on the page, one that takes time, one that waits for a person, and one that fails
+- [x] 5.4 Inside another site, and on a small screen. Close it while somebody writes
 
 ## 6. Chats
 
@@ -124,6 +124,17 @@ and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md
 | 49 | 4.3 | An address or a file that is not there was "Not Found" on an empty page | The default of the framework | b403fc22 |
 | 50 | 4.2 | The canvas stayed moved after a panel closed, and the first step went behind the bar | We moved it to show the step, and never moved it back | b403fc22 |
 | 51 | - | **Searching documents by meaning did not work with any provider** | The time limit and the retries of every call are options that ReqLLM does not accept for embeddings. The unit test removed them to pass | b403fc22 |
+| 52 | 1.1 | The input of Run, of the tests of quality and of the schedules was JSON, and was lost after each run | Made before the forms had fields | COMMIT |
+| 53 | 5.1 | An event accepted 0 or 1.5 people | The field was any number | COMMIT |
+| 54 | 5.1 | The address went out of sight after Publish, at the end of a long page | It was only at the top | COMMIT |
+| 55 | 5.2 | The errors came in stages: bad JSON or a wrong file hid all the others | Each check stopped at the first problem | COMMIT |
+| 56 | 5.2 | An error in one item of a list, or in files, said only "Check the fields above" | The error had the address of the item, which no field has | COMMIT |
+| 57 | 5.2 | An optional choice could not be cleared | A radio button never goes back to nothing | COMMIT |
+| 58 | 5.3 | Lists were shown to people as JSON | Only the first level had a design | COMMIT |
+| 59 | 5.3 | After a failure, and when the form closed, what the person wrote was lost | The page with the message took the place of the form | COMMIT |
+| 60 | 5.4 | A site that is not in the list showed nothing, and nobody knew why | The script hid every error | COMMIT |
+| 61 | 5.4 | A dark form in a light site | There was only one look | COMMIT |
+| 62 | 5.4 | On an iPhone, the page would zoom in on each field (found in the code, not on a device) | Safari does it when the text is smaller than 16 pixels | COMMIT |
 
 ## Learned
 
@@ -131,7 +142,8 @@ and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md
 - A hook that loads its code later misses what the server pushed on mount. It must say when it is ready
 - A label that changes with the state can move the button that the person is about to click
 - The canvas has no undo. Each save is a version, and going back is one click: that is enough for now
-- The input of a run is JSON. A form with the fields of the flow would be better: look at it with front 5
+- Show all the errors at once, and never lose what a person wrote, also when we fail
+- Put the form in a real site of another address. The preview did not show that the colors do not match
 - A rule that protects something must live in one place. The one of the playground was good, and the flow did not know it
 - What another system sends back is as secret as what we sent
 - An address in an answer goes to another computer, so it must be whole

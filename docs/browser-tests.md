@@ -72,22 +72,22 @@ and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md
 
 | # | Case | Problem | Cause | Commit |
 |---|---|---|---|---|
-| 1 | 1.1 | An empty flow did not say where to begin, new steps were put one over the other and without a name | The editor only knew how to drag | COMMIT |
-| 2 | 1.1 | The type of a field did not change. The same in the tester of APIs | `phx-change` outside of a form sends nothing. The tests called the event, and not the control | COMMIT |
-| 3 | 1.1 | What was written in a step went to another one | The canvas selects before the field loses the focus | COMMIT |
-| 4 | 1.1 | Changes in the panel, in the branches and of the layout did not count as unsaved, and Run used the old version | Only the movements of the canvas were counted | COMMIT |
-| 5 | 1.1 | The flow was cut on the screen, and the button to fit it was wrong | The zoom is around the middle, and we counted from the corner | COMMIT |
-| 6 | 1.1 | Cmd+Z did nothing in the editors of code | The editor had no history | COMMIT |
-| 7 | 1.2 | Words of who programs in the panel, times in milliseconds, hidden rules of fields | Written for the definition, and not for the person | COMMIT |
-| 8 | 1.2 | A delay of more than one minute was cut in silence | A maximum that no screen showed | COMMIT |
-| 9 | 1.2 | Settings that did nothing | Left from old versions | COMMIT |
-| 10 | 1.2 | Renaming a field of the answer lost its value | Two lists that did not follow each other | COMMIT |
-| 11 | 1.3 | Errors such as `must be <= 100` and `must be a float, got string` | Only forms had good texts. Now the validator has them | COMMIT |
-| 12 | 1.3 | Steps with the name n1, and a skipped step with 0ms | Fell back to the id | COMMIT |
-| 13 | 1.3 | The link of an execution opened without its data on the canvas | The canvas loads after the page and missed the event | COMMIT |
-| 14 | 1.3 | A code step without code gave nothing to the next one | Empty code is valid Elixir | COMMIT |
-| 15 | 1.4 | The error said `node n2: missing required field`, and stayed after the right save | Text for the AI, shown to people | COMMIT |
-| 16 | 1.4 | The buttons moved under the mouse when a field lost the focus | Their labels changed with the state | COMMIT |
+| 1 | 1.1 | An empty flow did not say where to begin, new steps were put one over the other and without a name | The editor only knew how to drag | 543990aa |
+| 2 | 1.1 | The type of a field did not change. The same in the tester of APIs | `phx-change` outside of a form sends nothing. The tests called the event, and not the control | 543990aa |
+| 3 | 1.1 | What was written in a step went to another one | The canvas selects before the field loses the focus | 543990aa |
+| 4 | 1.1 | Changes in the panel, in the branches and of the layout did not count as unsaved, and Run used the old version | Only the movements of the canvas were counted | 543990aa |
+| 5 | 1.1 | The flow was cut on the screen, and the button to fit it was wrong | The zoom is around the middle, and we counted from the corner | 543990aa |
+| 6 | 1.1 | Cmd+Z did nothing in the editors of code | The editor had no history | 543990aa |
+| 7 | 1.2 | Words of who programs in the panel, times in milliseconds, hidden rules of fields | Written for the definition, and not for the person | 543990aa |
+| 8 | 1.2 | A delay of more than one minute was cut in silence | A maximum that no screen showed | 543990aa |
+| 9 | 1.2 | Settings that did nothing | Left from old versions | 543990aa |
+| 10 | 1.2 | Renaming a field of the answer lost its value | Two lists that did not follow each other | 543990aa |
+| 11 | 1.3 | Errors such as `must be <= 100` and `must be a float, got string` | Only forms had good texts. Now the validator has them | 543990aa |
+| 12 | 1.3 | Steps with the name n1, and a skipped step with 0ms | Fell back to the id | 543990aa |
+| 13 | 1.3 | The link of an execution opened without its data on the canvas | The canvas loads after the page and missed the event | 543990aa |
+| 14 | 1.3 | A code step without code gave nothing to the next one | Empty code is valid Elixir | 543990aa |
+| 15 | 1.4 | The error said `node n2: missing required field`, and stayed after the right save | Text for the AI, shown to people | 543990aa |
+| 16 | 1.4 | The buttons moved under the mouse when a field lost the focus | Their labels changed with the state | 543990aa |
 
 ## Learned
 

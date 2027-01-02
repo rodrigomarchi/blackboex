@@ -124,17 +124,17 @@ and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md
 | 49 | 4.3 | An address or a file that is not there was "Not Found" on an empty page | The default of the framework | b403fc22 |
 | 50 | 4.2 | The canvas stayed moved after a panel closed, and the first step went behind the bar | We moved it to show the step, and never moved it back | b403fc22 |
 | 51 | - | **Searching documents by meaning did not work with any provider** | The time limit and the retries of every call are options that ReqLLM does not accept for embeddings. The unit test removed them to pass | b403fc22 |
-| 52 | 1.1 | The input of Run, of the tests of quality and of the schedules was JSON, and was lost after each run | Made before the forms had fields | COMMIT |
-| 53 | 5.1 | An event accepted 0 or 1.5 people | The field was any number | COMMIT |
-| 54 | 5.1 | The address went out of sight after Publish, at the end of a long page | It was only at the top | COMMIT |
-| 55 | 5.2 | The errors came in stages: bad JSON or a wrong file hid all the others | Each check stopped at the first problem | COMMIT |
-| 56 | 5.2 | An error in one item of a list, or in files, said only "Check the fields above" | The error had the address of the item, which no field has | COMMIT |
-| 57 | 5.2 | An optional choice could not be cleared | A radio button never goes back to nothing | COMMIT |
-| 58 | 5.3 | Lists were shown to people as JSON | Only the first level had a design | COMMIT |
-| 59 | 5.3 | After a failure, and when the form closed, what the person wrote was lost | The page with the message took the place of the form | COMMIT |
-| 60 | 5.4 | A site that is not in the list showed nothing, and nobody knew why | The script hid every error | COMMIT |
-| 61 | 5.4 | A dark form in a light site | There was only one look | COMMIT |
-| 62 | 5.4 | On an iPhone, the page would zoom in on each field (found in the code, not on a device) | Safari does it when the text is smaller than 16 pixels | COMMIT |
+| 52 | 1.1 | The input of Run, of the tests of quality and of the schedules was JSON, and was lost after each run | Made before the forms had fields | fa24b548 |
+| 53 | 5.1 | An event accepted 0 or 1.5 people | The field was any number | fa24b548 |
+| 54 | 5.1 | The address went out of sight after Publish, at the end of a long page | It was only at the top | fa24b548 |
+| 55 | 5.2 | The errors came in stages: bad JSON or a wrong file hid all the others | Each check stopped at the first problem | fa24b548 |
+| 56 | 5.2 | An error in one item of a list, or in files, said only "Check the fields above" | The error had the address of the item, which no field has | fa24b548 |
+| 57 | 5.2 | An optional choice could not be cleared | A radio button never goes back to nothing | fa24b548 |
+| 58 | 5.3 | Lists were shown to people as JSON | Only the first level had a design | fa24b548 |
+| 59 | 5.3 | After a failure, and when the form closed, what the person wrote was lost | The page with the message took the place of the form | fa24b548 |
+| 60 | 5.4 | A site that is not in the list showed nothing, and nobody knew why | The script hid every error | fa24b548 |
+| 61 | 5.4 | A dark form in a light site | There was only one look | fa24b548 |
+| 62 | 5.4 | On an iPhone, the page would zoom in on each field (found in the code, not on a device) | Safari does it when the text is smaller than 16 pixels | fa24b548 |
 
 ## Learned
 

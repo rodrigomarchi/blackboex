@@ -272,6 +272,7 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
     with :ok <- validate_required_string(data, "url", id),
          :ok <- validate_http_method(data, id),
          :ok <- validate_optional_map(data, "headers", id),
+         :ok <- validate_header_names(data["headers"], id),
          :ok <- validate_optional_enum(data, "body_type", ~w(text file form), id),
          :ok <- validate_optional_string(data, "body_template", id),
          :ok <- validate_body(data, id),
@@ -280,7 +281,7 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
          :ok <- validate_optional_enum(data, "auth_type", ~w(none bearer basic api_key), id),
          :ok <- validate_optional_map(data, "auth_config", id),
          :ok <- validate_optional_integer_list(data, "expected_status", id) do
-      validate_optional_map(data, "undo_config", id)
+      validate_undo_call(data["undo_config"], id)
     end
   end
 
@@ -447,6 +448,21 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
        do: {:error, "node #{id}: max_turns cannot be more than #{@max_turns}"}
 
   defp validate_max_turns(data, id), do: validate_optional_positive_integer(data, "max_turns", id)
+
+  defp validate_undo_call(nil, _id), do: :ok
+
+  defp validate_undo_call(%{} = undo, id) do
+    if undo["method"] in [nil, ""] or undo["url"] not in [nil, ""],
+      do: :ok,
+      else: {:error, "node #{id}: the call that undoes this step has no URL"}
+  end
+
+  defp validate_undo_call(_undo, id), do: {:error, "node #{id}: undo_config must be a map"}
+
+  defp validate_header_names(%{"" => _value}, id),
+    do: {:error, "node #{id}: a header has no name"}
+
+  defp validate_header_names(_headers, _id), do: :ok
 
   # ── Node data field validators ──────────────────────────────
 

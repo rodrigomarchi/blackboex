@@ -15,10 +15,12 @@ defmodule Blackboex.FlowExecutor.Node do
     whose text that person reads while the model writes it
   """
 
+  # `result` is what the node returned, only in its undo
   @type arguments :: %{
           required(:input) => term(),
           required(:state) => map(),
-          optional(:project_id) => Ecto.UUID.t()
+          optional(:project_id) => Ecto.UUID.t(),
+          optional(:result) => term()
         }
   @type context :: map()
   @type result :: %{
@@ -48,7 +50,7 @@ defmodule Blackboex.FlowExecutor.Node do
   @callback retry?(reason :: term()) :: boolean()
 
   @doc "Reverts a node that completed, when the flow fails later. `result` is its output."
-  @callback undo(result :: term(), arguments(), context(), keyword()) :: :ok
+  @callback undo(result :: term(), arguments(), context(), keyword()) :: :ok | {:error, term()}
 
   @optional_callbacks retry?: 1, undo: 4
 end

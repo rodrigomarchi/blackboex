@@ -3,6 +3,7 @@ defmodule BlackboexWeb.FlowLive.AutomationTest do
 
   @moduletag :liveview
 
+  alias Blackboex.FlowExecutions
   alias Blackboex.Flows
 
   setup [:register_and_log_in_user, :create_org, :create_active_flow]
@@ -87,6 +88,18 @@ defmodule BlackboexWeb.FlowLive.AutomationTest do
 
     render_click(view, "toggle_exec_node", %{"node-id" => "n1"})
     assert_has(view, "[data-testid=flow-executions-drawer]")
+  end
+
+  test "says which steps were undone, and why one was not", ctx do
+    run = flow_execution_fixture(%{flow: ctx.flow, user: ctx.user, org: ctx.org})
+    node_execution_fixture(%{flow_execution: run, node_id: "n1"})
+    FlowExecutions.undo_node_execution(run.id, "n1", {:error, "HTTP 403: no"})
+
+    {:ok, view, _html} =
+      live(ctx.conn, "#{ctx.path}/flows/#{ctx.flow.id}/edit?execution=#{run.id}")
+
+    assert_has(view, "[data-role=undone]", "Not undone")
+    assert render_click(view, "toggle_exec_node", %{"node-id" => "n1"}) =~ "HTTP 403: no"
   end
 
   test "a field of the payload becomes required with a click", ctx do

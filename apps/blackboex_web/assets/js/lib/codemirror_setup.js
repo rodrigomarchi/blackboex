@@ -30,6 +30,23 @@ import {
 import { blackboexEditorTheme } from "./codemirror_theme";
 
 /**
+ * What is wrong in a JSON text. An empty one, a text that is not JSON and the values of a flow
+ * (`{{input.total}}`) are fine.
+ * @param {{state: EditorState}} view - The editor.
+ * @returns {import("@codemirror/lint").Diagnostic[]} The problems.
+ */
+export function jsonProblems(view) {
+  const text = view.state.doc.toString();
+  if (!/^\s*[[{]/.test(text)) return [];
+
+  // A number with the same length keeps the places of the problems
+  const doc = text.replace(/\{\{[^{}]*\}\}/g, (value) =>
+    "1".repeat(value.length),
+  );
+  return jsonParseLinter()({ state: EditorState.create({ doc }) });
+}
+
+/**
  * Builds the CodeMirror extension list for a requested editor mode.
  *
  * The common baseline includes keymaps, bracket helpers and the app theme.
@@ -62,7 +79,7 @@ export function buildExtensions({ language, readOnly, onBlur, minimal }) {
     extensions.push(elixir());
   } else if (language === "json") {
     extensions.push(json());
-    extensions.push(linter(jsonParseLinter()));
+    extensions.push(linter(jsonProblems));
   } else if (language === "markdown") {
     extensions.push(markdown());
   }

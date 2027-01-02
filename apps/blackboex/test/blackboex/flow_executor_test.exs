@@ -262,7 +262,7 @@ defmodule Blackboex.FlowExecutorTest do
 
       # env vars are resolved pre-parse by EnvResolver — missing ones abort run/3
       assert {:error, %{error: error}} = FlowExecutor.execute_sync(flow, %{})
-      assert error =~ "MISSING"
+      assert error =~ "the project has no env var MISSING"
     end
 
     test "flow without any env vars runs with empty env binding", %{user: user, org: org} do

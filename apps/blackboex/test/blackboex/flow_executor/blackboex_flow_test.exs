@@ -586,6 +586,17 @@ defmodule Blackboex.FlowExecutor.BlackboexFlowTest do
       assert msg =~ "url"
     end
 
+    test "rejects a header without a name" do
+      flow =
+        http_request_flow(%{
+          "method" => "GET",
+          "url" => "https://example.com",
+          "headers" => %{"" => "x"}
+        })
+
+      assert {:error, "node n2: a header has no name"} = BlackboexFlow.validate(flow)
+    end
+
     test "rejects http_request with non-map headers" do
       flow =
         http_request_flow(%{

@@ -357,7 +357,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
       </div>
 
       <%!-- Node timeline --%>
-      <div>
+      <div :if={@execution.node_executions != []}>
         <div class="flex items-center gap-1 mb-1.5">
           <.icon name="hero-queue-list-mini" class="size-3 text-accent-violet" />
           <span class="text-2xs font-medium text-muted-foreground uppercase tracking-wide">
@@ -387,6 +387,17 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
               >
                 <.icon name="hero-archive-box-micro" class="size-3" /> Saved
               </span>
+              <span
+                :if={ne.undone != nil}
+                class={[
+                  "flex shrink-0 items-center gap-1 text-2xs",
+                  if(ne.undone, do: "text-muted-foreground", else: "text-accent-amber")
+                ]}
+                data-role="undone"
+              >
+                <.icon name="hero-arrow-uturn-left-micro" class="size-3" />
+                {if ne.undone, do: "Undone", else: "Not undone"}
+              </span>
               <div class={"size-1.5 rounded-full shrink-0 #{execution_status_dot(ne.status)}"} />
               <span class="text-2xs font-mono text-muted-foreground min-w-10 text-right shrink-0">
                 {if ne.status == "skipped", do: "Skipped", else: format_duration(ne.duration_ms)}
@@ -406,6 +417,12 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
                 class="text-2xs text-destructive-foreground bg-destructive/10 rounded px-2 py-1"
               >
                 {ne.error}
+              </div>
+              <div
+                :if={ne.undo_error}
+                class="text-2xs text-accent-amber bg-accent-amber/10 rounded px-2 py-1"
+              >
+                What this step did is still there. {ne.undo_error}
               </div>
               <.ai_steps :if={ne.steps != []} steps={ne.steps} />
               <div :if={ne.output} class="space-y-1">

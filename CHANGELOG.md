@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Security
+- The HTTP step of a flow cannot call the private network of the server, such as its database, also through a redirect.
+  Playgrounds already refused it, but not in IPv6, nor in other ports of the same computer. `PRIVATE_HOSTS` allows hosts
+- The value of an env var does not appear in the history of a flow, in the test of a step, in what the AI reads or in the
+  output of a playground, also when another system sends it back
 - Code in APIs, API tests, flows and playgrounds can only use an allowlist of modules. Before,
   it could reach the database, other projects and the server. Flow expressions and API tests
   had no checks at all. Code that uses other modules no longer compiles: the error names them
@@ -36,6 +40,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and `make ci` for dependencies with known vulnerabilities
 
 ### Added
+- Headers in the panel of an HTTP step. Before, only the AI could write them
+- The call that undoes an HTTP step has its headers and authentication, and can use what the first call answered:
+  `{{result.body.id}}`. The history says if it worked
+- A click in the bar of steps puts the new one in the middle of the line, when the selected step already goes somewhere
 - In the editor of flows, a click adds a step already connected to the selected one, with a name. The names of the steps are
   beside the icons, and an empty flow says where to begin
 - Cmd+Z and Ctrl+Z undo in the editors of code
@@ -121,6 +129,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - OpenTelemetry tracing, Prometheus metrics, and structured JSON logging
 
 ### Changed
+- Any status from 200 to 299 is a success for an HTTP step. Before, only 200 and 201, so a 204 was an error
+- The headers of an answer are texts, and not lists: `{{input.headers.location}}`
+- An error of a call says what the other system answered, and how many times the step tried
 - The panel of a step says things in simple words: what the flow receives, what it returns, and times in seconds or minutes
 - Each field of a flow shows its rules, if it is required and how to delete it, without a hidden menu
 - Run and Activate save the flow first. Before, they used the last saved version and did not say it
@@ -161,6 +172,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- A body of JSON goes with its content type, and a value with quotes or lines does not break it
+- A flow or a step that failed shows how long it took
+- The selected step stays visible when its panel opens, and a small flow is not shown larger than its size
 - The type of a field of a flow did not change in the browser. Neither did the method, the headers and the key in the tester of an API
 - What a person wrote in a step went to the other one when they clicked on it
 - Changes in the panel of a step did not count as unsaved

@@ -47,15 +47,15 @@ defmodule Blackboex.FlowExecutor.EnvResolver do
 
   @doc """
   Given a map of name→value pairs, replaces occurrences of those values back
-  to `{{env.NAME}}` placeholders. Used before persisting execution results so
-  plaintext env values never land in stored outputs.
+  to `{{env.NAME}}` placeholders. Used before somebody reads an execution
+  (`FlowExecutions.hide_secrets/1`) and in the errors that are saved.
 
   Values shorter than 8 bytes are **not** redacted — values like `"1"`,
   `"true"`, or `"GET"` collide with legitimate output fragments and their
   blanket replacement causes more confusion than it prevents. Secrets in
   practice always clear that threshold.
   """
-  @spec redact(map(), %{optional(String.t()) => String.t()}) :: map()
+  @spec redact(term(), %{optional(String.t()) => String.t()}) :: term()
   def redact(definition, env_values) do
     deep_map_strings(definition, &redact_text(&1, env_values))
   end
@@ -67,12 +67,16 @@ defmodule Blackboex.FlowExecutor.EnvResolver do
     |> Enum.filter(fn {_name, value} ->
       is_binary(value) and byte_size(value) >= @redact_min_length
     end)
+    |> Enum.flat_map(fn {name, value} -> [{name, value}, {name, escaped(value)}] end)
     # Longest first, so a value contained in another one does not leave part of it
     |> Enum.sort_by(fn {_name, value} -> -byte_size(value) end)
     |> Enum.reduce(text, fn {name, value}, acc ->
       String.replace(acc, value, "{{env.#{name}}}")
     end)
   end
+
+  # Inside of a JSON or of an inspected text, a quote or a new line has another form
+  defp escaped(value), do: value |> Jason.encode!() |> String.slice(1..-2//1)
 
   @doc "The names of the variables that the definition uses."
   @spec names(map()) :: [String.t()]

@@ -31,15 +31,22 @@ defmodule Blackboex.FlowExecutor.NodeRunner do
     end
   end
 
-  @doc "Reverts a node that completed. It is best effort: an error here is ignored."
-  @spec undo(ParsedNode.t(), map(), Node.arguments(), Node.context()) :: :ok
-  def undo(_node, %{"skipped" => true}, _arguments, _context), do: :ok
+  @doc "Reverts a node that completed, with the same retries. `:nothing` when it has no undo."
+  @spec undo(ParsedNode.t(), map(), Node.arguments(), Node.context()) ::
+          :ok | :nothing | {:error, String.t()}
+  def undo(_node, %{"skipped" => true}, _arguments, _context), do: :nothing
 
   def undo(node, %{"output" => output}, arguments, context) do
-    {module, options} = Nodes.fetch(node)
-    arguments = Map.put(arguments, :project_id, context[:project_id])
-    callback(module, :undo, [output, arguments, context, options])
-    :ok
+    if Nodes.undoes?(node) do
+      {module, options} = Nodes.fetch(node)
+      arguments = Map.put(arguments, :project_id, context[:project_id])
+
+      undo = fn -> call_undo(module, [output, arguments, context, options]) end
+      retries = options[:max_retries] || @default_retries
+      with {:ok, _nothing} <- attempt(undo, module, retries, 0), do: :ok
+    else
+      :nothing
+    end
   end
 
   # ── Private ──────────────────────────────────────────────────
@@ -49,6 +56,10 @@ defmodule Blackboex.FlowExecutor.NodeRunner do
     arguments = Map.put(arguments, :project_id, context[:project_id])
     retries = options[:max_retries] || @default_retries
     attempt(fn -> module.run(arguments, context, options) end, module, retries, 0)
+  end
+
+  defp call_undo(module, arguments) do
+    with :ok <- callback(module, :undo, arguments), do: {:ok, %{}}
   end
 
   defp attempt(run, module, retries, try) do
@@ -64,7 +75,7 @@ defmodule Blackboex.FlowExecutor.NodeRunner do
           Process.sleep(min(500 * Integer.pow(2, try), 10_000))
           attempt(run, module, retries, try + 1)
         else
-          {:error, message(reason)}
+          {:error, message(reason) <> tries(try + 1)}
         end
     end
   end
@@ -82,7 +93,11 @@ defmodule Blackboex.FlowExecutor.NodeRunner do
   end
 
   defp message(reason) when is_binary(reason), do: reason
+  defp message({:security_violation, reasons}), do: Enum.join(reasons, "; ")
   defp message(reason), do: inspect(reason)
+
+  defp tries(1), do: ""
+  defp tries(count), do: " (tried #{count} times)"
 
   defp skip?(expression, %{input: input, state: state})
        when is_binary(expression) and expression != "" do

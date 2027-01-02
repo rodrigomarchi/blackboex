@@ -313,9 +313,10 @@ defmodule Blackboex.FlowExecutor.RunnerTest do
       stub_http(fn _conn -> 503 end)
       steps = [{"http_request", http(%{"max_retries" => 1})}]
 
-      assert {{:error, %{error: "HTTP 503" <> _rest}}, execution} =
+      assert {{:error, %{error: "HTTP 503" <> _rest = error}}, execution} =
                run(flow, linear_definition(steps))
 
+      assert error =~ "(tried 2 times)"
       assert length(requests()) == 2
       assert statuses(execution)["n2"] == "failed"
     end
@@ -340,6 +341,41 @@ defmodule Blackboex.FlowExecutor.RunnerTest do
       steps = [{"http_request", http(%{"max_retries" => 2})}]
       assert {{:ok, %{output: %{"status" => 200}}}, _} = run(flow, linear_definition(steps))
       assert length(requests()) == 2
+    end
+  end
+
+  describe "the secrets of the project" do
+    test "go to the other system, and never to who reads the execution", %{flow: flow} do
+      project_env_var_fixture(%{
+        project_id: flow.project_id,
+        organization_id: flow.organization_id,
+        name: "TOKEN",
+        value: "a-secret-of-the-shop"
+      })
+
+      test = self()
+
+      Req.Test.stub(FlowHttpStub, fn conn ->
+        [sent] = Plug.Conn.get_req_header(conn, "authorization")
+        send(test, {:sent, sent})
+        status = if conn.request_path == "/bad", do: 400, else: 200
+        conn |> Plug.Conn.put_status(status) |> Req.Test.json(%{"you_sent" => sent})
+      end)
+
+      call =
+        http(%{"auth_type" => "bearer", "auth_config" => %{"token" => "{{env.TOKEN}}"}})
+
+      bad = Map.put(call, "url", "http://api.test/bad")
+      steps = [{"http_request", call}, {"http_request", bad}]
+      {{:error, %{error: error}}, execution} = run(flow, linear_definition(steps))
+
+      assert_received {:sent, "Bearer a-secret-of-the-shop"}
+      assert error =~ "Bearer {{env.TOKEN}}"
+
+      hidden = FlowExecutions.hide_secrets(execution)
+      assert [_start, first, _second] = Enum.sort_by(hidden.node_executions, & &1.node_id)
+      assert first.output["output"]["body"] == %{"you_sent" => "Bearer {{env.TOKEN}}"}
+      refute inspect(hidden.node_executions) =~ "a-secret-of-the-shop"
     end
   end
 
@@ -368,6 +404,25 @@ defmodule Blackboex.FlowExecutor.RunnerTest do
                {"DELETE", "/b"},
                {"DELETE", "/a"}
              ]
+    end
+
+    test "says in the step if it was undone", %{flow: flow} do
+      stub_http(fn conn ->
+        if conn.method == "DELETE" and conn.request_path == "/b", do: 403, else: 200
+      end)
+
+      steps = [
+        {"http_request", with_undo("a")},
+        {"http_request", with_undo("b")},
+        {"elixir_code", %{"code" => ~s|raise "boom"|}}
+      ]
+
+      {_failed, execution} = run(flow, linear_definition(steps))
+      nodes = Map.new(execution.node_executions, &{&1.node_id, &1})
+
+      assert %{undone: nil} = nodes["n1"]
+      assert %{undone: true, undo_error: nil} = nodes["n2"]
+      assert %{undone: false, undo_error: "HTTP 403" <> _} = nodes["n3"]
     end
 
     test "leaves out a node that its skip condition skipped", %{flow: flow} do

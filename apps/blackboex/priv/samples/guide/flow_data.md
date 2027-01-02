@@ -17,8 +17,10 @@ Hello {{input.customer.name}}, your order {{state.order_id}} is ready.
 - `{{input.items.0.name}}` is the name of the first item of a list.
 - `{{input}}` is all of it, as JSON.
 - `{{env.API_TOKEN}}` is an env var.
+- `{{result.body.id}}` is what a call answered, only in the call that undoes it.
 - `{{input.photo.name}}` is the name of a [file]({{page:files}}), and `{{input.photo.link}}` an address that anyone can open for 7 days.
 - A value that does not exist becomes an empty text.
+- In a body of JSON, a value with quotes or more than one line does not break it.
 
 When a value of a table is only one of these and nothing else, it keeps its type: a number is still a number.
 

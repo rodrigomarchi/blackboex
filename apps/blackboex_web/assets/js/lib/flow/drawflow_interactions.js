@@ -63,7 +63,7 @@ export function canvasPosition(editor, point) {
 // What the panel of a new step already shows, for what a step cannot do without
 const FIRST_DATA = {
   delay: { duration_ms: 1000 },
-  fail: { message: '"Error: #{input["reason"]}"' },
+  fail: { message: '"The flow stopped here"' },
 };
 
 // "Delay", and then "Delay 2": the history and the other steps say the name
@@ -116,21 +116,62 @@ const freeOutput = (node) =>
     (port) => node.outputs[port].connections.length === 0,
   );
 
-// The selected step, or the newest one, that still goes nowhere
-function stepBefore(editor, nodes) {
-  const selected = editor.node_selected?.id.replace("node-", "");
+const connections = (node) =>
+  Object.values(node.outputs || {}).flatMap((port) => port.connections);
+
+/**
+ * Where a new step connects: the step before it, the exit, and the connection that it cuts.
+ *
+ * The selected step comes first. When all its exits are taken, a step with an exit goes in the
+ * middle of the line, and one without, such as Fail, starts another branch.
+ *
+ * @param {object} editor - Drawflow editor instance.
+ * @param {object[]} nodes - The steps of the canvas.
+ * @param {boolean} goesOn - If the new step has an exit.
+ * @returns {{node: object, port: string, cut?: {node: string, output: string}} | undefined}
+ */
+function connectionFor(editor, nodes, goesOn) {
+  const id = editor.node_selected?.id.replace("node-", "");
+  const selected = nodes.find((node) => String(node.id) === id);
+
+  if (selected && !freeOutput(selected) && selected.outputs?.output_1) {
+    const taken = selected.outputs.output_1.connections;
+    const cut = goesOn && taken.length === 1 ? taken[0] : undefined;
+    return { node: selected, port: "output_1", cut };
+  }
+
   const newest = [...nodes].sort((a, b) => b.id - a.id);
-  const first = nodes.filter((node) => String(node.id) === selected);
-  return [...first, ...newest].find(freeOutput);
+  const node = [selected, ...newest].find((node) => node && freeOutput(node));
+  return node && { node, port: freeOutput(node) };
+}
+
+// Opens space in the middle of a line: everything after it goes one place to the right
+function moveRight(editor, nodes, from) {
+  const moving = new Set();
+  const visit = (id) => {
+    if (moving.has(String(id))) return;
+    moving.add(String(id));
+    const node = nodes.find((node) => String(node.id) === String(id));
+    connections(node).forEach((connection) => visit(connection.node));
+  };
+  visit(from);
+
+  for (const id of moving) {
+    const data = editor.drawflow.drawflow.Home.data[id];
+    data.pos_x += NEXT.x;
+    const element = editor.precanvas.querySelector(`#node-${id}`);
+    if (element) element.style.left = `${data.pos_x}px`;
+  }
+  for (const id of moving) editor.updateConnectionNodes(`node-${id}`);
 }
 
 /**
  * Creates a node for who does not drag: with a click, on a phone, or with the keyboard.
  *
- * It goes after the selected step, or after the newest one that has a free output, and is
- * already connected to it. Without one, it goes to the middle of what the canvas shows.
+ * It is already connected, to the selected step or to the newest one that has a free exit
+ * (`connectionFor`). Without one, it goes to the left of what the canvas shows.
  *
- * @param {{addNode: Function, addConnection: Function, export: Function, container: Element, precanvas: Element, zoom: number}} editor - Drawflow editor instance.
+ * @param {{addNode: Function, addConnection: Function, removeSingleConnection: Function, updateConnectionNodes: Function, export: Function, container: Element, precanvas: Element, zoom: number}} editor - Drawflow editor instance.
  * @param {HTMLElement} element - Sidebar palette item with node dataset fields.
  * @param {(type: string, outputs: number, data: object) => string} htmlBuilder - Node HTML renderer.
  * @returns {number} Id of the new node.
@@ -138,21 +179,30 @@ function stepBefore(editor, nodes) {
 export function createNextNode(editor, element, htmlBuilder) {
   const { nodeType, nodeInputs, nodeOutputs } = element.dataset;
   const nodes = Object.values(editor.export().drawflow.Home.data);
-  const before = nodeInputs === "0" ? undefined : stepBefore(editor, nodes);
+  const goesOn = nodeOutputs !== "0";
+  const from =
+    nodeInputs === "0" ? undefined : connectionFor(editor, nodes, goesOn);
+  const cut = from?.cut;
 
   const view = editor.container.getBoundingClientRect();
-  const middle = canvasPosition(editor, {
-    x: view.left + view.width / 2,
+  // The steps go to the right, so the first one leaves space for them
+  const first = canvasPosition(editor, {
+    x: view.left + view.width / 5,
     y: view.top + view.height / 2,
   });
-  const place = before
-    ? { x: before.pos_x + NEXT.x, y: before.pos_y }
-    : { x: middle.x - HALF_NODE.x, y: middle.y - HALF_NODE.y };
+  const place = from
+    ? { x: from.node.pos_x + NEXT.x, y: from.node.pos_y }
+    : { x: first.x - HALF_NODE.x, y: first.y - HALF_NODE.y };
 
   const taken = (node) =>
     Math.abs(node.pos_x - place.x) < HALF_NODE.x * 2 &&
     Math.abs(node.pos_y - place.y) < NEXT.y;
-  while (nodes.some(taken)) place.y += NEXT.y;
+
+  if (cut) {
+    if (nodes.some(taken)) moveRight(editor, nodes, cut.node);
+  } else {
+    while (nodes.some(taken)) place.y += NEXT.y;
+  }
 
   const id = addNode(
     editor,
@@ -160,8 +210,12 @@ export function createNextNode(editor, element, htmlBuilder) {
     place,
     htmlBuilder,
   );
-  if (before)
-    editor.addConnection(before.id, id, freeOutput(before), "input_1");
+  if (cut) {
+    const { node, port } = from;
+    editor.removeSingleConnection(node.id, cut.node, port, cut.output);
+    editor.addConnection(id, cut.node, "output_1", cut.output);
+  }
+  if (from) editor.addConnection(from.node.id, id, from.port, "input_1");
   return id;
 }
 

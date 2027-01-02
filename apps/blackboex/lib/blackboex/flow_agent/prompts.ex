@@ -63,7 +63,9 @@ defmodule Blackboex.FlowAgent.Prompts do
     body_template (string) | "file" with body_file ("{{input.photo}}") | "form" with body_parts
     [{name, value}], where a value can be a file). An answer that is an image, a PDF or another
     file becomes a file, whose reference is in body.
-    timeout_ms, max_retries, expected_status [], auth_type, auth_config.
+    timeout_ms, max_retries, expected_status [] (without it, any 2xx is a success), auth_type,
+    auth_config, undo_config {method, url}: the call that undoes this one if the flow fails later,
+    with the same headers. Its url can use the answer, as {{result.body.id}}.
 
   - delay: duration_ms (300000 at most).
 

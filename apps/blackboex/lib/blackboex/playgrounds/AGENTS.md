@@ -12,7 +12,7 @@ Interactive single-cell Elixir REPL within projects for code experimentation.
 | `Blackboex.Playgrounds.PlaygroundQueries` | Query builders — `list_for_project/1`, `by_project_and_slug/2`, `search/2` |
 | `Blackboex.Playgrounds.ExecutionQueries` | Query builders — `list_for_playground/1` (desc, limit 50), `latest_run_number/1`, `beyond_retention/2` |
 | `Blackboex.Playgrounds.Executor` | Sandboxed code execution with allowlist security, IO capture via StringIO |
-| `Blackboex.Playgrounds.Http` | Safe HTTP client wrapper — SSRF protection, 5 calls/execution, 12s timeout, 64KB body truncation |
+| `Blackboex.Playgrounds.Http` | HTTP client for the code — private addresses refused, 5 calls/execution, 12s timeout, 64KB body truncation |
 | `Blackboex.Playgrounds.Api` | Convenience wrappers to call project flows (`call_flow/2`) and APIs (`call_api/3`), by slug, from playground code |
 | `Blackboex.Playgrounds.CompileCheck` | `problems/3`: compiles the code without running it, and says what is wrong with the line. Every run uses it, and the check of the AI also finds functions that do not exist |
 | `Blackboex.Playgrounds.Completer` | Code completion engine — module introspection via `__info__/1` for allowed modules |
@@ -38,11 +38,10 @@ tables or `env` is `:outside` and does not run. It does not count for the limit 
 The code has `table_find` and the other functions of `CodeGen.HandlerTables`, as an API. `Executor` puts the
 project in the process, and without one the tables are empty and live only in the run.
 
-## Http Module (SSRF Protection)
+## Http Module
 
 - Only allows `GET`, `POST`, `PUT`, `PATCH`, `DELETE` methods
-- **Blocked IPs**: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 127.0.0.0/8
-- **Exception**: configured base URL host is allowed (for self-calls to project APIs/flows)
+- **Private addresses** are refused by `Blackboex.Network`, the same as in the HTTP steps of flows. This instance and the hosts in `PRIVATE_HOSTS` are fine
 - **Per-execution limit**: 5 HTTP calls (tracked via process dictionary)
 - **Per-request timeout**: 12 seconds, because a flow with AI takes some. The run stops after 15
 - **Response body truncation**: 64KB
@@ -53,7 +52,7 @@ project in the process, and without one the tables are empty and live only in th
 
 - `Api.call_flow(flow_slug, input)` — POST to the address of the flow, returns what the flow answers, or the id of the execution when it does not wait. `Executor` puts the project in the process, and `Api` finds the flow in it and sends its secret
 - `Api.call_api(api_slug, params, api_key)` — POST to the address of an API of the same project. The key is only for the ones that require it
-- Uses `Http` internally — all SSRF protections, rate limits, and timeouts apply
+- Uses `Http` internally — all its rules, limits, and timeouts apply
 - Self-calls go through HTTP (not direct context invocation) so all middleware runs (auth, rate limiting)
 
 ## Completer

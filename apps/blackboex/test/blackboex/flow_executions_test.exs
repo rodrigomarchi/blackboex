@@ -141,6 +141,7 @@ defmodule Blackboex.FlowExecutionsTest do
       assert {:ok, failed} = FlowExecutions.fail_execution(exec, "timeout reached")
       assert failed.status == "failed"
       assert failed.error == "timeout reached"
+      assert failed.duration_ms >= 0
       assert %DateTime{} = failed.finished_at
     end
   end
@@ -184,6 +185,7 @@ defmodule Blackboex.FlowExecutionsTest do
       assert {:ok, failed} = FlowExecutions.fail_node_execution(node_exec, "connection refused")
       assert failed.status == "failed"
       assert failed.error == "connection refused"
+      assert failed.duration_ms >= 0
       assert %DateTime{} = failed.finished_at
     end
   end

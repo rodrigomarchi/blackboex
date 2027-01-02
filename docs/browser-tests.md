@@ -3,7 +3,7 @@
 The script to try, as a person, everything around the AI: flows, forms, chats, webhooks, calls to the outside, schedules
 and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md).
 
-**Status: started on 2027-01-02. Front 1 is done, front 2 is next.**
+**Status: started on 2027-01-02. Fronts 1 and 2 are done, front 3 is next.**
 
 ## Rules
 
@@ -23,11 +23,11 @@ and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md
 
 ## 2. Calls to the outside
 
-- [ ] 2.1 GET and POST with headers, a body and variables. An env var as the token, hidden in the history
-- [ ] 2.2 Errors: 404, 500 with new tries, an address that does not exist, one that is too slow, one that redirects
-- [ ] 2.3 An address of our own network is refused
-- [ ] 2.4 An image or a PDF as the answer goes to Files
-- [ ] 2.5 **Undo URL** when a later step fails
+- [x] 2.1 GET and POST with headers, a body and variables. An env var as the token, hidden in the history
+- [x] 2.2 Errors: 404, 500 with new tries, an address that does not exist, one that is too slow, one that redirects
+- [x] 2.3 An address of our own network is refused
+- [x] 2.4 An image or a PDF as the answer goes to Files
+- [x] 2.5 **Undo URL** when a later step fails
 
 ## 3. Webhooks
 
@@ -88,6 +88,21 @@ and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md
 | 14 | 1.3 | A code step without code gave nothing to the next one | Empty code is valid Elixir | 543990aa |
 | 15 | 1.4 | The error said `node n2: missing required field`, and stayed after the right save | Text for the AI, shown to people | 543990aa |
 | 16 | 1.4 | The buttons moved under the mouse when a field lost the focus | Their labels changed with the state | 543990aa |
+| 17 | 2.1 | Headers had no field on the screen | Only the AI could write them | COMMIT |
+| 18 | 2.1 | A JSON body went without its content type, and quotes or lines in a value broke it | The values were put in the text as they were | COMMIT |
+| 19 | 2.1 | **The history showed the token that the other system sent back**, and so did the prompt of the AI and the output of a playground | The function that hides it existed, and nobody called it | COMMIT |
+| 20 | 2.1 | The selected step was behind the panel, and a small flow was shown at 155% | The canvas did not follow its new size | COMMIT |
+| 21 | 2.1 | An error stayed on the screen after the env var was created | A message that only repeated what the field says | COMMIT |
+| 22 | 2.1 | JSON with `{{input.x}}` was marked as an error | The checker knew only pure JSON | COMMIT |
+| 23 | 2.1 | Errors such as `{:missing_env, "X"}` | Elixir terms shown to people | COMMIT |
+| 24 | 2.2 | An error did not say what the other system answered, how many times it tried or how long it took | Nobody saved it | COMMIT |
+| 25 | 2.2 | A 204 was an error | Only 200 and 201 were a success | COMMIT |
+| 26 | 2.2 | The run before stayed on the canvas during the new one | The canvas changed only at the end | COMMIT |
+| 27 | 2.3 | **A flow could call the private network of the server.** A playground could too, in IPv6 or in another port | The check was only in the playground, and only for IPv4 | COMMIT |
+| 28 | 2.4 | The headers of an answer were lists, and a file had the name of the redirect | The format of the library, and the address before the redirect | COMMIT |
+| 29 | 2.5 | The undo had no authentication, could not use the answer, and failed in silence | Made for a demonstration and never used for real | COMMIT |
+| 30 | 2.5 | A new step stayed alone when the selected one already went somewhere | Only free exits counted | COMMIT |
+| 31 | 2.5 | A new Fail step said only "Error:" | Its text used a field that no flow has | COMMIT |
 
 ## Learned
 
@@ -96,3 +111,5 @@ and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md
 - A label that changes with the state can move the button that the person is about to click
 - The canvas has no undo. Each save is a version, and going back is one click: that is enough for now
 - The input of a run is JSON. A form with the fields of the flow would be better: look at it with front 5
+- A rule that protects something must live in one place. The one of the playground was good, and the flow did not know it
+- What another system sends back is as secret as what we sent

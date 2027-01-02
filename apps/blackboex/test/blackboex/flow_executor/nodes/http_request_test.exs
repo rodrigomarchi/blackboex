@@ -97,7 +97,8 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
       args = args_with("x")
       opts = test_plug_opts() ++ [expected_status: [200]]
 
-      assert {:error, "HTTP 404:" <> _} = HttpRequest.run(args, %{}, opts)
+      assert {:error, error} = HttpRequest.run(args, %{}, opts)
+      assert error == ~s|HTTP 404: the step expected 200. It said: {"error":"not found"}|
     end
 
     test "returns error for 500" do
@@ -106,6 +107,13 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
       opts = test_plug_opts() ++ [expected_status: [200]]
 
       assert {:error, "HTTP 500:" <> _} = HttpRequest.run(args, %{}, opts)
+    end
+
+    test "any 2xx is a success when the person chose none" do
+      for {status, result} <- [{200, :ok}, {202, :ok}, {204, :ok}, {302, :error}, {404, :error}] do
+        stub_response(status, %{})
+        assert {^result, _answer} = HttpRequest.run(args_with(%{}), %{}, test_plug_opts())
+      end
     end
 
     test "accepts both 200 and 201 when listed in expected_status" do
@@ -398,6 +406,36 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
       assert :ok = HttpRequest.undo(%{}, args, %{}, undo_config: %{})
     end
 
+    test "knows the answer of the call, and uses its headers and authentication" do
+      Req.Test.stub(Blackboex.FlowHttpStub, fn conn ->
+        assert conn.request_path == "/orders/42"
+        assert Plug.Conn.get_req_header(conn, "authorization") == ["Bearer abc"]
+        assert Plug.Conn.get_req_header(conn, "x-shop") == ["north"]
+        Plug.Conn.send_resp(conn, 204, "")
+      end)
+
+      opts = [
+        headers: %{"x-shop" => "{{input.shop}}"},
+        auth_type: "bearer",
+        auth_config: %{"token" => "abc"},
+        undo_config: %{
+          "method" => "DELETE",
+          "url" => "http://example.com/orders/{{result.body.id}}"
+        }
+      ]
+
+      args = args_with(%{"shop" => "north"})
+      assert :ok = HttpRequest.undo(%{"body" => %{"id" => 42}}, args, %{}, opts)
+    end
+
+    test "says when the other system refuses it" do
+      stub_response(403, %{"error" => "no"})
+      opts = [undo_config: %{"method" => "DELETE", "url" => "http://example.com/a"}]
+
+      assert {:error, "HTTP 403: the step expected a 2xx" <> _} =
+               HttpRequest.undo(%{}, args_with(%{}), %{}, opts)
+    end
+
     test "makes undo HTTP request when config provided" do
       Req.Test.stub(Blackboex.FlowHttpStub, fn conn ->
         assert conn.method == "DELETE"
@@ -411,6 +449,69 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
       ]
 
       assert :ok = HttpRequest.undo(%{}, args, %{}, opts)
+    end
+  end
+
+  describe "the private network" do
+    test "is refused, and not tried again" do
+      for url <- ["http://169.254.169.254/latest", "http://db.internal:5432"] do
+        options = [url: url, method: "GET"]
+
+        assert {:error, message} =
+                 HttpRequest.run(args_with(%{}), %{}, options)
+
+        assert message =~ "is in the private network of the server"
+        refute HttpRequest.retry?(message)
+      end
+    end
+  end
+
+  describe "a body of JSON" do
+    defp sent(template, input, headers \\ %{}) do
+      test = self()
+
+      Req.Test.stub(Blackboex.FlowHttpStub, fn conn ->
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        send(test, {:sent, body, Plug.Conn.get_req_header(conn, "content-type")})
+        Plug.Conn.send_resp(conn, 200, "")
+      end)
+
+      opts = [
+        url: "http://example.com",
+        method: "POST",
+        body_template: template,
+        headers: headers
+      ]
+
+      assert {:ok, _result} = HttpRequest.run(args_with(input), %{}, opts)
+      assert_received {:sent, body, type}
+      {body, type}
+    end
+
+    test "says that it is JSON, and the values do not break it" do
+      input = %{"name" => ~s|Ana "Bia"\nSilva|, "total" => 12.5, "tags" => ["a", "b"]}
+      template = ~S|{"who": "{{input.name}}", "total": {{input.total}}, "tags": {{input.tags}}}|
+
+      assert {body, ["application/json"]} = sent(template, input)
+
+      assert Jason.decode!(body) == %{
+               "who" => input["name"],
+               "total" => 12.5,
+               "tags" => ["a", "b"]
+             }
+    end
+
+    test "a quote that is part of a text does not end it" do
+      template = ~S|{"a": "say \"{{input.name}}\"", "b": "{{input.name}}"}|
+      assert {body, _type} = sent(template, %{"name" => ~s|"x"|})
+      assert Jason.decode!(body) == %{"a" => ~s|say ""x""|, "b" => ~s|"x"|}
+    end
+
+    test "a text stays as it is, and the type of the person too" do
+      assert {~s|Hi "Ana"|, []} = sent("Hi {{input.name}}", %{"name" => ~s|"Ana"|})
+
+      assert {_body, ["application/vnd.api+json"]} =
+               sent("{}", %{}, %{"Content-Type" => "application/vnd.api+json"})
     end
   end
 
@@ -528,6 +629,25 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequestTest do
 
       assert {:ok, %{output: %{"body" => %{"name" => "api.png"}}}} =
                HttpRequest.run(ctx.arguments, ctx.context, test_plug_opts())
+    end
+
+    test "a redirect to an image: the name is of the address that answered", ctx do
+      Req.Test.stub(Blackboex.FlowHttpStub, fn
+        %{request_path: "/go"} = conn ->
+          conn
+          |> Plug.Conn.put_resp_header("location", "http://example.com/logo.png")
+          |> Plug.Conn.send_resp(302, "")
+
+        conn ->
+          conn
+          |> Plug.Conn.put_resp_header("content-type", "image/png")
+          |> Plug.Conn.send_resp(200, png())
+      end)
+
+      options = [url: "http://example.com/go", method: "GET"]
+      assert {:ok, %{output: output}} = HttpRequest.run(args_with(%{}), ctx.context, options)
+      assert output["body"]["name"] == "logo.png"
+      assert output["headers"]["content-type"] == "image/png"
     end
 
     test "a text stays a text, and a file that is too large says so", ctx do

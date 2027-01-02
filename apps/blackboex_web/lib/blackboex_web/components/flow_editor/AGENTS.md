@@ -30,6 +30,9 @@ All use `use BlackboexWeb, :html`. Events bubble to the parent `FlowLive.Edit` L
 
 ## Size Exception
 
+A click in the palette adds a step after the selected one: in the middle of the line when its exit is taken, or as
+another branch when the new step has no exit (`createNextNode` in `assets/js/lib/flow/drawflow_interactions.js`).
+
 `node_properties.ex` exceeds the 150-line component limit by design. It contains 16 clauses of the same function component, one per node type (start, elixir_code, condition, end, http_request, delay, sub_flow, for_each, webhook_wait, ai, table, knowledge, approval, fail, debug, fallback). Splitting into 16 files would harm discoverability without improving maintainability.
 
 ## Rules

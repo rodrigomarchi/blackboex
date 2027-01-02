@@ -22,6 +22,7 @@ Create `GREETING`, and open [Project Env Vars]({{playground:read_env_vars}}) to 
 ## Good to know
 
 - Each project has its own. Use one project for tests and another for real work, with the same names and other values.
+- The history of a flow and the output of a playground show `{{env.API_TOKEN}}` in the place of the value, also when another system sends it back. Values with fewer than 8 characters stay, because they can be part of any text.
 - When an API fails, the values are taken out of the error message.
 - The tests of an API never see the real values.
 - The key of an AI provider does not go here. It has [its own place]({{page:ai_providers}}).

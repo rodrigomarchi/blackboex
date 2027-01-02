@@ -28,6 +28,7 @@ No setting is required. To change one, copy [`.env.example`](.env.example) to `.
 | `PORT` | `4010` | Port published on the host |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM` | none | Email. Without it, you share invitations as links |
 | `MAX_FILE_MB`, `MAX_PROJECT_FILES_MB` | `25`, `5000` | The size of one file, and the space for all the files of a project |
+| `PRIVATE_HOSTS` | none | Hosts of your private network that flows and playgrounds can call |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | none | OpenTelemetry collector that receives traces |
 
 To serve it on a domain, set `APP_URL=https://your-domain` and put a reverse proxy that terminates TLS (Caddy, nginx, Traefik) in front of the port. The proxy must support WebSockets and send `x-forwarded-proto` and `x-forwarded-for`.

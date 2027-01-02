@@ -286,10 +286,19 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           label="URL"
           field="url"
           value={@data["url"] || ""}
-          placeholder="https://api.example.com/{{state.path}}"
+          placeholder="https://api.example.com/orders/{{input.id}}"
           icon="hero-link"
           icon_color="text-accent-blue"
         />
+        <.hint>
+          <.inline_code>{"{{input.name}}"}</.inline_code>
+          is a value of the step before,
+          <.inline_code>{"{{state.name}}"}</.inline_code>
+          a variable and
+          <.inline_code>{"{{env.NAME}}"}</.inline_code>
+          an env var of the project.
+        </.hint>
+        <.http_headers headers={@data["headers"] || %{}} node_id={@node_id} />
         <.http_body :if={@data["method"] not in [nil, "GET"]} data={@data} node_id={@node_id} />
       </div>
 
@@ -312,7 +321,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           label="Token"
           field="auth_token"
           value={get_in(@data, ["auth_config", "token"]) || ""}
-          placeholder="Bearer token"
+          placeholder="{{env.MY_TOKEN}}"
           icon="hero-key"
           icon_color="text-accent-amber"
         />
@@ -329,6 +338,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           label="Password"
           field="auth_password"
           value={get_in(@data, ["auth_config", "password"]) || ""}
+          placeholder="{{env.MY_PASSWORD}}"
           icon="hero-lock-closed"
           icon_color="text-accent-rose"
         />
@@ -346,9 +356,13 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           label="Key Value"
           field="auth_key_value"
           value={get_in(@data, ["auth_config", "key_value"]) || ""}
+          placeholder="{{env.MY_KEY}}"
           icon="hero-lock-closed"
           icon_color="text-accent-rose"
         />
+        <.hint :if={@data["auth_type"] not in [nil, "none"]}>
+          Keep the secret in an env var, in Settings of the project. Here it is only <.inline_code>{"{{env.NAME}}"}</.inline_code>, and the history never shows its value.
+        </.hint>
       </div>
 
       <div :if={@tab == "advanced"} class="space-y-4">
@@ -371,7 +385,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           label="Status of a Success"
           field="expected_status"
           value={format_status_codes(@data["expected_status"])}
-          placeholder="200, 201"
+          placeholder="Any 2xx"
           icon="hero-check-badge"
           icon_color="text-accent-emerald"
         />
@@ -397,15 +411,19 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
             icon="hero-arrows-right-left"
             icon_color="text-accent-rose"
           />
-          <div class="mt-2">
+          <div :if={get_in(@data, ["undo_config", "method"]) not in [nil, ""]} class="mt-2 space-y-2">
             <.prop_field
               label="Undo URL"
               field="undo_url"
               value={get_in(@data, ["undo_config", "url"]) || ""}
-              placeholder="https://api.example.com/resource/{{state.id}}"
+              placeholder="https://api.example.com/orders/{{result.body.id}}"
               icon="hero-link"
               icon_color="text-accent-rose"
             />
+            <.hint>
+              <.inline_code>{"{{result.body.id}}"}</.inline_code>
+              is a value of the answer of this step. The headers and the authentication are the same.
+            </.hint>
           </div>
         </div>
       </div>
@@ -966,7 +984,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
         </p>
         <.code_editor_field
           id={"code-editor-#{@node_id}-message"}
-          value={@data["message"] || ~S|"Error: #{input["reason"]}"|}
+          value={@data["message"] || ~S|"The flow stopped here"|}
           language="elixir"
           readonly={false}
           event="update_node_data"
@@ -1182,7 +1200,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
   @doc false
   @spec format_status_codes(term()) :: String.t()
   def format_status_codes(codes) when is_list(codes), do: Enum.join(codes, ", ")
-  def format_status_codes(_), do: "200, 201"
+  def format_status_codes(_), do: ""
 
   attr :label, :string, required: true
   attr :field, :string, required: true

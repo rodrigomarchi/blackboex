@@ -6,6 +6,8 @@ defmodule Blackboex.FlowExecutor.Template do
   A file has `name`, `type`, `size` and also `link`, an address where anyone can download it for
   7 days: `{{input.invoice.link}}`.
 
+  The undo of a step also has what the step gave: `{{result.body.id}}`.
+
   Objects and lists become JSON. A value that does not exist becomes an empty text.
   """
 
@@ -14,9 +16,9 @@ defmodule Blackboex.FlowExecutor.Template do
 
   @link_days 7
 
-  @placeholder ~r/\{\{\s*(input|state)((?:\.[\w-]+)*)\s*\}\}/
+  @placeholder ~r/\{\{\s*(input|state|result)((?:\.[\w-]+)*)\s*\}\}/
 
-  @only_placeholder ~r/\A\s*\{\{\s*(input|state)((?:\.[\w-]+)*)\s*\}\}\s*\z/
+  @only_placeholder ~r/\A\s*\{\{\s*(input|state|result)((?:\.[\w-]+)*)\s*\}\}\s*\z/
 
   @doc "Fills the text. `fun` receives each value before it goes in, for example to encode it."
   @spec render(String.t(), Node.arguments(), (String.t() -> String.t())) :: String.t()
@@ -25,6 +27,34 @@ defmodule Blackboex.FlowExecutor.Template do
       arguments |> read(scope, path) |> text() |> fun.()
     end)
   end
+
+  @doc """
+  Fills a text that is JSON. A value between quotes is escaped, so a name with quotes or with two
+  lines does not break the JSON.
+  """
+  @spec render_json(String.t(), Node.arguments()) :: String.t()
+  def render_json(template, arguments) do
+    @placeholder
+    |> Regex.split(template, include_captures: true)
+    |> Enum.map_reduce(false, fn part, quoted? ->
+      case Regex.run(@only_placeholder, part) do
+        [_all, scope, path] ->
+          text = arguments |> read(scope, path) |> text()
+          {if(quoted?, do: escape(text), else: text), quoted?}
+
+        nil ->
+          {part, if(odd_quotes?(part), do: not quoted?, else: quoted?)}
+      end
+    end)
+    |> elem(0)
+    |> Enum.join()
+  end
+
+  # The quotes that open or close a text, without the ones that are in it (`\\"`)
+  defp odd_quotes?(part),
+    do: ~r/\\.|"/s |> Regex.scan(part) |> Enum.count(&(&1 == ["\""])) |> rem(2) == 1
+
+  defp escape(text), do: text |> Jason.encode!() |> String.slice(1..-2//1)
 
   @doc "The values of all the placeholders, as they are."
   @spec values(String.t(), Node.arguments()) :: [term()]
@@ -49,7 +79,14 @@ defmodule Blackboex.FlowExecutor.Template do
 
   defp read(arguments, scope, path) do
     keys = String.split(path, ".", trim: true)
-    data = if scope == "input", do: arguments.input, else: arguments.state
+
+    data =
+      case scope do
+        "input" -> arguments.input
+        "state" -> arguments.state
+        "result" -> arguments[:result]
+      end
+
     Enum.reduce(keys, data, &get(&1, &2, arguments[:project_id]))
   end
 

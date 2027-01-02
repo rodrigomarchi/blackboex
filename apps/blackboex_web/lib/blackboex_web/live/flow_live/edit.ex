@@ -116,6 +116,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
            show_executions_drawer: false,
            history: nil,
            selected_execution: nil,
+           shown_execution: nil,
            execution_definition: nil,
            execution_version: nil,
            expanded_exec_node: nil,
@@ -166,6 +167,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
            |> Debug.close()
            |> assign(
              selected_execution: execution,
+             shown_execution: FlowExecutions.hide_secrets(execution),
              execution_definition: definition,
              execution_version: Flows.version_number(socket.assigns.flow, definition),
              selected_node: nil,
@@ -197,7 +199,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
     do: {:noreply, socket |> leave_execution() |> assign(show_executions_drawer: false)}
 
   # The canvas becomes the execution: the steps with their results, and the data between them
-  defp show_execution(%{assigns: %{selected_execution: execution}} = socket) do
+  defp show_execution(%{assigns: %{shown_execution: execution}} = socket) do
     nodes = Enum.map(execution.node_executions, &node_execution_to_map/1)
     data = %{input: execution.input, output: execution.output}
 
@@ -213,6 +215,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
     socket
     |> assign(
       selected_execution: nil,
+      shown_execution: nil,
       execution_definition: nil,
       expanded_exec_node: nil,
       rerun: nil
@@ -612,11 +615,28 @@ defmodule BlackboexWeb.FlowLive.Edit do
     do: change_field(socket, "body_parts", &List.delete_at(&1 || [], String.to_integer(index)))
 
   @impl true
-  def handle_event("body_parts", %{"parts" => parts}, socket) do
+  def handle_event("change_body_part", %{"rows" => parts}, socket) do
     change_field(socket, "body_parts", fn before ->
       for {part, index} <- Enum.with_index(before || []),
           do: Map.merge(part, Map.take(parts["#{index}"] || %{}, ["name", "value"]))
     end)
+  end
+
+  @impl true
+  def handle_event("add_header", _params, socket),
+    do: change_field(socket, "headers", &Map.put_new(&1 || %{}, "", ""))
+
+  @impl true
+  def handle_event("remove_header", %{"index" => index}, socket) do
+    change_field(socket, "headers", fn headers ->
+      headers |> Enum.sort() |> List.delete_at(String.to_integer(index)) |> Map.new()
+    end)
+  end
+
+  @impl true
+  def handle_event("change_header", %{"rows" => rows}, socket) do
+    headers = Map.new(rows, fn {_index, row} -> {String.trim(row["name"]), row["value"]} end)
+    change_field(socket, "headers", fn _before -> headers end)
   end
 
   # ── Table node ───────────────────────────────────────────────────────────
@@ -743,6 +763,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
     {:noreply,
      socket
+     |> leave_execution()
      |> FileUploads.clear_fields(socket.assigns.run_fields)
      |> FileUploads.allow_fields(fields, socket.assigns.flow.project_id)
      |> assign(
@@ -1568,7 +1589,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
           history={@history}
           history_days={@current_scope.project.history_days}
           flow_path={"#{@project_path}/flows/#{@flow.id}/edit"}
-          selected_execution={@selected_execution}
+          selected_execution={@shown_execution}
           expanded_exec_node={@expanded_exec_node}
           expanded={@executions_drawer_expanded}
           node_names={node_names(@execution_definition || @flow.definition)}

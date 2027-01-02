@@ -14,6 +14,7 @@ defmodule Blackboex.Playgrounds.Executor do
   alias Blackboex.CodeGen.ASTValidator
   alias Blackboex.CodeGen.HandlerTables
   alias Blackboex.CodeGen.UserCode
+  alias Blackboex.FlowExecutor.EnvResolver
   alias Blackboex.Playgrounds.CompileCheck
 
   @max_heap_size 10_485_760
@@ -146,7 +147,9 @@ defmodule Blackboex.Playgrounds.Executor do
     result = ast |> run_task(env_map, project_id, printed) |> await()
     {:ok, {_input, text}} = StringIO.close(printed)
 
-    output(result, String.trim_trailing(text))
+    {status, text} = output(result, String.trim_trailing(text))
+    # The output is saved, and people and the AI read it
+    {status, text |> EnvResolver.redact_text(env_map) |> cut()}
   end
 
   defp run_task(ast, env_map, project_id, printed) do
@@ -185,17 +188,17 @@ defmodule Blackboex.Playgrounds.Executor do
   end
 
   # `IO.puts` and `Enum.each` at the end give `:ok`, which says nothing to who reads the output
-  defp output({:ok, :ok}, printed) when printed != "", do: {:ok, cut(printed)}
+  defp output({:ok, :ok}, printed) when printed != "", do: {:ok, printed}
 
   defp output({:ok, value}, printed) do
     value = inspect(value, pretty: true, limit: 1000)
-    {:ok, cut(if printed == "", do: value, else: "#{printed}\n#{value}")}
+    {:ok, if(printed == "", do: value, else: "#{printed}\n#{value}")}
   end
 
   defp output({:error, message}, ""), do: {:error, message}
 
   defp output({:error, message}, printed),
-    do: {:error, cut("#{message}\n\nPrinted before the error:\n#{printed}")}
+    do: {:error, "#{message}\n\nPrinted before the error:\n#{printed}"}
 
   defp cut(text), do: String.slice(text, 0, @max_output_length)
 

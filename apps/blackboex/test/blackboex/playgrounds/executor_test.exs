@@ -219,8 +219,17 @@ defmodule Blackboex.Playgrounds.ExecutorTest do
         value: "https://example.com"
       })
 
-      assert {:ok, ~s("https://example.com")} =
-               Executor.execute(~s|env["API_URL"]|, "user-1", project.id)
+      code = ~s|String.upcase(env["API_URL"])|
+      assert {:ok, ~s("HTTPS://EXAMPLE.COM")} = Executor.execute(code, "user-1", project.id)
+
+      # The output is saved, so the value itself does not go in it
+      code = ~s|IO.puts(env["API_URL"])\nenv["API_URL"]|
+
+      assert {:ok, ~s({{env.API_URL}}\n"{{env.API_URL}}")} =
+               Executor.execute(code, "user-1", project.id)
+
+      assert {:error, "{{env.API_URL}}" <> _} =
+               Executor.execute(~s|raise env["API_URL"]|, "user-1", project.id)
     end
 
     test "env lookup of missing key returns nil", %{project: project} do

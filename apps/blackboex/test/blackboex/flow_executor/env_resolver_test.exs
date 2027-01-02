@@ -193,6 +193,13 @@ defmodule Blackboex.FlowExecutor.EnvResolverTest do
       assert get_in(redacted, ["data", "v"]) == "GET HTTP/1.1"
     end
 
+    test "redacts a value with quotes and lines inside of a JSON" do
+      key = "-----BEGIN-----\n\"abc\"\n-----END-----"
+
+      assert EnvResolver.redact_text(Jason.encode!(%{"k" => key}), %{"KEY" => key}) ==
+               ~s({"k":"{{env.KEY}}"})
+    end
+
     test "redacts inside nested structures" do
       definition = %{
         "list" => [%{"x" => "Bearer my-token"}],

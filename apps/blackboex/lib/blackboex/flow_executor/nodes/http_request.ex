@@ -9,6 +9,8 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequest do
   and files (`body_parts`). An answer that is not a text, such as an image or a PDF, becomes a file
   of the project, and `body` has its reference.
 
+  An address of the private network is refused (`Blackboex.Network`), also in a redirect.
+
   Supports bearer, basic, and API-key authentication. `NodeRunner` tries again after timeouts
   and 5xx responses.
   """
@@ -19,6 +21,7 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequest do
   alias Blackboex.Files.ContentType
   alias Blackboex.FlowExecutor.Node
   alias Blackboex.FlowExecutor.Template
+  alias Blackboex.Network
 
   @impl true
   @spec run(Node.arguments(), Node.context(), keyword()) :: {:ok, map()} | {:error, String.t()}
@@ -31,18 +34,9 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequest do
 
     url = options |> Keyword.fetch!(:url) |> Template.render(arguments, &URI.encode_www_form/1)
 
-    headers =
-      options
-      |> Keyword.get(:headers, %{})
-      |> Map.new(fn {name, value} -> {name, Template.render(value, arguments)} end)
-
     timeout_ms = Keyword.get(options, :timeout_ms, 10_000)
-    expected_status = Keyword.get(options, :expected_status, [200, 201])
-    auth_type = Keyword.get(options, :auth_type, "none")
-    auth_config = Keyword.get(options, :auth_config, %{})
-
-    headers =
-      headers |> apply_auth(auth_type, auth_config) |> put_idempotency_key(method, context)
+    expected_status = Keyword.get(options, :expected_status, [])
+    headers = options |> headers(arguments) |> put_idempotency_key(method, context)
 
     with {:ok, body} <- body(body_type(method, options), options, arguments, context) do
       # The type of a file does not replace one that the person wrote
@@ -65,37 +59,61 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequest do
     start_time = System.monotonic_time(:millisecond)
 
     case request(req_opts) do
-      {:ok, %Req.Response{status: status, headers: resp_headers, body: resp_body}} ->
+      {:ok, url, %{status: status, headers: resp_headers, body: resp_body}} ->
         duration = System.monotonic_time(:millisecond) - start_time
 
         result = %{
           "status" => status,
-          "headers" => Map.new(resp_headers),
+          "headers" =>
+            Map.new(resp_headers, fn {name, values} -> {name, Enum.join(values, ", ")} end),
           "duration_ms" => duration
         }
 
-        if status in expected_status,
-          do: answer(result, resp_body, req_opts[:url], arguments, context),
-          else:
-            {:error, "HTTP #{status}: unexpected status (expected #{inspect(expected_status)})"}
+        if success?(status, expected_status),
+          do: answer(result, resp_body, url, arguments, context),
+          else: {:error, refused(status, expected_status, resp_body)}
 
-      {:error, %Req.TransportError{reason: :timeout}} ->
-        {:error, "HTTP request timed out after #{req_opts[:receive_timeout]}ms"}
-
-      {:error, reason} ->
-        {:error, "HTTP request failed: #{inspect(reason)}"}
+      {:error, error} ->
+        {:error, no_answer(error, req_opts)}
     end
   end
 
+  defp success?(status, []), do: status in 200..299
+  defp success?(status, expected), do: status in expected
+
+  # The answer says what was wrong, and nobody can see it anywhere else
+  defp refused(status, expected, body) do
+    expected = if expected == [], do: "a 2xx", else: Enum.join(expected, " or ")
+    text = if is_binary(body), do: body, else: Jason.encode!(body)
+    said = if text != "" and String.valid?(text), do: ". It said: #{String.slice(text, 0, 300)}"
+    "HTTP #{status}: the step expected #{expected}#{said}"
+  end
+
+  defp no_answer(%Req.TransportError{reason: :timeout}, options),
+    do: "HTTP request timed out: no answer in #{seconds(options[:receive_timeout])} seconds"
+
+  # Not a failure of the call, so it is not tried again
+  defp no_answer(%Network.Refused{message: message}, _options), do: message
+
+  defp no_answer(error, options),
+    do: "HTTP request failed: #{failure(error, URI.parse(options[:url]).host)}"
+
+  defp seconds(ms) when rem(ms, 1000) == 0, do: div(ms, 1000)
+  defp seconds(ms), do: ms / 1000
+
+  defp failure(%Req.TransportError{reason: :nxdomain}, host), do: "#{host} does not exist"
+  defp failure(%Req.TransportError{reason: :econnrefused}, host), do: "#{host} does not answer"
+  defp failure(%{__exception__: true} = error, _host), do: Exception.message(error)
+
   @impl true
-  @spec undo(any(), Node.arguments(), Node.context(), keyword()) :: :ok
-  def undo(_value, arguments, _context, options) do
+  @spec undo(any(), Node.arguments(), Node.context(), keyword()) :: :ok | {:error, String.t()}
+  def undo(value, arguments, _context, options) do
     case Keyword.get(options, :undo_config) do
       nil ->
         :ok
 
       config when is_map(config) and map_size(config) > 0 ->
-        execute_undo_request(config, arguments, options)
+        execute_undo_request(config, Map.put(arguments, :result, value), options)
 
       _ ->
         :ok
@@ -124,7 +142,7 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequest do
 
   # Data and texts go on. Anything else is a file
   defp readable(body, headers, url, context) when is_binary(body) and body != "" do
-    type = headers |> Map.get("content-type", []) |> List.first("") |> media_type()
+    type = headers |> Map.get("content-type", "") |> media_type()
 
     if data?(type) and String.valid?(body),
       do: {:ok, body},
@@ -151,12 +169,12 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequest do
 
   # The name that the server gives, or the end of the address
   defp file_name(headers, url, type) do
-    disposition = headers |> Map.get("content-disposition", []) |> List.first("")
+    disposition = headers |> Map.get("content-disposition", "")
 
     name =
       case Regex.run(~r/filename="?([^";]+)"?/, disposition) do
         [_all, name] -> name
-        nil -> (URI.parse(url).path || "") |> Path.basename() |> URI.decode()
+        nil -> (url.path || "") |> Path.basename() |> URI.decode()
       end
 
     name = if name == "", do: "file", else: name
@@ -168,7 +186,8 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequest do
   # Private — undo
   # ---------------------------------------------------------------------------
 
-  @spec execute_undo_request(map(), Node.arguments(), keyword()) :: :ok
+  @spec execute_undo_request(map(), Node.arguments(), keyword()) ::
+          :ok | {:error, String.t()}
   defp execute_undo_request(config, arguments, options) do
     method =
       config
@@ -182,19 +201,26 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequest do
       [
         method: method,
         url: url,
-        headers: [],
+        headers: options |> headers(arguments) |> Map.to_list(),
         receive_timeout: Keyword.get(options, :timeout_ms, 10_000)
       ]
 
     case request(req_opts) do
-      {:ok, _response} -> :ok
-      {:error, _reason} -> :ok
+      {:ok, _url, %{status: status}} when status in 200..299 -> :ok
+      {:ok, _url, %{status: status, body: body}} -> {:error, refused(status, [], body)}
+      {:error, error} -> {:error, no_answer(error, req_opts)}
     end
   end
 
   # ---------------------------------------------------------------------------
   # Private — auth
   # ---------------------------------------------------------------------------
+
+  defp headers(options, arguments) do
+    (options[:headers] || %{})
+    |> Map.new(fn {name, value} -> {name, Template.render(value, arguments)} end)
+    |> apply_auth(options[:auth_type] || "none", options[:auth_config] || %{})
+  end
 
   @spec apply_auth(map(), String.t(), map()) :: map()
   defp apply_auth(headers, "bearer", %{"token" => token}) do
@@ -255,9 +281,20 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequest do
   defp body(_text, options, arguments, _context) do
     case options[:body_template] do
       template when template in [nil, ""] -> {:ok, []}
-      template -> {:ok, [body: Template.render(template, arguments)]}
+      template -> {:ok, template |> String.trim_leading() |> text_body(arguments)}
     end
   end
+
+  # JSON says that it is JSON. A text has the type that the person writes in the headers
+  defp text_body(<<first, _rest::binary>> = template, arguments) when first in [?{, ?[] do
+    body = Template.render_json(template, arguments)
+
+    if match?({:ok, _data}, Jason.decode(body)),
+      do: [body: body, type: "application/json"],
+      else: [body: body]
+  end
+
+  defp text_body(template, arguments), do: [body: Template.render(template, arguments)]
 
   defp part(%{"name" => name, "value" => template}, arguments, context) do
     case Template.value(template, arguments) do
@@ -284,12 +321,19 @@ defmodule Blackboex.FlowExecutor.Nodes.HttpRequest do
   defp downcase(headers),
     do: Map.new(headers, fn {name, value} -> {String.downcase(name), value} end)
 
-  @spec request(keyword()) :: {:ok, Req.Response.t()} | {:error, Exception.t()}
+  # With the address that answered, after the redirects
+  @spec request(keyword()) :: {:ok, URI.t(), Req.Response.t()} | {:error, Exception.t()}
   defp request(options) do
     # `NodeRunner` retries, so Req must not
     [retry: false]
     |> Keyword.merge(options)
     |> Keyword.merge(Application.get_env(:blackboex, :flow_http_options, []))
-    |> Req.request()
+    |> Req.new()
+    |> Network.guard()
+    |> Req.run()
+    |> case do
+      {request, %Req.Response{} = response} -> {:ok, request.url, response}
+      {_request, error} -> {:error, error}
+    end
   end
 end

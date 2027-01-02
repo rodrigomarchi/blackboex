@@ -56,7 +56,7 @@ defmodule Blackboex.FlowExecutor.Nodes do
      max_retries: Map.get(data, "max_retries", 3),
      auth_type: Map.get(data, "auth_type", "none"),
      auth_config: Map.get(data, "auth_config", %{}),
-     expected_status: Map.get(data, "expected_status", [200, 201]),
+     expected_status: Map.get(data, "expected_status") || [],
      undo_config: data["undo_config"]}
   end
 
@@ -171,7 +171,9 @@ defmodule Blackboex.FlowExecutor.Nodes do
   def undoes?(%ParsedNode{data: %{"undo_code" => code}}) when is_binary(code),
     do: String.trim(code) != ""
 
-  def undoes?(%ParsedNode{data: %{"undo_config" => %{} = config}}), do: config != %{}
+  def undoes?(%ParsedNode{data: %{"undo_config" => %{} = config}}),
+    do: config["method"] not in [nil, ""]
+
   def undoes?(%ParsedNode{type: :table, data: data}), do: data["undo"] == true
   def undoes?(_node), do: false
 

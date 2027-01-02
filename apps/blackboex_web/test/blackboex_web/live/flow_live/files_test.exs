@@ -107,9 +107,27 @@ defmodule BlackboexWeb.FlowLive.FilesTest do
       "1" => %{"name" => "file", "value" => "{{input.receipt}}"}
     }
 
-    view |> element("[id^=body-parts]") |> render_change(%{"parts" => parts})
+    view |> element("[id^=body-parts]") |> render_change(%{"rows" => parts})
     click(view, "[phx-click=remove_body_part][phx-value-index='0']")
-    assert_has(view, "[data-role=body-part] input[value='{{input.receipt}}']")
-    refute_has(view, "[data-role=body-part] input[value='{{input.title}}']")
+    assert_has(view, "[data-role=body_part] input[value='{{input.receipt}}']")
+    refute_has(view, "[data-role=body_part] input[value='{{input.title}}']")
+  end
+
+  test "an HTTP step has headers, with a name and a value", %{view: view} do
+    select(view, "http_request", %{"url" => "http://api.test", "headers" => %{"x-b" => "2"}})
+    click(view, "[phx-click=add_header]")
+
+    rows = %{
+      "0" => %{"name" => " x-a ", "value" => "{{input.customer}}"},
+      "1" => %{"name" => "x-b", "value" => "2"}
+    }
+
+    view |> element("form[id^=headers]") |> render_change(%{"rows" => rows})
+    headers = %{"x-a" => "{{input.customer}}", "x-b" => "2"}
+    assert_push_event(view, "set_node_data", %{data: %{"headers" => ^headers}})
+
+    click(view, "[phx-click=remove_header][phx-value-index='1']")
+    assert_has(view, "[data-role=header] input[value=x-a]")
+    refute_has(view, "[data-role=header] input[value=x-b]")
   end
 end

@@ -39,7 +39,17 @@ describe("drawflow interactions", () => {
         height: 300,
       }),
     },
-    precanvas: { getBoundingClientRect: () => ({ left: 76, top: 58 }) },
+    precanvas: {
+      getBoundingClientRect: () => ({ left: 76, top: 58 }),
+      querySelector: () => null,
+    },
+    drawflow: {
+      drawflow: {
+        Home: {
+          data: Object.fromEntries(nodes.map((node) => [node.id, node])),
+        },
+      },
+    },
     export: () => ({
       drawflow: {
         Home: {
@@ -49,6 +59,8 @@ describe("drawflow interactions", () => {
     }),
     addNode: vi.fn(() => 9),
     addConnection: vi.fn(),
+    removeSingleConnection: vi.fn(),
+    updateConnectionNodes: vi.fn(),
   });
   const node = (id, pos_x, pos_y, outputs) => ({
     id,
@@ -57,7 +69,7 @@ describe("drawflow interactions", () => {
     outputs: Object.fromEntries(
       outputs.map((to, index) => [
         `output_${index + 1}`,
-        { connections: to ? [{ node: to }] : [] },
+        { connections: to ? [{ node: to, output: "input_1" }] : [] },
       ]),
     ),
   });
@@ -113,11 +125,11 @@ describe("drawflow interactions", () => {
 
   const html = (type) => type;
 
-  it("creates the first node in the middle of what is on the screen", () => {
+  it("creates the first node at the left, with space for the next ones", () => {
     const editor = canvas();
     expect(createNextNode(editor, item("start", "0", "1"), html)).toBe(9);
     expect(editor.addNode.mock.calls[0].slice(0, 3)).toEqual(["start", 0, 1]);
-    expect(positionOf(editor)).toEqual([270, 240]);
+    expect(positionOf(editor)).toEqual([30, 240]);
     expect(editor.addConnection).not.toHaveBeenCalled();
   });
 
@@ -159,6 +171,40 @@ describe("drawflow interactions", () => {
       "output_2",
       "input_1",
     );
+  });
+
+  it("goes in the middle of a line when the selected step already goes somewhere", () => {
+    const nodes = [
+      node(1, 0, 0, ["2"]),
+      node(2, 260, 0, ["3"]),
+      node(3, 520, 0, []),
+      node(4, 260, 260, []),
+    ];
+    const editor = canvas(nodes, "1");
+    createNextNode(editor, item("delay", "1", "1"), html);
+
+    expect(positionOf(editor)).toEqual([260, 0]);
+    expect(nodes.map((node) => node.pos_x)).toEqual([0, 520, 780, 260]);
+    expect(editor.removeSingleConnection).toHaveBeenCalledWith(
+      1,
+      "2",
+      "output_1",
+      "input_1",
+    );
+    expect(editor.addConnection.mock.calls).toEqual([
+      [9, "2", "output_1", "input_1"],
+      [1, 9, "output_1", "input_1"],
+    ]);
+  });
+
+  it("a step without an exit starts another branch of the selected one", () => {
+    const editor = canvas([node(1, 0, 0, ["2"]), node(2, 260, 0, [])], "1");
+    createNextNode(editor, item("fail", "1", "0"), html);
+    expect(positionOf(editor)).toEqual([260, 130]);
+    expect(editor.removeSingleConnection).not.toHaveBeenCalled();
+    expect(editor.addConnection.mock.calls).toEqual([
+      [1, 9, "output_1", "input_1"],
+    ]);
   });
 
   it("never connects a step that receives nothing", () => {

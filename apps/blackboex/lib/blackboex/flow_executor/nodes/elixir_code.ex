@@ -64,7 +64,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ElixirCode do
   defp extract_env(_context), do: %{}
 
   @impl true
-  @spec undo(any(), Node.arguments(), Node.context(), keyword()) :: :ok
+  @spec undo(any(), Node.arguments(), Node.context(), keyword()) :: :ok | {:error, term()}
   def undo(value, arguments, context, options) do
     case Keyword.get(options, :undo_code) do
       nil ->
@@ -80,8 +80,7 @@ defmodule Blackboex.FlowExecutor.Nodes.ElixirCode do
 
         case CodeEvaluator.validate(undo_code) do
           {:ok, ast} -> execute_undo(ast, input, state, env, value, timeout_ms)
-          # undo is best-effort; a violation is silently dropped (same as raises)
-          {:error, _reasons} -> :ok
+          {:error, reasons} -> {:error, {:security_violation, reasons}}
         end
     end
   end
@@ -89,22 +88,19 @@ defmodule Blackboex.FlowExecutor.Nodes.ElixirCode do
   @impl true
   defdelegate retry?(reason), to: Helpers, as: :timeout?
 
-  @spec execute_undo(Macro.t(), any(), map(), map(), any(), pos_integer()) :: :ok
+  @spec execute_undo(Macro.t(), any(), map(), map(), any(), pos_integer()) ::
+          :ok | {:error, String.t()}
   defp execute_undo(ast, input, state, env, result, timeout_ms) do
-    Helpers.execute_with_timeout(
-      fn ->
-        try do
-          bindings = [input: input, state: state, env: env, result: result]
-          CodeEvaluator.eval_ast(ast, bindings)
-          {:ok, :ok}
-        rescue
-          _e -> {:ok, :ok}
-        end
-      end,
-      timeout_ms
-    )
+    undo = fn ->
+      try do
+        CodeEvaluator.eval_ast(ast, input: input, state: state, env: env, result: result)
+        {:ok, :undone}
+      rescue
+        error -> {:error, EnvResolver.redact_text(Exception.message(error), env)}
+      end
+    end
 
-    :ok
+    with {:ok, :undone} <- Helpers.execute_with_timeout(undo, timeout_ms), do: :ok
   end
 
   defp normalize_result({output, new_state}, _old_state) when is_map(new_state) do

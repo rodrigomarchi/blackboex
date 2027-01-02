@@ -102,6 +102,14 @@ if config_env() == :prod do
   config :blackboex, Blackboex.Playgrounds.Http,
     base_url: System.get_env("PLAYGROUND_BASE_URL") || "http://localhost:#{port}"
 
+  # Hosts of the private network that flows and playgrounds can call (comma-separated)
+  config :blackboex,
+         :private_hosts,
+         "PRIVATE_HOSTS"
+         |> System.get_env("")
+         |> String.split(",", trim: true)
+         |> Enum.map(&String.trim/1)
+
   # The limits of the files are in megabytes
   megabytes = fn name, default ->
     String.to_integer(System.get_env(name) || default) * 1_000_000

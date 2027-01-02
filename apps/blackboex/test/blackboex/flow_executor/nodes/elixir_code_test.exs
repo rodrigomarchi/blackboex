@@ -215,12 +215,12 @@ defmodule Blackboex.FlowExecutor.Nodes.ElixirCodeTest do
       assert :ok = ElixirCode.undo(value, args, %{}, opts)
     end
 
-    test "swallows errors in undo_code (best-effort)" do
+    test "says why undo_code did not work" do
       value = %{output: "x", state: %{}}
       args = %{input: "input", state: %{}}
       opts = [undo_code: ~s|raise "undo failed"|, timeout_ms: 5_000]
 
-      assert :ok = ElixirCode.undo(value, args, %{}, opts)
+      assert {:error, "undo failed"} = ElixirCode.undo(value, args, %{}, opts)
     end
 
     test "returns :ok for empty undo_code" do

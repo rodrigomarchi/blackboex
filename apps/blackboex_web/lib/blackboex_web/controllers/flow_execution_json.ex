@@ -3,12 +3,15 @@ defmodule BlackboexWeb.FlowExecutionJSON do
   JSON rendering for flow executions.
   """
 
+  alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutions.FlowExecution
   alias Blackboex.FlowExecutions.NodeExecution
 
   @spec show(FlowExecution.t()) :: map()
   def show(execution) do
-    %{data: execution_detail(execution)}
+    # The output is what the flow answers. What each step did can have secrets of the project
+    hidden = FlowExecutions.hide_secrets(execution)
+    %{data: execution_detail(%{hidden | output: execution.output})}
   end
 
   defp execution_detail(%FlowExecution{} = exec) do

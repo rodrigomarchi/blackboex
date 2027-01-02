@@ -254,8 +254,7 @@ defmodule BlackboexWeb.ProjectLive.EnvVars do
       {:error, changeset} ->
         {:noreply,
          socket
-         |> assign(:create_form, to_form(changeset, as: :env_var))
-         |> put_flash(:error, "Please fix the errors below.")}
+         |> assign(:create_form, to_form(changeset, as: :env_var))}
     end
   end
 

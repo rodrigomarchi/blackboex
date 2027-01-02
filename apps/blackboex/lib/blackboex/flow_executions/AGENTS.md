@@ -53,6 +53,8 @@ Ecto schema representing the execution of a single node within a `FlowExecution`
 | `reused` | `boolean` | A copy of the result of the execution that this one runs again |
 | `waits_on` | `[uuid]` | Approvals that a halted node waits for |
 | `error` | `string` | Error message when status is `failed` |
+| `undone` | `boolean` | If the undo worked, after the flow failed. `nil` when nothing ran |
+| `undo_error` | `string` | Why the undo did not work |
 | `started_at` / `finished_at` | `utc_datetime_usec` | Timing fields |
 | `duration_ms` | `integer` | Execution time in milliseconds |
 | `flow_execution_id` | `binary_id` FK | Parent flow execution |
@@ -121,7 +123,7 @@ skipped   (branch not taken)
 | `count_executions_for_flow/1` | `(flow_id)` | `%{filter => count}` | How many each filter has |
 | `pages/1` | `(count)` | `integer` | How many pages it makes |
 | `complete_execution/3` | `(execution, output, duration_ms)` | `{:ok, FlowExecution.t()}` | Sets status `completed`, output, `finished_at`, and duration |
-| `fail_execution/2` | `(execution, error)` | `{:ok, FlowExecution.t()}` | Sets status `failed` with error message |
+| `fail_execution/2` | `(execution, error)` | `{:ok, FlowExecution.t()}` | Sets status `failed`, the error message, `finished_at` and duration |
 | `merge_shared_state/2` | `(execution_id, map())` | `:ok` | Atomically merges new key-value pairs into `shared_state` via Postgres JSONB merge |
 | `claim/1` | `(id)` | `{:ok, FlowExecution.t()} \| :busy` | Takes an execution to run it. One process at a time |
 | `renew_lease/1` | `(id)` | `:ok` | Keeps it |
@@ -147,6 +149,8 @@ skipped   (branch not taken)
 | `list_steps/1`, `add_steps/2`, `update_step/2` | `(node_execution_id)`, `(node_execution_id, attrs)`, `(step, attrs)` | `[NodeStep.t()]`, … | The steps of an `ai` node |
 | `complete_node_execution/3` | `(node_exec, output, duration_ms)` | `{:ok, NodeExecution.t()}` | Marks node completed |
 | `fail_node_execution/2` | `(node_exec, error)` | `{:ok, NodeExecution.t()}` | Marks node failed |
+| `undo_node_execution/3` | `(execution_id, node_id, :ok \| {:error, text})` | `:ok` | Saves if the undo of a node worked |
+| `hide_secrets/1` | `(execution)` | `FlowExecution.t()` | The values of the env vars become `{{env.NAME}}`. For every screen, prompt and JSON that shows the steps |
 
 ## Invariants
 

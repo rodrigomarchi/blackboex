@@ -103,7 +103,7 @@ are `%{input: _, state: _}`.
 | `start` | `Start` | Validates the payload, creates the state |
 | `elixir_code` | `ElixirCode` | `{output, state}` or a value. `env` binding. Undo code |
 | `condition` | `Condition` | Returns `:branch`, the port to follow |
-| `http_request` | `HttpRequest` | Interpolation, auth, undo request. `body_type`: `text` (`body_template`), `file` (`body_file`) or `form` (`body_parts`). An answer that is not a text becomes a file of the project. POST and PATCH send an `Idempotency-Key` |
+| `http_request` | `HttpRequest` | Interpolation (inside of a JSON, escaped: `Template.render_json/2`), auth. Private addresses are refused, also in a redirect (`Blackboex.Network`). Without `expected_status`, any 2xx. The undo request has the same headers and auth, and `{{result…}}` is the answer of the call. `body_type`: `text` (`body_template`), `file` (`body_file`) or `form` (`body_parts`). An answer that is not a text becomes a file of the project. POST and PATCH send an `Idempotency-Key` |
 | `delay` | `Delay` | At most 5 minutes |
 | `sub_flow` | `SubFlow` | Runs a child execution, linked by `parent_execution_id`. At most 5 levels, and 10 minutes (`ChildFlow.timeout_ms/0`, also for a flow as a tool of `ai`) |
 | `for_each` | `ForEach` | Runs code for each item, in batches |
@@ -184,7 +184,12 @@ project.
 - **Several end nodes**: the first one that ran, in the order of the definition, gives the output
 - **Failure**: no other node starts, the running ones finish, and the completed ones are undone,
   last first
-- **Retries**: `max_retries` (3 by default), 500 ms then twice as long, up to 10 s
+- **Undo**: `NodeRunner.undo/4` has the same retries. What it gives is saved in `undone` and `undo_error`
+  of the node
+- **Retries**: `max_retries` (3 by default), 500 ms then twice as long, up to 10 s. The error says how many
+- **Secrets**: errors are saved without the values of the env vars. The outputs keep them, because the next
+  node needs them, and `FlowExecutions.hide_secrets/1` hides them from who reads
+- **Errors** are sentences with the names of the steps (`Check.sentence/2`), never Elixir terms
 - **Limits**: 100 nodes, 500 edges
 - **Code**: `CodeEvaluator` validates and evaluates it (allowlist from `LLM.SecurityConfig`)
 

@@ -34,16 +34,23 @@ defmodule Blackboex.FlowExecutor.Nodes.Table do
   end
 
   @impl true
-  @spec undo(term(), Node.arguments(), Node.context(), keyword()) :: :ok
+  @spec undo(term(), Node.arguments(), Node.context(), keyword()) :: :ok | {:error, term()}
   def undo(%{"id" => id}, _arguments, context, options) do
-    if options[:undo] do
-      with {:ok, table} <- load(context, options[:table_id]), do: Tables.delete_row(table, id)
-    end
-
-    :ok
+    if options[:undo], do: delete(context, options[:table_id], id), else: :ok
   end
 
   def undo(_output, _arguments, _context, _options), do: :ok
+
+  # A row that somebody deleted meanwhile is undone too
+  defp delete(context, table_id, id) do
+    with {:ok, table} <- load(context, table_id),
+         {:error, :not_found} <- Tables.delete_row(table, id) do
+      :ok
+    else
+      {:ok, _row} -> :ok
+      {:error, reason} -> {:error, reason}
+    end
+  end
 
   # ── Operations ───────────────────────────────────────────────
 

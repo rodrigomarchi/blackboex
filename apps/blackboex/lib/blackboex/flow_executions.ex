@@ -10,7 +10,10 @@ defmodule Blackboex.FlowExecutions do
   alias Blackboex.FlowExecutions.FlowExecutionQueries
   alias Blackboex.FlowExecutions.Lifecycle
   alias Blackboex.FlowExecutions.NodeExecution
+  alias Blackboex.FlowExecutions.NodeStep
   alias Blackboex.FlowExecutions.NodeSteps
+  alias Blackboex.FlowExecutor.EnvResolver
+  alias Blackboex.ProjectEnvVars
   alias Blackboex.Repo
 
   @page_size 25
@@ -89,6 +92,31 @@ defmodule Blackboex.FlowExecutions do
     |> FlowExecutionQueries.with_node_executions()
     |> Repo.one()
   end
+
+  @doc """
+  The execution as a person, or an AI, can read it: the values of the env vars of the project are
+  only their names, `{{env.NAME}}`. To run something, use the one that is not hidden.
+  """
+  @spec hide_secrets(FlowExecution.t()) :: FlowExecution.t()
+  def hide_secrets(%FlowExecution{} = execution) do
+    env = ProjectEnvVars.load_runtime_map(execution.project_id)
+    hide(execution, [:input, :output, :error, :node_executions], env)
+  end
+
+  defp hide(record, fields, env) do
+    Enum.reduce(fields, record, fn field, record ->
+      Map.update!(record, field, &hide_field(&1, env))
+    end)
+  end
+
+  defp hide_field([%NodeExecution{} | _] = nodes, env),
+    do: Enum.map(nodes, &hide(&1, [:output, :error, :undo_error, :steps], env))
+
+  defp hide_field([%NodeStep{} | _] = steps, env),
+    do: Enum.map(steps, &hide(&1, [:text, :arguments, :result, :error], env))
+
+  defp hide_field(%Ecto.Association.NotLoaded{} = missing, _env), do: missing
+  defp hide_field(value, env), do: EnvResolver.redact(value, env)
 
   @doc "A page of the history of a flow, the last ones first. The filters are in `history_filters/0`."
   @spec list_executions_for_flow(Ecto.UUID.t(), String.t(), pos_integer()) :: [FlowExecution.t()]
@@ -189,10 +217,14 @@ defmodule Blackboex.FlowExecutions do
     |> FlowExecution.changeset(%{
       status: "failed",
       error: error,
-      finished_at: DateTime.utc_now()
+      finished_at: DateTime.utc_now(),
+      duration_ms: time_since(execution.started_at)
     })
     |> Repo.update()
   end
+
+  defp time_since(nil), do: nil
+  defp time_since(start), do: DateTime.diff(DateTime.utc_now(), start, :millisecond)
 
   @spec merge_shared_state(Ecto.UUID.t(), map()) :: :ok | {:error, any()}
   def merge_shared_state(execution_id, new_state) when is_map(new_state) do
@@ -335,6 +367,20 @@ defmodule Blackboex.FlowExecutions do
     |> Repo.update()
   end
 
+  @doc "Saves if the undo of a node worked, when the flow failed after it."
+  @spec undo_node_execution(Ecto.UUID.t(), String.t(), :ok | {:error, String.t()}) :: :ok
+  def undo_node_execution(execution_id, node_id, result) do
+    error = with :ok <- result, do: nil
+    error = with {:error, reason} <- error, do: reason
+
+    NodeExecution
+    |> Repo.get_by!(flow_execution_id: execution_id, node_id: node_id)
+    |> NodeExecution.changeset(%{undone: error == nil, undo_error: error})
+    |> Repo.update!()
+
+    :ok
+  end
+
   @spec fail_node_execution(NodeExecution.t(), String.t()) ::
           {:ok, NodeExecution.t()} | {:error, Ecto.Changeset.t()}
   def fail_node_execution(%NodeExecution{} = node_exec, error) do
@@ -342,7 +388,8 @@ defmodule Blackboex.FlowExecutions do
     |> NodeExecution.changeset(%{
       status: "failed",
       error: error,
-      finished_at: DateTime.utc_now()
+      finished_at: DateTime.utc_now(),
+      duration_ms: time_since(node_exec.started_at)
     })
     |> Repo.update()
   end

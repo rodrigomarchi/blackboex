@@ -265,7 +265,7 @@ defmodule BlackboexWeb.FlowLive.Debug do
   defp task_ended(%{assigns: %{step_test: %{node_id: node_id} = test}} = socket, :step, result) do
     case result do
       {_ok, %{execution_id: id}} ->
-        result = FlowExecutions.get_execution(id)
+        result = id |> FlowExecutions.get_execution() |> FlowExecutions.hide_secrets()
         # The person may have chosen another step meanwhile
         if result.target_node_id == node_id,
           do: assign(socket, step_test: %{test | result: result}),
@@ -358,7 +358,7 @@ defmodule BlackboexWeb.FlowLive.Debug do
   defp received(nil, _node_id, _definition), do: %{input: nil, state: %{}, before: nil}
 
   defp received(source, node_id, definition) do
-    source = FlowExecutions.get_execution(source.id)
+    source = source.id |> FlowExecutions.get_execution() |> FlowExecutions.hide_secrets()
 
     received =
       case FlowExecutor.received(source, node_id, definition) do

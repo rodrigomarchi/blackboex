@@ -25,7 +25,7 @@ The list shows a drawing of each flow and its last runs. Each bar is a run: choo
 
 In the editor:
 
-- Click a step in the bar on the left, and it goes after the last one, already connected. Or drag it to where you want, and connect it.
+- Click a step in the bar on the left, and it goes after the selected one, or after the last one, already connected. Or drag it to where you want, and connect it.
 - Click a step to change its settings.
 - **Save** keeps the flow. Each save is a version that you can go back to. With a change that is not saved, **Run** and **Activate** save it first.
 - **Agent** opens the chat where the AI builds or changes the flow for you.

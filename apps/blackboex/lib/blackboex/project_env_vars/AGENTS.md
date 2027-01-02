@@ -49,6 +49,9 @@ Sub-contexts surfaced via `defdelegate`:
 - Plaintext values **never** appear in audit payloads (only `encrypted_value`).
 - Plaintext values **never** appear in HTTP responses (the LiveView masks
   display with `sk-...xxxx`).
+- What a person or the AI reads has `{{env.NAME}}` in the place of the value: the history of a flow
+  (`FlowExecutions.hide_secrets/1`), the errors of a flow and the output of a playground
+  (`EnvResolver.redact_text/2`, for values of 8 bytes or more).
 - `System.get_env/1`, `Application.get_env/2` remain **prohibited** by
   `LLM.SecurityConfig` — user code must access env vars via the runtime
   injection path described above.

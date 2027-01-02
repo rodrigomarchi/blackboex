@@ -130,6 +130,7 @@ const DrawflowEditor = {
 
     this.addEditorListener("nodeSelected", (nodeId) => {
       finishTyping();
+      this._selected = nodeId;
       const node = this.editor.getNodeFromId(nodeId);
       if (node) {
         this.pushEvent("node_selected", {
@@ -144,6 +145,7 @@ const DrawflowEditor = {
 
     this.addEditorListener("nodeUnselected", () => {
       finishTyping();
+      this._selected = null;
       this.pushEvent("node_deselected", {});
     });
 
@@ -182,6 +184,7 @@ const DrawflowEditor = {
     if (typeof ResizeObserver !== "undefined") {
       const observer = new ResizeObserver(() => {
         if (this._focused) centerNode(this.editor, this._focused);
+        else if (this._selected) showNode(this.editor, this._selected);
       });
       observer.observe(this.el);
       this.addCleanup(() => observer.disconnect());

@@ -5,6 +5,9 @@ defmodule Blackboex.FlowExecutions.NodeExecution do
   `output` is what the node returned: `"output"`, `"state"` and, for a condition, `"branch"`.
   An execution that stopped continues from it.
 
+  `undone`: when the flow failed after this node, if its undo worked, and `undo_error` is why it
+  did not. Nil when there was nothing to undo.
+
   `reused`: the result is a copy from the execution that this one runs again.
   """
 
@@ -23,6 +26,8 @@ defmodule Blackboex.FlowExecutions.NodeExecution do
     field :output, Blackboex.FlowExecutions.Json
     field :wait_event_type, :string
     field :error, :string
+    field :undone, :boolean
+    field :undo_error, :string
     field :reused, :boolean, default: false
     field :started_at, :utc_datetime_usec
     field :finished_at, :utc_datetime_usec
@@ -50,6 +55,8 @@ defmodule Blackboex.FlowExecutions.NodeExecution do
       :wait_event_type,
       :waits_on,
       :error,
+      :undone,
+      :undo_error,
       :started_at,
       :finished_at,
       :duration_ms

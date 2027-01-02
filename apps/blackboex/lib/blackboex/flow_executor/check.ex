@@ -19,17 +19,28 @@ defmodule Blackboex.FlowExecutor.Check do
     end
   end
 
-  defp sentence(reason) when is_binary(reason), do: reason
-  defp sentence(:no_start_node), do: "there is no start step"
-  defp sentence(:multiple_start_nodes), do: "there is more than one start step"
-  defp sentence(:no_end_node), do: "there is no end step"
-  defp sentence({:cycle_detected, id}), do: "the steps go around in a circle, at #{id}"
+  @doc "The reason as a sentence. `names` has the names of the steps, by id, for a person."
+  @spec sentence(term(), %{String.t() => String.t()}) :: String.t()
+  def sentence(reason, names \\ %{})
+  def sentence(reason, _names) when is_binary(reason), do: reason
+  def sentence(:no_start_node, _names), do: "there is no start step"
+  def sentence(:multiple_start_nodes, _names), do: "there is more than one start step"
+  def sentence(:no_end_node, _names), do: "there is no end step"
 
-  defp sentence({:orphan_nodes, ids}),
-    do: "nothing connects the start step to #{Enum.join(ids, ", ")}"
+  def sentence({:missing_env, name}, _names),
+    do: "the project has no env var #{name}. Create it in the Settings of the project"
 
-  defp sentence(errors) when is_list(errors),
-    do: Enum.map_join(errors, "; ", fn {id, field, reason} -> "#{id}.#{field}: #{reason}" end)
+  def sentence({:cycle_detected, id}, names),
+    do: "the steps go around in a circle, at #{names[id] || id}"
 
-  defp sentence(reason), do: inspect(reason)
+  def sentence({:orphan_nodes, ids}, names),
+    do: "nothing connects the start step to #{Enum.map_join(ids, ", ", &(names[&1] || &1))}"
+
+  def sentence(errors, names) when is_list(errors) do
+    Enum.map_join(errors, "; ", fn {id, field, reason} ->
+      "#{names[id] || id}.#{field}: #{reason}"
+    end)
+  end
+
+  def sentence(reason, _names), do: inspect(reason)
 end

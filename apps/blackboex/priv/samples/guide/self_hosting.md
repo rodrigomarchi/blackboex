@@ -12,6 +12,8 @@ It works without any setting. To change one, write it in the file `.env`, next t
 | `PORT` | The port on the server, by default 4010 |
 | `CHECK_ORIGIN` | Other addresses that can open the screens |
 
+Flows and playgrounds call the internet and this server, and nothing else of your private network. To let them reach more, write the hosts in `PRIVATE_HOSTS`, such as `erp.local,192.168.1.20:8080`. Without a port, any port is fine.
+
 To use your own domain, set `APP_URL=https://your-domain`, and put a proxy with TLS in front of the port. The proxy must support WebSockets and send `x-forwarded-proto`.
 
 ### Email

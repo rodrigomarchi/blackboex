@@ -60,7 +60,11 @@ Keeps a value in a variable and in the log, to look at it later. It changes noth
 
 ### HTTP Request
 
-Calls an address of another system, with its headers, body and authentication. It tries again when the call fails for a moment. **If a Later Step Fails** is the call that undoes it.
+Calls an address of another system, with its headers, body and authentication. It tries again when the call fails for a moment. Any status from 200 to 299 is a success, or only the ones that you choose.
+
+**If a Later Step Fails** is the call that undoes it, with the same headers and authentication. Its address can use what the first call answered, as in `https://api.example.com/orders/{{result.body.id}}`. The history says if it worked.
+
+An address of the private network of the server is refused, unless who takes care of the server [allows it]({{page:self_hosting}}).
 
 The body is a text, **A file**, or a form with fields and files. When the answer is an image, a PDF or another file, it goes to the [files]({{page:files}}) of the project, and the next step gets it in `{{input.body}}`. See [REST API CRUD]({{flow:rest_api_crud}}).
 

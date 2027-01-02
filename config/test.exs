@@ -88,3 +88,7 @@ config :req, default_options: [adapter: Blackboex.NetworkGuard]
 config :blackboex, Blackboex.Files, max_size: 1_000_000, max_space: 100_000_000
 
 config :blackboex, :flow_http_options, plug: Blackboex.FlowHttpStub
+
+# No test asks for the address of a name
+config :blackboex, :dns_resolver, Blackboex.FakeDns
+config :blackboex, Blackboex.Playgrounds.Http, base_url: "http://localhost:19999"

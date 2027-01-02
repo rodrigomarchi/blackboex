@@ -16,6 +16,7 @@ defmodule Blackboex.FlowExecutor.Runner do
   """
 
   alias Blackboex.FlowExecutions
+  alias Blackboex.FlowExecutor.EnvResolver
   alias Blackboex.FlowExecutor.Graph
   alias Blackboex.FlowExecutor.NodeRunner
   alias Blackboex.FlowExecutor.ParsedFlow
@@ -180,6 +181,8 @@ defmodule Blackboex.FlowExecutor.Runner do
   end
 
   defp save(run, saved, {:error, message}) do
+    # Another system can repeat in its error the token that it received
+    message = EnvResolver.redact_text(message, run.context[:env] || %{})
     {:ok, _saved} = FlowExecutions.fail_node_execution(saved, message)
     %{run | error: run.error || message}
   end
@@ -211,7 +214,15 @@ defmodule Blackboex.FlowExecutor.Runner do
     context = Map.put(run.context, :node_id, id)
 
     task =
-      async(run, fn -> NodeRunner.undo(run.nodes[id], run.results[id], arguments, context) end)
+      async(run, fn ->
+        case NodeRunner.undo(run.nodes[id], run.results[id], arguments, context) do
+          :nothing ->
+            :ok
+
+          result ->
+            FlowExecutions.undo_node_execution(context.execution_id, id, hide(result, context))
+        end
+      end)
 
     await_undo(renew(run), task)
   end
@@ -219,6 +230,11 @@ defmodule Blackboex.FlowExecutor.Runner do
   defp await_undo(run, task) do
     if Task.yield(task, @renew_ms), do: run, else: run |> renew() |> await_undo(task)
   end
+
+  defp hide({:error, message}, context),
+    do: {:error, EnvResolver.redact_text(message, context[:env] || %{})}
+
+  defp hide(:ok, _context), do: :ok
 
   # ── Helpers ──────────────────────────────────────────────────
 
@@ -243,5 +259,6 @@ defmodule Blackboex.FlowExecutor.Runner do
   defp now, do: System.monotonic_time(:millisecond)
 
   defp crash({reason, stacktrace}) when is_list(stacktrace), do: crash(reason)
+  defp crash(%{__exception__: true} = error), do: Exception.message(error)
   defp crash(reason), do: inspect(reason)
 end

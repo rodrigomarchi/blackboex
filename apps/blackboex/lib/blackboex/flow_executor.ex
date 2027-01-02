@@ -13,6 +13,7 @@ defmodule Blackboex.FlowExecutor do
 
   alias Blackboex.FlowExecutor.{
     BlackboexFlow,
+    Check,
     CodeValidator,
     DefinitionParser,
     EnvResolver,
@@ -187,10 +188,12 @@ defmodule Blackboex.FlowExecutor do
     do: fail(execution, "the server stopped #{recoveries} times while this flow ran")
 
   defp run(%FlowExecution{} = execution) do
-    case run_nodes(FlowExecutions.load_plan(execution)) do
+    execution = FlowExecutions.load_plan(execution)
+
+    case run_nodes(execution) do
       {:ok, output} -> complete(execution, output)
       {:halted, node_ids} -> halt(execution, node_ids)
-      {:error, reason} -> fail(execution, format_error(reason))
+      {:error, reason} -> fail(execution, Check.sentence(reason, step_names(execution)))
     end
   end
 
@@ -311,6 +314,12 @@ defmodule Blackboex.FlowExecutor do
 
   defp outcome(%FlowExecution{id: id}), do: {:ok, %{running: true, execution_id: id}}
 
-  defp format_error(error) when is_binary(error), do: error
-  defp format_error(error), do: inspect(error)
+  defp step_names(%{definition: %{"nodes" => nodes}}) when is_list(nodes) do
+    for %{"id" => id, "data" => %{"name" => name}} <- nodes,
+        name not in [nil, ""],
+        into: %{},
+        do: {id, name}
+  end
+
+  defp step_names(_execution), do: %{}
 end

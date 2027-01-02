@@ -3,8 +3,8 @@ defmodule Blackboex.Playgrounds.Http do
   Safe HTTP client for playground sandbox execution.
 
   Provides a controlled surface for making HTTP requests from playground code.
-  Enforces SSRF protection (blocks private IPs), rate limiting (max calls per
-  execution), request timeouts, and response body truncation.
+  It refuses private addresses (`Blackboex.Network`), and limits the calls of each execution, their
+  time and the size of the answer.
 
   ## Usage in playground code
 
@@ -16,6 +16,8 @@ defmodule Blackboex.Playgrounds.Http do
       {:ok, resp} = Http.post("https://httpbin.org/post", Jason.encode!(%{key: "value"}),
         [{"content-type", "application/json"}])
   """
+
+  alias Blackboex.Network
 
   @max_calls_per_execution 5
   # A flow with AI takes some seconds. The run itself stops after 15
@@ -56,7 +58,7 @@ defmodule Blackboex.Playgrounds.Http do
 
   defp request(method, url, body, headers) do
     with :ok <- check_call_count(),
-         :ok <- validate_url(url) do
+         :ok <- Network.check(url) do
       increment_call_count()
       do_request(method, url, body, headers)
     end
@@ -135,88 +137,11 @@ defmodule Blackboex.Playgrounds.Http do
     Process.put(@call_count_key, count + 1)
   end
 
-  # ── URL validation (SSRF protection) ─────────────────────────
-
-  @private_ranges [
-    # 10.0.0.0/8
-    {10, 0, 0, 0, 10, 255, 255, 255},
-    # 172.16.0.0/12
-    {172, 16, 0, 0, 172, 31, 255, 255},
-    # 192.168.0.0/16
-    {192, 168, 0, 0, 192, 168, 255, 255},
-    # 169.254.0.0/16 (link-local)
-    {169, 254, 0, 0, 169, 254, 255, 255},
-    # 127.0.0.0/8 (loopback)
-    {127, 0, 0, 0, 127, 255, 255, 255}
-  ]
-
-  defp validate_url(url) when is_binary(url) do
-    uri = URI.parse(url)
-
-    with :ok <- validate_scheme(uri) do
-      validate_host(uri)
-    end
-  end
-
-  defp validate_url(_), do: {:error, "URL must be a string"}
-
-  defp validate_scheme(%URI{scheme: scheme}) when scheme in ["http", "https"], do: :ok
-  defp validate_scheme(_), do: {:error, "only http and https URLs are allowed"}
-
-  defp validate_host(%URI{host: nil}), do: {:error, "URL must have a host"}
-
-  defp validate_host(%URI{host: host}) do
-    # Allow configured base URL host (for self-calls)
-    base_host = URI.parse(base_url()).host
-
-    if host == base_host do
-      :ok
-    else
-      check_not_private_ip(host)
-    end
-  end
-
-  @doc "The address of this instance. Its host is the only internal one that requests can reach."
+  @doc "The address of this instance, which the playgrounds and the flows can always call."
   @spec base_url() :: String.t()
   def base_url do
     :blackboex
     |> Application.get_env(__MODULE__, [])
     |> Keyword.get(:base_url, "http://localhost:4010")
   end
-
-  defp check_not_private_ip(host) do
-    case resolve_host(host) do
-      {:ok, ip_tuple} ->
-        if private_ip?(ip_tuple) do
-          {:error, "requests to private/internal networks are blocked"}
-        else
-          :ok
-        end
-
-      {:error, _} ->
-        # If we can't resolve, allow it (DNS will fail at request time)
-        :ok
-    end
-  end
-
-  defp resolve_host(host) do
-    case :inet.parse_address(String.to_charlist(host)) do
-      {:ok, ip} ->
-        {:ok, ip}
-
-      {:error, _} ->
-        case :inet.getaddr(String.to_charlist(host), :inet) do
-          {:ok, ip} -> {:ok, ip}
-          {:error, reason} -> {:error, reason}
-        end
-    end
-  end
-
-  defp private_ip?({a, b, c, d}) do
-    Enum.any?(@private_ranges, fn {a1, b1, c1, d1, a2, b2, c2, d2} ->
-      {a, b, c, d} >= {a1, b1, c1, d1} and {a, b, c, d} <= {a2, b2, c2, d2}
-    end)
-  end
-
-  defp private_ip?(_), do: false
 end

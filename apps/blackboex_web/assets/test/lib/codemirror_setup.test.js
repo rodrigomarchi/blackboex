@@ -8,7 +8,7 @@ import { EditorView } from "@codemirror/view";
 import { describe, expect, it } from "vitest";
 import { undo } from "@codemirror/commands";
 import { EditorState } from "@codemirror/state";
-import { buildExtensions } from "../../js/lib/codemirror_setup";
+import { buildExtensions, jsonProblems } from "../../js/lib/codemirror_setup";
 
 describe("codemirror setup", () => {
   it("builds full editor extensions with language support", () => {
@@ -48,6 +48,16 @@ describe("codemirror setup", () => {
     expect(wraps("json")).toBe(true);
     expect(wraps("text")).toBe(true);
     expect(wraps("elixir")).toBe(false);
+  });
+
+  it("accepts the values of a flow in JSON, and finds what is wrong around them", () => {
+    const problems = (doc) =>
+      jsonProblems({ state: EditorState.create({ doc }) });
+
+    expect(problems("")).toEqual([]);
+    expect(problems("Hi {{input.name}}")).toEqual([]);
+    expect(problems('{"a": {{input.a}}, "b": "{{input.b}}"}')).toEqual([]);
+    expect(problems('{"a": {{input.a}}, "b"}')).toHaveLength(1);
   });
 
   it("undoes what the person wrote", () => {

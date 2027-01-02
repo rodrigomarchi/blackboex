@@ -28,16 +28,14 @@ function moveCorner(editor, x, y) {
  * and zoom are updated directly and a Drawflow `zoom` event is dispatched so
  * toolbar UI can stay in sync.
  *
+ * It never makes the steps larger than their real size.
  * A flow that is too large even for the smallest zoom begins at its first step, on the left.
  *
  * @param {object} editor - Drawflow editor instance with export/container/precanvas viewport state.
  * @param {{min?: number, max?: number}} [zoom] - The zoom that the view can have.
  * @returns {void}
  */
-export function fitView(
-  editor,
-  { min = editor.zoom_min, max = editor.zoom_max } = {},
-) {
+export function fitView(editor, { min = editor.zoom_min, max = 1 } = {}) {
   const data = editor.export();
   const homeData = data.drawflow?.Home?.data;
   if (!homeData || Object.keys(homeData).length === 0) return;
@@ -87,7 +85,7 @@ export function fitView(
  * @returns {void}
  */
 export function openView(editor) {
-  fitView(editor, { min: 0.6, max: 1 });
+  fitView(editor, { min: 0.6 });
 }
 
 /**

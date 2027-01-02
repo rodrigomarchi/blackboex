@@ -18,7 +18,7 @@ The [examples]({{page:examples}}) teach the language of the steps and of the API
 - The modules for lists, maps, texts, numbers and dates, `Decimal` for money, and `Jason` for JSON.
 - The [tables]({{page:tables}}) of the project, with `table_find` and the others, as in an API. See [Adding the Expenses]({{playground:read_table}}).
 - `env`, with the [env vars]({{page:env_vars}}) of the project. See [Project Env Vars]({{playground:read_env_vars}}).
-- `Blackboex.Playgrounds.Http`, to call an address on the internet. See [HTTP GET]({{playground:http_get}}).
+- `Blackboex.Playgrounds.Http`, to call an address on the internet, and not in the private network of the server. See [HTTP GET]({{playground:http_get}}).
 - `Blackboex.Playgrounds.Api`, to call the flows and the APIs of the project, by the name in their address.
 
 ```elixir

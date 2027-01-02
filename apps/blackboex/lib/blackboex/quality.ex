@@ -55,6 +55,29 @@ defmodule Blackboex.Quality do
         )
   end
 
+  @doc """
+  Saves the examples of a change that a person accepted, and says how many. One that the flow already
+  has is not saved again, and nothing is saved over `max_cases/0`.
+  """
+  @spec keep_examples(Flow.t(), [map()], integer() | nil) :: non_neg_integer()
+  def keep_examples(%Flow{} = flow, examples, user_id) do
+    known = list_cases(flow)
+
+    Enum.count(examples, fn example ->
+      example = Map.update!(example, "name", &String.slice(&1, 0, 200))
+
+      not Enum.any?(known, &same_case?(&1, example)) and
+        match?({:ok, _saved}, create_case(flow, example, user_id))
+    end)
+  end
+
+  defp same_case?(test_case, example) do
+    has = MapSet.new(test_case.checks, &{&1.kind, &1.field || "", &1.value})
+
+    test_case.input == example["input"] and
+      Enum.all?(example["checks"] || [], &({&1["kind"], &1["field"], &1["value"]} in has))
+  end
+
   @spec update_case(TestCase.t(), map()) :: {:ok, TestCase.t()} | {:error, Ecto.Changeset.t()}
   def update_case(%TestCase{} = test_case, attrs), do: save(test_case, attrs)
 

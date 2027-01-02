@@ -28,6 +28,11 @@ Interactive single-cell Elixir REPL within projects for code experimentation.
 - **Rate limiting**: 10 executions/min/user via ExRated
 - **Output truncation**: Max 64KB
 
+## Rehearse
+
+`Executor.rehearse/1` runs code of the AI before a person sees it. Code that names `Http`, `Api`, a function of the
+tables or `env` is `:outside` and does not run. It does not count for the limit of runs.
+
 ## Tables
 
 The code has `table_find` and the other functions of `CodeGen.HandlerTables`, as an API. `Executor` puts the

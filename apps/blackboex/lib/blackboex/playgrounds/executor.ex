@@ -28,6 +28,9 @@ defmodule Blackboex.Playgrounds.Executor do
     Blackboex.Playgrounds.Http Blackboex.Playgrounds.Api
   )
 
+  # What reaches something out of the code
+  @outside ~w(Blackboex.Playgrounds.Http Blackboex.Playgrounds.Api)
+
   # Names the code of the person in a stack trace
   @file_name "playground"
   @rate_limit_window 60_000
@@ -39,6 +42,38 @@ defmodule Blackboex.Playgrounds.Executor do
   @doc "Whether the code can run here, and calls only functions that exist. It does not run it."
   @spec check(String.t()) :: :ok | {:error, String.t()}
   def check(source_code), do: with({:ok, _ast} <- validate(source_code, :all), do: :ok)
+
+  @doc """
+  Runs code that nobody saw yet, only when it reaches nothing outside: no address, flow, API, table or
+  env var. The rest is `:outside`, and does not run.
+  """
+  @spec rehearse(String.t()) :: :ok | :outside | {:error, String.t()}
+  def rehearse(source_code) do
+    options = [allowed_modules: @allowed_modules -- @outside, defmodule: false]
+
+    with {:ok, ast} <- ASTValidator.validate(source_code, options),
+         false <- data?(ast),
+         {:ok, _printed} <- run_sandboxed(ast, %{}, nil) do
+      :ok
+    else
+      {:error, [_ | _]} -> :outside
+      true -> :outside
+      {:error, message} -> {:error, message}
+    end
+  end
+
+  # The data of the project
+  defp data?(ast) do
+    names = [:env | Keyword.keys(HandlerTables.functions())]
+
+    {_ast, found?} =
+      Macro.prewalk(ast, false, fn
+        {name, _meta, _args} = node, found? when is_atom(name) -> {node, found? or name in names}
+        node, found? -> {node, found?}
+      end)
+
+    found?
+  end
 
   @spec execute(String.t()) :: {:ok, String.t()} | {:error, String.t()}
   def execute(source_code) when is_binary(source_code) do

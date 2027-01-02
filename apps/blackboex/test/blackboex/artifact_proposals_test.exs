@@ -9,6 +9,7 @@ defmodule Blackboex.ArtifactProposalsTest do
   alias Blackboex.Flows
   alias Blackboex.Pages
   alias Blackboex.Playgrounds
+  alias Blackboex.Quality
 
   setup :create_user_and_org
 
@@ -316,6 +317,32 @@ defmodule Blackboex.ArtifactProposalsTest do
       assert accepted.status == "accepted"
       assert updated.definition == new_definition
       assert Flows.get_flow(ctx.org.id, flow.id).definition == new_definition
+    end
+
+    test "the examples of a flow stay as tests of its quality, only when accepted", ctx do
+      attrs = %{user: ctx.user, org: ctx.org, project: ctx.project}
+      [flow, other] = [flow_fixture(attrs), flow_fixture(attrs)]
+
+      payload = %{
+        "definition" => linear_definition(),
+        "examples" => [
+          %{
+            "name" => "two",
+            "input" => %{"n" => 2},
+            "answers" => %{},
+            "checks" => [%{"kind" => "equals", "field" => "total", "value" => "4"}]
+          }
+        ]
+      }
+
+      refused = proposal_fixture(:flow, other, ctx.user, payload)
+      {:ok, _} = ArtifactProposals.reject_proposal(ctx.org.id, refused.id)
+      assert Quality.list_cases(other) == []
+
+      accepted = proposal_fixture(:flow, flow, ctx.user, payload)
+      assert {:ok, %{tests: 1}} = ArtifactProposals.accept_proposal(ctx.org.id, accepted.id)
+      assert [%{name: "two", created_by_id: user_id}] = Quality.list_cases(flow)
+      assert user_id == ctx.user.id
     end
 
     test "refuses cross-org acceptance", ctx do

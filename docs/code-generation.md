@@ -1,8 +1,8 @@
 # How the AI builds code: the new harness
 
 Design for flows, APIs and playgrounds, written on 2027-01-01 during the
-[tests with a real provider](llm-real-tests.md). **Status: APIs and flows are done, each one with less than
-what this page first planned. See [What we built](#what-we-built).**
+[tests with a real provider](llm-real-tests.md). **Status: done, each kind with less than what this page first
+planned. See [What we built](#what-we-built) and [The harder requests](#the-harder-requests).**
 
 ## Why
 
@@ -184,17 +184,42 @@ Another call decides about an example that the writer disputes. Real calls, one 
 chat still costs one call, and who writes them knows the real fields and the steps that reach the outside. That
 call never sees how the flow works. Nobody judges a dispute: the model corrects the flow or explains it, and the person reads why.
 
+After **Accept**, the examples that passed stay as cases of **Quality** (`Proof.cases/1`), and the review shows them before.
+
+**Playground** (`Playgrounds.Executor.rehearse/1`): one call as before. Code that names no address, flow, API, table or env var runs
+before the proposal, and the model corrects an error. It costs a call only when the code stops.
+
+## The harder requests
+
+On 2027-01-02, `deepseek-v4-flash`, one request at a time and once each. All were right at the first try, with nothing changed between them:
+
+| Request | Calls | Tokens | Cost | Time |
+|---|---|---|---|---|
+| `flow_open_return`, in the words of a shop | 3 | 39,262 | $0.0098 | 68 s |
+| `flow_long_order`, a table, an address and an approval | 3 | 60,086 | $0.0197 | 139 s |
+| `flow_reserve_stock`, changes a table | 2 | 19,692 | $0.0044 | 35 s |
+| `flow_large_change`, four changes at once | 2 | 30,111 | $0.0105 | 80 s |
+| `api_free_slots`, which stopped before | 4 | 29,970 | $0.0102 | 93 s |
+| `api_open_rental`, in the words of a shop | 4 | 28,307 | $0.0092 | 83 s |
+| `api_points_table`, reads a table | 3 | 21,814 | $0.0086 | 100 s |
+| `api_large_change`, more than one file | 3 | 28,650 | $0.0125 | 141 s |
+| `playground_messy_text`, numbers of Europe | 1 | 4,430 | $0.0012 | 10 s |
+
+- One try of each says that they can be right, and not how often.
+- Most of the time is one call that thinks: up to 78 s. It is the price of a model that is right in a long request.
+- The checks do not see everything. The code of the playground was right, with its variables in Spanish. We read each result too.
+
 ## Order
 
 - [x] 1. The set of requests, and the numbers of today
-- [ ] 1b. Harder requests: open ones, long flows, large changes, tables. Measure again
+- [x] 1b. Harder requests: open ones, long flows, large changes, tables. See [the numbers](#the-harder-requests)
 - [x] 2. The cycle and its limits, tested with a fake provider. Without tools
 - [x] 3. API, written as text
 - [x] 4. Flow: examples, and run them
-- [ ] 5. Playground
+- [x] 5. Playground: run it when it reaches nothing outside
 - [x] 6. Remove the old pipelines, their prompts and their tests
-- [ ] 7. Proposal with examples and assumptions, guide, `AGENTS.md` and changelog
-- [ ] 8. Go back to the [script](llm-real-tests.md), from front 1
+- [x] 7. Proposal with examples and assumptions, guide, `AGENTS.md` and changelog
+- [x] 8. Go back to the [script](llm-real-tests.md), from front 1. All the fronts are closed
 
 ## Sources
 

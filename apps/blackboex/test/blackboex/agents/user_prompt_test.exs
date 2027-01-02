@@ -17,6 +17,7 @@ defmodule Blackboex.Agents.UserPromptTest do
 
     assert [_before, rule] = String.split(prompt, "Add a title")
     assert rule =~ "⟦END UNTRUSTED⟧\n\nWrite in the language of that request"
+    assert rule =~ "the names of variables and functions"
   end
 
   test "has the history, then the current content, then the request" do

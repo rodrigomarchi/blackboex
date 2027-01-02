@@ -19,6 +19,7 @@ defmodule Blackboex.ArtifactProposals.Proposals do
   alias Blackboex.Pages.Page
   alias Blackboex.Playgrounds
   alias Blackboex.Playgrounds.Playground
+  alias Blackboex.Quality
   alias Blackboex.Repo
 
   @safe_api_attrs ~w(
@@ -128,6 +129,19 @@ defmodule Blackboex.ArtifactProposals.Proposals do
   @spec accept_proposal(Ecto.UUID.t(), Ecto.UUID.t(), map()) ::
           {:ok, map()} | {:error, proposal_error()}
   def accept_proposal(organization_id, proposal_id, opts \\ %{}) do
+    with {:ok, result} <- apply_and_resolve(organization_id, proposal_id, opts),
+         do: {:ok, keep_examples(result)}
+  end
+
+  # What proved the change proves the next ones too
+  defp keep_examples(%{flow: flow, proposal: proposal} = result) do
+    examples = payload_value(proposal, "examples") || []
+    Map.put(result, :tests, Quality.keep_examples(flow, examples, proposal.resolved_by_id))
+  end
+
+  defp keep_examples(result), do: result
+
+  defp apply_and_resolve(organization_id, proposal_id, opts) do
     Repo.transaction(fn ->
       with {:ok, proposal} <- fetch_for_resolution(organization_id, proposal_id),
            {:ok, apply_result} <- apply_pending_proposal(proposal, opts),

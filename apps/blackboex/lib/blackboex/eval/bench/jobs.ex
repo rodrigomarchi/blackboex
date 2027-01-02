@@ -3,9 +3,10 @@ defmodule Blackboex.Eval.Bench.Jobs do
 
   alias Blackboex.Eval.Bench.Job
   alias Blackboex.Samples.FlowTemplates.LeadScoring
+  alias Blackboex.Samples.FlowTemplates.SupportTicketRouter
 
   @spec all() :: [Job.t()]
-  def all, do: flows() ++ apis() ++ playgrounds()
+  def all, do: flows() ++ hard_flows() ++ apis() ++ hard_apis() ++ playgrounds()
 
   # ── Flows ────────────────────────────────────────────────────
 
@@ -201,6 +202,189 @@ defmodule Blackboex.Eval.Bench.Jobs do
     ]
   end
 
+  # As people write, with many steps, with many changes at once, and with the data of the project
+  defp hard_flows do
+    [
+      %Job{
+        id: "flow_open_return",
+        kind: :flow,
+        request: """
+        Our shop takes back what people bought. In the first 30 days they get all the money. After that, until day 90, we
+        give a voucher that is worth 10% more than what they paid, so that they buy again. Later than that we do not take it.
+        If it came broken we always give the money, it does not matter when. We know days, paid and broken (yes or no).
+        I want a message that the team can send to the customer, with the value.
+        """,
+        checks: [
+          %{input: %{"days" => 30, "paid" => 80, "broken" => false}, text: "80"},
+          %{input: %{"days" => 30, "paid" => 80, "broken" => false}, without: "88"},
+          %{input: %{"days" => 31, "paid" => 80, "broken" => false}, text: "88"},
+          %{input: %{"days" => 90, "paid" => 80, "broken" => false}, text: "88"},
+          %{input: %{"days" => 91, "paid" => 80, "broken" => false}, without: "88"},
+          %{input: %{"days" => 60, "paid" => 80, "broken" => true}, without: "88"},
+          %{input: %{"days" => 400, "paid" => 80, "broken" => true}, text: "80"}
+        ]
+      },
+      %Job{
+        id: "flow_long_order",
+        kind: :flow,
+        tables: [
+          %{
+            name: "Bench coupons",
+            columns: [
+              %{name: "code", required: true, unique: true},
+              %{name: "percent", type: "number", required: true}
+            ],
+            rows: [%{"code" => "TEN", "percent" => 10}, %{"code" => "HALF", "percent" => 50}]
+          }
+        ],
+        request: """
+        It receives an order: customer (text), country (text, such as PT), items (a list of objects with name, price and quantity) and
+        coupon (text, can be missing or empty).
+        1. An order without items fails.
+        2. subtotal is the sum of price times quantity.
+        3. Look for the coupon in the table Bench coupons. discount is its percent of the subtotal. Without a coupon, or with one that is not
+        in the table, discount is 0.
+        4. When subtotal minus discount is 200 or more, freight is 0. Below 200, ask GET https://freight.example.com/quotes/ and then
+        the country, which answers JSON such as {"price": 12.5}, and that price is the freight. Do not ask when it is 0.
+        5. total is subtotal minus discount plus freight.
+        6. When total is above 1000, a person must approve the order.
+        Answer with status ("confirmed", or "refused" when the person says no), subtotal, discount, freight and total.
+        """,
+        checks: long_order_checks()
+      },
+      %Job{
+        id: "flow_reserve_stock",
+        kind: :flow,
+        tables: [
+          %{
+            name: "Bench stock",
+            columns: [
+              %{name: "sku", required: true, unique: true},
+              %{name: "available", type: "number", required: true}
+            ],
+            rows: [%{"sku" => "LAMP", "available" => 5}, %{"sku" => "SOFA", "available" => 0}]
+          }
+        ],
+        request: """
+        Reserve a product of the table Bench stock. It receives sku (text) and quantity (a whole number). When the table has that sku and
+        enough available, take the quantity out of available in the table, and answer with reserved true and left, how many stay.
+        When there is not enough, change nothing and answer with reserved false and left, how many there are. When the sku is not in the table,
+        answer with reserved false and left 0.
+        """,
+        checks: [
+          flow(%{"sku" => "LAMP", "quantity" => 2}, %{"reserved" => true, "left" => 3}, %{
+            "table" => %{"count" => 1, "rows" => [%{"sku" => "LAMP", "available" => 3}]}
+          }),
+          flow(%{"sku" => "LAMP", "quantity" => 5}, %{"reserved" => true, "left" => 0}, %{
+            "table" => %{"count" => 1, "rows" => [%{"sku" => "LAMP", "available" => 0}]}
+          }),
+          # Without an answer for the table, a change of it fails
+          flow(%{"sku" => "LAMP", "quantity" => 6}, %{"reserved" => false, "left" => 5}),
+          flow(%{"sku" => "SOFA", "quantity" => 1}, %{"reserved" => false, "left" => 0}),
+          flow(%{"sku" => "DOOR", "quantity" => 1}, %{"reserved" => false, "left" => 0})
+        ]
+      },
+      %Job{
+        id: "flow_large_change",
+        kind: :flow,
+        before: SupportTicketRouter.definition(),
+        keeps: ~w(n4),
+        request: """
+        Four changes:
+        1. A new category "security", when the text has "password" or "hacked". It wins over all the others, its team is "security-team" and it
+        gives 40 points.
+        2. A sender_email that ends in @vip.example.com gives 30 more points.
+        3. A critical ticket is also sent with POST to https://hooks.example.com/alerts, as JSON with subject and assigned_team.
+        4. Answer also with score, and with sla_hours: 1 for critical, 8 for normal and 48 for low.
+        Everything else stays as it is.
+        """,
+        checks: large_change_checks()
+      }
+    ]
+  end
+
+  defp long_order_checks do
+    asked = %{
+      "http_request" => %{"status" => 200, "headers" => %{}, "body" => %{"price" => 12.5}}
+    }
+
+    decided = fn status -> %{"approval" => %{"status" => status, "note" => ""}} end
+
+    order = fn price, quantity, more ->
+      items = [%{"name" => "lamp", "price" => price, "quantity" => quantity}]
+      Map.merge(%{"customer" => "Ana", "country" => "PT", "items" => items}, more)
+    end
+
+    [
+      flow(
+        order.(50, 2, %{"coupon" => "TEN"}),
+        %{
+          "status" => "confirmed",
+          "subtotal" => 100,
+          "discount" => 10,
+          "freight" => 12.5,
+          "total" => 102.5
+        },
+        asked
+      ),
+      # Without an answer for the address, to ask it fails
+      flow(order.(100, 2, %{}), %{"discount" => 0, "freight" => 0, "total" => 200}),
+      flow(order.(100, 2, %{"coupon" => "HALF"}), %{"freight" => 12.5, "total" => 112.5}, asked),
+      flow(order.(1000, 1, %{"coupon" => "NOPE"}), %{"status" => "confirmed", "total" => 1000}),
+      flow(
+        order.(1001, 1, %{"coupon" => ""}),
+        %{"status" => "confirmed", "total" => 1001},
+        decided.("approved")
+      ),
+      flow(
+        order.(1500, 1, %{"coupon" => "TEN"}),
+        %{"status" => "refused", "discount" => 150, "total" => 1350},
+        decided.("rejected")
+      ),
+      %{input: %{"customer" => "Ana", "country" => "PT", "items" => []}, fails: true}
+    ]
+  end
+
+  defp large_change_checks do
+    ticket = fn subject, body, sender, more ->
+      Map.merge(%{"subject" => subject, "body" => body, "sender_email" => sender}, more)
+    end
+
+    [
+      flow(
+        ticket.("Login", "I was HACKED, and there is an error", "a@b.co", %{}),
+        %{
+          "category" => "security",
+          "assigned_team" => "security-team",
+          "score" => 50,
+          "priority" => "critical",
+          "status" => "escalated",
+          "sla_hours" => 1
+        },
+        %{"http_request" => %{"status" => 200, "headers" => %{}, "body" => %{}}}
+      ),
+      flow(ticket.("Hi", "A question", "ana@vip.example.com", %{}), %{
+        "category" => "general",
+        "score" => 40,
+        "priority" => "normal",
+        "status" => "queued",
+        "sla_hours" => 8
+      }),
+      flow(ticket.("Hi", "A question", "a@b.co", %{}), %{
+        "score" => 10,
+        "priority" => "low",
+        "status" => "backlog",
+        "sla_hours" => 48
+      }),
+      flow(ticket.("Crash", "Again", "a@b.co", %{}), %{
+        "category" => "engineering",
+        "assigned_team" => "eng-team",
+        "score" => 30,
+        "sla_hours" => 8
+      })
+    ]
+  end
+
   defp flow(input, output, outside \\ %{}),
     do: %{input: input, output: output, outside: outside}
 
@@ -322,6 +506,150 @@ defmodule Blackboex.Eval.Bench.Jobs do
     ]
   end
 
+  @cart_handler """
+  @doc "The total of a cart."
+  @spec handle(map()) :: map()
+  def handle(%{"items" => [_ | _] = items}) do
+    subtotal = Cart.subtotal(items)
+    tax = Cart.tax(subtotal)
+    %{subtotal: subtotal, tax: tax, total: Float.round(subtotal + tax, 2)}
+  end
+
+  def handle(_params), do: %{error: "items is required"}
+  """
+
+  @cart_module """
+  defmodule Cart do
+    @moduledoc "The numbers of a cart."
+
+    @doc "The sum of the items."
+    @spec subtotal([map()]) :: float()
+    def subtotal(items) do
+      items |> Enum.map(&(&1["price"] * &1["quantity"])) |> Enum.sum() |> Kernel./(1) |> Float.round(2)
+    end
+
+    @doc "20% of the value."
+    @spec tax(number()) :: float()
+    def tax(value), do: Float.round(value * 0.2, 2)
+  end
+  """
+
+  defp hard_apis do
+    [
+      %Job{
+        id: "api_open_rental",
+        kind: :api,
+        request: """
+        I rent bikes and want to know how much to charge. It is 5 for each hour, but nobody pays more than 20 for one day, and who stays
+        with it for 3 days or more gets 10% off of everything. I send taken_at and returned_at, such as 2027-01-10T09:00, and I need the price.
+        """,
+        checks: [
+          {"two hours",
+           ~s|assert_in_delta call(%{"taken_at" => "2027-01-10T09:00", "returned_at" => "2027-01-10T11:00"})["price"], 10, 0.001|},
+          {"the most of a day",
+           ~s|assert_in_delta call(%{"taken_at" => "2027-01-10T09:00", "returned_at" => "2027-01-10T18:00"})["price"], 20, 0.001|},
+          {"two days",
+           ~s|assert_in_delta call(%{"taken_at" => "2027-01-10T00:00", "returned_at" => "2027-01-12T00:00"})["price"], 40, 0.001|},
+          {"three days",
+           ~s|assert_in_delta call(%{"taken_at" => "2027-02-27T00:00", "returned_at" => "2027-03-02T00:00"})["price"], 54, 0.001|},
+          {"returned before",
+           ~s|refute call(%{"taken_at" => "2027-01-10T09:00", "returned_at" => "2027-01-09T09:00"})["price"]|},
+          {"not a date",
+           ~s|refute call(%{"taken_at" => "yesterday", "returned_at" => "2027-01-09T09:00"})["price"]|}
+        ]
+      },
+      %Job{
+        id: "api_points_table",
+        kind: :api,
+        tables: [
+          %{
+            name: "Bench points",
+            columns: [
+              %{name: "customer", required: true, unique: true},
+              %{name: "points", type: "number", required: true}
+            ],
+            rows: [%{"customer" => "ana", "points" => 30}]
+          }
+        ],
+        request: """
+        The points of our customers are in the table Bench points, one row for each customer. It receives action, customer and points.
+        "add" adds the points, also for a customer who is not there yet. "spend" takes them out, and when the customer has less than that it
+        answers with error and changes nothing. "balance" does not need points. All of them answer with customer and points, which is what the
+        customer has now, 0 for who is not in the table. Points to add or spend are a whole number above 0. Any other value, or any other
+        action, answers with error.
+        """,
+        checks: [
+          {"add, spend and balance",
+           """
+           assert call(%{"action" => "add", "customer" => "bo", "points" => 10})["points"] == 10
+           assert call(%{"action" => "add", "customer" => "bo", "points" => 5})["points"] == 15
+           assert call(%{"action" => "spend", "customer" => "bo", "points" => 15})["points"] == 0
+           assert call(%{"action" => "balance", "customer" => "bo"}) == %{"customer" => "bo", "points" => 0}
+           """},
+          {"not enough",
+           """
+           call(%{"action" => "add", "customer" => "bo", "points" => 10})
+           assert call(%{"action" => "spend", "customer" => "bo", "points" => 11})["error"]
+           assert call(%{"action" => "balance", "customer" => "bo"})["points"] == 10
+           """},
+          {"nobody",
+           """
+           assert call(%{"action" => "balance", "customer" => "cy"})["points"] == 0
+           assert call(%{"action" => "spend", "customer" => "cy", "points" => 1})["error"]
+           """},
+          {"wrong values",
+           """
+           for points <- [0, -1, 1.5, "3", nil],
+               do: assert call(%{"action" => "add", "customer" => "bo", "points" => points})["error"]
+           assert call(%{"action" => "steal", "customer" => "bo", "points" => 1})["error"]
+           assert call(%{"action" => "balance", "customer" => "bo"})["points"] == 0
+           """}
+        ]
+      },
+      %Job{
+        id: "api_large_change",
+        kind: :api,
+        before: [
+          %{path: "/src/handler.ex", content: @cart_handler, file_type: "source"},
+          %{path: "/src/cart.ex", content: @cart_module, file_type: "source"}
+        ],
+        request: """
+        Four changes:
+        1. Accept coupon, which can be missing: TEN takes 10% out of every item, and FREESHIP makes the shipping 0. Any other one answers with error.
+        2. Add shipping: 15, and 0 when the subtotal minus the discount is 100 or more.
+        3. An item with category "book" pays no tax. The others pay 20% of what they cost after the discount.
+        4. Answer also with discount and shipping, and with lines, a list with name and total of each item, before the discount and the tax.
+        subtotal stays without the discount, and total is what the customer pays.
+        """,
+        checks: [
+          {"all together",
+           """
+           items = [%{"name" => "b", "price" => 50, "quantity" => 1, "category" => "book"}, %{"name" => "l", "price" => 40, "quantity" => 2}]
+           answer = call(%{"items" => items, "coupon" => "TEN"})
+           assert_in_delta answer["subtotal"], 130, 0.001
+           assert_in_delta answer["discount"], 13, 0.001
+           assert_in_delta answer["tax"], 14.4, 0.001
+           assert_in_delta answer["shipping"], 0, 0.001
+           assert_in_delta answer["total"], 131.4, 0.001
+           assert [%{"name" => "b", "total" => b}, %{"name" => "l", "total" => l}] = answer["lines"]
+           assert b == 50 and l == 80
+           """},
+          {"shipping",
+           """
+           cart = fn price, more -> call(Map.merge(%{"items" => [%{"name" => "l", "price" => price, "quantity" => 1}]}, more)) end
+           assert_in_delta cart.(10, %{})["total"], 27, 0.001
+           assert_in_delta cart.(10, %{"coupon" => "FREESHIP"})["total"], 12, 0.001
+           assert_in_delta cart.(100, %{})["total"], 120, 0.001
+           assert_in_delta cart.(100, %{"coupon" => "TEN"})["total"], 123, 0.001
+           assert cart.(10, %{"coupon" => "NOPE"})["error"]
+           """},
+          {"the error of before",
+           ~s|assert call(%{"items" => []})["error"] == "items is required"|}
+        ]
+      }
+    ]
+  end
+
   # ── Playgrounds ──────────────────────────────────────────────
 
   @sales """
@@ -352,6 +680,24 @@ defmodule Blackboex.Eval.Bench.Jobs do
         request:
           ~s(Print one line for each region with its total instead, from the highest to the lowest, such as "South: 250".),
         checks: ["South: 250\nNorth: 150"]
+      },
+      %Job{
+        id: "playground_messy_text",
+        kind: :playground,
+        request: """
+        Our old system gives this text, with numbers as people write them in Europe:
+
+        date;value;status
+        2027-02-03;200,00;paid
+        2027-01-15;100,50;paid
+        2027-01-20;80,00;refunded
+        2027-02-10;1.050,25;paid
+        2027-01-31;50,00;paid
+
+        Print one line for each month with the sum of what was paid, the oldest first, such as "2026-12: 99.90". The last line is the month with
+        the highest sum, such as "Best month: 2026-12".
+        """,
+        checks: ["2027-01: 150.50\n2027-02: 1250.25", "Best month: 2027-02"]
       }
     ]
   end

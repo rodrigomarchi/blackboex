@@ -5,6 +5,8 @@ defmodule Blackboex.FlowAgent.ProofTest do
 
   alias Blackboex.FlowAgent.Proof
   alias Blackboex.FlowExecutions.FlowExecution
+  alias Blackboex.Quality
+  alias Blackboex.Quality.Grader
 
   setup :create_user_and_org
   setup :create_flow
@@ -46,6 +48,61 @@ defmodule Blackboex.FlowAgent.ProofTest do
         assert {:error, said} = Proof.read(answer)
         assert said =~ problem
       end
+    end
+  end
+
+  describe "cases/1" do
+    test "an example that passed is a test of quality, with what came", %{flow: flow} do
+      definition =
+        code(~S"""
+        {%{"total" => 10 / 3, "who" => %{"vip" => true}, "say" => "You miss 400.5", "id" => "x1",
+           "empty" => nil, "tags" => ["a", "b"], "lines" => [%{"sku" => "s1", "id" => "x2"}]}, state}
+        """)
+
+      expected = %{
+        "total" => 3.33,
+        "who" => %{"vip" => true},
+        "say" => "*400.5*",
+        "id" => "*",
+        "empty" => nil,
+        "missing" => nil,
+        "tags" => ["a", "b"],
+        "lines" => [%{"sku" => "s1", "id" => "*"}]
+      }
+
+      tried =
+        Proof.run(flow, definition, [
+          example(%{name: "good", input: %{"n" => 1}, outside: %{"n9" => 1}, expected: expected}),
+          example(%{name: "other", expected: %{"total" => 9}}),
+          example(%{name: "nothing to check", expected: %{"id" => "*"}})
+        ])
+
+      assert [%{"name" => "good", "input" => %{"n" => 1}, "answers" => %{"n9" => 1}} = kept] =
+               Proof.cases(tried)
+
+      assert Enum.sort_by(kept["checks"], & &1["field"]) == [
+               %{"kind" => "equals", "field" => "empty", "value" => "null"},
+               %{"kind" => "equals", "field" => "lines.0.sku", "value" => "s1"},
+               %{"kind" => "has", "field" => "say", "value" => "400.5"},
+               %{"kind" => "equals", "field" => "tags", "value" => ~s(["a","b"])},
+               %{"kind" => "equals", "field" => "total", "value" => "#{10 / 3}"},
+               %{"kind" => "equals", "field" => "who.vip", "value" => "true"}
+             ]
+
+      # The checks pass on the answer that they came from
+      {:ok, test_case} = Quality.create_case(flow, kept, nil)
+      answer = %{input: %{}, output: hd(tried).output, ran: MapSet.new()}
+      assert {:ok, graded, 0} = Grader.grade(test_case.checks, answer, [])
+      assert Enum.all?(graded, & &1.passed)
+    end
+
+    test "an answer that is not an object has one check, and one that fails has none", ctx do
+      tried = Proof.run(ctx.flow, code("{42, state}"), [example(%{expected: 42})])
+      assert [%{"checks" => [check]}] = Proof.cases(tried)
+      assert check == %{"kind" => "equals", "field" => "", "value" => "42"}
+
+      failed = example(%{fails: true, expected: nil})
+      assert [] == ctx.flow |> Proof.run(code(~S|raise "no"|), [failed]) |> Proof.cases()
     end
   end
 

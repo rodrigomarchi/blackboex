@@ -77,6 +77,9 @@ defmodule Blackboex.Eval.Bench.Grader do
   defp compare({:ok, %{output: output}}, %{text: text}),
     do: if(show(output) =~ text, do: nil, else: "no #{text} in #{show(output)}")
 
+  defp compare({:ok, %{output: output}}, %{without: text}),
+    do: if(show(output) =~ text, do: "#{text} in #{show(output)}")
+
   defp compare({:ok, %{output: output}}, %{output: expected}) do
     if is_map(output) and Enum.all?(expected, fn {key, value} -> same?(output[key], value) end),
       do: nil,

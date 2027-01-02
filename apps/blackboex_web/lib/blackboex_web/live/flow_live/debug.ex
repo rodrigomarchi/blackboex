@@ -65,6 +65,7 @@ defmodule BlackboexWeb.FlowLive.Debug do
     review = %{
       fix: fix,
       explanation: run && run.run_summary,
+      examples: proposal.payload["examples"] || [],
       changes: Flows.changes(saved.definition || %{}, definition),
       names: names(definition),
       steps: if(fix && fix.test, do: tested_steps(fix.test, definition), else: [])

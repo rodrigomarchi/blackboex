@@ -19,6 +19,7 @@ defmodule Blackboex.Eval.Bench do
   alias Blackboex.Flows
   alias Blackboex.PlaygroundAgent.CodePipeline, as: PlaygroundPipeline
   alias Blackboex.Projects.Project
+  alias Blackboex.Tables
 
   @type result :: %{
           job: String.t(),
@@ -69,12 +70,16 @@ defmodule Blackboex.Eval.Bench do
   end
 
   # Another request, or other checks, make it another job
-  defp version(job), do: :erlang.phash2(job, 4_294_967_296)
+  defp version(%Job{tables: []} = job), do: hash(Map.delete(job, :tables))
+  defp version(job), do: hash(job)
+
+  defp hash(job), do: :erlang.phash2(job, 4_294_967_296)
 
   @spec run_job(Job.t(), Project.t(), integer()) :: result()
   def run_job(%Job{} = job, %Project{} = project, user_id) do
     {:ok, usage} = Agent.start_link(fn -> [] end)
     subject = scratch(job.kind, project, user_id)
+    tables = Enum.map(job.tables, &table(&1, project))
 
     opts = [
       project_id: project.id,
@@ -100,6 +105,7 @@ defmodule Blackboex.Eval.Bench do
       })
     after
       delete(subject)
+      Enum.each(tables, &Tables.delete/1)
       Agent.stop(usage)
     end
   end
@@ -159,6 +165,12 @@ defmodule Blackboex.Eval.Bench do
   end
 
   defp scratch(:playground, _project, _user_id), do: nil
+
+  defp table(%{rows: rows} = attrs, project) do
+    {:ok, table} = Tables.create(project, Map.delete(attrs, :rows))
+    {:ok, _count} = Tables.insert_rows(table, rows)
+    table
+  end
 
   defp attrs(project, user_id) do
     %{

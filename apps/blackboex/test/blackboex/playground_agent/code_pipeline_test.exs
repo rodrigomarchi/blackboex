@@ -110,6 +110,52 @@ defmodule Blackboex.PlaygroundAgent.CodePipelineTest do
     end
   end
 
+  describe "code that stops when it runs" do
+    defmodule BrokenClient do
+      def stream_text(prompt, _opts) do
+        asked = text(prompt)
+        send(self(), {:asked, asked})
+
+        code =
+          if asked =~ "It stops when it runs",
+            do: ~s|IO.puts("ok")|,
+            else: "Map.fetch!(%{a: 1}, :b)"
+
+        {:ok, %{content: "```elixir\n#{code}\n```\nSummary: done", usage: %{}}}
+      end
+
+      defp text(prompt) when is_binary(prompt), do: prompt
+
+      defp text(messages),
+        do: for(message <- messages, part <- message.content, into: "", do: part.text)
+    end
+
+    defmodule StubbornClient do
+      def stream_text(_prompt, _opts),
+        do: {:ok, ["```elixir\nMap.fetch!(%{a: 1}, :b)\n```\nSummary: done"]}
+    end
+
+    test "the model sees the error and corrects it", ctx do
+      options = operation_opts(ctx, client: BrokenClient)
+      assert {:ok, result} = CodePipeline.run(:generate, "b", nil, options)
+      assert result == %{code: ~s|IO.puts("ok")|, summary: "done"}
+      assert_received {:asked, _first}
+      assert_received {:asked, _second}
+      refute_received {:asked, _third}
+    end
+
+    test "the person reads that it still stops", ctx do
+      options = operation_opts(ctx, client: StubbornClient)
+
+      assert {:ok, %{code: code, summary: summary}} =
+               CodePipeline.run(:generate, "b", nil, options)
+
+      assert code =~ "Map.fetch!"
+      assert summary =~ "done"
+      assert summary =~ "It stops when it runs: key :b not found"
+    end
+  end
+
   describe "run/4 with streaming callback" do
     test "invokes token_callback for each streamed token", ctx do
       parent = self()

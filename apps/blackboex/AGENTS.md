@@ -91,7 +91,7 @@ defdelegate create_version(api, attrs), to: Blackboex.Apis.Versions
 ### ArtifactProposals
 - `create_proposal/2`, `get_proposal/2`, `get_proposal_by_run/2`, `list_pending_proposals/1`
 - `update_proposal_payload/4` — edit the pending draft without changing the live artifact
-- `accept_proposal/3`, `reject_proposal/3` — single review/apply flow for api/flow/page/playground agent output
+- `accept_proposal/3`, `reject_proposal/3` — single review/apply flow for api/flow/page/playground agent output. Accepting a flow also saves its examples as tests (`tests`, how many)
 
 ### Samples
 - `Blackboex.Samples.Manifest` is the single source of truth for platform samples/templates.

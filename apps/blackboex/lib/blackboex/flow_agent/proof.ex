@@ -39,6 +39,7 @@ defmodule Blackboex.FlowAgent.Proof do
   @type tried :: %{
           example: example(),
           status: :right | :other | :unknown,
+          output: term(),
           came: String.t(),
           steps: String.t()
         }
@@ -232,20 +233,21 @@ defmodule Blackboex.FlowAgent.Proof do
 
     outcome = FlowExecutor.execute(id)
     steps = Fix.steps(%{FlowExecutions.get_execution(id) | definition: flow.definition})
-    {status, came} = compare(outcome, example)
+    {status, output, came} = compare(outcome, example)
     if status == :unknown, do: FlowExecutions.cancel(id, "the example has no answer for a step")
-    %{example: example, status: status, came: cut(came), steps: steps}
+    %{example: example, status: status, output: output, came: cut(came), steps: steps}
   end
 
   defp compare({:ok, %{output: output}}, example) do
-    right? = not example.fails and same?(json(output), example.expected)
-    {if(right?, do: :right, else: :other), Jason.encode!(output)}
+    output = json(output)
+    right? = not example.fails and same?(output, example.expected)
+    {if(right?, do: :right, else: :other), output, Jason.encode!(output)}
   end
 
   defp compare({:error, %{error: error}}, example),
-    do: {if(example.fails, do: :right, else: :other), "it failed: #{error}"}
+    do: {if(example.fails, do: :right, else: :other), nil, "it failed: #{error}"}
 
-  defp compare({:ok, _stopped}, _example), do: {:unknown, "it stopped"}
+  defp compare({:ok, _stopped}, _example), do: {:unknown, nil, "it stopped"}
 
   defp json(value), do: value |> Jason.encode!() |> Jason.decode!()
 
@@ -263,7 +265,7 @@ defmodule Blackboex.FlowAgent.Proof do
     do: abs(value - expected) < 0.005
 
   defp same?(value, expected) when is_binary(value) and is_binary(expected) do
-    case Regex.run(~r/\A\*(.+)\*\z/s, expected) do
+    case Regex.run(part(), expected) do
       [_all, part] -> String.contains?(String.downcase(value), String.downcase(part))
       nil -> value == expected
     end
@@ -271,10 +273,65 @@ defmodule Blackboex.FlowAgent.Proof do
 
   defp same?(value, expected), do: value == expected
 
+  defp part, do: ~r/\A\*(.+)\*\z/s
+
   defp cut(text) do
     if String.length(text) > @max_came_chars,
       do: String.slice(text, 0, @max_came_chars) <> "… (cut)",
       else: text
+  end
+
+  # ── What stays ─────────────────────────────────────────────────
+
+  @doc """
+  The examples that passed, as cases for `Blackboex.Quality`. Their values are the ones that came:
+  an example can say 3.33 for a third of 10. An example that has to fail has no answer to check.
+  """
+  @spec cases([tried()]) :: [map()]
+  def cases(tried) do
+    for %{status: :right, example: %{fails: false} = example, output: output} <- tried,
+        checks = checks(output, example.expected, []),
+        checks != [] do
+      %{
+        "name" => example.name,
+        "input" => example.input,
+        "answers" => example.outside,
+        "checks" => checks
+      }
+    end
+  end
+
+  # `"*"` says only that there is a value, and no check of quality asks that
+  defp checks(_value, "*", _path), do: []
+
+  defp checks(%{} = value, %{} = expected, path) do
+    Enum.flat_map(expected, fn {key, one} ->
+      if Map.has_key?(value, key), do: checks(value[key], one, [key | path]), else: []
+    end)
+  end
+
+  defp checks(value, value, path), do: [check("equals", value, path)]
+
+  defp checks(value, expected, path) when is_list(expected) do
+    [value, expected]
+    |> Enum.zip()
+    |> Enum.with_index()
+    |> Enum.flat_map(fn {{one, other}, index} -> checks(one, other, ["#{index}" | path]) end)
+  end
+
+  defp checks(value, expected, path) do
+    case is_binary(expected) && Regex.run(part(), expected) do
+      [_all, part] -> [check("has", part, path)]
+      _whole -> [check("equals", value, path)]
+    end
+  end
+
+  defp check(kind, value, path) do
+    %{
+      "kind" => kind,
+      "field" => path |> Enum.reverse() |> Enum.join("."),
+      "value" => if(is_binary(value), do: value, else: Jason.encode!(value))
+    }
   end
 
   # ── What the model and the person read ─────────────────────────

@@ -3,7 +3,7 @@
 The script to try, in the browser, everything that calls a model. The provider is DeepSeek.
 What came before is in [`llm-fixes.md`](llm-fixes.md).
 
-**Status: fronts 0 to 3 are closed. Front 4, the playground, is next. The way the AI builds code changed on the way:
+**Status: all the fronts are closed. The way the AI builds code changed on the way:
 see [`code-generation.md`](code-generation.md).**
 
 ## Rules
@@ -127,7 +127,7 @@ The search by meaning waits for a provider that has it.
 
 ## 9. Spending, limits and failures
 
-- [ ] 9.1 The total agrees with the panel of DeepSeek, except for the busy hours
+- [x] 9.1 The total agrees with the panel of DeepSeek, except for the busy hours
 - [x] 9.2 The limit of a flow: it stops, and the message says why
 - [x] 9.3 The limit of the project: the chat of an editor, a flow and a public chat each say the right thing
 - [x] 9.4 A wrong key, in a second integration. The owner of the real key does not touch the first one
@@ -212,6 +212,7 @@ One line for each case. Tokens are input / output.
 | 8.3 | flash | Good. New instructions: one case **Better**, one **Worse**, and nothing invented | | 6,687 / 2,106 | $0.0017 | 4 s | 69 |
 | 8.1 again | flash | Good. After problem 69: 3 calls of the flow for 3 cases, and the same quality | | 4,718 / 575 | $0.0011 | 1 s | |
 | Plan | flash | Good. A plan is an object too, so it was asked once after problem 69. It is clear for a person who does not program | | 3,278 / 360 | $0.0007 | 2 s | |
+| 9.1 | | Good. Its owner compared the panel of DeepSeek with our total, and they agree | | 1,362,272 / 897,825 | $0.6235 | | 72 |
 | 9.2 | | Good. The run stops before the call, and says the limit. The editor warns at the top, and the public chat only says that there is no answer. The screen takes no limit of less than a cent, so this one was set in the database | | | $0 | | 71 |
 | 9.3 | | Good. The editor of an API, a flow and a public chat stop, each one with its words. Of the editors, only the one of an API was tried | | | $0 | | 70, 71, 72 |
 | 9.4 | | Good. One call, and **The AI provider refused the key of the integration**. A provider on this computer gave the 401, so no key left it | | | $0 | | 73 |
@@ -301,6 +302,9 @@ it: only the automated tests saw that one so far.
 | 73 | 9.4 | The buttons of two integrations were not in line | The actions of a table started at the left | fa88e332 |
 | 74 | 9.6 | A connection that closed in the middle was asked again many times, and each one can be charged | It looked the same as a provider that is down. Now it is an answer without its end, and nobody repeats it | fa88e332 |
 | 75 | 9.6 | A published API said only **AI did not finish** after a change that failed | The failure of the AI came before the state of the API | fa88e332 |
+| 76 | | The code of a playground had its variables in Spanish, and the request was in English | We asked for the language in texts and comments, and not in names. Found in the harder requests | COMMIT |
+| 77 | | The examples that proved a flow were lost after **Accept** | Nobody saved them. Now they are in the review, and stay as tests of quality | COMMIT |
+| 78 | | Nobody ran the code of a playground before the proposal | It can reach the outside. Now it runs when it does not | COMMIT |
 
 ## Learned
 
@@ -324,6 +328,7 @@ it: only the automated tests saw that one so far.
   every front, list what it needs to know and look for what the prompt does not say.
 - **A default hides an error.** `|| 0` in the place of a field that does not exist gives a wrong number with no error.
 - **Ask for short code, and say what cannot happen.** The same report went from 130 lines to 35, and cost a third.
+- **A right answer is not all.** The hidden checks passed a code with its names in another language. Read the results too.
 - The playground cost $0.012, in 11 calls.
 - **What works in the other editors is missing in the next one.** Date, language and order were fixed before the first call.
 - **A polite text is where the model invents.** Say that it can only write what it knows, and keep a person before it goes out.

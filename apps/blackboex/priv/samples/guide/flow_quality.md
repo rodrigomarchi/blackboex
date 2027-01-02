@@ -25,6 +25,8 @@ A case has three parts:
 
 The easy way is to take one that happened: open a run in **History** and choose **Make a test**. The input and what each service answered are already there.
 
+When you accept a flow that the AI made or changed, the examples that it passed are already here as cases. When you change a rule on purpose, a case of the old rule fails: correct it, or delete it.
+
 > [!TIP]
 > When somebody complains about an answer, make a test from that run before you change the flow. It will never come back without you knowing.
 

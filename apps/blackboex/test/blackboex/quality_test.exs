@@ -295,6 +295,26 @@ defmodule Blackboex.QualityTest do
     assert Quality.list_cases(flow) == []
   end
 
+  test "keeps the examples of a change that somebody accepted, once", %{flow: flow} do
+    example = %{
+      "name" => String.duplicate("n", 300),
+      "input" => %{"n" => 1},
+      "answers" => %{},
+      "checks" => [%{"kind" => "equals", "field" => "total", "value" => "2"}]
+    }
+
+    assert Quality.keep_examples(flow, [example, %{"name" => "no checks"}], nil) == 1
+    assert [%{input: %{"n" => 1}, checks: [%{value: "2"}]}] = Quality.list_cases(flow)
+
+    # The same again is not a new test, and another answer is
+    assert Quality.keep_examples(flow, [example], nil) == 0
+    other = put_in(example, ["checks", Access.at(0), "value"], "3")
+    assert Quality.keep_examples(flow, [other], nil) == 1
+
+    many = for n <- 2..60, do: %{example | "input" => %{"n" => n}}
+    assert Quality.keep_examples(flow, many, nil) == Quality.max_cases() - 2
+  end
+
   test "keeps the files of a case", %{flow: flow} do
     file = file_fixture(%{project_id: flow.project_id})
     age_file(file, 3)

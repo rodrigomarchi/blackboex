@@ -118,13 +118,16 @@ defmodule Blackboex.Agents.Adapters.Flow do
   @impl true
   def apply_result(_run, %{kind: :explain}), do: {:ok, :no_artifact}
 
-  def apply_result(run, %{kind: :edit, definition: definition}) do
+  def apply_result(run, %{kind: :edit, definition: definition} = result) do
     case load_subject(run) do
       nil ->
         {:error, :flow_not_found}
 
       %Flow{} = flow ->
-        ArtifactProposals.propose_for_run(flow, run, %{"definition" => definition})
+        ArtifactProposals.propose_for_run(flow, run, %{
+          "definition" => definition,
+          "examples" => result[:examples] || []
+        })
     end
   end
 

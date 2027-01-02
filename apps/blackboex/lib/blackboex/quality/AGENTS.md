@@ -21,6 +21,7 @@ Tests of what a flow answers, above all of its AI. Facade: `Blackboex.Quality` (
 | `list_cases(flow)`, `get_case(flow, id)` | `[TestCase.t()]`, `TestCase.t() \| nil` | Only of that flow |
 | `change_case(case, attrs)` | `Ecto.Changeset.t()` | |
 | `create_case(flow, attrs, user_id)`, `update_case(case, attrs)`, `delete_case(case)` | `{:ok, case} \| {:error, changeset \| :too_many}`, `:ok` | Also keeps the files that the case has |
+| `keep_examples(flow, examples, user_id)` | how many | The examples that proved a change of the AI, when a person accepts it. Never the same one twice |
 | `case_from(execution, flow)` | `TestCase.t()` | Not saved: the input and what the outside answered that time |
 | `start_run(flow, version, user_id)` | `{:ok, run} \| {:error, :no_cases \| :not_found \| :running}` | One at a time for each flow |
 | `run_case(result_id)` | `:ok \| :running` | For the worker |

@@ -321,6 +321,35 @@ defmodule BlackboexWeb.FlowLive.DebugTest do
       refute view |> element("[data-verdict=works]") |> render() =~ "Nothing was called outside"
     end
 
+    test "the examples that passed are there, and stay as tests", ctx do
+      failed = ran(ctx.flow, steps(~s|raise "no"|))
+      proposal = fix_proposal_fixture(%{failed: failed, definition: steps("1"), user: ctx.user})
+
+      example = %{
+        "name" => "two units",
+        "input" => %{"units" => 2},
+        "answers" => %{"n2" => %{"price" => 12.5}},
+        "checks" => [
+          %{"kind" => "equals", "field" => "total", "value" => "4"},
+          %{"kind" => "has", "field" => "say", "value" => "thanks"}
+        ]
+      }
+
+      proposal
+      |> Ecto.Changeset.change(payload: Map.put(proposal.payload, "examples", [example]))
+      |> Blackboex.Repo.update!()
+
+      view = open(ctx)
+      click(view, "[data-testid=flow-open-review]")
+      shown = view |> element("[data-role=review-examples]") |> render()
+      for text <- ["two units", "Load answers", "12.5", "thanks"], do: assert(shown =~ text)
+
+      assert_has(view, "[data-role=review-examples] [data-role=check]")
+
+      assert render_click(view, "accept_proposal") =~ "Its example is now a test in Quality."
+      assert [%{name: "two units"}] = Blackboex.Quality.list_cases(ctx.flow)
+    end
+
     test "a change of the proposal asks for a new test", ctx do
       failed = ran(ctx.flow, steps(~s|raise "no"|))
       {:ok, _test} = FlowAgent.test_fix(failed, steps("1"))

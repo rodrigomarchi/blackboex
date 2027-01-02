@@ -24,8 +24,8 @@ defmodule Blackboex.Agents.UserPrompt do
     """
     #{history(opts[:history] || [])}#{opts[:current]}User request:
     #{request(request)}
-    Write in the language of that request everything that a person reads: your words, comments in code, and the
-    texts that the result shows. Only when you change something that has texts in another language, its new texts
+    Write in the language of that request everything that a person reads: your words, the texts that the result shows,
+    and in code the comments and the names of variables and functions. Only when you change something that has texts in another language, its new texts
     follow that one.
     """
   end

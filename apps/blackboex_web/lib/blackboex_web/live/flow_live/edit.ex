@@ -301,7 +301,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
         case ArtifactProposals.accept_proposal(scope.organization.id, proposal_id, %{
                user_id: scope.user.id
              }) do
-          {:ok, %{flow: flow}} ->
+          {:ok, %{flow: flow, tests: tests}} ->
             fixed = socket.assigns.review && socket.assigns.review.fix
 
             {:noreply,
@@ -311,7 +311,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
              |> offer_run_again(fixed)
              |> push_event("flow_chat:reload_definition", %{definition: flow.definition})
              |> AgentChat.decided(:accepted)
-             |> put_flash(:info, "Proposal applied.")}
+             |> put_flash(:info, applied(tests))}
 
           {:error, _reason} ->
             {:noreply, put_flash(socket, :error, "Could not apply proposal.")}
@@ -929,6 +929,10 @@ defmodule BlackboexWeb.FlowLive.Edit do
         {:noreply, put_flash(socket, :error, not_authorized())}
     end
   end
+
+  defp applied(0), do: "Proposal applied."
+  defp applied(1), do: "Proposal applied. Its example is now a test in Quality."
+  defp applied(tests), do: "Proposal applied. Its #{tests} examples are now tests in Quality."
 
   defp update_pending_flow_proposal(socket, definition) do
     scope = socket.assigns.current_scope

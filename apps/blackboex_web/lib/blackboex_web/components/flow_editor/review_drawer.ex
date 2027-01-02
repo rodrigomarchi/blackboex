@@ -6,6 +6,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ReviewDrawer do
   use BlackboexWeb, :html
 
   import BlackboexWeb.Components.FlowEditor.FlowChanges
+  import BlackboexWeb.Components.FlowEditor.Quality, only: [check_list: 1]
   import BlackboexWeb.Components.FlowEditor.StepList
   import BlackboexWeb.Components.Shared.DataView
   import BlackboexWeb.Components.Shared.Drawer
@@ -51,6 +52,31 @@ defmodule BlackboexWeb.Components.FlowEditor.ReviewDrawer do
         <.step_list :if={@review.steps != []} steps={@review.steps} data-role="fix-test-steps" />
       </section>
 
+      <section :if={@review.examples != []} class="space-y-3" data-role="review-examples">
+        <.section_heading icon="hero-clipboard-document-check" icon_class="size-4 text-accent-emerald">
+          Examples that passed
+          <:description>When you accept, they stay as tests of this flow, in Quality.</:description>
+        </.section_heading>
+        <.disclosure
+          :for={{example, index} <- Enum.with_index(@review.examples)}
+          id={"review-example-#{index}"}
+          title={example["name"]}
+        >
+          <p class="text-muted-caption">It receives</p>
+          <.data_view data={example["input"]} />
+          <div
+            :for={{key, answer} <- Enum.sort(example["answers"] || %{})}
+            class="space-y-3"
+            data-role="example-outside"
+          >
+            <p class="text-muted-caption">{@review.names[key] || key} answers</p>
+            <.data_view data={answer} />
+          </div>
+          <p class="text-muted-caption">What it must answer</p>
+          <.check_list checks={Enum.map(example["checks"], &check/1)} names={@review.names} />
+        </.disclosure>
+      </section>
+
       <section class="space-y-3">
         <.section_heading
           icon="hero-arrows-right-left"
@@ -64,6 +90,9 @@ defmodule BlackboexWeb.Components.FlowEditor.ReviewDrawer do
     </.drawer>
     """
   end
+
+  defp check(%{"kind" => kind, "field" => field, "value" => value}),
+    do: %{kind: kind, field: field, value: value, passed: true, reason: nil}
 
   attr :verdict, :any, required: true
   attr :test, :map, required: true

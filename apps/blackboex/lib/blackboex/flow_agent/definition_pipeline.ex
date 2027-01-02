@@ -27,12 +27,16 @@ defmodule Blackboex.FlowAgent.DefinitionPipeline do
 
   @type run_type :: :generate | :edit
 
-  @typedoc "`partial`: some examples still do not give what the request seems to ask."
+  @typedoc """
+  `examples` are the ones that passed, as cases for `Blackboex.Quality`. `partial`: some examples still
+  do not give what the request seems to ask.
+  """
   @type result ::
           %{
             required(:kind) => :edit,
             required(:definition) => map(),
             required(:summary) => String.t(),
+            optional(:examples) => [map()],
             optional(:partial) => true
           }
           | %{kind: :explain, answer: String.t()}
@@ -102,7 +106,7 @@ defmodule Blackboex.FlowAgent.DefinitionPipeline do
 
   defp try_out(result, examples, ctx) do
     tried = Proof.run(ctx.opts[:flow], result.definition, examples)
-    {result, Enum.reject(tried, &(&1.status == :right))}
+    {Map.put(result, :examples, Proof.cases(tried)), Enum.reject(tried, &(&1.status == :right))}
   end
 
   # An example that stopped says nothing about the flow

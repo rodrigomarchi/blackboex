@@ -200,6 +200,7 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
       assert result.summary =~ "1 example"
       assert result.summary =~ "- No taxes"
       refute result[:partial]
+      assert [%{"name" => "two", "input" => %{"n" => 2}, "checks" => [_total]}] = result.examples
 
       # Who writes the examples never sees how the flow works
       assert_received {:asked, _build}
@@ -249,6 +250,7 @@ defmodule Blackboex.FlowAgent.DefinitionPipelineTest do
       assert {:ok, result} = build(ctx)
       assert result.definition == doubles(@wrong)
       assert result.partial
+      assert result.examples == []
       assert result.summary =~ "two"
       assert result.summary =~ ~s({"total":6})
     end

@@ -4,8 +4,8 @@ defmodule Blackboex.PlaygroundAgent.CodePipeline do
 
   Streams tokens through the given callback and returns the whole new code and a summary, or only the
   answer to a question (`kind: :explain`).
-  The code is checked as the Executor does before it runs, and nothing runs here: a script can
-  call the outside.
+  The code is checked as the Executor does before it runs. Then it runs, when it reaches nothing outside
+  (`Executor.rehearse/1`), and the model corrects code that stops with an error.
   """
 
   alias Blackboex.Agents.SingleCall
@@ -47,8 +47,20 @@ defmodule Blackboex.PlaygroundAgent.CodePipeline do
 
   defp accept(code, summary) do
     case Executor.check(code) do
-      :ok -> {:ok, %{code: code, summary: summary || "The code is ready."}}
+      :ok -> rehearse(%{code: code, summary: summary || "The code is ready."})
       {:error, problem} -> {:error, "The playground does not accept this code: #{problem}"}
+    end
+  end
+
+  # A person can still want code that stops, so it is a proposal that says so
+  defp rehearse(result) do
+    case Executor.rehearse(result.code) do
+      {:error, problem} ->
+        problem = "It stops when it runs: #{problem}"
+        {:error, problem, %{result | summary: "#{result.summary}\n\n#{problem}"}}
+
+      _ran_or_outside ->
+        {:ok, result}
     end
   end
 end

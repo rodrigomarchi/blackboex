@@ -6,7 +6,8 @@ defmodule Blackboex.ArtifactProposals.ArtifactProposal do
   The payload is typed by `subject_type`:
 
     * `:api` -> `%{"files" => [...], "api_attrs" => %{}}`
-    * `:flow` -> `%{"definition" => %{...}}`
+    * `:flow` -> `%{"definition" => %{...}, "examples" => [...]}`, which stay as cases of
+      `Blackboex.Quality` when a person accepts
     * `:page` -> `%{"content" => markdown}`
     * `:playground` -> `%{"code" => code, "code_before" => previous_code}`
   """
@@ -26,6 +27,7 @@ defmodule Blackboex.ArtifactProposals.ArtifactProposal do
     "code" => :code,
     "content" => :content,
     "definition" => :definition,
+    "examples" => :examples,
     "files" => :files
   }
 

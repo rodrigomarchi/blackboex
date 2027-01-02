@@ -88,6 +88,26 @@ defmodule Blackboex.Playgrounds.ExecutorTest do
     end
   end
 
+  describe "rehearse/1" do
+    test "runs the code that reaches nothing outside, and says how it stopped" do
+      assert Executor.rehearse("IO.puts(1 + 1)") == :ok
+      assert {:error, error} = Executor.rehearse("x = %{a: 1}\nMap.fetch!(x, :b)")
+      assert error =~ "key :b not found"
+      assert error =~ "line 2"
+    end
+
+    test "never runs the code that reaches something" do
+      for code <- [
+            ~s|Blackboex.Playgrounds.Http.get("https://example.com")|,
+            ~s|alias Blackboex.Playgrounds.Api\nApi.call_flow("x", %{})|,
+            ~s|table_insert("Orders", %{"a" => 1})|,
+            ~s|"Orders" \|> table_find(%{})|,
+            ~s|Map.fetch!(env, "KEY")|
+          ],
+          do: assert(Executor.rehearse(code) == :outside)
+    end
+  end
+
   describe "execute/1 security — blocked modules" do
     test "blocks System module via AST validator" do
       assert {:error, msg} = Executor.execute("System.cmd(\"ls\", [])")

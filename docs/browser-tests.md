@@ -150,16 +150,16 @@ and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md
 | 75 | 7.3 | Write in a step, then Activate: the version before was the active one | The page knew about the change only after the canvas said it, and the click came first | 170eb612 |
 | 76 | 7.3 | An active flow was saved with code that cannot run, and broke for everybody | Only Activate checked it | 170eb612 |
 | 77 | 7.3 | The list of For Each and the values of a Sub-Flow did not say what to write, nor which ones are needed | The panel had only the names of the fields | 170eb612 |
-| 78 | 8.1 | A dialog opened without the focus: what was typed was lost, and Tab went to the page behind | The dialogs did not take the focus nor keep it | COMMIT |
-| 79 | 8.1 | Nothing said which flows, APIs and playgrounds read an env var, not even before deleting it | The screen only knew the names | COMMIT |
-| 80 | 8.1 | The browser could keep the value of an env var and suggest it later | The field did not turn it off | COMMIT |
-| 81 | 8.1 | Removing an owner of the organization from a project said that they lose the access, and the screen did not say how to bring a person | The text did not look at the role in the organization | COMMIT |
-| 82 | 8.2 | A copy of a flow did not say that the other project needs the env vars read in code | It looked for `{{env.NAME}}`, and not for `env["NAME"]` | COMMIT |
-| 83 | 8.3 | A long error made the overview wider than the screen | The column of a grid grows with its content | COMMIT |
-| 84 | 8.3 | One failure appeared twice in the overview: the flow, and the flow that called it | The list had every run that failed | COMMIT |
-| 85 | 8.3 | The times of Usage were of hours for a flow with an approval | They counted the time waiting for a person or an event | COMMIT |
-| 86 | 8.4 | The link and the image of a page, leaving without saving, and the answer of the agent over changes used dialogs of the browser, which stop the whole page. An address such as `example.com` became a broken link | `window.prompt` and `window.confirm`, and nobody read the address | COMMIT |
-| 87 | 8.4 | The bar that formats a text went away when the page was saved, and did not come back with another text selected | The server draws again the part of the page where the bar was. The test in the browser was too fast to see it | COMMIT |
+| 78 | 8.1 | A dialog opened without the focus: what was typed was lost, and Tab went to the page behind | The dialogs did not take the focus nor keep it | 0c258247 |
+| 79 | 8.1 | Nothing said which flows, APIs and playgrounds read an env var, not even before deleting it | The screen only knew the names | 0c258247 |
+| 80 | 8.1 | The browser could keep the value of an env var and suggest it later | The field did not turn it off | 0c258247 |
+| 81 | 8.1 | Removing an owner of the organization from a project said that they lose the access, and the screen did not say how to bring a person | The text did not look at the role in the organization | 0c258247 |
+| 82 | 8.2 | A copy of a flow did not say that the other project needs the env vars read in code | It looked for `{{env.NAME}}`, and not for `env["NAME"]` | 0c258247 |
+| 83 | 8.3 | A long error made the overview wider than the screen | The column of a grid grows with its content | 0c258247 |
+| 84 | 8.3 | One failure appeared twice in the overview: the flow, and the flow that called it | The list had every run that failed | 0c258247 |
+| 85 | 8.3 | The times of Usage were of hours for a flow with an approval | They counted the time waiting for a person or an event | 0c258247 |
+| 86 | 8.4 | The link and the image of a page, leaving without saving, and the answer of the agent over changes used dialogs of the browser, which stop the whole page. An address such as `example.com` became a broken link | `window.prompt` and `window.confirm`, and nobody read the address | 0c258247 |
+| 87 | 8.4 | The bar that formats a text went away when the page was saved, and did not come back with another text selected | The server draws again the part of the page where the bar was. The test in the browser was too fast to see it | 0c258247 |
 
 ## Learned
 

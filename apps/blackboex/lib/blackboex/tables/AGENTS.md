@@ -16,7 +16,7 @@ Data of a project that people, flows, agents and APIs share. Facade: `Blackboex.
 
 Types: `text`, `long_text`, `number`, `boolean`, `date`, `datetime` (always UTC), `choice`, `file`, `json`.
 A `file` keeps the reference of a file of the project (`Blackboex.Files`). `Rows` refuses one of
-another project, and records who has each file. A CSV has only its name.
+another project, and records who has each file. A row whose file was deleted keeps the reference, and still changes. A CSV has only its name.
 
 ## Public API
 
@@ -36,7 +36,10 @@ another project, and records who has each file. A CSV has only its name.
 | `cast_value(column, value)` | `{:ok, value} \| {:error, message}` | What a column of this type keeps |
 | `row_map(row)` | `map` | The row with `id`, `inserted_at` and `updated_at`, as flows, agents and APIs see it |
 | `written(value)` | `term` | The same row without those three, to show it to a person. Another value stays as it is |
-| `export_csv(table, acc, fun)`, `import_csv(table, content)` | `acc`, `{:ok, count} \| {:error, message}` | An export never has the whole table in memory |
+| `column_name(text)` | `String.t()` | From "Size (cm)" to `size_cm` |
+| `export_query(table, opts)` | `{:ok, query} \| {:error, errors}` | The rows to export, with the options of `list_rows/2` without a limit |
+| `export_csv(table, query, acc, fun)` | `acc` | An export never has all the rows in memory |
+| `import_csv(table, content)` | `{:ok, count} \| {:error, message}` | Accepts the names as people see them. The error says the line of the spreadsheet |
 | `operators()` | `[String.t()]` | Of a filter |
 
 `errors` is `%{"column" => "message"}`, or `"base"` for the whole request. The messages are for

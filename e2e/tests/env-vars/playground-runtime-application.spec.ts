@@ -21,18 +21,21 @@ test.describe('@feature:env-vars Project Env Vars', () => {
 
     const editor = new PlaygroundEditorPage(page);
     await editor.createBlankPlayground(workspace);
-    await editor.replaceCode('IO.puts(env["E2E_GREETING"] || "missing-env")');
+    await editor.replaceCode('IO.puts(env["E2E_GREETING"] || "missing-env")\nIO.puts(String.upcase(env["E2E_GREETING"] || "missing-env"))');
     const playgroundSlug = editor.currentPlaygroundSlug();
     await editor.runCode();
-    await expect(editor.outputPanel).toContainText('hello-from-env');
+    await expect(editor.outputPanel).toContainText('HELLO-FROM-ENV');
+    // The value itself is never shown
+    await expect(editor.outputPanel).toContainText('{{env.E2E_GREETING}}');
+    await expect(editor.outputPanel).not.toContainText('hello-from-env');
 
     await envVars.open(workspace);
     await envVars.update('E2E_GREETING', 'updated-from-env');
 
     await editor.openPlayground(workspace, playgroundSlug);
     await editor.runCode();
-    await expect(editor.outputPanel).toContainText('updated-from-env');
-    await expect(editor.outputPanel).not.toContainText('hello-from-env');
+    await expect(editor.outputPanel).toContainText('UPDATED-FROM-ENV');
+    await expect(editor.outputPanel).not.toContainText('HELLO-FROM-ENV');
 
     await envVars.open(workspace);
     await envVars.delete('E2E_GREETING');
@@ -40,6 +43,6 @@ test.describe('@feature:env-vars Project Env Vars', () => {
     await editor.openPlayground(workspace, playgroundSlug);
     await editor.runCode();
     await expect(editor.outputPanel).toContainText('missing-env');
-    await expect(editor.outputPanel).not.toContainText('updated-from-env');
+    await expect(editor.outputPanel).not.toContainText('UPDATED-FROM-ENV');
   });
 });

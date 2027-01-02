@@ -3,6 +3,7 @@ A step sees two things: `input`, which is what the step before returned, and `st
 | Name | What it is | How long it lives |
 |---|---|---|
 | `input` | The result of the step before. In the first step, what started the flow | Until the next step |
+| `state.start` | What started the flow, such as the answers of a form | The whole run |
 | `state` | The variables of the flow | The whole run |
 | `env` | The [env vars]({{page:env_vars}}) of the project | Always, only to read |
 
@@ -15,6 +16,7 @@ Hello {{input.customer.name}}, your order {{state.order_id}} is ready.
 ```
 
 - `{{input.items.0.name}}` is the name of the first item of a list.
+- `{{state.start.quantity}}` is a value that started the flow. Use it when other steps ran before this one.
 - `{{input}}` is all of it, as JSON.
 - `{{env.API_TOKEN}}` is an env var.
 - `{{result.body.id}}` is what a call answered, only in the call that undoes it.
@@ -48,7 +50,7 @@ In [Quote an Order]({{flow:order_quote}}), three steps look at the stock, the de
 
 ## Variables
 
-Declare them in **Variables** of the Start step, with a type and what each one starts with. Some steps also write there by themselves: the AI in `ai`, a table in `table`, a decision in `approval`. You change these names in the settings of the step.
+Declare them in **Variables** of the Start step, with a type and what each one starts with. Some steps also write there by themselves: Start in `start`, the AI in `ai`, a table in `table`, a decision in `approval`. You change these names in the settings of the step.
 
 > [!NOTE]
 > Branches run at the same time, and each one has its own copy of `state`. What one branch writes, the other does not see. Where they join, the step sees what all of them wrote. When two of them wrote the same variable, only one value stays, so use different names.

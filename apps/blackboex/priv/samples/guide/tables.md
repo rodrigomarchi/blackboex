@@ -24,7 +24,7 @@ A column can be required, and can refuse repeated values. You can change the col
 
 ## Work with rows
 
-Search in every column, filter with **Add condition**, and edit a row with a click. **Import** reads a CSV file, all or nothing, and **Export** writes one. A CSV has only the names of the files, so a table with a file that is required cannot be filled by **Import**.
+Search in every column, filter with **Add condition**, and edit a row with a click. **Import** reads a CSV file, all or nothing, and the names of its columns can be the ones that you see. **Export** writes the rows that the screen shows, with the search, the conditions and the order. A CSV has only the names of the files, so a table with a file that is required cannot be filled by **Import**.
 
 ## Who uses it
 

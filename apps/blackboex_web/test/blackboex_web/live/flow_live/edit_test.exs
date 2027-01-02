@@ -24,6 +24,30 @@ defmodule BlackboexWeb.FlowLive.EditTest do
   describe "authenticated" do
     setup :register_and_log_in_user
 
+    test "shows one panel at a time", %{conn: conn, user: user} do
+      {user, org} = {user, org_fixture(%{user: user})}
+      flow = flow_fixture(%{user: user, org: org})
+      project = Blackboex.Projects.get_default_project(org.id)
+      path = "/orgs/#{org.slug}/projects/#{project.slug}/flows/#{flow.id}/edit"
+      {:ok, view, _html} = live(conn, path)
+
+      for open <- [
+            &render_hook(&1, "node_selected", %{"id" => "1", "type" => "start", "data" => %{}}),
+            &render_click(&1, "open_run_drawer", %{}),
+            &render_click(&1, "open_automation_drawer", %{}),
+            &render_hook(&1, "node_selected", %{"id" => "1", "type" => "start", "data" => %{}}),
+            &render_click(&1, "open_executions_drawer", %{})
+          ] do
+        open.(view)
+
+        assert view
+               |> render()
+               |> LazyHTML.from_fragment()
+               |> LazyHTML.query("aside.border-l")
+               |> Enum.count() == 1
+      end
+    end
+
     test "mounts with flow data", %{conn: conn, user: user} do
       [org | _] = Blackboex.Organizations.list_user_organizations(user)
 

@@ -97,6 +97,8 @@ defmodule Blackboex.FlowAgent.Prompts do
     is in state["approval"]: status, note, decided_by. To wait for another system, use
     webhook_wait.
 
+  - What started the flow is in state["start"] in every node: {{state.start.X}}. Never add a node only
+    to keep it.
   - A flow that a webhook started has its request in the state: state["request"]["headers"] (names in
     lowercase, as "x-github-event") and state["request"]["query"]. The platform already checks the
     secret and the signature: never add steps for that.

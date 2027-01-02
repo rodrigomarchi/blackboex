@@ -236,6 +236,49 @@ describe("DrawflowEditor hook", () => {
     hook.destroyed();
   });
 
+  it("forgets the step when its panel closes, so a click opens it again", () => {
+    const hook = mountHook(DrawflowEditor, {
+      html: '<div id="node-2" class="drawflow-node"></div>',
+    });
+    simulateEvent(hook, "select_node", { id: "n2" });
+    vi.advanceTimersByTime(100);
+
+    simulateEvent(hook, "unselect_node", {});
+
+    expect(drawflowMock.instances[0].node_selected).toBeNull();
+    expect(hook.el.querySelector(".selected")).toBeNull();
+    hook.destroyed();
+  });
+
+  it("opens the panel of a step that a person adds, but not on a phone", () => {
+    const item = document.createElement("div");
+    item.setAttribute("data-palette-node", "");
+    Object.assign(item.dataset, { nodeType: "delay", nodeOutputs: "1" });
+    document.body.append(item);
+    const hook = mountHook(DrawflowEditor);
+    const editor = drawflowMock.instances[0];
+    editor.container = hook.el;
+    editor.addNode = vi.fn(() => {
+      const node = document.createElement("div");
+      node.id = "node-7";
+      hook.el.append(node);
+      return 7;
+    });
+    const selected = vi.fn();
+    editor.on("nodeSelected", selected);
+
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    item.click();
+    expect(editor.addNode).toHaveBeenCalled();
+    expect(selected).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+
+    item.click();
+    expect(selected).toHaveBeenCalledWith("7");
+    hook.destroyed();
+    item.remove();
+  });
+
   it("saves the flow, not the execution that the canvas shows", () => {
     const hook = mountHook(DrawflowEditor);
     const editor = drawflowMock.instances[0];

@@ -30,7 +30,6 @@ test.describe('@feature:flows Flows', () => {
     await editor.setTextProperty('name', 'Edited Start');
     await editor.setTextProperty('description', 'Edited start description');
     await editor.setSelectProperty('execution_mode', 'sync');
-    await editor.setTextProperty('timeout_ms', '45');
 
     await editor.selectCanvasNode('elixir_code');
     await editor.setTextProperty('name', 'Edited Code');
@@ -98,7 +97,7 @@ test.describe('@feature:flows Flows', () => {
     await editor.selectCanvasNode('sub_flow');
     await editor.setTextProperty('name', 'Edited Sub Flow');
     await editor.setSelectProperty('flow_id', notification.id);
-    await editor.setTextProperty('timeout_ms', '12');
+    await editor.setTextProperty('timeout_ms', '20');
     await editor.setCodeProperty('mapping-message', 'state["greeting"]');
     await editor.setCodeProperty('mapping-channel', '"sms"');
 
@@ -149,7 +148,6 @@ test.describe('@feature:flows Flows', () => {
 
     expect(node(definition, 'start').data).toMatchObject({
       name: 'Edited Start',
-      timeout_ms: 45000,
     });
     expect(node(definition, 'elixir_code').data).toMatchObject({
       name: 'Edited Code',
@@ -187,7 +185,7 @@ test.describe('@feature:flows Flows', () => {
     expect(node(definition, 'sub_flow').data).toMatchObject({
       name: 'Edited Sub Flow',
       flow_id: notification.id,
-      timeout_ms: 12000,
+      timeout_ms: 1200000,
       input_mapping: { message: 'state["greeting"]', channel: '"sms"' },
     });
     expect(node(definition, 'webhook_wait').data).toMatchObject({

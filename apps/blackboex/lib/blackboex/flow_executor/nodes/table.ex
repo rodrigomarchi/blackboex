@@ -70,7 +70,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Table do
     do: insert(table, values, context)
 
   defp operate(_change, _table, [], _values, _context, _options),
-    do: {:error, "say which rows to change, with at least one filter"}
+    do: {:error, "say which rows to change, with at least one condition"}
 
   defp operate("update", table, filters, values, context, options) do
     change(table, filters, fn
@@ -141,7 +141,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Table do
       end)
 
     if blank,
-      do: {:error, "the filter of #{blank["column"]} has no value"},
+      do: {:error, "the condition of #{blank["column"]} has no value"},
       else: {:ok, filters}
   end
 

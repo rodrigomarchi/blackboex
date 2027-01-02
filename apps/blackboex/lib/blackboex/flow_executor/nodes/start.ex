@@ -7,6 +7,8 @@ defmodule Blackboex.FlowExecutor.Nodes.Start do
     - `payload_schema` — validates incoming payload against schema
     - `state_schema` — initializes state variables from schema initial values
 
+  What started the flow is in `state["start"]` too: any step can use it, and not only the first one.
+
   A flow that a webhook started has its headers and query in `state["request"]`. One that waits for
   another system has the address to give to it in `state["resume_url"]`, before the name of the event.
   """
@@ -26,7 +28,10 @@ defmodule Blackboex.FlowExecutor.Nodes.Start do
 
     with :ok <- validate_payload(payload, payload_schema),
          :ok <- check_files(payload, payload_schema, context) do
-      {:ok, %{output: payload, state: state_schema |> build_state() |> put_origin(context)}}
+      state =
+        state_schema |> build_state() |> Map.put_new("start", payload) |> put_origin(context)
+
+      {:ok, %{output: payload, state: state}}
     end
   end
 

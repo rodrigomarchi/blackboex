@@ -92,23 +92,22 @@ function addNode(editor, { type, inputs, outputs }, { x, y }, htmlBuilder) {
  * @param {{addNode: Function, precanvas: Element, zoom: number}} editor - Drawflow editor instance.
  * @param {DragEvent} event - Drop event carrying node metadata.
  * @param {(type: string, outputs: number, data: object) => string} htmlBuilder - Node HTML renderer.
- * @returns {boolean} True when a node was added to the editor.
+ * @returns {number | null} Id of the new node, or null when what was dropped is not a step.
  */
 export function createNodeFromDrop(editor, event, htmlBuilder) {
   event.preventDefault();
   const type = event.dataTransfer.getData("node-type");
-  if (!type) return false;
+  if (!type) return null;
 
   const inputs = event.dataTransfer.getData("node-inputs");
   const outputs = event.dataTransfer.getData("node-outputs");
   const point = { x: event.clientX, y: event.clientY };
-  addNode(
+  return addNode(
     editor,
     { type, inputs, outputs },
     canvasPosition(editor, point),
     htmlBuilder,
   );
-  return true;
 }
 
 const freeOutput = (node) =>

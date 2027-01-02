@@ -120,6 +120,7 @@ Hooks in this project are split by responsibility:
 - `"load_execution_view"` — replaces the canvas with an execution overlay showing status pills and JSON output per node; payload `%{definition: BlackboexFlowMap, nodes: [%{id, status, duration_ms}]}`
 - `"export_step_test"` — serializes the canvas, saved or not, and pushes `"test_step"` back; payload `%{}`
 - `"select_node"` — selects a node and brings it to the middle; payload `%{id: string}`
+- `"unselect_node"` — its panel closed, so a click on the same node opens it again, and the canvas goes back to where it was before the panel (`visibleStep`); payload `%{}`
 - `"highlight_changes"` — marks the steps that a proposal adds or changes, and shows the first one. An empty list removes the marks; payload `%{nodes: [%{id, change}]}`
 - `"flow_chat:reload_definition"` — replaces the flow on the canvas and ends an execution view; payload `%{definition: BlackboexFlowMap}`
 - `"clear_execution_view"` — restores the canvas to the pre-execution state; payload `%{}`
@@ -127,6 +128,8 @@ Hooks in this project are split by responsibility:
 - `"editor_opened"` — the page is new for the server, also after a lost connection. Answers `"canvas_changed"` when there is something to save; payload `%{}`
 
 **Selection:** the field that a person writes in loses the focus before the canvas says which step is selected. Without it, the text would go to the other step.
+
+**New step:** it is selected at once, so its panel opens, but not on a phone, where the panel covers the steps. The server keeps one panel open at a time.
 
 **View:** `openView` shows the whole flow, never smaller than 60%. The canvas shrinks around its middle, so move it only with the functions of `lib/flow/drawflow_layout.js`.
 

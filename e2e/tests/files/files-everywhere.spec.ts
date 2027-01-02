@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test, expect, Page } from '@playwright/test';
 import {
@@ -163,8 +162,8 @@ test.describe('@feature:files Files', () => {
         },
       );
       await shot(page, 'files-run-result');
-      const sent = readFileSync(invoice).toString('base64').slice(0, 200);
-      expect(JSON.stringify(server.requests.at(-1)?.body)).toContain(sent);
+      // A PDF with text goes as its text, which any model can read
+      expect(JSON.stringify(server.requests.at(-1)?.body)).toContain('GP-2041');
     });
 
     await test.step('an HTTP step sends a form with a file', async () => {

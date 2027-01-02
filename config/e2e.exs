@@ -47,4 +47,7 @@ config :blackboex, Blackboex.Playgrounds.Http, base_url: "http://localhost:4003"
 
 config :blackboex, :public_url, "http://localhost:4003"
 
+# The flows of the tests call this same server by its number
+config :blackboex, :private_hosts, ["127.0.0.1"]
+
 config :blackboex_web, dev_routes: true

@@ -61,7 +61,7 @@ defmodule Blackboex.FlowExecutor.Nodes.TableTest do
   test "a filter without a value is an error, never every row", %{table: table} = ctx do
     row_fixture(table, %{"name" => "Ana"})
     data = %{"operation" => "delete", "filters" => matching("email", "{{input.email}}")}
-    assert {:error, %{error: "the filter of email has no value"}} = run(ctx, data)
+    assert {:error, %{error: "the condition of email has no value"}} = run(ctx, data)
     assert names(table) == ["Ana"]
   end
 

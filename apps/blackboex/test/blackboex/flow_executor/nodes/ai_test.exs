@@ -339,7 +339,7 @@ defmodule Blackboex.FlowExecutor.Nodes.AiTest do
         end,
         fn messages, _options ->
           [without_filter, wrong] = Enum.take(messages, -2)
-          assert hd(without_filter.content).text =~ "at least one filter"
+          assert hd(without_filter.content).text =~ "at least one condition"
           assert hd(wrong.content).text =~ "filters must be a list"
           {:ok, %{content: "Done", usage: %{}}}
         end

@@ -171,7 +171,7 @@ test.describe('@feature:knowledge Knowledge', () => {
       const share = page.locator('[data-role="share"] [data-role="url"]');
       await page.goto(await share.innerText());
       await expect(page.locator('.phx-connected').first()).toBeAttached();
-      await page.getByText('What does the warranty not cover?').click();
+      await page.getByText('Can I return a bulb?').click();
       const sources = page.locator('[data-role="sources"]');
       await expect(sources).toContainText('warranty.pdf', { timeout: 30_000 });
       await expect(page.locator('[data-role="reply"]')).not.toContainText(

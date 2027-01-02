@@ -98,7 +98,9 @@ describe("drawflow interactions", () => {
       dataTransfer: { getData: (key) => values[key] },
     };
 
-    expect(createNodeFromDrop(editor, event, (type) => type)).toBe(true);
+    expect(createNodeFromDrop(editor, event, (type) => type)).toBe(
+      editor.addNode.mock.results[0].value,
+    );
 
     expect(editor.addNode).toHaveBeenCalledWith(
       "http_request",
@@ -119,7 +121,7 @@ describe("drawflow interactions", () => {
       dataTransfer: { getData: () => "" },
     };
 
-    expect(createNodeFromDrop(editor, event, (type) => type)).toBe(false);
+    expect(createNodeFromDrop(editor, event, (type) => type)).toBeNull();
     expect(editor.addNode).not.toHaveBeenCalled();
   });
 

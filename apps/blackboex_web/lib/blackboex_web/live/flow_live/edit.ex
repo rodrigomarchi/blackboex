@@ -169,12 +169,12 @@ defmodule BlackboexWeb.FlowLive.Edit do
           {:noreply,
            socket
            |> Debug.close()
+           |> close_panels()
            |> assign(
              selected_execution: execution,
              shown_execution: FlowExecutions.hide_secrets(execution),
              execution_definition: definition,
              execution_version: Flows.version_number(socket.assigns.flow, definition),
-             selected_node: nil,
              expanded_exec_node: nil,
              show_executions_drawer: true
            )
@@ -191,12 +191,9 @@ defmodule BlackboexWeb.FlowLive.Edit do
      socket
      |> leave_execution()
      |> Debug.close()
+     |> close_panels()
      |> load_history(filter, read_page(params["page"]))
-     |> assign(
-       show_executions_drawer: true,
-       show_automation_drawer: false,
-       show_run_drawer: false
-     )}
+     |> assign(show_executions_drawer: true)}
   end
 
   def handle_params(_params, _uri, socket),
@@ -211,6 +208,27 @@ defmodule BlackboexWeb.FlowLive.Edit do
       definition: ExecutionGraphMerger.merge(socket.assigns.execution_definition, nodes, data),
       nodes: nodes
     })
+  end
+
+  # One panel at a time: two of them cover the canvas
+  defp close_panels(socket) do
+    socket
+    |> leave_step()
+    |> assign(
+      show_run_drawer: false,
+      show_automation_drawer: false,
+      webhook_secret: nil,
+      show_executions_drawer: false
+    )
+  end
+
+  # The canvas forgets the step too. If not, a click in the same step does not open it again
+  defp leave_step(%{assigns: %{selected_node: nil}} = socket), do: socket
+
+  defp leave_step(socket) do
+    socket
+    |> assign(selected_node: nil, drawer_expanded: false)
+    |> push_event("unselect_node", %{})
   end
 
   # The address too: a page that loads again does not open the execution
@@ -507,7 +525,10 @@ defmodule BlackboexWeb.FlowLive.Edit do
          variables: EditHelpers.state_variables(definition)
        },
        sub_flow_schema: sub_flow_schema,
-       properties_tab: "settings"
+       properties_tab: "settings",
+       show_run_drawer: false,
+       show_automation_drawer: false,
+       webhook_secret: nil
      )
      |> load_choices(type)
      |> Debug.follow_step()}
@@ -545,7 +566,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   @impl true
   def handle_event("close_drawer", _params, socket) do
-    {:noreply, assign(socket, selected_node: nil, drawer_expanded: false)}
+    {:noreply, leave_step(socket)}
   end
 
   @impl true
@@ -774,12 +795,12 @@ defmodule BlackboexWeb.FlowLive.Edit do
     {:noreply,
      socket
      |> back_to_flow()
+     |> close_panels()
      |> FileUploads.clear_fields(socket.assigns.run_fields)
      |> FileUploads.allow_fields(fields, socket.assigns.flow.project_id)
      |> assign(
        run_fields: fields,
        show_run_drawer: true,
-       show_executions_drawer: false,
        run_error: nil,
        run_input: run_input
      )}
@@ -889,10 +910,9 @@ defmodule BlackboexWeb.FlowLive.Edit do
     {:noreply,
      socket
      |> back_to_flow()
+     |> close_panels()
      |> assign(
        show_automation_drawer: true,
-       webhook_secret: nil,
-       show_executions_drawer: false,
        schedules: FlowSchedules.list_for_flow(socket.assigns.flow.id),
        interfaces: interfaces(socket.assigns.flow)
      )}

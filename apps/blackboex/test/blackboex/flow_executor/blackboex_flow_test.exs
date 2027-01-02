@@ -953,11 +953,11 @@ defmodule Blackboex.FlowExecutor.BlackboexFlowTest do
     test "rejects what cannot run" do
       for {data, problem} <- [
             {%{"operation" => "truncate"}, "operation"},
-            {%{"operation" => "update"}, "at least one filter"},
-            {%{"operation" => "delete", "filters" => []}, "at least one filter"},
-            {%{"filters" => [%{"operator" => "eq"}]}, "each filter"},
-            {%{"filters" => [%{"column" => "a", "operator" => "like"}]}, "each filter"},
-            {%{"filters" => "all"}, "each filter"},
+            {%{"operation" => "update"}, "at least one condition"},
+            {%{"operation" => "delete", "filters" => []}, "at least one condition"},
+            {%{"filters" => [%{"operator" => "eq"}]}, "each condition"},
+            {%{"filters" => [%{"column" => "a", "operator" => "like"}]}, "each condition"},
+            {%{"filters" => "all"}, "each condition"},
             {%{"values" => []}, "values"},
             {%{"state_key" => "my key"}, "state_key"}
           ] do

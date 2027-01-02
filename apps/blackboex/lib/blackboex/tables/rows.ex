@@ -41,15 +41,21 @@ defmodule Blackboex.Tables.Rows do
   """
   @spec list(DataTable.t(), options()) :: {:ok, [Row.t()]} | {:error, errors()}
   def list(table, opts \\ []) do
-    with {:ok, query} <- query(table, opts),
-         {:ok, sort} <- check_sort(table, opts[:sort] || {:desc, "inserted_at"}) do
+    with {:ok, query} <- select(table, opts) do
       {:ok,
        query
-       |> TableQueries.sort(sort)
        |> limit(^min(opts[:limit] || 100, @max_limit))
        |> offset(^(opts[:offset] || 0))
        |> Repo.all()}
     end
+  end
+
+  @doc "The query of `list/2`, without a limit."
+  @spec select(DataTable.t(), options()) :: {:ok, Ecto.Query.t()} | {:error, errors()}
+  def select(table, opts) do
+    with {:ok, query} <- query(table, opts),
+         {:ok, sort} <- check_sort(table, opts[:sort] || {:desc, "inserted_at"}),
+         do: {:ok, TableQueries.sort(query, sort)}
   end
 
   @spec count(DataTable.t(), options()) :: {:ok, non_neg_integer()} | {:error, errors()}
@@ -157,7 +163,7 @@ defmodule Blackboex.Tables.Rows do
   defp save(table, row, data) do
     with {:ok, data} <- cast(table, data),
          data = Files.resolve(table.project_id, data),
-         :ok <- check_files(table, data),
+         :ok <- check_files(table, row, data),
          :ok <- check_unique(table, row, data),
          {:ok, row} <- row |> Ecto.Changeset.change(data: data) |> Repo.insert_or_update() do
       if with_files?(table), do: Files.use_in_row(table.project_id, row)
@@ -169,10 +175,12 @@ defmodule Blackboex.Tables.Rows do
   @spec with_files?(DataTable.t()) :: boolean()
   def with_files?(table), do: Enum.any?(table.columns, &(&1.type in ~w(file json)))
 
-  # Data of another system can also have a `file_id`, but not in a column of files
-  defp check_files(table, data) do
+  # Data of another system can also have a `file_id`, but not in a column of files. A file that the
+  # row already had can be deleted since, and the rest of the row still changes
+  defp check_files(table, row, data) do
     missing =
       for %{type: "file", name: name} <- table.columns,
+          data[name] != (row.data || %{})[name],
           Files.missing(table.project_id, data[name]) != [],
           into: %{},
           do: {name, "is not a file of this project"}
@@ -243,7 +251,7 @@ defmodule Blackboex.Tables.Rows do
     end
   end
 
-  defp check_filter(_table, _filter), do: {:error, "a filter needs a column"}
+  defp check_filter(_table, _filter), do: {:error, "a condition needs a column"}
 
   # A choice that no longer exists matches nothing, and is not a mistake
   defp check_value(%{type: "choice", name: name}, operator, value) when value not in [nil, ""],
@@ -253,7 +261,7 @@ defmodule Blackboex.Tables.Rows do
     case {Column.cast_value(column, value), operator} do
       {{:ok, nil}, "eq"} -> {:ok, {column.name, "empty", nil}}
       {{:ok, nil}, "neq"} -> {:ok, {column.name, "not_empty", nil}}
-      {{:ok, nil}, _operator} -> {:error, "the filter of #{column.name} needs a value"}
+      {{:ok, nil}, _operator} -> {:error, "the condition of #{column.name} needs a value"}
       {{:ok, value}, _operator} -> {:ok, {column.name, operator, value}}
       {{:error, message}, _operator} -> {:error, "#{column.name} #{message}"}
     end

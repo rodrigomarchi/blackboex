@@ -215,6 +215,7 @@ Use `make test.js` for Vitest and `make lint.js` for ESLint plus Prettier checks
 | `UploadToMemory` | Reads an uploaded file in memory, without a temporary file (CSV of tables) |
 | `MultipartForm` | Reads a form with files of a webhook in memory, after the controller knows who sends it |
 | `ClientIp` | The address of who is on the other side, also behind a proxy. In the endpoint, for `conn.remote_ip` |
+| `TableView` | The search, conditions, order and page in the address of a table, for the screen and for its export |
 | `ActivityFilters` | The person, kind and period in the address of the activity |
 | `CsvDownload` | Sends a CSV file, a part at a time |
 | `QrCode` | `encode/1`: the dark squares of a QR code, up to 230 bytes. `<.qr_code>` draws it |

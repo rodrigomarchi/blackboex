@@ -198,7 +198,7 @@ defmodule Blackboex.FlowExecutor.RunnerTest do
       # The branch that did not touch `x` has the old value, which does not win
       assert {{:ok, %{output: output}}, execution} = run(ctx.flow, definition)
       assert output["input"] == %{"n2" => 1, "n3" => 2}
-      assert output["state"] == %{"slow" => true, "x" => "new"}
+      assert output["state"] == %{"slow" => true, "start" => %{}, "x" => "new"}
       assert length(execution.node_executions) == 5
     end
 

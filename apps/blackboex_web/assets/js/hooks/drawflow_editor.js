@@ -26,6 +26,7 @@ import {
   fitView,
   openView,
   showNode,
+  visibleStep,
   updateZoomLabel,
 } from "../lib/flow/drawflow_layout";
 import {
@@ -181,10 +182,11 @@ const DrawflowEditor = {
 
     // The panels that open next to the canvas must not cover the node in focus. When the
     // person moves the canvas, it is theirs again
+    const view = visibleStep(this.editor);
     if (typeof ResizeObserver !== "undefined") {
       const observer = new ResizeObserver(() => {
         if (this._focused) centerNode(this.editor, this._focused);
-        else if (this._selected) showNode(this.editor, this._selected);
+        else if (this._selected) view.show(this._selected);
       });
       observer.observe(this.el);
       this.addCleanup(() => observer.disconnect());
@@ -229,10 +231,30 @@ const DrawflowEditor = {
       }
     });
 
+    // As a click does: its panel opens
+    const selectStep = (id) => {
+      const el = this.el.querySelector(`#node-${id}`);
+      if (!el) return false;
+      this.el
+        .querySelectorAll(".drawflow-node.selected")
+        .forEach((node) => node.classList.remove("selected"));
+      el.classList.add("selected");
+      this.editor.node_selected = el;
+      this.editor.ele_selected = el;
+      this.editor.dispatch("nodeSelected", String(id));
+      return true;
+    };
+
+    // On a phone the panel covers the steps, so it waits for a tap on the new one
+    const openNew = (id) => {
+      if (!window.matchMedia?.("(max-width: 767px)").matches) selectStep(id);
+    };
+
     // ── Drag-drop from sidebar ──
     this.addDomListener(this.el, "drop", (e) => {
       if (execOriginalData) return;
-      createNodeFromDrop(this.editor, e, buildNodeHTML);
+      const id = createNodeFromDrop(this.editor, e, buildNodeHTML);
+      if (id !== null) openNew(id);
     });
 
     this.addDomListener(this.el, "dragover", (e) => {
@@ -245,6 +267,7 @@ const DrawflowEditor = {
         if (execOriginalData) return;
         const id = createNextNode(this.editor, el, buildNodeHTML);
         showNode(this.editor, id);
+        openNew(id);
       };
       this.addDomListener(el, "dragstart", (e) => {
         setSidebarDragData(el, e);
@@ -269,19 +292,19 @@ const DrawflowEditor = {
       this.pushEvent("test_step", { definition: currentDefinition() });
     });
 
+    this.handleEvent("unselect_node", () => {
+      this.editor.node_selected?.classList.remove("selected");
+      this.editor.node_selected = null;
+      this.editor.ele_selected = null;
+      this._selected = null;
+      view.back();
+    });
+
     // Selects a node as a click does, and brings it to the middle of the canvas
     this.handleEvent("select_node", ({ id }) => {
       // An execution view that is closing puts the flow back first
       this.scheduleTimeout(() => {
-        const el = this.el.querySelector(`#node-${drawflowId(id)}`);
-        if (!el) return;
-        this.el
-          .querySelectorAll(".drawflow-node.selected")
-          .forEach((node) => node.classList.remove("selected"));
-        el.classList.add("selected");
-        this.editor.node_selected = el;
-        this.editor.ele_selected = el;
-        this.editor.dispatch("nodeSelected", drawflowId(id));
+        if (!selectStep(drawflowId(id))) return;
         this.focusNode(id);
       }, 50);
     });

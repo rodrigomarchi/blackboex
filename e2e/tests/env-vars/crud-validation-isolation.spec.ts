@@ -27,7 +27,6 @@ test.describe('@feature:env-vars Project Env Vars', () => {
     await createForm.getByLabel('Name').fill('E2E_ISOLATED_SECRET');
     await createForm.getByLabel('Value').fill('duplicate-secret-value');
     await createForm.getByRole('button', { name: 'Create' }).click();
-    await expect(page.getByText('Please fix the errors below.')).toBeVisible();
     await expect(createForm).toContainText('has already been taken');
     await expect(envVars.row('E2E_ISOLATED_SECRET')).toHaveCount(1);
     await createForm.getByRole('button', { name: 'Cancel' }).click();

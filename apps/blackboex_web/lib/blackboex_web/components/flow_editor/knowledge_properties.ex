@@ -3,6 +3,7 @@ defmodule BlackboexWeb.Components.FlowEditor.KnowledgeProperties do
   use BlackboexWeb.Component
 
   import BlackboexWeb.Components.Button
+  import BlackboexWeb.Components.FlowEditor.StartHint
   import BlackboexWeb.Components.Icon
   import BlackboexWeb.Components.Shared.Hint
   import BlackboexWeb.Components.Shared.InlineCode
@@ -82,6 +83,7 @@ defmodule BlackboexWeb.Components.FlowEditor.KnowledgeProperties do
       <.hint icon="hero-arrow-down-on-square-mini">
         A text, or data of the flow, such as <.inline_code>{"{{input.question}}"}</.inline_code>.
       </.hint>
+      <.start_hint />
       <.hint>
         The next step receives the pieces that answer it, the best one first. Each one has <.inline_code>text</.inline_code>,
         <.inline_code>document</.inline_code>

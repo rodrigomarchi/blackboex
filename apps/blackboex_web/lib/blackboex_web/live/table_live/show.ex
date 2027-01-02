@@ -24,8 +24,8 @@ defmodule BlackboexWeb.TableLive.Show do
   alias Blackboex.Tables
   alias BlackboexWeb.Components.Shared.ValueField
   alias BlackboexWeb.FileUploads
+  alias BlackboexWeb.TableView
   alias BlackboexWeb.UploadToMemory
-  alias Plug.Conn.Query
 
   @page_size 50
   @refresh_ms 15_000
@@ -68,14 +68,7 @@ defmodule BlackboexWeb.TableLive.Show do
   def handle_params(_params, _uri, %{assigns: %{table: nil}} = socket), do: {:noreply, socket}
 
   def handle_params(params, _uri, socket) do
-    view = %{
-      path: socket.assigns.path,
-      search: if(is_binary(params["q"]), do: params["q"], else: ""),
-      filters: read_filters(params["filters"], socket.assigns.table.columns),
-      sort: read_sort(params["sort"]),
-      page: read_page(params["page"])
-    }
-
+    view = TableView.read(params, socket.assigns.table)
     {:noreply, socket |> assign(view: view) |> load() |> open(params["open"])}
   end
 
@@ -180,23 +173,27 @@ defmodule BlackboexWeb.TableLive.Show do
         <.badge variant="secondary" size="xs">{rows_text(@total)}</.badge>
       </:badge>
       <:actions>
-        <.header_action icon="hero-bolt" label="Use it" patch={page_url(@view, open: "use")} />
+        <.header_action
+          icon="hero-bolt"
+          label="Use it"
+          patch={TableView.path(@path, @view, open: "use")}
+        />
         <.header_action
           icon="hero-arrow-up-tray"
           label="Import"
-          patch={page_url(@view, open: "import")}
+          patch={TableView.path(@path, @view, open: "import")}
         />
         <.header_action
           icon="hero-arrow-down-tray"
           label="Export"
-          href={"#{@path}/export"}
+          href={TableView.path("#{@path}/export", @view, page: 1)}
           data-testid="table-export"
         />
         <.header_action icon="hero-view-columns" label="Columns" navigate={"#{@path}/columns"} />
         <.button
           variant="primary"
           size="sm"
-          patch={page_url(@view, open: "new")}
+          patch={TableView.path(@path, @view, open: "new")}
           data-testid="row-new"
         >
           <.icon name="hero-plus" class="size-4" /> New row
@@ -249,13 +246,13 @@ defmodule BlackboexWeb.TableLive.Show do
         >
           <:actions>
             <div class="flex gap-2">
-              <.button variant="primary" patch={page_url(@view, open: "new")}>
+              <.button variant="primary" patch={TableView.path(@path, @view, open: "new")}>
                 <.icon name="hero-plus" class="size-4" /> New row
               </.button>
-              <.button variant="outline" patch={page_url(@view, open: "import")}>
+              <.button variant="outline" patch={TableView.path(@path, @view, open: "import")}>
                 <.icon name="hero-arrow-up-tray" class="size-4" /> Import CSV
               </.button>
-              <.button variant="outline" patch={page_url(@view, open: "use")}>
+              <.button variant="outline" patch={TableView.path(@path, @view, open: "use")}>
                 <.icon name="hero-bolt" class="size-4" /> Use it in a flow
               </.button>
             </div>
@@ -270,8 +267,10 @@ defmodule BlackboexWeb.TableLive.Show do
           rows={@rows}
           sort={@view.sort}
           selected={@row && @row.id}
-          sort_path={&page_url(@view, sort: next_sort(@view.sort, &1), page: 1)}
-          row_path={&page_url(@view, open: &1.id)}
+          sort_path={
+            &TableView.path(@path, @view, sort: TableView.next_sort(@view.sort, &1), page: 1)
+          }
+          row_path={&TableView.path(@path, @view, open: &1.id)}
         />
         <.empty_state
           :if={@rows == [] and !@empty? and !@error}
@@ -280,7 +279,7 @@ defmodule BlackboexWeb.TableLive.Show do
           title="No row matches."
         />
 
-        <.pager page={@view.page} pages={@pages} path={&page_url(@view, page: &1)} />
+        <.pager page={@view.page} pages={@pages} path={&TableView.path(@path, @view, page: &1)} />
       </div>
 
       <.row_drawer
@@ -318,7 +317,7 @@ defmodule BlackboexWeb.TableLive.Show do
   # ── Data ─────────────────────────────────────────────────────
 
   defp load(%{assigns: %{table: table, view: %{page: page} = view}} = socket) do
-    query = [search: view.search, filters: Enum.filter(view.filters, &complete?/1)]
+    query = TableView.conditions(view)
     {:ok, total} = Tables.count_rows(table)
 
     {rows, found, error} =
@@ -387,47 +386,6 @@ defmodule BlackboexWeb.TableLive.Show do
 
   # ── URL ──────────────────────────────────────────────────────
 
-  defp go(socket, changes), do: push_patch(socket, to: page_url(socket.assigns.view, changes))
-
-  defp page_url(view, changes) do
-    view = Map.merge(view, Map.new(changes))
-
-    query =
-      %{
-        "q" => view.search,
-        "filters" => view.filters |> Enum.with_index() |> Map.new(fn {f, i} -> {i, f} end),
-        "sort" => write_sort(view.sort),
-        "page" => if(view.page > 1, do: view.page),
-        "open" => view[:open]
-      }
-      |> Map.reject(fn {_name, value} -> value in [nil, "", %{}] end)
-
-    if query == %{}, do: view.path, else: "#{view.path}?#{Query.encode(query)}"
-  end
-
-  defp read_filters(%{} = params, columns) do
-    filters =
-      for {index, %{"column" => name} = filter} <- params,
-          {position, ""} <- [Integer.parse(index)],
-          Enum.any?(columns, &(&1.name == name)),
-          filter["operator"] in Tables.operators(),
-          do: {position, Map.take(filter, ~w(column operator value))}
-
-    filters |> Enum.sort_by(&elem(&1, 0)) |> Enum.map(&elem(&1, 1))
-  end
-
-  defp read_filters(_none, _columns), do: []
-
-  defp read_sort("-" <> name), do: {:desc, name}
-  defp read_sort(name) when is_binary(name) and name != "", do: {:asc, name}
-  defp read_sort(_none), do: nil
-
-  defp write_sort({:desc, name}), do: "-" <> name
-  defp write_sort({:asc, name}), do: name
-  defp write_sort(nil), do: nil
-
-  # Up, down, and then as it was
-  defp next_sort({:asc, name}, name), do: {:desc, name}
-  defp next_sort({:desc, name}, name), do: nil
-  defp next_sort(_sort, name), do: {:asc, name}
+  defp go(%{assigns: %{path: path, view: view}} = socket, changes),
+    do: push_patch(socket, to: TableView.path(path, view, changes))
 end

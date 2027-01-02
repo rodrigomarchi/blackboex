@@ -36,6 +36,7 @@ config :blackboex_web, BlackboexWeb.Endpoint,
   adapter: Bandit.PhoenixAdapter,
   render_errors: [
     formats: [html: BlackboexWeb.ErrorHTML, json: BlackboexWeb.ErrorJSON],
+    root_layout: [html: {BlackboexWeb.Layouts, :root}],
     layout: false
   ],
   pubsub_server: Blackboex.PubSub,

@@ -66,6 +66,7 @@ start another one, so there are no loops.
 does not run again. So these are the same case:
 
 - **New**: nothing is saved
+- **Start**: the payload is in `state["start"]` in every step, unless the flow declares a variable with this name
 - **Request**: a flow that a webhook started has `state["request"]` (method, headers, query). It is in `shared_state` of the execution, and `run_again` and the tests keep it
 - **Resume URL**: a flow with a `webhook_wait` has `state["resume_url"]`. A step gives `{{state.resume_url}}/EVENT` to the other system
 - **Webhook**: `FlowExecutions.resume/3` saves the payload as the output of the `webhook_wait` node

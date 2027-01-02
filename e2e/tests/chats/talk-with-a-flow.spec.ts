@@ -96,6 +96,7 @@ test.describe('@feature:chats Chats', () => {
     await shot(page, 'chats-step');
 
     // The AI can only read the table, until somebody allows more
+    await page.locator('aside').getByTitle('Close').click();
     await page.locator('.drawflow-node').filter({ hasText: 'Answer' }).click();
     await page.getByRole('button', { name: /^Tools/ }).click();
     const table = page.locator('[data-role="permission"]').filter({ hasText: 'Questions and answers' });

@@ -94,7 +94,7 @@ so a page inside a file never runs here. An address that is wrong or old is a 40
 |--------|--------|------|------|
 | `export/2` | GET | `/orgs/:org_slug/projects/:project_slug/tables/:id/export` | Member of the project |
 
-Sends a table as a CSV file in chunks, so a large table never is whole in memory.
+Sends the rows that the screen shows (`TableView` reads the same address) as a CSV file in chunks, so a large table never is whole in memory. An order by a column that is not there is a 404.
 
 ---
 
@@ -197,9 +197,9 @@ Renders `public_api_html/show.html.heex` with `api`, `org`, and `api_url`.
 
 **File:** `controllers/error_html.ex`
 
-Invoked by Phoenix for HTML error responses. Returns a plain-text status message derived from the template name via `Phoenix.Controller.status_message_from_template/1`.
-
-To add custom error pages: uncomment `embed_templates "error_html/*"` and create `error_html/404.html.heex` and `500.html.heex`.
+The page for an address that is not there and for an error, inside the root layout (`render_errors` in `config/config.exs`).
+It has words for 404, for 500 and more, and for the rest. `render(conn, :"404", what: :file)` changes them for a file.
+It never says if something exists and is private.
 
 ---
 

@@ -320,7 +320,9 @@ defmodule BlackboexWeb.TableLiveTest do
         view |> form("#import-form") |> render_submit()
       end
 
-      assert send_file.("name,age\nEva,x") =~ "Nothing was imported: row 1: age must be a number."
+      assert send_file.("name,age\nEva,x") =~
+               "Nothing was imported: line 2: age must be a number."
+
       assert send_file.("name;age\nEva;19\nIan;20") =~ "2 rows imported."
       assert {:ok, 5} = Tables.count_rows(ctx.table)
     end
@@ -334,6 +336,21 @@ defmodule BlackboexWeb.TableLiveTest do
       assert response_content_type(conn, :csv)
       assert [disposition] = get_resp_header(conn, "content-disposition")
       assert disposition =~ ctx.table.slug <> ".csv"
+
+      # The same rows that the screen shows
+      {:ok, view, _html} = live(ctx.conn, ctx.path <> "?q=paid&sort=name")
+
+      [href] =
+        view
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("[data-testid=table-export]")
+        |> LazyHTML.attribute("href")
+
+      assert ctx.conn |> get(href) |> response(200) ==
+               "name,email,age,plan\r\nBia,,25,paid\r\nLeo,,41,paid\r\n"
+
+      assert ctx.conn |> get(ctx.path <> "/export?sort=gone") |> response(404)
     end
 
     test "says how to use the table in code", ctx do

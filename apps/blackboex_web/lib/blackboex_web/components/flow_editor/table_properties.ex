@@ -8,6 +8,7 @@ defmodule BlackboexWeb.Components.FlowEditor.TableProperties do
 
   import BlackboexWeb.Components.Button
   import BlackboexWeb.Components.Icon
+  import BlackboexWeb.Components.FlowEditor.StartHint
   import BlackboexWeb.Components.Shared.ChoiceTiles
   import BlackboexWeb.Components.Shared.Hint
   import BlackboexWeb.Components.Shared.IconBadge
@@ -142,6 +143,7 @@ defmodule BlackboexWeb.Components.FlowEditor.TableProperties do
           <.inline_code>{"{{input.email}}"}</.inline_code>
           or <.inline_code>{"{{state.total}}"}</.inline_code>.
         </.hint>
+        <.start_hint />
 
         <.choice_tiles
           :if={@operation == "find"}

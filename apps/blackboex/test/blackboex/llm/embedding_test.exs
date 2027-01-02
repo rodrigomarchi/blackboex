@@ -53,8 +53,7 @@ defmodule Blackboex.LLM.EmbeddingTest do
 
       {:ok, options} = Providers.embedding_options(integration, model)
 
-      options =
-        Keyword.drop(options, [:integration_id, :model]) ++ Keyword.delete(replay, :max_retries)
+      options = Keyword.drop(options, [:integration_id, :model]) ++ replay
 
       {spec, options} = Keyword.pop!(options, :model_spec)
 

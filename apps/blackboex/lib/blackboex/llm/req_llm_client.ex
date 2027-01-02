@@ -35,12 +35,22 @@ defmodule Blackboex.LLM.ReqLLMClient do
   @spec embed([String.t()], keyword()) :: {:ok, ClientBehaviour.embeddings()} | {:error, term()}
   def embed(texts, opts) do
     with :ok <- require_credentials(opts) do
-      options = opts |> Keyword.drop([:model, :provider]) |> Keyword.put(:return_usage, true)
+      options =
+        opts
+        |> Keyword.drop([:model, :provider])
+        |> Keyword.put(:return_usage, true)
+        |> http_options()
 
       with {:ok, %{embedding: vectors, usage: usage}} <-
              ReqLLM.embed(Keyword.fetch!(opts, :model), texts, options),
            do: {:ok, %{vectors: vectors, usage: usage || %{}}}
     end
+  end
+
+  # To embed, ReqLLM has no options of its own for the time and the retries: they go to the request
+  defp http_options(opts) do
+    {request, opts} = Keyword.split(opts, [:receive_timeout, :max_retries])
+    Keyword.update(opts, :req_http_options, request, &Keyword.merge(request, Keyword.new(&1)))
   end
 
   # Some providers refuse an empty system message

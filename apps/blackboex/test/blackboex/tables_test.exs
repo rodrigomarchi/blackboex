@@ -246,8 +246,20 @@ defmodule Blackboex.TablesTest do
   end
 
   describe "CSV" do
-    defp export(table),
-      do: table |> Tables.export_csv([], &[&2, &1]) |> IO.iodata_to_binary()
+    defp export(table, opts \\ []) do
+      {:ok, query} = Tables.export_query(table, opts)
+      table |> Tables.export_csv(query, [], &[&2, &1]) |> IO.iodata_to_binary()
+    end
+
+    test "exports only the rows of some conditions, in an order", %{table: table} do
+      for {name, age} <- [{"Ana", 30}, {"Bia", 20}, {"Caio", "9.0"}],
+          do: row_fixture(table, %{"name" => name, "age" => age})
+
+      filters = [%{"column" => "age", "operator" => "lt", "value" => "25"}]
+      csv = export(table, filters: filters, sort: {:asc, "age"})
+      assert [_names, "Caio,,9," <> _, "Bia,,20," <> _, ""] = String.split(csv, "\r\n")
+      assert {:error, %{"base" => _}} = Tables.export_query(table, sort: {:asc, "gone"})
+    end
 
     test "goes out and comes back the same", %{project: project, table: table} do
       rows = [
@@ -269,19 +281,25 @@ defmodule Blackboex.TablesTest do
 
     test "accepts other separators and an end without a line", %{table: table} do
       assert Tables.import_csv(table, "name;age\nAna;30\n\nBia;20") == {:ok, 2}
+      assert Tables.import_csv(table, " Name ;AGE\nEva;40") == {:ok, 1}
       assert Tables.import_csv(table, "name\tage\r\nCaio\t9\r\n") == {:ok, 1}
     end
 
     test "says in which row the problem is, and adds nothing", %{table: table} do
       assert Tables.import_csv(table, "name,age\nAna,30\nBia,x") ==
-               {:error, "row 2: age must be a number"}
+               {:error, "line 3: age must be a number"}
+
+      # Lines without anything count, as in a spreadsheet
+      assert {:error, "line 4: " <> _} = Tables.import_csv(table, "name,age\nAna,30\n\nBia,x")
 
       for content <- ["", "a,a\n1,2", "a,\n1,2", ~s(name\n"Ana), <<255, 254>>] do
         assert {:error, message} = Tables.import_csv(table, content)
         assert is_binary(message)
       end
 
-      assert {:error, "row 1: " <> _} = Tables.import_csv(table, "other\n1")
+      assert Tables.import_csv(table, "name,Colour\nAna,1") ==
+               {:error, "the table has no column Colour"}
+
       assert Tables.count_rows(table) == {:ok, 0}
     end
   end
@@ -315,6 +333,19 @@ defmodule Blackboex.TablesTest do
       assert {:error, %{"proof" => "is not a file of this project"}} = insert.(other)
       assert {:error, %{"proof" => "must be a file"}} = insert.("a.png")
       assert {:error, %{"proof" => "must be a file"}} = insert.(%{"file_id" => "x"})
+    end
+
+    test "a row whose file was deleted can still change", ctx do
+      file = file_fixture(%{project: ctx.project})
+      reference = Files.reference(file)
+      row = row_fixture(ctx.receipts, %{"name" => "Taxi", "proof" => reference})
+      :ok = Files.delete(file)
+
+      assert {:ok, %{data: %{"name" => "Bus", "proof" => ^reference}}} =
+               Tables.update_row(ctx.receipts, row.id, %{"name" => "Bus"})
+
+      assert {:ok, %{data: data}} = Tables.update_row(ctx.receipts, row.id, %{"proof" => nil})
+      refute Map.has_key?(data, "proof")
     end
 
     test "let the files go when the column leaves", ctx do

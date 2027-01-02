@@ -41,6 +41,17 @@ defmodule Blackboex.Tables.Column do
     |> check_unique()
   end
 
+  @doc "The name of a column from what a person wrote: `Size (cm)` is `size_cm`, without accents."
+  @spec name(String.t()) :: String.t()
+  def name(text) do
+    text
+    |> String.normalize(:nfd)
+    |> String.replace(~r/\p{Mn}/u, "")
+    |> String.downcase()
+    |> String.replace(~r/[^a-z0-9]+/, "_")
+    |> String.trim("_")
+  end
+
   @doc "Turns a value into what the column keeps. An empty one is `nil`."
   @spec cast_value(%{:type => String.t(), optional(atom()) => term()}, term()) ::
           {:ok, term()} | {:error, String.t()}
@@ -55,14 +66,14 @@ defmodule Blackboex.Tables.Column do
     end
   end
 
-  def cast_value(%{type: "number"}, value) when is_number(value), do: {:ok, value}
+  def cast_value(%{type: "number"}, value) when is_number(value), do: {:ok, whole(value)}
 
   def cast_value(%{type: "number"}, value) when is_binary(value) do
     text = String.trim(value)
 
     with {_number, rest} when rest != "" <- Integer.parse(text),
          {number, ""} <- Float.parse(text) do
-      {:ok, number}
+      {:ok, whole(number)}
     else
       {number, ""} -> {:ok, number}
       _not_number -> {:error, "must be a number"}
@@ -129,4 +140,11 @@ defmodule Blackboex.Tables.Column do
       do: put_change(changeset, :unique, false),
       else: changeset
   end
+
+  # 195.0 is 195: for a person, and in JSON
+  defp whole(number) when is_float(number) and abs(number) < 1.0e15 do
+    if trunc(number) == number, do: trunc(number), else: number
+  end
+
+  defp whole(number), do: number
 end

@@ -20,6 +20,7 @@ defmodule Blackboex.FakeProvider do
           | {:status, pos_integer(), [{String.t(), String.t()}]}
           | {:object, map()}
           | {:tool, String.t(), map()}
+          | {:vectors, [[number()]]}
 
   @doc """
   Starts the provider and makes it the active integration of the project.
@@ -132,6 +133,14 @@ defmodule Blackboex.FakeProvider do
         [%{"function" => %{"name" => name}} | _] -> answer(conn, {:tool, name, object}, body)
         _format -> answer(conn, {:text, Jason.encode!(object)}, body)
       end
+    end
+
+    defp answer(conn, {:vectors, vectors}, _body) do
+      data =
+        for {vector, index} <- Enum.with_index(vectors), do: %{index: index, embedding: vector}
+
+      usage = %{prompt_tokens: 1000, total_tokens: 1000}
+      json(conn, 200, %{object: "list", model: "fake", data: data, usage: usage})
     end
 
     defp answer(conn, {:tool, name, arguments}, body) do

@@ -11,6 +11,7 @@ All use `use BlackboexWeb, :html`. Events bubble to the parent `FlowLive.Edit` L
 | `node_palette.ex` | `node_palette/1` | Sidebar for adding steps to the canvas: drag, click, tap or keyboard. Shows the names on wide screens. A click connects the step to the selected one | ~30 |
 | `properties_drawer.ex` | `properties_drawer/1` | Side panel shell for node configuration (imports NodeProperties) | ~75 |
 | `step_entries.ex` | `step_entries/1` | What a step receives when more than one step comes to it (`entries`) | ~55 |
+| `start_hint.ex` | `start_hint/1` | Says that `{{state.start.name}}` is what started the flow, in the panels with texts | ~20 |
 | `node_properties.ex` | `node_properties/1` | 16 pattern-matched clauses rendering type-specific property forms. Also defines `prop_field/1`, `prop_select/1`, `prop_duration/1`, `properties_tabs/1` | ~1350 |
 | `table_properties.ex` | `table_properties/1` | What a table node does: table, operation, conditions and values | ~240 |
 | `knowledge_properties.ex` | `knowledge_properties/1` | Which documents a node searches, and what it asks | ~95 |

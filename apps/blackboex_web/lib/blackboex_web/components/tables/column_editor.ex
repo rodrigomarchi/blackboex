@@ -47,6 +47,7 @@ defmodule BlackboexWeb.Components.Tables.ColumnEditor do
                 aria-label="Name of the column"
                 autocomplete="off"
                 phx-debounce="blur"
+                phx-mounted={column.index > 0 && column[:name].value in [nil, ""] && JS.focus()}
               />
               <div class="flex items-start gap-2">
                 <span class="mt-2.5"><.type_icon type={column[:type].value} class="size-4" /></span>

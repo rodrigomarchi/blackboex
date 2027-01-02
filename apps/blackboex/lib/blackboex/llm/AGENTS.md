@@ -29,7 +29,7 @@ only place that reads them: ReqLLM hides a 401 of a stream in the `cause` of ano
 | `provider?/1` | Counts for the circuit. Not a wrong key or a refused request |
 | `retry_after/1`, `name/1`, `detail/1` | The wait that the provider asks, the name in `llm_usage`, the text for the log |
 
-**Only `Operation` repeats a call.** It gives `max_retries: 0` to ReqLLM, and uses the number of the
+**Only `Operation` repeats a call.** It gives `max_retries: 0` to ReqLLM (to embed, inside `req_http_options`), and uses the number of the
 integration, or 5. Nothing repeats after a person saw part of the answer. Do not add another loop above
 it: the numbers multiply.
 

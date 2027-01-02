@@ -203,18 +203,8 @@ defmodule BlackboexWeb.TableLive.Edit do
 
   defp from_column(column) do
     column
-    |> Map.update("name", "", &code_name/1)
+    |> Map.update("name", "", &Tables.column_name/1)
     |> Map.update("options", [], &String.split(&1, ",", trim: true))
-  end
-
-  # "Tamaño (cm)" is "tamano_cm"
-  defp code_name(name) do
-    name
-    |> String.normalize(:nfd)
-    |> String.replace(~r/\p{Mn}/u, "")
-    |> String.downcase()
-    |> String.replace(~r/[^a-z0-9]+/, "_")
-    |> String.trim("_")
   end
 
   # The errors of one column are next to it. These are about all of them

@@ -31,13 +31,13 @@ test.describe('@feature:guards Route guards and setup boundaries', () => {
       `/orgs/${otherWorkspace.org.slug}/projects/${otherWorkspace.project.slug}`,
     );
     expect(wrongOrgResponse?.status()).toBe(404);
-    await expect(page.getByText('Not Found', { exact: true })).toBeVisible();
+    await expect(page.getByText('This page is not here')).toBeVisible();
 
     const wrongProjectResponse = await page.goto(
       `/orgs/${workspace.org.slug}/projects/not-a-real-project`,
     );
     expect(wrongProjectResponse?.status()).toBe(404);
-    await expect(page.getByText('Not Found', { exact: true })).toBeVisible();
+    await expect(page.getByText('This page is not here')).toBeVisible();
 
     await page.goto(
       `/orgs/${workspace.org.slug}/projects/${workspace.project.slug}/flows/00000000-0000-0000-0000-000000000000/edit`,

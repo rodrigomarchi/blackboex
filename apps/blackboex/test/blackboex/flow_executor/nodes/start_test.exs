@@ -12,6 +12,20 @@ defmodule Blackboex.FlowExecutor.Nodes.StartTest do
                Start.run(%{input: payload, state: %{}}, %{}, [])
     end
 
+    test "keeps what started the flow in the state" do
+      payload = %{"item" => "A-1", "take" => 2}
+
+      assert {:ok, %{state: %{"start" => ^payload}}} =
+               Start.run(%{input: payload, state: %{}}, %{}, [])
+    end
+
+    test "a variable with the name start is the one of the flow" do
+      schema = [%{"name" => "start", "type" => "integer", "initial_value" => 7}]
+
+      assert {:ok, %{state: %{"start" => 7}}} =
+               Start.run(%{input: %{"a" => 1}, state: %{}}, %{}, state_schema: schema)
+    end
+
     test "handles empty payload" do
       assert {:ok, %{output: %{}, state: %{}}} = Start.run(%{input: %{}, state: %{}}, %{}, [])
     end

@@ -40,6 +40,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and `make ci` for dependencies with known vulnerabilities
 
 ### Added
+- Every step of a flow can use what started it, in `{{state.start.name}}`. Before, only the first one could, or a flow needed
+  a step of code to keep it
+- A page that says what happened when an address, or a file, is not there. Before, it was only "Not Found"
 - Headers in the panel of an HTTP step. Before, only the AI could write them
 - The call that undoes an HTTP step has its headers and authentication, and can use what the first call answered:
   `{{result.body.id}}`. The history says if it worked
@@ -134,6 +137,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - OpenTelemetry tracing, Prometheus metrics, and structured JSON logging
 
 ### Changed
+- **Export** in a table writes the rows that the screen shows, with its search, conditions and order
+- A CSV can have the names of the columns as people see them, and an error says the line of the spreadsheet
+- A step that is added to a flow opens its panel, but not on a phone. The editor shows one panel at a time
 - Any status from 200 to 299 is a success for an HTTP step. Before, only 200 and 201, so a 204 was an error
 - The headers of an answer are texts, and not lists: `{{input.headers.location}}`
 - An error of a call says what the other system answered, and how many times the step tried
@@ -177,6 +183,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- Searching documents by meaning did not work with any provider: each document stayed in "Trying again"
+- The canvas of a flow goes back to where it was after the panel of a step closes
+- A row whose file was deleted could not change in any other column
+- A click on a step did nothing after its panel was closed
+- A whole number in a table was shown with decimals, such as 195.0
 - A body of JSON goes with its content type, and a value with quotes or lines does not break it
 - A flow or a step that failed shows how long it took
 - The selected step stays visible when its panel opens, and a small flow is not shown larger than its size

@@ -6,6 +6,7 @@ defmodule Blackboex.Tables.Csv do
   """
 
   alias Blackboex.Csv
+  alias Blackboex.Tables.Column
   alias Blackboex.Tables.DataTable
   alias Blackboex.Tables.Row
 
@@ -18,18 +19,24 @@ defmodule Blackboex.Tables.Csv do
   def row(table, row), do: Csv.line(Enum.map(table.columns, &value(row.data[&1.name])))
 
   @doc """
-  Reads a file. Each row is a map of the names in the first line to texts. The separator can be a
-  comma, a semicolon or a tab.
+  Reads a file. Each row is a map of the columns to texts, with its line in a spreadsheet. The first
+  line has the names, also as people see them: `Item code` is `item_code`. The separator can be a comma,
+  a semicolon or a tab.
   """
-  @spec parse(binary()) :: {:ok, [map()]} | {:error, String.t()}
-  def parse(content) do
+  @spec parse(DataTable.t(), binary()) :: {:ok, [{pos_integer(), map()}]} | {:error, String.t()}
+  def parse(table, content) do
     content = String.replace_prefix(content, "\uFEFF", "")
 
     if String.valid?(content) do
       with {:ok, [names | lines]} <- lines(content, separator(content)),
-           :ok <- check_names(names) do
-        names = Enum.map(names, &String.trim/1)
-        {:ok, for(line <- lines, line != [""], do: to_map(names, line))}
+           columns = Enum.map(names, &Column.name/1),
+           :ok <- check_names(names, columns, Enum.map(table.columns, & &1.name)) do
+        {:ok,
+         for(
+           {line, at} <- Enum.with_index(lines, 2),
+           line != [""],
+           do: {at, to_map(columns, line)}
+         )}
       else
         {:ok, []} -> {:error, "the file is empty"}
         {:error, message} -> {:error, message}
@@ -44,11 +51,21 @@ defmodule Blackboex.Tables.Csv do
   defp value(%{"file_id" => _id, "name" => name}), do: name
   defp value(value), do: value
 
-  defp check_names(names) do
+  defp check_names(names, columns, known) do
+    unknown = for {name, column} <- Enum.zip(names, columns), column not in known, do: name
+
     cond do
-      Enum.any?(names, &(String.trim(&1) == "")) -> {:error, "a column of the file has no name"}
-      names != Enum.uniq(names) -> {:error, "the file has two columns with the same name"}
-      true -> :ok
+      Enum.any?(names, &(String.trim(&1) == "")) ->
+        {:error, "a column of the file has no name"}
+
+      unknown != [] ->
+        {:error, "the table has no column #{Enum.join(unknown, ", ")}"}
+
+      columns != Enum.uniq(columns) ->
+        {:error, "the file has two columns with the same name"}
+
+      true ->
+        :ok
     end
   end
 

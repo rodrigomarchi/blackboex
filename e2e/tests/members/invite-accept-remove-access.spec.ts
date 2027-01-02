@@ -71,7 +71,7 @@ test.describe('@feature:members Members and invitations', () => {
     await page.goto(
       `/orgs/${workspace.org.slug}/projects/${workspace.project.slug}/pages/${pageSlug}/edit`,
     );
-    await expect(page.getByText('Not Found')).toBeVisible();
+    await expect(page.getByText('This page is not here')).toBeVisible();
   });
 });
 

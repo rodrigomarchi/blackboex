@@ -62,6 +62,9 @@ defmodule BlackboexWeb.FileController do
   end
 
   defp not_found(conn) do
-    conn |> put_status(404) |> put_view(html: BlackboexWeb.ErrorHTML) |> render(:"404")
+    conn
+    |> put_status(404)
+    |> put_view(html: BlackboexWeb.ErrorHTML)
+    |> render(:"404", what: :file)
   end
 end

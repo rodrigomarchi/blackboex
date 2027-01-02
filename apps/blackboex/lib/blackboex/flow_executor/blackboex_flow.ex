@@ -379,7 +379,7 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
   defp validate_filters(%{"operation" => operation} = data, id)
        when operation in ~w(update delete) do
     if data["filters"] in [nil, []],
-      do: {:error, "node #{id}: say which rows to #{operation}, with at least one filter"},
+      do: {:error, "node #{id}: say which rows to #{operation}, with at least one condition"},
       else: validate_filter_list(data["filters"], id)
   end
 
@@ -393,7 +393,7 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
 
     if is_list(filters) and Enum.all?(filters, valid?),
       do: :ok,
-      else: {:error, "node #{id}: each filter needs a column and a valid operator"}
+      else: {:error, "node #{id}: each condition needs a column and a valid operator"}
   end
 
   # ── AI node ─────────────────────────────────────────────────

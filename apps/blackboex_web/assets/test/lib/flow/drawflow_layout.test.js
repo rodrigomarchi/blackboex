@@ -11,6 +11,7 @@ import {
   fitView,
   openView,
   updateZoomLabel,
+  visibleStep,
 } from "../../../js/lib/flow/drawflow_layout";
 
 describe("drawflow layout", () => {
@@ -21,6 +22,40 @@ describe("drawflow layout", () => {
     updateZoomLabel({ zoom: 1.25 }, toolbar);
 
     expect(toolbar.querySelector("[data-zoom-label]").textContent).toBe("125%");
+  });
+
+  it("puts the canvas back after a panel closes, unless the person moved it", () => {
+    const container = document.createElement("div");
+    container.innerHTML = '<div id="node-2"></div>';
+    container.getBoundingClientRect = () => ({
+      left: 0,
+      right: 400,
+      top: 0,
+      bottom: 600,
+    });
+    const behind = { left: 500, right: 600, top: 0, bottom: 50 };
+    container.firstChild.getBoundingClientRect = () => behind;
+    const editor = {
+      zoom: 1,
+      canvas_x: 30,
+      canvas_y: 20,
+      container,
+      precanvas: { style: {} },
+    };
+    const view = visibleStep(editor);
+
+    view.show(2);
+    expect(editor.canvas_x).not.toBe(30);
+    view.back();
+    expect([editor.canvas_x, editor.canvas_y]).toEqual([30, 20]);
+    expect(editor.precanvas.style.transform).toBe(
+      "translate(30px, 20px) scale(1)",
+    );
+
+    view.show(2);
+    editor.canvas_x = 77;
+    view.back();
+    expect(editor.canvas_x).toBe(77);
   });
 
   it("brings a node to the middle, with the zoom that is there", () => {

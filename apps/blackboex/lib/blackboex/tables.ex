@@ -18,6 +18,8 @@ defmodule Blackboex.Tables do
   alias Blackboex.Tables.Structure
   alias Blackboex.Tables.TableQueries
 
+  @oldest {:asc, "inserted_at"}
+
   # ── Tables ───────────────────────────────────────────────────
 
   @spec list(Ecto.UUID.t()) :: [DataTable.t()]
@@ -112,6 +114,10 @@ defmodule Blackboex.Tables do
           {:ok, term()} | {:error, String.t()}
   defdelegate cast_value(column, value), to: Column
 
+  @doc "The name of a column from what a person wrote."
+  @spec column_name(String.t()) :: String.t()
+  defdelegate column_name(text), to: Column, as: :name
+
   @doc "The row as a flow, an agent or an API sees it."
   @spec row_map(Row.t()) :: map()
   defdelegate row_map(row), to: Row, as: :to_map
@@ -122,15 +128,17 @@ defmodule Blackboex.Tables do
 
   # ── Files ────────────────────────────────────────────────────
 
-  @doc """
-  Calls `fun` with each part of the table as a CSV file, from the oldest row. It never has the
-  whole table in memory.
-  """
-  @spec export_csv(DataTable.t(), acc, (iodata(), acc -> acc)) :: acc when acc: term()
-  def export_csv(table, acc, fun) do
-    table.id
-    |> TableQueries.rows()
-    |> TableQueries.sort({:asc, "inserted_at"})
+  @doc "The rows to export, with `:filters`, `:search` and `:sort`. Without an order, from the oldest."
+  @spec export_query(DataTable.t(), Rows.options()) ::
+          {:ok, Ecto.Query.t()} | {:error, Rows.errors()}
+  def export_query(table, opts \\ []),
+    do: Rows.select(table, Keyword.update(opts, :sort, @oldest, &(&1 || @oldest)))
+
+  @doc "Calls `fun` with each part of the rows of `export_query/2` as a CSV file. They never are all in memory."
+  @spec export_csv(DataTable.t(), Ecto.Query.t(), acc, (iodata(), acc -> acc)) :: acc
+        when acc: term()
+  def export_csv(table, query, acc, fun) do
+    query
     |> Blackboex.Csv.export(
       Csv.header(table),
       fn rows -> Enum.map(rows, &Csv.row(table, &1)) end,
@@ -142,10 +150,11 @@ defmodule Blackboex.Tables do
   @doc "Adds the rows of a CSV file, or none when something is wrong. The error is for people."
   @spec import_csv(DataTable.t(), binary()) :: {:ok, non_neg_integer()} | {:error, String.t()}
   def import_csv(table, content) do
-    with {:ok, rows} <- Csv.parse(content),
-         {:error, {index, errors}} <- insert_rows(table, rows) do
+    with {:ok, lines} <- Csv.parse(table, content),
+         {:error, {index, errors}} <- insert_rows(table, Enum.map(lines, &elem(&1, 1))) do
+      {line, _row} = Enum.at(lines, index - 1)
       problems = Enum.map_join(errors, "; ", fn {name, message} -> "#{name} #{message}" end)
-      {:error, "row #{index}: #{problems}"}
+      {:error, "line #{line}: #{problems}"}
     end
   end
 

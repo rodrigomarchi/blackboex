@@ -41,6 +41,32 @@ defmodule Blackboex.LLM.FailuresTest do
     CircuitBreaker.get_state({ctx.project.id, integration.id})
   end
 
+  describe "the meaning of texts:" do
+    defp embed(ctx, integration, texts) do
+      LLM.embed(texts, [integration_id: integration.id, model: "words"] ++ options(ctx))
+    end
+
+    test "an answer", ctx do
+      integration = fake_provider(ctx.project, [{:vectors, [[0.6, 0.8], [1.0, 0.0]]}])
+
+      assert {:ok, %{vectors: [[0.6, 0.8], [1.0, _]]}} = embed(ctx, integration, ["one", "two"])
+      assert [%{"input" => ["one", "two"], "model" => "words"}] = requests()
+      assert [%{error: nil, input_tokens: 1000}] = usages(ctx)
+    end
+
+    test "only we try again", ctx do
+      integration = fake_provider(ctx.project, [{:status, 503}, {:vectors, [[1.0]]}])
+      assert {:ok, %{vectors: [[1.0]]}} = embed(ctx, integration, ["one"])
+      assert length(requests()) == 2
+    end
+
+    test "a wrong key is never tried again", ctx do
+      integration = fake_provider(ctx.project, [{:status, 401}])
+      assert {:error, :invalid_api_key} = embed(ctx, integration, ["one"])
+      assert length(requests()) == 1
+    end
+  end
+
   for kind <- @kinds do
     describe "#{kind}:" do
       @describetag kind: kind

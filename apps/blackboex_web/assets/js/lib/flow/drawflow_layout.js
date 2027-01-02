@@ -22,6 +22,37 @@ function moveCorner(editor, x, y) {
 }
 
 /**
+ * Keeps where the canvas was before we moved it to show a step behind a panel, so closing the panel
+ * brings it back. When the person moved it since, it stays where the person left it.
+ *
+ * @param {object} editor - Drawflow editor instance.
+ * @returns {{show: (id: string | number) => void, back: () => void}} `show` is `showNode`.
+ */
+export function visibleStep(editor) {
+  let before = null;
+  let moved = null;
+  const now = () => [editor.canvas_x, editor.canvas_y, editor.zoom];
+  const same = (one, other) => one?.every((value, i) => value === other[i]);
+
+  return {
+    show(id) {
+      const was = now();
+      showNode(editor, id);
+      if (same(was, now())) return;
+      if (!same(moved, was)) before = was;
+      moved = now();
+    },
+    back() {
+      if (same(moved, now())) {
+        [editor.canvas_x, editor.canvas_y] = before;
+        editor.precanvas.style.transform = `translate(${before[0]}px, ${before[1]}px) scale(${editor.zoom})`;
+      }
+      before = moved = null;
+    },
+  };
+}
+
+/**
  * Fits the Drawflow canvas around every rendered node.
  *
  * Node dimensions are measured from the DOM when possible, then the editor pan

@@ -40,6 +40,7 @@ defmodule BlackboexWeb.Components.Tables.TableDrawers do
         id={"row-form-#{@key}"}
         phx-change="change_row"
         phx-submit="save_row"
+        phx-mounted={!@row && JS.focus_first()}
         class="flex min-h-0 flex-1 flex-col"
         novalidate
       >

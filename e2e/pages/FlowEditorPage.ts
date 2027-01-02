@@ -204,6 +204,10 @@ export class FlowEditorPage {
         `[data-testid="flow-canvas-node"][data-node-type="${nodeType}"]`,
       ),
     ).toHaveCount(existingCount + 1);
+
+    // The panel of the new step opens, and the canvas gets smaller
+    await this.propertiesDrawer.getByTitle('Close').click();
+    await expect(this.propertiesDrawer).toBeHidden();
   }
 
   async connectNodes(

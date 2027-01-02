@@ -12,6 +12,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
   import BlackboexWeb.Components.FlowEditor.HttpBody
   import BlackboexWeb.Components.FlowEditor.KnowledgeProperties
   import BlackboexWeb.Components.FlowEditor.TableProperties
+  import BlackboexWeb.Components.FlowEditor.StartHint
   import BlackboexWeb.Components.Shared.ChoiceTiles
   import BlackboexWeb.Components.Shared.CopyLink, only: [copy_button: 1]
   import BlackboexWeb.Components.Shared.Hint
@@ -301,6 +302,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           <.inline_code>{"{{env.NAME}}"}</.inline_code>
           an env var of the project.
         </.hint>
+        <.start_hint />
         <.http_headers headers={@data["headers"] || %{}} node_id={@node_id} />
         <.http_body :if={@data["method"] not in [nil, "GET"]} data={@data} node_id={@node_id} />
       </div>
@@ -710,6 +712,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           <.inline_code>{"{{input.name}}"}</.inline_code>
           or <.inline_code>{"{{state.name}}"}</.inline_code>.
         </.hint>
+        <.start_hint />
       </div>
 
       <div :if={@tab == "tools"} class="space-y-3">
@@ -940,6 +943,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
         <.inline_code>{"{{input.name}}"}</.inline_code>
         and <.inline_code>{"{{state.name}}"}</.inline_code>.
       </.hint>
+      <.start_hint />
       <.prop_field
         label="Expires After (hours)"
         field="expires_in_hours"

@@ -302,9 +302,9 @@ it: only the automated tests saw that one so far.
 | 73 | 9.4 | The buttons of two integrations were not in line | The actions of a table started at the left | fa88e332 |
 | 74 | 9.6 | A connection that closed in the middle was asked again many times, and each one can be charged | It looked the same as a provider that is down. Now it is an answer without its end, and nobody repeats it | fa88e332 |
 | 75 | 9.6 | A published API said only **AI did not finish** after a change that failed | The failure of the AI came before the state of the API | fa88e332 |
-| 76 | | The code of a playground had its variables in Spanish, and the request was in English | We asked for the language in texts and comments, and not in names. Found in the harder requests | COMMIT |
-| 77 | | The examples that proved a flow were lost after **Accept** | Nobody saved them. Now they are in the review, and stay as tests of quality | COMMIT |
-| 78 | | Nobody ran the code of a playground before the proposal | It can reach the outside. Now it runs when it does not | COMMIT |
+| 76 | | The code of a playground had its variables in Spanish, and the request was in English | We asked for the language in texts and comments, and not in names. Found in the harder requests | 98278cdf |
+| 77 | | The examples that proved a flow were lost after **Accept** | Nobody saved them. Now they are in the review, and stay as tests of quality | 98278cdf |
+| 78 | | Nobody ran the code of a playground before the proposal | It can reach the outside. Now it runs when it does not | 98278cdf |
 
 ## Learned
 

@@ -6,12 +6,14 @@ defmodule BlackboexWeb.FlowWebhookController do
   The addresses of an execution have an id that nobody can guess, and need nothing else: the
   flow gives them to whoever continues it.
 
-  The body is JSON, or a form with files (`multipart/form-data`). A form has no signature that we can
-  check, because we read it only after we know who sends it, so it needs the secret.
+  The body is JSON, or a form. In a form, the fields of the Start step say what each text is. One with
+  files (`multipart/form-data`) has no signature that we can check, because we read it only after we
+  know who sends it, so it needs the secret. A list in JSON arrives in `items`.
   """
 
   use BlackboexWeb, :controller
 
+  alias Blackboex.Files
   alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutor
   alias Blackboex.Flows
@@ -39,6 +41,9 @@ defmodule BlackboexWeb.FlowWebhookController do
       {:error, :not_json} ->
         not_json(conn)
 
+      {:error, :too_large} ->
+        too_large(conn)
+
       {:error, :not_found} ->
         not_found(conn)
 
@@ -51,8 +56,8 @@ defmodule BlackboexWeb.FlowWebhookController do
         |> put_status(429)
         |> json(%{error: "too many calls"})
 
-      %{status: status} ->
-        conn |> put_status(422) |> json(%{error: "flow is not active (status: #{status})"})
+      %{status: _not_active} ->
+        conn |> put_status(422) |> json(%{error: "the flow is not active"})
     end
   end
 
@@ -62,14 +67,39 @@ defmodule BlackboexWeb.FlowWebhookController do
            {:ok, input} <- Flows.webhook_form(flow, form),
            do: {:ok, input, conn}
     else
-      json_input(conn)
+      with {:ok, input} <- body(conn, flow, get_req_header(conn, "content-type")),
+           {:ok, input} <- FlowExecutions.check_json(input),
+           do: {:ok, input, conn}
     end
   end
 
-  defp json_input(%{body_params: %Plug.Conn.Unfetched{}}), do: {:error, :not_json}
+  defp body(%{body_params: %Plug.Conn.Unfetched{}}, _flow, _type), do: {:error, :not_json}
 
-  defp json_input(conn) do
-    with {:ok, input} <- FlowExecutions.check_json(conn.body_params), do: {:ok, input, conn}
+  # `curl -d` says that a JSON is a form, when nobody writes the header
+  defp body(conn, flow, ["application/x-www-form-urlencoded" <> _rest]) do
+    if conn
+       |> CacheBodyReader.get_raw_body()
+       |> String.trim_leading()
+       |> String.starts_with?("{"),
+       do: {:error, :not_json},
+       else: Flows.webhook_form(flow, conn.body_params)
+  end
+
+  defp body(%{body_params: %{"_json" => list}}, _flow, _type) when is_list(list),
+    do: {:ok, %{"items" => list}}
+
+  defp body(%{body_params: %{"_json" => _value}}, _flow, _type),
+    do: {:error, "send an object or a list"}
+
+  defp body(conn, _flow, _type), do: {:ok, conn.body_params}
+
+  @doc "The address that starts or continues a flow, in a browser: it only works with a POST."
+  @spec only_post(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def only_post(conn, _params) do
+    conn
+    |> put_resp_header("allow", "POST")
+    |> put_status(405)
+    |> json(%{error: "this address only works with a POST, from another system"})
   end
 
   defp check_secret(conn, flow, headers) do
@@ -81,8 +111,10 @@ defmodule BlackboexWeb.FlowWebhookController do
       else: {:error, :not_allowed}
   end
 
+  # An input that is not right ends in the first step. Who sent it knows at once, also when the
+  # flow answers before it runs
   defp start(conn, flow, input, origin) do
-    if Flows.waits_for_answer?(flow),
+    if Flows.waits_for_answer?(flow) or not FlowExecutor.accepts?(flow, input),
       do: render_outcome(conn, flow, FlowExecutor.execute_sync(flow, input, origin)),
       else: execute_async(conn, flow, input, origin)
   end
@@ -94,19 +126,19 @@ defmodule BlackboexWeb.FlowWebhookController do
          flow,
          {:ok, %{halted: true, execution_id: id, event_type: event_type}}
        ) do
-    status_url = execution_status_url(flow, id)
-    answer = %{status: "halted", execution_id: id, status_url: status_url}
+    answer = %{status: "halted", execution_id: id, status_url: FlowExecutions.url(flow, id)}
 
     # Without an event, the flow waits for a person: only an approval continues it
     if event_type,
-      do: json(conn, Map.put(answer, :resume_url, "#{status_url}/resume/#{encode(event_type)}")),
+      do:
+        json(conn, Map.put(answer, :resume_url, FlowExecutions.resume_url(flow, id, event_type))),
       else: json(conn, answer)
   end
 
   defp render_outcome(conn, flow, {:ok, %{running: true, execution_id: id}}) do
     conn
     |> put_status(202)
-    |> json(%{execution_id: id, status_url: execution_status_url(flow, id)})
+    |> json(%{execution_id: id, status_url: FlowExecutions.url(flow, id)})
   end
 
   defp render_outcome(conn, _flow, {:error, %{error: _} = error}),
@@ -123,7 +155,7 @@ defmodule BlackboexWeb.FlowWebhookController do
       {:ok, %{execution_id: exec_id}} ->
         conn
         |> put_status(202)
-        |> json(%{execution_id: exec_id, status_url: execution_status_url(flow, exec_id)})
+        |> json(%{execution_id: exec_id, status_url: FlowExecutions.url(flow, exec_id)})
 
       {:error, %Ecto.Changeset{}} = refused ->
         render_outcome(conn, flow, refused)
@@ -140,7 +172,7 @@ defmodule BlackboexWeb.FlowWebhookController do
          {:ok, execution_id} <- Ecto.UUID.cast(execution_id),
          execution when not is_nil(execution) <-
            FlowExecutions.get_execution_for_flow(flow.id, execution_id) do
-      conn |> put_status(200) |> json(BlackboexWeb.FlowExecutionJSON.show(execution))
+      conn |> put_status(200) |> json(BlackboexWeb.FlowExecutionJSON.show(flow, execution))
     else
       {:error, :not_found} -> not_found(conn)
       :error -> not_found(conn)
@@ -157,7 +189,7 @@ defmodule BlackboexWeb.FlowWebhookController do
          {:ok, input, conn} <- input(conn, flow) do
       case FlowExecutor.resume(execution.id, event_type, input) do
         {:error, :not_waiting} ->
-          conn |> put_status(404) |> json(%{error: "no halted execution found for this event"})
+          conn |> put_status(404) |> json(%{error: "the execution does not wait for this event"})
 
         outcome ->
           render_outcome(conn, flow, outcome)
@@ -168,6 +200,9 @@ defmodule BlackboexWeb.FlowWebhookController do
 
       {:error, :not_json} ->
         not_json(conn)
+
+      {:error, :too_large} ->
+        too_large(conn)
 
       _not_found ->
         not_found(conn)
@@ -190,13 +225,12 @@ defmodule BlackboexWeb.FlowWebhookController do
     |> json(%{error: "send the body as JSON, with the header content-type: application/json"})
   end
 
+  defp too_large(conn) do
+    limit = Files.size_text(Files.max_size())
+    conn |> put_status(413) |> json(%{error: "the form is too large: #{limit} at most"})
+  end
+
   defp not_found(conn) do
     conn |> put_status(404) |> json(%{error: "not found"})
   end
-
-  defp execution_status_url(flow, execution_id) do
-    "/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}/executions/#{execution_id}"
-  end
-
-  defp encode(segment), do: URI.encode(segment, &URI.char_unreserved?/1)
 end

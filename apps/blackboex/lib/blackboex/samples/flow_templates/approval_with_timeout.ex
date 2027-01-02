@@ -63,8 +63,7 @@ defmodule Blackboex.Samples.FlowTemplates.ApprovalWithTimeout do
           variable("decision", "string", "pending"),
           variable("reminder_sent", "boolean", false),
           variable("escalated", "boolean", false),
-          variable("approved_by", "string", ""),
-          variable("request_url", "string", "")
+          variable("approved_by", "string", "")
         ]
       }),
 
@@ -72,13 +71,9 @@ defmodule Blackboex.Samples.FlowTemplates.ApprovalWithTimeout do
       node("n2", "elixir_code", {270, 300}, %{
         "name" => "Prepare Request",
         "code" => ~S"""
-        token = :crypto.strong_rand_bytes(8) |> Base.url_encode64(padding: false)
-        request_url = "https://app.example.com/approvals/#{token}"
-
         new_state =
           state
           |> Map.merge(Map.take(input, ["request_title", "approver_email"]))
-          |> Map.put("request_url", request_url)
           |> Map.put("simulate_timeout", input["simulate_timeout"] == true)
 
         {input, new_state}
@@ -92,7 +87,7 @@ defmodule Blackboex.Samples.FlowTemplates.ApprovalWithTimeout do
         "url" => "https://httpbin.org/post",
         "headers" => %{"content-type" => "application/json"},
         "body_template" =>
-          ~S|{"to": "{{input.approver_email}}", "subject": "Approval Required: {{input.request_title}}", "requester": "{{input.requester}}", "amount": {{input.amount}}, "approve_url": "{{state.request_url}}"}|,
+          ~S|{"to": "{{input.approver_email}}", "subject": "Approval Required: {{input.request_title}}", "requester": "{{input.requester}}", "amount": {{input.amount}}, "answer_url": "{{state.resume_url}}/approval_response"}|,
         "timeout_ms" => 10_000,
         "max_retries" => 1,
         "expected_status" => [200]
@@ -171,7 +166,7 @@ defmodule Blackboex.Samples.FlowTemplates.ApprovalWithTimeout do
         "url" => "https://httpbin.org/post",
         "headers" => %{"content-type" => "application/json"},
         "body_template" =>
-          ~S|{"to": "{{state.approver_email}}", "subject": "REMINDER: {{state.request_title}} needs your approval", "reminder": true}|,
+          ~S|{"to": "{{state.approver_email}}", "subject": "REMINDER: {{state.request_title}} needs your approval", "answer_url": "{{state.resume_url}}/approval_response"}|,
         "timeout_ms" => 10_000,
         "max_retries" => 1,
         "expected_status" => [200]

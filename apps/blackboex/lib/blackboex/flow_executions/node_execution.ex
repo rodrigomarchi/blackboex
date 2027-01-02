@@ -25,6 +25,7 @@ defmodule Blackboex.FlowExecutions.NodeExecution do
     field :status, :string, default: "pending"
     field :output, Blackboex.FlowExecutions.Json
     field :wait_event_type, :string
+    field :wait_until, :utc_datetime_usec
     field :error, :string
     field :undone, :boolean
     field :undo_error, :string
@@ -53,6 +54,7 @@ defmodule Blackboex.FlowExecutions.NodeExecution do
       :status,
       :output,
       :wait_event_type,
+      :wait_until,
       :waits_on,
       :error,
       :undone,

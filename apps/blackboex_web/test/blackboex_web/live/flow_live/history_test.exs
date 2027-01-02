@@ -64,6 +64,26 @@ defmodule BlackboexWeb.FlowLive.HistoryTest do
     assert_has(view, "#{editor}[data-language=json]")
   end
 
+  test "says which event a run waits for, until when, and where to send it", ctx do
+    flow =
+      set_definition!(
+        ctx.flow,
+        linear_definition([{"webhook_wait", %{"event_type" => "paid", "timeout_ms" => 60_000}}])
+      )
+
+    {:ok, %{execution_id: id}} = Blackboex.FlowExecutor.execute_sync(flow, %{})
+    {:ok, view, _html} = live(ctx.conn, "#{ctx.path}?execution=#{id}")
+    url = Blackboex.FlowExecutions.resume_url(flow, id, "paid")
+    assert_has(view, "[data-role=execution-event] code", url)
+    assert_has(view, "[data-role=execution-event]", "Until")
+
+    # The automation is about the flow, and not about this run
+    view |> element("button[phx-click=open_automation_drawer]") |> render_click()
+    assert_patch(view, ctx.path)
+    refute_has(view, "[data-testid=flow-executions-drawer]")
+    assert render(view) =~ "webhooks/flows"
+  end
+
   test "loads by page, and goes back from a run to the same place", ctx do
     runs(ctx.flow, "completed", 30)
     {:ok, view, _html} = live(ctx.conn, "#{ctx.path}?history=completed")

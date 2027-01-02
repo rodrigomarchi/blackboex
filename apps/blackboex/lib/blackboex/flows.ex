@@ -181,6 +181,11 @@ defmodule Blackboex.Flows do
     flow |> Repo.delete() |> Audit.record("flow.deleted")
   end
 
+  @doc "The path of the address that other systems call."
+  @spec webhook_path(Flow.t()) :: String.t()
+  def webhook_path(%Flow{} = flow),
+    do: "/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}"
+
   @spec get_flow_by_public_ref(Ecto.UUID.t(), Ecto.UUID.t(), String.t()) :: Flow.t() | nil
   def get_flow_by_public_ref(organization_id, project_id, slug) do
     organization_id

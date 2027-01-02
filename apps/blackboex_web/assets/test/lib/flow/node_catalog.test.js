@@ -26,6 +26,12 @@ describe("flow node catalog", () => {
     expect(buildNodeHTML("custom", 1, {})).toContain("<strong>custom</strong>");
   });
 
+  it("the name of a step is a text, and not HTML", () => {
+    const html = buildNodeHTML("delay", 1, { name: '<img src="x">' });
+    expect(html).toContain("&lt;img");
+    expect(html).not.toContain("<img");
+  });
+
   it("counts outputs through the Drawflow editor API", () => {
     const editor = {
       getNodeFromId: () => ({ outputs: { output_1: {}, output_2: {} } }),

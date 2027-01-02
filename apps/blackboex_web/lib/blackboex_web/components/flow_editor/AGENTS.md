@@ -18,7 +18,7 @@ All use `use BlackboexWeb, :html`. Events bubble to the parent `FlowLive.Edit` L
 | `transfer_plan.ex` | `transfer_route/1`, `transfer_plan/1`, `package_contents/1` | What a flow takes to another project or to a file: what is new, what changes (`flow_changes`) and what is missing | ~300 |
 | `automation_drawer.ex` | `automation_drawer/1` | The form, the chat, the schedules, and the address and secret of the flow, and the flow that runs when it fails | ~140 |
 | `run_drawer.ex` | `run_drawer/1` | Drawer for test-running a flow with JSON input | ~100 |
-| `executions_drawer.ex` | `executions_drawer/1` | Drawer for execution history (filter by status, pages), selected execution details, its steps, and execution errors | ~250 |
+| `executions_drawer.ex` | `executions_drawer/1` | Drawer for execution history (filter by status, pages), selected execution details, its steps, and execution errors. One that waits for a webhook shows the event, until when, and the address that continues it. Needs `flow` | ~250 |
 | `quality.ex` | `quality_score/1`, `quality_status/1`, `quality_change/1`, `check_icons/1`, `check_list/1`, `add_check/1`, `check_fields/1` | How good the answers are: the score and the runs before, how each case went, and the fields to write a check | ~320 |
 | `repair_panel.ex` | `repair_panel/1` | In an execution: what failed, "Fix with AI", "Make a test" (`quality_path`), and the plan of a new run. Nothing for a test | ~125 |
 | `step_test_drawer.ex` | `step_test_drawer/1` | Tests the selected step with the data of a past execution | ~200 |

@@ -33,6 +33,7 @@ FlowExecutor (facade)
 |----------|---------|
 | `execute_sync(flow, input)` | Creates an execution and runs it |
 | `execute_async(flow, input, origin)` | Creates an execution and leaves it to `FlowExecutionWorker`. `origin` says what started it: `:schedule_id` or `:failed_execution_id` |
+| `accepts?(flow, input)` | If an input has what the Start step asks for |
 | `execute(execution_id)` | Runs what is missing of an execution. The only way anything runs |
 | `resume(execution_id, event_type, payload)` | Answers the node that waits, also in a sub-flow, and continues |
 | `run_again(execution, from \\ nil)` | Creates an execution that continues one that ended, from a node or from the failure |
@@ -66,6 +67,7 @@ does not run again. So these are the same case:
 
 - **New**: nothing is saved
 - **Request**: a flow that a webhook started has `state["request"]` (method, headers, query). It is in `shared_state` of the execution, and `run_again` and the tests keep it
+- **Resume URL**: a flow with a `webhook_wait` has `state["resume_url"]`. A step gives `{{state.resume_url}}/EVENT` to the other system
 - **Webhook**: `FlowExecutions.resume/3` saves the payload as the output of the `webhook_wait` node
 - **Wait that timed out**: the same, with `%{"timed_out" => true}`
 - **Deploy or crash**: the lease (60 s, renewed every 20 s) expires, and the job that runs each

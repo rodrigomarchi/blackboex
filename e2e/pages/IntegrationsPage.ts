@@ -62,8 +62,8 @@ export class IntegrationsPage {
   }
 
   async remove(provider: string) {
-    this.page.once('dialog', (dialog) => dialog.accept());
     await this.row(provider).getByRole('button', { name: 'Remove' }).click();
+    await this.page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
     await expect(this.row(provider)).toHaveCount(0);
   }
 

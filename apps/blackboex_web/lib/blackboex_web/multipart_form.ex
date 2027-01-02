@@ -26,7 +26,7 @@ defmodule BlackboexWeb.MultipartForm do
   end
 
   @doc "All the request has the limit of one file. The error is for people."
-  @spec read(Conn.t()) :: {:ok, map(), Conn.t()} | {:error, String.t()}
+  @spec read(Conn.t()) :: {:ok, map(), Conn.t()} | {:error, String.t() | :too_large}
   def read(conn) do
     next(conn, Files.max_size() + @extra, @max_parts, Query.decode_init())
   rescue
@@ -58,7 +58,7 @@ defmodule BlackboexWeb.MultipartForm do
         {:ok, IO.iodata_to_binary(pieces), conn}
 
       {_more_or_ok, piece, _conn} when byte_size(piece) > left ->
-        {:error, "the form is larger than #{Files.size_text(Files.max_size())}"}
+        {:error, :too_large}
 
       {:more, piece, conn} ->
         read_part(conn, left - byte_size(piece), [pieces, piece])

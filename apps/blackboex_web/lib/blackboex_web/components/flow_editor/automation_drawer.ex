@@ -197,8 +197,8 @@ defmodule BlackboexWeb.Components.FlowEditor.AutomationDrawer do
             type="button"
             variant="ghost-muted"
             size="compact"
-            phx-click="new_webhook_secret"
-            data-confirm="The systems that use this secret stop working until you give them the new one."
+            phx-click="request_confirm"
+            phx-value-action="new_webhook_secret"
           >
             <.icon name="hero-arrow-path-mini" class="size-3.5" /> Create another
           </.button>

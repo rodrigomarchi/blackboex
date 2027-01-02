@@ -55,7 +55,7 @@ defmodule BlackboexWeb.Endpoint do
 
   plug BlackboexWeb.Plugs.RefuseNull
 
-  plug Plug.Parsers,
+  plug BlackboexWeb.Plugs.ReadBody,
     parsers: [:urlencoded, BlackboexWeb.Plugs.MultipartParser, :json],
     pass: ["*/*"],
     length: 1_000_000,

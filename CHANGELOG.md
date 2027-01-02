@@ -108,6 +108,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Forms and chats: pages where people start a flow, open to anyone or only to the project
 - Approvals, schedules and tables, each with its screens
 - A flow reads the headers and the query of the webhook that started it
+- A flow that waits for another system knows where the event goes: `{{state.resume_url}}/EVENT`. **Webhook Wait** and a
+  run that waits show this address to copy
+- Webhooks accept forms without files, and lists
+- Webhooks say in JSON what is wrong with a body: 400, 405, 413 and 415. Before, some answers were a page of HTML.
+  An input that does not fit answers 422 also in a flow that answers before it runs
 - The history of a flow has pages and a filter by status
 - Each project chooses for how long to keep its history. The older runs and calls are deleted
 - Files: people send photos, PDF and documents in forms and chats, other systems send them to a flow,

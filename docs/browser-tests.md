@@ -3,7 +3,7 @@
 The script to try, as a person, everything around the AI: flows, forms, chats, webhooks, calls to the outside, schedules
 and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md).
 
-**Status: started on 2027-01-02. Fronts 1 and 2 are done, front 3 is next.**
+**Status: started on 2027-01-02. Fronts 1 to 3 are done, front 4 is next.**
 
 ## Rules
 
@@ -31,11 +31,11 @@ and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md
 
 ## 3. Webhooks
 
-- [ ] 3.1 Call a flow from outside: right, without a secret, wrong secret, not active, bad input, bad JSON
-- [ ] 3.2 A signature as GitHub and as Stripe do. Headers and query inside the flow
-- [ ] 3.3 Asynchronous: 202, and ask `status_url` until it ends
-- [ ] 3.4 Webhook Wait: `resume_url`, twice, late, and after the time ends
-- [ ] 3.5 Send a file. Change the secret
+- [x] 3.1 Call a flow from outside: right, without a secret, wrong secret, not active, bad input, bad JSON
+- [x] 3.2 A signature as GitHub and as Stripe do. Headers and query inside the flow
+- [x] 3.3 Asynchronous: 202, and ask `status_url` until it ends
+- [x] 3.4 Webhook Wait: `resume_url`, twice, late, and after the time ends
+- [x] 3.5 Send a file. Change the secret
 
 ## 4. Tables and files
 
@@ -66,6 +66,7 @@ and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md
 
 - [ ] 8.1 Env vars, keys of API, members and roles, activity
 - [ ] 8.2 Copy a flow to another project, export and import
+- [ ] 8.4 Dialogs of the browser that are left: the image and the link of a page, and the answer of the agent over a flow that is not saved
 - [ ] 8.3 Usage shows what we did, and the overview too
 
 ## Problems
@@ -103,6 +104,16 @@ and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md
 | 29 | 2.5 | The undo had no authentication, could not use the answer, and failed in silence | Made for a demonstration and never used for real | d5725aaa |
 | 30 | 2.5 | A new step stayed alone when the selected one already went somewhere | Only free exits counted | d5725aaa |
 | 31 | 2.5 | A new Fail step said only "Error:" | Its text used a field that no flow has | d5725aaa |
+| 32 | 3.1 | Bad JSON, a body that is too large and a GET answered a page of HTML | The errors of the framework, before our code | COMMIT |
+| 33 | 3.1 | JSON without its header, or a list, said "customer is required" | The body was read as a form, or put in a field that nobody asked for | COMMIT |
+| 34 | 3.1 | A number in a simple form was refused as a text | Only forms with files got the types of the fields | COMMIT |
+| 35 | 3.1 | A flow that answers at once said 202 to an input that is wrong | Only the first step checked it | COMMIT |
+| 36 | 3.4 | **A flow could not tell another system where to answer**, and who started one that answers at once never got the address | Only the answer of the first call had it, and without the host | COMMIT |
+| 37 | 3.4 | Our own example sent an address that we invented, so nobody could approve | There was no real one to send | COMMIT |
+| 38 | 3.4 | A run that waits did not say for what, until when, or how to continue it | The history showed only "Waiting" | COMMIT |
+| 39 | 3.4 | Opening Automation left an old run on the canvas | Only Run closed it | COMMIT |
+| 40 | 3.4 | The icons of the steps were not the same in the list and on the canvas, and a name could write HTML on the canvas | Two catalogs of icons, and a name without escape | COMMIT |
+| 41 | 3.5 | Four questions, such as the one of a new secret, were dialogs of the browser | Older than our own dialog | COMMIT |
 
 ## Learned
 
@@ -113,3 +124,5 @@ and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md
 - The input of a run is JSON. A form with the fields of the flow would be better: look at it with front 5
 - A rule that protects something must live in one place. The one of the playground was good, and the flow did not know it
 - What another system sends back is as secret as what we sent
+- An address in an answer goes to another computer, so it must be whole
+- An example that invents a value hides something that is missing in the product

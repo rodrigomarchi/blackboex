@@ -50,6 +50,7 @@ Ecto schema representing the execution of a single node within a `FlowExecution`
 | `status` | `string` | State machine value (see below) |
 | `output` | `Json` | What the node returned: `output`, `state` and, for a condition, `branch` |
 | `wait_event_type` | `string` | Event a halted node waits for |
+| `wait_until` | `utc_datetime_usec` | When a halted node stops waiting for its event |
 | `reused` | `boolean` | A copy of the result of the execution that this one runs again |
 | `waits_on` | `[uuid]` | Approvals that a halted node waits for |
 | `error` | `string` | Error message when status is `failed` |
@@ -144,13 +145,15 @@ skipped   (branch not taken)
 | `list_interrupted/0` | `()` | `[FlowExecution.t()]` | Executions whose process died |
 | `start_node_execution/3` | `(execution_id, node_id, type)` | `NodeExecution.t()` | Records that a node runs, also the second time |
 | `skip_nodes/2` | `(execution_id, [{node_id, type}])` | `:ok` | Records a branch not taken |
-| `halt_node_execution/3` | `(node_exec, wait, state)` | `{:ok, NodeExecution.t()}` | Records that a node waits: `:event_type`, `:waits_on` |
+| `halt_node_execution/3` | `(node_exec, wait, state)` | `{:ok, NodeExecution.t()}` | Records that a node waits: `:event_type`, `:timeout_ms`, `:waits_on` |
 | `answer_wait/2` | `(id, fun)` | result of `fun` | Runs `fun` with the execution locked, to save an answer |
 | `list_steps/1`, `add_steps/2`, `update_step/2` | `(node_execution_id)`, `(node_execution_id, attrs)`, `(step, attrs)` | `[NodeStep.t()]`, … | The steps of an `ai` node |
 | `complete_node_execution/3` | `(node_exec, output, duration_ms)` | `{:ok, NodeExecution.t()}` | Marks node completed |
 | `fail_node_execution/2` | `(node_exec, error)` | `{:ok, NodeExecution.t()}` | Marks node failed |
 | `undo_node_execution/3` | `(execution_id, node_id, :ok \| {:error, text})` | `:ok` | Saves if the undo of a node worked |
 | `hide_secrets/1` | `(execution)` | `FlowExecution.t()` | The values of the env vars become `{{env.NAME}}`. For every screen, prompt and JSON that shows the steps |
+| `url/2`, `resume_url/2`, `resume_url/3` | `(flow, id)`, `(flow, id, event_type)` | `String.t()` | The public addresses of an execution, and where its event goes |
+| `resume_segment/1` | `(event_type)` | `String.t()` | The name of an event in an address |
 
 ## Invariants
 

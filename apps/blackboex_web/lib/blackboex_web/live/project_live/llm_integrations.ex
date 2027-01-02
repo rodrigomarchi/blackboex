@@ -8,6 +8,10 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrations do
   """
   use BlackboexWeb, :live_view
 
+  on_mount {BlackboexWeb.Hooks.ConfirmDialog, __MODULE__}
+
+  @behaviour BlackboexWeb.Hooks.ConfirmDialog
+
   import BlackboexWeb.Components.Badge
   import BlackboexWeb.Components.Shared.SettingsTabs
   import BlackboexWeb.Components.UI.AlertBanner
@@ -118,9 +122,10 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrations do
           <.button
             variant="destructive"
             size="sm"
-            phx-click="delete"
+            phx-click="request_confirm"
+            phx-value-action="delete"
             phx-value-id={integration.id}
-            data-confirm={"Remove #{integration.name} from this project?"}
+            phx-value-name={integration.name}
           >
             Remove
           </.button>
@@ -214,6 +219,14 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrations do
         <% end %>
       </.form>
     </.page>
+    <.confirm_dialog
+      :if={@confirm}
+      title={@confirm.title}
+      description={@confirm.description}
+      variant={@confirm.variant}
+      confirm_label={@confirm.confirm_label}
+      on_confirm={JS.push(@confirm.event, value: @confirm.meta)}
+    />
     """
   end
 
@@ -521,4 +534,19 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrations do
   # The answer of the provider tells what to fix, such as a wrong model or address
   defp failure({:provider_refused, status, detail}), do: "HTTP #{status}: #{detail}"
   defp failure(reason), do: LLM.error_message(reason)
+
+  @impl BlackboexWeb.Hooks.ConfirmDialog
+  def build_confirm("delete", params) do
+    %{
+      title: "Remove #{params["name"]}?",
+      description:
+        "Its key is deleted. What uses AI in this project stops working when there is no other integration.",
+      variant: :danger,
+      confirm_label: "Remove",
+      event: "delete",
+      meta: Map.take(params, ["id"])
+    }
+  end
+
+  def build_confirm(_action, _params), do: nil
 end

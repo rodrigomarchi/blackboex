@@ -13,6 +13,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
   import BlackboexWeb.Components.FlowEditor.KnowledgeProperties
   import BlackboexWeb.Components.FlowEditor.TableProperties
   import BlackboexWeb.Components.Shared.ChoiceTiles
+  import BlackboexWeb.Components.Shared.CopyLink, only: [copy_button: 1]
   import BlackboexWeb.Components.Shared.Hint
   import BlackboexWeb.Components.Shared.InlineCode
   import BlackboexWeb.Components.Shared.LlmNotConfiguredBanner
@@ -25,6 +26,8 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
   import BlackboexWeb.Components.UI.InlineTextarea
   import BlackboexWeb.FlowLive.Components.SchemaBuilder
   import BlackboexWeb.Components.Shared.CodeEditorField
+
+  alias Blackboex.FlowExecutions
 
   # ── Node-specific property forms ─────────────────────────────────────────
 
@@ -623,7 +626,10 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
   end
 
   def node_properties(%{type: "webhook_wait"} = assigns) do
-    assigns = assign(assigns, :event_type, assigns.data["event_type"] || "<event_type>")
+    event = assigns.data["event_type"]
+    event = if event in [nil, ""], do: "payment", else: event
+    address = "{{state.resume_url}}/#{FlowExecutions.resume_segment(event)}"
+    assigns = assign(assigns, :address, address)
 
     ~H"""
     <div class="space-y-4">
@@ -650,9 +656,16 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
         icon_color="text-accent-orange"
       />
       <div>
-        <.field_label icon="hero-link" icon_color="text-accent-blue">Callback URL</.field_label>
-        <p class="rounded-lg border bg-muted/50 px-3 py-2 text-muted-caption font-mono">
-          POST /webhooks/flows/:org_id/:project_id/:flow_slug/executions/:execution_id/resume/{@event_type}
+        <.field_label icon="hero-link" icon_color="text-accent-blue">
+          Where the event goes
+        </.field_label>
+        <div class="flex items-center gap-2 rounded-lg border bg-muted/50 px-3 py-2">
+          <code class="min-w-0 flex-1 break-all text-xs" data-role="resume-url">{@address}</code>
+          <.copy_button url={@address} label="Copy the address" />
+        </div>
+        <p class="mt-1.5 text-muted-caption">
+          Each run has its own. Send it to the other system in a step before this one. Who sends JSON to
+          it continues the flow, and the next step receives that JSON.
         </p>
       </div>
       <.skip_condition_fields node_id={@node_id} skip_condition={@data["skip_condition"] || ""} />

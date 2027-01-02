@@ -62,8 +62,8 @@ test.describe('@feature:members Members and invitations', () => {
       .getByRole('row')
       .filter({ has: page.getByText(invitedEmail, { exact: true }) });
     await expect(memberRow).toBeVisible();
-    page.once('dialog', (dialog) => dialog.accept());
     await memberRow.getByRole('button', { name: 'Remove' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
     await expect(memberRow).toHaveCount(0);
 
     await page.getByRole('link', { name: 'Log out' }).click();

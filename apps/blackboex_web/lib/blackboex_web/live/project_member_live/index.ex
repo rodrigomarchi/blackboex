@@ -7,6 +7,10 @@ defmodule BlackboexWeb.ProjectMemberLive.Index do
 
   use BlackboexWeb, :live_view
 
+  on_mount {BlackboexWeb.Hooks.ConfirmDialog, __MODULE__}
+
+  @behaviour BlackboexWeb.Hooks.ConfirmDialog
+
   import BlackboexWeb.Components.Badge
   import BlackboexWeb.Components.UI.SectionHeading
   import BlackboexWeb.Components.UI.InlineSelect
@@ -186,9 +190,10 @@ defmodule BlackboexWeb.ProjectMemberLive.Index do
                 variant="ghost"
                 size="compact"
                 class="link-destructive"
-                phx-click="remove_member"
+                phx-click="request_confirm"
+                phx-value-action="remove_member"
                 phx-value-id={m.id}
-                data-confirm="Remove this member?"
+                phx-value-email={m.user && m.user.email}
               >
                 Remove
               </.button>
@@ -237,6 +242,28 @@ defmodule BlackboexWeb.ProjectMemberLive.Index do
         </.form>
       </div>
     </.page>
+    <.confirm_dialog
+      :if={@confirm}
+      title={@confirm.title}
+      description={@confirm.description}
+      variant={@confirm.variant}
+      confirm_label={@confirm.confirm_label}
+      on_confirm={JS.push(@confirm.event, value: @confirm.meta)}
+    />
     """
   end
+
+  @impl BlackboexWeb.Hooks.ConfirmDialog
+  def build_confirm("remove_member", params) do
+    %{
+      title: "Remove #{params["email"]}?",
+      description: "They lose the access to this project, and stay in the organization.",
+      variant: :danger,
+      confirm_label: "Remove",
+      event: "remove_member",
+      meta: Map.take(params, ["id"])
+    }
+  end
+
+  def build_confirm(_action, _params), do: nil
 end

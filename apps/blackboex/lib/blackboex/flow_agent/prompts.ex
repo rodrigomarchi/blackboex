@@ -73,7 +73,8 @@ defmodule Blackboex.FlowAgent.Prompts do
     item_variable ("item"), accumulator (state field name).
 
   - webhook_wait: event_type (string), timeout_ms. The next node gets the webhook payload
-    as input, or %{"timed_out" => true} if it does not arrive in time. State is kept.
+    as input, or %{"timed_out" => true} if it does not arrive in time. State is kept. To tell
+    the other system where to answer, a node before it sends {{state.resume_url}}/EVENT_TYPE.
 
   - ai: asks a model. instructions (string, required; accepts {{input.X}} and {{state.X}}; the
     model also receives the input), answer_format ("text"|"fields"), answer_fields (schema

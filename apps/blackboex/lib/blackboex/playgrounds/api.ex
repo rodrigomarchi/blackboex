@@ -37,8 +37,7 @@ defmodule Blackboex.Playgrounds.Api do
     with {:ok, project} <- project(),
          %Flow{} = flow <-
            Flows.get_flow_by_public_ref(project.organization_id, project.id, flow_slug) do
-      url =
-        "#{Http.base_url()}/webhooks/flows/#{project.organization_id}/#{project.id}/#{flow.slug}"
+      url = Http.base_url() <> Flows.webhook_path(flow)
 
       with {:ok, %{"output" => output, "execution_id" => _id}} <-
              post(url, input, flow.webhook_secret),

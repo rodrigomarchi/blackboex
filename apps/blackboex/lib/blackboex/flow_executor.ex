@@ -21,7 +21,8 @@ defmodule Blackboex.FlowExecutor do
     Nodes,
     Rehearsal,
     Replay,
-    Runner
+    Runner,
+    SchemaValidator
   }
 
   alias Blackboex.FlowExecutor.Ai.Writing
@@ -57,6 +58,11 @@ defmodule Blackboex.FlowExecutor do
            do: {:ok, %{execution_id: execution.id}}
     end)
   end
+
+  @doc "If an input has what the Start step asks for."
+  @spec accepts?(Flow.t(), map()) :: boolean()
+  def accepts?(%Flow{} = flow, input),
+    do: match?({:ok, _}, SchemaValidator.validate_payload(input, Flow.payload_schema(flow)))
 
   @doc """
   Runs an execution until it ends or waits. Does nothing when it already ended, waits, or
@@ -215,6 +221,7 @@ defmodule Blackboex.FlowExecutor do
         flow_id: execution.flow_id,
         interface_id: origin.interface_id,
         request: execution.shared_state["request"],
+        resume_url: resume_url(execution, flow),
         organization_id: execution.organization_id,
         project_id: execution.project_id,
         user_id: execution.flow.user_id,
@@ -224,6 +231,12 @@ defmodule Blackboex.FlowExecutor do
         writes: writes(execution, flow)
       })
     end
+  end
+
+  # Only a flow that waits for another system has something to tell it
+  defp resume_url(execution, flow) do
+    if Enum.any?(flow.nodes, &(&1.type == :webhook_wait)),
+      do: FlowExecutions.resume_url(execution.flow, execution.id)
   end
 
   # Nobody reads the answer of a test while the model writes it

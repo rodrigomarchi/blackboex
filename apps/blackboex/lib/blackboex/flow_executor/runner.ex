@@ -172,10 +172,8 @@ defmodule Blackboex.FlowExecutor.Runner do
 
   defp save(run, saved, {:wait, wait}) do
     %{state: state} = arguments(run, saved.node_id)
-    {:ok, _saved} = FlowExecutions.halt_node_execution(saved, wait, state)
-
-    if timeout_ms = wait[:timeout_ms],
-      do: FlowExecutionWorker.schedule_timeout(saved, timeout_ms)
+    {:ok, saved} = FlowExecutions.halt_node_execution(saved, wait, state)
+    if saved.wait_until, do: FlowExecutionWorker.schedule_timeout(saved)
 
     %{run | waiting: [saved.node_id | run.waiting]}
   end

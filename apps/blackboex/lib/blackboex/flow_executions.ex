@@ -13,6 +13,8 @@ defmodule Blackboex.FlowExecutions do
   alias Blackboex.FlowExecutions.NodeStep
   alias Blackboex.FlowExecutions.NodeSteps
   alias Blackboex.FlowExecutor.EnvResolver
+  alias Blackboex.Flows
+  alias Blackboex.Flows.Flow
   alias Blackboex.ProjectEnvVars
   alias Blackboex.Repo
 
@@ -92,6 +94,23 @@ defmodule Blackboex.FlowExecutions do
     |> FlowExecutionQueries.with_node_executions()
     |> Repo.one()
   end
+
+  @doc "The address where another system sees an execution. Its id opens it, and nobody can guess it."
+  @spec url(Flow.t(), Ecto.UUID.t()) :: String.t()
+  def url(flow, id), do: Blackboex.public_url("#{Flows.webhook_path(flow)}/executions/#{id}")
+
+  @doc "Where another system sends the event that the execution waits for."
+  @spec resume_url(Flow.t(), Ecto.UUID.t(), String.t()) :: String.t()
+  def resume_url(flow, id, event_type),
+    do: "#{resume_url(flow, id)}/#{resume_segment(event_type)}"
+
+  @doc "The same address, before the name of the event."
+  @spec resume_url(Flow.t(), Ecto.UUID.t()) :: String.t()
+  def resume_url(flow, id), do: url(flow, id) <> "/resume"
+
+  @doc "The name of an event in an address."
+  @spec resume_segment(String.t()) :: String.t()
+  def resume_segment(event_type), do: URI.encode(event_type, &URI.char_unreserved?/1)
 
   @doc """
   The execution as a person, or an AI, can read it: the values of the env vars of the project are
@@ -346,11 +365,15 @@ defmodule Blackboex.FlowExecutions do
     |> NodeExecution.changeset(%{
       status: "halted",
       wait_event_type: wait[:event_type],
+      wait_until: wait_until(wait[:timeout_ms]),
       waits_on: wait[:waits_on] || [],
       output: %{"state" => state}
     })
     |> Repo.update()
   end
+
+  defp wait_until(nil), do: nil
+  defp wait_until(ms), do: DateTime.add(DateTime.utc_now(), ms, :millisecond)
 
   @spec complete_node_execution(NodeExecution.t(), map(), integer()) ::
           {:ok, NodeExecution.t()} | {:error, Ecto.Changeset.t()}

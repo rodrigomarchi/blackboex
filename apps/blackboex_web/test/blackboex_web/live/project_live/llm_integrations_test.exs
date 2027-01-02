@@ -36,6 +36,11 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrationsTest do
   defp click(view, integration, button),
     do: view |> element("#{row(integration)} button", button) |> render_click()
 
+  defp remove(view, integration) do
+    click(view, integration, "Remove")
+    view |> element("#confirm-dialog-accept") |> render_click()
+  end
+
   defp only(project) do
     [%{id: id}] = LLM.list_integrations(project.id)
     LLM.get_integration(project.id, id)
@@ -198,13 +203,13 @@ defmodule BlackboexWeb.ProjectLive.LlmIntegrationsTest do
     test "removes an integration, also when it is already gone",
          %{conn: conn, path: path, project: project, openai: openai, anthropic: anthropic} do
       {:ok, view, _html} = live(conn, path)
-      click(view, openai, "Remove")
+      remove(view, openai)
 
       refute_has(view, row(openai))
       refute LLM.get_integration(project.id, openai.id)
 
       :ok = LLM.delete_integration(anthropic)
-      assert click(view, anthropic, "Remove") =~ "Integration not found"
+      assert remove(view, anthropic) =~ "Integration not found"
     end
 
     test "tests the connection of the chosen integration and records its usage",

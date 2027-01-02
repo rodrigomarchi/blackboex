@@ -338,9 +338,10 @@ defmodule BlackboexWeb.OrgMemberLive.Index do
               variant="ghost"
               size="compact"
               class="link-destructive"
-              phx-click="remove_member"
+              phx-click="request_confirm"
+              phx-value-action="remove_member"
               phx-value-id={m.id}
-              data-confirm="Remove this member?"
+              phx-value-email={m.user.email}
             >
               Remove
             </.button>
@@ -368,6 +369,18 @@ defmodule BlackboexWeb.OrgMemberLive.Index do
       variant: :warning,
       confirm_label: "Turn off",
       event: "turn_off_two_steps",
+      meta: Map.take(params, ["id"])
+    }
+  end
+
+  def build_confirm("remove_member", params) do
+    %{
+      title: "Remove #{params["email"]}?",
+      description:
+        "They lose the access to the organization and to all its projects. What they made stays.",
+      variant: :danger,
+      confirm_label: "Remove",
+      event: "remove_member",
       meta: Map.take(params, ["id"])
     }
   end

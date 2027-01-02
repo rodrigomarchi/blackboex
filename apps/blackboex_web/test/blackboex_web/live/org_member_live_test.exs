@@ -87,8 +87,10 @@ defmodule BlackboexWeb.OrgMemberLiveTest do
       {:ok, lv, _html} = live(conn, ~p"/orgs/#{org.slug}/members")
 
       lv
-      |> element("[phx-click='remove_member'][phx-value-id='#{membership.id}']")
+      |> element("[phx-value-action='remove_member'][phx-value-id='#{membership.id}']")
       |> render_click()
+
+      lv |> element("#confirm-dialog-accept") |> render_click()
 
       html = render(lv)
       refute html =~ member.email
@@ -101,8 +103,10 @@ defmodule BlackboexWeb.OrgMemberLiveTest do
       {:ok, lv, _html} = live(conn, ~p"/orgs/#{org.slug}/members")
 
       lv
-      |> element("[phx-click='remove_member'][phx-value-id='#{owner_membership.id}']")
+      |> element("[phx-value-action='remove_member'][phx-value-id='#{owner_membership.id}']")
       |> render_click()
+
+      lv |> element("#confirm-dialog-accept") |> render_click()
 
       assert has_element?(lv, "#flash-error", "Cannot remove the last owner")
     end
@@ -133,7 +137,7 @@ defmodule BlackboexWeb.OrgMemberLiveTest do
       {:ok, _lv, html} = live(member_conn, ~p"/orgs/#{org.slug}/members")
 
       refute html =~ "role-form"
-      refute html =~ "phx-click=\"remove_member\""
+      refute html =~ "phx-value-action=\"remove_member\""
     end
   end
 

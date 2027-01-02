@@ -72,6 +72,50 @@ defmodule BlackboexWeb.FlowWebhookControllerTest do
       assert Blackboex.FlowExecutions.list_executions_for_flow(flow.id) == []
     end
 
+    test "a body that cannot be read has an answer in JSON", %{flow: flow} do
+      key = {"authorization", "Bearer #{flow.webhook_secret}"}
+
+      assert %{"error" => "the body is not valid" <> _} =
+               flow |> call(~s({"a":), [key]) |> json_response(400)
+
+      large = Jason.encode!(%{"name" => String.duplicate("a", 1_100_000)})
+
+      assert %{"error" => "the body is too large: 1 MB at most"} =
+               flow |> call(large, [key]) |> json_response(413)
+
+      assert Blackboex.FlowExecutions.list_executions_for_flow(flow.id) == []
+    end
+
+    test "a list arrives in items", %{flow: flow} do
+      key = {"authorization", "Bearer #{flow.webhook_secret}"}
+      id = flow |> call("[1, 2]", [key]) |> json_response(200) |> Map.fetch!("execution_id")
+      assert Blackboex.FlowExecutions.get_execution(id).input == %{"items" => [1, 2]}
+
+      assert %{"error" => "send an object or a list"} =
+               flow |> call("5", [key]) |> json_response(422)
+    end
+
+    test "JSON sent as a form says what to change", %{flow: flow} do
+      conn =
+        build_conn()
+        |> put_req_header("authorization", "Bearer #{flow.webhook_secret}")
+        |> put_req_header("content-type", "application/x-www-form-urlencoded")
+        |> post(path(flow), ~s({"name": "Ana"}))
+
+      assert %{"error" => "send the body as JSON" <> _} = json_response(conn, 415)
+    end
+
+    test "a GET says to send a POST", %{flow: flow} do
+      for path <- [path(flow), path(flow) <> "/executions/#{Ecto.UUID.generate()}/resume/paid"] do
+        conn = get(build_conn(), path)
+        assert %{"error" => "this address only works with a POST" <> _} = json_response(conn, 405)
+        assert get_resp_header(conn, "allow") == ["POST"]
+      end
+    end
+
+    defp path(flow),
+      do: "/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}"
+
     test "a flow has a limit of calls, and wrong keys do not use it", %{flow: flow} do
       call(flow, "{}", [{"authorization", "Bearer wrong"}])
       BlackboexWeb.RateLimiterBackend.set("flow:#{flow.id}", :timer.minutes(1), 299)
@@ -143,7 +187,20 @@ defmodule BlackboexWeb.FlowWebhookControllerTest do
       assert resp["execution_id"]
 
       assert resp["status_url"] ==
-               "/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}/executions/#{resp["execution_id"]}"
+               Blackboex.FlowExecutions.url(flow, resp["execution_id"])
+    end
+
+    test "says at once that an input is wrong, also in a flow that answers before it runs", ctx do
+      fields = [%{"name" => "total", "type" => "integer", "required" => true}]
+      flow = set_flow_active(ctx.flow, "async")
+      start = &(&1["type"] == "start")
+      path = ["nodes", Access.filter(start), "data", "payload_schema"]
+      flow = set_definition!(flow, put_in(flow.definition, path, fields))
+
+      resp = build_conn() |> webhook_post(flow, %{"total" => "x"}) |> json_response(422)
+      assert resp["error"] =~ "total must be"
+      assert Blackboex.FlowExecutions.get_execution(resp["execution_id"]).status == "failed"
+      assert build_conn() |> webhook_post(flow, %{"total" => 1}) |> json_response(202)
     end
 
     test "returns 422 with error when code raises", %{flow: flow} do
@@ -168,7 +225,7 @@ defmodule BlackboexWeb.FlowWebhookControllerTest do
       assert resp["execution_id"]
     end
 
-    test "FlowExecution criada tem project_id preenchido", %{flow: flow, org: _org} do
+    test "the execution has the project of the flow", %{flow: flow, org: _org} do
       flow = set_flow_active(flow, "sync")
 
       conn =
@@ -344,6 +401,19 @@ defmodule BlackboexWeb.FlowWebhookControllerTest do
       assert Blackboex.Files.read(stored) == {:ok, png()}
     end
 
+    test "a form without files has types too", %{flow: flow, secret: {name, secret}} do
+      conn =
+        build_conn()
+        |> put_req_header(name, secret)
+        |> put_req_header("content-type", "application/x-www-form-urlencoded")
+        |> post(path(flow), "title=Taxi&total=12.5&paid=true&code=007")
+
+      id = json_response(conn, 200)["execution_id"]
+
+      assert Blackboex.FlowExecutions.get_execution(id).input ==
+               %{"title" => "Taxi", "total" => 12.5, "paid" => true, "code" => "007"}
+    end
+
     test "says when a file does not fit", ctx do
       body = form([{"title", "Taxi"}, {"receipt", "taxi.png", ""}])
       conn = send_form(ctx.flow, body, [ctx.secret])
@@ -351,7 +421,7 @@ defmodule BlackboexWeb.FlowWebhookControllerTest do
 
       large = :binary.copy("a", Blackboex.Files.max_size() + 1_000_001)
       conn = send_form(ctx.flow, form([{"receipt", "a.txt", large}]), [ctx.secret])
-      assert json_response(conn, 422)["error"] == "the form is larger than 1 MB"
+      assert json_response(conn, 413)["error"] == "the form is too large: 1 MB at most"
     end
 
     test "says when the form ends in the middle", ctx do

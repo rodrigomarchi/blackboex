@@ -7,7 +7,8 @@ defmodule Blackboex.FlowExecutor.Nodes.Start do
     - `payload_schema` — validates incoming payload against schema
     - `state_schema` — initializes state variables from schema initial values
 
-  A flow that a webhook started has its headers and query in `state["request"]`.
+  A flow that a webhook started has its headers and query in `state["request"]`. One that waits for
+  another system has the address to give to it in `state["resume_url"]`, before the name of the event.
   """
 
   @behaviour Blackboex.FlowExecutor.Node
@@ -25,7 +26,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Start do
 
     with :ok <- validate_payload(payload, payload_schema),
          :ok <- check_files(payload, payload_schema, context) do
-      {:ok, %{output: payload, state: state_schema |> build_state() |> put_request(context)}}
+      {:ok, %{output: payload, state: state_schema |> build_state() |> put_origin(context)}}
     end
   end
 
@@ -51,8 +52,11 @@ defmodule Blackboex.FlowExecutor.Nodes.Start do
   defp no_missing([file | _more]),
     do: {:error, "The input is not valid: the file #{file["name"]} is not in this project"}
 
-  defp put_request(state, %{request: %{} = request}), do: Map.put(state, "request", request)
-  defp put_request(state, _context), do: state
+  defp put_origin(state, context) do
+    for name <- [:request, :resume_url], value = context[name], into: state do
+      {to_string(name), value}
+    end
+  end
 
   defp build_state(nil), do: %{}
   defp build_state([]), do: %{}

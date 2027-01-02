@@ -96,6 +96,8 @@ defmodule BlackboexWeb.Router do
   scope "/webhooks", BlackboexWeb do
     pipe_through :api
     post "/flows/:org_id/:project_id/:flow_slug", FlowWebhookController, :execute
+    # Who opens the address in a browser
+    get "/flows/:org_id/:project_id/:flow_slug", FlowWebhookController, :only_post
 
     get "/flows/:org_id/:project_id/:flow_slug/executions/:execution_id",
         FlowWebhookController,
@@ -104,6 +106,10 @@ defmodule BlackboexWeb.Router do
     post "/flows/:org_id/:project_id/:flow_slug/executions/:execution_id/resume/:event_type",
          FlowWebhookController,
          :resume
+
+    get "/flows/:org_id/:project_id/:flow_slug/executions/:execution_id/resume/:event_type",
+        FlowWebhookController,
+        :only_post
   end
 
   # Dynamic API routing — forwards all /api/* requests to the DynamicApiRouter

@@ -156,20 +156,15 @@ defmodule BlackboexWeb.Plugs.DynamicApiRouterTest do
       assert json_response(conn, 200)["id"] == "some-item-id"
     end
 
-    test "POST with invalid JSON raises ParseError (caught by Endpoint)", %{
-      conn: conn,
-      org: org,
-      user: user
-    } do
-      create_and_compile_api(org, user)
+    test "a body that is not valid JSON has an answer in JSON", ctx do
+      create_and_compile_api(ctx.org, ctx.user)
 
-      # Malformed JSON is caught by Phoenix Endpoint's Plug.Parsers before
-      # reaching DynamicApiRouter — this is standard Phoenix behavior
-      assert_raise Plug.Parsers.ParseError, fn ->
-        conn
+      conn =
+        ctx.conn
         |> put_req_header("content-type", "application/json")
         |> post("/api/testorg/default/calculator", "not valid json{{{")
-      end
+
+      assert %{"error" => "the body is not valid" <> _} = json_response(conn, 400)
     end
 
     test "GET /api/:org/:project/:slug returns info for computation API", %{

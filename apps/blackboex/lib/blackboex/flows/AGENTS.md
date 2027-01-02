@@ -22,6 +22,8 @@ Facade: `Blackboex.Flows` (`flows.ex`). All web/worker code calls through this f
 
 | Function | Purpose |
 |----------|---------|
+| `webhook_path(flow)` | The path of its address. Nobody else builds it |
+| `webhook_form(flow, params)` | The input from a form, with the types of the Start fields |
 | `webhook_allowed?(flow, headers, raw_body)` | Whether a request has the secret of the flow, or a signature made with it. `Flows.Webhook` knows the formats |
 | `webhook_request(method, headers, query)` | What the flow reads in `state["request"]`, without the headers that open something |
 | `set_webhook_secret(flow, secret)`, `new_webhook_secret(flow)` | Change the secret. The one before stops working at once |

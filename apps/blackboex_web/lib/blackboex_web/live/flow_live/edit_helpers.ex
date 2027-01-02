@@ -110,7 +110,7 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
       type: "webhook_wait",
       label: "Webhook Wait",
       subtitle: "Pause for event",
-      icon: "hero-arrow-path",
+      icon: "hero-bell-alert",
       color: "#ec4899",
       inputs: 1,
       outputs: 1,

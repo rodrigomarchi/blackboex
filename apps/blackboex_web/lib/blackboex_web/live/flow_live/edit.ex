@@ -7,6 +7,10 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   use BlackboexWeb, :live_view
 
+  on_mount {BlackboexWeb.Hooks.ConfirmDialog, __MODULE__}
+
+  @behaviour BlackboexWeb.Hooks.ConfirmDialog
+
   on_mount BlackboexWeb.Hooks.PlanReview
   on_mount BlackboexWeb.FlowLive.Debug
 
@@ -208,6 +212,12 @@ defmodule BlackboexWeb.FlowLive.Edit do
       nodes: nodes
     })
   end
+
+  # The address too: a page that loads again does not open the execution
+  defp back_to_flow(%{assigns: %{selected_execution: nil}} = socket), do: socket
+
+  defp back_to_flow(socket),
+    do: socket |> leave_execution() |> push_patch(to: EditHelpers.edit_path(socket))
 
   defp leave_execution(%{assigns: %{selected_execution: nil}} = socket), do: socket
 
@@ -763,7 +773,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
     {:noreply,
      socket
-     |> leave_execution()
+     |> back_to_flow()
      |> FileUploads.clear_fields(socket.assigns.run_fields)
      |> FileUploads.allow_fields(fields, socket.assigns.flow.project_id)
      |> assign(
@@ -878,6 +888,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   def handle_event("open_automation_drawer", _params, socket) do
     {:noreply,
      socket
+     |> back_to_flow()
      |> assign(
        show_automation_drawer: true,
        webhook_secret: nil,
@@ -1589,6 +1600,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
           history={@history}
           history_days={@current_scope.project.history_days}
           flow_path={"#{@project_path}/flows/#{@flow.id}/edit"}
+          flow={@flow}
           selected_execution={@shown_execution}
           expanded_exec_node={@expanded_exec_node}
           expanded={@executions_drawer_expanded}
@@ -1647,7 +1659,30 @@ defmodule BlackboexWeb.FlowLive.Edit do
       </div>
 
       <.json_preview_modal :if={@show_json_modal} json_preview={@json_preview} />
+      <.confirm_dialog
+        :if={@confirm}
+        title={@confirm.title}
+        description={@confirm.description}
+        variant={@confirm.variant}
+        confirm_label={@confirm.confirm_label}
+        on_confirm={JS.push(@confirm.event, value: @confirm.meta)}
+      />
     </div>
     """
   end
+
+  @impl BlackboexWeb.Hooks.ConfirmDialog
+  def build_confirm("new_webhook_secret", _params) do
+    %{
+      title: "Create another secret?",
+      description:
+        "The systems that use the current one stop working until you give them the new one.",
+      variant: :warning,
+      confirm_label: "Create another",
+      event: "new_webhook_secret",
+      meta: %{}
+    }
+  end
+
+  def build_confirm(_action, _params), do: nil
 end

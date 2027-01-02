@@ -3,6 +3,17 @@ defmodule BlackboexWeb.FlowLive.EditTest do
 
   @moduletag :liveview
 
+  alias BlackboexWeb.FlowLive.EditHelpers
+
+  test "the steps have the same icon, color and name in the sidebar and on the canvas" do
+    catalog = File.read!("assets/js/lib/flow/node_catalog.js")
+
+    for step <- EditHelpers.node_types() do
+      assert catalog =~
+               ~r/#{step.type}: \{\s+color: "#{step.color}",\s+icon: "#{step.icon}",\s+label: "#{step.label}"/
+    end
+  end
+
   describe "unauthenticated" do
     test "redirects to login", %{conn: conn} do
       assert {:error, {:redirect, %{to: "/users/log-in"}}} =

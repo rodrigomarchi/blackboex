@@ -106,11 +106,13 @@ defmodule BlackboexWeb.ProjectMemberLiveTest do
         live(conn, ~p"/orgs/#{org.slug}/projects/#{project.slug}/settings/members")
 
       lv
-      |> element("[phx-click='remove_member'][phx-value-id='#{pm.id}']")
+      |> element("[phx-value-action='remove_member'][phx-value-id='#{pm.id}']")
       |> render_click()
 
+      lv |> element("#confirm-dialog-accept") |> render_click()
+
       # Button for that membership should no longer exist
-      refute has_element?(lv, "[phx-click='remove_member'][phx-value-id='#{pm.id}']")
+      refute has_element?(lv, "[phx-value-action='remove_member'][phx-value-id='#{pm.id}']")
     end
   end
 
@@ -128,7 +130,7 @@ defmodule BlackboexWeb.ProjectMemberLiveTest do
 
       refute html =~ "role-form"
       refute html =~ "add-member-form"
-      refute html =~ "phx-click=\"remove_member\""
+      refute html =~ "phx-value-action=\"remove_member\""
     end
   end
 end

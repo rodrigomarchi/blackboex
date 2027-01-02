@@ -70,7 +70,9 @@ defmodule BlackboexWeb.FlowLive.AutomationTest do
       assert render_submit(form, %{"secret" => "short"}) =~ "from 16 to 500"
       assert Flows.get_flow(ctx.org.id, ctx.flow.id).webhook_secret == "whsec_from_the_other"
 
-      view |> element("[phx-click=new_webhook_secret]") |> render_click()
+      view |> element("[phx-value-action=new_webhook_secret]") |> render_click()
+      assert Flows.get_flow(ctx.org.id, ctx.flow.id).webhook_secret == "whsec_from_the_other"
+      view |> element("#confirm-dialog-accept") |> render_click()
       refute Flows.get_flow(ctx.org.id, ctx.flow.id).webhook_secret == "whsec_from_the_other"
     end
   end

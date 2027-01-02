@@ -161,6 +161,7 @@ Consumes a token issued by `BlackboexWeb.SetupTokens` (setup wizard or invitatio
 | `execute/2` | POST | `/webhooks/flows/:org_id/:project_id/:flow_slug` | The secret of the flow, sent as `authorization: Bearer` or used to sign the body |
 | `show_execution/2` | GET | `/webhooks/flows/:org_id/:project_id/:flow_slug/executions/:execution_id` | None |
 | `resume/2` | POST | `/webhooks/flows/:org_id/:project_id/:flow_slug/executions/:execution_id/resume/:event_type` | None |
+| `only_post/2` | GET | The addresses of `execute/2` and `resume/2` | None. Answers 405 |
 
 Flow webhook URLs are deterministic and resolved by organization id, project id,
 and flow slug. 401 without the secret or a signature, 429 with `retry-after` above the limit of the flow.
@@ -168,6 +169,9 @@ The addresses of an execution need no secret: its id cannot be guessed, and the 
 Resume callbacks must include `execution_id` so the exact halted run is resumed. The payload is
 the input of the next node. `execute/2` and `resume/2` answer the same way: 200 with the output,
 200 `halted` with a `status_url` (and a `resume_url` when it waits for a webhook, not for a person), 202 when another process is running it, 422 when it failed.
+An input that the Start step refuses answers 422 at once, also in a flow that answers before it runs. A list arrives
+in `items`, and the texts of a form get the types of the Start fields. 413 for a form that is too large, and 415 for JSON
+sent as a form. `show_execution/2` has the `resume_url` too. Every address in an answer is absolute.
 
 ---
 

@@ -299,7 +299,11 @@ export const CodeBlockWithLang = CodeBlockLowlight.extend({
           zoomBar.style.display = "";
           applyZoom(1);
         } catch (err) {
-          svgContainer.innerHTML = `<span class="tiptap-mermaid-error-msg">${err.message || "Invalid diagram"}</span>`;
+          // The message repeats what the person wrote, so it is a text and not HTML
+          const message = document.createElement("span");
+          message.className = "tiptap-mermaid-error-msg";
+          message.textContent = err.message || "Invalid diagram";
+          svgContainer.replaceChildren(message);
           preview.classList.add("tiptap-mermaid-error");
           zoomBar.style.display = "none";
           const broken = document.getElementById("d" + mermaidId);

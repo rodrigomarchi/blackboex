@@ -12,6 +12,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
   import BlackboexWeb.Components.FlowEditor.RepairPanel
   import BlackboexWeb.Components.FlowEditor.StepList, only: [step_icon: 1]
   import BlackboexWeb.Components.Shared.CodeEditorField
+  import BlackboexWeb.Components.Shared.CopyLink, only: [copy_button: 1]
   import BlackboexWeb.Components.Shared.Drawer
   import BlackboexWeb.Components.Shared.FileChip
   import BlackboexWeb.Components.Shared.FilterTabs
@@ -23,11 +24,13 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
   alias BlackboexWeb.FlowLive.Debug
 
   alias Blackboex.Files
+  alias Blackboex.FlowExecutions
 
   attr :show, :boolean, default: false
   attr :history, :map, default: nil, doc: "`filter`, `page`, `pages`, `counts` and `executions`"
   attr :history_days, :integer, default: nil, doc: "for how long the project keeps it"
   attr :flow_path, :string, required: true
+  attr :flow, :map, required: true
   attr :selected_execution, :map, default: nil
   attr :expanded_exec_node, :string, default: nil
   attr :expanded, :boolean, default: false
@@ -64,6 +67,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
       </:note>
       <%= if @selected_execution do %>
         <.execution_detail
+          flow={@flow}
           execution={@selected_execution}
           expanded_node={@expanded_exec_node}
           node_names={@node_names}
@@ -240,6 +244,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
 
   # ── Execution detail ──────────────────────────────────────────────────────
 
+  attr :flow, :map, required: true
   attr :execution, :map, required: true
   attr :expanded_node, :string, default: nil
   attr :node_names, :map, default: %{}
@@ -320,6 +325,8 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
         <span class="flex-1">Waits for a person to decide</span>
         <.icon name="hero-arrow-right-mini" class="size-4 text-accent-sky" />
       </.link>
+
+      <.event_wait :for={step <- event_waits(@execution)} flow={@flow} step={step} />
 
       <%!-- Input --%>
       <div>
@@ -483,6 +490,45 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
   # A text, such as an answer of AI, is read as it is, and not as JSON with marks
   defp shown(text) when is_binary(text), do: text
   defp shown(data), do: format_json(data)
+
+  attr :flow, :map, required: true
+  attr :step, :map, required: true
+
+  defp event_wait(assigns) do
+    %{flow: flow, step: step} = assigns
+    url = FlowExecutions.resume_url(flow, step.flow_execution_id, step.wait_event_type)
+    assigns = assign(assigns, :url, url)
+
+    ~H"""
+    <div
+      class="space-y-2 rounded-lg border border-accent-amber/40 bg-accent-amber/10 px-3 py-2 text-xs"
+      data-role="execution-event"
+    >
+      <p class="flex items-center gap-2 font-medium">
+        <.icon name="hero-bell-alert-mini" class="size-4 shrink-0 text-accent-amber" />
+        <span class="min-w-0 break-words">Waits for the event “{@step.wait_event_type}”</span>
+      </p>
+      <p :if={@step.wait_until} class="flex items-center gap-2 text-muted-foreground">
+        <.icon name="hero-clock-mini" class="size-4 shrink-0" />
+        <span>
+          Until <.local_time id={"wait-#{@step.id}-until"} at={@step.wait_until} />. Then it continues
+          without the event
+        </span>
+      </p>
+      <div class="flex items-center gap-2 rounded border bg-card px-2 py-1.5">
+        <code class="min-w-0 flex-1 break-all text-2xs">{@url}</code>
+        <.copy_button url={@url} label="Copy the address that continues it" />
+      </div>
+    </div>
+    """
+  end
+
+  defp event_waits(execution),
+    do:
+      Enum.filter(
+        execution.node_executions,
+        &(&1.status == "halted" and &1.node_type == "webhook_wait")
+      )
 
   defp asks(execution),
     do:

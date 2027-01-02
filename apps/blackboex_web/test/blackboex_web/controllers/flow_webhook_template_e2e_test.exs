@@ -121,7 +121,7 @@ defmodule BlackboexWeb.FlowWebhookTemplateE2eTest do
       assert resp["execution_id"]
 
       assert resp["status_url"] ==
-               "/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}/executions/#{resp["execution_id"]}"
+               Blackboex.FlowExecutions.url(flow, resp["execution_id"])
 
       # Execution starts as pending
       execution = FlowExecutions.get_execution(resp["execution_id"])

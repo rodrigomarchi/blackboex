@@ -34,7 +34,15 @@ defmodule BlackboexWeb.FlowWebhookResumeTest do
       assert %{"status" => "halted", "resume_url" => url, "execution_id" => id} =
                start(flow, %{"id" => 7})
 
+      assert "http://" <> _ = url
       assert url =~ "/resume/order%20paid"
+
+      # Who does not get this answer finds it here, and the flow itself knows it
+      status = String.replace(url, ~r{/resume/.*}, "")
+      assert %{"data" => data} = build_conn() |> get(status) |> json_response(200)
+      assert data["resume_url"] == url
+      state = hd(data["node_executions"])["output"]["state"]
+      assert state["resume_url"] <> "/order%20paid" == url
 
       assert %{"output" => %{"id" => 7, "paid" => true}, "execution_id" => ^id} =
                url |> resume(%{"paid" => true}) |> json_response(200)
@@ -44,7 +52,10 @@ defmodule BlackboexWeb.FlowWebhookResumeTest do
       %{"resume_url" => url} = start(flow, %{"id" => 7})
 
       other = String.replace(url, "order%20paid", "other")
-      assert %{"error" => "no halted" <> _} = other |> resume(%{}) |> json_response(404)
+
+      assert %{"error" => "the execution does not wait" <> _} =
+               other |> resume(%{}) |> json_response(404)
+
       assert url |> resume(%{}) |> json_response(200)
       assert url |> resume(%{}) |> json_response(404)
     end

@@ -4,6 +4,7 @@ defmodule BlackboexWeb.Components.Helpers do
   """
   use Gettext, backend: BlackboexWeb.Gettext
 
+  alias Blackboex.Flows
   alias Phoenix.LiveView.JS
 
   # The commands are `struct()` in the specs: `JS.t()` is opaque, and Dialyzer rejects it for
@@ -93,8 +94,7 @@ defmodule BlackboexWeb.Components.Helpers do
   @doc "The address that other systems call to start a flow."
   @spec webhook_url(Blackboex.Flows.Flow.t()) :: String.t()
   def webhook_url(flow) do
-    BlackboexWeb.Endpoint.url() <>
-      "/webhooks/flows/#{flow.organization_id}/#{flow.project_id}/#{flow.slug}"
+    BlackboexWeb.Endpoint.url() <> Flows.webhook_path(flow)
   end
 
   @doc "The path that other systems call to use an API."

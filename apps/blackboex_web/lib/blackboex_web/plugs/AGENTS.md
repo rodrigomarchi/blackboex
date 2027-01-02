@@ -89,6 +89,11 @@ Readiness sub-checks:
 The usual parser of forms with files, except in `/webhooks/flows`: it leaves those unread, and
 `BlackboexWeb.MultipartForm` reads them after the controller knows who sends them.
 
+### `BlackboexWeb.Plugs.ReadBody`
+
+`Plug.Parsers` with the same options. In `/webhooks` and `/api`, a body that cannot be read answers in JSON: 400
+when it is not what its content-type says, 413 when it is larger than `length`.
+
 ### `BlackboexWeb.Plugs.CacheBodyReader`
 
 **File:** `cache_body_reader.ex`
@@ -98,7 +103,7 @@ The usual parser of forms with files, except in `/webhooks/flows`: it leaves tho
 **Position:** Endpoint, wired as the `body_reader` option of `Plug.Parsers`. Not a standalone `call/2` plug.
 
 ```elixir
-plug Plug.Parsers,
+plug BlackboexWeb.Plugs.ReadBody,
   parsers: [:urlencoded, BlackboexWeb.Plugs.MultipartParser, :json],
   body_reader: {BlackboexWeb.Plugs.CacheBodyReader, :read_body, []},
   ...
@@ -354,7 +359,7 @@ The `title` attribute in the Swagger UI HTML is escaped with a minimal HTML esca
 8.  Plug.RequestId                           ← injects X-Request-Id
 9.  BlackboexWeb.Plugs.TraceContext          ← injects trace_id into Logger metadata
 10. Plug.Telemetry                           ← emits [:phoenix, :endpoint] events
-11. Plug.Parsers (+ CacheBodyReader)         ← parses body; raw body cached in :raw_body
+11. ReadBody: Plug.Parsers (+ CacheBodyReader) ← parses body; raw body cached in :raw_body
 12. Plug.MethodOverride
 13. Plug.Head
 14. Plug.Session                             ← cookie-based session

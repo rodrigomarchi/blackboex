@@ -23,10 +23,10 @@ defmodule Blackboex.Workers.FlowExecutionWorker do
   @spec enqueue(Ecto.UUID.t()) :: {:ok, Oban.Job.t()} | {:error, Ecto.Changeset.t()}
   def enqueue(execution_id), do: %{execution_id: execution_id} |> new() |> Oban.insert()
 
-  @spec schedule_timeout(NodeExecution.t(), pos_integer()) :: Oban.Job.t()
-  def schedule_timeout(%NodeExecution{} = node, timeout_ms) do
+  @spec schedule_timeout(NodeExecution.t()) :: Oban.Job.t()
+  def schedule_timeout(%NodeExecution{} = node) do
     %{execution_id: node.flow_execution_id, timed_out_node: node.node_id}
-    |> new(scheduled_at: DateTime.add(DateTime.utc_now(), timeout_ms, :millisecond))
+    |> new(scheduled_at: node.wait_until)
     |> Oban.insert!()
   end
 

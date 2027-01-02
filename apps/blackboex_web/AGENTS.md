@@ -99,6 +99,7 @@ Login → UserSessionController.create → UserAuth.log_in_user/3
 | `TraceContext` | Adds the OpenTelemetry trace ID to Logger metadata |
 | `ScriptNonce` | Lets inline scripts of the development tools run with a nonce |
 | `RequireSetup` | Mounted in `:browser` pipeline. Redirects to `/setup` until first-run setup is complete; 404s `/setup*` afterwards. |
+| `ReadBody` | `Plug.Parsers`, with errors in JSON for webhooks and APIs |
 | `CacheBodyReader` | Keeps the raw body, used to log the request size |
 | `EmbedSites` | Which other sites can show a form or a chat (`frame-ancestors`) |
 | `HealthCheck` | Health check endpoint (bypass before router) |

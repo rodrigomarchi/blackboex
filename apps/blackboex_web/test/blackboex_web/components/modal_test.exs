@@ -17,5 +17,7 @@ defmodule BlackboexWeb.Components.ModalTest do
     assert html =~ ~s(role="dialog")
     assert html =~ ~s(aria-modal="true")
     assert html =~ ~s(aria-label="Create Page")
+    assert html =~ ~s(phx-hook="Phoenix.FocusWrap")
+    assert html =~ ~s(id="modal-body" phx-mounted=)
   end
 end

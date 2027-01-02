@@ -31,6 +31,15 @@ defmodule BlackboexWeb.UsageLive.WorkTest do
     assert_has(view, "#usage-top", "1 failed (50%)")
   end
 
+  test "says that the times do not include the runs that waited", ctx do
+    run = flow_execution_fixture(%{flow: ctx.flow})
+    refute_has(open(ctx.conn, "#{ctx.base}/usage"), "[data-role=waited]")
+
+    step = node_execution_fixture(%{flow_execution: run, node_type: "webhook_wait"})
+    {:ok, _step} = FlowExecutions.halt_node_execution(step, %{event_type: "payment"}, %{})
+    assert_has(open(ctx.conn, "#{ctx.base}/usage"), "[data-role=waited]", "1 run waited")
+  end
+
   test "the calls of the APIs", ctx do
     invocation_log_fixture(%{api_id: ctx.api.id, status_code: 200, duration_ms: 42})
     view = open(ctx.conn, "#{ctx.base}/usage/apis")

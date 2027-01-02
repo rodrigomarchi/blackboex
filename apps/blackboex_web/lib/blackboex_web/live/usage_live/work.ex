@@ -85,6 +85,10 @@ defmodule BlackboexWeb.UsageLive.Work do
       />
     </.stat_grid>
 
+    <p :if={@report.waited > 0} class="text-muted-caption" data-role="waited">
+      {waited(@report.waited)}
+    </p>
+
     <div class="grid gap-4 lg:grid-cols-2">
       <.panel class="p-6">
         <.bar_chart
@@ -154,6 +158,12 @@ defmodule BlackboexWeb.UsageLive.Work do
 
   defp page(:flows, flow), do: "#{flow.id}/edit"
   defp page(:apis, api), do: "#{api.slug}/edit/metrics"
+
+  defp waited(1), do: "1 run waited for a person or an event. The times do not include it."
+
+  defp waited(runs) do
+    "#{format_number(runs)} runs waited for a person or an event. The times do not include them."
+  end
 
   defp count(1, words), do: "1 #{words.one}"
   defp count(count, words), do: "#{format_number(count)} #{words.many}"

@@ -74,11 +74,7 @@ defmodule Blackboex.Projects.ProjectQueries do
 
     now = [
       approvals: from(a in ApprovalQueries.pending(), as: :owner),
-      failed:
-        from(e in FlowExecutionQueries.runs(),
-          as: :owner,
-          where: e.status == "failed" and e.inserted_at >= ^failed_since
-        )
+      failed: from(e in FlowExecutionQueries.failed_since(failed_since), as: :owner)
     ]
 
     (own ++ of_flows ++ now)

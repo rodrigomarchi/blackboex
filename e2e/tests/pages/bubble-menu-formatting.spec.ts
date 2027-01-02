@@ -51,10 +51,9 @@ test.describe('@feature:pages Pages Tiptap editor', () => {
     await editor.applyBubbleAction('Subscript target', 'subscript');
     await editor.applyBubbleAction('Superscript target', 'superscript');
 
-    page.once('dialog', async (dialog) => {
-      await dialog.accept('https://example.com/bubble-link');
-    });
     await editor.applyBubbleAction('Link target', 'link');
+    await page.getByLabel('Address').fill('example.com/bubble-link');
+    await page.getByRole('button', { name: 'Add link' }).click();
 
     await editor.applyBubbleAction('Centered target', 'align-center');
     await editor.applyBubbleAction('Right target', 'align-right');

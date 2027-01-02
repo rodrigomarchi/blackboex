@@ -17,6 +17,8 @@ defmodule BlackboexWeb.ProjectLive.EnvVars do
 
   alias Blackboex.ProjectEnvVars
   alias Blackboex.ProjectEnvVars.ProjectEnvVar
+  alias BlackboexWeb.Areas
+  alias BlackboexWeb.Things
 
   @impl true
   def mount(_params, _session, socket) do
@@ -32,6 +34,7 @@ defmodule BlackboexWeb.ProjectLive.EnvVars do
      |> assign(:org, org)
      |> assign(:project, project)
      |> assign(:env_vars, env_vars)
+     |> assign(:uses, if(project, do: ProjectEnvVars.uses(project.id), else: %{}))
      |> assign(:show_create_modal, false)
      |> assign(:edit_id, nil)
      |> assign(:delete_id, nil)
@@ -74,6 +77,9 @@ defmodule BlackboexWeb.ProjectLive.EnvVars do
             <span class="font-mono text-xs text-muted-foreground" data-role="masked-value">
               ••••••••
             </span>
+          </:col>
+          <:col :let={ev} label="Used by">
+            <.env_uses uses={@uses[ev.name] || []} base={project_path(@current_scope, "")} />
           </:col>
           <:col :let={ev} label="Created">
             <span class="text-xs text-muted-foreground">
@@ -128,12 +134,12 @@ defmodule BlackboexWeb.ProjectLive.EnvVars do
             field={f[:value]}
             type="text"
             label="Value"
+            autocomplete="off"
             required
           />
           <p class="text-xs text-muted-foreground">
-            Name must contain only letters, numbers and underscores. The value is stored
-            encrypted and will be masked after creation — copy it now if you need it
-            elsewhere.
+            The name has letters, numbers and underscores. The value is encrypted, and nobody can
+            read it here after you create it.
           </p>
           <.form_actions spacing="tight">
             <.button type="button" variant="outline" phx-click="close_create_modal">
@@ -163,9 +169,9 @@ defmodule BlackboexWeb.ProjectLive.EnvVars do
         >
           <input type="hidden" name="_id" value={@edit_id} />
           <.input field={f[:name]} type="text" label="Name" disabled />
-          <.input field={f[:value]} type="text" label="New value" required />
+          <.input field={f[:value]} type="text" label="New value" autocomplete="off" required />
           <p class="text-xs text-muted-foreground">
-            Name is immutable. Only the value can be updated.
+            The name stays, because code can use it. For another name, create another variable.
           </p>
           <.form_actions spacing="tight">
             <.button type="button" variant="outline" phx-click="close_edit_modal">
@@ -183,13 +189,16 @@ defmodule BlackboexWeb.ProjectLive.EnvVars do
         :if={@delete_id}
         show={true}
         on_close="close_delete_modal"
-        title="Delete Env Var"
+        title={"Delete #{name_of(@env_vars, @delete_id)}?"}
       >
         <div class="space-y-4">
-          <p class="text-sm">
-            This will permanently remove the env var. Running APIs, Flows or Playgrounds
-            that reference it will no longer receive a value.
-          </p>
+          <%= if uses = uses_of(@env_vars, @uses, @delete_id) do %>
+            <p class="text-sm">These read it, and will not get a value anymore:</p>
+            <.env_uses uses={uses} base={project_path(@current_scope, "")} />
+          <% else %>
+            <p class="text-sm">Nothing in this project reads it.</p>
+          <% end %>
+          <p class="text-sm text-muted-foreground">There is no way back.</p>
           <.form_actions spacing="tight">
             <.button type="button" variant="outline" phx-click="close_delete_modal">
               Cancel
@@ -209,6 +218,29 @@ defmodule BlackboexWeb.ProjectLive.EnvVars do
     </.page>
     """
   end
+
+  attr :uses, :list, required: true
+  attr :base, :string, required: true
+
+  defp env_uses(assigns) do
+    ~H"""
+    <span :if={@uses == []} class="text-xs text-muted-foreground">Nothing yet</span>
+    <ul :if={@uses != []} class="flex flex-wrap gap-x-3 gap-y-1" data-role="env-var-uses">
+      <li :for={%{kind: kind, thing: thing} <- @uses}>
+        <.link
+          navigate={Things.path(kind, "#{@base}/#{kind}", thing)}
+          class="inline-flex items-center gap-1.5 text-xs hover:underline"
+        >
+          <.icon name={Areas.get(kind).icon} class={"size-3.5 text-#{Areas.get(kind).color}"} />
+          {thing.name}
+        </.link>
+      </li>
+    </ul>
+    """
+  end
+
+  defp uses_of(env_vars, uses, id), do: uses[name_of(env_vars, id)]
+  defp name_of(env_vars, id), do: Enum.find_value(env_vars, &(&1.id == id && &1.name))
 
   # ── Create ──────────────────────────────────────────────────────────────
 

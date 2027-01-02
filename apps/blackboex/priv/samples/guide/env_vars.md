@@ -15,6 +15,8 @@ Open [Env Vars]({{screen:/settings/env-vars}}) and choose **New Env Var**. The n
 
 Everything uses the new value from the next run on. There is nothing to publish again.
 
+The list says who uses each one. Look at it before you delete one: who reads a name that does not exist gets nothing.
+
 ## Try it
 
 Create `GREETING`, and open [Project Env Vars]({{playground:read_env_vars}}) to read it.

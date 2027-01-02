@@ -220,4 +220,22 @@ defmodule BlackboexWeb.ProjectLive.EnvVarsTest do
       refute html =~ "plaintext-should-be-hidden-abc"
     end
   end
+
+  test "says who reads each one, also before it is deleted", ctx do
+    attrs = %{organization_id: ctx.org.id, project_id: ctx.project.id, value: "value"}
+    used = project_env_var_fixture(Map.put(attrs, :name, "USED"))
+    free = project_env_var_fixture(Map.put(attrs, :name, "FREE"))
+    flow = flow_fixture(%{user: ctx.user, org: ctx.org, project: ctx.project, name: "Call them"})
+    set_definition!(flow, linear_definition([{"elixir_code", %{"code" => ~s|env["USED"]|}}]))
+
+    path = ~p"/orgs/#{ctx.org.slug}/projects/#{ctx.project.slug}/settings/env-vars"
+    {:ok, view, _html} = live(ctx.conn, path)
+    assert_has(view, "[data-role=env-var-uses] a[href$='/flows/#{flow.id}/edit']", "Call them")
+
+    ask =
+      &(view |> element("[data-role=delete-env-var][phx-value-id='#{&1.id}']") |> render_click())
+
+    assert ask.(used) =~ "will not get a value anymore"
+    assert ask.(free) =~ "Nothing in this project reads it"
+  end
 end

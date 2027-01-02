@@ -17,7 +17,7 @@ describe("bubble menu helpers", () => {
     expect(menu.querySelector("[data-action='align-left']")).toBeTruthy();
   });
 
-  it("prompts for links and restores selection", () => {
+  it("asks for links and restores selection", async () => {
     const run = vi.fn();
     const chain = {
       focus: () => chain,
@@ -31,7 +31,7 @@ describe("bubble menu helpers", () => {
       chain: () => chain,
     };
 
-    promptForLink(editor, () => "https://example.com");
+    await promptForLink(editor, async () => "https://example.com");
 
     expect(chain.setTextSelection).toHaveBeenCalledWith({ from: 1, to: 4 });
     expect(chain.setLink).toHaveBeenCalledWith({
@@ -39,5 +39,9 @@ describe("bubble menu helpers", () => {
       target: "_blank",
     });
     expect(run).toHaveBeenCalled();
+
+    chain.setLink.mockClear();
+    await promptForLink(editor, async () => null);
+    expect(chain.setLink).not.toHaveBeenCalled();
   });
 });

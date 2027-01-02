@@ -27,10 +27,10 @@ test.describe('@feature:apis APIs', () => {
     );
 
     // Leaving asks first, and "no" stays with the text
-    const question = page.waitForEvent('dialog');
-    const leave = page.getByRole('link', { name: 'Publish', exact: true }).click();
-    await (await question).dismiss();
-    await leave;
+    await page.getByRole('link', { name: 'Publish', exact: true }).click();
+    const question = page.getByRole('alertdialog', { name: 'Leave without saving?' });
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    await expect(question).toBeHidden();
     await expect(editor.codeContent).toContainText('double');
 
     await editor.writeCode('def handle(params), do: %{double: params["n"] * 2}');

@@ -120,7 +120,7 @@ skipped   (branch not taken)
 | `get_execution_for_org/2` | `(org_id, id)` | `FlowExecution.t() \| nil` | Org-scoped fetch (use this from web layer) |
 | `get_execution_for_flow/2` | `(flow_id, id)` | `FlowExecution.t() \| nil` | Flow-scoped fetch for public status URLs |
 | `last_runs/2` | `([Flow.t()], count)` | `%{flow_id => [map()]}` | The last runs of each flow, the oldest first, for a list |
-| `recent_failures/3` | `(project_id, since, count)` | `[FlowExecution.t()]` | The last runs that failed, with their flow |
+| `recent_failures/3` | `(project_id, since, count)` | `[FlowExecution.t()]` | The last runs that failed, with their flow. A flow that took down the one that called it is not there: its caller is |
 | `list_executions_for_flow/3` | `(flow_id, filter \\ "all", page \\ 1)` | `[FlowExecution.t()]` | A page of its history, 25 at a time, the last ones first |
 | `history_filters/0` | `()` | `[String.t()]` | `all`, `completed`, `failed`, `waiting` (halted) and `running` (also pending) |
 | `count_executions_for_flow/1` | `(flow_id)` | `%{filter => count}` | How many each filter has |

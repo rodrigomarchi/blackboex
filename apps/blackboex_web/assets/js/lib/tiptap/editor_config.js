@@ -114,6 +114,11 @@ export function buildTiptapExtensions({ bubbleMenuEl, placeholder }) {
     BubbleMenu.configure({
       element: bubbleMenuEl,
       shouldShow: shouldShowBubbleMenu,
+      // Next to the editor, each answer of the server would take the menu away from the page
+      tippyOptions: {
+        appendTo: () => document.body,
+        placement: "top-start",
+      },
     }),
     SlashCommands.configure({
       suggestion: createSlashSuggestion(),

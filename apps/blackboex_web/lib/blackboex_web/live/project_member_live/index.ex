@@ -14,6 +14,7 @@ defmodule BlackboexWeb.ProjectMemberLive.Index do
   import BlackboexWeb.Components.Badge
   import BlackboexWeb.Components.UI.SectionHeading
   import BlackboexWeb.Components.UI.InlineSelect
+  import BlackboexWeb.Components.Shared.Hint
   import BlackboexWeb.Components.Shared.SettingsTabs
 
   alias Blackboex.Organizations
@@ -37,6 +38,7 @@ defmodule BlackboexWeb.ProjectMemberLive.Index do
      socket
      |> assign(:page_title, "Project Members")
      |> assign(:project, project)
+     |> assign(:org_roles, org_roles(org))
      |> assign(:org, org)
      |> assign(:explicit_members, explicit_members)
      |> assign(:implicit_members, implicit_members)
@@ -108,6 +110,11 @@ defmodule BlackboexWeb.ProjectMemberLive.Index do
         {:noreply, put_flash(socket, :error, "Failed to add member")}
     end
   end
+
+  defp org_roles(nil), do: %{}
+
+  defp org_roles(org),
+    do: Map.new(Organizations.list_memberships(org), &{&1.user_id, "#{&1.role}"})
 
   defp load_member_data(org, project, current_user) do
     explicit = Projects.list_project_members(project.id)
@@ -194,6 +201,7 @@ defmodule BlackboexWeb.ProjectMemberLive.Index do
                 phx-value-action="remove_member"
                 phx-value-id={m.id}
                 phx-value-email={m.user && m.user.email}
+                phx-value-org_role={@org_roles[m.user_id]}
               >
                 Remove
               </.button>
@@ -216,6 +224,17 @@ defmodule BlackboexWeb.ProjectMemberLive.Index do
           </:col>
         </.table>
       </div>
+
+      <.hint
+        :if={@is_admin and @eligible_members == []}
+        icon="hero-user-plus-mini"
+        data-role="nobody-to-add"
+      >
+        Everybody of the organization already enters this project. To bring another person, <.link
+          navigate={org_path(@current_scope, "/members")}
+          class="link"
+        >invite them to the organization</.link>.
+      </.hint>
 
       <%!-- Add member form --%>
       <div :if={@is_admin and @eligible_members != []} class="space-y-3">
@@ -257,7 +276,12 @@ defmodule BlackboexWeb.ProjectMemberLive.Index do
   def build_confirm("remove_member", params) do
     %{
       title: "Remove #{params["email"]}?",
-      description: "They lose the access to this project, and stay in the organization.",
+      description:
+        if(params["org_role"] in ["owner", "admin"],
+          do:
+            "They still enter it, as an #{params["org_role"]} of the organization. Only the role in this project goes away.",
+          else: "They lose the access to this project, and stay in the organization."
+        ),
       variant: :danger,
       confirm_label: "Remove",
       event: "remove_member",

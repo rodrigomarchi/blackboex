@@ -5,7 +5,7 @@
  * category, creating the floating menu, keyboard navigation, command selection,
  * and cleanup on Escape.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   COMMANDS,
   createSlashSuggestion,
@@ -31,6 +31,21 @@ describe("slash commands", () => {
     expect(
       suggestion.items({ query: "alignment" }).map((cmd) => cmd.title),
     ).toContain("Align Left");
+  });
+
+  it("asks for the address of an image, and adds nothing when nobody gives it", async () => {
+    const chain = { run: vi.fn() };
+    for (const name of ["focus", "deleteRange", "setImage"])
+      chain[name] = vi.fn(() => chain);
+    const editor = { chain: () => chain, commands: { focus: vi.fn() } };
+    const image = COMMANDS.find((command) => command.title === "Image");
+
+    await image.command({ editor, range: {} }, async () => null);
+    expect(chain.deleteRange).toHaveBeenCalled();
+    expect(chain.setImage).not.toHaveBeenCalled();
+
+    await image.command({ editor, range: {} }, async () => "https://a.co/b");
+    expect(chain.setImage).toHaveBeenCalledWith({ src: "https://a.co/b" });
   });
 
   it("handles menu keyboard navigation", () => {

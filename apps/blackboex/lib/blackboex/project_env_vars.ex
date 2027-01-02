@@ -6,6 +6,7 @@ defmodule Blackboex.ProjectEnvVars do
 
   alias Blackboex.ProjectEnvVars.Crud
   alias Blackboex.ProjectEnvVars.ProjectEnvVar
+  alias Blackboex.ProjectEnvVars.Uses
 
   defdelegate list_env_vars(project_id), to: Crud
   defdelegate get_env_var(project_id, name), to: Crud
@@ -13,6 +14,9 @@ defmodule Blackboex.ProjectEnvVars do
   defdelegate update(env_var, attrs), to: Crud
   defdelegate delete(env_var), to: Crud
   defdelegate load_runtime_map(project_id), to: Crud
+
+  defdelegate names_in(code), to: Uses, as: :names
+  defdelegate uses(project_id), to: Uses, as: :by_name
 
   @doc """
   Convenience `change/2` wrapper for the schema changeset — useful in

@@ -574,7 +574,7 @@ Module: `BlackboexWeb.Components.Modal`
 | `title` | `:string` | `nil` | Modal header text |
 | `class` | `:string` | `nil` | Additional classes on the dialog panel |
 
-Slot: `:inner_block` (required). Handles: fixed backdrop, Escape key, backdrop click, close button, `role="dialog"` + `aria-modal` (named by `title`).
+Slot: `:inner_block` (required). Handles: fixed backdrop, Escape key, backdrop click, close button, `role="dialog"` + `aria-modal` (named by `title`). The focus starts in the first field of the body and Tab stays inside. Give an `id` when two can be open.
 
 ```heex
 <.modal show={@show_delete_modal} on_close="close_modal" title="Delete API">

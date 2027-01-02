@@ -43,10 +43,34 @@ defmodule Blackboex.FlowExecutions.FlowExecutionQueries do
   @doc "The runs of a project that failed since a time, the last one first, with their flow."
   @spec failures(Ecto.UUID.t(), DateTime.t()) :: Ecto.Query.t()
   def failures(project_id, since) do
-    from e in runs(),
-      where: e.project_id == ^project_id and e.status == "failed" and e.inserted_at >= ^since,
+    from e in failed_since(since),
+      where: e.project_id == ^project_id,
       order_by: [desc: e.inserted_at],
       preload: :flow
+  end
+
+  @doc """
+  The runs that failed since a time. A flow that took down the flow that called it is one
+  failure, the one of the flow that called.
+  """
+  @spec failed_since(DateTime.t()) :: Ecto.Query.t()
+  def failed_since(since) do
+    from e in runs(),
+      left_join: parent in assoc(e, :parent_execution),
+      where: e.status == "failed" and e.inserted_at >= ^since,
+      where: is_nil(parent.id) or parent.status != "failed"
+  end
+
+  @doc "One step that waited for a person or an event, of the execution that the query calls `:run`."
+  @spec wait_of_run() :: Ecto.Query.t()
+  def wait_of_run do
+    from n in NodeExecution,
+      where: n.flow_execution_id == parent_as(:run).id,
+      where:
+        not is_nil(n.wait_event_type) or not is_nil(n.wait_until) or
+          fragment("cardinality(?) > 0", n.waits_on),
+      limit: 1,
+      select: %{id: n.id}
   end
 
   @filters %{

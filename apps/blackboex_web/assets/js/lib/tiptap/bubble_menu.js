@@ -1,6 +1,11 @@
 /**
  * @file Builds and wires the floating Tiptap formatting bubble menu.
  */
+import { askText, readAddress } from "../ui/ask";
+
+/** The kinds of address that a link of a text can have. */
+const LINKS = ["http:", "https:", "mailto:", "tel:"];
+
 /**
  * Inline mark buttons shown when the user selects editable rich text.
  */
@@ -120,15 +125,15 @@ function createBubbleButton(doc, { label, action, style, title }) {
  * Connects toolbar buttons to editor commands and keeps active state in sync.
  * @param {HTMLElement} menu - Bubble menu returned by `createBubbleMenuEl`.
  * @param {{on: Function}} editor - Tiptap editor instance.
- * @param {Function} prompt - Prompt implementation used by link insertion.
+ * @param {Function} ask - Asks for the address of a link.
  * @returns {void}
  */
-export function wireBubbleMenuButtons(menu, editor, prompt = window.prompt) {
+export function wireBubbleMenuButtons(menu, editor, ask = askText) {
   menu.querySelectorAll("button[data-action]").forEach((button) => {
     const action = button.dataset.action;
     button.addEventListener("mousedown", (event) => {
       event.preventDefault();
-      handleBubbleAction(editor, action, prompt);
+      handleBubbleAction(editor, action, ask);
     });
   });
 
@@ -140,10 +145,10 @@ export function wireBubbleMenuButtons(menu, editor, prompt = window.prompt) {
  * Dispatches one bubble menu action to the corresponding Tiptap command chain.
  * @param {{chain: Function}} editor - Tiptap editor instance.
  * @param {string | undefined} action - Action read from the clicked button dataset.
- * @param {Function} prompt - Prompt implementation used by link insertion.
- * @returns {boolean} Tiptap command result, or false for unknown actions.
+ * @param {Function} ask - Asks for the address of a link.
+ * @returns {boolean | Promise<void>} Tiptap command result, or false for unknown actions.
  */
-export function handleBubbleAction(editor, action, prompt = window.prompt) {
+export function handleBubbleAction(editor, action, ask = askText) {
   switch (action) {
     case "bold":
       return editor.chain().focus().toggleBold().run();
@@ -162,7 +167,7 @@ export function handleBubbleAction(editor, action, prompt = window.prompt) {
     case "superscript":
       return editor.chain().focus().toggleSuperscript().run();
     case "link":
-      return promptForLink(editor, prompt);
+      return promptForLink(editor, ask);
     case "align-left":
       return editor.chain().focus().setTextAlign("left").run();
     case "align-center":
@@ -175,29 +180,30 @@ export function handleBubbleAction(editor, action, prompt = window.prompt) {
 }
 
 /**
- * Toggles an active link off or prompts for a URL and applies it to the selection.
+ * Toggles an active link off or asks for an address and applies it to the selection.
  * @param {{isActive: Function, state: {selection: {from: number, to: number}}, chain: Function}} editor - Tiptap editor instance.
- * @param {Function} prompt - Prompt implementation, injectable for tests.
- * @returns {boolean} Tiptap command result.
+ * @param {Function} ask - Asks for the address, injectable for tests.
+ * @returns {Promise<void>} Ends when the person answered.
  */
-export function promptForLink(editor, prompt = window.prompt) {
+export async function promptForLink(editor, ask = askText) {
   if (editor.isActive("link")) {
-    return editor.chain().focus().unsetLink().run();
+    editor.chain().focus().unsetLink().run();
+    return;
   }
 
   const { from, to } = editor.state.selection;
-  const url = prompt("URL:");
+  const href = await ask({
+    title: "Add a link",
+    label: "Address",
+    placeholder: "https://example.com",
+    accept: "Add link",
+    read: (text) => readAddress(text, LINKS),
+  });
+  if (editor.isDestroyed) return;
 
-  if (url) {
-    return editor
-      .chain()
-      .focus()
-      .setTextSelection({ from, to })
-      .setLink({ href: url, target: "_blank" })
-      .run();
-  }
-
-  return editor.chain().focus().run();
+  const chain = editor.chain().focus().setTextSelection({ from, to });
+  if (href) chain.setLink({ href, target: "_blank" });
+  chain.run();
 }
 
 /**

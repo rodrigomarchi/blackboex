@@ -20,8 +20,7 @@ defmodule BlackboexWeb.Components.ConfirmDialogTest do
     assert LazyHTML.attribute(dialog, "aria-modal") == ["true"]
     assert LazyHTML.attribute(dialog, "aria-label") == ["Delete Orders?"]
     assert LazyHTML.attribute(dialog, "aria-describedby") == ["confirm-dialog-description"]
-    assert [mounted] = LazyHTML.attribute(dialog, "phx-mounted")
-    assert mounted =~ "focus_first"
+    assert LazyHTML.attribute(dialog, "phx-hook") == ["Phoenix.FocusWrap"]
 
     assert html
            |> LazyHTML.from_fragment()

@@ -10,6 +10,7 @@ Hooks in this project are split by responsibility:
 - `assets/js/hooks/global/**` — global hooks loaded by `app.js`.
 - `assets/js/lib/**` — calculations, parsing, payload builders, editor setup, browser adapters, storage, layout, and render helpers.
 - `assets/test/hooks/**` — hook tests, mirrored by hook area.
+- `assets/js/lib/ui/ask.js` — the only way the JavaScript asks something: `askYesNo` and `askText` open a dialog of ours. Never use `window.confirm`, `window.prompt` or `window.alert`. What the server asks uses `ui/confirm_dialog.ex`.
 - `assets/test/lib/**` — library tests, mirrored by library area.
 
 `app.js` is the single LiveSocket owner for the main web layout. It imports every public hook used by that layout and builds a complete `hooks` map before calling `new LiveSocket(...)`.
@@ -179,7 +180,7 @@ Hooks in this project are split by responsibility:
 
 **Registered in:** `assets/js/app.js`
 
-**Logic libs:** `lib/tiptap/lowlight_languages.js`, `lib/tiptap/bubble_menu.js`, `lib/tiptap/editor_options.js`, `lib/tiptap/markdown_sync.js`, `lib/tiptap/rich_markdown.js`, `lib/tiptap/slash_commands.js`, `lib/tiptap/code_block_lang.js`
+**Logic libs:** `lib/tiptap/lowlight_languages.js`, `lib/tiptap/bubble_menu.js`, `lib/tiptap/editor_options.js`, `lib/tiptap/markdown_sync.js`, `lib/tiptap/rich_markdown.js`, `lib/tiptap/slash_commands.js`, `lib/tiptap/code_block_lang.js`, `lib/ui/ask.js`
 
 **Tests:** `test/lib/tiptap/**`
 
@@ -245,7 +246,7 @@ Hooks in this project are split by responsibility:
 
 **Used by:** `live/api_live/edit/chat_live.ex`, on `#api-code`. The flow editor calls `guardUnsaved` itself.
 
-**Logic libs:** `lib/browser/leaving.js`
+**Logic libs:** `lib/browser/leaving.js`, `lib/ui/ask.js`
 
 **DOM attributes:** `data-unsaved`, `"true"` while there are changes. A `CodeEditor` inside also tells it about text that is on its way to the server
 

@@ -19,7 +19,7 @@ A project with nothing inside shows what you can make in it.
 [Usage]({{screen:/usage}}) shows how much the flows and the [APIs]({{screen:/usage/apis}}) work, in the last 24 hours, 7 days or 30 days:
 
 - How many times they ran, and how many failed
-- How long they take on average, and the time that 95% of them stay under
+- How long they take on average, and the time that 95% of them stay under. Runs that waited for a person or an event are not in these times
 - When it was, hour by hour or day by day
 - The ones that worked the most. Choose one to open it
 

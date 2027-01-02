@@ -13,7 +13,6 @@ defmodule Blackboex.Flows.Package do
   alias Blackboex.Apis
   alias Blackboex.Apis.ApiFile
   alias Blackboex.FlowExecutor.BlackboexFlow
-  alias Blackboex.FlowExecutor.EnvResolver
   alias Blackboex.Flows
   alias Blackboex.Flows.Flow
   alias Blackboex.Flows.References
@@ -182,15 +181,11 @@ defmodule Blackboex.Flows.Package do
   @doc "The names of the variables that its flows and its APIs read."
   @spec env_names(t()) :: [String.t()]
   def env_names(%__MODULE__{} = package) do
-    in_flows = Enum.flat_map(package.flows, &EnvResolver.names(&1.definition))
-
     in_apis =
-      for api <- package.apis,
-          %{file_type: "source", content: code} <- api.files,
-          [name] <- Regex.scan(~r/\benv\(\s*"(\w+)"/, code || "", capture: :all_but_first),
-          do: name
+      for api <- package.apis, %{file_type: "source", content: code} <- api.files, do: code
 
-    Enum.sort(Enum.uniq(in_flows ++ in_apis))
+    in_flows = Enum.map(package.flows, & &1.definition)
+    Enum.sort(ProjectEnvVars.names_in(in_flows ++ in_apis))
   end
 
   # ── File ─────────────────────────────────────────────────────

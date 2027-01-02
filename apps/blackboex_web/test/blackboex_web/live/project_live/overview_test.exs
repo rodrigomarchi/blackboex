@@ -62,6 +62,22 @@ defmodule BlackboexWeb.ProjectLive.OverviewTest do
     assert_has(view, "[data-role=week]", "1 failed")
   end
 
+  test "a flow that took down the flow that called it is one failure", ctx do
+    outer = failed_run(flow(ctx, %{name: "Close the month"}))
+    inner = failed_run(flow(ctx, %{name: "Send report"}))
+    origin = [parent_execution_id: outer.id, parent_node_id: "n2"]
+    inner |> Ecto.Changeset.change(origin) |> Blackboex.Repo.update!()
+
+    view = open(ctx)
+    assert_has(view, "[data-role=failed]", "Close the month")
+    refute_has(view, "[data-role=failed]", "Send report")
+    assert Blackboex.Projects.contents([ctx.project])[ctx.project.id][:failed] == 1
+
+    # Who called went on without it, so this is the only place that says it
+    outer |> Ecto.Changeset.change(status: "completed") |> Blackboex.Repo.update!()
+    assert_has(open(ctx), "[data-role=failed]", "Send report")
+  end
+
   test "a new approval appears by itself, also in the menu", ctx do
     flow(ctx)
     view = open(ctx)

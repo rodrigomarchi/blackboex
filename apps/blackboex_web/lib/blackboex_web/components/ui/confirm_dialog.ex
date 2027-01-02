@@ -52,13 +52,12 @@ defmodule BlackboexWeb.Components.ConfirmDialog do
       />
 
       <%!-- Dialog --%>
-      <div
+      <.focus_wrap
         id="confirm-dialog"
         role="alertdialog"
         aria-modal="true"
         aria-label={@title}
         aria-describedby="confirm-dialog-description"
-        phx-mounted={JS.focus_first()}
         class="relative z-10 w-full max-w-md mx-4 rounded-xl border bg-card text-card-foreground shadow-2xl animate-in zoom-in-95 fade-in duration-200"
       >
         <div class="p-6">
@@ -103,7 +102,7 @@ defmodule BlackboexWeb.Components.ConfirmDialog do
             {@confirm_label}
           </.button>
         </div>
-      </div>
+      </.focus_wrap>
     </div>
     """
   end

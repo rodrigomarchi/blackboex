@@ -3,6 +3,7 @@
  */
 import { Extension } from "@tiptap/core";
 import Suggestion from "@tiptap/suggestion";
+import { askText, readAddress } from "../ui/ask";
 
 /**
  * Commands exposed after typing `/` in the rich editor.
@@ -118,11 +119,18 @@ export const COMMANDS = [
     description: "Embed an image from URL",
     icon: "🖼",
     category: "media",
-    command: ({ editor, range }) => {
-      const url = window.prompt("Image URL:");
-      if (url) {
-        editor.chain().focus().deleteRange(range).setImage({ src: url }).run();
-      }
+    command: async ({ editor, range }, ask = askText) => {
+      editor.chain().focus().deleteRange(range).run();
+      const src = await ask({
+        title: "Add an image",
+        label: "Address of the image",
+        placeholder: "https://example.com/photo.png",
+        accept: "Add image",
+        read: readAddress,
+      });
+      if (editor.isDestroyed) return;
+      if (src) editor.chain().focus().setImage({ src }).run();
+      else editor.commands.focus();
     },
   },
 

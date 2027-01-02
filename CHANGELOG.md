@@ -187,6 +187,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- The dialogs take the focus, so a person can type at once and the keyboard stays in them
+- The env vars say which flows, APIs and playgrounds read each one, also before you delete it
+- A copy of a flow says which env vars its code needs in the other project
+- The overview shows a failure once, when a flow fails because of a flow inside it
+- The times of Usage do not count the time that a run waited for a person or an event
+- The bar that formats the text of a page stays after the page is saved
+- The address of a link or an image in a page is asked in a dialog of ours, which says when it is not right
 - A click in Run or Activate right after a change in a step used the flow without that change
 - An active flow could be saved with code that cannot run, and it stopped working for everybody
 - The steps Sub-Flow, For Each, Condition and Debug say what went wrong in words, with the item, the field or the flow that failed

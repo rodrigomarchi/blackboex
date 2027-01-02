@@ -133,4 +133,33 @@ defmodule BlackboexWeb.ProjectMemberLiveTest do
       refute html =~ "phx-value-action=\"remove_member\""
     end
   end
+
+  describe "what the screen says" do
+    test "nobody is left to add, and where new people come from", ctx do
+      project_membership_fixture(%{project: ctx.project, user: ctx.org_admin, role: :viewer})
+      project_membership(ctx)
+      path = ~p"/orgs/#{ctx.org.slug}/projects/#{ctx.project.slug}/settings/members"
+      {:ok, view, _html} = live(ctx.conn, path)
+
+      assert_has(view, "[data-role=nobody-to-add] a[href='/orgs/#{ctx.org.slug}/members']")
+    end
+
+    test "an owner of the organization still enters the project after it", ctx do
+      path = ~p"/orgs/#{ctx.org.slug}/projects/#{ctx.project.slug}/settings/members"
+      mine = project_membership(ctx)
+      {:ok, view, _html} = live(ctx.conn, path)
+
+      html = view |> element("button[phx-value-id='#{mine.id}']", "Remove") |> render_click()
+      assert html =~ "They still enter it"
+
+      theirs = ctx.project_membership
+      html = view |> element("button[phx-value-id='#{theirs.id}']", "Remove") |> render_click()
+      assert html =~ "They lose the access"
+    end
+  end
+
+  defp project_membership(%{project: project, user: user}) do
+    Enum.find(Blackboex.Projects.list_project_members(project.id), &(&1.user_id == user.id)) ||
+      project_membership_fixture(%{project: project, user: user, role: :admin})
+  end
 end

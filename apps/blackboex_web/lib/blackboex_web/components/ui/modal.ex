@@ -13,6 +13,9 @@ defmodule BlackboexWeb.Components.Modal do
   import BlackboexWeb.Components.Button
   import BlackboexWeb.Components.Icon
 
+  alias Phoenix.LiveView.JS
+
+  attr :id, :string, default: "modal"
   attr :show, :boolean, required: true
   attr :on_close, :string, required: true
   attr :title, :string, default: nil
@@ -33,7 +36,9 @@ defmodule BlackboexWeb.Components.Modal do
         class="absolute inset-0 bg-black/50"
         phx-click={@on_close}
       />
-      <div
+      <%!-- The keys stay in the dialog, and begin in its first field and not in the close button --%>
+      <.focus_wrap
+        id={@id}
         role="dialog"
         aria-modal="true"
         aria-label={@title}
@@ -59,8 +64,10 @@ defmodule BlackboexWeb.Components.Modal do
             <.icon name="hero-x-mark" class="h-4 w-4" />
           </.button>
         </div>
-        {render_slot(@inner_block)}
-      </div>
+        <div id={"#{@id}-body"} phx-mounted={JS.focus_first()}>
+          {render_slot(@inner_block)}
+        </div>
+      </.focus_wrap>
     </div>
     """
   end

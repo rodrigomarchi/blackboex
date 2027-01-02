@@ -37,6 +37,7 @@ import {
 } from "../lib/flow/drawflow_interactions";
 import { wireDrawflowToolbar } from "../lib/flow/drawflow_toolbar";
 import { guardUnsaved } from "../lib/browser/leaving";
+import { askYesNo } from "../lib/ui/ask";
 
 // `n3` in a definition is `3` on the canvas
 const drawflowId = (id) => String(id).replace(/^n/, "");
@@ -408,19 +409,17 @@ const DrawflowEditor = {
     });
 
     // ── Flow AI Agent: replace canvas with LLM-generated definition ──────────
-    this.handleEvent("flow_chat:reload_definition", ({ definition }) => {
+    this.handleEvent("flow_chat:reload_definition", async ({ definition }) => {
       if (!definition || !Array.isArray(definition.nodes)) return;
 
-      // Guard against silently wiping out in-flight user edits. `dataChanged`
-      // is toggled on by the change handlers (node moves, edge creates,
-      // property updates) and cleared on explicit save. If the user has
-      // pending changes, ask before replacing. They can still cancel.
+      // The person says if the answer of the agent can take the place of changes that are not saved
       if (this._dataChanged) {
-        const proceed = window.confirm(
-          "You have unsaved canvas changes. " +
-            "Applying the agent response will overwrite them. Continue?",
-        );
-        if (!proceed) return;
+        const replace = await askYesNo({
+          title: "Replace your changes?",
+          text: "The agent changed the flow, and you have changes that are not saved. They are lost if you show the new flow.",
+          accept: "Show the new flow",
+        });
+        if (!replace || this._destroyed) return;
       }
 
       // The new flow also takes the place of an execution that is on the canvas

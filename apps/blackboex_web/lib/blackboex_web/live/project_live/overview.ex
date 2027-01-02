@@ -81,7 +81,7 @@ defmodule BlackboexWeb.ProjectLive.Overview do
       <.empty_project :if={@inside == %{}} makes={@makes} base={@base} />
 
       <div :if={@inside != %{}} class="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
-        <div class="space-y-4">
+        <div class="min-w-0 space-y-4">
           <.needs_you
             approvals={@approvals}
             failures={@failures}
@@ -91,7 +91,7 @@ defmodule BlackboexWeb.ProjectLive.Overview do
           />
           <.runs_next :if={@inside[:schedules]} schedules={@schedules} base={@base} now={@now} />
         </div>
-        <div class="space-y-4">
+        <div class="min-w-0 space-y-4">
           <.week week={@week} path={"#{@base}/usage"} />
           <.spending_of_month
             spending={@spending}

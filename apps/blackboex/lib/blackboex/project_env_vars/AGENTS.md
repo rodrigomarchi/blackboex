@@ -35,6 +35,13 @@ Sub-contexts surfaced via `defdelegate`:
 | `delete(struct)` | `{:ok, struct}` \| `{:error, :stale}` |
 | `load_runtime_map(project_id)` | `%{String.t() => String.t()}` — single source for runtime injection |
 
+### `ProjectEnvVars.Uses`
+
+| Function | Returns |
+|----------|---------|
+| `names_in(text_or_definition)` | the names that a code or a definition reads |
+| `uses(project_id)` | who reads each name, for the list and for the question before deleting |
+
 ## Runtime Injection Contract
 
 | Runtime | Injection point | Exposure to user code |

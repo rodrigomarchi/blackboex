@@ -16,8 +16,11 @@ defmodule Blackboex.Usage.UsageQueries do
   @spec flow_runs([Ecto.UUID.t()], DateTime.t()) :: Ecto.Query.t()
   def flow_runs(project_ids, since) do
     from e in FlowExecutionQueries.runs(),
+      as: :run,
       join: f in Flow,
       on: f.id == e.flow_id,
+      left_lateral_join: w in subquery(FlowExecutionQueries.wait_of_run()),
+      on: true,
       where: f.project_id in ^project_ids and e.inserted_at >= ^since,
       select: %{
         id: f.id,
@@ -25,7 +28,9 @@ defmodule Blackboex.Usage.UsageQueries do
         name: f.name,
         slug: f.slug,
         at: e.inserted_at,
-        ms: e.duration_ms,
+        # The hours until a person answers say nothing about how fast the flow is
+        ms: type(fragment("CASE WHEN ? IS NULL THEN ? END", w.id, e.duration_ms), :integer),
+        waited: not is_nil(w.id),
         failed: e.status == "failed"
       }
   end
@@ -43,6 +48,7 @@ defmodule Blackboex.Usage.UsageQueries do
         slug: a.slug,
         at: l.inserted_at,
         ms: l.duration_ms,
+        waited: false,
         failed: l.status_code >= 400
       }
   end
@@ -53,6 +59,7 @@ defmodule Blackboex.Usage.UsageQueries do
       select: %{
         total: count(),
         failed: filter(count(), w.failed),
+        waited: filter(count(), w.waited),
         average_ms: type(avg(w.ms), :float),
         slow_ms: type(fragment("PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY ?)", w.ms), :float)
       }

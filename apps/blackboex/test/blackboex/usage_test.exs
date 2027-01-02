@@ -3,6 +3,7 @@ defmodule Blackboex.UsageTest do
   use Blackboex.DataCase, async: true
 
   alias Blackboex.Apis.InvocationLog
+  alias Blackboex.FlowExecutions
   alias Blackboex.FlowExecutions.FlowExecution
   alias Blackboex.Repo
   alias Blackboex.Usage
@@ -59,6 +60,22 @@ defmodule Blackboex.UsageTest do
 
     both = Usage.flows([ctx.project.id, ctx.elsewhere.project.id], :day)
     assert Enum.map(both.top, & &1.name) == ["Invoices", "Other"]
+  end
+
+  test "a run that waited counts, but the time it waited does not", ctx do
+    flow = flow_fixture(ctx.attrs)
+    run(flow, "completed", 100)
+    hour = 3_600_000
+
+    for wait <- [%{event_type: "payment"}, %{waits_on: [Ecto.UUID.generate()]}] do
+      waited = run(flow, "completed", hour)
+      step = node_execution_fixture(%{flow_execution: waited, node_type: "approval"})
+      {:ok, _step} = FlowExecutions.halt_node_execution(step, wait, %{})
+    end
+
+    report = Usage.flows([ctx.project.id], :day)
+    assert %{total: 3, waited: 2, average_ms: 100.0, slow_ms: 100.0} = report
+    assert [%{total: 3, average_ms: 100.0}] = report.top
   end
 
   test "the tests of a flow do not count", ctx do

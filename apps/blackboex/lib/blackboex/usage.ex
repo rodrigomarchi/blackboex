@@ -22,6 +22,7 @@ defmodule Blackboex.Usage do
   @type report :: %{
           total: non_neg_integer(),
           failed: non_neg_integer(),
+          waited: non_neg_integer(),
           average_ms: float() | nil,
           slow_ms: float() | nil,
           moments: [moment()],

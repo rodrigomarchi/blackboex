@@ -34,25 +34,33 @@ describe("guardUnsaved", () => {
     return event.defaultPrevented;
   };
 
-  it("asks before a link leaves, and stays when the person says no", () => {
-    const ask = vi.fn(() => false);
+  const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+  it("asks before a link leaves, and stays when the person says no", async () => {
+    const ask = vi.fn(async () => false);
+    const reached = vi.fn((event) => event.preventDefault());
     stop = guardUnsaved(() => true, ask);
+    document.body.addEventListener("click", reached, { once: true });
     expect(click('<a href="/x"><span>x</span></a>')).toBe(true);
+    await settle();
     expect(ask).toHaveBeenCalledOnce();
+    expect(reached).not.toHaveBeenCalled();
+    document.body.removeEventListener("click", reached);
   });
 
-  it("leaves when the person says yes", () => {
-    stop = guardUnsaved(
-      () => true,
-      () => true,
-    );
-    document.body.addEventListener("click", (e) => e.preventDefault(), {
-      once: true,
-    });
-    const reached = vi.fn();
+  it("leaves when the person says yes, and the browser does not ask again", async () => {
+    const ask = vi.fn(async () => true);
+    const reached = vi.fn((event) => event.preventDefault());
+    stop = guardUnsaved(() => true, ask);
     document.body.addEventListener("click", reached, { once: true });
     click('<a href="/x"><span>x</span></a>');
+    await settle();
+    expect(ask).toHaveBeenCalledOnce();
     expect(reached).toHaveBeenCalledOnce();
+
+    const unload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(false);
   });
 
   it("does not ask without changes, or for what stays on the screen", () => {

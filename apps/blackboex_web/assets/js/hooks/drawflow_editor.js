@@ -24,11 +24,13 @@ import {
   autoLayout,
   centerNode,
   fitView,
+  openView,
+  showNode,
   updateZoomLabel,
 } from "../lib/flow/drawflow_layout";
 import {
   createNodeFromDrop,
-  createNodeInTheMiddle,
+  createNextNode,
   loadDrawflowDefinition,
   setSidebarDragData,
 } from "../lib/flow/drawflow_interactions";
@@ -73,7 +75,10 @@ const DrawflowEditor = {
       wireDrawflowToolbar({
         editor: this.editor,
         toolbar,
-        autoLayout,
+        autoLayout: (editor) => {
+          autoLayout(editor);
+          markDirty();
+        },
         fitView,
         updateZoomLabel,
         requestFrame: (callback) => this.scheduleFrame(callback),
@@ -89,6 +94,7 @@ const DrawflowEditor = {
 
     // Render output labels on condition nodes after import
     this.scheduleTimeout(() => updateAllOutputLabels(this.editor), 100);
+    this.scheduleFrame(() => openView(this.editor));
 
     // ── Node selection → push to LiveView for properties drawer ──
     // Dirty flag — set by every mutation event Drawflow emits, cleared when
@@ -96,9 +102,19 @@ const DrawflowEditor = {
     // (e.g. on initial mount or after an AI agent run the user accepted).
     this._dataChanged = false;
     this.addCleanup(guardUnsaved(() => this._dataChanged));
-    const markDirty = () => {
-      this._dataChanged = true;
+    // The server hears it too: it shows that there is something to save
+    const setDirty = (unsaved) => {
+      if (this._dataChanged === unsaved) return;
+      this._dataChanged = unsaved;
+      this.pushEvent("canvas_changed", { unsaved });
     };
+    const markDirty = () => setDirty(true);
+
+    // After a lost connection, the page is new for the server and the canvas is not
+    this.handleEvent("editor_opened", () => {
+      if (this._dataChanged)
+        this.pushEvent("canvas_changed", { unsaved: true });
+    });
     this.addEditorListener("nodeCreated", (nodeId) => {
       markDirty();
       this.scheduleFrame(() => updateOutputLabels(this.editor, nodeId));
@@ -108,7 +124,12 @@ const DrawflowEditor = {
     this.addEditorListener("connectionCreated", markDirty);
     this.addEditorListener("connectionRemoved", markDirty);
 
+    // The canvas changes the step before the field of the panel loses the focus. What the person
+    // wrote goes first, or it would go to the other step
+    const finishTyping = () => document.activeElement?.blur();
+
     this.addEditorListener("nodeSelected", (nodeId) => {
+      finishTyping();
       const node = this.editor.getNodeFromId(nodeId);
       if (node) {
         this.pushEvent("node_selected", {
@@ -122,6 +143,7 @@ const DrawflowEditor = {
     });
 
     this.addEditorListener("nodeUnselected", () => {
+      finishTyping();
       this.pushEvent("node_deselected", {});
     });
 
@@ -138,6 +160,7 @@ const DrawflowEditor = {
       const internalNode = this.editor.drawflow.drawflow[module]?.data[id];
       if (internalNode) {
         internalNode.data = { ...internalNode.data, ...data };
+        markDirty();
 
         // Update the node label when name changes
         const cfg = nodeConfig[internalNode.class] || {};
@@ -186,6 +209,7 @@ const DrawflowEditor = {
 
         if (addBtn) {
           this.editor.addNodeOutput(nodeId);
+          markDirty();
           updateConditionLabel(this.editor, nodeId);
           updateOutputLabels(this.editor, nodeId);
         }
@@ -194,6 +218,7 @@ const DrawflowEditor = {
           const outputs = countOutputs(this.editor, nodeId);
           if (outputs > 1) {
             this.editor.removeNodeOutput(nodeId, `output_${outputs}`);
+            markDirty();
             updateConditionLabel(this.editor, nodeId);
             updateOutputLabels(this.editor, nodeId);
           }
@@ -215,7 +240,8 @@ const DrawflowEditor = {
     document.querySelectorAll("[data-palette-node]").forEach((el) => {
       const add = () => {
         if (execOriginalData) return;
-        createNodeInTheMiddle(this.editor, el, buildNodeHTML);
+        const id = createNextNode(this.editor, el, buildNodeHTML);
+        showNode(this.editor, id);
       };
       this.addDomListener(el, "dragstart", (e) => {
         setSidebarDragData(el, e);
@@ -257,9 +283,7 @@ const DrawflowEditor = {
       }, 50);
     });
 
-    this.handleEvent("definition_saved", () => {
-      this._dataChanged = false;
-    });
+    this.handleEvent("definition_saved", () => setDirty(false));
 
     // JSON preview modal — show BlackboexFlow format
     this.handleEvent("export_json_preview", () => {
@@ -279,6 +303,7 @@ const DrawflowEditor = {
         execOriginalData = null;
         this.editor.editor_mode = "edit";
         updateAllOutputLabels(this.editor);
+        this.scheduleFrame(() => openView(this.editor));
       }
     };
     this.addCleanup(() => destroyExecutionCodeMirrorViews(execCmViews));
@@ -308,6 +333,7 @@ const DrawflowEditor = {
       this.scheduleFrame(() => {
         if (this._destroyed) return;
         autoLayout(this.editor, { nodesep: 80, ranksep: 180 });
+        openView(this.editor);
 
         // Recalculate SVG connection paths — Drawflow needs a frame after
         // import to measure actual port positions in the DOM (issue #914)
@@ -377,13 +403,14 @@ const DrawflowEditor = {
       const drawflowData = blackboexToDrawflow(definition, buildNodeHTML);
       this.editor.clear();
       this.editor.import(drawflowData);
-      this._dataChanged = false;
+      setDirty(false);
 
       // Drawflow needs a frame after import to measure actual port positions in
       // the DOM before connection SVG paths render correctly (issue #914).
       this.scheduleFrame(() => {
         if (this._destroyed) return;
         const ed = this.editor;
+        openView(ed);
         this.scheduleTimeout(() => {
           if (this._destroyed) return;
           const homeData = ed.export().drawflow[ed.module].data;
@@ -410,6 +437,9 @@ const DrawflowEditor = {
         if (nodes.length > 0) this.focusNode(nodes[0].id);
       }, 50);
     });
+
+    // This code loads after the page, so the server says again what to show
+    this.pushEvent("canvas_opened", {});
   },
 
   /**

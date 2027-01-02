@@ -108,6 +108,8 @@ Hooks in this project are split by responsibility:
 - `"save_definition"` — response to `"export_definition"` server request; payload `%{definition: BlackboexFlowMap}`
 - `"test_step"` — response to `"export_step_test"`; payload `%{definition: BlackboexFlowMap}`
 - `"open_exec_node"` — when a step of the execution view is clicked; payload `%{"node-id": string}`
+- `"canvas_opened"` — the hook is ready. Its code loads after the page, so it does not hear what the server pushed on mount, and the server says it again; payload `%{}`
+- `"canvas_changed"` — there is something to save, or there is no more; payload `%{unsaved: boolean}`
 - `"show_json_preview"` — response to `"export_json_preview"` server request; payload `%{definition: BlackboexFlowMap}`
 
 **Handles from LiveView:**
@@ -121,7 +123,12 @@ Hooks in this project are split by responsibility:
 - `"highlight_changes"` — marks the steps that a proposal adds or changes, and shows the first one. An empty list removes the marks; payload `%{nodes: [%{id, change}]}`
 - `"flow_chat:reload_definition"` — replaces the flow on the canvas and ends an execution view; payload `%{definition: BlackboexFlowMap}`
 - `"clear_execution_view"` — restores the canvas to the pre-execution state; payload `%{}`
-- `"definition_saved"` — acknowledged no-op; payload `%{}`
+- `"definition_saved"` — there is nothing more to save; payload `%{}`
+- `"editor_opened"` — the page is new for the server, also after a lost connection. Answers `"canvas_changed"` when there is something to save; payload `%{}`
+
+**Selection:** the field that a person writes in loses the focus before the canvas says which step is selected. Without it, the text would go to the other step.
+
+**View:** `openView` shows the whole flow, never smaller than 60%. The canvas shrinks around its middle, so move it only with the functions of `lib/flow/drawflow_layout.js`.
 
 **Execution view:** nobody can change it, and the exports always give the flow, never the execution. It shows the node that failed. A node in focus stays in the middle while panels open, until the person moves the canvas.
 

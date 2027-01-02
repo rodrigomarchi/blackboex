@@ -479,7 +479,7 @@ Slot: `:inner_block` (required)
 
 Module: `BlackboexWeb.Components.UI.InlineInput`
 
-Minimal input without form wrapper. For use outside `<.form>` contexts (property panels, inline edits).
+Minimal input. With `phx-change`, it puts itself in a form (`UI.ChangeForm`), because the browser sends no change from outside of one. The value arrives as `name`, or as `"value"`. For use outside `<.form>` contexts (property panels, inline edits).
 
 | Attr | Type | Default | Description |
 |------|------|---------|-------------|
@@ -499,7 +499,7 @@ Minimal input without form wrapper. For use outside `<.form>` contexts (property
 
 Module: `BlackboexWeb.Components.UI.InlineSelect`
 
-Minimal select without form wrapper. For property panels and inline configuration.
+Minimal select. With `phx-change`, it puts itself in a form, as `<.inline_input>` does. For property panels and inline configuration.
 
 | Attr | Type | Default | Description |
 |------|------|---------|-------------|
@@ -512,6 +512,16 @@ Minimal select without form wrapper. For property panels and inline configuratio
 ```heex
 <.inline_select options={[{"GET", "GET"}, {"POST", "POST"}]} value={@method} phx-change="set_method" />
 ```
+
+---
+
+#### `<.change_form>`
+
+Module: `BlackboexWeb.Components.UI.ChangeForm`
+
+The form around one control that sends each change. Without `phx-change` in `rest`, it is only the control.
+A control with `phx-change` outside of a form does nothing in the browser, and a test that calls the event does not see it:
+test these controls with `form(...) |> render_change()`.
 
 ---
 

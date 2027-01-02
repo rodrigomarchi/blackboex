@@ -9,7 +9,7 @@ A flow is a list of steps that you can see. Each step does one thing and gives i
 {"name": "Ana", "email": "ana@example.com"}
 ```
 
-3. Choose **Execute**. Then try again with a phone and no email: it takes the other branch.
+3. Choose **Run**. Then try again with a phone and no email: it takes the other branch.
 4. Open **History** to see the path of each run.
 
 ## Create one
@@ -25,9 +25,9 @@ The list shows a drawing of each flow and its last runs. Each bar is a run: choo
 
 In the editor:
 
-- Drag a step from the bar on the left, or click it, and connect it to the one before.
+- Click a step in the bar on the left, and it goes after the last one, already connected. Or drag it to where you want, and connect it.
 - Click a step to change its settings.
-- **Save** keeps the flow. Each save is a version that you can go back to.
+- **Save** keeps the flow. Each save is a version that you can go back to. With a change that is not saved, **Run** and **Activate** save it first.
 - **Agent** opens the chat where the AI builds or changes the flow for you.
 - The name opens a search, to go to another flow without the list. Every kind of thing has it.
 - In the menu **More**, **Copy** makes another one like it, here, in another project or [in a file]({{page:flow_copies}}), and **See as JSON** shows the whole flow as text.

@@ -53,15 +53,15 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
       <.properties_tabs
         tabs={[
           {"Settings", "settings"},
-          {"Payload Schema", "payload_schema"},
-          {"State Schema", "state_schema"}
+          {"Input", "payload_schema"},
+          {"Variables", "state_schema"}
         ]}
         active={@tab}
       />
 
       <div :if={@tab == "settings"} class="space-y-4">
         <.prop_field
-          label="Node Name"
+          label="Name"
           field="name"
           value={@data["name"] || "Start"}
           placeholder="Start"
@@ -78,10 +78,10 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           icon_color="text-accent-sky"
         />
         <.prop_select
-          label="Execution Mode"
+          label="Who starts the flow"
           field="execution_mode"
           value={@data["execution_mode"] || "sync"}
-          options={[{"Sync (request/response)", "sync"}, {"Async (polling)", "async"}]}
+          options={[{"Waits for the result", "sync"}, {"Gets an answer at once", "async"}]}
           icon="hero-bolt"
           icon_color="text-accent-amber"
         />
@@ -91,7 +91,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
         <.schema_builder
           schema_id="payload_schema"
           fields={@data["payload_schema"] || []}
-          label="Payload Fields"
+          label="What the flow receives"
         />
       </div>
 
@@ -99,8 +99,9 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
         <.schema_builder
           schema_id="state_schema"
           fields={@data["state_schema"] || []}
+          rules={false}
           show_initial_value={true}
-          label="State Variables"
+          label="Variables of the flow"
         />
       </div>
     </div>
@@ -118,6 +119,12 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
       />
       <div>
         <.field_label icon="hero-code-bracket" icon_color="text-accent-purple">Code</.field_label>
+        <p class="text-muted-caption mb-1.5">
+          <.inline_code>input</.inline_code>
+          is what the step before gave, and
+          <.inline_code>state</.inline_code>
+          has the variables. The last line goes to the next step.
+        </p>
         <.code_editor_field
           id={"code-editor-#{@node_id}-code"}
           value={@data["code"] || ""}
@@ -130,24 +137,20 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           max_height=""
         />
       </div>
-      <.prop_field
-        label="Timeout (ms)"
+      <.prop_duration
+        label="Time Limit"
         field="timeout_ms"
-        value={@data["timeout_ms"] || "5000"}
-        placeholder="5000"
-        type="number"
+        value={@data["timeout_ms"] || 5000}
         icon="hero-clock"
         icon_color="text-accent-orange"
       />
       <.skip_condition_fields node_id={@node_id} skip_condition={@data["skip_condition"] || ""} />
       <div class="border-t pt-4 mt-4">
         <.field_label icon="hero-arrow-uturn-left" icon_color="text-accent-rose">
-          Undo Code
+          If a Later Step Fails
         </.field_label>
         <p class="text-muted-caption mb-1.5">
-          Rollback code if a downstream step fails. Has
-          <.inline_code>result</.inline_code>
-          binding.
+          Code that undoes this step. What it returned is in <.inline_code>result</.inline_code>.
         </p>
         <.code_editor_field
           id={"code-editor-#{@node_id}-undo_code"}
@@ -175,7 +178,12 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
         description_placeholder="Describe the branching logic"
       />
       <div>
-        <.field_label icon="hero-code-bracket" icon_color="text-accent-blue">Expression</.field_label>
+        <.field_label icon="hero-code-bracket" icon_color="text-accent-blue">
+          Which Branch
+        </.field_label>
+        <p class="text-muted-caption mb-1.5">
+          Gives the number of the branch to follow. The first one is <.inline_code>0</.inline_code>.
+        </p>
         <.code_editor_field
           id={"code-editor-#{@node_id}-expression"}
           value={@data["expression"] || ""}
@@ -189,15 +197,17 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
         />
       </div>
       <div>
-        <.field_label icon="hero-tag" icon_color="text-accent-teal">Branch Labels</.field_label>
+        <.field_label icon="hero-tag" icon_color="text-accent-teal">
+          Names of the Branches
+        </.field_label>
         <p class="text-muted-caption mb-2">
-          Name each output branch (one per line)
+          One in each line, from the first branch
         </p>
         <.inline_textarea
           name="branch_labels"
           value={format_branch_labels(@data["branch_labels"])}
           rows="4"
-          placeholder="Success\nError\nDefault"
+          placeholder={"Large\nSmall"}
           class="text-xs leading-relaxed"
           data-testid="flow-prop-branch_labels"
           phx-blur="update_node_data"
@@ -212,7 +222,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
     ~H"""
     <div class="space-y-4">
       <.properties_tabs
-        tabs={[{"Settings", "settings"}, {"Response Schema", "response_schema"}]}
+        tabs={[{"Settings", "settings"}, {"Answer", "response_schema"}]}
         active={@tab}
       />
 
@@ -223,25 +233,14 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           name_placeholder="End"
           description_placeholder="Describe how the flow ends"
         />
-        <.prop_select
-          label="Output Mode"
-          field="output_mode"
-          value={@data["output_mode"] || "last_value"}
-          options={[
-            {"Last Value", "last_value"},
-            {"Accumulate All", "accumulate"},
-            {"Discard", "discard"}
-          ]}
-          icon="hero-arrow-down-tray"
-          icon_color="text-accent-emerald"
-        />
       </div>
 
       <div :if={@tab == "response_schema"} class="space-y-4">
         <.schema_builder
           schema_id="response_schema"
+          rules={false}
           fields={@data["response_schema"] || []}
-          label="Response Fields"
+          label="What the flow returns"
         />
         <.response_mapping
           mapping={@data["response_mapping"] || []}
@@ -257,13 +256,13 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
     ~H"""
     <div class="space-y-4">
       <.properties_tabs
-        tabs={[{"Settings", "settings"}, {"Auth", "auth"}, {"Advanced", "advanced"}]}
+        tabs={[{"Settings", "settings"}, {"Authentication", "auth"}, {"Advanced", "advanced"}]}
         active={@tab}
       />
 
       <div :if={@tab == "settings"} class="space-y-4">
         <.prop_field
-          label="Node Name"
+          label="Name"
           field="name"
           value={@data["name"] || "HTTP Request"}
           icon="hero-tag"
@@ -296,7 +295,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
 
       <div :if={@tab == "auth"} class="space-y-4">
         <.prop_select
-          label="Auth Type"
+          label="Authentication"
           field="auth_type"
           value={@data["auth_type"] || "none"}
           options={[
@@ -353,16 +352,15 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
       </div>
 
       <div :if={@tab == "advanced"} class="space-y-4">
-        <.prop_field
-          label="Timeout (ms)"
+        <.prop_duration
+          label="Time Limit"
           field="timeout_ms"
-          value={@data["timeout_ms"] || "10000"}
-          type="number"
+          value={@data["timeout_ms"] || 10000}
           icon="hero-clock"
           icon_color="text-accent-orange"
         />
         <.prop_field
-          label="Max Retries"
+          label="Tries Again, at Most"
           field="max_retries"
           value={@data["max_retries"] || "3"}
           type="number"
@@ -370,7 +368,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           icon_color="text-accent-cyan"
         />
         <.prop_field
-          label="Expected Status Codes"
+          label="Status of a Success"
           field="expected_status"
           value={format_status_codes(@data["expected_status"])}
           placeholder="200, 201"
@@ -380,17 +378,17 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
         <.skip_condition_fields node_id={@node_id} skip_condition={@data["skip_condition"] || ""} />
         <div class="border-t pt-4 mt-4">
           <.field_label icon="hero-arrow-uturn-left" icon_color="text-accent-rose">
-            Undo Request
+            If a Later Step Fails
           </.field_label>
           <p class="text-muted-caption mb-1.5">
-            HTTP request to undo this action if a downstream step fails
+            A call that undoes this one
           </p>
           <.prop_select
-            label="Undo Method"
+            label="Method"
             field="undo_method"
             value={get_in(@data, ["undo_config", "method"]) || ""}
             options={[
-              {"None", ""},
+              {"Nothing to undo", ""},
               {"DELETE", "DELETE"},
               {"POST", "POST"},
               {"PUT", "PUT"},
@@ -419,29 +417,18 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
     ~H"""
     <div class="space-y-4">
       <.prop_field
-        label="Node Name"
+        label="Name"
         field="name"
         value={@data["name"] || "Delay"}
         icon="hero-tag"
         icon_color="text-accent-violet"
       />
-      <.prop_field
-        label="Duration (ms)"
+      <.prop_duration
+        label="How Long"
         field="duration_ms"
-        value={@data["duration_ms"] || "1000"}
-        placeholder="1000"
-        type="number"
+        value={@data["duration_ms"] || 1000}
         icon="hero-clock"
         icon_color="text-accent-amber"
-      />
-      <.prop_field
-        label="Max Duration (ms)"
-        field="max_duration_ms"
-        value={@data["max_duration_ms"] || "60000"}
-        placeholder="60000"
-        type="number"
-        icon="hero-clock"
-        icon_color="text-accent-orange"
       />
       <.prop_field
         label="Description"
@@ -461,7 +448,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
     ~H"""
     <div class="space-y-4">
       <.prop_field
-        label="Node Name"
+        label="Name"
         field="name"
         value={@data["name"] || "Sub-Flow"}
         icon="hero-tag"
@@ -469,7 +456,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
       />
 
       <div>
-        <.field_label icon="hero-squares-2x2" icon_color="text-accent-purple">Sub-Flow</.field_label>
+        <.field_label icon="hero-squares-2x2" icon_color="text-accent-purple">Flow</.field_label>
         <form id="flow-prop-form-flow_id" phx-change="select_sub_flow">
           <.inline_select
             name="flow_id"
@@ -483,16 +470,15 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
       <%= if @data["flow_id"] && @data["flow_id"] != "" do %>
         <div>
           <.field_label icon="hero-arrows-right-left" icon_color="text-accent-teal" class="mb-2">
-            Input Mapping
+            What It Receives
           </.field_label>
           <p class="text-muted-caption mb-3">
-            Map parent flow state/input to sub-flow payload fields
+            The value of each field, in Elixir
           </p>
 
           <%= if (@sub_flow_schema) == [] do %>
             <p class="text-muted-caption italic">
-              Selected flow has no payload schema defined.
-              You can still add custom mappings below.
+              This flow does not say what it receives. Describe it in the Input of its Start step.
             </p>
           <% end %>
 
@@ -522,12 +508,10 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
         </div>
       <% end %>
 
-      <.prop_field
-        label="Timeout (ms)"
+      <.prop_duration
+        label="Time Limit"
         field="timeout_ms"
-        value={@data["timeout_ms"] || "600000"}
-        placeholder="600000"
-        type="number"
+        value={@data["timeout_ms"] || 600_000}
         icon="hero-clock"
         icon_color="text-accent-orange"
       />
@@ -543,7 +527,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
 
       <div :if={@tab == "settings"} class="space-y-4">
         <.prop_field
-          label="Node Name"
+          label="Name"
           field="name"
           value={@data["name"] || "For Each"}
           icon="hero-tag"
@@ -551,7 +535,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
         />
         <div>
           <.field_label icon="hero-funnel" icon_color="text-accent-teal">
-            Source Expression
+            List
           </.field_label>
           <.code_editor_field
             id={"code-editor-#{@node_id}-source_expression"}
@@ -566,7 +550,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           />
         </div>
         <.prop_field
-          label="Item Variable"
+          label="Name of Each Item"
           field="item_variable"
           value={@data["item_variable"] || "item"}
           placeholder="item"
@@ -574,7 +558,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           icon_color="text-accent-purple"
         />
         <.prop_field
-          label="Accumulator Key"
+          label="Variable for the Results"
           field="accumulator"
           value={@data["accumulator"] || "results"}
           placeholder="results"
@@ -582,7 +566,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           icon_color="text-accent-amber"
         />
         <.prop_field
-          label="Batch Size"
+          label="At the Same Time"
           field="batch_size"
           value={@data["batch_size"] || "10"}
           placeholder="10"
@@ -590,12 +574,10 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           icon="hero-squares-2x2"
           icon_color="text-accent-purple"
         />
-        <.prop_field
-          label="Timeout per Item (ms)"
+        <.prop_duration
+          label="Time Limit of Each Item"
           field="timeout_ms"
-          value={@data["timeout_ms"] || "5000"}
-          placeholder="5000"
-          type="number"
+          value={@data["timeout_ms"] || 5000}
           icon="hero-clock"
           icon_color="text-accent-orange"
         />
@@ -604,7 +586,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
 
       <div :if={@tab == "code"}>
         <.field_label icon="hero-code-bracket" icon_color="text-accent-purple">
-          Body Code
+          Code for Each Item
         </.field_label>
         <.code_editor_field
           id={"code-editor-#{@node_id}-body_code"}
@@ -628,26 +610,24 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
     ~H"""
     <div class="space-y-4">
       <.prop_field
-        label="Node Name"
+        label="Name"
         field="name"
         value={@data["name"] || "Webhook Wait"}
         icon="hero-tag"
         icon_color="text-accent-violet"
       />
       <.prop_field
-        label="Event Type"
+        label="Event"
         field="event_type"
         value={@data["event_type"] || ""}
         placeholder="e.g. approval, payment.confirmed"
         icon="hero-bell-alert"
         icon_color="text-accent-rose"
       />
-      <.prop_field
-        label="Timeout (ms)"
+      <.prop_duration
+        label="Time Limit"
         field="timeout_ms"
-        value={@data["timeout_ms"] || "3600000"}
-        placeholder="3600000"
-        type="number"
+        value={@data["timeout_ms"] || 3_600_000}
         icon="hero-clock"
         icon_color="text-accent-orange"
       />
@@ -678,7 +658,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
 
       <div :if={@tab == "settings"} class="space-y-4">
         <.prop_field
-          label="Node Name"
+          label="Name"
           field="name"
           value={@data["name"] || "AI"}
           icon="hero-tag"
@@ -748,7 +728,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
 
       <div :if={@tab == "advanced"} class="space-y-4">
         <.prop_field
-          label="State Key"
+          label="Variable for the Result"
           field="state_key"
           value={@data["state_key"] || "ai"}
           placeholder="ai"
@@ -777,7 +757,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
 
       <div :if={@tab == "settings"} class="space-y-5">
         <.prop_field
-          label="Node Name"
+          label="Name"
           field="name"
           value={@data["name"] || "Table"}
           icon="hero-tag"
@@ -793,7 +773,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
 
       <div :if={@tab == "advanced"} class="space-y-4">
         <.prop_field
-          label="State Key"
+          label="Variable for the Result"
           field="state_key"
           value={@data["state_key"] || "table"}
           placeholder="table"
@@ -859,7 +839,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
 
       <div :if={@tab == "settings"} class="space-y-5">
         <.prop_field
-          label="Node Name"
+          label="Name"
           field="name"
           value={@data["name"] || "Documents"}
           icon="hero-tag"
@@ -874,7 +854,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
 
       <div :if={@tab == "advanced"} class="space-y-4">
         <.prop_field
-          label="State Key"
+          label="Variable for the Result"
           field="state_key"
           value={@data["state_key"] || "knowledge"}
           placeholder="knowledge"
@@ -900,7 +880,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
     ~H"""
     <div class="space-y-4">
       <.prop_field
-        label="Node Name"
+        label="Name"
         field="name"
         value={@data["name"] || "Approval"}
         icon="hero-tag"
@@ -980,11 +960,9 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
           Error Message
         </.field_label>
         <p class="text-muted-caption mb-1.5">
-          Elixir expression with
+          A text in Elixir. It can use
           <.inline_code>input</.inline_code>
-          and
-          <.inline_code>state</.inline_code>
-          bindings
+          and <.inline_code>state</.inline_code>.
         </p>
         <.code_editor_field
           id={"code-editor-#{@node_id}-message"}
@@ -999,7 +977,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
         />
       </div>
       <.prop_select
-        label="Include State"
+        label="Show the Variables in the Error"
         field="include_state"
         value={to_string(@data["include_state"] || false)}
         options={[{"No", "false"}, {"Yes", "true"}]}
@@ -1014,7 +992,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
     ~H"""
     <div class="space-y-4">
       <.prop_field
-        label="Node Name"
+        label="Name"
         field="name"
         value={@data["name"] || "Debug"}
         placeholder="Debug"
@@ -1022,9 +1000,9 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
         icon_color="text-accent-violet"
       />
       <div>
-        <.field_label icon="hero-bug-ant" icon_color="text-accent-purple">Expression</.field_label>
+        <.field_label icon="hero-bug-ant" icon_color="text-accent-purple">What to See</.field_label>
         <p class="text-muted-caption mb-1.5">
-          Elixir expression to inspect. Leave empty to log the input.
+          A value, in Elixir. Empty is the input of the step.
         </p>
         <.code_editor_field
           id={"code-editor-#{@node_id}-expression"}
@@ -1039,7 +1017,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
         />
       </div>
       <.prop_select
-        label="Log Level"
+        label="Level in the Log"
         field="log_level"
         value={@data["log_level"] || "info"}
         options={[{"Debug", "debug"}, {"Info", "info"}, {"Warning", "warning"}]}
@@ -1047,7 +1025,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
         icon_color="text-accent-cyan"
       />
       <.prop_field
-        label="State Key"
+        label="Variable for the Result"
         field="state_key"
         value={@data["state_key"] || "debug"}
         placeholder="debug"
@@ -1062,10 +1040,10 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
     ~H"""
     <div class="space-y-4">
       <.prop_field
-        label="Node Name"
+        label="Name"
         field="name"
         value={@data["name"] || ""}
-        placeholder="Node name"
+        placeholder="Name"
       />
     </div>
     """
@@ -1095,7 +1073,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
 
     missing =
       for {{type, id} = key, _tool} <- chosen, key not in known do
-        %{type: type, id: id, name: "No longer exists", description: "Remove it from this node"}
+        %{type: type, id: id, name: "No longer exists", description: "Remove it from this step"}
       end
 
     for item <- missing ++ available do
@@ -1142,9 +1120,9 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
   defp skip_condition_fields(assigns) do
     ~H"""
     <div class="border-t pt-4 mt-4">
-      <.field_label icon="hero-funnel" icon_color="text-yellow-400">Skip Condition</.field_label>
+      <.field_label icon="hero-funnel" icon_color="text-yellow-400">Skip When</.field_label>
       <p class="text-muted-caption mb-1.5">
-        Skip this node when expression is true
+        The step does not run when this is true
       </p>
       <.code_editor_field
         id={"code-editor-#{@node_id}-skip_condition"}
@@ -1169,7 +1147,7 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
   defp node_common_fields(assigns) do
     ~H"""
     <.prop_field
-      label="Node Name"
+      label="Name"
       field="name"
       value={@data["name"] || @name_default}
       placeholder={@name_placeholder}
@@ -1271,6 +1249,63 @@ defmodule BlackboexWeb.Components.FlowEditor.NodeProperties do
     </form>
     """
   end
+
+  @units [{"seconds", 1_000}, {"minutes", 60_000}, {"hours", 3_600_000}, {"days", 86_400_000}]
+
+  attr :label, :string, required: true
+  attr :field, :string, required: true
+  attr :value, :any, required: true, doc: "milliseconds"
+  attr :icon, :string, default: nil
+  attr :icon_color, :string, default: "text-accent-blue"
+
+  @doc "A time, in the unit that reads best."
+  @spec prop_duration(map()) :: Phoenix.LiveView.Rendered.t()
+  def prop_duration(assigns) do
+    {amount, unit} = amount(assigns.value)
+    assigns = assign(assigns, amount: amount, unit: unit, units: @units)
+
+    ~H"""
+    <form
+      id={"flow-prop-form-#{@field}"}
+      phx-change="update_node_duration"
+      phx-submit="update_node_duration"
+      phx-value-field={@field}
+    >
+      <.field_label icon={@icon} icon_color={@icon_color}>{@label}</.field_label>
+      <div class="flex gap-2">
+        <.inline_input
+          name="amount"
+          type="number"
+          min="0"
+          step="any"
+          value={@amount}
+          phx-debounce="blur"
+          aria-label={@label}
+          data-testid={"flow-prop-#{@field}"}
+        />
+        <.inline_select
+          name="unit"
+          value={@unit}
+          options={@units}
+          class="w-32 shrink-0"
+          aria-label="Unit"
+          data-testid={"flow-prop-#{@field}-unit"}
+        />
+      </div>
+    </form>
+    """
+  end
+
+  defp amount(ms) when is_integer(ms) and ms > 0 do
+    {_name, unit} =
+      @units
+      |> Enum.reverse()
+      |> Enum.find(hd(@units), fn {_name, unit} -> rem(ms, unit) == 0 end)
+
+    {if(rem(ms, unit) == 0, do: div(ms, unit), else: ms / unit), unit}
+  end
+
+  defp amount(_value), do: {nil, 1_000}
 
   # ── Properties tab bar ───────────────────────────────────────────────────
 

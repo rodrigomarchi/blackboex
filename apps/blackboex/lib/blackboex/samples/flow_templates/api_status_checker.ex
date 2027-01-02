@@ -24,8 +24,7 @@ defmodule Blackboex.Samples.FlowTemplates.ApiStatusChecker do
     %{
       id: "api_status_checker",
       name: "API Status Checker",
-      description:
-        "Checks an HTTP endpoint with configurable method/headers and reports health status",
+      description: "Calls an address and says if it is healthy",
       category: "Integrations",
       icon: "hero-signal",
       definition: definition()

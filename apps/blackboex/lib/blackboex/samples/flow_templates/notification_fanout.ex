@@ -24,8 +24,7 @@ defmodule Blackboex.Samples.FlowTemplates.NotificationFanout do
     %{
       id: "notification_fanout",
       name: "Notification Fanout",
-      description:
-        "Fans out event notifications to multiple channels based on severity — uses for_each for parallel dispatch",
+      description: "Sends one event to many channels at once, by how serious it is",
       category: "Integrations",
       icon: "hero-megaphone",
       definition: definition()

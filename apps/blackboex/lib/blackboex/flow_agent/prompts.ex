@@ -65,7 +65,7 @@ defmodule Blackboex.FlowAgent.Prompts do
     file becomes a file, whose reference is in body.
     timeout_ms, max_retries, expected_status [], auth_type, auth_config.
 
-  - delay: duration_ms, max_duration_ms.
+  - delay: duration_ms (300000 at most).
 
   - for_each: source_expression (Elixir that returns a list), body_code (Elixir),
     item_variable ("item"), accumulator (state field name).

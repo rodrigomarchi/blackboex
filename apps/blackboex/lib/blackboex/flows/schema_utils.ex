@@ -31,12 +31,12 @@ defmodule Blackboex.Flows.SchemaUtils do
       ""
 
       iex> Blackboex.Flows.SchemaUtils.format_enum(["a", "b"])
-      "a,b"
+      "a, b"
 
   """
   @spec format_enum(list() | nil | term()) :: String.t()
   def format_enum(nil), do: ""
-  def format_enum(list) when is_list(list), do: Enum.join(list, ",")
+  def format_enum(list) when is_list(list), do: Enum.join(list, ", ")
   def format_enum(_), do: ""
 
   @doc """

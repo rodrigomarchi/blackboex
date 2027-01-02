@@ -23,8 +23,7 @@ defmodule Blackboex.Samples.FlowTemplates.HttpEnrichment do
     %{
       id: "http_enrichment",
       name: "HTTP Enrichment",
-      description:
-        "Calls an external HTTP API and extracts response data — tests http_request with interpolation",
+      description: "Gets a user from another system, and keeps only what matters",
       category: "Integrations",
       icon: "hero-globe-alt",
       definition: definition()

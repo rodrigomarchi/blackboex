@@ -30,14 +30,14 @@ defmodule E2E.Phase.Notification do
       run_test("Notif: missing required field", fn ->
         {:ok, resp} = webhook_post(flow, %{"message" => "No channel"})
         assert_status!(resp, 422)
-        assert_contains!(resp.body["error"], "Payload validation failed", "error")
+        assert_contains!(resp.body["error"], "The input is not valid", "error")
         assert_contains!(resp.body["error"], "channel", "mentions channel")
         :ok
       end),
       run_test("Notif: empty message rejected", fn ->
         {:ok, resp} = webhook_post(flow, %{"message" => "", "channel" => "email"})
         assert_status!(resp, 422)
-        assert_contains!(resp.body["error"], "Payload validation failed", "error")
+        assert_contains!(resp.body["error"], "The input is not valid", "error")
         :ok
       end)
     ]

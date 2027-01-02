@@ -261,46 +261,52 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
     end
   end
 
-  describe "update_test_api_key" do
-    test "stores the key in assigns", %{conn: conn, api: api} do
+  # The browser sends a change only for what is inside of a form, so these tests use the forms
+  defp change(lv, event, values),
+    do: lv |> form("form[phx-change=#{event}]", values) |> render_change()
+
+  defp assigns(lv), do: :sys.get_state(lv.pid).socket.assigns
+
+  describe "the request" do
+    test "has the method that the person chooses", %{conn: conn, api: api} do
       {:ok, lv, _html} = live(conn, api_editor(api, "run"))
+      change(lv, "update_test_method", %{"method" => "DELETE"})
+      assert assigns(lv).test_method == "DELETE"
 
-      html = render_click(lv, "update_test_api_key", %{"test_api_key" => "sk-test-key-123"})
-
-      # The rendered HTML should reflect the key (shown in the auth tab input)
-      assert is_binary(html)
+      render_click(lv, "update_test_method", %{"method" => "INVALID"})
+      assert assigns(lv).test_method == "DELETE"
     end
 
-    test "empty key is accepted", %{conn: conn, api: api} do
+    test "has the key that the person pastes", %{conn: conn, api: api} do
       {:ok, lv, _html} = live(conn, api_editor(api, "run"))
-
-      html = render_click(lv, "update_test_api_key", %{"test_api_key" => ""})
-      assert is_binary(html)
-    end
-  end
-
-  describe "update_test_method" do
-    test "valid method updates assign", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
-
-      html = render_click(lv, "update_test_method", %{"method" => "DELETE"})
-      assert is_binary(html)
+      render_click(lv, "switch_request_tab", %{"tab" => "auth"})
+      change(lv, "update_test_api_key", %{"test_api_key" => "a-test-key"})
+      assert assigns(lv).test_api_key == "a-test-key"
     end
 
-    test "invalid method is ignored", %{conn: conn, api: api} do
+    test "has the parameters of the person", %{conn: conn, api: api} do
       {:ok, lv, _html} = live(conn, api_editor(api, "run"))
+      render_click(lv, "switch_request_tab", %{"tab" => "params"})
+      render_click(lv, "add_param", %{})
+      change(lv, "update_param_key", %{"param_key" => "page"})
+      change(lv, "update_param_value", %{"param_value" => "2"})
+      assert [%{id: id, key: "page", value: "2"}] = assigns(lv).test_params
 
-      html = render_click(lv, "update_test_method", %{"method" => "INVALID"})
-      assert is_binary(html)
+      render_click(lv, "remove_param", %{"id" => id})
+      assert assigns(lv).test_params == []
     end
-  end
 
-  describe "update_test_url" do
-    test "updates the URL assign", %{conn: conn, api: api} do
+    test "has the headers of the person", %{conn: conn, api: api} do
       {:ok, lv, _html} = live(conn, api_editor(api, "run"))
+      render_click(lv, "switch_request_tab", %{"tab" => "headers"})
 
-      html = render_click(lv, "update_test_url", %{"url" => "/api/custom/path"})
-      assert is_binary(html)
+      for header <- assigns(lv).test_headers,
+          do: render_click(lv, "remove_header", %{"id" => header.id})
+
+      render_click(lv, "add_header", %{})
+      change(lv, "update_header_key", %{"header_key" => "X-Custom"})
+      change(lv, "update_header_value", %{"header_value" => "blue"})
+      assert [%{key: "X-Custom", value: "blue"}] = assigns(lv).test_headers
     end
   end
 
@@ -393,100 +399,6 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLiveTest do
       {:ok, lv, _html} = live(conn, api_editor(api, "run"))
 
       html = render_click(lv, "switch_response_tab", %{"tab" => "invalid"})
-      assert is_binary(html)
-    end
-  end
-
-  describe "add_param / remove_param / update_param_key / update_param_value" do
-    test "add_param adds a new empty parameter row", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
-
-      html = render_click(lv, "add_param", %{})
-      assert is_binary(html)
-    end
-
-    test "remove_param removes a parameter by id", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
-
-      render_click(lv, "add_param", %{})
-
-      # Get current assigns to retrieve the param id
-      %{test_params: params} = :sys.get_state(lv.pid).socket.assigns
-      [param | _] = params
-
-      html = render_click(lv, "remove_param", %{"id" => param.id})
-      assert is_binary(html)
-    end
-
-    test "update_param_key updates the key of a parameter", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
-
-      render_click(lv, "add_param", %{})
-      %{test_params: params} = :sys.get_state(lv.pid).socket.assigns
-      [param | _] = params
-
-      html = render_click(lv, "update_param_key", %{"id" => param.id, "param_key" => "mykey"})
-      assert is_binary(html)
-    end
-
-    test "update_param_value updates the value of a parameter", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
-
-      render_click(lv, "add_param", %{})
-      %{test_params: params} = :sys.get_state(lv.pid).socket.assigns
-      [param | _] = params
-
-      html =
-        render_click(lv, "update_param_value", %{"id" => param.id, "param_value" => "myval"})
-
-      assert is_binary(html)
-    end
-  end
-
-  describe "add_header / remove_header / update_header_key / update_header_value" do
-    test "add_header adds a new empty header row", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
-
-      html = render_click(lv, "add_header", %{})
-      assert is_binary(html)
-    end
-
-    test "remove_header removes an existing header", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
-
-      render_click(lv, "add_header", %{})
-      %{test_headers: headers} = :sys.get_state(lv.pid).socket.assigns
-      # Use the first non-default header (there may be a Content-Type already)
-      [header | _] = Enum.reverse(headers)
-
-      html = render_click(lv, "remove_header", %{"id" => header.id})
-      assert is_binary(html)
-    end
-
-    test "update_header_key updates the key of a header", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
-
-      %{test_headers: headers} = :sys.get_state(lv.pid).socket.assigns
-      [header | _] = headers
-
-      html =
-        render_click(lv, "update_header_key", %{"id" => header.id, "header_key" => "X-Custom"})
-
-      assert is_binary(html)
-    end
-
-    test "update_header_value updates the value of a header", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
-
-      %{test_headers: headers} = :sys.get_state(lv.pid).socket.assigns
-      [header | _] = headers
-
-      html =
-        render_click(lv, "update_header_value", %{
-          "id" => header.id,
-          "header_value" => "custom-val"
-        })
-
       assert is_binary(html)
     end
   end

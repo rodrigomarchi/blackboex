@@ -92,7 +92,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
         })
 
       resp = json_response(conn, 422)
-      assert resp["error"] =~ "Payload validation failed"
+      assert resp["error"] =~ "The input is not valid"
       assert resp["error"] =~ "subject"
     end
   end
@@ -154,7 +154,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
         })
 
       resp = json_response(conn, 422)
-      assert resp["error"] =~ "Payload validation failed"
+      assert resp["error"] =~ "The input is not valid"
     end
   end
 
@@ -198,7 +198,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
         webhook_post(build_conn(), flow, %{"name" => "Alice"})
 
       resp = json_response(conn, 422)
-      assert resp["error"] =~ "Payload validation failed"
+      assert resp["error"] =~ "The input is not valid"
     end
   end
 
@@ -284,7 +284,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
         })
 
       resp = json_response(conn, 422)
-      assert resp["error"] =~ "Payload validation failed"
+      assert resp["error"] =~ "The input is not valid"
     end
   end
 
@@ -347,7 +347,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
         })
 
       resp = json_response(conn, 422)
-      assert resp["error"] =~ "Payload validation failed"
+      assert resp["error"] =~ "The input is not valid"
     end
   end
 
@@ -456,7 +456,7 @@ defmodule BlackboexWeb.FlowWebhookNewTemplatesTest do
         })
 
       resp = json_response(conn, 422)
-      assert resp["error"] =~ "Payload validation failed"
+      assert resp["error"] =~ "The input is not valid"
     end
   end
 end

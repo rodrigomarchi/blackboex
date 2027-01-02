@@ -10,7 +10,7 @@ Photos, PDF and documents of the project are in one place: what people send in a
 
 | From | How |
 |---|---|
-| A form | A field of the type `file` in the Start step |
+| A form | A field of the type **File** in the Start step |
 | A chat | Turn on **People can send files, such as photos and PDF** |
 | Another system | A [webhook]({{page:flow_webhooks}}) with a form, instead of JSON |
 | An address | The HTTP step. An answer that is an image, a PDF or another file is saved here |

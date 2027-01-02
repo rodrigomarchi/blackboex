@@ -658,9 +658,10 @@ defmodule Blackboex.FlowExecutor.BlackboexFlowTest do
       assert :ok = BlackboexFlow.validate(flow)
     end
 
-    test "accepts valid delay node with optional max_duration_ms" do
-      flow = delay_flow(%{"duration_ms" => 1000, "max_duration_ms" => 5000})
-      assert :ok = BlackboexFlow.validate(flow)
+    test "rejects a delay that is longer than it can wait" do
+      assert :ok = BlackboexFlow.validate(delay_flow(%{"duration_ms" => 300_000}))
+      assert {:error, message} = BlackboexFlow.validate(delay_flow(%{"duration_ms" => 300_001}))
+      assert message =~ "5 minutes at most"
     end
 
     test "rejects delay with missing duration_ms" do

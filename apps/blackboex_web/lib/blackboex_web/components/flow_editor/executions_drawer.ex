@@ -361,7 +361,7 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
         <div class="flex items-center gap-1 mb-1.5">
           <.icon name="hero-queue-list-mini" class="size-3 text-accent-violet" />
           <span class="text-2xs font-medium text-muted-foreground uppercase tracking-wide">
-            Node Timeline
+            Steps
           </span>
         </div>
         <div class="rounded-lg border divide-y overflow-hidden">
@@ -388,8 +388,8 @@ defmodule BlackboexWeb.Components.FlowEditor.ExecutionsDrawer do
                 <.icon name="hero-archive-box-micro" class="size-3" /> Saved
               </span>
               <div class={"size-1.5 rounded-full shrink-0 #{execution_status_dot(ne.status)}"} />
-              <span class="text-2xs font-mono text-muted-foreground w-10 text-right shrink-0">
-                {format_duration(ne.duration_ms)}
+              <span class="text-2xs font-mono text-muted-foreground min-w-10 text-right shrink-0">
+                {if ne.status == "skipped", do: "Skipped", else: format_duration(ne.duration_ms)}
               </span>
               <.icon
                 name={

@@ -29,7 +29,6 @@ defmodule BlackboexWeb.Components.Editor.RequestBuilder do
         <.inline_input
           name="url"
           value={@url}
-          phx-change="update_test_url"
           class="flex-1 rounded-md px-3 py-1.5 font-mono"
           readonly
         />

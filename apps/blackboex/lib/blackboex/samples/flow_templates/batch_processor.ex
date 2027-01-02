@@ -27,8 +27,7 @@ defmodule Blackboex.Samples.FlowTemplates.BatchProcessor do
     %{
       id: "batch_processor",
       name: "Batch Processor",
-      description:
-        "Fetches posts from a REST API, processes each with for_each — real-world iteration over HTTP data",
+      description: "Reads a list of posts from an API, and works on each one",
       category: "Data Processing",
       icon: "hero-queue-list",
       definition: definition()

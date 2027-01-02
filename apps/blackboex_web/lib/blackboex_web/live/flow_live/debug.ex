@@ -19,7 +19,6 @@ defmodule BlackboexWeb.FlowLive.Debug do
   alias Blackboex.FlowExecutor
   alias Blackboex.Flows
   alias BlackboexWeb.FlowLive.EditHelpers
-  alias BlackboexWeb.FlowLive.ExecutionHelpers
   alias Phoenix.LiveView.Socket
 
   require Logger
@@ -439,8 +438,7 @@ defmodule BlackboexWeb.FlowLive.Debug do
   defp only_mine(socket), do: socket |> close() |> assign(@editor_drawers)
 
   defp step(node, state) do
-    name = node["data"]["name"] || ExecutionHelpers.node_icon(node["type"]).label
-    %{id: node["id"], type: node["type"], name: name, state: state}
+    %{id: node["id"], type: node["type"], name: EditHelpers.step_name(node), state: state}
   end
 
   defp names(definition),

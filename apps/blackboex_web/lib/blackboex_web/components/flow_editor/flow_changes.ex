@@ -21,12 +21,12 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowChanges do
   # What a person reads in the properties of a step is not the name of the field
   @fields %{
     "code" => "Code",
-    "undo_code" => "Undo code",
+    "undo_code" => "If a later step fails",
     "url" => "URL",
     "body_template" => "Body",
     "max_retries" => "Retries",
-    "timeout_ms" => "Timeout (ms)",
-    "duration_ms" => "Duration (ms)",
+    "timeout_ms" => "Time limit (ms)",
+    "duration_ms" => "How long (ms)",
     "skip_condition" => "Skip when"
   }
 

@@ -62,7 +62,7 @@ defmodule Blackboex.FlowExecutor.Nodes.StartTest do
                Start.run(%{input: payload, state: %{}}, %{}, payload_schema: @payload_schema)
 
       assert msg =~ "name"
-      assert msg =~ "string"
+      assert msg =~ "must be a text"
     end
 
     test "returns error when string constraint violated (min_length)" do
@@ -89,7 +89,7 @@ defmodule Blackboex.FlowExecutor.Nodes.StartTest do
       assert {:error, msg} =
                Start.run(%{input: payload, state: %{}}, %{}, payload_schema: @payload_schema)
 
-      assert msg =~ "Payload validation failed"
+      assert msg =~ "The input is not valid"
       assert msg =~ "name"
     end
 
@@ -196,7 +196,7 @@ defmodule Blackboex.FlowExecutor.Nodes.StartTest do
                  state_schema: state_schema
                )
 
-      assert msg =~ "Payload validation failed"
+      assert msg =~ "The input is not valid"
     end
   end
 

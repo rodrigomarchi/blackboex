@@ -5,6 +5,7 @@ defmodule BlackboexWeb.FlowLive.QualityHelpers do
   alias Blackboex.FlowExecutor
   alias Blackboex.Flows
   alias Blackboex.Flows.Flow
+  alias BlackboexWeb.FlowLive.EditHelpers
 
   @doc "A flow of the project, or `nil`."
   @spec find_flow(Scope.t(), String.t()) :: Flow.t() | nil
@@ -23,7 +24,7 @@ defmodule BlackboexWeb.FlowLive.QualityHelpers do
     nodes =
       for %{"type" => type, "id" => id} = node <- flow.definition["nodes"] || [],
           type != "start",
-          do: {node["data"]["name"] || id, id}
+          do: {EditHelpers.step_name(node), id}
 
     nodes ++ Enum.map(tools, &{"#{&1.step}: #{&1.name}", &1.key})
   end

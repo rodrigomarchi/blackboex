@@ -36,6 +36,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and `make ci` for dependencies with known vulnerabilities
 
 ### Added
+- In the editor of flows, a click adds a step already connected to the selected one, with a name. The names of the steps are
+  beside the icons, and an empty flow says where to begin
+- Cmd+Z and Ctrl+Z undo in the editors of code
 - **Restore this code**, in the history of a playground, brings back the code of a run or from before a change of the AI
 - The code of a playground can use `Decimal`, for money
 - Tests of an API can have `setup`, to put rows in the tables before each test
@@ -118,6 +121,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - OpenTelemetry tracing, Prometheus metrics, and structured JSON logging
 
 ### Changed
+- The panel of a step says things in simple words: what the flow receives, what it returns, and times in seconds or minutes
+- Each field of a flow shows its rules, if it is required and how to delete it, without a hidden menu
+- Run and Activate save the flow first. Before, they used the last saved version and did not say it
+- An input that is not valid says why as a form does: "quantity must be at most 100". An error of a save says the name of the step
+- A flow opens all on the screen, and so does an execution
 - The AI step reads PDF files with every model: one that cannot read them gets their text. It also reads Word files
 - When the AI asks to change a table, the approval says how many rows, what they have now and what they will have
 - The AI step writes plain text unless you ask for a format, and does not say that something was done when nobody did it
@@ -153,6 +161,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updated all Hex and npm dependencies, including Phoenix LiveView 1.2, LetMe 3 and Oban 2.24 (jobs table schema v14)
 
 ### Fixed
+- The type of a field of a flow did not change in the browser. Neither did the method, the headers and the key in the tester of an API
+- What a person wrote in a step went to the other one when they clicked on it
+- Changes in the panel of a step did not count as unsaved
+- A delay longer than one minute was cut and nobody knew. It can wait for 5 minutes, and more than that is an error
+- "Fit to the screen" missed the middle with any zoom that was not 100%
+- The link of an execution opened the panel without the data on the canvas
+- A code step that nobody wrote gave nothing to the next one. Now the flow stops and says it
 - A chat never shows the mark of a source that is not a document, such as `[doc:…]`
 - The AI finds what is in a table also when the person writes in another language
 - The AI knows the language of the documents, so it finds them at the first search
@@ -273,6 +288,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The JSON of a flow closes with Escape, and not with a click in its text
 
 ### Removed
+- Settings of a step that did nothing: the output mode of End, and the rules of variables and of the answer
 - The command palette of the API editor. Its commands are in the tabs, and Ctrl+S and Ctrl+Enter still work
 - The addresses that repeated others: `/apis`, `/flows` and `/api/:org/:api` without the project, and
   `/settings/...` for the numbers, which are in `/usage`. `{{secrets.NAME}}` in flows is now only `{{env.NAME}}`

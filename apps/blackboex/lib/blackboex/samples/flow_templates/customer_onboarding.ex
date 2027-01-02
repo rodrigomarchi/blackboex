@@ -21,7 +21,8 @@ defmodule Blackboex.Samples.FlowTemplates.CustomerOnboarding do
     %{
       id: "customer_onboarding",
       name: "Customer Onboarding",
-      description: "Provisions, welcomes, and nudges new customers through a day-1 onboarding",
+      description:
+        "Creates the account of a new customer, and sends the welcome and the first tips",
       category: "Customer Success",
       icon: "hero-user-plus",
       definition: definition()
@@ -86,8 +87,7 @@ defmodule Blackboex.Samples.FlowTemplates.CustomerOnboarding do
       }),
       node("n4", "delay", {680, 250}, %{
         "name" => "Wait Day 1",
-        "duration_ms" => 10,
-        "max_duration_ms" => 1_000
+        "duration_ms" => 10
       }),
       node("n5", "elixir_code", {890, 250}, %{
         "name" => "Check Activity",

@@ -164,13 +164,6 @@ defmodule BlackboexWeb.ApiLive.EditEdgeCasesTest do
       html = render_click(lv, "copy_snippet", %{"language" => "curl"})
       assert is_binary(html)
     end
-
-    test "update_test_url updates the URL", %{conn: conn, api: api} do
-      {:ok, lv, _html} = live(conn, api_editor(api, "run"))
-
-      html = render_click(lv, "update_test_url", %{"url" => "/custom/path"})
-      assert html =~ "/custom/path"
-    end
   end
 
   # ── Publish tab edge cases ───────────────────────────────────

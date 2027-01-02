@@ -49,7 +49,7 @@ defmodule Blackboex.Samples.Flow do
       id: id,
       sample_uuid: Id.uuid(:flow, id),
       name: "Echo Transform",
-      description: "Simple active flow used by playground samples to demonstrate internal calls.",
+      description: "Gives back the text that it receives. The playgrounds call it.",
       category: "Getting Started",
       icon: "hero-arrow-path",
       position: length(@template_modules),

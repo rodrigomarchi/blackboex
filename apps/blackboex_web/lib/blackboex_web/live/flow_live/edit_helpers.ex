@@ -33,7 +33,7 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
       icon: "hero-arrows-right-left",
       color: "#3b82f6",
       inputs: 1,
-      outputs: 3,
+      outputs: 2,
       group: "logic"
     },
     %{
@@ -216,7 +216,7 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
     _ -> []
   end
 
-  @number_fields ~w(timeout_ms timeout duration_ms max_duration_ms max_retries batch_size
+  @number_fields ~w(timeout_ms timeout duration_ms max_retries batch_size
                     max_turns expires_in_hours limit)
 
   # Without a value, the node uses its default
@@ -230,6 +230,17 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
   end
 
   def coerce_field_value(_field, value), do: value
+
+  @doc "The milliseconds of what a person wrote, or nothing for the time that the step has by default."
+  @spec duration(String.t(), String.t()) :: pos_integer() | nil
+  def duration(amount, unit) do
+    with {amount, ""} when amount > 0 <- Float.parse(amount),
+         {unit, ""} <- Integer.parse(unit) do
+      max(round(amount * unit), 1)
+    else
+      _nothing -> nil
+    end
+  end
 
   defp parse_branch_labels(value) when is_binary(value) do
     value
@@ -333,6 +344,7 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
     if prop == "type" do
       field
       |> Map.put("constraints", default_constraints(parsed_value))
+      |> Map.delete("initial_value")
       |> maybe_remove_fields(parsed_value)
     else
       field
@@ -378,12 +390,7 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
     end
   end
 
-  defp parse_field_prop("initial_value", value, %{"type" => "float"}) do
-    case Float.parse(value) do
-      {n, ""} -> n
-      _ -> nil
-    end
-  end
+  defp parse_field_prop("initial_value", value, %{"type" => "float"}), do: parse_number(value)
 
   defp parse_field_prop("initial_value", "true", %{"type" => "boolean"}), do: true
   defp parse_field_prop("initial_value", "false", %{"type" => "boolean"}), do: false
@@ -415,12 +422,7 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
     end
   end
 
-  defp parse_constraint_value(prop, value) when prop in ~w(min max) do
-    case Float.parse(value) do
-      {n, ""} -> n
-      _ -> nil
-    end
-  end
+  defp parse_constraint_value(prop, value) when prop in ~w(min max), do: parse_number(value)
 
   defp parse_constraint_value("enum", value) when is_binary(value) do
     value
@@ -430,6 +432,14 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
   end
 
   defp parse_constraint_value(_prop, value), do: value
+
+  # 5 stays 5, and not 5.0
+  defp parse_number(value) do
+    with :error <- whole(Integer.parse(value)), :error <- whole(Float.parse(value)), do: nil
+  end
+
+  defp whole({number, ""}), do: number
+  defp whole(_rest), do: :error
 
   defp default_constraints("array"), do: %{"item_type" => "string"}
   defp default_constraints(_), do: %{}
@@ -443,33 +453,48 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
 
   # ── State variable helpers ─────────────────────────────────────────────
 
-  @spec get_state_variables(map(), map() | nil) :: [String.t()]
-  def get_state_variables(flow, selected_node) do
-    case selected_node do
-      %{type: "start", data: %{"state_schema" => schema}} when is_list(schema) ->
-        extract_variable_names(schema)
+  # Where each step writes what it made, when nobody chose another name
+  @written %{
+    "ai" => {"state_key", "ai"},
+    "table" => {"state_key", "table"},
+    "knowledge" => {"state_key", "knowledge"},
+    "debug" => {"state_key", "debug"},
+    "for_each" => {"accumulator", "results"},
+    "approval" => {nil, "approval"}
+  }
 
-      _ ->
-        extract_state_variables_from_definition(flow.definition)
-    end
-  end
-
-  defp extract_state_variables_from_definition(%{"nodes" => nodes}) when is_list(nodes) do
+  @doc "The variables of a flow: the ones of its Start step, and the ones that the steps write."
+  @spec state_variables(map()) :: [String.t()]
+  def state_variables(%{"nodes" => nodes}) when is_list(nodes) do
     nodes
-    |> Enum.find(&(&1["type"] == "start"))
-    |> case do
-      %{"data" => %{"state_schema" => schema}} when is_list(schema) ->
-        extract_variable_names(schema)
+    |> Enum.flat_map(fn node ->
+      data = node["data"] || %{}
 
-      _ ->
-        []
-    end
+      case @written[node["type"]] do
+        nil -> Enum.map(data["state_schema"] || [], & &1["name"])
+        {key, default} -> [data[key] || default]
+      end
+    end)
+    |> Enum.reject(&(&1 in [nil, ""]))
+    |> Enum.uniq()
   end
 
-  defp extract_state_variables_from_definition(_), do: []
+  def state_variables(_definition), do: []
 
-  defp extract_variable_names(schema) do
-    schema |> Enum.map(& &1["name"]) |> Enum.filter(&is_binary/1)
+  @doc "What gives its value to each field of the answer, after a field has another name or is gone."
+  @spec follow_fields([map()] | nil, [map()], [map()]) :: [map()]
+  def follow_fields(mapping, before, fields) do
+    names = Enum.map(fields, & &1["name"])
+
+    renamed =
+      if length(before) == length(fields),
+        do: before |> Enum.map(& &1["name"]) |> Enum.zip(names) |> Map.new(),
+        else: %{}
+
+    for entry <- mapping || [],
+        name = Map.get(renamed, entry["response_field"], entry["response_field"]),
+        name in names,
+        do: %{entry | "response_field" => name}
   end
 
   @doc "The editor of the flow, or one of its executions."
@@ -485,6 +510,30 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
   def history_path(flow_path, filter, 1), do: "#{flow_path}?history=#{filter}"
   def history_path(flow_path, filter, page), do: "#{flow_path}?history=#{filter}&page=#{page}"
 
+  @doc "What a person reads for a step: its name, or its type when nobody named it."
+  @spec step_name(map()) :: String.t()
+  def step_name(%{"type" => type} = node),
+    do: node["data"]["name"] || node_type_map()[type][:label] || type
+
+  @doc "Why a flow cannot be saved, with the names of the steps instead of their ids."
+  @spec not_saved_text(String.t(), map()) :: String.t()
+  def not_saved_text(reason, definition) do
+    nodes =
+      for %{"id" => id, "type" => _} = node <- List.wrap(definition["nodes"]), do: {id, node}
+
+    names = Map.new(nodes, fn {id, node} -> {id, step_name(node)} end)
+
+    reason =
+      Regex.replace(~r/node (n\d+)/, reason, fn text, id ->
+        if names[id], do: "in the step #{names[id]}", else: text
+      end)
+
+    # The names of the parts of a definition say nothing to a person
+    reason = Regex.replace(~r/invalid \w+ — /, reason, "")
+
+    "The flow is not saved yet: #{reason}."
+  end
+
   @doc "The steps before a step, and how many of them can arrive."
   @spec entries(map() | nil, String.t()) :: %{arrives: :one | :many, steps: [map()]}
   def entries(definition, node_id) do
@@ -493,8 +542,7 @@ defmodule BlackboexWeb.FlowLive.EditHelpers do
 
     steps =
       for id <- ids, node = nodes[id] do
-        name = node["data"]["name"] || node_type_map()[node["type"]][:label] || node["type"]
-        %{id: id, type: node["type"], name: name}
+        %{id: id, type: node["type"], name: step_name(node)}
       end
 
     %{arrives: arrives, steps: steps}

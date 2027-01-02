@@ -28,7 +28,7 @@ defmodule Blackboex.Samples.FlowTemplates.GithubCiResponder do
       id: "github_ci_responder",
       name: "GitHub CI Responder",
       description:
-        "Routes CI/CD webhook events to ticket creation, Slack notifications, or deploy triggers",
+        "Receives the events of a build, and opens a ticket, tells the team or starts a deploy",
       category: "DevOps & Monitoring",
       icon: "hero-code-bracket",
       definition: definition()

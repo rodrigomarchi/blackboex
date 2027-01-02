@@ -69,7 +69,7 @@ defmodule BlackboexWeb.FlowWebhookTemplateE2eTest do
         build_conn() |> webhook_post(flow, %{"phone" => "123"})
 
       resp = json_response(conn, 422)
-      assert resp["error"] =~ "Payload validation failed"
+      assert resp["error"] =~ "The input is not valid"
       assert resp["error"] =~ "name"
       assert resp["execution_id"]
     end

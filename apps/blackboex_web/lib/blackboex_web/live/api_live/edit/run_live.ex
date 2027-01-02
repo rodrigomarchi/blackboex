@@ -106,11 +106,6 @@ defmodule BlackboexWeb.ApiLive.Edit.RunLive do
   def handle_event("update_test_method", _params, socket), do: {:noreply, socket}
 
   @impl true
-  def handle_event("update_test_url", %{"url" => url}, socket) do
-    {:noreply, assign(socket, test_url: url)}
-  end
-
-  @impl true
   def handle_event("switch_request_tab", %{"tab" => tab}, socket)
       when tab in @valid_request_tabs do
     {:noreply, assign(socket, request_tab: tab)}

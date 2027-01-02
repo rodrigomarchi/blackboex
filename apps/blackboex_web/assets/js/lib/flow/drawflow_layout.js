@@ -5,16 +5,39 @@ import dagre from "../../../vendor/dagre.min.js";
 import { updateAllOutputLabels } from "./node_catalog";
 
 /**
+ * Puts the corner of the canvas at a point of the screen, with the zoom of the editor.
+ *
+ * The canvas shrinks around its middle, not around its corner, so the corner moves with the zoom.
+ *
+ * @param {object} editor - Drawflow editor instance.
+ * @param {number} x - Where the corner goes, from the left of the container.
+ * @param {number} y - Where the corner goes, from the top of the container.
+ * @returns {void}
+ */
+function moveCorner(editor, x, y) {
+  const { container, precanvas, zoom } = editor;
+  editor.canvas_x = x - (container.clientWidth / 2) * (1 - zoom);
+  editor.canvas_y = y - (container.clientHeight / 2) * (1 - zoom);
+  precanvas.style.transform = `translate(${editor.canvas_x}px, ${editor.canvas_y}px) scale(${zoom})`;
+}
+
+/**
  * Fits the Drawflow canvas around every rendered node.
  *
  * Node dimensions are measured from the DOM when possible, then the editor pan
  * and zoom are updated directly and a Drawflow `zoom` event is dispatched so
  * toolbar UI can stay in sync.
  *
+ * A flow that is too large even for the smallest zoom begins at its first step, on the left.
+ *
  * @param {object} editor - Drawflow editor instance with export/container/precanvas viewport state.
+ * @param {{min?: number, max?: number}} [zoom] - The zoom that the view can have.
  * @returns {void}
  */
-export function fitView(editor) {
+export function fitView(
+  editor,
+  { min = editor.zoom_min, max = editor.zoom_max } = {},
+) {
   const data = editor.export();
   const homeData = data.drawflow?.Home?.data;
   if (!homeData || Object.keys(homeData).length === 0) return;
@@ -44,18 +67,27 @@ export function fitView(editor) {
 
   const scaleX = containerW / graphW;
   const scaleY = containerH / graphH;
-  const scale = Math.min(scaleX, scaleY, editor.zoom_max);
-  const clampedScale = Math.max(scale, editor.zoom_min);
+  const scale = Math.min(scaleX, scaleY, max);
+  const clampedScale = Math.max(scale, min);
 
   editor.zoom = clampedScale;
-  editor.canvas_x =
-    -(minX - padding) * clampedScale + (containerW - graphW * clampedScale) / 2;
-  editor.canvas_y =
-    -(minY - padding) * clampedScale + (containerH - graphH * clampedScale) / 2;
-
-  const precanvas = editor.precanvas;
-  precanvas.style.transform = `translate(${editor.canvas_x}px, ${editor.canvas_y}px) scale(${clampedScale})`;
+  moveCorner(
+    editor,
+    -(minX - padding) * clampedScale +
+      Math.max((containerW - graphW * clampedScale) / 2, 0),
+    -(minY - padding) * clampedScale + (containerH - graphH * clampedScale) / 2,
+  );
   editor.dispatch("zoom", clampedScale);
+}
+
+/**
+ * The first view of a flow: all of it, but never so small that nobody can read the steps.
+ *
+ * @param {object} editor - Drawflow editor instance.
+ * @returns {void}
+ */
+export function openView(editor) {
+  fitView(editor, { min: 0.6, max: 1 });
 }
 
 /**
@@ -69,12 +101,33 @@ export function centerNode(editor, id) {
   const el = editor.container.querySelector(`#node-${id}`);
   if (!el) return;
 
-  const { container, precanvas, zoom } = editor;
-  editor.canvas_x =
-    container.clientWidth / 2 - (el.offsetLeft + el.offsetWidth / 2) * zoom;
-  editor.canvas_y =
-    container.clientHeight / 2 - (el.offsetTop + el.offsetHeight / 2) * zoom;
-  precanvas.style.transform = `translate(${editor.canvas_x}px, ${editor.canvas_y}px) scale(${zoom})`;
+  const { container, zoom } = editor;
+  moveCorner(
+    editor,
+    container.clientWidth / 2 - (el.offsetLeft + el.offsetWidth / 2) * zoom,
+    container.clientHeight / 2 - (el.offsetTop + el.offsetHeight / 2) * zoom,
+  );
+}
+
+/**
+ * Brings a node to the middle of the canvas only when a part of it is out of the screen.
+ *
+ * @param {object} editor - Drawflow editor instance.
+ * @param {string | number} id - Drawflow node id.
+ * @returns {void}
+ */
+export function showNode(editor, id) {
+  const el = editor.container.querySelector(`#node-${id}`);
+  if (!el) return;
+
+  const view = editor.container.getBoundingClientRect();
+  const node = el.getBoundingClientRect();
+  const inside =
+    node.left >= view.left &&
+    node.right <= view.right &&
+    node.top >= view.top &&
+    node.bottom <= view.bottom;
+  if (!inside) centerNode(editor, id);
 }
 
 /**

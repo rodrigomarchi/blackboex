@@ -20,8 +20,7 @@ defmodule Blackboex.Samples.FlowTemplates.LeadScoring do
     %{
       id: "lead_scoring",
       name: "Lead Scoring",
-      description:
-        "CRM lead qualification with scoring, debug logging, and conditional rejection",
+      description: "Gives points to a new lead, and refuses the ones that do not fit",
       category: "Advanced",
       icon: "hero-star",
       definition: definition()

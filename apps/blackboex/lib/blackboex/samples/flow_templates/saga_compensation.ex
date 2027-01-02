@@ -34,8 +34,7 @@ defmodule Blackboex.Samples.FlowTemplates.SagaCompensation do
     %{
       id: "saga_compensation",
       name: "Saga / Distributed Transaction with Compensation",
-      description:
-        "Multi-step transaction with automatic rollback — reserve inventory, charge payment, create shipment",
+      description: "Reserves, charges and ships an order, and undoes it all when one part fails",
       category: "API Infrastructure",
       icon: "hero-arrow-path",
       definition: definition()

@@ -221,19 +221,19 @@ defmodule Blackboex.FlowExecutor.SchemaValidatorTest do
     test "rejects min_length > max_length" do
       field = string_field("x", %{"constraints" => %{"min_length" => 10, "max_length" => 5}})
       assert {:error, errors} = SchemaValidator.validate_schema_definition([field])
-      assert Enum.any?(errors, &String.contains?(&1, "min_length"))
+      assert Enum.any?(errors, &String.contains?(&1, "shortest text"))
     end
 
     test "rejects min > max for integer" do
       field = integer_field("x", %{"constraints" => %{"min" => 100, "max" => 50}})
       assert {:error, errors} = SchemaValidator.validate_schema_definition([field])
-      assert Enum.any?(errors, &String.contains?(&1, "min"))
+      assert Enum.any?(errors, &String.contains?(&1, "smallest number"))
     end
 
     test "rejects min > max for float" do
       field = float_field("x", %{"constraints" => %{"min" => 10.0, "max" => 5.0}})
       assert {:error, errors} = SchemaValidator.validate_schema_definition([field])
-      assert Enum.any?(errors, &String.contains?(&1, "min"))
+      assert Enum.any?(errors, &String.contains?(&1, "smallest number"))
     end
 
     test "rejects min_items > max_items" do
@@ -243,7 +243,7 @@ defmodule Blackboex.FlowExecutor.SchemaValidatorTest do
         })
 
       assert {:error, errors} = SchemaValidator.validate_schema_definition([field])
-      assert Enum.any?(errors, &String.contains?(&1, "min_items"))
+      assert Enum.any?(errors, &String.contains?(&1, "fewest items"))
     end
 
     test "rejects negative min_length" do
@@ -1029,7 +1029,11 @@ defmodule Blackboex.FlowExecutor.SchemaValidatorTest do
       mapping = [%{"response_field" => "total", "state_variable" => "count"}]
 
       assert {:error, errors} = SchemaValidator.build_response(state, response_schema, mapping)
-      assert Enum.any?(errors, &(&1.field == "total" and String.contains?(&1.message, "integer")))
+
+      assert Enum.any?(
+               errors,
+               &(&1.field == "total" and String.contains?(&1.message, "whole number"))
+             )
     end
 
     test "accepts nil mapped value regardless of declared type" do

@@ -88,7 +88,7 @@ defmodule E2E.Phase.WebhookProcessor do
       run_test("Webhook: missing event_type → schema validation error", fn ->
         {:ok, resp} = webhook_post(flow, %{"payload" => %{"id" => "1"}})
         assert_status!(resp, 422)
-        assert_contains!(resp.body["error"], "Payload validation failed", "error")
+        assert_contains!(resp.body["error"], "The input is not valid", "error")
         assert_contains!(resp.body["error"], "event_type", "mentions event_type")
         :ok
       end)

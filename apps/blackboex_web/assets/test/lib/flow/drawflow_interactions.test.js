@@ -8,7 +8,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   createNodeFromDrop,
-  createNodeInTheMiddle,
+  createNextNode,
   loadDrawflowDefinition,
   setSidebarDragData,
 } from "../../../js/lib/flow/drawflow_interactions";
@@ -28,7 +28,8 @@ describe("drawflow interactions", () => {
   });
 
   // A canvas of 400x300 at (56, 48), moved by (20, 10) and seen at half the size
-  const canvas = (positions = []) => ({
+  const canvas = (nodes = [], selected) => ({
+    node_selected: selected && { id: `node-${selected}` },
     zoom: 0.5,
     container: {
       getBoundingClientRect: () => ({
@@ -42,14 +43,33 @@ describe("drawflow interactions", () => {
     export: () => ({
       drawflow: {
         Home: {
-          data: Object.fromEntries(
-            positions.map(([pos_x, pos_y], id) => [id, { pos_x, pos_y }]),
-          ),
+          data: Object.fromEntries(nodes.map((node) => [node.id, node])),
         },
       },
     }),
-    addNode: vi.fn(),
+    addNode: vi.fn(() => 9),
+    addConnection: vi.fn(),
   });
+  const node = (id, pos_x, pos_y, outputs) => ({
+    id,
+    pos_x,
+    pos_y,
+    outputs: Object.fromEntries(
+      outputs.map((to, index) => [
+        `output_${index + 1}`,
+        { connections: to ? [{ node: to }] : [] },
+      ]),
+    ),
+  });
+  const item = (type, inputs, outputs) => {
+    const element = document.createElement("div");
+    Object.assign(element.dataset, {
+      nodeType: type,
+      nodeInputs: inputs,
+      nodeOutputs: outputs,
+    });
+    return element;
+  };
   const positionOf = (editor) => editor.addNode.mock.calls[0].slice(3, 5);
 
   it("creates a node where it was dropped", () => {
@@ -75,7 +95,7 @@ describe("drawflow interactions", () => {
       200,
       400,
       "http_request",
-      {},
+      { name: "HTTP Request" },
       "http_request",
     );
   });
@@ -91,22 +111,60 @@ describe("drawflow interactions", () => {
     expect(editor.addNode).not.toHaveBeenCalled();
   });
 
-  it("creates a node in the middle of what is on the screen", () => {
-    const item = document.createElement("div");
-    item.dataset.nodeType = "delay";
-    item.dataset.nodeInputs = "1";
-    item.dataset.nodeOutputs = "1";
+  const html = (type) => type;
 
+  it("creates the first node in the middle of what is on the screen", () => {
     const editor = canvas();
-    createNodeInTheMiddle(editor, item, (type) => type);
-    const [x, y] = positionOf(editor);
-    expect(editor.addNode.mock.calls[0].slice(0, 3)).toEqual(["delay", 1, 1]);
-    expect([x, y]).toEqual([270, 240]);
+    expect(createNextNode(editor, item("start", "0", "1"), html)).toBe(9);
+    expect(editor.addNode.mock.calls[0].slice(0, 3)).toEqual(["start", 0, 1]);
+    expect(positionOf(editor)).toEqual([270, 240]);
+    expect(editor.addConnection).not.toHaveBeenCalled();
+  });
 
-    // And not over another one
-    const busy = canvas([[x, y]]);
-    createNodeInTheMiddle(busy, item, (type) => type);
-    expect(positionOf(busy)).toEqual([x + 40, y + 40]);
+  it("gives a name that no other step has, and what the step cannot do without", () => {
+    const first = { ...node(1, 0, 0, [null]), data: { name: "Delay" } };
+    const editor = canvas([first]);
+    createNextNode(editor, item("delay", "1", "1"), html);
+    expect(editor.addNode.mock.calls[0][6]).toEqual({
+      name: "Delay 2",
+      duration_ms: 1000,
+    });
+  });
+
+  it("puts a node after the newest one that goes nowhere, and connects them", () => {
+    const editor = canvas([
+      node(1, 0, 0, ["2"]),
+      node(2, 260, 0, [null]),
+      node(3, 520, 0, []),
+    ]);
+    createNextNode(editor, item("delay", "1", "1"), html);
+    // The place after the second one is taken
+    expect(positionOf(editor)).toEqual([520, 130]);
+    expect(editor.addConnection).toHaveBeenCalledWith(
+      2,
+      9,
+      "output_1",
+      "input_1",
+    );
+  });
+
+  it("the selected step comes first, by its first free branch", () => {
+    const nodes = [node(1, 0, 0, ["3", null]), node(3, 260, 0, [null])];
+    const editor = canvas(nodes, "1");
+    createNextNode(editor, item("end", "1", "0"), html);
+    expect(positionOf(editor)).toEqual([260, 130]);
+    expect(editor.addConnection).toHaveBeenCalledWith(
+      1,
+      9,
+      "output_2",
+      "input_1",
+    );
+  });
+
+  it("never connects a step that receives nothing", () => {
+    const editor = canvas([node(1, 0, 0, [null])]);
+    createNextNode(editor, item("start", "0", "1"), html);
+    expect(editor.addConnection).not.toHaveBeenCalled();
   });
 
   it("copies sidebar node metadata into drag data", () => {

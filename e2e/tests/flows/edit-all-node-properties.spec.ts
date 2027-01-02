@@ -30,7 +30,7 @@ test.describe('@feature:flows Flows', () => {
     await editor.setTextProperty('name', 'Edited Start');
     await editor.setTextProperty('description', 'Edited start description');
     await editor.setSelectProperty('execution_mode', 'sync');
-    await editor.setTextProperty('timeout_ms', '45000');
+    await editor.setTextProperty('timeout_ms', '45');
 
     await editor.selectCanvasNode('elixir_code');
     await editor.setTextProperty('name', 'Edited Code');
@@ -43,7 +43,7 @@ test.describe('@feature:flows Flows', () => {
         '{input, state |> Map.put("greeting", greeting) |> Map.put("items", items)}',
       ].join('\n'),
     );
-    await editor.setTextProperty('timeout_ms', '7000');
+    await editor.setTextProperty('timeout_ms', '7');
     await editor.setCodeProperty('undo_code', ':ok');
 
     await editor.selectCanvasNode('condition');
@@ -72,18 +72,17 @@ test.describe('@feature:flows Flows', () => {
     await editor.setCodeProperty('body_template', '{}');
     await editor.setSelectProperty('method', 'GET');
     await editor.setTextProperty('url', 'http://127.0.0.1:4003/health/startup');
-    await editor.selectPropertiesTab('Auth');
+    await editor.selectPropertiesTab('Authentication');
     await editor.setSelectProperty('auth_type', 'bearer');
     await editor.setTextProperty('auth_token', 'edited-token');
     await editor.selectPropertiesTab('Advanced');
-    await editor.setTextProperty('timeout_ms', '8000');
+    await editor.setTextProperty('timeout_ms', '8');
     await editor.setTextProperty('max_retries', '2');
     await editor.setTextProperty('expected_status', '200, 204');
 
     await editor.selectCanvasNode('delay');
     await editor.setTextProperty('name', 'Edited Delay');
-    await editor.setTextProperty('duration_ms', '5');
-    await editor.setTextProperty('max_duration_ms', '500');
+    await editor.setTextProperty('duration_ms', '0.005');
     await editor.setTextProperty('description', 'Edited delay description');
 
     await editor.selectCanvasNode('for_each');
@@ -92,21 +91,21 @@ test.describe('@feature:flows Flows', () => {
     await editor.setTextProperty('item_variable', 'item');
     await editor.setTextProperty('accumulator', 'edited_items');
     await editor.setTextProperty('batch_size', '3');
-    await editor.setTextProperty('timeout_ms', '9000');
+    await editor.setTextProperty('timeout_ms', '9');
     await editor.selectPropertiesTab('Code');
     await editor.setCodeProperty('body_code', 'String.downcase(item)');
 
     await editor.selectCanvasNode('sub_flow');
     await editor.setTextProperty('name', 'Edited Sub Flow');
     await editor.setSelectProperty('flow_id', notification.id);
-    await editor.setTextProperty('timeout_ms', '12000');
+    await editor.setTextProperty('timeout_ms', '12');
     await editor.setCodeProperty('mapping-message', 'state["greeting"]');
     await editor.setCodeProperty('mapping-channel', '"sms"');
 
     await editor.selectCanvasNode('webhook_wait');
     await editor.setTextProperty('name', 'Edited Webhook Wait');
     await editor.setTextProperty('event_type', 'edited_approval');
-    await editor.setTextProperty('timeout_ms', '7200000');
+    await editor.setTextProperty('timeout_ms', '2');
 
     await editor.selectCanvasNode('fail');
     await editor.setTextProperty('name', 'Edited Fail');
@@ -142,7 +141,6 @@ test.describe('@feature:flows Flows', () => {
 
     await editor.selectCanvasNode('end', 'End (Answered)');
     await editor.setTextProperty('name', 'Edited End');
-    await editor.setSelectProperty('output_mode', 'accumulate');
 
     await editor.saveDefinition();
     await editor.openJsonPreview();
@@ -178,7 +176,6 @@ test.describe('@feature:flows Flows', () => {
     expect(node(definition, 'delay').data).toMatchObject({
       name: 'Edited Delay',
       duration_ms: 5,
-      max_duration_ms: 500,
     });
     expect(node(definition, 'for_each').data).toMatchObject({
       name: 'Edited Loop',

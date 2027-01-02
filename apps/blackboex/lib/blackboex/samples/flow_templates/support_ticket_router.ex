@@ -22,7 +22,7 @@ defmodule Blackboex.Samples.FlowTemplates.SupportTicketRouter do
     %{
       id: "support_ticket_router",
       name: "Support Ticket Router",
-      description: "Classifies and prioritises support tickets, routing them to the right team",
+      description: "Reads a ticket, says how urgent it is, and sends it to the right team",
       category: "Customer Support",
       icon: "hero-ticket",
       definition: definition()

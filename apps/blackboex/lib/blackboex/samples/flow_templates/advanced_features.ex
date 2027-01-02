@@ -23,7 +23,8 @@ defmodule Blackboex.Samples.FlowTemplates.AdvancedFeatures do
     %{
       id: "advanced_features",
       name: "Advanced Features",
-      description: "Data validation pipeline demonstrating debug, skip condition, and fail nodes",
+      description:
+        "Checks the data that arrives, skips what is not needed, and stops with a clear error",
       category: "Advanced",
       icon: "hero-beaker",
       definition: definition()

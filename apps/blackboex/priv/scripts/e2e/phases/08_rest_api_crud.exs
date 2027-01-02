@@ -41,7 +41,7 @@ defmodule E2E.Phase.RestApiCrud do
       run_test("CRUD: missing required field", fn ->
         {:ok, resp} = webhook_post(flow, %{"title" => "No body"})
         assert_status!(resp, 422)
-        assert_contains!(resp.body["error"], "Payload validation failed", "error")
+        assert_contains!(resp.body["error"], "The input is not valid", "error")
         :ok
       end)
     ]

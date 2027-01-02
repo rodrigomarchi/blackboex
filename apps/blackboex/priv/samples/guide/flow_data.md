@@ -46,7 +46,7 @@ In [Quote an Order]({{flow:order_quote}}), three steps look at the stock, the de
 
 ## Variables
 
-Declare them in **State Variables** of the first step, with a type and an initial value. Some steps also write there by themselves: the AI in `ai`, a table in `table`, a decision in `approval`. You change these names in the settings of the step.
+Declare them in **Variables** of the Start step, with a type and what each one starts with. Some steps also write there by themselves: the AI in `ai`, a table in `table`, a decision in `approval`. You change these names in the settings of the step.
 
 > [!NOTE]
 > Branches run at the same time, and each one has its own copy of `state`. What one branch writes, the other does not see. Where they join, the step sees what all of them wrote. When two of them wrote the same variable, only one value stays, so use different names.

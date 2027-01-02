@@ -23,6 +23,13 @@ defmodule Blackboex.FlowExecutor.Nodes.ElixirCode do
           {:ok, map()} | {:error, {:security_violation, [String.t()]} | String.t()}
   def run(arguments, context, options) do
     code = Keyword.fetch!(options, :code)
+
+    if String.trim(code) == "",
+      do: {:error, "This step has no code yet"},
+      else: run(code, arguments, context, options)
+  end
+
+  defp run(code, arguments, context, options) do
     timeout_ms = Keyword.get(options, :timeout_ms, 5_000)
     env = extract_env(context)
     %{input: input, state: state} = arguments

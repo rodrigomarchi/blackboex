@@ -11,19 +11,22 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
   attr :flow, :map, required: true
   attr :scope, :map, required: true
   attr :path, :string, required: true, doc: "the address of the flow, without `/edit`"
-  attr :saving, :boolean, default: false
-  attr :saved, :boolean, default: false
+  attr :save_status, :atom, default: nil, values: [nil, :saving, :saved, :unsaved]
   attr :chat_open, :boolean, default: false
 
   @spec flow_header(map()) :: Phoenix.LiveView.Rendered.t()
   def flow_header(assigns) do
-    assigns = assign(assigns, :active?, assigns.flow.status == "active")
+    assigns =
+      assign(assigns,
+        active?: assigns.flow.status == "active",
+        unsaved?: assigns.save_status == :unsaved
+      )
 
     ~H"""
     <.thing_header kind={:flows} thing={@flow} scope={@scope}>
       <:badge>
         <.status_dot status={@flow.status} label={if @active?, do: "Active", else: "Draft"} />
-        <.save_indicator :if={@saving or @saved} status={if @saving, do: :saving, else: :saved} />
+        <.save_indicator :if={@save_status} status={@save_status} />
       </:badge>
       <:actions>
         <.header_action
@@ -108,11 +111,12 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
 
         <span class="h-5 w-px bg-border max-sm:hidden" />
 
+        <%!-- The labels never change: the buttons would move under the mouse of who leaves a field --%>
         <.button
           variant="outline"
           size="sm"
           phx-click="request_save"
-          disabled={@saving}
+          disabled={@save_status == :saving}
           data-testid="flow-action-save"
         >
           Save
@@ -121,6 +125,7 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
           variant={if @active?, do: "primary", else: "outline"}
           size="sm"
           phx-click="open_run_drawer"
+          title={@unsaved? && "Saves the flow, then runs it"}
           data-testid="flow-action-run"
         >
           <.icon name="hero-play-mini" class="size-4" /> Run
@@ -130,6 +135,7 @@ defmodule BlackboexWeb.Components.FlowEditor.FlowHeader do
           variant="primary"
           size="sm"
           phx-click="activate_flow"
+          title={@unsaved? && "Saves the flow, then activates it"}
           data-testid="flow-action-activate"
         >
           <.icon name="hero-bolt-mini" class="size-4" /> Activate

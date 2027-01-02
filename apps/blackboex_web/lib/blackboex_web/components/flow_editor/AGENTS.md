@@ -7,18 +7,18 @@ All use `use BlackboexWeb, :html`. Events bubble to the parent `FlowLive.Edit` L
 
 | File | Component | Description | Lines |
 |------|-----------|-------------|-------|
-| `flow_header.ex` | `flow_header/1` | The `<.thing_header>` of the editor: if the flow is active, what opens each panel, Save, Run and Activate. The menu More has Copy, JSON, Pause and the guide | ~130 |
-| `node_palette.ex` | `node_palette/1` | Icon-only sidebar for adding nodes to canvas: drag, click, tap or keyboard | ~30 |
+| `flow_header.ex` | `flow_header/1` | The `<.thing_header>` of the editor: if the flow is active, what opens each panel, Save, Run and Activate (both save first). The labels of the buttons never change, or they would move under the mouse. The menu More has Copy, JSON, Pause and the guide | ~130 |
+| `node_palette.ex` | `node_palette/1` | Sidebar for adding steps to the canvas: drag, click, tap or keyboard. Shows the names on wide screens. A click connects the step to the selected one | ~30 |
 | `properties_drawer.ex` | `properties_drawer/1` | Side panel shell for node configuration (imports NodeProperties) | ~75 |
 | `step_entries.ex` | `step_entries/1` | What a step receives when more than one step comes to it (`entries`) | ~55 |
-| `node_properties.ex` | `node_properties/1` | 16 pattern-matched clauses rendering type-specific property forms. Also defines `prop_field/1`, `prop_select/1`, `properties_tabs/1` | ~1350 |
+| `node_properties.ex` | `node_properties/1` | 16 pattern-matched clauses rendering type-specific property forms. Also defines `prop_field/1`, `prop_select/1`, `prop_duration/1`, `properties_tabs/1` | ~1350 |
 | `table_properties.ex` | `table_properties/1` | What a table node does: table, operation, conditions and values | ~240 |
 | `knowledge_properties.ex` | `knowledge_properties/1` | Which documents a node searches, and what it asks | ~95 |
 | `json_preview_modal.ex` | `json_preview_modal/1` | Modal with CodeEditor hook showing formatted JSON definition | ~75 |
 | `transfer_plan.ex` | `transfer_route/1`, `transfer_plan/1`, `package_contents/1` | What a flow takes to another project or to a file: what is new, what changes (`flow_changes`) and what is missing | ~300 |
 | `automation_drawer.ex` | `automation_drawer/1` | The form, the chat, the schedules, and the address and secret of the flow, and the flow that runs when it fails | ~140 |
 | `run_drawer.ex` | `run_drawer/1` | Drawer for test-running a flow with JSON input | ~100 |
-| `executions_drawer.ex` | `executions_drawer/1` | Drawer for execution history (filter by status, pages), selected execution details, node timeline, and execution errors | ~250 |
+| `executions_drawer.ex` | `executions_drawer/1` | Drawer for execution history (filter by status, pages), selected execution details, its steps, and execution errors | ~250 |
 | `quality.ex` | `quality_score/1`, `quality_status/1`, `quality_change/1`, `check_icons/1`, `check_list/1`, `add_check/1`, `check_fields/1` | How good the answers are: the score and the runs before, how each case went, and the fields to write a check | ~320 |
 | `repair_panel.ex` | `repair_panel/1` | In an execution: what failed, "Fix with AI", "Make a test" (`quality_path`), and the plan of a new run. Nothing for a test | ~125 |
 | `step_test_drawer.ex` | `step_test_drawer/1` | Tests the selected step with the data of a past execution | ~200 |
@@ -39,5 +39,7 @@ All use `use BlackboexWeb, :html`. Events bubble to the parent `FlowLive.Edit` L
 - **No business logic** — rendering only. Schema manipulation, field parsing, and state variable extraction live in `FlowLive.EditHelpers`.
 - **Hooks** — `phx-hook="CodeEditor"` and `phx-hook="DrawflowEditor"` bind to the LiveView process, not the component module. They work correctly in function components.
 - **Drawers** — build them with `<.drawer>` (`shared/drawer.ex`), which has the header and the buttons.
+- **Times** — `prop_duration/1` asks for an amount and a unit, and sends `update_node_duration`. The definition keeps milliseconds, and the person never reads them.
+- **Names of steps** — `EditHelpers.step_name/1`, never the id. The errors of a save pass through `EditHelpers.not_saved_text/2`.
 - **E2E selectors** — editor shells, action buttons, drawers, palette items, property fields, execution rows, and generated canvas nodes expose stable `data-testid` attributes for Playwright. Preserve these selectors when changing markup.
 - **Property selects** — `prop_select/1` wraps the select in a small `phx-change` form with a real `name`; do not replace it with a bare select event, because conditional fields such as HTTP bearer token depend on the LiveView state update.

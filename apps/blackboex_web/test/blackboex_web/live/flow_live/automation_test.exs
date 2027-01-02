@@ -79,6 +79,11 @@ defmodule BlackboexWeb.FlowLive.AutomationTest do
     node_execution_fixture(%{flow_execution: run, node_id: "n1"})
     path = "#{ctx.path}/flows/#{ctx.flow.id}/edit?execution=#{run.id}"
     {:ok, view, _html} = live(ctx.conn, path)
+    assert_push_event(view, "load_execution_view", %{nodes: [%{id: "n1"}]})
+
+    # The code of the canvas loads after the page and asks again
+    render_hook(view, "canvas_opened", %{})
+    assert_push_event(view, "load_execution_view", %{nodes: [%{id: "n1"}]})
 
     render_click(view, "toggle_exec_node", %{"node-id" => "n1"})
     assert_has(view, "[data-testid=flow-executions-drawer]")

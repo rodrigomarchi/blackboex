@@ -61,11 +61,15 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
     errors
   end
 
+  defp validate_field_name(%{"name" => ""}), do: ["a field has no name"]
+
   defp validate_field_name(%{"name" => name}) when is_binary(name) do
     if Regex.match?(@field_name_regex, name) do
       []
     else
-      ["field name '#{name}' is invalid — must match #{inspect(@field_name_regex.source)}"]
+      [
+        "the field name '#{name}' is invalid: use letters, numbers and _, and begin with a letter"
+      ]
     end
   end
 
@@ -79,9 +83,11 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
 
   defp validate_field_type(_), do: ["field is missing required key 'type'"]
 
-  defp validate_field_constraints(%{"type" => type, "constraints" => constraints})
+  defp validate_field_constraints(%{"type" => type, "constraints" => constraints} = field)
        when is_map(constraints) do
-    validate_constraints_for_type(type, constraints)
+    type
+    |> validate_constraints_for_type(constraints)
+    |> Enum.map(&"#{field["name"]}: #{&1}")
   end
 
   defp validate_field_constraints(_), do: []
@@ -146,7 +152,7 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
     max = Map.get(constraints, "max_length")
 
     if is_number(min) and is_number(max) and min > max do
-      ["min_length (#{min}) cannot be greater than max_length (#{max})"]
+      ["the shortest text (#{min}) cannot be greater than the longest (#{max})"]
     else
       []
     end
@@ -157,7 +163,7 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
     max = Map.get(constraints, "max")
 
     if is_number(min) and is_number(max) and min > max do
-      ["min (#{min}) cannot be greater than max (#{max})"]
+      ["the smallest number (#{min}) cannot be greater than the largest (#{max})"]
     else
       []
     end
@@ -168,7 +174,7 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
     max = Map.get(constraints, "max_items")
 
     if is_number(min) and is_number(max) and min > max do
-      ["min_items (#{min}) cannot be greater than max_items (#{max})"]
+      ["the fewest items (#{min}) cannot be greater than the most (#{max})"]
     else
       []
     end
@@ -310,10 +316,10 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
     do: [%{field: path, message: "is required"}]
 
   defp validate_field_presence(nil, _field_def, path, true, true),
-    do: [%{field: path, message: "is required and cannot be nil"}]
+    do: [%{field: path, message: "is required"}]
 
   defp validate_field_presence("", %{"type" => "string"}, path, true, true),
-    do: [%{field: path, message: "is required and cannot be empty"}]
+    do: [%{field: path, message: "is required"}]
 
   defp validate_field_presence(_value, _field_def, _path, false, false), do: []
   defp validate_field_presence(nil, _field_def, _path, false, true), do: []
@@ -325,7 +331,7 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
     if is_binary(value) do
       validate_string_constraints(value, field_def["constraints"] || %{}, path)
     else
-      [%{field: path, message: "must be a string, got #{type_name(value)}"}]
+      [%{field: path, message: "must be a text, got #{type_name(value)}"}]
     end
   end
 
@@ -333,7 +339,7 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
     if is_integer(value) do
       validate_number_constraints(value, field_def["constraints"] || %{}, path)
     else
-      [%{field: path, message: "must be an integer, got #{type_name(value)}"}]
+      [%{field: path, message: "must be a whole number, got #{type_name(value)}"}]
     end
   end
 
@@ -341,7 +347,7 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
     if is_float(value) or is_integer(value) do
       validate_number_constraints(value, field_def["constraints"] || %{}, path)
     else
-      [%{field: path, message: "must be a float, got #{type_name(value)}"}]
+      [%{field: path, message: "must be a number, got #{type_name(value)}"}]
     end
   end
 
@@ -349,7 +355,7 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
     if is_boolean(value) do
       []
     else
-      [%{field: path, message: "must be a boolean, got #{type_name(value)}"}]
+      [%{field: path, message: "must be true or false, got #{type_name(value)}"}]
     end
   end
 
@@ -360,7 +366,7 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
       errors = errors ++ validate_array_items(value, constraints, path)
       errors
     else
-      [%{field: path, message: "must be an array, got #{type_name(value)}"}]
+      [%{field: path, message: "must be a list, got #{type_name(value)}"}]
     end
   end
 
@@ -375,7 +381,7 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
       nested_fields = field_def["fields"] || []
       Enum.flat_map(nested_fields, &validate_field_value(value, &1, path))
     else
-      [%{field: path, message: "must be an object, got #{type_name(value)}"}]
+      [%{field: path, message: "must be a group of fields, got #{type_name(value)}"}]
     end
   end
 
@@ -460,14 +466,14 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
     errors =
       case Map.get(constraints, "min") do
         nil -> errors
-        min when value < min -> errors ++ [%{field: path, message: "must be >= #{min}"}]
+        min when value < min -> errors ++ [%{field: path, message: "must be at least #{min}"}]
         _ -> errors
       end
 
     errors =
       case Map.get(constraints, "max") do
         nil -> errors
-        max when value > max -> errors ++ [%{field: path, message: "must be <= #{max}"}]
+        max when value > max -> errors ++ [%{field: path, message: "must be at most #{max}"}]
         _ -> errors
       end
 
@@ -527,7 +533,7 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
     if is_map(item) do
       Enum.flat_map(item_fields, &validate_field_value(item, &1, item_path))
     else
-      [%{field: item_path, message: "must be an object"}]
+      [%{field: item_path, message: "must be a group of fields"}]
     end
   end
 
@@ -567,7 +573,7 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
 
     if matches_type?(item, item_type),
       do: [],
-      else: [%{field: item_path, message: "must be a #{item_type}"}]
+      else: [%{field: item_path, message: "must be #{kind_of_item(item_type)}"}]
   end
 
   defp matches_type?(value, "string"), do: is_binary(value)
@@ -584,13 +590,22 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
   defp join_path("", name), do: name
   defp join_path(parent, name), do: "#{parent}.#{name}"
 
-  defp type_name(v) when is_binary(v), do: "string"
-  defp type_name(v) when is_integer(v), do: "integer"
-  defp type_name(v) when is_float(v), do: "float"
-  defp type_name(v) when is_boolean(v), do: "boolean"
-  defp type_name(v) when is_list(v), do: "array"
-  defp type_name(v) when is_map(v), do: "object"
+  defp type_name(v) when is_binary(v), do: "a text"
+  defp type_name(v) when is_integer(v), do: "a whole number"
+  defp type_name(v) when is_float(v), do: "a number"
+  defp type_name(v) when is_boolean(v), do: "true or false"
+  defp type_name(v) when is_list(v), do: "a list"
+  defp type_name(v) when is_map(v), do: "a group of fields"
+  defp type_name(nil), do: "nothing"
   defp type_name(v), do: inspect(v)
+
+  defp kind_of_item("string"), do: "a text"
+  defp kind_of_item("integer"), do: "a whole number"
+  defp kind_of_item("float"), do: "a number"
+  defp kind_of_item("boolean"), do: "true or false"
+  defp kind_of_item("array"), do: "a list"
+  defp kind_of_item("file"), do: "a file"
+  defp kind_of_item(_object), do: "a group of fields"
 
   @doc "The values that are in the fields of files, inside objects and lists too."
   @spec files(term(), list() | nil) :: [term()]
@@ -686,7 +701,9 @@ defmodule Blackboex.FlowExecutor.SchemaValidator do
       %{"type" => type} ->
         if matches_type?(value, type),
           do: [],
-          else: [%{field: field, message: "expected type '#{type}', got #{type_name(value)}"}]
+          else: [
+            %{field: field, message: "must be #{kind_of_item(type)}, got #{type_name(value)}"}
+          ]
     end
   end
 end

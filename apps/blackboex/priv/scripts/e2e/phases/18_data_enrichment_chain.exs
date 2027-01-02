@@ -27,7 +27,7 @@ defmodule E2E.Phase.DataEnrichmentChain do
       run_test("Enrichment: missing email → 422", fn ->
         {:ok, resp} = webhook_post(flow, %{"name" => "X"})
         assert_status!(resp, 422)
-        assert_contains!(resp.body["error"], "Payload validation failed", "error")
+        assert_contains!(resp.body["error"], "The input is not valid", "error")
         :ok
       end)
     ]

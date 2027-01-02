@@ -38,7 +38,7 @@ defmodule BlackboexWeb.Showcase.Sections.ThingHeader do
     <div class="space-y-10">
       <.showcase_block title="In the flow editor" code={@code_0}>
         <div class="rounded-lg border">
-          <.flow_header flow={@flow} scope={@scope} path="#" saved chat_open />
+          <.flow_header flow={@flow} scope={@scope} path="#" save_status={:saved} chat_open />
         </div>
       </.showcase_block>
     </div>

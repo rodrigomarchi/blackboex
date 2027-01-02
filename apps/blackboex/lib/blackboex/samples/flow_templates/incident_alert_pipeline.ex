@@ -24,8 +24,7 @@ defmodule Blackboex.Samples.FlowTemplates.IncidentAlertPipeline do
     %{
       id: "incident_alert_pipeline",
       name: "Incident Alert Pipeline",
-      description:
-        "Dedups, classifies and fans out monitoring alerts to ticket/notification branches",
+      description: "Ignores repeated alerts, and sends each other one to the right people",
       category: "DevOps & Monitoring",
       icon: "hero-bell-alert",
       definition: definition()

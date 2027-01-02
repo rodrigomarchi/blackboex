@@ -22,8 +22,7 @@ defmodule Blackboex.Samples.FlowTemplates.WebhookProcessor do
     %{
       id: "webhook_processor",
       name: "Webhook Processor",
-      description:
-        "Real-world webhook event processing pipeline with validation, routing, and error handling",
+      description: "Receives an event, checks it, and does what its type asks",
       category: "Advanced",
       icon: "hero-arrow-path",
       definition: definition()
@@ -113,8 +112,7 @@ defmodule Blackboex.Samples.FlowTemplates.WebhookProcessor do
       # ── n6: Delay (Branch 0, after Process Order) ──
       node("n6", "delay", {1100, 100}, %{
         "name" => "Delay",
-        "duration_ms" => 10,
-        "max_duration_ms" => 1_000
+        "duration_ms" => 10
       }),
 
       # ── n7: End (Order) ──

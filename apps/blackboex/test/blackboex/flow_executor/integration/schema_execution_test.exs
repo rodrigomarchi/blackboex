@@ -113,7 +113,7 @@ defmodule Blackboex.FlowExecutor.Integration.SchemaExecutionTest do
       input = %{}
 
       assert {:error, result} = FlowExecutor.execute_sync(flow, input)
-      assert result.error =~ "Payload validation failed"
+      assert result.error =~ "The input is not valid"
       assert result.error =~ "name"
     end
 
@@ -212,7 +212,7 @@ defmodule Blackboex.FlowExecutor.Integration.SchemaExecutionTest do
 
       execution = FlowExecutions.get_execution(result.execution_id)
       assert execution.status == "failed"
-      assert execution.error =~ "Payload validation failed"
+      assert execution.error =~ "The input is not valid"
     end
 
     @tag :integration
@@ -242,7 +242,7 @@ defmodule Blackboex.FlowExecutor.Integration.SchemaExecutionTest do
 
       assert {:error, result} = FlowExecutor.execute_sync(flow, input)
       assert result.error =~ "count"
-      assert result.error =~ ">="
+      assert result.error =~ "at least 0"
     end
   end
 end

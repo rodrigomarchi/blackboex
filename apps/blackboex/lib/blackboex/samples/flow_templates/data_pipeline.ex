@@ -22,8 +22,7 @@ defmodule Blackboex.Samples.FlowTemplates.DataPipeline do
     %{
       id: "data_pipeline",
       name: "Data Pipeline",
-      description:
-        "A multi-stage pipeline that parses, enriches, and aggregates records — tests deep state mutation chains",
+      description: "Reads records, completes them and adds them up, one stage after the other",
       category: "Data Processing",
       icon: "hero-funnel",
       definition: definition()

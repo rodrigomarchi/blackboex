@@ -26,8 +26,7 @@ defmodule Blackboex.Samples.FlowTemplates.SlaMonitor do
     %{
       id: "sla_monitor",
       name: "SLA Breach Monitor",
-      description:
-        "Scans open tickets for SLA breaches by priority threshold and sends a breach report",
+      description: "Looks for tickets that wait for too long, and sends a report",
       category: "DevOps & Monitoring",
       icon: "hero-clock",
       definition: definition()

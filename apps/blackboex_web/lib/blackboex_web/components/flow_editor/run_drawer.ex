@@ -17,6 +17,7 @@ defmodule BlackboexWeb.Components.FlowEditor.RunDrawer do
   attr :show, :boolean, default: false
   attr :run_input, :string, required: true
   attr :running, :boolean, default: false
+  attr :unsaved, :boolean, default: false, doc: "if the canvas has a change that is not saved"
   attr :run_error, :any, default: nil
   attr :fields, :list, default: [], doc: "the fields of files, from `Interfaces.file_fields/1`"
   attr :uploads, :map, default: %{}
@@ -77,7 +78,8 @@ defmodule BlackboexWeb.Components.FlowEditor.RunDrawer do
         <%= if @running do %>
           <.icon name="hero-arrow-path" class="mr-1.5 size-4 animate-spin" /> Running...
         <% else %>
-          <.icon name="hero-play" class="mr-1.5 size-4 text-accent-emerald" /> Execute
+          <.icon name="hero-play" class="mr-1.5 size-4 text-accent-emerald" />
+          {if @unsaved, do: "Save & run", else: "Run"}
         <% end %>
       </.button>
 

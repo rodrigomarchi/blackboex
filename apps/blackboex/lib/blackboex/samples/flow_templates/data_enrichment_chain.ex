@@ -21,7 +21,8 @@ defmodule Blackboex.Samples.FlowTemplates.DataEnrichmentChain do
     %{
       id: "data_enrichment_chain",
       name: "Data Enrichment Chain",
-      description: "Enriches records by chaining primary and fallback HTTP data sources",
+      description:
+        "Completes a record with a service, and asks a second one when the first does not know",
       category: "Data & Enrichment",
       icon: "hero-circle-stack",
       definition: definition()

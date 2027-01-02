@@ -160,8 +160,7 @@ defmodule Blackboex.Samples.FlowTemplates.AllNodesDemo do
       # ── n8: Brief Delay (delay) — Branch 1 ──
       node("n8", "delay", {1010, 550}, %{
         "name" => "Brief Delay",
-        "duration_ms" => 500,
-        "max_duration_ms" => 5_000
+        "duration_ms" => 500
       }),
 
       # ── n9: Send Notification (sub_flow) — Branch 1 ──

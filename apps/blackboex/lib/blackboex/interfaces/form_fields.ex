@@ -195,11 +195,7 @@ defmodule Blackboex.Interfaces.FormFields do
   # The rules of a flow are for who writes flows
   defp friendly("must match pattern" <> _pattern), do: "is not in the expected format"
   defp friendly("pattern" <> _error), do: "is not in the expected format"
-  defp friendly("must be an integer" <> _got), do: "must be a whole number"
-  defp friendly("must be >= " <> min), do: "must be at least #{min}"
-  defp friendly("must be <= " <> max), do: "must be at most #{max}"
-  defp friendly("is required" <> _why), do: "is required"
-  defp friendly(message), do: message
+  defp friendly(message), do: message |> String.split(", got ") |> hd()
 
   defp dig(key, %{} = map), do: map[key]
   defp dig(_key, _value), do: nil

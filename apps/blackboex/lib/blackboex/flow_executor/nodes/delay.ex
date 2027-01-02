@@ -3,26 +3,17 @@ defmodule Blackboex.FlowExecutor.Nodes.Delay do
   @behaviour Blackboex.FlowExecutor.Node
   alias Blackboex.FlowExecutor.Node
 
-  @max_allowed_duration_ms 300_000
+  @longest_ms 300_000
+
+  @doc "The longest time that it waits, in milliseconds."
+  @spec longest_ms() :: pos_integer()
+  def longest_ms, do: @longest_ms
 
   @impl true
   @spec run(Node.arguments(), Node.context(), keyword()) :: {:ok, map()}
-  def run(arguments, _context, options) do
-    %{input: input, state: state} = arguments
-
-    duration_ms = Keyword.fetch!(options, :duration_ms)
-    max_duration_ms = Keyword.get(options, :max_duration_ms, 60_000)
-    absolute_max_ms = Keyword.get(options, :absolute_max_ms, @max_allowed_duration_ms)
-
-    actual_duration =
-      duration_ms
-      |> min(max_duration_ms)
-      |> min(absolute_max_ms)
-      |> max(0)
-
-    Process.sleep(actual_duration)
-
-    new_state = Map.put(state, "delayed_ms", actual_duration)
-    {:ok, %{output: input, state: new_state}}
+  def run(%{input: input, state: state}, _context, options) do
+    duration_ms = options |> Keyword.fetch!(:duration_ms) |> max(0) |> min(@longest_ms)
+    Process.sleep(duration_ms)
+    {:ok, %{output: input, state: Map.put(state, "delayed_ms", duration_ms)}}
   end
 end

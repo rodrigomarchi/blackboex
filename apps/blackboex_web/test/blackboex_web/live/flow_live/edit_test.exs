@@ -182,7 +182,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
 
       # Switch to payload schema tab
       html = render_click(view, "set_properties_tab", %{"tab" => "payload_schema"})
-      assert html =~ "Payload Fields"
+      assert html =~ "What the flow receives"
     end
 
     test "set_properties_tab to state_schema shows state builder", %{conn: conn, user: user} do
@@ -198,7 +198,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
       })
 
       html = render_click(view, "set_properties_tab", %{"tab" => "state_schema"})
-      assert html =~ "State Variables"
+      assert html =~ "Variables of the flow"
     end
 
     test "end node shows response schema tab", %{conn: conn, user: user} do
@@ -214,7 +214,20 @@ defmodule BlackboexWeb.FlowLive.EditTest do
       })
 
       html = render_click(view, "set_properties_tab", %{"tab" => "response_schema"})
-      assert html =~ "Response Fields"
+      assert html =~ "What the flow returns"
+    end
+
+    test "a time has its unit, and the flow keeps milliseconds", %{conn: conn, user: user} do
+      flow = flow_from_template_fixture(%{user: user})
+      {:ok, view, _html} = live(conn, flow_editor(flow))
+      data = %{"duration_ms" => 90_000}
+      render_hook(view, "node_selected", %{"id" => "n9", "type" => "delay", "data" => data})
+      assert_has(view, "[data-testid=flow-prop-duration_ms][value='90']")
+
+      form = "#flow-prop-form-duration_ms"
+      view |> form(form, %{"amount" => "2", "unit" => "60000"}) |> render_change()
+      assert_push_event(view, "set_node_data", %{data: %{"duration_ms" => 120_000}})
+      assert_has(view, "[data-testid=flow-prop-duration_ms][value='2']")
     end
 
     test "schema_add_field adds field to payload_schema", %{conn: conn, user: user} do
@@ -370,6 +383,49 @@ defmodule BlackboexWeb.FlowLive.EditTest do
       assert html =~ "total"
     end
 
+    test "a field of the answer takes a variable that is not saved yet, and keeps it with another name",
+         %{conn: conn, user: user} do
+      flow = flow_from_template_fixture(%{user: user})
+      {:ok, view, _html} = live(conn, flow_editor(flow))
+
+      start = %{
+        "id" => "n1",
+        "type" => "start",
+        "position" => %{"x" => 0, "y" => 0},
+        "data" => %{"state_schema" => [%{"name" => "total"}]}
+      }
+
+      ai = %{"id" => "n2", "type" => "ai", "position" => %{"x" => 1, "y" => 0}, "data" => %{}}
+
+      render_hook(view, "node_selected", %{
+        "id" => "n8",
+        "type" => "end",
+        "data" => %{"response_schema" => [%{"name" => "pay", "type" => "float"}]},
+        "definition" => %{"nodes" => [start, ai], "edges" => []}
+      })
+
+      render_click(view, "set_properties_tab", %{"tab" => "response_schema"})
+      assert_has(view, "form[phx-change=schema_update_mapping] option[value=ai]")
+
+      view
+      |> form("form[phx-change=schema_update_mapping]", %{"value" => "total"})
+      |> render_change()
+
+      field = %{"schema-id" => "response_schema", "path" => "0"}
+
+      render_click(
+        view,
+        "schema_update_field",
+        Map.merge(field, %{"prop" => "name", "value" => "due"})
+      )
+
+      mapping = [%{"response_field" => "due", "state_variable" => "total"}]
+      assert_push_event(view, "set_node_data", %{data: %{"response_mapping" => ^mapping}})
+
+      render_click(view, "schema_remove_field", field)
+      assert_push_event(view, "set_node_data", %{data: %{"response_mapping" => []}})
+    end
+
     test "node_selected resets properties_tab to settings", %{conn: conn, user: user} do
       [org | _] = Blackboex.Organizations.list_user_organizations(user)
       flow = flow_from_template_fixture(%{user: user, org: org})
@@ -395,7 +451,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
 
       assert html =~ "Code"
       # Should not show schema builder
-      refute html =~ "Payload Fields"
+      refute html =~ "What the flow receives"
     end
 
     test "save definition with schemas round-trips correctly", %{conn: conn, user: user} do
@@ -520,6 +576,52 @@ defmodule BlackboexWeb.FlowLive.EditTest do
       assert html =~ ~s(data-value="{}")
     end
 
+    test "a change that is not saved is saved before the run", %{conn: conn, user: user} do
+      flow = flow_from_template_fixture(%{user: user})
+      {:ok, view, html} = live(conn, flow_editor(flow))
+      refute html =~ "Saves the flow"
+
+      html = render_hook(view, "canvas_changed", %{"unsaved" => true})
+      assert html =~ "Unsaved"
+      assert html =~ "Saves the flow, then runs it"
+
+      html = view |> element("[data-testid=flow-action-run]") |> render_click()
+      assert_push_event(view, "export_definition", %{})
+      refute html =~ "Test Run"
+
+      definition = put_in(flow.definition, ["nodes", Access.at(0), "data", "name"], "New name")
+      html = render_hook(view, "save_definition", %{"definition" => definition})
+      assert html =~ "Test Run"
+      assert Blackboex.Repo.reload(flow).definition == definition
+    end
+
+    test "a flow with a mistake is not run, and still waits to be saved", %{
+      conn: conn,
+      user: user
+    } do
+      flow = flow_from_template_fixture(%{user: user})
+      {:ok, view, _html} = live(conn, flow_editor(flow))
+      render_hook(view, "canvas_changed", %{"unsaved" => true})
+      view |> element("[data-testid=flow-action-activate]") |> render_click()
+
+      html = render_hook(view, "save_definition", %{"definition" => %{"nodes" => []}})
+      assert html =~ "The flow is not saved yet"
+      assert html =~ "Saves the flow, then activates it"
+      assert Blackboex.Repo.reload(flow).status == "draft"
+    end
+
+    test "says in which step the mistake is, by its name", %{conn: conn, user: user} do
+      flow = flow_from_template_fixture(%{user: user})
+      {:ok, view, _html} = live(conn, flow_editor(flow))
+
+      start = %{"name" => "Order", "payload_schema" => [%{"name" => "a b", "type" => "string"}]}
+      definition = put_in(flow.definition, ["nodes", Access.at(0), "data"], start)
+      html = render_hook(view, "save_definition", %{"definition" => definition})
+
+      assert html =~ "The flow is not saved yet: in the step Order"
+      assert html =~ "use letters, numbers and _"
+    end
+
     test "rejects invalid definition on save", %{conn: conn, user: user} do
       [org | _] = Blackboex.Organizations.list_user_organizations(user)
 
@@ -537,7 +639,7 @@ defmodule BlackboexWeb.FlowLive.EditTest do
       invalid = %{"nodes" => [], "edges" => []}
       html = render_hook(view, "save_definition", %{"definition" => invalid})
 
-      assert html =~ "Invalid flow"
+      assert html =~ "The flow is not saved yet"
     end
   end
 end

@@ -47,7 +47,7 @@ Each text becomes the type that its field has. A form cannot be signed: it alway
 | 422 | The flow is not active, the input does not fit, or the flow failed |
 | 429 | More than 300 calls in a minute. `retry-after` says how many seconds to wait |
 
-To receive 202 at once, choose the asynchronous **Execution Mode** in the Start step. Then ask `status_url` until it ends.
+To receive 202 at once, in the Start step, choose that who starts the flow **Gets an answer at once**. Then ask `status_url` until it ends.
 
 ## Read the headers
 
@@ -63,7 +63,7 @@ Some systems say in a header what happened. The flow has them in its variables, 
 
 The step Webhook Wait stops the flow until an event arrives. The answer of the call that started it has a `resume_url`. Whoever sends JSON there continues the flow, without the secret, and the next step receives that JSON.
 
-When the event does not come before **Timeout (ms)**, the flow continues with `{"timed_out": true}`.
+When the event does not come before the **Time Limit**, the flow continues with `{"timed_out": true}`.
 
 ```mermaid
 sequenceDiagram

@@ -21,7 +21,7 @@ A flow has one form. You also find it in **Automation**, in the editor of the fl
 
 The Start step of the flow says which fields exist, which ones are required, and their rules. In the form you choose how each one looks: its label, its help, its type, and if people see it. To add a field, add it to the flow.
 
-A field of the type `file` asks for a photo or a document. In the flow you choose which kinds it takes. For many files, use an `array` with items of the type `file`. The [files]({{page:files}}) go to the project.
+A field of the type **File** asks for a photo or a document. In the flow you choose which kinds it takes. For many files, use a **List** whose items are of the type **File**. The [files]({{page:files}}) go to the project.
 
 ## Who can open it
 

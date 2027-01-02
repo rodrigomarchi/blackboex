@@ -9,7 +9,12 @@
  * @property {boolean} minimal
  */
 import { keymap, EditorView } from "@codemirror/view";
-import { defaultKeymap, indentWithTab } from "@codemirror/commands";
+import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  indentWithTab,
+} from "@codemirror/commands";
 import { closeBrackets } from "@codemirror/autocomplete";
 import { bracketMatching, indentOnInput } from "@codemirror/language";
 import { json, jsonParseLinter } from "@codemirror/lang-json";
@@ -39,7 +44,8 @@ export function buildExtensions({ language, readOnly, onBlur, minimal }) {
     bracketMatching(),
     indentOnInput(),
     closeBrackets(),
-    keymap.of([...defaultKeymap, indentWithTab]),
+    history(),
+    keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
     blackboexEditorTheme,
   ];
 

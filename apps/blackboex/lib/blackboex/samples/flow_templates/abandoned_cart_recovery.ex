@@ -21,7 +21,7 @@ defmodule Blackboex.Samples.FlowTemplates.AbandonedCartRecovery do
     %{
       id: "abandoned_cart_recovery",
       name: "Abandoned Cart Recovery",
-      description: "Sends reminders and discount offers to recover abandoned shopping carts",
+      description: "Sends reminders, and then a discount, to who left a cart behind",
       category: "E-commerce",
       icon: "hero-shopping-cart",
       definition: definition()
@@ -88,8 +88,7 @@ defmodule Blackboex.Samples.FlowTemplates.AbandonedCartRecovery do
       }),
       node("n3", "delay", {470, 250}, %{
         "name" => "Wait Before Reminder",
-        "duration_ms" => 10,
-        "max_duration_ms" => 1_000
+        "duration_ms" => 10
       }),
       node("n4", "elixir_code", {680, 250}, %{
         "name" => "Send Reminder",
@@ -117,8 +116,7 @@ defmodule Blackboex.Samples.FlowTemplates.AbandonedCartRecovery do
       }),
       node("n7", "delay", {1310, 120}, %{
         "name" => "Wait Before Final",
-        "duration_ms" => 10,
-        "max_duration_ms" => 1_000
+        "duration_ms" => 10
       }),
       node("n8", "elixir_code", {1520, 120}, %{
         "name" => "Send Final Offer",

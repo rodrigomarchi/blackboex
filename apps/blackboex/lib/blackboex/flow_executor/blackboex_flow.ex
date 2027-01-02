@@ -22,6 +22,7 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
   """
 
   alias Blackboex.FlowExecutor.Ai.Tools
+  alias Blackboex.FlowExecutor.Nodes.Delay
   alias Blackboex.FlowExecutor.SchemaValidator
   alias Blackboex.Tables
 
@@ -285,7 +286,9 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
 
   defp validate_single_node_schema(%{"id" => id, "type" => "delay", "data" => data}) do
     with :ok <- validate_required_positive_integer(data, "duration_ms", id) do
-      validate_optional_positive_integer(data, "max_duration_ms", id)
+      if data["duration_ms"] <= Delay.longest_ms(),
+        do: :ok,
+        else: {:error, "node #{id}: a delay waits for 5 minutes at most"}
     end
   end
 
@@ -450,9 +453,9 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
   defp validate_required_string(data, key, node_id) do
     case Map.get(data, key) do
       val when is_binary(val) and byte_size(val) > 0 -> :ok
-      nil -> {:error, "node #{node_id}: missing required field: #{key}"}
-      "" -> {:error, "node #{node_id}: #{key} must be a non-empty string"}
-      _ -> {:error, "node #{node_id}: #{key} must be a string"}
+      nil -> {:error, "node #{node_id}: #{key} is missing"}
+      "" -> {:error, "node #{node_id}: #{key} is missing"}
+      _ -> {:error, "node #{node_id}: #{key} must be a text"}
     end
   end
 
@@ -460,7 +463,7 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
     case Map.get(data, key) do
       nil -> :ok
       val when is_binary(val) -> :ok
-      _ -> {:error, "node #{node_id}: #{key} must be a string"}
+      _ -> {:error, "node #{node_id}: #{key} must be a text"}
     end
   end
 
@@ -476,15 +479,15 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
     case Map.get(data, key) do
       nil -> :ok
       val when is_integer(val) and val > 0 -> :ok
-      _ -> {:error, "node #{node_id}: #{key} must be a positive integer"}
+      _ -> {:error, "node #{node_id}: #{key} must be a whole number above zero"}
     end
   end
 
   defp validate_required_positive_integer(data, key, node_id) do
     case Map.get(data, key) do
       val when is_integer(val) and val > 0 -> :ok
-      nil -> {:error, "node #{node_id}: missing required field: #{key}"}
-      _ -> {:error, "node #{node_id}: #{key} must be a positive integer"}
+      nil -> {:error, "node #{node_id}: #{key} is missing"}
+      _ -> {:error, "node #{node_id}: #{key} must be a whole number above zero"}
     end
   end
 
@@ -492,7 +495,7 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
     case Map.get(data, key) do
       nil -> :ok
       val when is_integer(val) and val >= 0 -> :ok
-      _ -> {:error, "node #{node_id}: #{key} must be a non-negative integer"}
+      _ -> {:error, "node #{node_id}: #{key} must be a whole number, zero or more"}
     end
   end
 
@@ -509,7 +512,7 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
         end
 
       _ ->
-        {:error, "node #{node_id}: #{key} must be a string"}
+        {:error, "node #{node_id}: #{key} must be a text"}
     end
   end
 
@@ -546,7 +549,7 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
         end
 
       _ ->
-        {:error, "node #{node_id}: #{key} must be a string"}
+        {:error, "node #{node_id}: #{key} must be a text"}
     end
   end
 
@@ -554,7 +557,7 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
     case Map.get(data, key) do
       nil -> :ok
       val when is_boolean(val) -> :ok
-      _ -> {:error, "node #{node_id}: #{key} must be a boolean"}
+      _ -> {:error, "node #{node_id}: #{key} must be true or false"}
     end
   end
 
@@ -562,7 +565,7 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
     case Map.get(data, key) do
       nil -> :ok
       val when is_integer(val) and val >= 1 and val <= 100 -> :ok
-      _ -> {:error, "node #{node_id}: #{key} must be an integer between 1 and 100"}
+      _ -> {:error, "node #{node_id}: #{key} must be a whole number between 1 and 100"}
     end
   end
 
@@ -595,10 +598,10 @@ defmodule Blackboex.FlowExecutor.BlackboexFlow do
         end
 
       nil ->
-        {:error, "node #{node_id}: missing required field: method"}
+        {:error, "node #{node_id}: method is missing"}
 
       _ ->
-        {:error, "node #{node_id}: method must be a string"}
+        {:error, "node #{node_id}: method must be a text"}
     end
   end
 

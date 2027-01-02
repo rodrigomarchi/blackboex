@@ -12,8 +12,13 @@ defmodule BlackboexWeb.Components.UI.InlineSelect do
         value={@method}
         phx-change="update_method"
       />
+
+  With `phx-change` it has its own form (`UI.ChangeForm`), so do not put it inside of another one.
+  The event receives its value as `name`, or as "value" when it has no name.
   """
   use BlackboexWeb.Component
+
+  import BlackboexWeb.Components.UI.ChangeForm
 
   attr :options, :list, required: true
   attr :value, :any, default: nil
@@ -24,24 +29,26 @@ defmodule BlackboexWeb.Components.UI.InlineSelect do
   @spec inline_select(map()) :: Phoenix.LiveView.Rendered.t()
   def inline_select(assigns) do
     ~H"""
-    <select
-      name={@name}
-      class={
-        classes([
-          "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
-          @class
-        ])
-      }
-      {@rest}
-    >
-      <option
-        :for={{label, val} <- @options}
-        value={val}
-        selected={to_string(val) == to_string(@value)}
+    <.change_form :let={rest} rest={@rest}>
+      <select
+        name={control_name(@name, @rest)}
+        class={
+          classes([
+            "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+            @class
+          ])
+        }
+        {rest}
       >
-        {label}
-      </option>
-    </select>
+        <option
+          :for={{label, val} <- @options}
+          value={val}
+          selected={to_string(val) == to_string(@value)}
+        >
+          {label}
+        </option>
+      </select>
+    </.change_form>
     """
   end
 end

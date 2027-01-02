@@ -109,6 +109,36 @@ describe("DrawflowEditor hook", () => {
     expect(hook.editor).toBeNull();
   });
 
+  it("says to the server when there is something to save, and when there is no more", () => {
+    const hook = mountHook(DrawflowEditor);
+    const [editor] = drawflowMock.instances;
+    editor.drawflow.drawflow.Home.data[1] = { id: 1, class: "start", data: {} };
+
+    // A change in the panel of a step is a change of the flow
+    simulateEvent(hook, "set_node_data", { id: 1, data: { name: "Order" } });
+    editor.dispatch("nodeMoved", 1);
+
+    const changes = hook.pushEvent.mock.calls.filter(
+      ([event]) => event === "canvas_changed",
+    );
+    expect(changes).toHaveLength(1);
+    expect(hook.pushEvent).toHaveBeenLastCalledWith("canvas_changed", {
+      unsaved: true,
+    });
+
+    // The connection was lost, and the server starts again
+    hook.pushEvent.mockClear();
+    simulateEvent(hook, "editor_opened", {});
+    expect(hook.pushEvent).toHaveBeenCalledTimes(1);
+
+    simulateEvent(hook, "definition_saved", {});
+    expect(hook.pushEvent).toHaveBeenLastCalledWith("canvas_changed", {
+      unsaved: false,
+    });
+
+    hook.destroyed();
+  });
+
   it("exports definitions through LiveView events", () => {
     const hook = mountHook(DrawflowEditor);
 
@@ -118,6 +148,29 @@ describe("DrawflowEditor hook", () => {
       definition: { version: "1.0", nodes: [], edges: [] },
     });
 
+    hook.destroyed();
+  });
+
+  it("finishes what the person writes before it goes to another step", () => {
+    const hook = mountHook(DrawflowEditor);
+    const [editor] = drawflowMock.instances;
+    editor.getNodeFromId = () => ({ class: "end", data: {} });
+    const field = document.createElement("input");
+    document.body.append(field);
+    field.addEventListener("blur", () => hook.pushEvent("update_node_data"));
+
+    const events = () => hook.pushEvent.mock.calls.map(([event]) => event);
+    hook.pushEvent.mockClear();
+    field.focus();
+    editor.dispatch("nodeSelected", 4);
+    expect(events()).toEqual(["update_node_data", "node_selected"]);
+
+    hook.pushEvent.mockClear();
+    field.focus();
+    editor.dispatch("nodeUnselected", true);
+    expect(events()).toEqual(["update_node_data", "node_deselected"]);
+
+    field.remove();
     hook.destroyed();
   });
 
@@ -135,6 +188,12 @@ describe("DrawflowEditor hook", () => {
       definition: { version: "1.0", nodes: [], edges: [] },
     });
 
+    hook.destroyed();
+  });
+
+  it("says to the server that it is ready, because it loads after the page", () => {
+    const hook = mountHook(DrawflowEditor);
+    expect(hook.pushEvent).toHaveBeenLastCalledWith("canvas_opened", {});
     hook.destroyed();
   });
 

@@ -61,9 +61,7 @@ defmodule Blackboex.FlowExecutor.Nodes do
   end
 
   def fetch(%ParsedNode{type: :delay, data: data}) do
-    {Delay,
-     duration_ms: positive(data["duration_ms"], 1_000),
-     max_duration_ms: positive(data["max_duration_ms"], 60_000)}
+    {Delay, duration_ms: positive(data["duration_ms"], 1_000)}
   end
 
   def fetch(%ParsedNode{type: :sub_flow, data: data}) do

@@ -20,8 +20,7 @@ defmodule Blackboex.Samples.FlowTemplates.Notification do
       # `AllNodesDemo` finds it by this slug
       slug: "notification-sub-flow",
       name: "Notification Sub-Flow",
-      description:
-        "A simple sub-flow that formats and returns a notification message via a given channel",
+      description: "Writes a message for a channel. Other flows use it",
       category: "Getting Started",
       icon: "hero-bell",
       definition: definition()

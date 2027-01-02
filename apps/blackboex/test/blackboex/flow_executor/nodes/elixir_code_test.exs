@@ -42,6 +42,11 @@ defmodule Blackboex.FlowExecutor.Nodes.ElixirCodeTest do
       assert {:error, _reason} = ElixirCode.run(args, %{}, opts)
     end
 
+    test "a step that nobody wrote yet says it" do
+      assert {:error, "This step has no code yet"} =
+               ElixirCode.run(%{input: 1, state: %{}}, %{}, code: " \n")
+    end
+
     test "returns error on syntax error" do
       args = %{input: 1, state: %{}}
       opts = [code: "def foo do end end"]

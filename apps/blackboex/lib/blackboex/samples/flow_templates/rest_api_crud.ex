@@ -25,8 +25,7 @@ defmodule Blackboex.Samples.FlowTemplates.RestApiCrud do
     %{
       id: "rest_api_crud",
       name: "REST API CRUD",
-      description:
-        "Full CRUD cycle against JSONPlaceholder — tests POST with body, GET with interpolation, response parsing",
+      description: "Creates a post in another system, reads it again, and compares them",
       category: "Integrations",
       icon: "hero-arrow-path",
       definition: definition()

@@ -24,8 +24,7 @@ defmodule Blackboex.Samples.FlowTemplates.OrderProcessor do
     %{
       id: "order_processor",
       name: "Order Processor",
-      description:
-        "A 3-way branching flow that routes orders by priority — tests multi-branch conditions with business logic",
+      description: "Sends each order by one of three ways, by its priority",
       category: "Integrations",
       icon: "hero-shopping-cart",
       definition: definition()

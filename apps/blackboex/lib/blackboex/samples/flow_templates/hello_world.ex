@@ -23,7 +23,7 @@ defmodule Blackboex.Samples.FlowTemplates.HelloWorld do
     %{
       id: "hello_world",
       name: "Hello World",
-      description: "A contact router that demonstrates validation, branching, and all node types",
+      description: "Receives a contact, and prepares an email or a phone message",
       category: "Getting Started",
       icon: "hero-hand-raised",
       definition: definition()

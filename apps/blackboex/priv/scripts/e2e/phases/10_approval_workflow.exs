@@ -55,7 +55,7 @@ defmodule E2E.Phase.ApprovalWorkflow do
         {:ok, resp} = webhook_post(flow, %{"amount" => 10})
         # After a halt, connections may reset. Use a fresh request.
         assert_status!(resp, 422)
-        assert_contains!(resp.body["error"], "Payload validation failed", "error")
+        assert_contains!(resp.body["error"], "The input is not valid", "error")
         :ok
       end)
     ]

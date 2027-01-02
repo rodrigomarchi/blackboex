@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   centerNode,
   fitView,
+  openView,
   updateZoomLabel,
 } from "../../../js/lib/flow/drawflow_layout";
 
@@ -42,11 +43,11 @@ describe("drawflow layout", () => {
     centerNode(editor, 2);
 
     expect(editor.precanvas.style.transform).toBe(
-      "translate(-150px, 175px) scale(0.5)",
+      "translate(-350px, 25px) scale(0.5)",
     );
 
     centerNode(editor, 9);
-    expect(editor.canvas_x).toBe(-150);
+    expect(editor.canvas_x).toBe(-350);
   });
 
   it("fits the canvas around exported nodes", () => {
@@ -73,5 +74,37 @@ describe("drawflow layout", () => {
     expect(editor.zoom).toBeGreaterThan(0);
     expect(editor.precanvas.style.transform).toContain("scale");
     expect(editor.dispatch).toHaveBeenCalledWith("zoom", editor.zoom);
+  });
+
+  const flowOf = (...places) => {
+    const container = document.createElement("div");
+    Object.defineProperty(container, "clientWidth", { value: 1000 });
+    Object.defineProperty(container, "clientHeight", { value: 600 });
+    const data = places.map((pos_x, id) => [id, { id, pos_x, pos_y: 100 }]);
+    return {
+      zoom_min: 0.5,
+      zoom_max: 1.6,
+      container,
+      precanvas: { style: {} },
+      dispatch: vi.fn(),
+      export: () => ({
+        drawflow: { Home: { data: Object.fromEntries(data) } },
+      }),
+    };
+  };
+
+  it("opens a small flow in its real size", () => {
+    const editor = flowOf(0, 300);
+    openView(editor);
+    expect(editor.zoom).toBe(1);
+  });
+
+  it("opens a flow that is too large at its first step", () => {
+    const editor = flowOf(500, 9000);
+    openView(editor);
+    expect(editor.zoom).toBe(0.6);
+    // The canvas shrinks around its middle, which is at 500
+    const onScreen = (x) => editor.canvas_x + 500 + (x - 500) * editor.zoom;
+    expect(onScreen(500)).toBeCloseTo(80 * editor.zoom);
   });
 });

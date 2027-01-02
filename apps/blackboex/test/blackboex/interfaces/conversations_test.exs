@@ -311,7 +311,7 @@ defmodule Blackboex.Interfaces.ConversationsTest do
       assert Interfaces.chat_problem(chat_fixture(%{payload_schema: []}).flow) == nil
       number = [Builder.field("message", "integer", true)]
       flow = chat_fixture(%{payload_schema: number, published: false}).flow
-      assert Interfaces.chat_problem(flow) =~ "must be an integer"
+      assert Interfaces.chat_problem(flow) =~ "must be a whole number"
     end
 
     test "a flow that changed after closes the chat" do

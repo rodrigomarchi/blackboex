@@ -22,24 +22,6 @@ defmodule Blackboex.FlowExecutor.Nodes.DelayTest do
       assert {:ok, %{output: 42, state: %{"delayed_ms" => 1}}} = Delay.run(args, %{}, opts)
     end
 
-    test "caps duration at max_duration_ms option" do
-      args = %{input: "data", state: %{}}
-      opts = [duration_ms: 10_000, max_duration_ms: 5]
-
-      assert {:ok, %{output: "data", state: %{"delayed_ms" => 5}}} = Delay.run(args, %{}, opts)
-    end
-
-    test "caps duration at absolute max (300_000ms)" do
-      args = %{input: "data", state: %{}}
-      # max_duration_ms and duration_ms both exceed the absolute cap; absolute_max_ms
-      # is set to a small value so the test completes quickly while still exercising
-      # the absolute cap code path.
-      opts = [duration_ms: 400_000, max_duration_ms: 400_000, absolute_max_ms: 2]
-
-      assert {:ok, %{output: "data", state: %{"delayed_ms" => 2}}} =
-               Delay.run(args, %{}, opts)
-    end
-
     test "works with zero duration" do
       args = %{input: "zero", state: %{}}
       opts = [duration_ms: 0]

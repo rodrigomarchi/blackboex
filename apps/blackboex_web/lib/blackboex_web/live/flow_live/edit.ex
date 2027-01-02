@@ -84,7 +84,9 @@ defmodule BlackboexWeb.FlowLive.Edit do
         llm_configured? = LLM.configured?(flow.project_id)
 
         {:ok,
-         assign(socket,
+         socket
+         |> push_event("editor_opened", %{})
+         |> assign(
            flow: flow,
            page_title: flow.name,
            node_types: EditHelpers.node_types(),
@@ -93,8 +95,8 @@ defmodule BlackboexWeb.FlowLive.Edit do
            collections: [],
            tools: [],
            sub_flow_schema: [],
-           saving: false,
-           saved: false,
+           save_status: nil,
+           after_save: nil,
            selected_node: nil,
            properties_tab: "settings",
            show_json_modal: false,
@@ -156,16 +158,8 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
       case FlowExecutions.get_execution_for_org(org.id, exec_id) do
         %{flow_id: flow_id} = execution when flow_id == socket.assigns.flow.id ->
-          node_map = Enum.map(execution.node_executions, &node_execution_to_map/1)
-
-          execution_io = %{
-            input: execution.input,
-            output: execution.output
-          }
-
           # The flow as it was that time: it may have changed since
           definition = FlowExecutions.definition(execution.id) || socket.assigns.flow.definition
-          merged_definition = ExecutionGraphMerger.merge(definition, node_map, execution_io)
 
           {:noreply,
            socket
@@ -178,10 +172,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
              expanded_exec_node: nil,
              show_executions_drawer: true
            )
-           |> push_event("load_execution_view", %{
-             definition: merged_definition,
-             nodes: node_map
-           })}
+           |> show_execution()}
 
         _not_of_this_flow ->
           {:noreply, push_patch(socket, to: EditHelpers.edit_path(socket))}
@@ -204,6 +195,17 @@ defmodule BlackboexWeb.FlowLive.Edit do
 
   def handle_params(_params, _uri, socket),
     do: {:noreply, socket |> leave_execution() |> assign(show_executions_drawer: false)}
+
+  # The canvas becomes the execution: the steps with their results, and the data between them
+  defp show_execution(%{assigns: %{selected_execution: execution}} = socket) do
+    nodes = Enum.map(execution.node_executions, &node_execution_to_map/1)
+    data = %{input: execution.input, output: execution.output}
+
+    push_event(socket, "load_execution_view", %{
+      definition: ExecutionGraphMerger.merge(socket.assigns.execution_definition, nodes, data),
+      nodes: nodes
+    })
+  end
 
   defp leave_execution(%{assigns: %{selected_execution: nil}} = socket), do: socket
 
@@ -253,7 +255,41 @@ defmodule BlackboexWeb.FlowLive.Edit do
   def handle_event("request_save", _params, socket) do
     {:noreply,
      socket
-     |> assign(saving: true, saved: false)
+     |> assign(save_status: :saving, after_save: nil)
+     |> push_event("export_definition", %{})}
+  end
+
+  # The canvas says when it has a change that is not saved, and when it has no more
+  @impl true
+  # The code of the canvas arrives after the page, and it does not hear what the page said before
+  def handle_event("canvas_opened", _params, socket) do
+    if socket.assigns.selected_execution,
+      do: {:noreply, show_execution(socket)},
+      else: {:noreply, socket}
+  end
+
+  def handle_event("canvas_changed", %{"unsaved" => unsaved}, socket) do
+    status =
+      case {unsaved, socket.assigns.save_status} do
+        {true, _before} -> :unsaved
+        {false, :unsaved} -> nil
+        {false, before} -> before
+      end
+
+    {:noreply, assign(socket, save_status: status)}
+  end
+
+  # What runs is the flow that is saved, so these save first what the person sees
+  @impl true
+  def handle_event(
+        event,
+        params,
+        %{assigns: %{save_status: :unsaved, pending_proposal: nil}} = socket
+      )
+      when event in ~w(open_run_drawer execute_test_run activate_flow) do
+    {:noreply,
+     socket
+     |> assign(save_status: :saving, after_save: {event, params})
      |> push_event("export_definition", %{})}
   end
 
@@ -442,6 +478,8 @@ defmodule BlackboexWeb.FlowLive.Edit do
         socket.assigns.sub_flow_schema
       end
 
+    definition = params["definition"] || socket.assigns.flow.definition
+
     {:noreply,
      socket
      |> assign(
@@ -452,8 +490,8 @@ defmodule BlackboexWeb.FlowLive.Edit do
          label: node_meta[:label] || type,
          icon: node_meta[:icon] || "hero-cube",
          color: node_meta[:color] || "#6b7280",
-         entries:
-           EditHelpers.entries(params["definition"] || socket.assigns.flow.definition, "n#{id}")
+         entries: EditHelpers.entries(definition, "n#{id}"),
+         variables: EditHelpers.state_variables(definition)
        },
        sub_flow_schema: sub_flow_schema,
        properties_tab: "settings"
@@ -482,6 +520,15 @@ defmodule BlackboexWeb.FlowLive.Edit do
       _ -> {:noreply, socket}
     end
   end
+
+  @impl true
+  def handle_event(
+        "update_node_duration",
+        %{"field" => field, "amount" => amount, "unit" => unit},
+        socket
+      )
+      when field in ~w(timeout_ms duration_ms),
+      do: change_field(socket, field, fn _before -> EditHelpers.duration(amount, unit) end)
 
   @impl true
   def handle_event("close_drawer", _params, socket) do
@@ -771,7 +818,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
            put_flash(
              socket,
              :error,
-             "Cannot activate: #{reason}. Save the flow first if you have unsaved changes."
+             "Cannot activate: #{reason}"
            )}
 
         {:error, _changeset} ->
@@ -907,28 +954,36 @@ defmodule BlackboexWeb.FlowLive.Edit do
          :ok <- Policy.authorize_and_track(:flow_update, scope, org) do
       case Flows.update_definition(flow, definition, %{user_id: scope.user.id}) do
         {:ok, updated_flow} ->
-          {:noreply,
-           socket
-           |> assign(flow: updated_flow, saving: false, saved: true)
-           |> push_event("definition_saved", %{})}
+          socket
+          |> clear_flash(:error)
+          |> assign(flow: updated_flow, save_status: :saved)
+          |> push_event("definition_saved", %{})
+          |> continue_after_save()
 
         {:error, _changeset} ->
           {:noreply,
            socket
-           |> assign(saving: false)
+           |> not_saved()
            |> put_flash(:error, "Could not save flow.")}
       end
     else
       {:error, reason} when is_binary(reason) ->
         {:noreply,
          socket
-         |> assign(saving: false)
-         |> put_flash(:error, "Invalid flow: #{reason}")}
+         |> not_saved()
+         |> put_flash(:error, EditHelpers.not_saved_text(reason, definition))}
 
       {:error, _} ->
-        {:noreply, put_flash(socket, :error, not_authorized())}
+        {:noreply, socket |> not_saved() |> put_flash(:error, not_authorized())}
     end
   end
+
+  defp not_saved(socket), do: assign(socket, save_status: :unsaved, after_save: nil)
+
+  defp continue_after_save(%{assigns: %{after_save: {event, params}}} = socket),
+    do: handle_event(event, params, assign(socket, after_save: nil))
+
+  defp continue_after_save(socket), do: {:noreply, socket}
 
   defp applied(0), do: "Proposal applied."
   defp applied(1), do: "Proposal applied. Its example is now a test in Quality."
@@ -950,8 +1005,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
        socket
        |> assign(
          flow: %{socket.assigns.flow | definition: definition},
-         saving: false,
-         saved: true,
+         save_status: :saved,
          pending_proposal: AgentChat.review(proposal)
        )
        |> refresh_review()
@@ -960,13 +1014,13 @@ defmodule BlackboexWeb.FlowLive.Edit do
       {:error, reason} when is_binary(reason) ->
         {:noreply,
          socket
-         |> assign(saving: false)
-         |> put_flash(:error, "Invalid flow: #{reason}")}
+         |> not_saved()
+         |> put_flash(:error, EditHelpers.not_saved_text(reason, definition))}
 
       {:error, _reason} ->
         {:noreply,
          socket
-         |> assign(saving: false)
+         |> not_saved()
          |> put_flash(:error, "Could not save proposal.")}
     end
   end
@@ -1017,7 +1071,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
   defp node_names(definition) do
     definition
     |> Map.get("nodes", [])
-    |> Map.new(fn n -> {n["id"], get_in(n, ["data", "name"]) || n["id"]} end)
+    |> Map.new(fn n -> {n["id"], EditHelpers.step_name(n)} end)
   end
 
   defp extract_payload_schema("", _socket), do: []
@@ -1045,8 +1099,11 @@ defmodule BlackboexWeb.FlowLive.Edit do
   defp change_field(%{assigns: %{selected_node: nil}} = socket, _field, _fun),
     do: {:noreply, socket}
 
-  defp change_field(%{assigns: %{selected_node: node}} = socket, field, fun) do
-    node = %{node | data: Map.put(node.data, field, fun.(node.data[field]))}
+  defp change_field(%{assigns: %{selected_node: %{data: data}}} = socket, field, fun),
+    do: change_data(socket, Map.put(data, field, fun.(data[field])))
+
+  defp change_data(%{assigns: %{selected_node: node}} = socket, data) do
+    node = %{node | data: data}
 
     {:noreply,
      socket
@@ -1101,6 +1158,22 @@ defmodule BlackboexWeb.FlowLive.Edit do
           }
 
     tables ++ collections ++ apis ++ Enum.map(flows, &Map.put(&1, :type, "flow"))
+  end
+
+  defp update_schema_at_path(
+         %{assigns: %{selected_node: %{data: data}}} = socket,
+         "response_schema",
+         path,
+         update_fn
+       ) do
+    before = data["response_schema"] || []
+    fields = EditHelpers.apply_at_path(before, path, update_fn)
+    mapping = EditHelpers.follow_fields(data["response_mapping"], before, fields)
+
+    change_data(
+      socket,
+      Map.merge(data, %{"response_schema" => fields, "response_mapping" => mapping})
+    )
   end
 
   defp update_schema_at_path(socket, schema_id, path, update_fn),
@@ -1412,8 +1485,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
         flow={@flow}
         scope={@current_scope}
         path={"#{@project_path}/flows/#{@flow.id}"}
-        saving={@saving}
-        saved={@saved}
+        save_status={@save_status}
         chat_open={@chat_open}
       />
 
@@ -1448,6 +1520,19 @@ defmodule BlackboexWeb.FlowLive.Edit do
             >
               <.canvas_toolbar />
             </div>
+            <%!-- The canvas belongs to the hook, so CSS knows when it has no steps --%>
+            <div
+              class="pointer-events-none absolute inset-0 hidden items-center justify-center p-6 text-center [.parent-drawflow:has(.drawflow:empty)+&]:flex"
+              data-testid="flow-canvas-empty"
+            >
+              <div class="max-w-sm space-y-2">
+                <.icon name="hero-play" class="mx-auto size-8 text-accent-emerald" />
+                <p class="font-semibold">Begin with Start</p>
+                <p class="text-sm text-muted-foreground">
+                  Choose it on the left. Each step that you choose after it is already connected to the one before.
+                </p>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -1456,7 +1541,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
           node={@selected_node}
           tab={@properties_tab}
           expanded={@drawer_expanded}
-          state_variables={EditHelpers.get_state_variables(@flow, @selected_node)}
+          state_variables={(@selected_node && @selected_node.variables) || []}
           org_flows={@org_flows}
           sub_flow_schema={@sub_flow_schema}
           tools={@tools}
@@ -1517,6 +1602,7 @@ defmodule BlackboexWeb.FlowLive.Edit do
           show={@show_run_drawer}
           run_input={@run_input}
           running={@running}
+          unsaved={@save_status == :unsaved}
           run_error={@run_error}
           fields={@run_fields}
           uploads={assigns[:uploads] || %{}}

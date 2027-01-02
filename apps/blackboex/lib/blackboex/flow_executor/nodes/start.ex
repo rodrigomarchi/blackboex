@@ -49,7 +49,7 @@ defmodule Blackboex.FlowExecutor.Nodes.Start do
   defp no_missing([]), do: :ok
 
   defp no_missing([file | _more]),
-    do: {:error, "Payload validation failed: the file #{file["name"]} is not in this project"}
+    do: {:error, "The input is not valid: the file #{file["name"]} is not in this project"}
 
   defp put_request(state, %{request: %{} = request}), do: Map.put(state, "request", request)
   defp put_request(state, _context), do: state
@@ -60,6 +60,6 @@ defmodule Blackboex.FlowExecutor.Nodes.Start do
 
   defp format_errors(errors) do
     details = Enum.map_join(errors, "; ", fn e -> "#{e.field} #{e.message}" end)
-    "Payload validation failed: #{details}"
+    "The input is not valid: #{details}"
   end
 end

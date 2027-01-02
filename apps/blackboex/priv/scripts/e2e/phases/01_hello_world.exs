@@ -38,7 +38,7 @@ defmodule E2E.Phase.HelloWorld do
       run_test("HW: schema validation (missing name)", fn ->
         {:ok, resp} = webhook_post(flow, %{"phone" => "123"})
         assert_status!(resp, 422)
-        assert_contains!(resp.body["error"], "Payload validation failed", "error")
+        assert_contains!(resp.body["error"], "The input is not valid", "error")
         assert_contains!(resp.body["error"], "name", "mentions name")
         assert_present!(resp.body["execution_id"], "execution_id")
         :ok

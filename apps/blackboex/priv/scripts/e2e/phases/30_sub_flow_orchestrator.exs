@@ -79,7 +79,7 @@ defmodule E2E.Phase.SubFlowOrchestrator do
           })
 
         assert_status!(resp, 422)
-        assert_contains!(resp.body["error"], "Payload validation failed", "error")
+        assert_contains!(resp.body["error"], "The input is not valid", "error")
         :ok
       end)
     ]

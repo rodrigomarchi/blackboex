@@ -76,7 +76,7 @@ defmodule BlackboexWeb.FlowWebhookWave2TemplatesTest do
         })
 
       resp = json_response(conn, 422)
-      assert resp["error"] =~ "Payload validation failed"
+      assert resp["error"] =~ "The input is not valid"
       assert resp["error"] =~ "request_title"
     end
   end
@@ -160,7 +160,7 @@ defmodule BlackboexWeb.FlowWebhookWave2TemplatesTest do
         })
 
       resp = json_response(conn, 422)
-      assert resp["error"] =~ "Payload validation failed"
+      assert resp["error"] =~ "The input is not valid"
       assert resp["error"] =~ "order_id"
     end
   end
@@ -251,7 +251,7 @@ defmodule BlackboexWeb.FlowWebhookWave2TemplatesTest do
         })
 
       resp = json_response(conn, 422)
-      assert resp["error"] =~ "Payload validation failed"
+      assert resp["error"] =~ "The input is not valid"
       assert resp["error"] =~ "severity"
     end
   end
@@ -360,7 +360,7 @@ defmodule BlackboexWeb.FlowWebhookWave2TemplatesTest do
         })
 
       resp = json_response(conn, 422)
-      assert resp["error"] =~ "Payload validation failed"
+      assert resp["error"] =~ "The input is not valid"
       assert resp["error"] =~ "tickets"
     end
   end
@@ -444,7 +444,7 @@ defmodule BlackboexWeb.FlowWebhookWave2TemplatesTest do
         })
 
       resp = json_response(conn, 422)
-      assert resp["error"] =~ "Payload validation failed"
+      assert resp["error"] =~ "The input is not valid"
       assert resp["error"] =~ "input_url"
     end
   end
@@ -540,7 +540,7 @@ defmodule BlackboexWeb.FlowWebhookWave2TemplatesTest do
         })
 
       resp = json_response(conn, 422)
-      assert resp["error"] =~ "Payload validation failed"
+      assert resp["error"] =~ "The input is not valid"
       assert resp["error"] =~ "repository"
     end
   end
@@ -620,7 +620,7 @@ defmodule BlackboexWeb.FlowWebhookWave2TemplatesTest do
         })
 
       resp = json_response(conn, 422)
-      assert resp["error"] =~ "Payload validation failed"
+      assert resp["error"] =~ "The input is not valid"
       assert resp["error"] =~ "order_id"
     end
   end

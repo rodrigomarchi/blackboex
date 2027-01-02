@@ -6,6 +6,8 @@
  */
 import { EditorView } from "@codemirror/view";
 import { describe, expect, it } from "vitest";
+import { undo } from "@codemirror/commands";
+import { EditorState } from "@codemirror/state";
 import { buildExtensions } from "../../js/lib/codemirror_setup";
 
 describe("codemirror setup", () => {
@@ -46,5 +48,17 @@ describe("codemirror setup", () => {
     expect(wraps("json")).toBe(true);
     expect(wraps("text")).toBe(true);
     expect(wraps("elixir")).toBe(false);
+  });
+
+  it("undoes what the person wrote", () => {
+    const extensions = buildExtensions({ language: "elixir", minimal: true });
+    const view = new EditorView({
+      state: EditorState.create({ doc: "one", extensions }),
+    });
+
+    view.dispatch({ changes: { from: 3, insert: " two" } });
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe("one");
+    view.destroy();
   });
 });

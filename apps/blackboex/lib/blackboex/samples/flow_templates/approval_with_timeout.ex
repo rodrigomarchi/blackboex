@@ -34,7 +34,7 @@ defmodule Blackboex.Samples.FlowTemplates.ApprovalWithTimeout do
       id: "approval_with_timeout",
       name: "Human Approval with Timeout + Reminder",
       description:
-        "Halts for human approval, sends a reminder after timeout, auto-escalates if still no response",
+        "Waits for a decision, sends a reminder when nobody answers, and then decides by itself",
       category: "Business Operations",
       icon: "hero-clock",
       definition: definition()

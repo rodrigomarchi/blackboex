@@ -2,8 +2,10 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder do
   @moduledoc """
   Reusable visual schema builder component for flow node properties.
 
-  Renders typed fields with constraints, supports nested objects and typed arrays
-  up to 3 levels deep. Used in Start (payload + state schemas) and End (response schema).
+  Each field has its name and its type, and a list or a group has fields inside, up to 3 levels deep.
+  Used in Start (what comes in, and the variables), End (what goes out) and AI (the answer).
+
+  `rules` is false where the flow does not check them: the variables and the answer of the End step.
   """
 
   use BlackboexWeb, :html
@@ -30,6 +32,7 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder do
 
   attr :schema_id, :string, required: true
   attr :fields, :list, default: []
+  attr :rules, :boolean, default: true, doc: "if a field can be required and have rules"
   attr :show_initial_value, :boolean, default: false
   attr :label, :string, default: "Fields"
 
@@ -39,37 +42,29 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder do
     assigns = assign(assigns, :fields, assigns.fields || [])
 
     ~H"""
-    <div class="space-y-1">
-      <div class="flex items-center justify-between mb-1">
+    <div class="space-y-2">
+      <div class="flex items-center justify-between">
         <.field_label class="mb-0">{@label}</.field_label>
-        <.button
-          type="button"
-          variant="ghost-muted"
-          size="micro"
-          phx-click="schema_add_field"
-          phx-value-schema-id={@schema_id}
-          phx-value-path=""
-          class="font-medium"
-        >
-          <.icon name="hero-plus-mini" class="size-3" /> Add
-        </.button>
+        <.add_field schema_id={@schema_id} path="" />
       </div>
 
-      <div :if={@fields == []} class="text-2xs text-muted-foreground italic py-1.5 text-center">
-        No fields defined
-      </div>
+      <p
+        :if={@fields == []}
+        class="rounded-lg border border-dashed py-3 text-center text-muted-caption"
+      >
+        No fields yet
+      </p>
 
-      <div class="space-y-0.5">
-        <.schema_field_row
-          :for={{field, index} <- Enum.with_index(@fields)}
-          field={field}
-          index={index}
-          schema_id={@schema_id}
-          path=""
-          depth={0}
-          show_initial_value={@show_initial_value}
-        />
-      </div>
+      <.schema_field_row
+        :for={{field, index} <- Enum.with_index(@fields)}
+        field={field}
+        index={index}
+        schema_id={@schema_id}
+        path=""
+        depth={0}
+        rules={@rules}
+        show_initial_value={@show_initial_value}
+      />
     </div>
     """
   end
@@ -86,19 +81,18 @@ defmodule BlackboexWeb.FlowLive.Components.SchemaBuilder do
     assigns = assign(assigns, :mapping, assigns.mapping || [])
 
     ~H"""
-    <div :if={@response_schema != []} class="space-y-1 mt-2">
-      <.field_label class="mb-0">Field → State Mapping</.field_label>
-      <div :for={field <- @response_schema} class="flex items-center gap-1.5 py-0.5">
-        <span class="text-2xs font-mono text-muted-foreground min-w-[60px] truncate">
-          {field["name"]}
-        </span>
-        <.icon name="hero-arrow-right-mini" class="size-2.5 text-muted-foreground/50 shrink-0" />
+    <div :if={@response_schema != []} class="space-y-2">
+      <.field_label class="mb-0">Where each value comes from</.field_label>
+      <div :for={field <- @response_schema} class="flex items-center gap-2">
+        <span class="w-28 truncate font-mono text-xs">{field["name"]}</span>
+        <.icon name="hero-arrow-left-mini" class="size-3.5 shrink-0 text-muted-foreground" />
         <.inline_select
           value={SchemaUtils.find_mapped_variable(@mapping, field["name"])}
-          options={[{"—", ""} | Enum.map(@state_variables, &{&1, &1})]}
+          options={[{"Choose a variable", ""} | Enum.map(@state_variables, &{&1, &1})]}
+          aria-label={"Variable of #{field["name"]}"}
           phx-change="schema_update_mapping"
           phx-value-response-field={field["name"]}
-          class="flex-1 rounded-none border-0 bg-transparent py-0 pl-0 pr-4 text-2xs text-muted-foreground cursor-pointer focus-visible:ring-0 focus-visible:ring-offset-0"
+          class="h-8 min-w-0 flex-1 rounded-md px-2 py-1 text-xs focus-visible:ring-offset-0"
         />
       </div>
     </div>

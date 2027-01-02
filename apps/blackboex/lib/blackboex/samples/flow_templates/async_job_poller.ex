@@ -34,8 +34,7 @@ defmodule Blackboex.Samples.FlowTemplates.AsyncJobPoller do
     %{
       id: "async_job_poller",
       name: "Async Job Dispatch with Polling",
-      description:
-        "Submits a long-running job and polls for completion — video transcoding, ML inference, report generation",
+      description: "Starts a long job in another system, and asks until it is ready",
       category: "Integrations",
       icon: "hero-arrow-path-rounded-square",
       definition: definition()
@@ -110,8 +109,7 @@ defmodule Blackboex.Samples.FlowTemplates.AsyncJobPoller do
       # ── n5: Wait Before Poll 1 ──
       node("n5", "delay", {930, 250}, %{
         "name" => "Wait Before Poll 1",
-        "duration_ms" => 10,
-        "max_duration_ms" => 5_000
+        "duration_ms" => 10
       }),
 
       # ── n6: Poll Status (1) ──
@@ -197,8 +195,7 @@ defmodule Blackboex.Samples.FlowTemplates.AsyncJobPoller do
       # ── n11: Wait Before Poll 2 ──
       node("n11", "delay", {1810, 250}, %{
         "name" => "Wait Before Poll 2",
-        "duration_ms" => 10,
-        "max_duration_ms" => 5_000
+        "duration_ms" => 10
       }),
 
       # ── n12: Poll Status (2) ──

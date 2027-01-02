@@ -135,10 +135,10 @@ and the rest. The tests of the AI are in [`llm-real-tests.md`](llm-real-tests.md
 | 60 | 5.4 | A site that is not in the list showed nothing, and nobody knew why | The script hid every error | fa24b548 |
 | 61 | 5.4 | A dark form in a light site | There was only one look | fa24b548 |
 | 62 | 5.4 | On an iPhone, the page would zoom in on each field (found in the code, not on a device) | Safari does it when the text is smaller than 16 pixels | fa24b548 |
-| 63 | 6.1 | Without a chat or a form, the list did not say how to make one from a flow that we have | Only the button New showed it, and an empty list has no button | COMMIT |
-| 64 | 6.1 | A chat could start from a flow that can never answer one, and we only knew at Publish | All the flows were offered | COMMIT |
-| 65 | 6.2 | When the chat closed, the message that a person was writing was lost | The sentence "It is closed" took the place of the field | COMMIT |
-| 66 | 6.3 | The button in another site had the color of the dark look | The colors for other sites are a copy, and it had only one look | COMMIT |
+| 63 | 6.1 | Without a chat or a form, the list did not say how to make one from a flow that we have | Only the button New showed it, and an empty list has no button | 0cc9565a |
+| 64 | 6.1 | A chat could start from a flow that can never answer one, and we only knew at Publish | All the flows were offered | 0cc9565a |
+| 65 | 6.2 | When the chat closed, the message that a person was writing was lost | The sentence "It is closed" took the place of the field | 0cc9565a |
+| 66 | 6.3 | The button in another site had the color of the dark look | The colors for other sites are a copy, and it had only one look | 0cc9565a |
 
 ## Learned
 

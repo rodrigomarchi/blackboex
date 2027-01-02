@@ -295,12 +295,12 @@ it: only the automated tests saw that one so far.
 | 67 | 8.1 | The check was in English, and its reason in Spanish | The model followed the language of the answer | 6206331e |
 | 68 | 8.1 | The answer was JSON, with `\n` in the text | An object inside another was never shown as lines | 6206331e |
 | 69 | 8.1 | An answer with fields needed a second call in half of the cases | DeepSeek does not have to call a tool while it thinks, and our prompt asked for a plain text. Objects now go without the thinking, and the prompt asks only for the fields | 6206331e |
-| 70 | 9.3 | With the warning of the limit at the top, the field of the chat of an API was below the end of the window | The page had the height of the window, and not of what the warning leaves | COMMIT |
-| 71 | 9.2 | **Fix with AI** in a flow that only lost the AI | Every failure had the button. Now it is not there when the provider, the key or the money is the cause | COMMIT |
-| 72 | 9.1 | The page of the spending asked for the price of a model that has one | It counted calls that were cut as calls without a price | COMMIT |
-| 73 | 9.4 | The buttons of two integrations were not in line | The actions of a table started at the left | COMMIT |
-| 74 | 9.6 | A connection that closed in the middle was asked again many times, and each one can be charged | It looked the same as a provider that is down. Now it is an answer without its end, and nobody repeats it | COMMIT |
-| 75 | 9.6 | A published API said only **AI did not finish** after a change that failed | The failure of the AI came before the state of the API | COMMIT |
+| 70 | 9.3 | With the warning of the limit at the top, the field of the chat of an API was below the end of the window | The page had the height of the window, and not of what the warning leaves | fa88e332 |
+| 71 | 9.2 | **Fix with AI** in a flow that only lost the AI | Every failure had the button. Now it is not there when the provider, the key or the money is the cause | fa88e332 |
+| 72 | 9.1 | The page of the spending asked for the price of a model that has one | It counted calls that were cut as calls without a price | fa88e332 |
+| 73 | 9.4 | The buttons of two integrations were not in line | The actions of a table started at the left | fa88e332 |
+| 74 | 9.6 | A connection that closed in the middle was asked again many times, and each one can be charged | It looked the same as a provider that is down. Now it is an answer without its end, and nobody repeats it | fa88e332 |
+| 75 | 9.6 | A published API said only **AI did not finish** after a change that failed | The failure of the AI came before the state of the API | fa88e332 |
 
 ## Learned
 
